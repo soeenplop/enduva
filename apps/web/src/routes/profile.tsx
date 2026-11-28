@@ -2,7 +2,7 @@ import type { MeUpdate } from '@enduva/api-client';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { type FormEvent, useEffect, useState } from 'react';
-import { Field, formText, primaryButton, useHydrated } from '../components/form';
+import { Field, formText, primaryButton, selectControl, useHydrated } from '../components/form';
 import { m } from '../paraglide/messages.js';
 import { getLocale, setLocale } from '../paraglide/runtime.js';
 import { type Profile, type ProfileSave, updateProfile } from '../profile/functions';
@@ -31,7 +31,15 @@ export const Route = createFileRoute('/profile')({
   component: ProfilePage,
 });
 
-const select = 'min-w-0 rounded-md border border-border bg-surface px-3 py-2';
+/**
+ * The IANA zones the browser knows, always including the saved one. Before hydration only the saved zone is rendered,
+ * because the server's and the browser's zone lists can differ and would break hydration.
+ */
+function timeZones(current: string, hydrated: boolean): string[] {
+  if (!hydrated) return [current];
+  const zones = Intl.supportedValuesOf('timeZone');
+  return zones.includes(current) ? zones : [current, ...zones];
+}
 
 /** Only the fields the form changed; an emptied optional field becomes null (cleared). */
 function changes(form: FormData, me: Profile['me']): MeUpdate {
@@ -123,7 +131,7 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
         <Field
           label={m.profile_sex()}
           control={(id) => (
-            <select id={id} name="sex" defaultValue={me.sex ?? ''} className={select}>
+            <select id={id} name="sex" defaultValue={me.sex ?? ''} className={selectControl}>
               <option value="">{m.profile_sex_unset()}</option>
               <option value="female">{m.profile_sex_female()}</option>
               <option value="male">{m.profile_sex_male()}</option>
@@ -143,7 +151,7 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
         <Field
           label={m.profile_locale()}
           control={(id) => (
-            <select id={id} name="locale" defaultValue={me.locale} className={select}>
+            <select id={id} name="locale" defaultValue={me.locale} className={selectControl}>
               <option value="de">{m.language_name({}, { locale: 'de' })}</option>
               <option value="en">{m.language_name({}, { locale: 'en' })}</option>
             </select>
@@ -151,12 +159,15 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
         />
         <Field
           label={m.profile_time_zone()}
-          hint={m.profile_time_zone_hint()}
-          name="timeZone"
-          defaultValue={me.timeZone}
-          autoComplete="off"
-          spellCheck={false}
-          required
+          control={(id) => (
+            <select id={id} name="timeZone" defaultValue={me.timeZone} className={selectControl} required>
+              {timeZones(me.timeZone, hydrated).map((zone) => (
+                <option key={zone} value={zone}>
+                  {zone.replaceAll('_', ' ')}
+                </option>
+              ))}
+            </select>
+          )}
         />
         {status === 'saved' && (
           <p role="status" className="text-success">
