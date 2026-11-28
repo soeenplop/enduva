@@ -91,7 +91,11 @@ jobs:
         if: steps.fresh.outputs.current == 'true'
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-        run: RECEIPT="$RUNNER_TEMP/receipt.json" DIGESTS="$RUNNER_TEMP/digests.json" deploy/scripts/db-push.sh
+        # `supabase db push` loads supabase/config.toml, whose local-only signing_keys_path must exist; the
+        # throwaway key is never sent anywhere.
+        run: |
+          pnpm --filter @enduva/db db:keys
+          RECEIPT="$RUNNER_TEMP/receipt.json" DIGESTS="$RUNNER_TEMP/digests.json" deploy/scripts/db-push.sh
       # The worker's smoke job must be newer than this, measured on the database's clock.
       - name: Deploy start
         id: start
