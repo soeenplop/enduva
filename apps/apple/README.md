@@ -21,10 +21,11 @@ scripts/lint.sh            # swift-format, SwiftLint, String Catalog and icon ch
 ```
 
 CI runs both in the `apple` job on the `xcode-27` image. Package versions come only from the committed
-`Enduva.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`. On pull requests, `apple` and
-`swift-client` run only if the diff touches `apps/apple`, `apps/api/openapi.json`, `assets/brand/final`, the
-Apple color inputs in `packages/ui`, `.gitattributes` or `.github/workflows/ci.yml` (the `changes` job); otherwise they show as
-skipped, which satisfies the required checks. Every push to `main` runs them.
+`Enduva.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`. The same job also checks and tests
+[`EnduvaAPIClient`](EnduvaAPIClient). On pull requests, `apple` runs only if the diff touches `apps/apple`,
+`apps/api/openapi.json`, `assets/brand/final`, the Apple color inputs in `packages/ui`, `.gitattributes` or
+`.github/workflows/ci.yml` (the `changes` job); otherwise it shows as skipped, which satisfies the required check.
+Every push to `main` runs it.
 
 ## Conventions
 
@@ -38,6 +39,7 @@ skipped, which satisfies the required checks. Every push to `main` runs them.
 - **Watch tests:** there is no hosted Watch test target. On CI's watchOS simulator, a test host app fails to launch
   ("Application has termination assertions", then "The test runner hung before establishing connection"). The
   Watch app's bundle (strings, Info.plist) is checked by `EnduvaTests` inside the copy embedded in the iPhone app.
-  Shared logic belongs in EnduvaKit, whose tests run in the iPhone scheme. `scripts/test.sh watchos` only builds the
-  Watch app: running EnduvaKit's tests on the watchOS simulator as well took ~20 minutes in CI, almost all of it
+  Shared logic belongs in EnduvaKit, whose tests run in the iPhone scheme. The iPhone build also builds the embedded
+  Watch app, so CI checks the Watch String Catalog from it; `scripts/test.sh watchos` builds the Watch app alone, for
+  local use. Running EnduvaKit's tests on the watchOS simulator as well took ~20 minutes in CI, almost all of it
   waiting for the test runner to start. You can still run them locally with the `EnduvaWatch` scheme's test action.
