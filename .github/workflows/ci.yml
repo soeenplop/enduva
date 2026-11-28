@@ -206,8 +206,8 @@ jobs:
   # One macOS runner for the Xcode project (0.11a): lint, then build the iPhone app, which embeds and so also builds
   # the Watch app, and run its unit tests and EnduvaKit's on the iOS simulator (see apps/apple/README.md, "Watch
   # tests"). The apps target iOS/watchOS 27, so this needs the Xcode 27 image, with the Xcode version pinned (the
-  # image's default moves). Required (lead decision on PR #133); skipped on PRs that don't touch its inputs (see
-  # `changes`).
+  # image's default moves). No build caches: this runner restores them at 1-2 MB/s, slower than building from scratch.
+  # Required (lead decision on PR #133); skipped on PRs that don't touch its inputs (see `changes`).
   apple:
     name: apple
     needs: changes
@@ -227,26 +227,13 @@ jobs:
         with:
           persist-credentials: false
       - name: Toolchain versions
-        id: toolchain
         run: |
           xcodebuild -version
           swift --version
           xcrun simctl list runtimes
-          echo "xcode=$(xcodebuild -version | awk '{print $NF}' | paste -sd- -)" >> "$GITHUB_OUTPUT"
-          # Cache key hashed here: hashFiles() walks the whole workspace and timed out on this runner (120 s).
-          echo "app=$(shasum -a 256 Enduva.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved | cut -c1-16)" >> "$GITHUB_OUTPUT"
       # The boot runs while the steps below lint and build; scripts/test.sh ios waits for it.
       - name: Start booting the iPhone simulator
         run: scripts/test.sh boot
-      # Build cache, keyed on the Xcode version and the resolved packages, so a package bump or a new Xcode starts
-      # fresh. It only saves compile time: every test still runs. Our own sources get newer mtimes on checkout and are
-      # rebuilt; the cached packages are not.
-      - name: Cache the Xcode DerivedData (package checkouts and builds)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: apps/apple/.build/DerivedData
-          key: apple-derived-data-${{ steps.toolchain.outputs.xcode }}-${{ steps.toolchain.outputs.app }}
-          restore-keys: apple-derived-data-${{ steps.toolchain.outputs.xcode }}-
       - name: Install SwiftLint
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/swiftlint.zip" \
