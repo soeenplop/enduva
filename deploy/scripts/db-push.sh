@@ -18,4 +18,5 @@ trap 'rm -f "$applied"' EXIT
 deploy/scripts/applied-migrations.sh >"$applied"
 
 node tools/receipt-gate.mjs --receipt "$RECEIPT" --sha "$SHA" --digests "$DIGESTS" --applied "$applied"
-supabase db push --db-url "$SUPABASE_DB_URL" "$@"
+# --yes: the CLI asks for confirmation and refuses without a terminal; the receipt gate above is the confirmation.
+supabase db push --yes --db-url "$SUPABASE_DB_URL" "$@"
