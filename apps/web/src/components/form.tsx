@@ -7,6 +7,11 @@ export const primaryButton =
 export const secondaryButton =
   'rounded-md border border-border px-4 py-2 font-semibold hover:bg-background disabled:cursor-not-allowed disabled:opacity-60';
 
+/** Shared look of inputs and selects: one fixed height, so Safari's native select doesn't come out shorter. */
+export const controlClass = 'h-11 min-w-0 rounded-md border border-border bg-surface px-3';
+/** A select drawn like an input, with our own chevron instead of the platform's (styles.css). */
+export const selectControl = `${controlClass} select-chevron appearance-none pr-9`;
+
 /** A labelled input; `control` renders another control (a select) with the label's `id`. */
 type FieldProps = Readonly<{ label: string; hint?: string; control?: (id: string) => ReactNode }> &
   InputHTMLAttributes<HTMLInputElement>;
@@ -22,7 +27,7 @@ export function Field({ label, hint, control, ...input }: FieldProps) {
         <input
           id={id}
           aria-describedby={hint === undefined ? undefined : `${id}-hint`}
-          className="min-w-0 rounded-md border border-border bg-surface px-3 py-2"
+          className={controlClass}
           {...input}
         />
       )}

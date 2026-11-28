@@ -62,7 +62,6 @@
   "profile_height": "Größe (cm)",
   "profile_locale": "Sprache",
   "profile_time_zone": "Zeitzone",
-  "profile_time_zone_hint": "Zum Beispiel Europe/Berlin.",
   "profile_save": "Speichern",
   "profile_saved": "Gespeichert.",
   "profile_error_conflict": "Dein Profil wurde woanders geändert. Das Formular zeigt jetzt den aktuellen Stand: Prüf ihn und speichere noch einmal.",
