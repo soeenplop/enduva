@@ -21,11 +21,11 @@ scripts/lint.sh            # swift-format, SwiftLint, String Catalog and icon ch
 ```
 
 CI runs both in the `apple` job on the `xcode-27` image. Package versions come only from the committed
-`Enduva.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`. The same job also checks and tests
-[`EnduvaAPIClient`](EnduvaAPIClient). On pull requests, `apple` runs only if the diff touches `apps/apple`,
-`apps/api/openapi.json`, `assets/brand/final`, the Apple color inputs in `packages/ui`, `.gitattributes` or
-`.github/workflows/ci.yml` (the `changes` job); otherwise it shows as skipped, which satisfies the required check.
-Every push to `main` runs it.
+`Enduva.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`. [`EnduvaAPIClient`](EnduvaAPIClient)
+is checked and tested by the `swift-client` job on Linux. On pull requests, `apple` and `swift-client` run only if
+the diff touches `apps/apple`, `apps/api/openapi.json`, `assets/brand/final`, the Apple color inputs in
+`packages/ui`, `.gitattributes` or `.github/workflows/ci.yml` (the `changes` job); otherwise they show as skipped,
+which satisfies the required checks. Every push to `main` runs them.
 
 ## Conventions
 

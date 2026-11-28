@@ -3,7 +3,7 @@
 Swift client for the Enduva API (iOS 17, watchOS 10, macOS 14). Apple's
 [swift-openapi-generator](https://github.com/apple/swift-openapi-generator) generates the types and the `Client` into
 the committed `Sources/EnduvaAPIClient/GeneratedSources` from `Sources/EnduvaAPIClient/openapi.json`, a symlink to the
-committed [`apps/api/openapi.json`](../../api/openapi.json). The `apple` CI job regenerates them and fails if
+committed [`apps/api/openapi.json`](../../api/openapi.json). The `swift-client` CI job regenerates them and fails if
 anything changed, so they can't go stale. Dependencies are pinned `exact:` with a committed `Package.resolved`
 ([ADR-0001](../../../docs/adr/0001-typescript-7-toolchain.md)). [`EnduvaKit`](../EnduvaKit) depends on this package.
 
@@ -41,4 +41,4 @@ swift test --force-resolved-versions   # compiles and runs the tests (macOS)
 
 The tests run the generated client against a stub transport: bearer and conditional headers, the JSON body, decoding
 of `Me` (with a field the client doesn't know yet), of problem bodies (with a code it doesn't know yet) and of `304`.
-CI runs them in the `apple` job.
+CI runs them in the `swift-client` job, on Linux in the official Swift image.
