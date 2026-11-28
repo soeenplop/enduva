@@ -36,7 +36,7 @@ jobs:
           fetch-depth: 2
       # Paths the macOS jobs read: the Apple app and its scripts, the API spec the Swift client is generated from
       # (apps/api/openapi.json, symlinked into EnduvaAPIClient), the brand icons scripts/lint.sh compares, the
-      # tokens the Apple colors are generated from, and this workflow.
+      # tokens the Apple colors are generated from, .gitattributes (it can change checked-out bytes) and this workflow.
       - name: Do the Apple jobs need to run?
         id: diff
         run: |
@@ -47,7 +47,7 @@ jobs:
           git diff --name-only HEAD^1 HEAD -- \
             apps/apple apps/api/openapi.json assets/brand/final \
             packages/ui/src/tokens.ts packages/ui/generate-apple-colors.mjs \
-            .github/workflows/ci.yml > "$RUNNER_TEMP/apple-paths"
+            .gitattributes .github/workflows/ci.yml > "$RUNNER_TEMP/apple-paths"
           cat "$RUNNER_TEMP/apple-paths"
           if [ -s "$RUNNER_TEMP/apple-paths" ]; then
             echo "apple=true" >> "$GITHUB_OUTPUT"
