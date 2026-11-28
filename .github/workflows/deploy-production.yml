@@ -47,6 +47,11 @@ jobs:
         id: fresh
         run: |
           head="$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)"
+          # An unreadable head fails the job; only a successfully read, different head skips.
+          if [[ ! "$head" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Could not read the head of main (got '$head'). Refusing to deploy." >&2
+            exit 1
+          fi
           if [ "$head" = "$SHA" ]; then
             echo current=true >>"$GITHUB_OUTPUT"
           else

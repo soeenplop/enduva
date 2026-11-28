@@ -116,13 +116,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: ./.github/actions/setup
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
           version: 3.2.0
+      # Needs the history back to the merge base with main, hence the full fetch.
       - name: Merged migrations are unchanged
         run: |
-          git fetch --no-tags --depth=1 origin main
+          git fetch --no-tags origin main
           tools/check-migrations-immutable.sh FETCH_HEAD
       # The suite needs the database, its pooler, Auth (JWKS) and the Data API behind Kong; the rest stays off.
       - name: Start a fresh local Supabase stack (all migrations, then the seed)

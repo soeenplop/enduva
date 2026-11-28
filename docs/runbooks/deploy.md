@@ -27,7 +27,7 @@ Agents never deploy, migrate or call Dokploy or Supabase by hand. Production cha
 - Production has applied a migration that the candidate doesn't contain: the verifier refuses.
 - The run's SHA is no longer the head of `main` (e.g. a re-run of an older run): the deploy job writes nothing and
   leaves production to the newer run, so a re-run can't roll production back.
-- A migration file already on `main` was changed: CI fails (`supabase-bootstrap`). Applied migrations are
+- A migration file already on `main` was changed, renamed or deleted: CI fails (`supabase-bootstrap`). Applied migrations are
   immutable, because the verifier replays production's history from the files in the checkout.
 
 **Re-runs:** if a deploy fails after its migrations went through, production's history has moved on and the old
