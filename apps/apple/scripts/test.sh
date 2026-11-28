@@ -1,9 +1,10 @@
 #!/bin/sh
-# `scripts/test.sh [ios|watchos]`, both by default. ios builds the iPhone app (with the embedded Watch app) and runs
-# EnduvaTests and EnduvaKitTests on the simulator; IOS_SIMULATOR overrides the device name, the newest installed
-# runtime is used. watchos only builds the Watch app: EnduvaKitTests already run in the iPhone scheme, and starting
-# the test runner on CI's watchOS simulator alone took ~20 minutes (README.md, "Watch tests"). Both then check the
-# app's String Catalog against the keys the compiler extracted (scripts/check-strings.sh).
+# `scripts/test.sh [ios|watchos|boot]`, ios and watchos by default. ios builds the iPhone app, which embeds and so also
+# builds the Watch app, runs EnduvaTests and EnduvaKitTests on the simulator and checks both apps' String Catalogs
+# against the keys the compiler extracted (scripts/check-strings.sh). IOS_SIMULATOR overrides the device name, the
+# newest installed runtime is used. watchos only builds the Watch app on its own (CI doesn't: ios covers it); starting
+# the test runner on CI's watchOS simulator alone took ~20 minutes (README.md, "Watch tests"). boot starts booting the
+# iPhone simulator without waiting, so CI can overlap the boot with the build.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -25,22 +26,37 @@ check_strings() {
 }
 
 # Only the committed Package.resolved counts; simulator builds need no signing.
-common="-project Enduva.xcodeproj -derivedDataPath $derived -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO -quiet"
+# No index store: nothing reads it from these command-line builds.
+common="-project Enduva.xcodeproj -derivedDataPath $derived -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO \
+  COMPILER_INDEX_STORE_ENABLE=NO -quiet"
 
-# Builds first, then boots the simulator and waits until it has fully booted, and only then runs the tests by UDID.
-ios() {
+# Sets $udid to the iPhone simulator's UDID.
+iphone() {
   name=${IOS_SIMULATOR:-iPhone 18 Pro}
   udid=$(simulator iOS "$name")
   if [ -z "$udid" ]; then
     echo "error: no available iOS simulator named \"$name\"" >&2
     exit 1
   fi
+}
+
+# Starts the boot; `simctl bootstatus -b` in ios waits for it. An already booted device is fine.
+boot() {
+  iphone
+  xcrun simctl boot "$udid" || true
+}
+
+# Builds first, then boots the simulator (or waits for an earlier `boot`) until it has fully booted, and only then
+# runs the tests by UDID.
+ios() {
+  iphone
   # shellcheck disable=SC2086 # $common is a list of plain words.
   xcodebuild build-for-testing $common -scheme Enduva -destination "id=$udid"
   xcrun simctl bootstatus "$udid" -b
   # shellcheck disable=SC2086
   xcodebuild test-without-building $common -scheme Enduva -destination "id=$udid"
   check_strings Enduva
+  check_strings EnduvaWatch
 }
 
 watchos() {
@@ -52,10 +68,11 @@ watchos() {
 case "${1:-all}" in
   ios) ios ;;
   watchos) watchos ;;
+  boot) boot ;;
   # Two plain commands: on the left of `&&`, a failure inside `ios` wouldn't stop it (set -e is off there).
   all)
     ios
     watchos
     ;;
-  *) echo "usage: $0 [ios|watchos]" >&2; exit 64 ;;
+  *) echo "usage: $0 [ios|watchos|boot]" >&2; exit 64 ;;
 esac

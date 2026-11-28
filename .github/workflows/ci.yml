@@ -19,7 +19,7 @@ env:
   TURBO_TELEMETRY_DISABLED: '1'
 
 jobs:
-  # Decides whether the macOS jobs (swift-client, apple) need to run. A push to main always runs them; a pull request
+  # Decides whether the Apple jobs (swift-client, apple) need to run. A push to main always runs them; a pull request
   # only when its diff touches something they read. They stay required checks: a job skipped by its `if:` counts as
   # successful for a required check. If this job fails, they run anyway (fail-safe).
   changes:
@@ -34,7 +34,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      # Paths the macOS jobs read: the Apple app and its scripts, the API spec the Swift client is generated from
+      # Paths the Apple jobs read: the Apple app and its scripts, the API spec the Swift client is generated from
       # (apps/api/openapi.json, symlinked into EnduvaAPIClient), the brand icons scripts/lint.sh compares, the
       # tokens the Apple colors are generated from, .gitattributes (it can change checked-out bytes) and this workflow.
       - name: Do the Apple jobs need to run?
@@ -170,15 +170,19 @@ jobs:
       - name: Cross-tenant suite and database integration tests
         run: pnpm --filter @enduva/db test:integration
 
-  # Required (lead decision on PR #126): the committed Swift client matches the committed apps/api/openapi.json,
-  # compiles, and its middlewares and body decoding pass their tests. No pnpm needed: the build job's
-  # drift check keeps the spec in sync with the contracts. Skipped on PRs that don't touch its inputs (see `changes`).
+  # Required (lead decision on PR #126). Regenerating the Swift client from the committed spec must leave the tree
+  # unchanged, and the client must compile and pass its tests. Its sources are committed (Xcode can't run the build
+  # plugin for an iPhone app that embeds a Watch app). Runs on Linux in the official Swift image, pinned by digest: it
+  # needs no Apple SDK, and the macOS runner is slow to build the generator and to restore caches. The apple job still
+  # compiles the client for iOS and watchOS. No pnpm needed: the build job's drift check keeps the spec in sync with
+  # the contracts. Skipped on PRs that don't touch the Apple inputs (see `changes`).
   swift-client:
     name: swift-client
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.apple != 'false' }}
-    runs-on: macos-26
-    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    container: swift:6.2.4-noble@sha256:576698469fd3cf95b2abdeb91a7571d3afcd91806c87283dd01d564803554c0f
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: apps/apple/EnduvaAPIClient
@@ -186,12 +190,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Toolchain versions
-        run: |
-          xcodebuild -version
-          swift --version
-      # The generated sources are committed (Xcode can't run the build plugin for an iPhone app that embeds a Watch
-      # app). Regenerating them from the committed spec must leave the tree unchanged.
+      - name: Toolchain version
+        run: swift --version
       - name: Generated client is committed and up to date
         run: |
           ../scripts/generate-client.sh
@@ -203,10 +203,11 @@ jobs:
       - name: Compile and test the Swift client
         run: swift test --force-resolved-versions
 
-  # The Xcode project (0.11a): lint, then build both apps and run their unit tests and EnduvaKit's on the iOS and
-  # watchOS simulators (the Watch scheme runs EnduvaKit's tests, which need no app launch; see apps/apple/README.md).
-  # The apps target iOS/watchOS 27, so this needs the Xcode 27 image, with the Xcode version
-  # pinned (the image's default moves). Required (lead decision on PR #133); skipped like swift-client.
+  # One macOS runner for the Xcode project (0.11a): lint, then build the iPhone app, which embeds and so also builds
+  # the Watch app, and run its unit tests and EnduvaKit's on the iOS simulator (see apps/apple/README.md, "Watch
+  # tests"). The apps target iOS/watchOS 27, so this needs the Xcode 27 image, with the Xcode version pinned (the
+  # image's default moves). No build caches: this runner restores them at 1-2 MB/s, slower than building from scratch.
+  # Required (lead decision on PR #133); skipped on PRs that don't touch its inputs (see `changes`).
   apple:
     name: apple
     needs: changes
@@ -228,7 +229,11 @@ jobs:
       - name: Toolchain versions
         run: |
           xcodebuild -version
+          swift --version
           xcrun simctl list runtimes
+      # The boot runs while the steps below lint and build; scripts/test.sh ios waits for it.
+      - name: Start booting the iPhone simulator
+        run: scripts/test.sh boot
       - name: Install SwiftLint
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/swiftlint.zip" \
@@ -237,10 +242,8 @@ jobs:
           unzip -q "$RUNNER_TEMP/swiftlint.zip" -d "$RUNNER_TEMP/swiftlint"
       - name: Lint (swift-format, SwiftLint, String Catalog check self-test, icon layers)
         run: SWIFTLINT="$RUNNER_TEMP/swiftlint/swiftlint" scripts/lint.sh
-      - name: Build and test the iPhone app
+      - name: Build and test the iPhone app (with the embedded Watch app)
         run: scripts/test.sh ios
-      - name: Build the Watch app
-        run: scripts/test.sh watchos
 
   gitleaks:
     name: gitleaks
