@@ -194,6 +194,9 @@ jobs:
           swift --version
           xcrun simctl list runtimes
           echo "xcode=$(xcodebuild -version | awk '{print $NF}' | paste -sd- -)" >> "$GITHUB_OUTPUT"
+          # Cache keys hashed here: hashFiles() walks the whole workspace and timed out on this runner (120 s).
+          echo "client=$(shasum -a 256 EnduvaAPIClient/Package.resolved | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "app=$(shasum -a 256 Enduva.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved | cut -c1-16)" >> "$GITHUB_OUTPUT"
       # The boot runs while the steps below lint and build; scripts/test.sh ios waits for it.
       - name: Start booting the iPhone simulator
         run: scripts/test.sh boot
@@ -204,13 +207,13 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/apple/EnduvaAPIClient/.build
-          key: swift-client-${{ steps.toolchain.outputs.xcode }}-${{ hashFiles('apps/apple/EnduvaAPIClient/Package.resolved') }}
+          key: swift-client-${{ steps.toolchain.outputs.xcode }}-${{ steps.toolchain.outputs.client }}
           restore-keys: swift-client-${{ steps.toolchain.outputs.xcode }}-
       - name: Cache the Xcode DerivedData (package checkouts and builds)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/apple/.build/DerivedData
-          key: apple-derived-data-${{ steps.toolchain.outputs.xcode }}-${{ hashFiles('apps/apple/Enduva.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          key: apple-derived-data-${{ steps.toolchain.outputs.xcode }}-${{ steps.toolchain.outputs.app }}
           restore-keys: apple-derived-data-${{ steps.toolchain.outputs.xcode }}-
       - name: Install SwiftLint
         run: |
