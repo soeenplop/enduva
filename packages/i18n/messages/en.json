@@ -62,7 +62,6 @@
   "profile_height": "Height (cm)",
   "profile_locale": "Language",
   "profile_time_zone": "Time zone",
-  "profile_time_zone_hint": "For example Europe/Berlin.",
   "profile_save": "Save",
   "profile_saved": "Saved.",
   "profile_error_conflict": "Your profile was changed somewhere else. The form now shows the latest version: check it and save again.",
