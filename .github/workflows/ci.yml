@@ -19,6 +19,42 @@ env:
   TURBO_TELEMETRY_DISABLED: '1'
 
 jobs:
+  # Decides whether the macOS jobs (swift-client, apple) need to run. A push to main always runs them; a pull request
+  # only when its diff touches something they read. They stay required checks: a job skipped by its `if:` counts as
+  # successful for a required check. If this job fails, they run anyway (fail-safe).
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      apple: ${{ steps.diff.outputs.apple }}
+    steps:
+      # A pull request checks out its merge commit, whose first parent is the base: HEAD^1..HEAD is the PR's diff.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      # Paths the macOS jobs read: the Apple app and its scripts, the API spec the Swift client is generated from
+      # (apps/api/openapi.json, symlinked into EnduvaAPIClient), the brand icons scripts/lint.sh compares, the
+      # tokens the Apple colors are generated from, and this workflow.
+      - name: Do the Apple jobs need to run?
+        id: diff
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            echo "apple=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git diff --name-only HEAD^1 HEAD -- \
+            apps/apple apps/api/openapi.json assets/brand/final \
+            packages/ui/src/tokens.ts packages/ui/generate-apple-colors.mjs \
+            .github/workflows/ci.yml > "$RUNNER_TEMP/apple-paths"
+          cat "$RUNNER_TEMP/apple-paths"
+          if [ -s "$RUNNER_TEMP/apple-paths" ]; then
+            echo "apple=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "apple=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: build-typecheck-lint-test
     runs-on: ubuntu-24.04
@@ -130,10 +166,11 @@ jobs:
 
   # Required (lead decision on PR #126): the committed Swift client matches the committed apps/api/openapi.json,
   # compiles, and its middlewares and body decoding pass their tests. No pnpm needed: the build job's
-  # drift check keeps the spec in sync with the contracts. It runs on every PR (no path filter), as a required
-  # check must.
+  # drift check keeps the spec in sync with the contracts. Skipped on PRs that don't touch its inputs (see `changes`).
   swift-client:
     name: swift-client
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.apple != 'false' }}
     runs-on: macos-26
     timeout-minutes: 30
     defaults:
@@ -163,9 +200,11 @@ jobs:
   # The Xcode project (0.11a): lint, then build both apps and run their unit tests and EnduvaKit's on the iOS and
   # watchOS simulators (the Watch scheme runs EnduvaKit's tests, which need no app launch; see apps/apple/README.md).
   # The apps target iOS/watchOS 27, so this needs the Xcode 27 image, with the Xcode version
-  # pinned (the image's default moves). Required (lead decision on PR #133), so it runs on every PR.
+  # pinned (the image's default moves). Required (lead decision on PR #133); skipped like swift-client.
   apple:
     name: apple
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.apple != 'false' }}
     runs-on: xcode-27
     timeout-minutes: 45
     env:
