@@ -48,12 +48,13 @@ boot() {
   xcrun simctl boot "$udid" || true
 }
 
-# Builds first, then boots the simulator (or waits for an earlier `boot`) until it has fully booted, and only then
-# runs the tests by UDID.
+# Builds first, for a generic simulator destination: simctl calls stall for minutes while CI's freshly started
+# simulator boots, so the build doesn't look the device up. Then boots the simulator (or waits for an earlier `boot`)
+# until it has fully booted, and only then runs the tests by UDID.
 ios() {
-  iphone
   # shellcheck disable=SC2086 # $common is a list of plain words.
-  xcodebuild build-for-testing $common -scheme Enduva -destination "id=$udid"
+  xcodebuild build-for-testing $common -scheme Enduva -destination 'generic/platform=iOS Simulator'
+  iphone
   xcrun simctl bootstatus "$udid" -b
   # shellcheck disable=SC2086
   xcodebuild test-without-building $common -scheme Enduva -destination "id=$udid"

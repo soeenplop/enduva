@@ -261,7 +261,7 @@ jobs:
           xcodebuild -version
           swift --version
           xcrun simctl list runtimes
-      # The boot runs while the steps below lint and build; scripts/test.sh ios waits for it.
+      # The boot runs while scripts/test.sh ios resolves the packages and builds; it waits for the boot before testing.
       - name: Start booting the iPhone simulator
         run: scripts/test.sh boot
       - name: Build and test the iPhone app (with the embedded Watch app)
