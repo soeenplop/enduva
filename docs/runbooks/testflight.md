@@ -4,7 +4,7 @@ Roadmap 0.11b. The pinned upload path is the GitHub workflow
 [`testflight.yml`](../../.github/workflows/testflight.yml). It runs `xcodebuild archive` with automatic signing through
 the App Store Connect API key, then `xcodebuild -exportArchive` with
 [`ExportOptions-TestFlight.plist`](../../apps/apple/Config/ExportOptions-TestFlight.plist) (`method`
-`app-store-connect`, `destination` `upload`). It uses the same Xcode as CI (27.2, `xcode-27` runner). Release builds
+`app-store-connect`, `destination` `upload`). It uses the same Xcode as CI (27.2, GetMac `getmac-tahoe-rc` runner, [apple-ci.md](apple-ci.md)). Release builds
 talk to production (`apps/apple/Config/Release.xcconfig`).
 
 | What | Value |

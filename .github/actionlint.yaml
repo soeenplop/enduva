@@ -1,0 +1,5 @@
+# Runner labels actionlint doesn't know (docs/runbooks/apple-ci.md): GetMac's hosted image and GitHub's `xcode-27`.
+self-hosted-runner:
+  labels:
+    - getmac-tahoe-rc
+    - xcode-27
