@@ -160,7 +160,8 @@ Every event passes the shared privacy scrubber [`@enduva/error-tracking`](../../
 bodies, cookies, headers, query strings, local variables or IPs, only a pseudonymous user ID, and **no free text**:
 exception messages (causes included) are replaced, since a message can carry request values, e.g. a
 `DrizzleQueryError` with its bound parameters. The exception type, stack, route and request ID remain; the request
-ID leads to the log lines. There is no tracing.
+ID leads to the log lines. There is no tracing. Server setup and the test exception:
+[GlitchTip runbook](../../docs/runbooks/glitchtip.md).
 
 ## OpenAPI
 
