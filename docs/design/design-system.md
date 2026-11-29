@@ -4,8 +4,9 @@ Based on the owner's Stitch design "Enduva Nordic" (2026-11-29). The exported sc
 are in [`stitch/`](stitch/README.md). This file describes the system in our own terms. Stitch uses Material 3 role
 names (`surface-container-low`, `on-surface-variant`, …), and the table below maps them to our token names.
 
-Status: the landing page uses this system. The web, iOS and watchOS apps still use concept B "Daybreak" from
-`@enduva/ui/tokens` until their own tasks move them over (see [Rollout](#rollout-per-app)).
+Status: this is Enduva's only design system, in light and dark (owner decision, 2026-11-29). It replaces concept
+B "Daybreak". `@enduva/ui/tokens` holds its values for every app: the landing page is built on it, and the web,
+iOS and watchOS apps use its colors and adopt its layouts step by step (see [Rollout](#rollout-per-app)).
 
 ## Character
 
@@ -121,9 +122,9 @@ The web uses `rem`, so 16 px = 1 rem and 17 px = 1.0625 rem. On iOS, map `body-l
 - **Charts** (not in the screens; derived): flat lines and bars in the data colors on `surface`, 1 px `border`
   grid lines, `label-sm` axes, no gradients or 3D, tabular numbers in tooltips.
 
-## Compared with the current brand (concept B "Daybreak")
+## Compared with the retired concept B "Daybreak"
 
-| | Daybreak (today) | Nordic Fjord (Stitch) |
+| | Daybreak (retired) | Nordic Fjord (Stitch) |
 | --- | --- | --- |
 | Mood | Warm: peach, terracotta, linen | Cool: ice gray, fjord blue, amber |
 | Primary action | Terracotta `#A93420` pill buttons | Fjord blue `#00324B` 8 px buttons |
@@ -141,10 +142,10 @@ layers, dark and tinted variants, watchOS 1088 px, favicon, OG image) is a separ
 ([P6](../plan/00-decisions.md) records Daybreak as the chosen concept and needs updating too). The bolt is a
 stock glyph (Apache-2.0) that other products use too, so that task should consider a custom drawing of it.
 
-**Tokens:** `@enduva/ui/fjord` and `@enduva/ui/fjord.css` (CSS variables `--fjord-*`) hold this system. They sit
-next to the Daybreak tokens, so the web and Apple apps don't change until they opt in. Once every surface has
-moved, the Fjord values replace `tokens.ts`, the generated Xcode color sets follow, and the separate export goes
-away.
+**Tokens:** `packages/ui/src/tokens.ts` holds the system (the names in the color table above), as CSS variables
+`--enduva-*` in `@enduva/ui/tokens.css` and as the generated Xcode color sets in `apps/apple`. The type scale uses
+the names of the typography table (`--enduva-type-body-lg`, …); the web maps its Tailwind sizes onto them. The
+system tint (`AccentColor`) on iOS and watchOS is `primary`, because the amber `accent` is for graphics only.
 
 ## Rollout per app
 
@@ -158,7 +159,9 @@ and in [`apps/landing/README.md`](../../apps/landing/README.md#design).
 Today: sign-in, sign-up, profile, status and the app header with a language switch.
 
 - **Adopt now:**
-  - Switch `@enduva/ui/tokens.css` to `fjord.css` and add Source Sans 3.
+  - Done: Fjord colors through `tokens.css`, links and primary buttons in `primary`, Tailwind sizes mapped onto
+    the Fjord type scale.
+  - Next: Source Sans 3 for text, and the Stitch mark in the header instead of the Daybreak mark.
   - Restyle the header into the 64 px top bar.
   - Restyle forms to the input and button specs, and the profile page into `surface` cards.
   - Badges and the "dot" for sync status.
@@ -176,8 +179,8 @@ Today: sign-in, sign-up, profile, status and the app header with a language swit
 Today: sign-in (Turnstile, Google) and profile.
 
 - **Adopt now:**
-  - Generate a Fjord colorset (`generate-apple-colors.mjs` reading the Fjord tokens) and bundle Manrope and
-    Source Sans 3 for headings and metrics.
+  - Done: Fjord color sets (generated from the tokens) and `AccentColor` = `primary`.
+  - Next: bundle Manrope and Source Sans 3 for headings and metrics, and replace the Daybreak `BrandMark`.
   - Restyle sign-in and profile with 12 px cards, 8 px buttons, the large-title header with a date eyebrow, and
     the `.tint` in `primary`.
   - Apple components (List, NavigationStack, TabView) stay native, with Fjord colors and fonts.
@@ -191,7 +194,7 @@ Today: sign-in (Turnstile, Google) and profile.
 Today: a root view only.
 
 - **Adopt now:** dark-only palette (`#0B0F11` OLED black, `#A1CCED` primary, `#FFB689` strength) and SF Rounded
-  or Manrope numbers. The `AccentColor` becomes Fjord `primary` (dark).
+  or Manrope numbers. Done: the `AccentColor` is Fjord `primary`.
 - **Later, with features:**
   - The glance stack: form and week tile, a next-session card with a full-width primary button, and two small
     tiles (carbs, strength).
