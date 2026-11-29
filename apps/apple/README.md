@@ -37,7 +37,7 @@ which satisfies the required checks. Every push to `main` runs them.
   [`packages/ui/src/tokens.ts`](../../packages/ui/src/tokens.ts) by `pnpm --filter @enduva/ui build`; change the
   tokens, not the catalogs. CI fails on stale catalogs.
 - **Signing:** automatic, Team ID `4K9Y59Z87Y` in `Config/Shared.xcconfig`; the git-ignored `Config/Local.xcconfig`
-  can override it. Bundle IDs: `dev.soeenplop.enduva` and `.watchkitapp`.
+  can override it. Bundle IDs: `de.enduva.app` and `de.enduva.app.watchkitapp`.
 - **Watch tests:** there is no hosted Watch test target. On CI's watchOS simulator, a test host app fails to launch
   ("Application has termination assertions", then "The test runner hung before establishing connection"). The
   Watch app's bundle (strings, Info.plist) is checked by `EnduvaTests` inside the copy embedded in the iPhone app.

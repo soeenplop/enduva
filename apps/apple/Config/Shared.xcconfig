@@ -9,7 +9,7 @@ MARKETING_VERSION = 0.1.0
 CURRENT_PROJECT_VERSION = 1
 
 // The bundle IDs are permanent once registered with Apple.
-ENDUVA_BUNDLE_ID = dev.soeenplop.enduva
+ENDUVA_BUNDLE_ID = de.enduva.app
 
 // Signing is automatic with the owner's Apple Developer team (owner decision, 2026-11-28). The git-ignored
 // Local.xcconfig can override it. Simulator builds and CI don't sign.
