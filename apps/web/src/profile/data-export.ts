@@ -1,9 +1,9 @@
 import { type DataExport, getDataExport, requestDataExport } from '@enduva/api-client';
 import { createServerFn } from '@tanstack/react-start';
+import { api } from '../api/client.server';
 import { readClaims } from '../auth/claims';
 import { sessionMiddleware } from '../auth/middleware';
 import { dropSession } from '../auth/session.server';
-import { apiBaseUrl } from '../config.server';
 
 // Data export (task 0.13c): the profile page asks for the status, requests an export, and links to `/data-export`
 // (src/routes/data-export.ts), which streams the ZIP from the API with this browser's session.
@@ -11,10 +11,6 @@ import { apiBaseUrl } from '../config.server';
 export type DataExportResult =
   | { ok: true; export: DataExport }
   | { ok: false; error: 'signed_out' | 'account_changed' | 'unavailable' };
-
-const API_TIMEOUT_MS = 5_000;
-const api = (accessToken: string) =>
-  ({ baseUrl: apiBaseUrl(), accessToken, cache: 'no-store', signal: AbortSignal.timeout(API_TIMEOUT_MS) }) as const;
 
 type ExportResponse =
   | { status: 200 | 202; data: DataExport }
