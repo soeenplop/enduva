@@ -22,9 +22,11 @@ export const deleteStorageObjects = (_userId: string): Promise<void> => Promise.
 /**
  * Purges one account whose deletion was requested:
  *
- * 1. Deletes the user's jobs on every queue (user jobs carry the user in `data.userId`): queued ones never run, and
- *    finished ones keep no payload or output. A running job can't be deleted under its worker; its payload and output
- *    are cleared, and it checks `isAccountActive` before it writes (see `withActiveUser`).
+ * 1. Clears payload and output of every job of the user on every queue (user jobs carry the user in `data.userId`),
+ *    whatever its state, then deletes those that aren't running: queued ones never run, finished ones are gone. A
+ *    running job can't be deleted under its worker; it keeps its row without data and checks `isAccountActive`
+ *    before it writes (see `withActiveUser`). Clearing first means no job keeps data, whatever state it is in; the
+ *    UPDATE also locks the rows until commit, so pg-boss can't change their state between the two statements.
  * 2. Deletes the user's rows: deleting the profile cascades to every account table. Same transaction as 1.
  * 3. Deletes the user's Storage objects.
  * 4. Hard-deletes the Auth user (and with it every Auth session and refresh token). Last, because its cascade also
@@ -33,10 +35,16 @@ export const deleteStorageObjects = (_userId: string): Promise<void> => Promise.
  */
 export async function purgeAccount(deps: PurgeDeps, userId: string): Promise<void> {
   await withWorkerTx(deps.db, userId, async (tx) => {
-    await tx.execute(sql`delete from pgboss.job where state <> 'active' and data ->> 'userId' = ${userId}`);
-    await tx.execute(
-      sql`update pgboss.job set data = null, output = null where state = 'active' and data ->> 'userId' = ${userId}`,
+    const { rows: jobs } = await tx.execute<{ name: string; id: string }>(
+      sql`update pgboss.job set data = null, output = null where data ->> 'userId' = ${userId} returning name, id`,
     );
+    if (jobs.length > 0) {
+      const keys = sql.join(
+        jobs.map((job) => sql`(${job.name}, ${job.id}::uuid)`),
+        sql`, `,
+      );
+      await tx.execute(sql`delete from pgboss.job where state <> 'active' and (name, id) in (${keys})`);
+    }
     await tx.execute(sql`delete from app.profiles where user_id = app.current_user_id()`);
   });
   await deps.deleteObjects(userId);
