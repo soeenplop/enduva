@@ -90,12 +90,14 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
     if (deleting) return;
     deleting = true;
     try {
-      await runPendingDeletions(purgeDeps, (userId, error) =>
+      const { waiting } = await runPendingDeletions(purgeDeps, (userId, error) =>
         logger.error(
           { userId, err: safeError(error), ...(error instanceof AuthAdminError ? { status: error.status } : {}) },
           'account deletion failed, retrying on the next run',
         ),
       );
+      if (waiting.length > 0)
+        logger.info({ waiting: waiting.length }, 'account deletions wait for running jobs, retrying on the next run');
     } catch (error) {
       logger.error({ err: safeError(error) }, 'listing pending account deletions failed');
     } finally {
