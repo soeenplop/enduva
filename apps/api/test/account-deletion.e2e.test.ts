@@ -126,6 +126,13 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
   it('deletes everything of the user, their jobs included, and leaves another user alone', async () => {
     const [doomed, other] = [await user(), await user()];
     const [doomedJobs, otherJobs] = [await fillAccount(doomed), await fillAccount(other)];
+    // A job of the deleted user that is running during the purge.
+    const { rows: running } = await admin.execute<{ id: string }>(
+      sql`insert into pgboss.job (name, data, state, output)
+          values ('smoke', ${JSON.stringify({ userId: doomed.userId })}::jsonb, 'active', '{"partial": "personal"}'::jsonb)
+          returning id`,
+    );
+    const runningJob = running[0]!.id;
     const otherBefore = await rowsOf(other.userId);
     expect(Object.values(otherBefore).every((n) => n > 0)).toBe(true);
 
@@ -148,6 +155,12 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     expect(Object.values(left).every((n) => n === 0)).toBe(true);
     // The queued job can't run and the finished one keeps no payload: both are gone.
     expect(await jobsLeft(doomedJobs)).toBe(0);
+    // The running job keeps its row for its worker, but neither payload nor output.
+    const { rows: kept } = await admin.execute(
+      sql`select state::text, data, output from pgboss.job where id = ${runningJob}`,
+    );
+    expect(kept).toEqual([{ state: 'active', data: null, output: null }]);
+    await admin.execute(sql`delete from pgboss.job where id = ${runningJob}`);
     // A device that was offline during the deletion still gets the wipe signal with its unexpired token.
     expect((await getMe(doomed)).body).toMatchObject({ status: 401, code: 'device_revoked' });
     let ran = false;
