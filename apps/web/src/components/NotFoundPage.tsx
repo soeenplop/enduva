@@ -8,7 +8,7 @@ export function NotFoundPage() {
         {m.not_found_title()}
       </h1>
       <p className="mb-6 text-muted">{m.not_found_body()}</p>
-      <Link to="/" className="font-semibold text-accent underline">
+      <Link to="/" className="font-semibold text-primary underline">
         {m.back_home()}
       </Link>
     </section>

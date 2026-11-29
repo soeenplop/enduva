@@ -110,7 +110,7 @@ function SignInPage() {
       )}
       <p>
         {m.sign_in_no_account()}{' '}
-        <Link to="/sign-up" className="font-semibold text-accent underline">
+        <Link to="/sign-up" className="font-semibold text-primary underline">
           {m.sign_in_to_sign_up()}
         </Link>
       </p>

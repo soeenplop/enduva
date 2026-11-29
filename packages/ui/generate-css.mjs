@@ -1,5 +1,4 @@
 import { writeFileSync } from 'node:fs';
-import { fjord } from './dist/fjord.js';
 import { tokens } from './dist/tokens.js';
 
 function properties(prefix, group, values) {
@@ -38,4 +37,3 @@ ${theme('dark')}
 }
 
 writeFileSync(new URL('./dist/tokens.css', import.meta.url), stylesheet('enduva', tokens));
-writeFileSync(new URL('./dist/fjord.css', import.meta.url), stylesheet('fjord', fjord));
