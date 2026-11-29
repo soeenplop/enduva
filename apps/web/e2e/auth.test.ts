@@ -576,4 +576,26 @@ describe.skipIf(stack === undefined)('account deletion', () => {
     expect(errors).toEqual([]);
     await close();
   });
+
+  it('closes an open confirmation when another tab signs in as someone else', async () => {
+    const { page, errors, close } = await open();
+    const [first, second] = [await newSession(stack!), await newSession(stack!)];
+    await page.context().addCookies(sessionCookies(first, 'E2Edeletefirst00'));
+    await page.goto(`${origin}/profile`);
+    await page.getByRole('button', { name: 'Delete account…' }).click();
+    await page.getByRole('button', { name: 'Delete permanently' }).waitFor();
+
+    // Another tab signs in as `second`; this tab then fetches the profile again (here: its Profile link) and gets
+    // that account, while the confirmation was open.
+    await page.context().addCookies(sessionCookies(second, 'E2Edeletesecond0'));
+    await page.getByRole('link', { name: 'Profile' }).click();
+    await page.getByText(second.email).first().waitFor();
+
+    expect(await page.getByRole('button', { name: 'Delete permanently' }).count()).toBe(0);
+    expect(await page.getByRole('button', { name: 'Delete account…' }).isVisible()).toBe(true);
+    expect((await apiMe(second.accessToken)).status).toBe(200);
+    expect((await apiMe(first.accessToken)).status).toBe(200);
+    expect(errors).toEqual([]);
+    await close();
+  });
 });

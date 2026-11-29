@@ -203,7 +203,9 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
           {m.profile_save()}
         </button>
       </form>
-      <DeleteAccount userId={me.id} onDeleted={onDeleted} />
+      {/* Keyed by account: a refetch that brings another account (another tab signed in) closes an open confirmation,
+          so it can never delete the account that took over. */}
+      <DeleteAccount key={me.id} userId={me.id} onDeleted={onDeleted} />
     </section>
   );
 }
