@@ -47,7 +47,7 @@ erDiagram
 | `consents` | user_id, purpose (`health_data`/`ai_nutrition`/`ai_coach`), consent_version, granted_at, revoked_at. One active row per purpose (ADR-0002) |
 | `entitlements` | user_id, tier (`free`/`premium`), source (`manual`/`app_store`/`web`), valid_until |
 | `ai_usage` | user_id, feature, model, input/output tokens, cost_estimate, created_at |
-| `data_exports` | user_id, status, storage_path, expires_at |
+| `data_exports` | user_id, status (`pending`/`ready`/`failed`/`expired`), requested_at, completed_at, expires_at. The ZIP is at `exports/<user_id>/<id>.zip` |
 
 ## Endurance
 
