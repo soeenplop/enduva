@@ -1,0 +1,75 @@
+# Tile proxy (task 0.12f; deploy/Dockerfile, target `tiles`): `tiles.enduva.de` in front of OpenFreeMap, so map
+# clients never talk to a third party. The nginx entrypoint fills in ${TILES_UPSTREAM} and ${TILES_PUBLIC_ORIGIN}
+# from the environment at start (envsubst). TLS and the public host are Traefik's job (Dokploy).
+#
+# Privacy: the upstream request is built from an allowlist (Host, a fixed User-Agent), so no cookie, Referer, client
+# user agent, X-Forwarded-*, Origin or other client header ever leaves. No access log, and the error log only at
+# `crit`: nginx's error lines name the client IP together with the tile path.
+
+proxy_cache_path /var/cache/nginx/tiles levels=1:2 keys_zone=tiles:10m max_size=2g inactive=30d use_temp_path=off;
+
+server {
+    listen 8080;
+    listen [::]:8080;
+    server_name _;
+
+    server_tokens off;
+    access_log off;
+    error_log /dev/stderr crit;
+
+    location = /healthz {
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    location / {
+        # GET (and with it HEAD) only; anything else is refused here and never sent upstream.
+        limit_except GET {
+            deny all;
+        }
+
+        proxy_pass ${TILES_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_ssl_server_name on;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+
+        # The upstream request carries only these headers. No Accept-Encoding: sub_filter needs plain bodies.
+        proxy_pass_request_headers off;
+        proxy_pass_request_body off;
+        proxy_set_header Host $proxy_host;
+        proxy_set_header User-Agent "enduva-tile-proxy";
+        proxy_set_header Connection "";
+
+        # Disk cache. Tile URLs are versioned (`/planet/<build>/…`); the upstream's Cache-Control decides, with a
+        # one-day fallback. One cached copy per URL, whatever the client's Accept-Encoding.
+        proxy_cache tiles;
+        proxy_cache_key $request_uri;
+        proxy_cache_lock on;
+        proxy_cache_valid 200 1d;
+        proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+        proxy_ignore_headers Set-Cookie Vary;
+
+        # Nothing from the upstream that sets state or makes the browser report to a third party.
+        proxy_hide_header Set-Cookie;
+        proxy_hide_header NEL;
+        proxy_hide_header Report-To;
+        proxy_hide_header Alt-Svc;
+        proxy_hide_header Strict-Transport-Security;
+        proxy_hide_header CF-Ray;
+        proxy_hide_header CF-Cache-Status;
+        proxy_hide_header Access-Control-Allow-Origin;
+        add_header Access-Control-Allow-Origin "*" always;
+        add_header Cross-Origin-Resource-Policy cross-origin always;
+        add_header X-Cache-Status $upstream_cache_status always;
+
+        # Styles and TileJSON name the upstream's absolute URLs (sources, tiles, glyphs, sprites): point them here.
+        sub_filter_types application/json;
+        sub_filter_once off;
+        sub_filter "${TILES_UPSTREAM}" "${TILES_PUBLIC_ORIGIN}";
+
+        gzip on;
+        gzip_proxied any;
+        gzip_types application/json application/vnd.mapbox-vector-tile application/x-protobuf;
+    }
+}
