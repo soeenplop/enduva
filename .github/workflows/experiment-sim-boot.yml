@@ -9,6 +9,7 @@ permissions:
 jobs:
   boot:
     name: boot ${{ matrix.candidate }}
+    if: false # enough samples (3 per candidate) from earlier runs
     runs-on: xcode-27
     timeout-minutes: 40
     strategy:
@@ -75,13 +76,14 @@ jobs:
 
   # The real apple job's build and test with three orderings of the simulator boot.
   pipeline:
-    name: pipeline ${{ matrix.order }}
+    name: pipeline ${{ matrix.order }} ${{ matrix.sample }}
     runs-on: xcode-27
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         order: [overlap, build-first, boot-first]
+        sample: [a, b]
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       ORDER: ${{ matrix.order }}
