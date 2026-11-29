@@ -40,7 +40,9 @@ describe('OpenAPI document', () => {
       'GET /v1/health',
       'GET /v1/health/ready',
       'GET /v1/me',
+      'GET /v1/me/consents',
       'PATCH /v1/me',
+      'PUT /v1/me/consents/{purpose}',
     ]);
     const ids = operations.map((o) => o.op.operationId);
     expect(new Set(ids).size).toBe(ids.length);
