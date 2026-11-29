@@ -51,8 +51,10 @@ tiles, glyphs and sprites only from it, never from a third party.
   only `GET`/`HEAD` are forwarded. Cache hits never reach the upstream at all.
 - **Responses:** absolute upstream URLs in styles and TileJSON are rewritten to the public origin
   (`TILES_PUBLIC_ORIGIN`). `Set-Cookie`, `NEL`/`Report-To` (browser reports to Cloudflare) and `Alt-Svc` are dropped.
-- **No logs of who loaded which tile:** no access log, error log only at `crit` (nginx's error lines name the client
-  IP and the path). The ingress must not log the host either ([runbook → Tile proxy](../docs/runbooks/deploy.md#tile-proxy)).
+- **Only map resources:** the paths of OpenFreeMap's layout (styles, TileJSON, vector tiles, glyphs, sprites,
+  Natural Earth rasters) are forwarded, without query strings; anything else is a 404 from the proxy.
+- **No logs of who loaded which tile:** no access log and no request error log (nginx's error lines name the client
+  IP and the path); the container's health check covers liveness. The ingress must not log the host either ([runbook → Tile proxy](../docs/runbooks/deploy.md#tile-proxy)).
 - **Cache:** on the container's disk (up to 2 GB), so a deploy starts it empty.
 - **Tested** by [`scripts/tiles.test.sh`](scripts/tiles.test.sh) against a local echo upstream (CI, `image (tiles)`).
 

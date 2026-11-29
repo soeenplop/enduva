@@ -2,7 +2,8 @@
 # Tests for the tile proxy image (task 0.12f) against a local echo upstream instead of OpenFreeMap: the upstream
 # request carries only Host and the fixed User-Agent, whatever the client sends; upstream URLs in JSON are rewritten
 # to the public origin; Set-Cookie and third-party reporting headers never reach the client; a second request is
-# served from the cache; non-GET requests never leave the proxy. Run by the `image (tiles)` job (images.yml).
+# served from the cache, whatever its query string; query strings, non-map paths and non-GET requests never reach
+# the upstream. Run by the `image (tiles)` job (images.yml).
 #
 # Usage: deploy/scripts/tiles.test.sh <image>   (built with `docker build -f deploy/Dockerfile --target tiles .`)
 set -euo pipefail
@@ -63,7 +64,7 @@ fail() {
   exit 1
 }
 request() {
-  curl -sS -D "$work/headers" -o "$work/body" "http://127.0.0.1:$port/styles/test" \
+  curl -sS -D "$work/headers" -o "$work/body" "http://127.0.0.1:$port/styles/test?$1" \
     -H 'Cookie: session=secret' -H 'Referer: https://app.enduva.de/activities/42' \
     -H 'User-Agent: Mozilla/5.0 (Macintosh) Personal/1.0' -H 'X-Forwarded-For: 203.0.113.7' \
     -H 'X-Real-IP: 203.0.113.7' -H 'Forwarded: for=203.0.113.7' -H 'X-Forwarded-Host: app.enduva.de' \
@@ -71,13 +72,14 @@ request() {
     -H 'DNT: 1' -H 'X-Request-Id: abc'
 }
 
-request
+request 'session=secret'
 [ "$(count)" = 1 ] || fail 'the first request must reach the upstream once'
 sent="$(requests | jq -c '.headers | keys | map(ascii_downcase) | sort')"
 [ "$sent" = '["host","user-agent"]' ] || fail "the upstream request may carry only Host and User-Agent, got $sent"
 [ "$(requests | jq -r '.headers["User-Agent"]')" = enduva-tile-proxy ] || fail 'fixed User-Agent'
 [ "$(requests | jq -r .headers.Host)" = echo:8000 ] || fail 'upstream Host'
-echo 'ok   upstream request carries only Host and the fixed User-Agent'
+[ "$(requests | jq -r .path)" = /styles/test ] || fail "the query string must not reach the upstream: $(requests)"
+echo 'ok   upstream request carries only Host and the fixed User-Agent, no query string'
 
 grep -qF "\"$public/fonts/" "$work/body" || fail "upstream URLs must be rewritten to $public: $(cat "$work/body")"
 ! grep -qF echo:8000 "$work/body" || fail 'the upstream origin must not reach the client'
@@ -89,12 +91,21 @@ fi
 grep -qi '^access-control-allow-origin: \*' "$work/headers" || fail 'CORS header missing'
 echo 'ok   no cookies or reporting headers to the client, CORS open'
 
-request
+request 'other=1'
 [ "$(count)" = 1 ] || fail 'the second request must come from the cache'
 grep -qi '^x-cache-status: HIT' "$work/headers" || fail 'cache status HIT expected'
-echo 'ok   second request served from the cache'
+echo 'ok   second request served from the cache, the query string ignored'
 
 status="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$port/styles/other")"
 [ "$status" = 403 ] || fail "POST must be refused, got $status"
 [ "$(count)" = 1 ] || fail 'a refused request must not reach the upstream'
 echo 'ok   non-GET refused without an upstream request'
+
+for path in /admin /styles/a/b /planet/x/1/2/3.pbf/../../etc /fonts/a/b.pbf; do
+  status="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port$path")"
+  [ "$status" = 404 ] || fail "$path must be 404, got $status"
+done
+[ "$(count)" = 1 ] || fail 'a non-map path must not reach the upstream'
+curl -fsS -o /dev/null "http://127.0.0.1:$port/fonts/Noto%20Sans%20Regular/0-255.pbf?x=1"
+[ "$(requests | tail -1 | jq -r .path)" = /fonts/Noto%20Sans%20Regular/0-255.pbf ] || fail "glyph path: $(requests)"
+echo 'ok   only map paths are forwarded, glyph paths stay encoded'
