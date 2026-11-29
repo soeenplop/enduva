@@ -3,6 +3,7 @@ export {
   accountDeletions,
   consentSources,
   consents,
+  dataExports,
   devices,
   entitlements,
   profileGoals,

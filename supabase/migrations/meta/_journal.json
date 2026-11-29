@@ -71,6 +71,20 @@
       "when": 1795977454889,
       "tag": "20261129183734_onboarding_consent_security",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795977509102,
+      "tag": "20261129183829_data_exports",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795977512072,
+      "tag": "20261129183832_data_exports_security",
+      "breakpoints": true
     }
   ]
 }

@@ -109,7 +109,7 @@ export interface Access {
 }
 
 export interface TableCase {
-  readonly name: 'profiles' | 'user_settings' | 'entitlements' | 'consents' | 'devices';
+  readonly name: 'profiles' | 'user_settings' | 'entitlements' | 'consents' | 'devices' | 'data_exports';
   /** Column list and VALUES of a new row for `userId` that violates no constraint. */
   readonly newRow: (userId: string) => SQL;
   /**
@@ -166,6 +166,16 @@ export const TABLE_CASES: readonly TableCase[] = [
     access: {
       enduva_api: { insert: true, set: 'name = name', delete: false },
       enduva_worker: { insert: false, set: 'last_seen_at = last_seen_at', delete: false },
+    },
+  },
+  {
+    // A new row is `pending`; the seeded rows aren't, so the one-pending-per-user index never gets in the way.
+    name: 'data_exports',
+    newRow: (userId) => sql`(user_id) values (${userId})`,
+    freshUser: undefined,
+    access: {
+      enduva_api: { insert: true, ...NO_UPDATE_OR_DELETE },
+      enduva_worker: { insert: false, set: 'status = status', delete: false },
     },
   },
 ];

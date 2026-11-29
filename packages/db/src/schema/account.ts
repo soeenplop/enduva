@@ -204,3 +204,32 @@ export const accountDeletions = app.table(
     ),
   ],
 );
+
+/**
+ * Data exports (task 0.13c). `POST /v1/me/export` inserts a `pending` row; the worker builds the ZIP (one JSON file per
+ * user-owned table plus the user's Storage objects), stores it in the private `exports` bucket at
+ * `<user_id>/<id>.zip`, and marks the row `ready` with an expiry, or `failed`. After `expires_at` the worker deletes
+ * the object and marks the row `expired`. Rows are history and go only with the account (cascade from `profiles`).
+ */
+export const dataExports = app.table(
+  'data_exports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: userIdRef(),
+    status: text('status', { enum: ['pending', 'ready', 'failed', 'expired'] })
+      .notNull()
+      .default('pending'),
+    requestedAt: timestamptz('requested_at').notNull().defaultNow(),
+    completedAt: timestamptz('completed_at'),
+    expiresAt: timestamptz('expires_at'),
+  },
+  (t) => [
+    index('data_exports_user_id_idx').on(t.userId, t.requestedAt),
+    // At most one running export per user: the rate limit of `POST /v1/me/export`.
+    uniqueIndex('data_exports_one_pending_key')
+      .on(t.userId)
+      .where(sql`${t.status} = 'pending'`),
+    check('data_exports_status_check', sql`${t.status} in ('pending', 'ready', 'failed', 'expired')`),
+    check('data_exports_ready_expires_check', sql`${t.status} <> 'ready' or ${t.expiresAt} is not null`),
+  ],
+);

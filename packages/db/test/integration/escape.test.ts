@@ -54,7 +54,8 @@ describe.each(ACTORS)('$role without a user identity', (actor) => {
         const counts = await rolledBack(rawIdentityTx(db, actor.role, claims), async (tx) =>
           Promise.all(TABLE_CASES.map(({ name }) => rowCount(tx, sql`select 1 from ${tableSql(name)}`))),
         );
-        expect(counts).toEqual([0, 0, 0, 0, 0]);
+        // The worker's `worker_queue` scan on data_exports matches no seeded row (none is pending or overdue).
+        expect(counts).toEqual(TABLE_CASES.map(() => 0));
       });
 
       const inserts = TABLE_CASES.filter((table) => table.access[actor.role].insert);
