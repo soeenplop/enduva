@@ -28,8 +28,8 @@ The check name stays `apple` on both runners, so the `main` ruleset needs no cha
 
 ## Requirements on the Mac
 
-- The mac-runner runners registered to this repository with the labels above (currently `mac-runner-1021-1` and
-  `mac-runner-1021-2`).
+- The mac-runner runners registered to this repository with the labels above (currently `mac-runner-1` and
+  `mac-runner-2`).
 - **Xcode 27.2** in `/Applications` (any name, e.g. `Xcode.app`). The job's first step picks the installed Xcode
   whose version equals `XCODE_VERSION` in `ci.yml` and fails with a clear error if there is none. Bumping
   `XCODE_VERSION` means installing that Xcode on the Mac first.
