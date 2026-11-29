@@ -550,3 +550,30 @@ describe.skipIf(stack === undefined)('SSR isolation with real sessions', () => {
     }
   });
 });
+
+describe.skipIf(stack === undefined)('account deletion', () => {
+  it('deletes the account only after confirming, signs out and refuses its token', async () => {
+    const { page, errors, close } = await open();
+    const user = await newSession(stack!);
+    await page.context().addCookies(sessionCookies(user, 'E2Edelete0000000'));
+    await page.goto(`${origin}/profile`);
+    await page.getByRole('heading', { name: 'Delete account' }).waitFor();
+
+    // Cancel leaves the account alone.
+    await page.getByRole('button', { name: 'Delete account…' }).click();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    expect((await apiMe(user.accessToken)).status).toBe(200);
+
+    await page.getByRole('button', { name: 'Delete account…' }).click();
+    await page.getByRole('alert').filter({ hasText: 'Are you sure?' }).waitFor();
+    await page.getByRole('button', { name: 'Delete permanently' }).click();
+    await page.getByRole('status').filter({ hasText: 'Your account has been deleted.' }).waitFor();
+
+    expect((await apiMe(user.accessToken)).status).toBe(401);
+    expect((await loginCookies(page)).session).toBeUndefined();
+    await page.goto(`${origin}/profile`);
+    await page.waitForURL(`${origin}/sign-in?redirect=%2Fprofile`);
+    expect(errors).toEqual([]);
+    await close();
+  });
+});
