@@ -35,8 +35,13 @@ head=$2
 
 # NUL-delimited, unquoted paths. Without rename detection a rename shows up as a deletion of the old path and an
 # addition of the new one, so a file moved out of a watched directory still counts for that directory.
+# The diff goes to a file first: a process substitution would drop git's exit status, and a failed diff must stop
+# the script (set -e) so that CI runs everything instead of trusting an empty list.
+diff_file=$(mktemp)
+trap 'rm -f "$diff_file"' EXIT
+git diff --name-only --no-renames -z "$base" "$head" >"$diff_file"
 files=()
-while IFS= read -r -d '' file; do files+=("$file"); done < <(git diff --name-only --no-renames -z "$base" "$head")
+while IFS= read -r -d '' file; do files+=("$file"); done <"$diff_file"
 printf 'Changed files:\n' >&2
 printf '  %s\n' "${files[@]}" >&2
 
