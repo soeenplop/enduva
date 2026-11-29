@@ -29,15 +29,16 @@ Agents don't do this; the lead does it once after the merge.
    | --- | --- |
    | `GLITCHTIP_SECRET_KEY` | 64 random hex characters (`openssl rand -hex 32`) |
    | `GLITCHTIP_DB_PASSWORD` | 32+ random characters, URL-safe (letters and digits) |
-   | `GLITCHTIP_EMAIL_URL` | `smtp+ssl://resend:<api key>@smtp.resend.com:465`, with a **separate** restricted Resend key (sending only, domain `enduva.de`); sender is `noreply@enduva.de` |
+   | `GLITCHTIP_EMAIL_URL` | `smtp+ssl://resend:<api key>@smtp.resend.com:465`, with the app's sending-only Resend key (`RESEND_API_KEY`, owner decision 2026-11-29); sender is `noreply@enduva.de` |
 
 4. **Deploy without a domain.** GlitchTip lets anyone sign up while it has no user, whatever
    `ENABLE_USER_REGISTRATION` says, so the instance stays unreachable from outside until the operator exists.
    Leave the **Domains** tab empty and deploy. Wait until `migrate` has exited with 0 and `web`, `worker`,
    `postgres` and `valkey` run.
 5. **Operator account** (the only account), still without a domain: in the `web` container's terminal in Dokploy
-   run `./manage.py createsuperuser --email <operator email>` and enter a password from the password manager.
-   Then check, in the same terminal, that registration is closed:
+   run `./manage.py createsuperuser --noinput --email <operator email>`. This creates the account without a usable
+   password, so no password passes through whoever runs the command; the operator sets it after step 5 with
+   **Forgot password** on `https://errors.enduva.de` (this also proves that mail works). Then check, in the same terminal, that registration is closed:
    `python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/api/settings/').read())"`
    must show `"enableUserRegistration": false`. Only then: **Domains** tab, service `web`, host
    `errors.enduva.de`, port `8000`, HTTPS with Let's Encrypt, and redeploy. Check
@@ -47,13 +48,15 @@ Agents don't do this; the lead does it once after the merge.
    same before getting access.
 7. **Organization and projects:** create the organization `enduva`, then the projects `api` and `worker`
    (platform Node.js), `web` (React), `landing` (browser JavaScript, SDK in #173) and `ios` (Apple iOS, SDK in
-   #172). In every project's settings check that **Scrub IP addresses** is on. Alerts: the default issue alert
-   emails the operator.
+   #172). In every project's settings check that **Scrub IP addresses** is on. Alerts: projects start without
+   one, so add an issue alert per project that emails the operator (**Settings → Alerts**, or
+   `POST /api/0/projects/enduva/<project>/alerts/` with an auth token).
 8. **DSNs:** each project's **Settings → Client Keys (DSN)**. In the `production` compose service's
    **Environment** tab set `API_GLITCHTIP_DSN`, `WORKER_GLITCHTIP_DSN` and `WEB_GLITCHTIP_DSN` (see the
    [deploy runbook](deploy.md)). The next deploy from `main` picks them up; empty values keep error tracking off.
 9. **Backups (30 days):** **Settings → S3 Destinations**: add the encrypted backup bucket (the same as for the
-   nightly dumps, 06-deployment → Backups). In the `glitchtip` compose service → **Backups**: service `postgres`,
+   nightly dumps, 06-deployment → Backups). As of 2026-11-29 no destination exists yet (owner decision pending),
+   so GlitchTip has no backup; events expire after 30 days anyway. In the `glitchtip` compose service → **Backups**: service `postgres`,
    type PostgreSQL, database `glitchtip`, user `glitchtip`, password `GLITCHTIP_DB_PASSWORD`, daily (e.g.
    `0 3 * * *`), **keep the latest 30**. Run it once by hand and check that the dump arrives. The `uploads`
    volume holds only source maps and debug files (none uploaded yet) and needs no backup; Valkey holds nothing

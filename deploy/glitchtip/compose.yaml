@@ -15,6 +15,8 @@ x-glitchtip: &glitchtip
     VALKEY_URL: redis://valkey:6379/0
     SECRET_KEY: ${GLITCHTIP_SECRET_KEY:?}
     GLITCHTIP_DOMAIN: https://errors.enduva.de
+    # Host headers Django accepts: the public domain, plus localhost for checks from inside the container.
+    ALLOWED_HOSTS: errors.enduva.de,localhost,127.0.0.1
     DEFAULT_FROM_EMAIL: noreply@enduva.de
     # Alerts and password resets: smtp://<user>:<password>@<host>:<port> (runbook, Email).
     EMAIL_URL: ${GLITCHTIP_EMAIL_URL:?}
