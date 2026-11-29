@@ -16,6 +16,8 @@ export interface Storage {
   listBuckets(): Promise<string[]>;
   /** Paths of every object under `prefix` (a folder, without a trailing slash), recursively. */
   listObjects(bucket: string, prefix: string): Promise<string[]>;
+  /** Every object in the bucket, recursively, with when it was last written. */
+  listAll(bucket: string): Promise<StoredObject[]>;
   /** The object's bytes, or undefined if it doesn't exist. */
   download(bucket: string, path: string): Promise<Uint8Array | undefined>;
   /** Streams the object, or undefined if it doesn't exist. */
@@ -24,6 +26,11 @@ export interface Storage {
   upload(bucket: string, path: string, body: Uint8Array, contentType: string): Promise<void>;
   /** Deletes the objects; missing ones are ignored. */
   remove(bucket: string, paths: readonly string[]): Promise<void>;
+}
+
+export interface StoredObject {
+  readonly path: string;
+  readonly updatedAt: Date;
 }
 
 const TIMEOUT_MS = 30_000;
@@ -36,6 +43,8 @@ interface ListEntry {
   readonly name: string;
   /** null for a folder. */
   readonly id: string | null;
+  readonly updated_at?: string | null;
+  readonly created_at?: string | null;
 }
 
 /** A Storage client for the project at `supabaseUrl` (`https://<ref>.supabase.co`). The key is sent in headers only. */
@@ -76,8 +85,9 @@ export function supabaseStorage(supabaseUrl: string, secretKey: string): Storage
     }
   }
 
-  async function list(bucket: string, prefix: string): Promise<string[]> {
-    const paths: string[] = [];
+  /** Every object under `prefix` (`''` for the whole bucket), recursively. */
+  async function walk(bucket: string, prefix: string): Promise<StoredObject[]> {
+    const objects: StoredObject[] = [];
     for (let offset = 0; ; offset += PAGE) {
       const response = await ok(
         await request(`/object/list/${encodeURIComponent(bucket)}`, {
@@ -88,11 +98,11 @@ export function supabaseStorage(supabaseUrl: string, secretKey: string): Storage
       );
       const entries = (await response.json()) as ListEntry[];
       for (const entry of entries) {
-        const path = `${prefix}/${entry.name}`;
-        if (entry.id === null) paths.push(...(await list(bucket, path)));
-        else paths.push(path);
+        const path = prefix === '' ? entry.name : `${prefix}/${entry.name}`;
+        if (entry.id === null) objects.push(...(await walk(bucket, path)));
+        else objects.push({ path, updatedAt: new Date(entry.updated_at ?? entry.created_at ?? 0) });
       }
-      if (entries.length < PAGE) return paths;
+      if (entries.length < PAGE) return objects;
     }
   }
 
@@ -107,7 +117,8 @@ export function supabaseStorage(supabaseUrl: string, secretKey: string): Storage
       const response = await ok(await request('/bucket'));
       return ((await response.json()) as { id: string }[]).map((bucket) => bucket.id);
     },
-    listObjects: list,
+    listObjects: async (bucket, prefix) => (await walk(bucket, prefix)).map((object) => object.path),
+    listAll: (bucket) => walk(bucket, ''),
     async download(bucket, path) {
       const response = await get(bucket, path);
       return response === undefined ? undefined : new Uint8Array(await response.arrayBuffer());
