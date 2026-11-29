@@ -92,6 +92,7 @@ its environment and its domains, with DNS already resolving. To set it up from s
    | `SUPABASE_PUBLISHABLE_KEY` | Production publishable key |
    | `SUPABASE_SECRET_KEY` | Production secret key (`sb_secret_…`), for the worker's account deletions only. Create a dedicated one in the dashboard (API Keys → Secret keys) |
    | `TRUST_PROXY` | Traefik's address on `dokploy-network` (see below), or empty |
+   | `API_GLITCHTIP_DSN`, `WORKER_GLITCHTIP_DSN`, `WEB_GLITCHTIP_DSN` | DSNs of the GlitchTip `api`, `worker` and `web` projects, or empty (error tracking off) |
 
    Fixed in `deploy/compose.production.yaml`, not in Dokploy: `ENDUVA_WEB_ORIGIN=https://app.enduva.de` and the
    production Turnstile site key `ENDUVA_TURNSTILE_SITE_KEY=0x4AAAAAAGXBOONCBWDjvHnR` (public; its secret is set in

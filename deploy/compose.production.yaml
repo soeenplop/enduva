@@ -18,6 +18,8 @@ services:
       AUTH_ISSUER: ${AUTH_ISSUER:?}
       # Traefik's own address(es) only, never the dokploy-network subnet (apps/api README, Client IPs).
       TRUST_PROXY: ${TRUST_PROXY:-}
+      # GlitchTip DSN of the `api` project; empty turns error tracking off (apps/api README, Error tracking).
+      GLITCHTIP_DSN: ${API_GLITCHTIP_DSN:-}
     restart: unless-stopped
 
   # Same image, pg-boss over the session pooler as enduva_worker_login (apps/api README, Worker).
@@ -27,6 +29,7 @@ services:
     environment:
       NODE_ENV: production
       DATABASE_URL: ${WORKER_DATABASE_URL:?}
+      GLITCHTIP_DSN: ${WORKER_GLITCHTIP_DSN:-}
       # Auth Admin API for account deletion (apps/api README, Worker). The secret key never leaves this service.
       SUPABASE_URL: ${SUPABASE_URL:?}
       SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:?}
@@ -43,6 +46,8 @@ services:
       ENDUVA_WEB_ORIGIN: https://app.enduva.de
       # Production Turnstile site key: public, sent to the sign-in pages. The secret stays in Supabase Auth.
       ENDUVA_TURNSTILE_SITE_KEY: 0x4AAAAAAGXBOONCBWDjvHnR
+      # GlitchTip DSN of the `web` project, used by the server and sent to the browser; empty turns it off.
+      ENDUVA_GLITCHTIP_DSN: ${WEB_GLITCHTIP_DSN:-}
       # Map style through the first-party tile proxy below: the browser never talks to OpenFreeMap.
       ENDUVA_MAP_STYLE_URL: https://tiles.enduva.de/styles/liberty
     depends_on:

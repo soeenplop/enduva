@@ -75,6 +75,13 @@ const trustedProxies = z
     error: 'must be comma-separated proxy IPs or CIDRs (or loopback, linklocal, uniquelocal), not a hop count',
   });
 
+/** GlitchTip DSN (`https://<key>@errors.enduva.de/<project>`). Empty or unset turns error tracking off. */
+const glitchtipDsn = z
+  .string()
+  .refine((value) => value === '' || URL.canParse(value), { error: 'must be a DSN URL, or empty' })
+  .transform((value) => (value === '' ? undefined : value))
+  .optional();
+
 const loopbackHosts = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 /** An exact issuer or project URL: https (plain http only on a loopback host), no trailing slash, query, fragment or credentials. */
@@ -115,6 +122,7 @@ export const envSchema = z.object({
   /** Requests per client IP, endpoint and window. */
   THROTTLE_LIMIT: positiveInt.default(100),
   THROTTLE_TTL_SECONDS: positiveInt.default(60),
+  GLITCHTIP_DSN: glitchtipDsn,
 });
 
 export type Env = z.output<typeof envSchema>;
@@ -132,6 +140,7 @@ export const workerEnvSchema = z
      * Supabase project URL for the Auth Admin API (account deletion): `https://<project-ref>.supabase.co`. Set
      * together with the secret key; without both the worker runs no account deletions (local image checks).
      */
+    GLITCHTIP_DSN: glitchtipDsn,
     SUPABASE_URL: z
       .string()
       .refine((value) => isIssuer(value) && URL.parse(value)?.pathname === '/', {
