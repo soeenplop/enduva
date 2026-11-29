@@ -240,17 +240,15 @@ jobs:
   # app, run its unit tests and EnduvaKit's on the iOS simulator (see apps/apple/README.md, "Watch tests"), then the
   # checks that need Xcode (scripts/lint.sh assets). swift-format and SwiftLint run in apple-lint. The apps target
   # iOS/watchOS 27, so this needs Xcode 27.2 (XCODE_VERSION).
-  # Runner (docs/runbooks/apple-ci.md): pushes and pull requests from this repository run on GetMac's hosted
-  # `getmac-tahoe-rc` image (ephemeral M4 VM, Xcode 27.2); fork pull requests always run on GitHub's hosted `xcode-27`
-  # image, never on a billed or self-hosted runner. Neither has build caches; restoring them is slower than building.
+  # Runner (docs/runbooks/apple-ci.md): every event, fork pull requests included (owner decision 2026-11-29), runs on
+  # GetMac's hosted `getmac-tahoe-rc` image (ephemeral M4 VM, Xcode 27.2). The repository variable APPLE_RUNNER
+  # overrides the label, e.g. `xcode-27` if GetMac is down. No build caches; restoring them is slower than building.
   # Required (lead decision on PR #133); skipped on PRs that don't touch its inputs (see `changes`).
   apple:
     name: apple
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.apple != 'false' }}
-    runs-on: >-
-      ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
-        && 'getmac-tahoe-rc' || 'xcode-27' }}
+    runs-on: ${{ vars.APPLE_RUNNER || 'getmac-tahoe-rc' }}
     timeout-minutes: 45
     env:
       XCODE_VERSION: '27.2'

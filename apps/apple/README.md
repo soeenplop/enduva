@@ -20,8 +20,8 @@ scripts/test.sh            # iPhone tests on the simulator + Watch build; `ios` 
 scripts/lint.sh            # swift-format, SwiftLint, String Catalog and icon checks; `code` or `assets` for one
 ```
 
-CI runs `scripts/test.sh ios` and `scripts/lint.sh assets` in the `apple` job on GetMac's `getmac-tahoe-rc` image, or
-on GitHub's `xcode-27` image for fork pull requests ([runbook](../../docs/runbooks/apple-ci.md)), and
+CI runs `scripts/test.sh ios` and `scripts/lint.sh assets` in the `apple` job on GetMac's `getmac-tahoe-rc` image,
+fork pull requests included ([runbook](../../docs/runbooks/apple-ci.md)), and
 `scripts/lint.sh code` (swift-format, SwiftLint) in the `apple-lint` job on Linux, in the official Swift image of the
 same Swift version. Package versions come only from the committed
 `Enduva.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`. [`EnduvaAPIClient`](EnduvaAPIClient)

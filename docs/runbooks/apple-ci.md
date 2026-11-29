@@ -6,7 +6,7 @@ Where the macOS jobs run:
 | -------------------------------------------------------- | -------------- | ----------------------------------------------------------------- |
 | [`ci.yml`](../../.github/workflows/ci.yml)                 | `swift-client` | `ubuntu-24.04`, official Swift image                              |
 | [`ci.yml`](../../.github/workflows/ci.yml)                 | `apple-lint`   | `ubuntu-24.04`, official Swift image + SwiftLint's Linux release  |
-| [`ci.yml`](../../.github/workflows/ci.yml)                 | `apple`        | GetMac `getmac-tahoe-rc`, or GitHub's `xcode-27` for forks (below) |
+| [`ci.yml`](../../.github/workflows/ci.yml)                 | `apple`        | GetMac `getmac-tahoe-rc` (all events, forks included)            |
 | [`testflight.yml`](../../.github/workflows/testflight.yml) | `upload`       | GetMac `getmac-tahoe-rc`                                          |
 
 ## GetMac
@@ -28,18 +28,19 @@ the queue. Until the repository is connected, jobs with a GetMac label wait for 
 
 ## Which runner the `apple` job picks
 
-- **GetMac `getmac-tahoe-rc`:** pushes to `main` and pull requests whose head branch is in `soeenplop/enduva`.
-- **GitHub-hosted `xcode-27`:** every pull request from a fork. **Owner rule:** fork code never runs on a billed or
-  self-hosted runner. Fork PR workflows also need approval (repository setting).
+Every event runs on GetMac `getmac-tahoe-rc`, pull requests from forks included. **Owner decision (2026-11-29):** fork
+jobs may run on GetMac because its runners are ephemeral VMs, deleted after each job, so fork code can't persist or
+reach anything outside its job. Fork PR workflows from external contributors still need approval (repository
+setting), which also keeps them from using GetMac minutes unasked. Fork code never runs on a persistent self-hosted
+machine.
 
-The check name stays `apple` on both runners, so the `main` ruleset needs no change.
+The check name stays `apple`, so the `main` ruleset needs no change.
 
 ## Emergency: back to `xcode-27`
 
-If GetMac is down or out of minutes, the required `apple` check waits for a runner. Switch the label back in a PR:
-
-- `ci.yml`, `apple` job: replace `'getmac-tahoe-rc'` with `'xcode-27'` in `runs-on`.
-- `testflight.yml`: `runs-on: xcode-27`.
+If GetMac is down or out of minutes, the required `apple` check waits for a runner. Set the repository variable
+`APPLE_RUNNER` to `xcode-27` (Settings → Secrets and variables → Actions → Variables); both `ci.yml` and
+`testflight.yml` read it. Delete the variable to go back to GetMac.
 
 `xcode-27` has `/Applications/Xcode_27.2.app` as well, so nothing else changes. A queued job keeps its runner, so
 cancel and re-run it after the switch has merged.

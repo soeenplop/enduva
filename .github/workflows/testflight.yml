@@ -19,7 +19,7 @@ concurrency:
 jobs:
   upload:
     name: upload (TestFlight)
-    runs-on: getmac-tahoe-rc
+    runs-on: ${{ vars.APPLE_RUNNER || 'getmac-tahoe-rc' }}
     timeout-minutes: 60
     environment: testflight
     env:
