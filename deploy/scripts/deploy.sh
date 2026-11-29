@@ -60,7 +60,7 @@ registry="${IMAGE_REGISTRY:-ghcr.io/soeenplop}"
 rendered="$(mktemp)"
 trap 'rm -f "$rendered"' EXIT
 cp deploy/compose.production.yaml "$rendered"
-for image in api web landing; do
+for image in api web landing tiles; do
   digest="$(jq -r --arg image "$image" '.[$image] // ""' "$DIGESTS")"
   if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
     echo "::error::No sha256 digest for the $image image in $DIGESTS. Refusing to deploy." >&2

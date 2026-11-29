@@ -80,7 +80,14 @@ describe('schema app', () => {
       sql`select relname::text as table from pg_class
           where relnamespace = 'app'::regnamespace and relkind in ('r', 'p') order by 1`,
     );
-    expect(rows.map((row) => row.table)).toEqual(['consents', 'devices', 'entitlements', 'profiles', 'user_settings']);
+    expect(rows.map((row) => row.table)).toEqual([
+      'account_deletions',
+      'consents',
+      'devices',
+      'entitlements',
+      'profiles',
+      'user_settings',
+    ]);
   });
 
   it('has every table owned by enduva_owner, with row-level security enabled, forced and a policy', async () => {
@@ -239,6 +246,7 @@ describe('runtime role grants', () => {
           from grants group by role, privilege, "table" order by 1`,
     );
     expect(rows.map((row) => row.grant)).toEqual([
+      'enduva_api INSERT account_deletions(user_id)',
       'enduva_api INSERT consents(consent_version, purpose, user_id)',
       'enduva_api INSERT devices(auth_session_id, kind, last_seen_at, name, user_id)',
       'enduva_api INSERT profiles(avatar_path, birth_date, display_name, height_cm, locale, onboarding_completed_at, sex, time_zone, user_id)',
@@ -254,11 +262,13 @@ describe('runtime role grants', () => {
       'enduva_api UPDATE user_settings(health_sync, notification_prefs, theme, week_start)',
       'enduva_worker DELETE profiles(*)',
       'enduva_worker INSERT entitlements(external_id, source, tier, user_id, valid_from, valid_until)',
+      'enduva_worker SELECT account_deletions(*)',
       'enduva_worker SELECT consents(*)',
       'enduva_worker SELECT devices(*)',
       'enduva_worker SELECT entitlements(*)',
       'enduva_worker SELECT profiles(*)',
       'enduva_worker SELECT user_settings(*)',
+      'enduva_worker UPDATE account_deletions(completed_at)',
       'enduva_worker UPDATE consents(revoked_at)',
       'enduva_worker UPDATE devices(last_seen_at, revoked_at)',
       'enduva_worker UPDATE entitlements(tier, valid_from, valid_until)',

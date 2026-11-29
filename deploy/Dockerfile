@@ -3,6 +3,7 @@
 #   docker build -f deploy/Dockerfile --target api .       API and worker (one image, two entrypoints)
 #   docker build -f deploy/Dockerfile --target web .       web app, SSR on Node
 #   docker build -f deploy/Dockerfile --target landing .   landing page, static files on nginx
+#   docker build -f deploy/Dockerfile --target tiles .     tile proxy, caching nginx in front of OpenFreeMap
 #
 # Base images are pinned by digest (Renovate bumps tag and digest together). The build stages use the same Node
 # 24 release as the distroless runtime.
@@ -85,3 +86,13 @@ COPY --from=landing-build /repo/apps/landing/dist/client /usr/share/nginx/html
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
   CMD ["wget", "-q", "--spider", "http://127.0.0.1:8080/robots.txt"]
+
+# Tile proxy (task 0.12f, tiles.nginx.conf.template): the same unprivileged nginx, no build stage. The entrypoint
+# renders the template with these two values; the local compose and the header test override them.
+FROM nginxinc/nginx-unprivileged:1.30.6-alpine-slim@sha256:5d8bb9437d74a600ec5dbf90c035451c724dc33eac8d3a71078f6f8612c345f6 AS tiles
+ENV TILES_UPSTREAM=https://tiles.openfreemap.org \
+    TILES_PUBLIC_ORIGIN=https://tiles.enduva.de
+COPY deploy/tiles.nginx.conf.template /etc/nginx/templates/default.conf.template
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD ["wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"]

@@ -48,6 +48,14 @@ export async function withWorkerTx<T>(
   return withIdentityTx(db, 'enduva_worker', { sub: userId, role: 'enduva_worker' }, fn, config);
 }
 
+/**
+ * Runs `fn` in one transaction as the worker role, acting for **no** user: every `own_rows` policy matches nothing.
+ * Only cross-user policies apply, which today is the worker reading the user IDs of pending account deletions.
+ */
+export async function withWorkerScanTx<T>(db: Database, fn: (tx: Transaction) => Promise<T>): Promise<T> {
+  return withIdentityTx(db, 'enduva_worker', { role: 'enduva_worker' }, fn, undefined);
+}
+
 function withIdentityTx<T>(
   db: Database,
   role: 'enduva_api' | 'enduva_worker',

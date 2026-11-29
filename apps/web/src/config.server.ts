@@ -41,6 +41,15 @@ export function webOrigin(requestUrl: string): string {
   return new URL(requestUrl).origin;
 }
 
+/**
+ * MapLibre style URL. Production points at the first-party tile proxy (`https://tiles.enduva.de`, task 0.12f), so
+ * the browser never requests tiles, glyphs or sprites from a third party. `pnpm dev` defaults to the local proxy
+ * (`deploy/compose.yaml`, port 3003).
+ */
+export function mapStyleUrl(): string {
+  return new URL(required('ENDUVA_MAP_STYLE_URL', 'http://127.0.0.1:3003/styles/liberty')).href;
+}
+
 /** Cloudflare's documented test site key: always passes, and only works with the test secret (supabase/config.toml). */
 const TURNSTILE_TEST_SITE_KEY = '1x00000000000000000000AA';
 
