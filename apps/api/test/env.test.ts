@@ -43,6 +43,15 @@ describe('loadEnv', () => {
     expect(loadEnv({ AUTH_ISSUER: issuer, DATABASE_URL: url, TRUST_PROXY: '' })).toMatchObject({ TRUST_PROXY: [] });
   });
 
+  it('turns error tracking off for an empty or missing GLITCHTIP_DSN', () => {
+    expect(loadEnv({ AUTH_ISSUER: issuer, DATABASE_URL: url, GLITCHTIP_DSN: '' }).GLITCHTIP_DSN).toBeUndefined();
+    expect(loadEnv({ AUTH_ISSUER: issuer, DATABASE_URL: url }).GLITCHTIP_DSN).toBeUndefined();
+    const dsn = 'https://key@errors.enduva.de/1';
+    expect(loadEnv({ AUTH_ISSUER: issuer, DATABASE_URL: url, GLITCHTIP_DSN: dsn })).toMatchObject({
+      GLITCHTIP_DSN: dsn,
+    });
+  });
+
   it('keeps an explicit PORT=0 for an ephemeral port', () => {
     expect(loadEnv({ AUTH_ISSUER: issuer, DATABASE_URL: url, PORT: '0' })).toMatchObject({ PORT: 0 });
   });
@@ -96,6 +105,7 @@ describe('loadEnv', () => {
     ['AUTH_ISSUER', 'not a url'],
     ['AUTH_JWT_ALGORITHM', 'HS256'],
     ['AUTH_JWT_ALGORITHM', 'none'],
+    ['GLITCHTIP_DSN', 'not a url'],
   ])('refuses %s=%s', (name, value) => {
     expect(() => loadEnv({ AUTH_ISSUER: issuer, DATABASE_URL: url, [name]: value })).toThrow(
       new RegExp(`^Invalid environment:\\n  ${name}: `),

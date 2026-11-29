@@ -18,6 +18,8 @@ services:
       AUTH_ISSUER: ${AUTH_ISSUER:?}
       # Traefik's own address(es) only, never the dokploy-network subnet (apps/api README, Client IPs).
       TRUST_PROXY: ${TRUST_PROXY:-}
+      # GlitchTip DSN of the `api` project; empty turns error tracking off (apps/api README, Error tracking).
+      GLITCHTIP_DSN: ${API_GLITCHTIP_DSN:-}
     restart: unless-stopped
 
   # Same image, pg-boss over the session pooler as enduva_worker_login (apps/api README, Worker).
@@ -27,6 +29,7 @@ services:
     environment:
       NODE_ENV: production
       DATABASE_URL: ${WORKER_DATABASE_URL:?}
+      GLITCHTIP_DSN: ${WORKER_GLITCHTIP_DSN:-}
     healthcheck:
       disable: true
     restart: unless-stopped
