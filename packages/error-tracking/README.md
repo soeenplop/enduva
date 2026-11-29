@@ -14,6 +14,7 @@ Sentry.init({ dsn, environment, ...privacyOptions });
 - `beforeBreadcrumb` (`scrubBreadcrumb`) drops console breadcrumbs and keeps only method, status and query-free
   URLs of the others.
 - Strings that pass (messages, exception values, tags) lose query strings, fragments, URL credentials, bearer
-  tokens, JWTs, email addresses and double-quoted values (Postgres and `JSON.parse` quote the offending input).
+  tokens, JWTs, email addresses, `{…}` objects and double-quoted values (Postgres and `JSON.parse` quote the
+  offending input).
 
 Pure TypeScript with only type imports from `@sentry/core`, so it runs in Node and the browser.

@@ -5,7 +5,8 @@
 // not sent. Request and response bodies, cookies, headers, query strings, `extra`, local variables and console
 // breadcrumbs never pass. The only user field is a pseudonymous `id` (our internal user ID, never an email), and
 // `ip_address: null` tells the server not to fill in the client IP. Strings that pass (messages, exception values,
-// URLs) lose query strings, fragments, credentials, bearer tokens, JWTs, email addresses and double-quoted values.
+// URLs) lose query strings, fragments, credentials, bearer tokens, JWTs, email addresses, serialized objects and
+// double-quoted values.
 import type { Breadcrumb, ErrorEvent, Event, Exception, User } from '@sentry/core';
 
 const FILTERED = '[Filtered]';
@@ -49,6 +50,8 @@ const stringRules: readonly (readonly [RegExp, string])[] = [
   // JWTs (header and payload are base64url JSON, so they start with `eyJ`).
   [/\beyJ[\w-]*\.[\w-]*\.[\w-]*/g, FILTERED],
   [/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, FILTERED],
+  // Serialized objects, e.g. a request body echoed into a message, keys included.
+  [/\{.*\}/gs, `{${FILTERED}}`],
   // Quoted values: Postgres and JSON.parse echo the offending input in double quotes.
   [/"[^"]*"/g, `"${FILTERED}"`],
 ];
