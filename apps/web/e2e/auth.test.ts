@@ -592,7 +592,10 @@ describe.skipIf(stack === undefined)('account deletion', () => {
     expect(await page.getByRole('button', { name: 'Request data export' }).count()).toBe(0);
 
     // Nothing is ready yet (no worker here): the download route sends the browser back to the profile.
-    const res = await page.goto(`${origin}/data-export`);
+    const { sub } = JSON.parse(Buffer.from(user.accessToken.split('.')[1] ?? '', 'base64url').toString()) as {
+      sub: string;
+    };
+    const res = await page.goto(`${origin}/data-export?account=${sub}`);
     expect(res?.url()).toBe(`${origin}/profile`);
     expect(errors).toEqual([]);
     await close();

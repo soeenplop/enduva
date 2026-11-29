@@ -224,10 +224,16 @@ function DataExportSection({ userId }: Readonly<{ userId: string }>) {
   const hydrated = useHydrated();
   const queryKey = ['data-export', userId];
   const unavailable = (): DataExportResult => ({ ok: false, error: 'unavailable' });
-  const { data } = useQuery({
+  // A transient failure throws, so the query keeps the last known export (and its polling) and only marks an error.
+  const { data, isError } = useQuery({
     queryKey,
-    queryFn: () => getExportStatus({ data: { userId } }).catch(unavailable),
+    queryFn: async () => {
+      const result = await getExportStatus({ data: { userId } }).catch(unavailable);
+      if (!result.ok && result.error === 'unavailable') throw new Error('Export status unavailable');
+      return result;
+    },
     enabled: hydrated,
+    retry: false,
     refetchInterval: (query) =>
       query.state.data?.ok === true && query.state.data.export.status === 'pending' ? EXPORT_POLL_MS : false,
   });
@@ -258,7 +264,8 @@ function DataExportSection({ userId }: Readonly<{ userId: string }>) {
   if (data !== undefined) settle(data);
   const status = data?.ok === true ? data.export : undefined;
   const expiresAt = status?.expiresAt == null ? undefined : new Date(status.expiresAt);
-  const canRequest = status !== undefined && status.status !== 'pending' && status.status !== 'ready';
+  // Also offered when the status can't be loaded: the request answers with the current export either way.
+  const canRequest = status === undefined ? isError : status.status !== 'pending' && status.status !== 'ready';
   return (
     <section aria-labelledby="data-export-title" className="flex flex-col gap-3 border-t border-border pt-6">
       <h2 id="data-export-title" className="text-lead font-bold">
@@ -275,14 +282,19 @@ function DataExportSection({ userId }: Readonly<{ userId: string }>) {
             </time>
           </p>
           {/* A document request: the server streams the file with the session cookie. */}
-          <a href="/data-export" download className={`${primaryButton} self-start`}>
+          {/* Bound to the account shown here: a stale tab never downloads another account's export. */}
+          <a
+            href={`/data-export?account=${encodeURIComponent(userId)}`}
+            download
+            className={`${primaryButton} self-start`}
+          >
             {m.profile_export_download()}
           </a>
         </div>
       )}
       {status?.status === 'failed' && <p className="text-danger">{m.profile_export_failed()}</p>}
       {status?.status === 'expired' && <p className="text-muted">{m.profile_export_expired()}</p>}
-      {(failed || data?.ok === false) && (
+      {(failed || (isError && status === undefined)) && (
         <p role="alert" className="text-danger">
           {m.profile_export_error()}
         </p>
@@ -294,7 +306,7 @@ function DataExportSection({ userId }: Readonly<{ userId: string }>) {
           disabled={pending}
           onClick={() => void request()}
         >
-          {status.status === 'none' ? m.profile_export_start() : m.profile_export_again()}
+          {status === undefined || status.status === 'none' ? m.profile_export_start() : m.profile_export_again()}
         </button>
       )}
     </section>
