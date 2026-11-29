@@ -66,9 +66,17 @@ function pick<T extends object>(source: T, fields: Iterable<keyof T>): Partial<T
   return picked;
 }
 
-/** A URL or path without credentials, query string and fragment. */
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+/**
+ * A URL or path without credentials, query string and fragment, with UUIDs replaced by `:id` (e.g. the Auth Admin
+ * URL of a deleted account must not outlive it in a breadcrumb).
+ */
 export function scrubUrl(value: string): string {
-  return value.replace(/[?#].*$/s, '').replace(/(\/\/)[^/@]+@/, '$1');
+  return value
+    .replace(/[?#].*$/s, '')
+    .replace(/(\/\/)[^/@]+@/, '$1')
+    .replace(UUID, ':id');
 }
 
 function scrubUser(user: User | undefined): User {
