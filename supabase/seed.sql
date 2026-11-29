@@ -61,11 +61,11 @@ values
   ('0000000a-0000-4000-8000-00000000000a', 'free', 'manual'),
   ('0000000b-0000-4000-8000-00000000000b', 'premium', 'manual');
 
-insert into app.consents (user_id, purpose, consent_version)
+insert into app.consents (user_id, purpose, consent_version, granted_source)
 values
-  ('0000000a-0000-4000-8000-00000000000a', 'health_data', '2026-11'),
-  ('0000000b-0000-4000-8000-00000000000b', 'health_data', '2026-11'),
-  ('0000000b-0000-4000-8000-00000000000b', 'ai_nutrition', '2026-11');
+  ('0000000a-0000-4000-8000-00000000000a', 'health_data', '2026-11', 'web'),
+  ('0000000b-0000-4000-8000-00000000000b', 'health_data', '2026-11', 'web'),
+  ('0000000b-0000-4000-8000-00000000000b', 'ai_nutrition', '2026-11', 'ios');
 
 insert into app.devices (user_id, kind, name, auth_session_id)
 values

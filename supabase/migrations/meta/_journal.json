@@ -57,6 +57,20 @@
       "when": 1795920380083,
       "tag": "20261129024620_account_deletion_api_read",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795977445037,
+      "tag": "20261129183725_onboarding_consent",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795977454889,
+      "tag": "20261129183734_onboarding_consent_security",
+      "breakpoints": true
     }
   ]
 }
