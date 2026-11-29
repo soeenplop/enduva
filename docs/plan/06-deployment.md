@@ -103,7 +103,7 @@ flowchart LR
 ## Observability & operations
 
 - **Logs:** pino JSON → Dokploy log viewer. Request IDs propagated to clients in the `x-request-id` header. Logs never contain health payloads or tokens. Client IPs are truncated. **Tile and share paths** are not logged together with client IPs or referrers anywhere (API, tile proxy, Traefik ingress); see 0.12f.
-- **Errors:** self-hosted **GlitchTip** (separate Dokploy compose stack with its own Postgres + Valkey, at `errors.enduva.de`, task 0.12e) for API, worker, web, landing and iOS, via the Sentry SDKs. Its database is included in the nightly dumps. Alerts go out by email.
+- **Errors:** self-hosted **GlitchTip** (separate Dokploy compose stack with its own Postgres + Valkey, at `errors.enduva.de`, task 0.12e; [`deploy/glitchtip/compose.yaml`](../../deploy/glitchtip/compose.yaml), [runbook](../runbooks/glitchtip.md)) for API, worker, web, landing and iOS, via the Sentry SDKs with a shared privacy scrubber (`packages/error-tracking`). Its database is backed up daily with 30-day retention. Alerts go out by email.
 - **Uptime:** health checks in Dokploy plus an external uptime monitor (e.g. Uptime Kuma on Dokploy) for landing, app and API.
 - **Backups:**
   - *Database:* Supabase Pro daily backups (prod). PITR is a **paid add-on on top of Pro** and only added if the data volume justifies it (budget decision with T13a). Plus a nightly encrypted `pg_dump` to S3-compatible storage (GitHub Actions cron) for the owner's own retention (30 days).
