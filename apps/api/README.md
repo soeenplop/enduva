@@ -60,7 +60,8 @@ connection switches to `enduva_worker` once and keeps that role for its session.
 - **Account deletion** (0.13b, [`src/account-deletion`](src/account-deletion)): `DELETE /v1/me` records the
   deletion in `app.account_deletions` and revokes the account's devices; from that commit on the session check
   refuses every token of the account. The worker picks up pending deletions at start and every 15 s and purges each:
-  it deletes the user's jobs (a running one loses its payload and output), their rows (cascade from `profiles`) and Storage objects, hard-deletes
+  it deletes the user's jobs (a running one keeps only `{userId}`, and the deletion stays pending until no job of the
+  user is left), their rows (cascade from `profiles`) and Storage objects, hard-deletes
   the Auth user through the Admin API and stamps `completed_at`. Every step is idempotent, so a failed purge is
   retried on the next run. It needs `SUPABASE_URL` (`https://<project-ref>.supabase.co`) and `SUPABASE_SECRET_KEY`
   (never logged), set together; without them the worker runs no deletions and says so at start. Locally:
