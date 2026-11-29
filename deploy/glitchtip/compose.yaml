@@ -22,10 +22,12 @@ x-glitchtip: &glitchtip
     ENABLE_USER_REGISTRATION: 'False'
     ENABLE_SOCIAL_APPS_USER_REGISTRATION: 'False'
     ENABLE_ORGANIZATION_CREATION: 'False'
-    # Events, files and everything else are deleted after 30 days; no cold storage is configured.
+    # Events, files, releases and everything else are deleted after 30 days; no cold storage is configured.
     GLITCHTIP_RETENTION_DAYS: '30'
     GLITCHTIP_EVENT_RETENTION_DAYS: '30'
     GLITCHTIP_EVENT_HOT_DAYS: '30'
+    # Release metadata has its own default (365 days).
+    GLITCHTIP_RELEASE_RETENTION_DAYS: '30'
     # Server-side scrubbing as a second line behind the SDK scrubber: sensitive keys, card numbers, private keys
     # and emails are replaced at ingest for every project.
     GLITCHTIP_PII_SCRUB_DEFAULT: '{"enabled": true, "scrub_emails": true}'

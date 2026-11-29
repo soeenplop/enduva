@@ -7,7 +7,7 @@ SDKs and the shared privacy scrubber ([`packages/error-tracking`](../../packages
 they send nothing, so this setup can happen any time after the merge.
 
 What the stack enforces on its own: open registration off after the first (operator) account, also for social
-login; only superusers create organizations; events and files deleted after 30 days, no cold storage;
+login; only superusers create organizations; events, files and release metadata deleted after 30 days, no cold storage;
 server-side PII scrubbing for every project (sensitive keys, card numbers, private keys, emails) behind the SDK
 scrubber; logs, uptime, MCP, Django admin and OpenAPI off.
 
@@ -31,12 +31,17 @@ Agents don't do this; the lead does it once after the merge.
    | `GLITCHTIP_DB_PASSWORD` | 32+ random characters, URL-safe (letters and digits) |
    | `GLITCHTIP_EMAIL_URL` | `smtp+ssl://resend:<api key>@smtp.resend.com:465`, with a **separate** restricted Resend key (sending only, domain `enduva.de`); sender is `noreply@enduva.de` |
 
-4. **Domains** tab: service `web`, host `errors.enduva.de`, port `8000`, HTTPS with Let's Encrypt. Deploy and wait
-   until `migrate` has exited with 0 and `web`, `worker`, `postgres` and `valkey` run.
-5. **Operator account** (the only account): in the `web` container's terminal in Dokploy run
-   `./manage.py createsuperuser --email <operator email>` and enter a password from the password manager. Since
-   it is the first user, registration closes with it: `https://errors.enduva.de/api/settings/` must show
-   `"enableUserRegistration": false`, and the sign-up page must refuse.
+4. **Deploy without a domain.** GlitchTip lets anyone sign up while it has no user, whatever
+   `ENABLE_USER_REGISTRATION` says, so the instance stays unreachable from outside until the operator exists.
+   Leave the **Domains** tab empty and deploy. Wait until `migrate` has exited with 0 and `web`, `worker`,
+   `postgres` and `valkey` run.
+5. **Operator account** (the only account), still without a domain: in the `web` container's terminal in Dokploy
+   run `./manage.py createsuperuser --email <operator email>` and enter a password from the password manager.
+   Then check, in the same terminal, that registration is closed:
+   `python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/api/settings/').read())"`
+   must show `"enableUserRegistration": false`. Only then: **Domains** tab, service `web`, host
+   `errors.enduva.de`, port `8000`, HTTPS with Let's Encrypt, and redeploy. Check
+   `https://errors.enduva.de/api/settings/` once more and that the sign-up page refuses.
 6. **2FA:** sign in, **Profile → Security**, add an authenticator app (TOTP), store the recovery codes in the
    password manager. Every further operator account (created by the operator only, never by sign-up) does the
    same before getting access.
@@ -65,21 +70,21 @@ After the DSNs are set and a deploy from `main` went through:
    docker exec <api container> /nodejs/bin/node --input-type=module -e "
      const t = await import('/app/dist/error-tracking.js');
      t.initErrorTracking({ dsn: process.env.GLITCHTIP_DSN, service: 'api', environment: 'production' });
-     t.captureError(new Error('glitchtip smoke: weight \"81.4\" for runner@example.com?token=secret'),
-       { userId: '00000000-0000-4000-8000-000000000000', route: '/v1/smoke' });
+     t.captureError(new Error('glitchtip smoke: weight 81.4 for runner@example.com?token=secret'),
+       { userId: '00000000-0000-4000-8000-000000000000', route: '/v1/smoke', requestId: 'smoke' });
      await t.flushErrorTracking();"
    ```
 
    It appears in the `api` project within a minute. The worker uses the same module (`service: 'worker'`, in the
    `worker` container).
 2. **Web (browser):** on `https://app.enduva.de`, signed in with a synthetic account, run in the devtools console
-   `setTimeout(() => { throw new Error('glitchtip smoke: weight "81.4" ?token=secret'); })`. The SDK's global
+   `setTimeout(() => { throw new Error('glitchtip smoke: weight 81.4 ?token=secret'); })`. The SDK's global
    handler reports it (network tab: a request to `errors.enduva.de/api/<id>/envelope/`); it appears in the `web`
    project with the account's UUID as user.
 3. **Inspect the stored events** (the G1 check of 0.12e): open each event, **JSON** view. Expected:
    - `user` has only `id` (the UUID) and, for browser events, at most a /24 `ip_address` (#179 removes it);
-   - the messages read `weight "[Filtered]" for [Filtered]?[Filtered]` (API) and `weight "[Filtered]" ?[Filtered]`
-     (web);
+   - the exception value is `[Filtered]`: no message text reaches GlitchTip, only type, stack, route and request
+     ID (find the full context in the logs by the request ID);
    - no `request.data`, `cookies`, `headers` or `query_string`, no `extra`, no breadcrumbs with bodies or query
      strings, no health values anywhere.
 
