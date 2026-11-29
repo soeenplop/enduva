@@ -146,7 +146,8 @@ unhandled rejections. Without a DSN the SDK is never started, so local developme
 
 Every event passes the shared privacy scrubber [`@enduva/error-tracking`](../../packages/error-tracking): no
 bodies, cookies, headers, query strings, local variables or IPs, only a pseudonymous user ID, and messages with
-quoted values, tokens and emails filtered. There is no tracing.
+quoted values, tokens and emails filtered. There is no tracing. Server setup and the test exception:
+[GlitchTip runbook](../../docs/runbooks/glitchtip.md).
 
 ## OpenAPI
 

@@ -2,7 +2,8 @@
 
 Container images and the local compose stack (task 0.12a), and the receipt-gated Dokploy production deploy (task
 0.12c, [`06-deployment.md`](../docs/plan/06-deployment.md)). Owner setup and the first deploy:
-[`docs/runbooks/deploy.md`](../docs/runbooks/deploy.md).
+[`docs/runbooks/deploy.md`](../docs/runbooks/deploy.md). Error tracking runs as a separate compose service,
+[`glitchtip/compose.yaml`](glitchtip/compose.yaml) ([runbook](../docs/runbooks/glitchtip.md)).
 
 ## Images
 
