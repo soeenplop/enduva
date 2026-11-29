@@ -134,8 +134,8 @@ export const workerEnvSchema = z
      */
     SUPABASE_URL: z
       .string()
-      .refine(isIssuer, {
-        error: 'must be the exact https project URL without a trailing slash (http only on a loopback host)',
+      .refine((value) => isIssuer(value) && URL.parse(value)?.pathname === '/', {
+        error: 'must be the exact https project URL, no path or trailing slash (http only on a loopback host)',
       })
       .optional(),
     /** Supabase secret key (`sb_secret_…`), only for the Auth Admin API. Never logged. */

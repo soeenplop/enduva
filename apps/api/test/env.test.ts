@@ -179,5 +179,8 @@ describe('loadWorkerEnv', () => {
     const plainHttp = { ...auth, SUPABASE_URL: 'http://abc.supabase.co' };
     expect(() => loadWorkerEnv({ DATABASE_URL: workerUrl, ...plainHttp })).toThrow('SUPABASE_URL: must be');
     expect(() => loadWorkerEnv({ DATABASE_URL: workerUrl, ...plainHttp })).not.toThrow(/s3cret-key/);
+    // The issuer is no project URL: the Admin API path would be appended to it twice.
+    const issuer = { ...auth, SUPABASE_URL: 'https://abc.supabase.co/auth/v1' };
+    expect(() => loadWorkerEnv({ DATABASE_URL: workerUrl, ...issuer })).toThrow('SUPABASE_URL: must be');
   });
 });
