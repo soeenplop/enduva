@@ -1,0 +1,119 @@
+import EnduvaAPIClient
+import Foundation
+import Observation
+
+/// The app's session: signed out, or signed in with tokens kept in a `TokenStore`. Hands the API client an access
+/// token that is refreshed shortly before it expires, one refresh at a time (Auth rotates refresh tokens, so two
+/// parallel refreshes would end the session).
+@MainActor @Observable
+public final class AuthModel {
+    public enum State: Equatable, Sendable {
+        case signedOut
+        case signedIn(email: String)
+    }
+
+    public private(set) var state: State
+    public let config: AppConfig
+
+    private let auth: AuthAPI
+    private let store: any TokenStore
+    private let now: @Sendable () -> Date
+    @ObservationIgnored private var tokens: AuthTokens?
+    @ObservationIgnored private var refreshing: Task<AuthTokens, any Error>?
+
+    /// An access token is refreshed when it has less than this left, so it doesn't expire on its way to the API.
+    static let refreshMargin: TimeInterval = 60
+
+    public init(auth: AuthAPI, store: any TokenStore, now: @escaping @Sendable () -> Date = Date.init) {
+        self.auth = auth
+        self.store = store
+        self.now = now
+        config = auth.config
+        tokens = store.load()
+        state = tokens.map { .signedIn(email: $0.email) } ?? .signedOut
+    }
+
+    public func signIn(email: String, password: String, captchaToken: String) async throws(AuthError) {
+        start(try await auth.signIn(email: email, password: password, captchaToken: captchaToken))
+    }
+
+    /// Finishes an OAuth sign-in with the code Auth redirected to the callback URL.
+    public func signIn(code: String, verifier: String) async throws(AuthError) {
+        start(try await auth.exchangeCode(code, verifier: verifier))
+    }
+
+    public func googleEnabled() async -> Bool { await auth.googleEnabled() }
+
+    public func authorizeURL(provider: String, pkce: PKCE) -> URL {
+        auth.authorizeURL(provider: provider, codeChallenge: pkce.challenge)
+    }
+
+    /// Signs out here and tries to end the session at Auth. The local session ends in every case; if Auth can't be
+    /// reached, tokens already issued stay valid at the API until they expire (at most an hour), as on the web.
+    /// Auth's logout needs a valid bearer, so an expiring access token is refreshed first (joining a refresh already in
+    /// flight); the fresh tokens are only used for the logout and never stored. If that refresh fails, the old token
+    /// is still used while it hasn't expired.
+    public func signOut() async {
+        guard let ended = tokens else { return end() }
+        let inFlight = refreshing
+        end()
+        var bearer = ended.accessToken
+        if ended.expiresAt.timeIntervalSince(now()) <= Self.refreshMargin {
+            let refresh = inFlight ?? Task { [auth] in try await auth.refresh(ended.refreshToken) }
+            if let fresh = try? await refresh.value {
+                bearer = fresh.accessToken
+            } else if ended.expiresAt <= now() {
+                return
+            }
+        }
+        try? await auth.signOut(accessToken: bearer)
+    }
+
+    /// The API refused the token (`401`, e.g. `device_revoked` after the account was deleted elsewhere): the session
+    /// is over, and nothing of it is kept.
+    public func sessionRejected() {
+        end()
+    }
+
+    /// A current access token, refreshed first if it is about to expire; nil when signed out. A refresh token Auth no
+    /// longer accepts signs the user out.
+    public func accessToken() async throws -> String? {
+        guard let tokens else { return nil }
+        if tokens.expiresAt.timeIntervalSince(now()) > Self.refreshMargin { return tokens.accessToken }
+        let task = refreshing ?? Task { [auth] in try await auth.refresh(tokens.refreshToken) }
+        refreshing = task
+        defer { if refreshing == task { refreshing = nil } }
+        do {
+            let fresh = try await task.value
+            // A sign-out or another sign-in while refreshing wins: its session is not replaced by the old one.
+            guard self.tokens == tokens else { return self.tokens?.accessToken }
+            start(fresh)
+            return fresh.accessToken
+        } catch AuthError.sessionExpired {
+            if self.tokens == tokens { end() }
+            return nil
+        }
+    }
+
+    /// The generated API client, sending this session's access token.
+    public func client() -> Client {
+        config.api.client { [weak self] in try await self?.accessToken() }
+    }
+
+    private func start(_ fresh: AuthTokens) {
+        // A refresh answer may leave out the user; the address doesn't change within a session.
+        let email = fresh.email.isEmpty ? tokens?.email ?? "" : fresh.email
+        let kept = AuthTokens(
+            accessToken: fresh.accessToken, refreshToken: fresh.refreshToken, expiresAt: fresh.expiresAt, email: email)
+        tokens = kept
+        store.save(kept)
+        state = .signedIn(email: email)
+    }
+
+    private func end() {
+        tokens = nil
+        refreshing = nil
+        store.clear()
+        state = .signedOut
+    }
+}
