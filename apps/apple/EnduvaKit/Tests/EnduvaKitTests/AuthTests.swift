@@ -211,13 +211,26 @@ final class APIStub: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var authorization: String?
     nonisolated(unsafe) static var request: (method: String, path: String, body: [String: Any])?
     nonisolated(unsafe) static var answer: (status: Int, body: String) = (200, "")
+    /// Answers for one HTTP method instead of `answer`, and how long a GET answer is held back.
+    nonisolated(unsafe) static var answers: [String: (status: Int, body: String)] = [:]
+    nonisolated(unsafe) static var getDelay: TimeInterval = 0
 
     override static func canInit(with request: URLRequest) -> Bool { request.url?.host == "api.example.test" }
     override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         Self.authorization = request.value(forHTTPHeaderField: "Authorization")
-        Self.request = (request.httpMethod ?? "", request.url?.path ?? "", Self.json(request))
-        let (status, body) = Self.answer
+        let method = request.httpMethod ?? ""
+        Self.request = (method, request.url?.path ?? "", Self.json(request))
+        let (status, body) = Self.answers[method] ?? Self.answer
+        let delay = method == "GET" ? Self.getDelay : 0
+        if delay > 0 {
+            DispatchQueue.global().asyncAfter(deadline: .now() + delay) { self.answer(status, body) }
+        } else {
+            answer(status, body)
+        }
+    }
+
+    private func answer(_ status: Int, _ body: String) {
         let contentType = status == 200 ? "application/json" : "application/problem+json"
         let response = HTTPURLResponse(
             url: request.url!, statusCode: status, httpVersion: nil,

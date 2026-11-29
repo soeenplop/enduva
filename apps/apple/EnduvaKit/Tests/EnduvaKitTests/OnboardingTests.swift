@@ -74,6 +74,29 @@ extension APIClientTests {
         #expect(!consents.isGranted(.ai_nutrition) && consents.pending.isEmpty)
     }
 
+    @Test func aLoadThatOverlapsAChangeDoesNotUndoIt() async throws {
+        defer {
+            URLProtocol.unregisterClass(APIStub.self)
+            APIStub.answers = [:]
+            APIStub.getDelay = 0
+        }
+        let list = [Self.consent("health_data", granted: false), Self.consent("ai_coach", granted: false)]
+        APIStub.answers = [
+            "GET": (200, #"{"consents":[\#(list.joined(separator: ","))]}"#),
+            "PUT": (200, Self.consent("health_data", granted: true)),
+        ]
+        APIStub.getDelay = 0.5
+        let consents = ConsentsModel(auth: model)
+        // The list is read before the grant and answers after it.
+        let load = Task { await consents.load() }
+        try await Task.sleep(for: .milliseconds(100))
+        await consents.set(.health_data, granted: true)
+        await load.value
+        #expect(consents.isGranted(.health_data))
+        // The other purposes still come from the load.
+        #expect(consents.consents[.ai_coach]?.granted == false)
+    }
+
     @Test func anOutdatedTextAsksForAnAppUpdate() async {
         defer { URLProtocol.unregisterClass(APIStub.self) }
         APIStub.answer = (

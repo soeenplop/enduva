@@ -31,6 +31,10 @@ public final class ConsentsModel {
     public private(set) var pending: Set<ConsentPurpose> = []
 
     private let auth: AuthModel
+    /// Bumped when a change starts and when it ends; `touched` keeps the value per purpose. A load applies a purpose only
+    /// if no change of it overlapped the load, so a snapshot taken before a grant or withdrawal never overwrites it.
+    @ObservationIgnored private var revision = 0
+    @ObservationIgnored private var touched: [ConsentPurpose: Int] = [:]
 
     public init(auth: AuthModel) {
         self.auth = auth
@@ -39,11 +43,14 @@ public final class ConsentsModel {
     public func isGranted(_ purpose: ConsentPurpose) -> Bool { consents[purpose]?.granted == true }
 
     public func load() async {
+        let start = revision
         guard let response = try? await auth.client().listConsents() else { return failure = .unavailable }
         switch response {
         case .ok(let ok):
             guard let list = try? ok.body.json.consents else { return failure = .unavailable }
-            consents = Dictionary(list.map { ($0.purpose, $0) }, uniquingKeysWith: { $1 })
+            for consent in list where touched[consent.purpose, default: -1] <= start {
+                consents[consent.purpose] = consent
+            }
             failure = nil
         case .unauthorized: auth.sessionRejected()
         default: failure = .unavailable
@@ -53,7 +60,11 @@ public final class ConsentsModel {
     /// Gives (for the text this app shows) or withdraws one purpose.
     public func set(_ purpose: ConsentPurpose, granted: Bool) async {
         pending.insert(purpose)
-        defer { pending.remove(purpose) }
+        touch(purpose)
+        defer {
+            touch(purpose)
+            pending.remove(purpose)
+        }
         let update = Components.Schemas.ConsentUpdate(
             granted: granted, consentVersion: granted ? purpose.textVersion : nil, source: .ios)
         guard
@@ -69,5 +80,10 @@ public final class ConsentsModel {
         case .unauthorized: auth.sessionRejected()
         default: failure = .unavailable
         }
+    }
+
+    private func touch(_ purpose: ConsentPurpose) {
+        revision += 1
+        touched[purpose] = revision
     }
 }

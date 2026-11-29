@@ -224,6 +224,12 @@ async function holdPosts(page: Page) {
 const apiMe = (accessToken: string) =>
   fetch(`${apiUrl}/v1/me`, { headers: { authorization: `Bearer ${accessToken}` } });
 
+const healthDataGranted = async (user: User) => {
+  const res = await fetch(`${apiUrl}/v1/me/consents`, { headers: { authorization: `Bearer ${user.accessToken}` } });
+  const { consents } = (await res.json()) as { consents: { purpose: string; granted: boolean }[] };
+  return consents.find((consent) => consent.purpose === 'health_data')?.granted === true;
+};
+
 /** Names the user's profile through the API, as the profile page would. */
 async function nameProfile(accessToken: string, displayName: string) {
   const etag = (await apiMe(accessToken)).headers.get('etag')!;
@@ -465,6 +471,45 @@ describe.skipIf(stack === undefined)('late answers after an account switch', () 
     await close();
   });
 
+  it("drops a consent answer for A once the tab shows B, and never grants from A's page for B", async () => {
+    const { page: tab1, errors, close } = await open();
+    const [a, b] = await Promise.all([newSession(stack!), newSession(stack!)]);
+    const health = () => tab1.getByRole('region', { name: 'Processing of your health data' });
+    await tab1.context().addCookies(sessionCookies(a, 'E2EloginA0000000'));
+    await tab1.goto(`${origin}/profile`);
+    await tab1.getByText(a.email).waitFor();
+    // A's grant reaches the server; its answer is held while the tab moves on to B.
+    const held = await holdPosts(tab1);
+    await health().getByRole('button', { name: 'I agree' }).click();
+    await held.sent;
+    await tab1.context().addCookies(sessionCookies(b, 'E2EloginB0000000', 'b'));
+    await tab1.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click();
+    await tab1.getByRole('link', { name: 'Profile' }).click();
+    await tab1.getByText(b.email).waitFor();
+    held.release();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await tab1.unrouteAll({ behavior: 'wait' });
+    await held.dispose();
+    expect(await health().getByText('Not given').isVisible()).toBe(true);
+    expect(await healthDataGranted(a)).toBe(true);
+    expect(await healthDataGranted(b)).toBe(false);
+
+    // A's page, then another tab signs in as B: withdrawing on the stale page changes nobody's consent.
+    await tab1.context().addCookies(sessionCookies(a, 'E2EloginA0000000'));
+    await tab1.goto(`${origin}/profile`);
+    await tab1.getByText(a.email).waitFor();
+    await tab1.context().addCookies(sessionCookies(b, 'E2EloginB0000000', 'b'));
+    const reloaded = tab1.waitForEvent('load');
+    await health().getByRole('button', { name: 'Withdraw consent' }).click();
+    await reloaded;
+    await tab1.getByText(b.email).waitFor();
+    // Nothing changed for either account.
+    expect(await healthDataGranted(a)).toBe(true);
+    expect(await healthDataGranted(b)).toBe(false);
+    expect(errors).toEqual([]);
+    await close();
+  });
+
   it('shows the local-only sign-out notice on home even while signed in', async () => {
     const { page, close } = await open();
     await page.context().addCookies(sessionCookies(await newSession(stack!)));
@@ -613,6 +658,7 @@ describe.skipIf(stack === undefined)('onboarding and consent', () => {
     const { page, errors, close } = await open();
     await page.context().addCookies(sessionCookies(await newSession(stack!)));
     await page.goto(`${origin}/onboarding`);
+    await page.getByRole('heading', { name: 'Set up Enduva' }).waitFor();
     const height = page.getByLabel('Height (cm)');
     await expect.poll(() => height.isDisabled()).toBe(true);
     const health = page.getByRole('region', { name: 'Processing of your health data' });
