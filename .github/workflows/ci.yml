@@ -268,7 +268,7 @@ jobs:
   # checks that need Xcode (scripts/lint.sh assets). swift-format and SwiftLint run in apple-lint. The apps target
   # iOS/watchOS 27, so this needs Xcode 27.2 (XCODE_VERSION).
   # Runner (docs/runbooks/apple-ci.md): pushes and pull requests from this repository run on the owner's self-hosted
-  # Mac (mac-runner labels); fork pull requests always run on the GitHub-hosted `xcode-27` image, and so does
+  # Mac (labels self-hosted, macOS); fork pull requests always run on the GitHub-hosted `xcode-27` image, and so does
   # everything while the repository variable APPLE_SELF_HOSTED is 'false' (set it when the Mac is offline).
   # DerivedData stays in the workspace, so the self-hosted runner builds incrementally; the hosted one has no build
   # caches, it restores them at 1-2 MB/s, slower than building from scratch.
@@ -280,7 +280,7 @@ jobs:
     runs-on: >-
       ${{ vars.APPLE_SELF_HOSTED != 'false'
         && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
-        && fromJSON('["self-hosted","macOS","ARM64","mac-runner"]') || 'xcode-27' }}
+        && fromJSON('["self-hosted","macOS"]') || 'xcode-27' }}
     timeout-minutes: 45
     env:
       XCODE_VERSION: '27.2'

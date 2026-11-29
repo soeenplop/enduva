@@ -10,9 +10,9 @@ Where the Apple jobs of [`ci.yml`](../../.github/workflows/ci.yml) run:
 
 ## Which runner the `apple` job picks
 
-- **Self-hosted Mac** (labels `self-hosted, macOS, ARM64, mac-runner`, managed by
-  [omniaura/mac-runner](https://github.com/omniaura/mac-runner)): pushes to `main` and pull requests whose head branch
-  is in `soeenplop/enduva`.
+- **Self-hosted Mac** (labels `self-hosted, macOS`; today the owner's runner `soerens-mbp`, a plain GitHub Actions
+  runner): pushes to `main` and pull requests whose head branch is in `soeenplop/enduva`. GetMac and mac-runner were
+  tried and dropped (owner decision, 2026-11-29).
 - **GitHub-hosted `xcode-27`:** every pull request from a fork. Fork code never runs on the owner's Mac. Fork PR
   workflows also need approval (repository setting).
 - **Fallback:** while the repository variable `APPLE_SELF_HOSTED` is `false`, every run uses `xcode-27`. Set it when
@@ -28,8 +28,8 @@ The check name stays `apple` on both runners, so the `main` ruleset needs no cha
 
 ## Requirements on the Mac
 
-- The mac-runner runners registered to this repository with the labels above (currently `mac-runner-1` and
-  `mac-runner-2`).
+- A self-hosted runner registered to this repository with the labels `self-hosted` and `macOS` (currently
+  `soerens-mbp`). Use the runner's **osx-arm64** package on Apple silicon, so Xcode doesn't run under Rosetta.
 - **Xcode 27.2** in `/Applications` (any name, e.g. `Xcode.app`). The job's first step picks the installed Xcode
   whose version equals `XCODE_VERSION` in `ci.yml` and fails with a clear error if there is none. Bumping
   `XCODE_VERSION` means installing that Xcode on the Mac first.
