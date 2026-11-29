@@ -10,8 +10,12 @@ export const problemStatus = {
   /** The token's device was revoked: the client wipes its local account data (02-architecture → Watch). */
   device_revoked: 401,
   forbidden: 403,
+  /** The request processes health data, but the user has no active `health_data` consent (task 0.13a). */
+  consent_required: 403,
   not_found: 404,
   method_not_allowed: 405,
+  /** A consent grant names a text version that is no longer current: show the current text, then retry. */
+  consent_version_outdated: 409,
   /** `If-Match` names an outdated version: reload, then retry. */
   precondition_failed: 412,
   payload_too_large: 413,

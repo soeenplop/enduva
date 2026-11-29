@@ -108,6 +108,7 @@ export const MeUpdate = z
       .nullable(),
     birthDate: birthDate.refine(isBirthDate).nullable().meta({ format: 'date' }),
     sex: sex.nullable(),
+    /** Health data: needs an active `health_data` consent unless it is cleared with `null`. */
     heightCm: heightCm.nullable(),
     goals: goals.refine((list) => new Set(list).size === list.length).meta({ uniqueItems: true }),
     locale,
