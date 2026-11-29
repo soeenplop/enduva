@@ -236,19 +236,27 @@ jobs:
             -w /src/apps/apple -e SWIFTLINT=/swiftlint/swiftlint "$SWIFT_IMAGE" \
             sh -c 'swift --version && /swiftlint/swiftlint version && scripts/lint.sh code'
 
-  # One macOS runner for the Xcode project (0.11a): the checks that need Xcode (scripts/lint.sh assets), then build
-  # the iPhone app, which embeds and so also builds the Watch app, and run its unit tests and EnduvaKit's on the iOS
-  # simulator (see apps/apple/README.md, "Watch tests"). swift-format and SwiftLint run in apple-lint. The apps target iOS/watchOS 27, so this needs the Xcode 27 image, with the Xcode version pinned (the
-  # image's default moves). No build caches: this runner restores them at 1-2 MB/s, slower than building from scratch.
+  # One macOS runner for the Xcode project (0.11a): build the iPhone app, which embeds and so also builds the Watch
+  # app, run its unit tests and EnduvaKit's on the iOS simulator (see apps/apple/README.md, "Watch tests"), then the
+  # checks that need Xcode (scripts/lint.sh assets). swift-format and SwiftLint run in apple-lint. The apps target
+  # iOS/watchOS 27, so this needs Xcode 27.2 (XCODE_VERSION).
+  # Runner (docs/runbooks/apple-ci.md): pushes and pull requests from this repository run on the owner's self-hosted
+  # Mac (mac-runner labels); fork pull requests always run on the GitHub-hosted `xcode-27` image, and so does
+  # everything while the repository variable APPLE_SELF_HOSTED is 'false' (set it when the Mac is offline).
+  # DerivedData stays in the workspace, so the self-hosted runner builds incrementally; the hosted one has no build
+  # caches, it restores them at 1-2 MB/s, slower than building from scratch.
   # Required (lead decision on PR #133); skipped on PRs that don't touch its inputs (see `changes`).
   apple:
     name: apple
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.apple != 'false' }}
-    runs-on: xcode-27
+    runs-on: >-
+      ${{ vars.APPLE_SELF_HOSTED != 'false'
+        && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        && fromJSON('["self-hosted","macOS","ARM64","mac-runner"]') || 'xcode-27' }}
     timeout-minutes: 45
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      XCODE_VERSION: '27.2'
     defaults:
       run:
         working-directory: apps/apple
@@ -256,19 +264,56 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The hosted image has /Applications/Xcode_<version>.app; on the self-hosted Mac, any installed Xcode of that
+      # version counts (e.g. /Applications/Xcode.app).
+      - name: Select Xcode ${{ env.XCODE_VERSION }}
+        run: |
+          for app in "/Applications/Xcode_$XCODE_VERSION.app" /Applications/Xcode*.app; do
+            [ -d "$app/Contents/Developer" ] || continue
+            version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
+            if [ "$version" = "$XCODE_VERSION" ]; then
+              echo "DEVELOPER_DIR=$app/Contents/Developer" >> "$GITHUB_ENV"
+              echo "Using $app"
+              exit 0
+            fi
+          done
+          echo "::error::No Xcode $XCODE_VERSION in /Applications on runner $RUNNER_NAME. Install it there."
+          exit 1
       - name: Toolchain versions
         run: |
           xcodebuild -version
           swift --version
           xcrun simctl list runtimes
-      # The boot runs while scripts/test.sh ios resolves the packages and builds; it waits for the boot before testing.
-      - name: Start booting the iPhone simulator
-        run: scripts/test.sh boot
+      # Both self-hosted runners share the Mac's simulators, so each uses its own iPhone, created once on the newest
+      # iOS runtime and reused (scripts/test.sh looks up IOS_SIMULATOR on the newest runtime).
+      - name: Per-runner iPhone simulator
+        if: runner.environment == 'self-hosted'
+        run: |
+          name="Enduva CI $RUNNER_NAME"
+          runtime=$(xcrun simctl list runtimes -j | jq -r '
+            [.runtimes[] | select(.isAvailable and (.identifier | test("SimRuntime\\.iOS-[0-9]+-[0-9]+$")))]
+            | sort_by(.version | split(".") | map(tonumber)) | last | .identifier // empty')
+          if [ -z "$runtime" ]; then
+            echo "::error::No iOS simulator runtime on runner $RUNNER_NAME. Install one in Xcode."
+            exit 1
+          fi
+          udid=$(xcrun simctl list devices -j | jq -r --arg runtime "$runtime" --arg name "$name" \
+            '[.devices[$runtime][]? | select(.name == $name and .isAvailable)] | first | .udid // empty')
+          if [ -z "$udid" ]; then
+            udid=$(xcrun simctl create "$name" com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro "$runtime")
+          fi
+          echo "Using $name ($udid) on $runtime"
+          echo "IOS_SIMULATOR=$name" >> "$GITHUB_ENV"
+          echo "IOS_SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+      # Boots the simulator only after the build: a boot running alongside slows the build down 5-10x (PR #188).
       - name: Build and test the iPhone app (with the embedded Watch app)
         run: scripts/test.sh ios
       # After the tests: right after the simulator starts booting, its xcstringstool calls took over 7 minutes.
       - name: String Catalog check self-test, icon layers
         run: scripts/lint.sh assets
+      - name: Shut down the per-runner simulator
+        if: always() && env.IOS_SIMULATOR_UDID != ''
+        run: xcrun simctl shutdown "$IOS_SIMULATOR_UDID" || true
 
   gitleaks:
     name: gitleaks
