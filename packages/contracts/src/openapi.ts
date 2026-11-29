@@ -2,6 +2,7 @@ import * as z from 'zod';
 import { createDocument, type ZodOpenApiResponseObject } from 'zod-openapi';
 
 import { Consent, ConsentList, ConsentPurpose, ConsentUpdate } from './consent.js';
+import { DataExport } from './data-export.js';
 import { HealthStatus } from './health.js';
 import { AccountDeletion, Me, MeUpdate } from './me.js';
 import { Problem, PROBLEM_CONTENT_TYPE } from './problem.js';
@@ -190,6 +191,47 @@ export const openApiDocument = createDocument(
             '400': problem('`bad_request`: unknown purpose or invalid body. Echoes no input'),
             '409': problem('`consent_version_outdated`: `consentVersion` is not the current text version'),
             ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/me/export': {
+        get: {
+          operationId: 'getDataExport',
+          summary: "The status of the signed-in user's latest data export",
+          responses: {
+            '200': json('The latest export, or status `none`', DataExport, z.object({ 'Cache-Control': noStore })),
+            ...authenticatedErrors,
+          },
+        },
+        post: {
+          operationId: 'requestDataExport',
+          summary: 'Request a data export',
+          description:
+            'The server builds a ZIP of all of the user’s data (one JSON file per table, plus their original files) in the background; poll `GET` until it is `ready`. At most one export runs per user: while one is `pending`, this returns it instead of starting another.',
+          responses: {
+            '202': json('The pending export', DataExport, z.object({ 'Cache-Control': noStore })),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/me/export/download': {
+        get: {
+          operationId: 'downloadDataExport',
+          summary: 'Download the ready data export as a ZIP',
+          description:
+            'Streams the latest `ready` export until it expires (24 h). Needs the bearer token like every other call, so it is fetched by the app, never opened as a bare link.',
+          responses: {
+            '200': {
+              description: 'The ZIP',
+              headers: z.object({
+                'Cache-Control': noStore,
+                'Content-Disposition': z.string().optional().meta({ description: '`attachment` with a file name' }),
+              }),
+              content: { 'application/zip': { schema: z.string().meta({ format: 'binary' }) } },
+            },
+            '404': problem('`not_found`: no export is ready (none requested, still pending, failed or expired)'),
+            ...authenticatedErrors,
+            '503': problem('`database_unavailable`, `auth_unavailable` or `storage_unavailable`'),
           },
         },
       },

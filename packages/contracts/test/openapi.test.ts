@@ -41,7 +41,10 @@ describe('OpenAPI document', () => {
       'GET /v1/health/ready',
       'GET /v1/me',
       'GET /v1/me/consents',
+      'GET /v1/me/export',
+      'GET /v1/me/export/download',
       'PATCH /v1/me',
+      'POST /v1/me/export',
       'PUT /v1/me/consents/{purpose}',
     ]);
     const ids = operations.map((o) => o.op.operationId);

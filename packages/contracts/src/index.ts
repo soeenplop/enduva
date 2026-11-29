@@ -1,4 +1,5 @@
 export * from './consent.js';
+export * from './data-export.js';
 export * from './health.js';
 export * from './me.js';
 export * from './problem.js';

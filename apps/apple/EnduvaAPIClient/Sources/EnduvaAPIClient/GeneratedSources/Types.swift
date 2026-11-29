@@ -50,6 +50,25 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PUT /v1/me/consents/{purpose}`.
     /// - Remark: Generated from `#/paths//v1/me/consents/{purpose}/put(updateConsent)`.
     func updateConsent(_ input: Operations.updateConsent.Input) async throws -> Operations.updateConsent.Output
+    /// The status of the signed-in user's latest data export
+    ///
+    /// - Remark: HTTP `GET /v1/me/export`.
+    /// - Remark: Generated from `#/paths//v1/me/export/get(getDataExport)`.
+    func getDataExport(_ input: Operations.getDataExport.Input) async throws -> Operations.getDataExport.Output
+    /// Request a data export
+    ///
+    /// The server builds a ZIP of all of the user’s data (one JSON file per table, plus their original files) in the background; poll `GET` until it is `ready`. At most one export runs per user: while one is `pending`, this returns it instead of starting another.
+    ///
+    /// - Remark: HTTP `POST /v1/me/export`.
+    /// - Remark: Generated from `#/paths//v1/me/export/post(requestDataExport)`.
+    func requestDataExport(_ input: Operations.requestDataExport.Input) async throws -> Operations.requestDataExport.Output
+    /// Download the ready data export as a ZIP
+    ///
+    /// Streams the latest `ready` export until it expires (24 h). Needs the bearer token like every other call, so it is fetched by the app, never opened as a bare link.
+    ///
+    /// - Remark: HTTP `GET /v1/me/export/download`.
+    /// - Remark: Generated from `#/paths//v1/me/export/download/get(downloadDataExport)`.
+    func downloadDataExport(_ input: Operations.downloadDataExport.Input) async throws -> Operations.downloadDataExport.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -128,6 +147,31 @@ extension APIProtocol {
             headers: headers,
             body: body
         ))
+    }
+    /// The status of the signed-in user's latest data export
+    ///
+    /// - Remark: HTTP `GET /v1/me/export`.
+    /// - Remark: Generated from `#/paths//v1/me/export/get(getDataExport)`.
+    public func getDataExport(headers: Operations.getDataExport.Input.Headers = .init()) async throws -> Operations.getDataExport.Output {
+        try await getDataExport(Operations.getDataExport.Input(headers: headers))
+    }
+    /// Request a data export
+    ///
+    /// The server builds a ZIP of all of the user’s data (one JSON file per table, plus their original files) in the background; poll `GET` until it is `ready`. At most one export runs per user: while one is `pending`, this returns it instead of starting another.
+    ///
+    /// - Remark: HTTP `POST /v1/me/export`.
+    /// - Remark: Generated from `#/paths//v1/me/export/post(requestDataExport)`.
+    public func requestDataExport(headers: Operations.requestDataExport.Input.Headers = .init()) async throws -> Operations.requestDataExport.Output {
+        try await requestDataExport(Operations.requestDataExport.Input(headers: headers))
+    }
+    /// Download the ready data export as a ZIP
+    ///
+    /// Streams the latest `ready` export until it expires (24 h). Needs the bearer token like every other call, so it is fetched by the app, never opened as a bare link.
+    ///
+    /// - Remark: HTTP `GET /v1/me/export/download`.
+    /// - Remark: Generated from `#/paths//v1/me/export/download/get(downloadDataExport)`.
+    public func downloadDataExport(headers: Operations.downloadDataExport.Input.Headers = .init()) async throws -> Operations.downloadDataExport.Output {
+        try await downloadDataExport(Operations.downloadDataExport.Input(headers: headers))
     }
 }
 

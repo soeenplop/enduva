@@ -38,6 +38,7 @@ process with exit code 1 and a list of the offending variable names (never their
 | `THROTTLE_LIMIT` / `THROTTLE_TTL_SECONDS` | `100` / `60` | Requests per client IP **and endpoint** per window (see Throttling) |
 | `AUTH_ISSUER` | required | Supabase Auth issuer, compared exactly with a token's `iss`: `https://<project-ref>.supabase.co/auth/v1`, locally `http://127.0.0.1:54321/auth/v1`. https only, except on a loopback host; no trailing slash. The JWKS comes from `<issuer>/.well-known/jwks.json` |
 | `GLITCHTIP_DSN` | empty | DSN of the GlitchTip `api` project. Empty or unset turns error tracking off (see Error tracking) |
+| `SUPABASE_URL` + `SUPABASE_SECRET_KEY` | unset | Supabase project URL and secret key, set together, for Storage: the API streams data exports to their owner (see Data export). Unset: downloads answer `503 storage_unavailable`. The key is never logged |
 | `AUTH_JWT_ALGORITHM` | `ES256` | The one asymmetric algorithm the project signs access tokens with: `ES256` or `RS256`. HS256 and `none` are never accepted |
 
 Locally, start the database with `pnpm --filter @enduva/db db:start` and `db:reset` ([`packages/db`](../db/README.md)).
@@ -75,7 +76,12 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   ZIPs are deleted and their rows marked `expired`. A failed build may still have left its upload in Storage, so a
   failed row gets `expires_at = now()` and the same scan deletes its object (retried until it succeeds).
   As a backstop, every run also sweeps `exports`: an object older than 1 h that belongs to no ready, unexpired export
-  (e.g. an upload that committed after its build was given up) is deleted. Same credentials as account deletion. Logs carry counts only.
+  (e.g. an upload that committed after its build was given up) is deleted. Same credentials as account deletion.
+  Logs carry counts only.
+  The API side ([`data-export.controller.ts`](src/data-export/data-export.controller.ts)): `POST /v1/me/export`
+  requests one (while one is pending it returns that one instead: one running export per user), `GET /v1/me/export`
+  returns the latest one's status, and `GET /v1/me/export/download` streams the ready ZIP until it expires, with
+  the bearer token like any other call, never as a Supabase signed URL (02-architecture → Authorisation).
 - **User jobs** carry their user in `data.userId` (the purge deletes them by it) and do their work in
   `withActiveUser`, which skips it once the account is gone or its deletion is requested. **Every job that
   processes health data** uses `withHealthDataConsent` instead ([`src/consent/consent.ts`](src/consent/consent.ts)),
