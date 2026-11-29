@@ -4,6 +4,7 @@ import { tokens } from '@enduva/ui/tokens';
 import manrope from '@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?url';
 import { viewerQuery } from '../auth/queries';
 import { AppHeader } from '../components/AppHeader';
+import { ErrorTracking, errorTrackingQuery } from '../error-tracking/client';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { RouterContext } from '../router';
@@ -12,6 +13,8 @@ import stylesheet from '../styles.css?url';
 export const Route = createRootRouteWithContext<RouterContext>()({
   // Every page knows whether someone is signed in; the session itself stays on the server.
   beforeLoad: async ({ context }) => ({ viewer: await context.queryClient.ensureQueryData(viewerQuery) }),
+  // The error-tracking DSN, fetched once with the first page (SSR) and then cached.
+  loader: ({ context }) => context.queryClient.ensureQueryData(errorTrackingQuery),
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
@@ -46,6 +49,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 focus:outline-none">
           {children}
         </main>
+        <ErrorTracking />
         <Scripts />
       </body>
     </html>

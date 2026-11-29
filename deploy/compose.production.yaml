@@ -43,6 +43,8 @@ services:
       ENDUVA_WEB_ORIGIN: https://app.enduva.de
       # Production Turnstile site key: public, sent to the sign-in pages. The secret stays in Supabase Auth.
       ENDUVA_TURNSTILE_SITE_KEY: 0x4AAAAAAGXBOONCBWDjvHnR
+      # GlitchTip DSN of the `web` project, used by the server and sent to the browser; empty turns it off.
+      ENDUVA_GLITCHTIP_DSN: ${WEB_GLITCHTIP_DSN:-}
       # Map style through the first-party tile proxy below: the browser never talks to OpenFreeMap.
       ENDUVA_MAP_STYLE_URL: https://tiles.enduva.de/styles/liberty
     depends_on:
