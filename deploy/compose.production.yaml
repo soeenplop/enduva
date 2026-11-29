@@ -1,5 +1,5 @@
 # Production stack in Dokploy (task 0.12c, docs/runbooks/deploy.md). Never edited in Dokploy and never built there:
-# deploy/scripts/deploy.sh replaces the three `@IMAGE_…@` placeholders with the image digests the pipeline built and
+# deploy/scripts/deploy.sh replaces the four `@IMAGE_…@` placeholders with the image digests the pipeline built and
 # verified, and sends the result to Dokploy as a raw compose file. Every `${…}` comes from the compose's
 # Environment in Dokploy; a missing one stops the deploy. Domains and TLS are set in Dokploy's Domains tab, which
 # adds the Traefik labels and the `dokploy-network` to the services with a domain.
@@ -40,6 +40,8 @@ services:
       ENDUVA_WEB_ORIGIN: https://app.enduva.de
       # Production Turnstile site key: public, sent to the sign-in pages. The secret stays in Supabase Auth.
       ENDUVA_TURNSTILE_SITE_KEY: 0x4AAAAAAGXBOONCBWDjvHnR
+      # Map style through the first-party tile proxy below: the browser never talks to OpenFreeMap.
+      ENDUVA_MAP_STYLE_URL: https://tiles.enduva.de/styles/liberty
     depends_on:
       api:
         condition: service_healthy
@@ -47,4 +49,10 @@ services:
 
   landing:
     image: '@IMAGE_LANDING@'
+    restart: unless-stopped
+
+  # Caching tile proxy for OpenFreeMap (deploy/tiles.nginx.conf.template). Its upstream and public origin are the
+  # image defaults (https://tiles.openfreemap.org, https://tiles.enduva.de).
+  tiles:
+    image: '@IMAGE_TILES@'
     restart: unless-stopped

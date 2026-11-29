@@ -107,6 +107,7 @@ its environment and its domains, with DNS already resolving. To set it up from s
    | `api` | `api.enduva.de` | 3000 |
    | `web` | `app.enduva.de` | 3000 |
    | `landing` | `enduva.de` | 8080 |
+   | `tiles` | `tiles.enduva.de` | 8080 |
 
    **DNS** for `enduva.de`: `A` (and `AAAA`, if the server has IPv6) records for `enduva.de`, `www`, `app` and
    `api`, or one wildcard plus the apex, pointing at the Dokploy server. Let's Encrypt can only issue a
@@ -122,6 +123,23 @@ throttle bucket. That is acceptable while only synthetic accounts exist, but set
 **Ingress logs:** Traefik's access log must stay off for these hosts, because `/auth/confirm` carries a single-use
 token in its query string (deploy README). Check under Dokploy → Web Server → Traefik that the configuration has no
 `accessLog` section, or one without query strings.
+
+### Tile proxy
+
+`tiles.enduva.de` (task 0.12f, deploy README → Tile proxy) is part of the compose. Once, **before** the PR that adds
+it is merged (otherwise that deploy's smoke test fails on the tile proxy; then finish these steps and re-run the
+deploy job):
+
+1. **DNS:** `tiles.enduva.de` resolves to the Dokploy server (already true with the wildcard record).
+2. **Domain:** `tiles` → `tiles.enduva.de`, port 8080, HTTPS, Let's Encrypt (table above). The service doesn't exist
+   in the saved compose until the first deploy with it, so create it through the Dokploy API (`domain.create` with
+   `serviceName: tiles`), as for the other hosts.
+3. **Ingress log:** Traefik must not log this host at all, since a tile path next to a client IP or `Referer` tells
+   where someone looked at a map. With no `accessLog` section (above) that already holds. An access log must never
+   cover `tiles.enduva.de`; there is no field-exclusion fallback.
+4. **Check (acceptance of 0.12f):** after the deploy, load `https://tiles.enduva.de/styles/liberty` and a map tile,
+   then on the server confirm `docker logs` of the `tiles` container and the Traefik logs contain no line with the
+   path, a client IP or a `Referer`. Comment the result in #23.
 
 ## First deploy
 
