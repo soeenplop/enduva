@@ -50,15 +50,21 @@ public final class AuthModel {
 
     /// Signs out here and tries to end the session at Auth. The local session ends in every case; if Auth can't be
     /// reached, tokens already issued stay valid at the API until they expire (at most an hour), as on the web.
-    /// Auth's logout needs a valid bearer, so an expiring access token is refreshed first; the fresh tokens are only
-    /// used for the logout and never stored.
+    /// Auth's logout needs a valid bearer, so an expiring access token is refreshed first (joining a refresh already in
+    /// flight); the fresh tokens are only used for the logout and never stored. If that refresh fails, the old token
+    /// is still used while it hasn't expired.
     public func signOut() async {
         guard let ended = tokens else { return end() }
+        let inFlight = refreshing
         end()
         var bearer = ended.accessToken
         if ended.expiresAt.timeIntervalSince(now()) <= Self.refreshMargin {
-            guard let fresh = try? await auth.refresh(ended.refreshToken) else { return }
-            bearer = fresh.accessToken
+            let refresh = inFlight ?? Task { [auth] in try await auth.refresh(ended.refreshToken) }
+            if let fresh = try? await refresh.value {
+                bearer = fresh.accessToken
+            } else if ended.expiresAt <= now() {
+                return
+            }
         }
         try? await auth.signOut(accessToken: bearer)
     }
