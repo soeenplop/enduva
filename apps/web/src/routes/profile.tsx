@@ -12,6 +12,7 @@ import {
   type ProfileSave,
   updateProfile,
 } from '../profile/functions';
+import { type DataExportResult, getExportStatus, startExport } from '../profile/data-export';
 import { profileQuery } from '../profile/queries';
 import { viewerQuery } from '../auth/queries';
 
@@ -203,9 +204,99 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
           {m.profile_save()}
         </button>
       </form>
+      <DataExportSection key={`export-${me.id}`} userId={me.id} />
       {/* Keyed by account: a refetch that brings another account (another tab signed in) closes an open confirmation,
           so it can never delete the account that took over. */}
       <DeleteAccount key={me.id} userId={me.id} onDeleted={onDeleted} />
+    </section>
+  );
+}
+
+/** While an export is being built, its status is polled this often. */
+const EXPORT_POLL_MS = 5_000;
+
+/**
+ * "Download my data" (task 0.13c): requests an export, shows its status (polled while pending) and, once ready, links
+ * to `/data-export`, which streams the ZIP with this browser's session. Loaded in the browser only.
+ */
+function DataExportSection({ userId }: Readonly<{ userId: string }>) {
+  const queryClient = useQueryClient();
+  const hydrated = useHydrated();
+  const queryKey = ['data-export', userId];
+  const unavailable = (): DataExportResult => ({ ok: false, error: 'unavailable' });
+  const { data } = useQuery({
+    queryKey,
+    queryFn: () => getExportStatus({ data: { userId } }).catch(unavailable),
+    enabled: hydrated,
+    refetchInterval: (query) =>
+      query.state.data?.ok === true && query.state.data.export.status === 'pending' ? EXPORT_POLL_MS : false,
+  });
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  function settle(result: DataExportResult): boolean {
+    if (!result.ok && result.error === 'signed_out') {
+      window.location.assign('/sign-in?redirect=%2Fprofile');
+      return false;
+    }
+    if (!result.ok && result.error === 'account_changed') {
+      window.location.reload();
+      return false;
+    }
+    return true;
+  }
+
+  async function request() {
+    setPending(true);
+    const result = await startExport({ data: { userId } }).catch(unavailable);
+    setPending(false);
+    if (!settle(result)) return;
+    setFailed(!result.ok);
+    if (result.ok) queryClient.setQueryData(queryKey, result);
+  }
+
+  if (data !== undefined) settle(data);
+  const status = data?.ok === true ? data.export : undefined;
+  const expiresAt = status?.expiresAt == null ? undefined : new Date(status.expiresAt);
+  const canRequest = status !== undefined && status.status !== 'pending' && status.status !== 'ready';
+  return (
+    <section aria-labelledby="data-export-title" className="flex flex-col gap-3 border-t border-border pt-6">
+      <h2 id="data-export-title" className="text-lead font-bold">
+        {m.profile_export_title()}
+      </h2>
+      <p className="text-muted">{m.profile_export_text()}</p>
+      {status?.status === 'pending' && <p role="status">{m.profile_export_pending()}</p>}
+      {status?.status === 'ready' && expiresAt !== undefined && (
+        <div className="flex flex-col gap-3">
+          <p role="status">
+            {m.profile_export_ready()}{' '}
+            <time dateTime={expiresAt.toISOString()}>
+              {new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(expiresAt)}
+            </time>
+          </p>
+          {/* A document request: the server streams the file with the session cookie. */}
+          <a href="/data-export" download className={`${primaryButton} self-start`}>
+            {m.profile_export_download()}
+          </a>
+        </div>
+      )}
+      {status?.status === 'failed' && <p className="text-danger">{m.profile_export_failed()}</p>}
+      {status?.status === 'expired' && <p className="text-muted">{m.profile_export_expired()}</p>}
+      {(failed || data?.ok === false) && (
+        <p role="alert" className="text-danger">
+          {m.profile_export_error()}
+        </p>
+      )}
+      {canRequest && (
+        <button
+          type="button"
+          className={`${secondaryButton} self-start`}
+          disabled={pending}
+          onClick={() => void request()}
+        >
+          {status.status === 'none' ? m.profile_export_start() : m.profile_export_again()}
+        </button>
+      )}
     </section>
   );
 }
