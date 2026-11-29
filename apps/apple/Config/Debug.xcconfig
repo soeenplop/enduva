@@ -7,3 +7,17 @@ GCC_PREPROCESSOR_DEFINITIONS = DEBUG=1 $(inherited)
 ONLY_ACTIVE_ARCH = YES
 ENABLE_TESTABILITY = YES
 DEBUG_INFORMATION_FORMAT = dwarf
+
+// Sign-in and API for this configuration (AppConfig in EnduvaKit): the local stack. All values are public. `//` starts
+// a comment in an xcconfig, so URLs are written `http:/$()/`. Config/Local.xcconfig can override them (included
+// last), e.g. with your machine's address to test on a device.
+ENDUVA_SUPABASE_URL = http:/$()/127.0.0.1:54321
+// The Supabase CLI's fixed local publishable key (`supabase status`).
+ENDUVA_SUPABASE_PUBLISHABLE_KEY = sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH // Public by design. gitleaks:allow
+ENDUVA_API_BASE_URL = http:/$()/127.0.0.1:3000
+ENDUVA_WEB_ORIGIN = http:/$()/localhost
+// Cloudflare's documented test site key: always passes, and the local Auth has the matching test secret.
+ENDUVA_TURNSTILE_SITE_KEY = 1x00000000000000000000AA
+ENDUVA_OAUTH_CALLBACK_URL = de.enduva.app:/$()/auth-callback
+
+#include? "Local.xcconfig"

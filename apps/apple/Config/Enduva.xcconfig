@@ -8,7 +8,8 @@ SUPPORTS_MACCATALYST = NO
 SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO
 SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO
 TARGETED_DEVICE_FAMILY = 1
-// The launch screen (UILaunchScreen) lives in this partial Info.plist; Xcode generates the rest.
+// The launch screen (UILaunchScreen) and the Enduva* sign-in and API values (from Debug.xcconfig or Release.xcconfig)
+// live in this partial Info.plist; Xcode generates the rest.
 INFOPLIST_FILE = Config/Enduva-Info.plist
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
 INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait

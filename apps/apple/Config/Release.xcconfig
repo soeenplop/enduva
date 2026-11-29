@@ -5,3 +5,13 @@ SWIFT_OPTIMIZATION_LEVEL = -O
 DEBUG_INFORMATION_FORMAT = dwarf-with-dsym
 ENABLE_NS_ASSERTIONS = NO
 VALIDATE_PRODUCT = YES
+
+// Sign-in and API for this configuration (AppConfig in EnduvaKit): production. All values are public (the
+// publishable key and the Turnstile site key reach every browser too). `//` starts a comment, hence `https:/$()/`.
+ENDUVA_SUPABASE_URL = https:/$()/vbmhhydwemcdoqoirjaa.supabase.co
+ENDUVA_SUPABASE_PUBLISHABLE_KEY = sb_publishable_rKF4chsXubAplbarx91_EQ_1ghgwV3A // Public by design. gitleaks:allow
+ENDUVA_API_BASE_URL = https:/$()/api.enduva.de
+ENDUVA_WEB_ORIGIN = https:/$()/app.enduva.de
+ENDUVA_TURNSTILE_SITE_KEY = 0x4AAAAAAGXBOONCBWDjvHnR
+// Must be on production Auth's redirect allow-list (docs/plan/06-deployment.md).
+ENDUVA_OAUTH_CALLBACK_URL = de.enduva.app:/$()/auth-callback

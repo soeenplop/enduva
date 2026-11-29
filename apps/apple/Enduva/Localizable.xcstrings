@@ -1,25 +1,8 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "shell.status" : {
-      "comment" : "Shown below the name until the app has its first features.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In Entwicklung"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In development"
-          }
-        }
-      }
-    },
     "shell.tagline" : {
-      "comment" : "What Enduva is, under the app name on the start screen.",
+      "comment" : "What Enduva is, under the app name on the sign-in screen.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -31,6 +14,193 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Endurance, strength and nutrition in one app"
+          }
+        }
+      }
+    },
+    "signIn.email" : {
+      "comment" : "Email field on the sign-in screen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-Mail"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email"
+          }
+        }
+      }
+    },
+    "signIn.error.captcha" : {
+      "comment" : "The security check (captcha) failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Sicherheitsprüfung ist fehlgeschlagen. Versuch es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The security check failed. Please try again."
+          }
+        }
+      }
+    },
+    "signIn.error.google" : {
+      "comment" : "Google sign-in failed or didn't return to the app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anmeldung mit Google hat nicht geklappt. Versuch es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing in with Google didn't work. Try again."
+          }
+        }
+      }
+    },
+    "signIn.error.invalidCredentials" : {
+      "comment" : "Sign-in failed: wrong email or password, or the address isn't confirmed yet (never says which).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das hat nicht geklappt. Prüfe E-Mail und Passwort. Wenn du dich gerade registriert hast, bestätige zuerst deine Adresse."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That didn't work. Check your email and password. If you've just signed up, confirm your address first."
+          }
+        }
+      }
+    },
+    "signIn.error.rateLimited" : {
+      "comment" : "Too many sign-in attempts.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu viele Versuche. Warte einen Moment und versuch es dann noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many attempts. Wait a moment and try again."
+          }
+        }
+      }
+    },
+    "signIn.error.unavailable" : {
+      "comment" : "The sign-in service can't be reached.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anmeldung ist gerade nicht verfügbar. Versuch es später noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in is unavailable right now. Try again later."
+          }
+        }
+      }
+    },
+    "signIn.google" : {
+      "comment" : "Button that signs in with Google; shown only when Google sign-in is enabled.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter mit Google"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue with Google"
+          }
+        }
+      }
+    },
+    "signIn.inviteOnly" : {
+      "comment" : "Below the sign-in form: new accounts can't be created yet (sign-up is locked until the closed test ends).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Konten können noch nicht erstellt werden: Enduva ist in einem geschlossenen Test. Melde dich mit dem Konto an, das du bekommen hast."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New accounts can't be created yet: Enduva is in a closed test. Use the account you were given."
+          }
+        }
+      }
+    },
+    "signIn.password" : {
+      "comment" : "Password field on the sign-in screen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwort"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password"
+          }
+        }
+      }
+    },
+    "signIn.submit" : {
+      "comment" : "Button that signs in with email and password.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmelden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in"
+          }
+        }
+      }
+    },
+    "signOut" : {
+      "comment" : "Button that signs out of this device.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abmelden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out"
           }
         }
       }
