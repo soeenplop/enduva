@@ -38,6 +38,7 @@ holds user data) at module scope. Loaders fill the cache with `context.queryClie
 | `ENDUVA_AUTH_PUBLISHABLE_KEY` | the server | Supabase publishable key. Always required; locally `PUBLISHABLE_KEY` from `supabase status` |
 | `ENDUVA_WEB_ORIGIN` | the server | This app's public origin (`https://app.enduva.de`): https makes the auth cookies `Secure` and `__Host-`, and it builds the OAuth callback URL. `server.mjs` serves every request at this origin, whatever the socket or `X-Forwarded-*` say, so server-function calls pass the `Origin` check behind TLS termination. Required in a production build, `pnpm dev` uses the request's origin |
 | `ENDUVA_TURNSTILE_SITE_KEY` | the server, sent to the sign-in pages | Turnstile site key (public). Required in a production build, `pnpm dev` defaults to Cloudflare's always-passing test key |
+| `ENDUVA_MAP_STYLE_URL` | the server, for the map (task 1.6) | MapLibre style URL on the first-party tile proxy (`https://tiles.enduva.de/styles/liberty`, deploy README → Tile proxy), never OpenFreeMap directly. Required in a production build, `pnpm dev` defaults to the local proxy on port 3003 |
 
 Nothing is baked in at build time, so one image serves every environment. The browser never calls the API or Auth:
 every call goes through the web server, which holds the session.

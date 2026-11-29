@@ -124,6 +124,12 @@ function **owned by `postgres`**, the only function in `app` not owned by `enduv
   that case: a first request whose transaction is still open across the disable and the purge leaves no row behind.
 - Hosted projects grant `postgres` the same rights on `auth`; this is **unverified** until 0.12b applies the migration
   there.
+- **Account deletion (0.13b)** follows that order with a deletion log, `app.account_deletions` (no foreign key, so it
+  outlives the account). `DELETE /v1/me` inserts the user's row and revokes their devices; the session check also
+  requires that no such row exists, so the commit disables the account for every request. The worker then purges
+  it and hard-deletes the Auth user last. To find pending deletions it has one cross-user policy, `pending` (select
+  of rows with `completed_at is null`, worker only), and it completes a row only for the user it acts for. Nobody
+  deletes from the log; a restore replays it by purging every listed user again (the durable log is G1.3).
 
 ### RLS decides whose rows, grants decide which operations
 
@@ -141,6 +147,7 @@ revoked.
 | `entitlements` | select | select; insert; update of `tier`, `valid_from`, `valid_until` |
 | `consents` | select; insert of `purpose`, `consent_version` (+ `user_id`); update of `revoked_at` | select; update of `revoked_at` |
 | `devices` | select; insert of `kind`, `name`, `auth_session_id`, `last_seen_at` (+ `user_id`); update of `name`, `last_seen_at`, `revoked_at` | select; update of `last_seen_at`, `revoked_at` |
+| `account_deletions` | insert of `user_id` | select; update of `completed_at` |
 
 - **`role` is in no grant.** Profiles start as `user`; only an operator (the migration role) makes an admin.
   `role` and entitlements are authorisation inputs (architecture → Authentication), so the request path can write

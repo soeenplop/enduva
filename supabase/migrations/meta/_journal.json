@@ -36,6 +36,20 @@
       "when": 1795868221565,
       "tag": "20261128121701_job_queue",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795918553871,
+      "tag": "20261129021553_account_deletion",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795918555231,
+      "tag": "20261129021555_account_deletion_security",
+      "breakpoints": true
     }
   ]
 }
