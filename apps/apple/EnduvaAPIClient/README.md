@@ -5,7 +5,8 @@ Swift client for the Enduva API (iOS 17, watchOS 10, macOS 14). Apple's
 the committed `Sources/EnduvaAPIClient/GeneratedSources` from `Sources/EnduvaAPIClient/openapi.json`, a symlink to the
 committed [`apps/api/openapi.json`](../../api/openapi.json). The `swift-client` CI job regenerates them and fails if
 anything changed, so they can't go stale. Dependencies are pinned `exact:` with a committed `Package.resolved`
-([ADR-0001](../../../docs/adr/0001-typescript-7-toolchain.md)). [`EnduvaKit`](../EnduvaKit) depends on this package.
+([ADR-0001](../../../docs/adr/0001-typescript-7-toolchain.md)). The generator CLI is pinned in its own package,
+[`Tools`](Tools/Package.swift), so builds of the client and the apps don't resolve its dependency tree. [`EnduvaKit`](../EnduvaKit) depends on this package.
 
 Why not the generator's build plugin: Xcode runs it once per platform but writes every run's output to the same path, so
 building the iPhone app with its embedded Watch app fails with "Multiple commands produce …/GeneratedSources/Types.swift".
