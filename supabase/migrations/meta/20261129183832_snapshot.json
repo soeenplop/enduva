@@ -100,6 +100,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "granted_source": {
+          "name": "granted_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_source": {
+          "name": "revoked_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -152,6 +164,14 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "consents_granted_source_check": {
+          "name": "consents_granted_source_check",
+          "value": "\"app\".\"consents\".\"granted_source\" in ('web', 'ios')"
+        },
+        "consents_revoked_source_check": {
+          "name": "consents_revoked_source_check",
+          "value": "\"app\".\"consents\".\"revoked_source\" in ('web', 'ios')"
+        },
         "consents_purpose_check": {
           "name": "consents_purpose_check",
           "value": "\"app\".\"consents\".\"purpose\" in ('health_data', 'ai_nutrition', 'ai_coach')"
@@ -159,120 +179,6 @@
         "consents_revoked_after_granted_check": {
           "name": "consents_revoked_after_granted_check",
           "value": "\"app\".\"consents\".\"revoked_at\" is null or \"app\".\"consents\".\"revoked_at\" >= \"app\".\"consents\".\"granted_at\""
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "app.data_exports": {
-      "name": "data_exports",
-      "schema": "app",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "requested_at": {
-          "name": "requested_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "completed_at": {
-          "name": "completed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "data_exports_user_id_idx": {
-          "name": "data_exports_user_id_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "requested_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "data_exports_one_pending_key": {
-          "name": "data_exports_one_pending_key",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "where": "\"app\".\"data_exports\".\"status\" = 'pending'",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "data_exports_user_id_profiles_user_id_fk": {
-          "name": "data_exports_user_id_profiles_user_id_fk",
-          "tableFrom": "data_exports",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
-          "columnsTo": [
-            "user_id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "data_exports_status_check": {
-          "name": "data_exports_status_check",
-          "value": "\"app\".\"data_exports\".\"status\" in ('pending', 'ready', 'failed', 'expired')"
-        },
-        "data_exports_ready_expires_check": {
-          "name": "data_exports_ready_expires_check",
-          "value": "\"app\".\"data_exports\".\"status\" <> 'ready' or \"app\".\"data_exports\".\"expires_at\" is not null"
         }
       },
       "isRLSEnabled": false
@@ -601,6 +507,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "goals": {
+          "name": "goals",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
         "version": {
           "name": "version",
           "type": "bigint",
@@ -659,6 +572,10 @@
         "profiles_role_check": {
           "name": "profiles_role_check",
           "value": "\"app\".\"profiles\".\"role\" in ('user', 'admin')"
+        },
+        "profiles_goals_check": {
+          "name": "profiles_goals_check",
+          "value": "\"app\".\"profiles\".\"goals\" <@ array['endurance', 'strength', 'weight_loss', 'general_fitness']::text[]"
         }
       },
       "isRLSEnabled": false
@@ -751,6 +668,120 @@
         "user_settings_week_start_check": {
           "name": "user_settings_week_start_check",
           "value": "\"app\".\"user_settings\".\"week_start\" between 1 and 7"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.data_exports": {
+      "name": "data_exports",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "data_exports_user_id_idx": {
+          "name": "data_exports_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "data_exports_one_pending_key": {
+          "name": "data_exports_one_pending_key",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"app\".\"data_exports\".\"status\" = 'pending'",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "data_exports_user_id_profiles_user_id_fk": {
+          "name": "data_exports_user_id_profiles_user_id_fk",
+          "tableFrom": "data_exports",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "profiles",
+          "schemaTo": "app",
+          "columnsTo": [
+            "user_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "data_exports_status_check": {
+          "name": "data_exports_status_check",
+          "value": "\"app\".\"data_exports\".\"status\" in ('pending', 'ready', 'failed', 'expired')"
+        },
+        "data_exports_ready_expires_check": {
+          "name": "data_exports_ready_expires_check",
+          "value": "\"app\".\"data_exports\".\"status\" <> 'ready' or \"app\".\"data_exports\".\"expires_at\" is not null"
         }
       },
       "isRLSEnabled": false

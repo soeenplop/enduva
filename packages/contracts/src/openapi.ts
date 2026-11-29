@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import { createDocument, type ZodOpenApiResponseObject } from 'zod-openapi';
 
+import { Consent, ConsentList, ConsentPurpose, ConsentUpdate } from './consent.js';
 import { DataExport } from './data-export.js';
 import { HealthStatus } from './health.js';
 import { AccountDeletion, Me, MeUpdate } from './me.js';
@@ -144,6 +145,7 @@ export const openApiDocument = createDocument(
           responses: {
             '200': json('The updated profile', Me, cacheHeaders(strongEtag)),
             '400': problem('`bad_request`: the body is invalid. Echoes no input'),
+            '403': problem('`consent_required`: the update sets health data without an active `health_data` consent'),
             '412': problem('`precondition_failed`: `If-Match` is outdated or not a single strong tag of this user'),
             '428': problem('`precondition_required`: `If-Match` is missing'),
             ...authenticatedErrors,
@@ -162,6 +164,32 @@ export const openApiDocument = createDocument(
               headers: z.object({ 'Cache-Control': noStore }),
             },
             '400': problem('`bad_request`: the body is not the confirmation'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/me/consents': {
+        get: {
+          operationId: 'listConsents',
+          summary: 'The current state of every consent purpose',
+          responses: {
+            '200': json('One entry per purpose', ConsentList, z.object({ 'Cache-Control': noStore })),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/me/consents/{purpose}': {
+        put: {
+          operationId: 'updateConsent',
+          summary: 'Grant or withdraw one consent purpose',
+          description:
+            'Each purpose is its own decision. Withdrawing `health_data` stops all ingestion and processing of health data at once; export and deletion stay available.',
+          requestParams: { path: z.object({ purpose: ConsentPurpose }) },
+          requestBody: { required: true, content: { 'application/json': { schema: ConsentUpdate } } },
+          responses: {
+            '200': json("The purpose's new state", Consent, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: unknown purpose or invalid body. Echoes no input'),
+            '409': problem('`consent_version_outdated`: `consentVersion` is not the current text version'),
             ...authenticatedErrors,
           },
         },

@@ -164,5 +164,43 @@ export async function runExports(
       onError(error);
     }
   }
+  try {
+    await sweepOrphans(deps);
+  } catch (error) {
+    onError(error);
+  }
   return { built, expired };
+}
+
+/** How old an object in `exports` must be before the sweep may delete it: longer than any build takes. */
+export const ORPHAN_GRACE_MS = 60 * 60 * 1000;
+
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const EXPORT_PATH = new RegExp(`^(${UUID})/(${UUID})\\.zip$`);
+
+/**
+ * The backstop for every ZIP the row states miss (an upload that committed after its build had failed and been
+ * cleaned up, a crash between upload and update): deletes each object in `exports` older than `ORPHAN_GRACE_MS` that
+ * doesn't belong to a ready, unexpired export. Each object is checked in a worker transaction for the user in its path,
+ * so the row is read through `own_rows`; a path that isn't `<user_id>/<export_id>.zip` belongs to nothing. Returns the
+ * number of objects deleted. `now` is for tests.
+ */
+export async function sweepOrphans(deps: ExportDeps, now = Date.now()): Promise<number> {
+  const orphans: string[] = [];
+  for (const { path, updatedAt } of await deps.storage.listAll(EXPORT_BUCKET)) {
+    if (now - updatedAt.getTime() < ORPHAN_GRACE_MS) continue;
+    const [, userId, id] = EXPORT_PATH.exec(path) ?? [];
+    const live =
+      userId !== undefined &&
+      id !== undefined &&
+      (await withWorkerTx(deps.db, userId, async (tx) => {
+        const { rows } = await tx.execute(
+          sql`select 1 from app.data_exports where id = ${id}::uuid and status = 'ready' and expires_at > now()`,
+        );
+        return rows.length > 0;
+      }));
+    if (!live) orphans.push(path);
+  }
+  if (orphans.length > 0) await deps.storage.remove(EXPORT_BUCKET, orphans);
+  return orphans.length;
 }

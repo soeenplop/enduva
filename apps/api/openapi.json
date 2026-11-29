@@ -432,6 +432,16 @@
               }
             }
           },
+          "403": {
+            "description": "`consent_required`: the update sets health data without an active `health_data` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "412": {
             "description": "`precondition_failed`: `If-Match` is outdated or not a single strong tag of this user",
             "content": {
@@ -543,6 +553,221 @@
                 }
               }
             },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/consents": {
+      "get": {
+        "operationId": "listConsents",
+        "summary": "The current state of every consent purpose",
+        "responses": {
+          "200": {
+            "description": "One entry per purpose",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/consents/{purpose}": {
+      "put": {
+        "operationId": "updateConsent",
+        "summary": "Grant or withdraw one consent purpose",
+        "description": "Each purpose is its own decision. Withdrawing `health_data` stops all ingestion and processing of health data at once; export and deletion stay available.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "purpose",
+            "schema": {
+              "$ref": "#/components/schemas/ConsentPurpose"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The purpose's new state",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Consent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: unknown purpose or invalid body. Echoes no input",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`consent_version_outdated`: `consentVersion` is not the current text version",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -914,6 +1139,14 @@
             "minimum": 50,
             "maximum": 300
           },
+          "goals": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileGoal"
+            },
+            "uniqueItems": true
+          },
           "locale": {
             "type": "string",
             "enum": [
@@ -935,6 +1168,15 @@
         "additionalProperties": false,
         "minProperties": 1
       },
+      "ProfileGoal": {
+        "type": "string",
+        "enum": [
+          "endurance",
+          "strength",
+          "weight_loss",
+          "general_fitness"
+        ]
+      },
       "AccountDeletion": {
         "type": "object",
         "properties": {
@@ -947,6 +1189,43 @@
           "confirmation"
         ],
         "additionalProperties": false
+      },
+      "ConsentPurpose": {
+        "type": "string",
+        "enum": [
+          "health_data",
+          "ai_nutrition",
+          "ai_coach"
+        ]
+      },
+      "ConsentUpdate": {
+        "type": "object",
+        "properties": {
+          "granted": {
+            "type": "boolean"
+          },
+          "consentVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "source": {
+            "$ref": "#/components/schemas/ConsentSource"
+          }
+        },
+        "required": [
+          "granted",
+          "source"
+        ],
+        "additionalProperties": false,
+        "description": "`consentVersion` is required to grant and must be absent to withdraw"
+      },
+      "ConsentSource": {
+        "type": "string",
+        "enum": [
+          "web",
+          "ios"
+        ]
       },
       "HealthStatus": {
         "type": "object",
@@ -977,7 +1256,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Stable error code: bad_request, unauthorized, device_revoked, forbidden, not_found, method_not_allowed, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, auth_unavailable, storage_unavailable"
+            "description": "Stable error code: bad_request, unauthorized, device_revoked, forbidden, consent_required, not_found, method_not_allowed, consent_version_outdated, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, auth_unavailable, storage_unavailable"
           },
           "detail": {
             "type": "string"
@@ -1033,6 +1312,13 @@
             "minimum": 50,
             "maximum": 300
           },
+          "goals": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileGoal"
+            }
+          },
           "locale": {
             "type": "string",
             "enum": [
@@ -1071,11 +1357,61 @@
           "birthDate",
           "sex",
           "heightCm",
+          "goals",
           "locale",
           "timeZone",
           "role",
           "onboardingCompletedAt",
           "version"
+        ]
+      },
+      "ConsentList": {
+        "type": "object",
+        "properties": {
+          "consents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Consent"
+            }
+          }
+        },
+        "required": [
+          "consents"
+        ]
+      },
+      "Consent": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "$ref": "#/components/schemas/ConsentPurpose"
+          },
+          "granted": {
+            "type": "boolean"
+          },
+          "consentVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "grantedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "currentVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "purpose",
+          "granted",
+          "consentVersion",
+          "grantedAt",
+          "currentVersion"
         ]
       },
       "DataExport": {

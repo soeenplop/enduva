@@ -38,6 +38,18 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/delete(deleteMe)`.
     func deleteMe(_ input: Operations.deleteMe.Input) async throws -> Operations.deleteMe.Output
+    /// The current state of every consent purpose
+    ///
+    /// - Remark: HTTP `GET /v1/me/consents`.
+    /// - Remark: Generated from `#/paths//v1/me/consents/get(listConsents)`.
+    func listConsents(_ input: Operations.listConsents.Input) async throws -> Operations.listConsents.Output
+    /// Grant or withdraw one consent purpose
+    ///
+    /// Each purpose is its own decision. Withdrawing `health_data` stops all ingestion and processing of health data at once; export and deletion stay available.
+    ///
+    /// - Remark: HTTP `PUT /v1/me/consents/{purpose}`.
+    /// - Remark: Generated from `#/paths//v1/me/consents/{purpose}/put(updateConsent)`.
+    func updateConsent(_ input: Operations.updateConsent.Input) async throws -> Operations.updateConsent.Output
     /// The status of the signed-in user's latest data export
     ///
     /// - Remark: HTTP `GET /v1/me/export`.
@@ -108,6 +120,30 @@ extension APIProtocol {
         body: Operations.deleteMe.Input.Body
     ) async throws -> Operations.deleteMe.Output {
         try await deleteMe(Operations.deleteMe.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// The current state of every consent purpose
+    ///
+    /// - Remark: HTTP `GET /v1/me/consents`.
+    /// - Remark: Generated from `#/paths//v1/me/consents/get(listConsents)`.
+    public func listConsents(headers: Operations.listConsents.Input.Headers = .init()) async throws -> Operations.listConsents.Output {
+        try await listConsents(Operations.listConsents.Input(headers: headers))
+    }
+    /// Grant or withdraw one consent purpose
+    ///
+    /// Each purpose is its own decision. Withdrawing `health_data` stops all ingestion and processing of health data at once; export and deletion stay available.
+    ///
+    /// - Remark: HTTP `PUT /v1/me/consents/{purpose}`.
+    /// - Remark: Generated from `#/paths//v1/me/consents/{purpose}/put(updateConsent)`.
+    public func updateConsent(
+        path: Operations.updateConsent.Input.Path,
+        headers: Operations.updateConsent.Input.Headers = .init(),
+        body: Operations.updateConsent.Input.Body
+    ) async throws -> Operations.updateConsent.Output {
+        try await updateConsent(Operations.updateConsent.Input(
+            path: path,
             headers: headers,
             body: body
         ))

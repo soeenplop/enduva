@@ -68,7 +68,8 @@ function parseJson(text: string, contentType: string | null): { ok: true; value:
  * `Problem` arm):
  *
  * - A `304` to a `GET` or `HEAD` has no body (`undefined`).
- * - A `202` without a body (`deleteMe`) is `undefined`; one with a JSON object body (`requestDataExport`) carries it.
+ * - A `202` to a `DELETE` (`deleteMe`) has no body (`undefined`). Any other `202` (`requestDataExport`) carries its
+ *   JSON object; without one (empty, malformed, not an object) the call rejects with `ApiResponseError`.
  * - A `200` with an `application/zip` body (`downloadDataExport`) carries it as a `Blob`.
  * - Any other `200` carries its parsed JSON object (not validated against the schema). Without a JSON object body
  *   (empty, malformed, `null`, an array or a primitive), the call rejects with `ApiResponseError`.
@@ -91,9 +92,9 @@ export async function apiFetch<T>(path: string, init: ApiRequestInit = {}): Prom
   const method = (request.method ?? 'GET').toUpperCase();
   if (status === 304 && (method === 'GET' || method === 'HEAD')) return result(undefined);
   if (status === 200 && BINARY_TYPES.test(res.headers.get('content-type') ?? '')) return result(await res.blob());
-  const text = await res.text();
-  if (status === 202 && text === '') return result(undefined);
-  const body = parseJson(text, res.headers.get('content-type'));
+  // Only `DELETE /v1/me` declares a bodyless 202; any other 202 (`requestDataExport`) must carry its JSON object.
+  if (status === 202 && method === 'DELETE') return result(undefined);
+  const body = parseJson(await res.text(), res.headers.get('content-type'));
   if (status === 200 || status === 202) {
     if (!body.ok || typeof body.value !== 'object' || body.value === null || Array.isArray(body.value)) {
       throw new ApiResponseError(status);

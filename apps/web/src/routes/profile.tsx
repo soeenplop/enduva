@@ -15,6 +15,9 @@ import {
 import { type DataExportResult, getExportStatus, startExport } from '../profile/data-export';
 import { profileQuery } from '../profile/queries';
 import { viewerQuery } from '../auth/queries';
+import { ConsentCards } from '../consent/ConsentCard';
+import { consentsQuery } from '../consent/queries';
+import { formGoals, GoalsField } from '../profile/GoalsField';
 
 export const Route = createFileRoute('/profile')({
   beforeLoad: ({ context, location }) => {
@@ -23,7 +26,11 @@ export const Route = createFileRoute('/profile')({
   // Always asks again on entering: a cached profile may belong to a session that was revoked, or to another account.
   loader: async ({ context, location }) => {
     const profile = await context.queryClient.fetchQuery({ ...profileQuery, staleTime: 0 });
-    if (profile === null) {
+    // The consents of the account the profile belongs to; another tab may have switched accounts in between.
+    const consents =
+      profile === null ? null : await context.queryClient.fetchQuery({ ...consentsQuery(profile.me.id), staleTime: 0 });
+    if (consents === 'account_changed') throw redirect({ href: location.href });
+    if (profile === null || consents === null) {
       // The API refused the session and the server dropped it. The cached viewer must go too, or /sign-in would
       // send the browser straight back here.
       context.queryClient.setQueryData(viewerQuery.queryKey, null);
@@ -61,7 +68,11 @@ function changes(form: FormData, me: Profile['me']): MeUpdate {
     locale: text('locale') as MeUpdate['locale'],
     timeZone: text('timeZone'),
   };
-  return Object.fromEntries(Object.entries(next).filter(([key, value]) => me[key as keyof typeof next] !== value));
+  const changed: MeUpdate = Object.fromEntries(
+    Object.entries(next).filter(([key, value]) => me[key as keyof typeof next] !== value),
+  );
+  const goals = formGoals(form);
+  return goals.join() === me.goals.join() ? changed : { ...changed, goals };
 }
 
 function ProfilePage() {
@@ -100,7 +111,9 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
   }, [queryClient, viewer?.id, profile]);
   const hydrated = useHydrated();
   const [pending, setPending] = useState(false);
-  const [status, setStatus] = useState<'saved' | 'conflict' | 'invalid' | 'unavailable'>();
+  const [status, setStatus] = useState<'saved' | 'conflict' | 'invalid' | 'consent_required' | 'unavailable'>();
+  const consentList = useQuery(consentsQuery(profile.me.id)).data;
+  const consents = Array.isArray(consentList) ? consentList : [];
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -131,6 +144,7 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
   const message = {
     conflict: m.profile_error_conflict,
     invalid: m.profile_error_invalid,
+    consent_required: m.profile_error_consent,
     unavailable: m.profile_error_unavailable,
   };
   return (
@@ -139,6 +153,14 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
         {m.profile_title()}
       </h1>
       <p className="break-words text-muted">{profile.email}</p>
+      {me.onboardingCompletedAt === null && (
+        <p>
+          {m.profile_onboarding_notice()}{' '}
+          <a href="/onboarding" className="font-semibold underline">
+            {m.profile_onboarding_link()}
+          </a>
+        </p>
+      )}
       {/* Keyed by version: after a conflict the form shows the latest profile. */}
       {/* POST, and Save stays disabled until the page runs: personal fields never end up in a URL. */}
       <form key={profile.etag} method="post" className="flex flex-col gap-4" onSubmit={(event) => void save(event)}>
@@ -169,6 +191,7 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
           step="any"
           defaultValue={me.heightCm ?? ''}
         />
+        <GoalsField defaultGoals={me.goals} />
         <Field
           label={m.profile_locale()}
           control={(id) => (
@@ -204,6 +227,13 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
           {m.profile_save()}
         </button>
       </form>
+      <section aria-labelledby="consent-title" className="flex flex-col gap-3 border-t border-border pt-6">
+        <h2 id="consent-title" className="text-lead font-bold">
+          {m.consent_title()}
+        </h2>
+        <p className="text-muted">{m.consent_intro()}</p>
+        <ConsentCards consents={consents} purposes={['health_data', 'ai_nutrition', 'ai_coach']} userId={me.id} />
+      </section>
       <DataExportSection key={`export-${me.id}`} userId={me.id} />
       {/* Keyed by account: a refetch that brings another account (another tab signed in) closes an open confirmation,
           so it can never delete the account that took over. */}
