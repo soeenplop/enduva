@@ -49,7 +49,13 @@ describe.skipIf(auth === undefined)(`/v1/me (e2e, local Supabase${auth ? '' : ':
     expect(before.headers.etag).toMatch(/^"1-[\w-]{22}"$/);
     const res = await patch(
       user,
-      { displayName: ' Synthetic Sam ', timeZone: 'europe/VIENNA', heightCm: 181, onboardingCompleted: true },
+      {
+        displayName: ' Synthetic Sam ',
+        timeZone: 'europe/VIENNA',
+        heightCm: 181,
+        goals: ['strength', 'endurance'],
+        onboardingCompleted: true,
+      },
       before.headers.etag,
     );
     expect(res.status).toBe(200);
@@ -60,6 +66,7 @@ describe.skipIf(auth === undefined)(`/v1/me (e2e, local Supabase${auth ? '' : ':
       displayName: 'Synthetic Sam',
       timeZone: 'Europe/Vienna',
       heightCm: 181,
+      goals: ['strength', 'endurance'],
       locale: 'de',
       role: 'user',
       version: 2,

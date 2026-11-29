@@ -59,6 +59,13 @@ const sex = z.enum(['female', 'male']);
 const heightCm = z.number().min(50).max(300);
 const locale = z.enum(['de', 'en']);
 
+/** Training goals picked in onboarding (task 0.13a); any subset, no duplicates. */
+export const ProfileGoal = z
+  .enum(['endurance', 'strength', 'weight_loss', 'general_fitness'])
+  .meta({ id: 'ProfileGoal' });
+export type ProfileGoal = z.output<typeof ProfileGoal>;
+const goals = z.array(ProfileGoal).max(ProfileGoal.options.length);
+
 /** The signed-in user's profile (`GET`/`PATCH /v1/me`). `role` is read-only for clients (ADR-0002). */
 export const Me = z
   .object({
@@ -67,6 +74,7 @@ export const Me = z
     birthDate: birthDate.nullable().meta({ format: 'date' }),
     sex: sex.nullable(),
     heightCm: heightCm.nullable(),
+    goals,
     locale,
     timeZone: z.string().meta({ description: "IANA time zone, as ICU's canonical ID" }),
     role: z.enum(['user', 'admin']),
@@ -101,6 +109,7 @@ export const MeUpdate = z
     birthDate: birthDate.refine(isBirthDate).nullable().meta({ format: 'date' }),
     sex: sex.nullable(),
     heightCm: heightCm.nullable(),
+    goals: goals.refine((list) => new Set(list).size === list.length).meta({ uniqueItems: true }),
     locale,
     timeZone,
     /** Marks onboarding as done; the server stamps the time once and never clears it. */

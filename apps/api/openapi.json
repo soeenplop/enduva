@@ -635,6 +635,14 @@
             "minimum": 50,
             "maximum": 300
           },
+          "goals": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileGoal"
+            },
+            "uniqueItems": true
+          },
           "locale": {
             "type": "string",
             "enum": [
@@ -655,6 +663,15 @@
         },
         "additionalProperties": false,
         "minProperties": 1
+      },
+      "ProfileGoal": {
+        "type": "string",
+        "enum": [
+          "endurance",
+          "strength",
+          "weight_loss",
+          "general_fitness"
+        ]
       },
       "AccountDeletion": {
         "type": "object",
@@ -754,6 +771,13 @@
             "minimum": 50,
             "maximum": 300
           },
+          "goals": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileGoal"
+            }
+          },
           "locale": {
             "type": "string",
             "enum": [
@@ -792,6 +816,7 @@
           "birthDate",
           "sex",
           "heightCm",
+          "goals",
           "locale",
           "timeZone",
           "role",
