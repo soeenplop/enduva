@@ -77,7 +77,8 @@ flowchart LR
 
 - Deploys go through `deploy/scripts/deploy.sh` (0.12c): it stores the rendered compose file (`compose.update`, source `raw`), starts `compose.deploy` and waits for the deployment's status. It uses the same Dokploy API that the Dokploy CLI v0.30.x wraps, but calls it with curl: the CLI's dependencies aren't pinned, and it reads a `.env` file from the working directory.
 - Migrations are **expand/contract** (backwards-compatible), so a deploy never breaks the previous API version during rollout.
-- Apple builds: built and signed locally (Xcode 27) or via Xcode Cloud / GitHub macOS runners (decided in 0.11; public repos get free macOS runners). Uploaded to App Store Connect via a **supported upload path** (Xcode Organizer, Transporter, or `xcrun altool --upload-app` where still supported, or fastlane `pilot`, which wraps these). Task 0.11b pins one path and checks that the build finishes processing and shows up in TestFlight internal. (`notarytool` is for macOS notarisation and is not used.)
+- Apple builds: built and signed locally (Xcode 27) or on GitHub's macOS runners (public repos get them for free). **Pinned upload path (0.11b):** the manually started workflow [`testflight.yml`](../../.github/workflows/testflight.yml) on the `xcode-27` runner, with the same Xcode as CI. It runs `xcodebuild archive` (Release, automatic signing via the App Store Connect API key, `-allowProvisioningUpdates`), then `xcodebuild -exportArchive` with `method app-store-connect`, `destination upload`. The build number is the workflow's run number. The key lives in the GitHub environment `testflight` (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`), is written to `$RUNNER_TEMP` and deleted after the job. Builds go to the internal TestFlight group "Intern" by automatic distribution ([runbook](../runbooks/testflight.md)). (`notarytool` is for macOS notarisation and is not used.)
+- **iOS sign-in:** Release builds use the production Supabase project and API (`apps/apple/Config/Release.xcconfig`, public values only). Google sign-in returns to `de.enduva.app://auth-callback`, which must be on production Auth's redirect allow-list (`tools/supabase-auth-bootstrap.mjs`).
 
 ## Supabase
 
@@ -94,7 +95,7 @@ flowchart LR
 | Where | What |
 | --- | --- |
 | 1Password Environments | Local `.env` files (Supabase local keys, OpenAI key, map style URL (OpenFreeMap by default, no key), Google + Apple OAuth) mounted per developer |
-| GitHub Actions secrets and variables (per environment) | `production` (0.12c, [deploy runbook](../runbooks/deploy.md)): secrets `SUPABASE_DB_URL`, `DOKPLOY_API_KEY`; variables `DOKPLOY_URL`, `DOKPLOY_COMPOSE_ID`, `SUPABASE_PROJECT_REF`, `SUPABASE_PUBLISHABLE_KEY`. GHCR via `GITHUB_TOKEN`. Apple signing (later) |
+| GitHub Actions secrets and variables (per environment) | `production` (0.12c, [deploy runbook](../runbooks/deploy.md)): secrets `SUPABASE_DB_URL`, `DOKPLOY_API_KEY`; variables `DOKPLOY_URL`, `DOKPLOY_COMPOSE_ID`, `SUPABASE_PROJECT_REF`, `SUPABASE_PUBLISHABLE_KEY`. GHCR via `GITHUB_TOKEN`. `testflight` (0.11b, [TestFlight runbook](../runbooks/testflight.md)): secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (App Store Connect API key, Admin role) |
 | Dokploy environment | Runtime env for `api`, `worker` and `web` (DB URLs, Supabase URL + publishable key, OpenAI key, GlitchTip DSN, …) |
 
 - `.env.example` per app documents every variable. The API validates env at boot with Zod and refuses to start if something is missing.

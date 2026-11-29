@@ -29,6 +29,14 @@ the diff touches `apps/apple`, `apps/api/openapi.json`, `assets/brand/final`, th
 `packages/ui`, `.gitattributes` or `.github/workflows/ci.yml` (the `changes` job); otherwise they show as skipped,
 which satisfies the required checks. Every push to `main` runs them.
 
+## TestFlight
+
+The manually started workflow [`testflight.yml`](../../.github/workflows/testflight.yml) archives the Release
+configuration (production config), signs it automatically with the App Store Connect API key and uploads it with
+`xcodebuild -exportArchive` and [`Config/ExportOptions-TestFlight.plist`](Config/ExportOptions-TestFlight.plist). The
+build number is the workflow's run number. Steps, secrets and the sign-in check are in the
+[TestFlight runbook](../../docs/runbooks/testflight.md).
+
 ## Conventions
 
 - **Strings:** semantic keys (`shell.tagline`) with an English and a German value. Use `Text(verbatim:)` for text that
