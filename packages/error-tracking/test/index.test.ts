@@ -150,6 +150,7 @@ describe('scrubString', () => {
       'Unexpected token, "{"weightKg":81" is not valid JSON',
       'Unexpected token, "[Filtered]"weightKg"[Filtered]" is not valid JSON',
     ],
+    ['body {"weightKg":81.4,"note":{"x":1}} rejected', 'body {[Filtered]} rejected'],
     ['Why is this null?', 'Why is this null?'],
   ])('%s', (input, expected) => {
     expect(scrubString(input)).toBe(expected);
