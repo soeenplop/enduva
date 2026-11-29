@@ -205,35 +205,75 @@ func body(_ request: URLRequest) -> [String: Any] {
     }
 }
 
-/// Answers the API client's requests (it uses `URLSession.shared`) and records the `Authorization` header.
+/// Answers the API client's requests (it uses `URLSession.shared`) with `answer` and records the `Authorization`
+/// header. Shared state, so the tests that use it run one at a time (`APIClientTests`).
 final class APIStub: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var authorization: String?
+    nonisolated(unsafe) static var answer: (status: Int, body: String) = (200, "")
 
     override static func canInit(with request: URLRequest) -> Bool { request.url?.host == "api.example.test" }
     override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         Self.authorization = request.value(forHTTPHeaderField: "Authorization")
+        let (status, body) = Self.answer
+        let contentType = status == 200 ? "application/json" : "application/problem+json"
         let response = HTTPURLResponse(
-            url: request.url!, statusCode: 401, httpVersion: nil,
-            headerFields: ["Content-Type": "application/problem+json", "WWW-Authenticate": "Bearer"])!
+            url: request.url!, statusCode: status, httpVersion: nil,
+            headerFields: ["Content-Type": contentType, "WWW-Authenticate": "Bearer", "ETag": "\"1-x\""])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(
-            self,
-            didLoad: Data(#"{"type":"about:blank","title":"Unauthorized","status":401,"code":"device_revoked"}"#.utf8))
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}
 }
 
-@MainActor @Test func theAPIClientSendsTheSessionsAccessToken() async throws {
-    URLProtocol.registerClass(APIStub.self)
-    defer { URLProtocol.unregisterClass(APIStub.self) }
-    let tokens = AuthTokens(accessToken: "access", refreshToken: "r", expiresAt: .distantFuture, email: "a@b.test")
-    let model = AuthModel(auth: AuthStub { _ in (200, "") }.api, store: InMemoryTokenStore(tokens))
-    let response = try await model.client().getMe()
-    #expect(APIStub.authorization == "Bearer access")
-    guard case .unauthorized = response else {
-        Issue.record("expected 401, got \(response)")
-        return
+@MainActor @Suite(.serialized) struct APIClientTests {
+    let store = InMemoryTokenStore(
+        AuthTokens(accessToken: "access", refreshToken: "r", expiresAt: .distantFuture, email: "a@b.test"))
+    var model: AuthModel { AuthModel(auth: AuthStub { _ in (200, "") }.api, store: store) }
+
+    init() {
+        URLProtocol.registerClass(APIStub.self)
+    }
+
+    @Test func loadsTheProfileWithTheSessionsAccessToken() async throws {
+        defer { URLProtocol.unregisterClass(APIStub.self) }
+        APIStub.answer = (
+            200,
+            #"{"id":"0b5f8f6e-6c1e-4b7a-9d6a-3d1f1f3b2c4a","displayName":"Synthetic Sam","birthDate":"1990-04-01","sex":null,"heightCm":181,"locale":"de","timeZone":"Europe/Berlin","role":"user","onboardingCompletedAt":null,"version":1}"#
+        )
+        guard case .loaded(let profile) = await model.loadProfile() else {
+            Issue.record("expected the profile")
+            return
+        }
+        #expect(APIStub.authorization == "Bearer access")
+        #expect(profile.displayName == "Synthetic Sam" && profile.heightCm == 181)
+    }
+
+    @Test func aRevokedSessionSignsOut() async throws {
+        defer { URLProtocol.unregisterClass(APIStub.self) }
+        APIStub.answer = (
+            401,
+            #"{"type":"about:blank","title":"Unauthorized","status":401,"code":"device_revoked"}"#
+        )
+        let model = model
+        guard case .signedOut = await model.loadProfile() else {
+            Issue.record("expected sign-out")
+            return
+        }
+        #expect(model.state == .signedOut && store.load() == nil)
+    }
+
+    @Test func aServerErrorKeepsTheSession() async throws {
+        defer { URLProtocol.unregisterClass(APIStub.self) }
+        APIStub.answer = (
+            503, #"{"type":"about:blank","title":"x","status":503,"code":"x"}"#
+        )
+        let model = model
+        guard case .unavailable = await model.loadProfile() else {
+            Issue.record("expected unavailable")
+            return
+        }
+        #expect(model.state == .signedIn(email: "a@b.test"))
     }
 }
