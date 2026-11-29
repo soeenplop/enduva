@@ -30,16 +30,19 @@ export interface ErrorContext {
   readonly userId?: string | undefined;
   /** The route pattern, e.g. `/v1/me`, never the URL with its IDs and query. */
   readonly route?: string | undefined;
+  /** The server-generated request ID (`x-request-id`), to find the request's log lines. */
+  readonly requestId?: string | undefined;
 }
 
 /**
  * Reports an unexpected error. The user and route go into this event's own scope, never the global one, so
  * concurrent requests can't mix them up. A no-op while the SDK is off.
  */
-export function captureError(error: unknown, { userId, route }: ErrorContext = {}): void {
+export function captureError(error: unknown, { userId, route, requestId }: ErrorContext = {}): void {
   Sentry.captureException(error, (scope) => {
     if (userId !== undefined) scope.setUser({ id: userId });
     if (route !== undefined) scope.setTag('route', route);
+    if (requestId !== undefined) scope.setTag('request_id', requestId);
     return scope;
   });
 }

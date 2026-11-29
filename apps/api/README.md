@@ -141,12 +141,14 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
 
 With `GLITCHTIP_DSN` set, API and worker report unexpected errors to GlitchTip through the Sentry Node SDK
 ([`src/error-tracking.ts`](src/error-tracking.ts)): the API every error that becomes a 500 (`ProblemFilter`), with
-our internal user ID and the route pattern; the worker database and pg-boss errors; both uncaught exceptions and
-unhandled rejections. Without a DSN the SDK is never started, so local development and CI send nothing.
+our internal user ID, the route pattern and the request ID; the worker database and pg-boss errors; both uncaught
+exceptions and unhandled rejections. Without a DSN the SDK is never started, so local development and CI send nothing.
 
 Every event passes the shared privacy scrubber [`@enduva/error-tracking`](../../packages/error-tracking): no
-bodies, cookies, headers, query strings, local variables or IPs, only a pseudonymous user ID, and messages with
-quoted values, tokens and emails filtered. There is no tracing. Server setup and the test exception:
+bodies, cookies, headers, query strings, local variables or IPs, only a pseudonymous user ID, and **no free text**:
+exception messages (causes included) are replaced, since a message can carry request values, e.g. a
+`DrizzleQueryError` with its bound parameters. The exception type, stack, route and request ID remain; the request
+ID leads to the log lines. There is no tracing. Server setup and the test exception:
 [GlitchTip runbook](../../docs/runbooks/glitchtip.md).
 
 ## OpenAPI

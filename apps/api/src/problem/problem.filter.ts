@@ -30,7 +30,7 @@ function isClientStatus(status: unknown): status is number {
  * Answers every error with RFC 9457 problem details (`application/problem+json`) and a stable `code`. Messages of
  * Nest and Express exceptions are not passed on: they can echo request input. Unexpected errors become a bare 500
  * and are logged with the request ID and their class only (the `err` serializer, `safeError`), never sent to the
- * client. They also go to error tracking, scrubbed, with the user ID and the route pattern.
+ * client. They also go to error tracking, scrubbed, with the user ID, the route pattern and the request ID.
  */
 @Catch()
 export class ProblemFilter implements ExceptionFilter {
@@ -44,7 +44,11 @@ export class ProblemFilter implements ExceptionFilter {
       this.logger.error({ err: exception, code: body.code }, 'unexpected error');
       const request = http.getRequest<IdentifiedRequest>();
       const route: unknown = request.route?.path;
-      captureError(exception, { userId: request.claims?.sub, route: typeof route === 'string' ? route : undefined });
+      captureError(exception, {
+        userId: request.claims?.sub,
+        route: typeof route === 'string' ? route : undefined,
+        requestId: typeof request.id === 'string' ? request.id : undefined,
+      });
     }
     if (response.headersSent) {
       response.end();

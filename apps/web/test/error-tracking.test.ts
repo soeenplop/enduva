@@ -1,11 +1,11 @@
-// The web server's error tracking (src/error-tracking/server.ts): the bundled server client sends a scrubbed event
-// over its fetch transport. A local HTTP server stands in for GlitchTip.
+// The web server's error tracking through the real server entry: the built server (`pnpm build` first, as for
+// ssr.test.ts) renders /sign-in, whose server function fails because the Turnstile site key is missing. The
+// `serverErrors` middleware reports it; a local HTTP server stands in for GlitchTip and receives the envelope.
+import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { close, flush } from '@sentry/core';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { captureServerError, initServerErrorTracking } from '../src/error-tracking/server';
 
 const bodies: string[] = [];
 const glitchtip = createServer((request, response) => {
@@ -16,26 +16,63 @@ const glitchtip = createServer((request, response) => {
     response.end('{}');
   });
 });
+let child: ChildProcess;
+let web: string;
+
+async function listen(server: ReturnType<typeof createServer>): Promise<number> {
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  return (server.address() as AddressInfo).port;
+}
 
 beforeAll(async () => {
-  glitchtip.listen(0, '127.0.0.1');
-  await once(glitchtip, 'listening');
-  const { port } = glitchtip.address() as AddressInfo;
-  initServerErrorTracking(`http://public@127.0.0.1:${port}/7`);
+  const glitchtipPort = await listen(glitchtip);
+  const probe = createServer();
+  const port = await listen(probe);
+  probe.close();
+  web = `http://127.0.0.1:${port}`;
+  child = spawn(process.execPath, ['server.mjs'], {
+    cwd: new URL('..', import.meta.url),
+    env: {
+      PATH: process.env['PATH'] ?? '',
+      HOST: '127.0.0.1',
+      PORT: String(port),
+      ENDUVA_WEB_ORIGIN: web,
+      // Nothing listens on port 1; no Turnstile site key, so the sign-in options fail.
+      ENDUVA_API_URL: 'http://127.0.0.1:1',
+      ENDUVA_AUTH_URL: 'http://127.0.0.1:1',
+      ENDUVA_AUTH_PUBLISHABLE_KEY: 'test-publishable-key',
+      ENDUVA_GLITCHTIP_DSN: `http://public@127.0.0.1:${glitchtipPort}/7`,
+    },
+    stdio: 'ignore',
+  });
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    if (
+      (await fetch(`${web}/healthz`).then(
+        (res) => res.status,
+        () => 0,
+      )) === 200
+    )
+      return;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error('server.mjs did not start within 15 s');
 });
 
-afterAll(async () => {
-  await close(2_000);
+afterAll(() => {
+  child.kill();
   glitchtip.close();
 });
 
-it('sends an SSR error to GlitchTip without health data, emails or IPs', async () => {
-  const input = { weightKg: 81.4729, email: 'runner-7f3@example.com' };
-  captureServerError(new Error(`profile "${JSON.stringify(input)}" failed for ${input.email}`));
-  await flush(2_000);
+it('reports a failing server function from a real request, scrubbed', async () => {
+  await fetch(`${web}/sign-in?email=runner-7f3%40example.com&weightKg=81.4729`);
+  for (let attempt = 0; attempt < 40 && !bodies.some((body) => body.includes('"exception"')); attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
   const sent = bodies.join('\n');
   expect(sent).toContain('"type":"Error"');
+  expect(sent).toContain('"value":"[Filtered]"');
   expect(sent).toContain('"service":"web"');
   expect(sent).toContain('"user":{"ip_address":null}');
-  for (const leak of ['81.4729', 'weightKg', 'runner-7f3']) expect(sent).not.toContain(leak);
+  for (const leak of ['TURNSTILE', 'runner-7f3', '81.4729']) expect(sent).not.toContain(leak);
 });

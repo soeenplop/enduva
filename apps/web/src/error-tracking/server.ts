@@ -1,4 +1,4 @@
-// Error tracking of the web server (0.12e): errors that escape the SSR handler go to the GlitchTip `web` project.
+// Error tracking of the web server (0.12e): unexpected server-function errors go to the GlitchTip `web` project.
 // The SSR bundle runs without node_modules (deploy/Dockerfile), so this is `@sentry/core`'s server client with a
 // fetch transport, bundled, instead of `@sentry/node` and its OpenTelemetry stack. Off unless
 // `ENDUVA_GLITCHTIP_DSN` is set; every event passes the shared privacy scrubber (`@enduva/error-tracking`).
@@ -35,7 +35,10 @@ export function initServerErrorTracking(dsn: string | undefined): void {
   });
 }
 
-/** Reports an error that escaped the SSR handler. A no-op while the SDK is off. */
+/**
+ * Reports an unexpected server error. Start turns thrown errors into responses itself, so this is called where
+ * they surface: the `serverErrors` middleware and `guarded` (src/auth). A no-op while the SDK is off.
+ */
 export function captureServerError(error: unknown): void {
   captureException(error);
 }
