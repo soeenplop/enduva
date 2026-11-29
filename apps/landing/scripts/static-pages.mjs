@@ -1,6 +1,6 @@
 // Static files next to the prerendered pages: the language picker at `/`, sitemap.xml, robots.txt
 // and the web app manifest.
-import { tokens } from '@enduva/ui/tokens';
+import { fjord } from '@enduva/ui/fjord';
 import { pagePaths, pageUrl, siteOrigin, xDefaultUrl } from '../site.mjs';
 
 // Paraglide's compiled output (`pnpm generate`), so the picker and the checks use the app's messages.
@@ -38,13 +38,13 @@ export function pickLocale(languages, supported, fallback) {
   return fallback;
 }
 
-const { light, dark } = tokens.colors;
+const { light, dark } = fjord.colors;
 const pickerStyle = [
-  `body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:${tokens.fonts.body};background:${light.background};color:${light.text}}`,
-  `a{color:${light.accent};font-size:${tokens.type.lead};font-weight:700}`,
+  `body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;background:${light.background};color:${light.text}}`,
+  `a{color:${light.primary};font-size:${fjord.type.headlineSm};font-weight:700}`,
   'ul{list-style:none;padding:0;display:flex;gap:2rem;justify-content:center}',
   'h1{font-size:1.5rem;text-align:center}',
-  `@media (prefers-color-scheme:dark){body{background:${dark.background};color:${dark.text}}a{color:${dark.accent}}}`,
+  `@media (prefers-color-scheme:dark){body{background:${dark.background};color:${dark.text}}a{color:${dark.primary}}}`,
 ].join('');
 
 /**
@@ -123,8 +123,8 @@ export function manifest() {
       short_name: 'Enduva',
       start_url: '/',
       display: 'browser',
-      background_color: tokens.colors.light.background,
-      theme_color: tokens.colors.light.background,
+      background_color: fjord.colors.light.background,
+      theme_color: fjord.colors.light.background,
       icons: [
         { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
         { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
