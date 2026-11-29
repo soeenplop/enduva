@@ -1,12 +1,20 @@
 import EnduvaKit
 import SwiftUI
 
-/// The profile the web app shows (read-only here; editing follows with onboarding) and sign-out.
+/// The profile the web app shows (read-only here, edited in onboarding and on the web), consents and sign-out. Shows
+/// onboarding first while it isn't done.
 struct ProfileView: View {
     let auth: AuthModel
     let email: String
 
     @State private var result: ProfileResult?
+    @State private var consents: ConsentsModel
+
+    init(auth: AuthModel, email: String) {
+        self.auth = auth
+        self.email = email
+        _consents = State(initialValue: ConsentsModel(auth: auth))
+    }
 
     var body: some View {
         NavigationStack {
@@ -14,12 +22,15 @@ struct ProfileView: View {
                 Section {
                     LabeledContent("profile.email") { Text(verbatim: email) }
                     switch result {
-                    case .loaded(let profile): fields(profile)
+                    case .loaded(let profile, _): fields(profile)
                     case .unavailable:
                         Text("profile.unavailable").foregroundStyle(Palette.danger)
                         Button("profile.retry") { Task { await load() } }
                     case .signedOut, nil: ProgressView()
                     }
+                }
+                Section {
+                    NavigationLink("consent.title") { ConsentsView(model: consents) }
                 }
                 Section {
                     Button("signOut", role: .destructive) { Task { await auth.signOut() } }
@@ -28,7 +39,20 @@ struct ProfileView: View {
             .navigationTitle(Text("profile.title"))
             .refreshable { await load() }
             .task { await load() }
+            .fullScreenCover(isPresented: .constant(onboarding != nil)) {
+                if let (profile, etag) = onboarding {
+                    OnboardingView(
+                        auth: auth, consents: consents, etag: etag, onDone: { Task { await load() } },
+                        answers: OnboardingModel(profile: profile))
+                }
+            }
         }
+    }
+
+    /// The loaded profile while onboarding isn't done.
+    private var onboarding: (Profile, String)? {
+        guard case .loaded(let profile, let etag) = result, profile.onboardingCompletedAt == nil else { return nil }
+        return (profile, etag)
     }
 
     @ViewBuilder
@@ -44,6 +68,15 @@ struct ProfileView: View {
         }
         LabeledContent("profile.height") {
             optional(profile.heightCm.map { Measurement(value: $0, unit: UnitLength.centimeters).formatted() })
+        }
+        LabeledContent("profile.goals") {
+            if profile.goals.isEmpty {
+                Text("profile.unset")
+            } else {
+                VStack(alignment: .trailing) {
+                    ForEach(profile.goals, id: \.self) { $0.label }
+                }
+            }
         }
         LabeledContent("profile.language") {
             Text(verbatim: Locale.current.localizedString(forLanguageCode: profile.locale.rawValue) ?? "")

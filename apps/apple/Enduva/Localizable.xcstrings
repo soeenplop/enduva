@@ -1,6 +1,448 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "consent.ai_coach.text.2026-11-draft" : {
+      "comment" : "DRAFT pending owner approval: AI coach consent text, version 2026-11-draft.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für KI-Analysen deiner Aktivitäten, KI-Trainingspläne und Antworten des Coaches schickt Enduva die für die jeweilige Anfrage nötigen Trainings- und Gesundheitsdaten an unseren KI-Anbieter. Es wird nur geschickt, was nötig ist, und der Anbieter nutzt es nicht zum Training seiner Modelle. Diese Einwilligung ist freiwillig und unabhängig von der Einwilligung für Gesundheitsdaten. Du kannst sie jederzeit widerrufen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For AI analyses of your activities, AI training plans and coach answers, Enduva sends the training and health data needed for each request to our AI provider. Only what's needed is sent, and the provider doesn't use it to train its models. This consent is optional and separate from the health-data consent. You can withdraw it at any time."
+          }
+        }
+      }
+    },
+    "consent.ai_coach.title" : {
+      "comment" : "Title of the AI coach consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Trainingsanalyse und Coach"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI training analysis and coach"
+          }
+        }
+      }
+    },
+    "consent.ai_nutrition.text.2026-11-draft" : {
+      "comment" : "DRAFT pending owner approval: AI meal recognition consent text, version 2026-11-draft.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du eine Mahlzeit per Foto oder Beschreibung erfasst, schickt Enduva dieses Foto oder diesen Text an unseren KI-Anbieter, um Lebensmittel und Mengen zu schätzen. Es wird nur geschickt, was für die Schätzung nötig ist, und der Anbieter nutzt es nicht zum Training seiner Modelle. Diese Einwilligung ist freiwillig und unabhängig von der Einwilligung für Gesundheitsdaten. Du kannst sie jederzeit widerrufen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When you log a meal with a photo or a description, Enduva sends that photo or text to our AI provider to estimate the foods and amounts. Only what's needed for the estimate is sent, and the provider doesn't use it to train its models. This consent is optional and separate from the health-data consent. You can withdraw it at any time."
+          }
+        }
+      }
+    },
+    "consent.ai_nutrition.title" : {
+      "comment" : "Title of the AI meal recognition consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Erkennung von Mahlzeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI meal recognition"
+          }
+        }
+      }
+    },
+    "consent.error" : {
+      "comment" : "A consent change failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Auswahl konnte nicht gespeichert werden. Versuch es später noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your choice couldn't be saved. Try again later."
+          }
+        }
+      }
+    },
+    "consent.grant" : {
+      "comment" : "Button that gives one consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich willige ein"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I agree"
+          }
+        }
+      }
+    },
+    "consent.granted" : {
+      "comment" : "State of a consent that is given.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erteilt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Given"
+          }
+        }
+      }
+    },
+    "consent.health_data.text.2026-11-draft" : {
+      "comment" : "DRAFT pending owner approval: health-data consent text, version 2026-11-draft.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enduva speichert und analysiert die Gesundheitsdaten, die du eingibst oder synchronisierst, etwa Trainings, Herzfrequenz, Körperdaten und Ernährung, um dir dein Training, deinen Fortschritt und Statistiken zu zeigen. Das sind besondere Kategorien personenbezogener Daten nach Art. 9 DSGVO, deshalb verarbeiten wir sie nur mit deiner ausdrücklichen Einwilligung. Du kannst sie jederzeit widerrufen; dann verarbeiten wir deine Gesundheitsdaten sofort nicht mehr. Der Widerruf berührt die Verarbeitung bis dahin nicht, und du kannst deine Daten weiterhin exportieren oder löschen. Ohne diese Einwilligung kannst du dein Konto nutzen, aber Enduva kann keine Gesundheitsdaten speichern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enduva stores and analyses the health data you enter or sync, such as workouts, heart rate, body data and nutrition, to show your training, progress and statistics. This is special-category data under Art. 9 GDPR, so we process it only with your explicit consent. You can withdraw your consent at any time; we then stop processing your health data immediately. Withdrawing doesn't affect processing before it, and you can still export or delete your data. Without this consent you can use your account, but Enduva can't store health data."
+          }
+        }
+      }
+    },
+    "consent.health_data.title" : {
+      "comment" : "Title of the health-data consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verarbeitung deiner Gesundheitsdaten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Processing of your health data"
+          }
+        }
+      }
+    },
+    "consent.intro" : {
+      "comment" : "Intro of the consent settings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede Einwilligung ist eine eigene Entscheidung. Du kannst sie hier jederzeit mit einem Klick erteilen oder widerrufen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each consent is a separate decision. You can give or withdraw it here at any time, with one click."
+          }
+        }
+      }
+    },
+    "consent.notGranted" : {
+      "comment" : "State of a consent that is not given.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht erteilt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not given"
+          }
+        }
+      }
+    },
+    "consent.outdated" : {
+      "comment" : "The server wants a newer consent text than this app version shows.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Einwilligungstext wurde aktualisiert. Aktualisiere die App, um den neuen Text zu sehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This consent text has been updated. Update the app to see the new text."
+          }
+        }
+      }
+    },
+    "consent.title" : {
+      "comment" : "Title of the consent settings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenschutz und Einwilligungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy and consents"
+          }
+        }
+      }
+    },
+    "consent.withdraw" : {
+      "comment" : "Button that withdraws one consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einwilligung widerrufen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdraw consent"
+          }
+        }
+      }
+    },
+    "goal.endurance" : {
+      "comment" : "Onboarding goal.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausdauer (Laufen, Radfahren, Schwimmen)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endurance (running, cycling, swimming)"
+          }
+        }
+      }
+    },
+    "goal.general_fitness" : {
+      "comment" : "Onboarding goal.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allgemeine Fitness und Gesundheit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "General fitness and health"
+          }
+        }
+      }
+    },
+    "goal.strength" : {
+      "comment" : "Onboarding goal.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Krafttraining"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strength training"
+          }
+        }
+      }
+    },
+    "goal.weight_loss" : {
+      "comment" : "Onboarding goal.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abnehmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Losing weight"
+          }
+        }
+      }
+    },
+    "onboarding.finish" : {
+      "comment" : "Button that saves onboarding.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finish"
+          }
+        }
+      }
+    },
+    "onboarding.heightNeedsConsent" : {
+      "comment" : "Why the height field is locked.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Größe ist ein Gesundheitsdatum: Erteile oben die Einwilligung, um sie einzugeben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Height is health data: give the consent above to enter it."
+          }
+        }
+      }
+    },
+    "onboarding.intro" : {
+      "comment" : "Intro of onboarding.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein paar Fragen zum Start. Alles ist freiwillig, und du kannst es später in deinem Profil ändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A few questions to get started. Everything is optional, and you can change it later in your profile."
+          }
+        }
+      }
+    },
+    "onboarding.skip" : {
+      "comment" : "Button that skips onboarding.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Später"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip for now"
+          }
+        }
+      }
+    },
+    "onboarding.step.ai" : {
+      "comment" : "Onboarding section: the AI consents.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. KI-Funktionen (freiwillig)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. AI features (optional)"
+          }
+        }
+      }
+    },
+    "onboarding.step.body" : {
+      "comment" : "Onboarding section: body data and goals.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. Über dich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. About you"
+          }
+        }
+      }
+    },
+    "onboarding.step.health" : {
+      "comment" : "Onboarding section: the health-data consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. Deine Gesundheitsdaten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. Your health data"
+          }
+        }
+      }
+    },
+    "onboarding.title" : {
+      "comment" : "Title of onboarding.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enduva einrichten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up Enduva"
+          }
+        }
+      }
+    },
     "profile.birthDate" : {
       "comment" : "Label of the date of birth on the profile screen.",
       "localizations" : {
@@ -48,6 +490,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Email"
+          }
+        }
+      }
+    },
+    "profile.error.consent" : {
+      "comment" : "Saving body data needs the health-data consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Körperdaten wie deine Größe sind Gesundheitsdaten. Um sie zu speichern, willige zuerst in die Verarbeitung von Gesundheitsdaten ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Body data like your height is health data. To save it, give your consent to the processing of health data first."
+          }
+        }
+      }
+    },
+    "profile.error.save" : {
+      "comment" : "Saving the profile failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Profil konnte nicht gespeichert werden. Versuch es später noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your profile couldn't be saved. Try again later."
+          }
+        }
+      }
+    },
+    "profile.goals" : {
+      "comment" : "Goals on the profile screen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziele"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goals"
           }
         }
       }
