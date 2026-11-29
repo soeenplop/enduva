@@ -105,7 +105,7 @@ describe.skipIf(stack === undefined)(`sign-in (local Supabase${stack ? '' : ': S
     await page.getByRole('status').filter({ hasText: "you'll get an email with a link to confirm it" }).waitFor();
 
     await openMailedLink(page, email);
-    await page.waitForURL(`${origin}/profile`);
+    await skipOnboarding(page);
     await page.getByRole('heading', { name: 'Profile' }).waitFor();
     expect(await page.getByText(email).isVisible()).toBe(true);
 
@@ -173,7 +173,7 @@ describe.skipIf(stack === undefined)(`sign-in (local Supabase${stack ? '' : ': S
     await expect.poll(() => page.getByRole('status').textContent()).toBe(unknown);
 
     const link = await openMailedLink(page, email);
-    await page.waitForURL(`${origin}/profile`);
+    await skipOnboarding(page);
     expect(await page.getByText(email).isVisible()).toBe(true);
     // The link is single use.
     await page.goto(`${origin}${link.pathname}${link.search}`);
@@ -184,6 +184,13 @@ describe.skipIf(stack === undefined)(`sign-in (local Supabase${stack ? '' : ': S
     await close();
   });
 });
+
+/** A new account lands on onboarding after the mailed link; skipping it marks it done and opens the profile. */
+async function skipOnboarding(page: Page) {
+  await page.waitForURL(`${origin}/onboarding`);
+  await page.getByRole('button', { name: 'Skip for now' }).click();
+  await page.waitForURL(`${origin}/profile`);
+}
 
 type User = Awaited<ReturnType<typeof newSession>>;
 
@@ -594,6 +601,55 @@ describe.skipIf(stack === undefined)('account deletion', () => {
     expect(await page.getByRole('button', { name: 'Delete account…' }).isVisible()).toBe(true);
     expect((await apiMe(second.accessToken)).status).toBe(200);
     expect((await apiMe(first.accessToken)).status).toBe(200);
+    expect(errors).toEqual([]);
+    await close();
+  });
+});
+
+describe.skipIf(stack === undefined)('onboarding and consent', () => {
+  // Task 0.13a: height stays locked until the health-data consent is given; the AI consents are separate decisions;
+  // withdrawing takes one click, as giving did, and afterwards body data can't be set any more.
+  it('onboards with separate consents, then withdraws the health-data consent in the profile', async () => {
+    const { page, errors, close } = await open();
+    await page.context().addCookies(sessionCookies(await newSession(stack!)));
+    await page.goto(`${origin}/onboarding`);
+    const height = page.getByLabel('Height (cm)');
+    await expect.poll(() => height.isDisabled()).toBe(true);
+    const health = page.getByRole('region', { name: 'Processing of your health data' });
+    await health.getByRole('button', { name: 'I agree' }).click();
+    await health.getByRole('button', { name: 'Withdraw consent' }).waitFor();
+    await height.fill('171.5');
+    await page.getByLabel('Endurance (running, cycling, swimming)').check();
+    const coach = page.getByRole('region', { name: 'AI training analysis and coach' });
+    await coach.getByRole('button', { name: 'I agree' }).click();
+    await coach.getByRole('button', { name: 'Withdraw consent' }).waitFor();
+    await page.getByRole('button', { name: 'Finish' }).click();
+
+    await page.waitForURL(`${origin}/profile`);
+    expect(await page.getByLabel('Height (cm)').inputValue()).toBe('171.5');
+    expect(await page.getByLabel('Endurance (running, cycling, swimming)').isChecked()).toBe(true);
+    const states = async (name: string) =>
+      page
+        .getByRole('region', { name })
+        .getByText(/^(Not given|Given)$/)
+        .textContent();
+    expect(await states('Processing of your health data')).toBe('Given');
+    expect(await states('AI training analysis and coach')).toBe('Given');
+    expect(await states('AI meal recognition')).toBe('Not given');
+
+    const profileHealth = page.getByRole('region', { name: 'Processing of your health data' });
+    await profileHealth.getByRole('button', { name: 'Withdraw consent' }).click();
+    await profileHealth.getByRole('button', { name: 'I agree' }).waitFor();
+    await page.getByLabel('Height (cm)').fill('172');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('alert').filter({ hasText: 'Body data like your height is health data' }).waitFor();
+    await page.reload();
+    expect(await states('Processing of your health data')).toBe('Not given');
+    expect(await states('AI training analysis and coach')).toBe('Given');
+    expect(await page.getByLabel('Height (cm)').inputValue()).toBe('171.5');
+    // Done once: onboarding now sends the user on to the profile.
+    await page.goto(`${origin}/onboarding`);
+    await page.waitForURL(`${origin}/profile`);
     expect(errors).toEqual([]);
     await close();
   });
