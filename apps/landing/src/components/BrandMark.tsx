@@ -1,6 +1,7 @@
 /**
  * The Stitch "Enduva Nordic" mark: a bolt in a rounded fjord-blue square (docs/design/stitch/landing.html).
- * The bolt is Material Symbols Outlined `bolt` (`@material-symbols/svg-400` 0.49.0, Apache License 2.0).
+ * The bolt is Material Symbols Outlined `bolt` (`@material-symbols/svg-400` 0.49.0, Apache License 2.0;
+ * full text and notice in public/licenses/, served at /licenses/).
  * Decorative: the link around it carries the label. Colors follow the Fjord tokens, also in dark mode.
  */
 export function BrandMark({ size = 32 }: Readonly<{ size?: number }>) {

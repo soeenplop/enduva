@@ -1,7 +1,8 @@
 /**
  * The few Material Symbols (Outlined, weight 400) the landing page uses, inlined so the page makes no
  * third-party requests. Paths from `@material-symbols/svg-400` 0.49.0, Apache License 2.0
- * (https://github.com/marella/material-symbols). Decorative: the surrounding text carries the meaning.
+ * (https://github.com/marella/material-symbols); full text and notice in public/licenses/, served at
+ * /licenses/. Decorative: the surrounding text carries the meaning.
  */
 const paths = {
   arrow: 'M686-450H160v-60h526L438-758l42-42 320 320-320 320-42-42 248-248Z',

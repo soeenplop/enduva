@@ -93,10 +93,17 @@ a {
   text-underline-offset: 0.15em;
 }
 
+/* The outline sits on the surface around the element (offset), so it uses the primary color, which meets
+   3:1 on every page surface in both modes. The amber accent doesn't (2.9:1 on the light background). */
 :focus-visible {
-  outline: 3px solid var(--fjord-color-accent);
+  outline: 3px solid var(--fjord-color-primary);
   outline-offset: 3px;
   border-radius: var(--fjord-radii-sm);
+}
+
+/* On the primary-colored call-to-action panel the outline needs the panel's own foreground color. */
+.cta :focus-visible {
+  outline-color: var(--fjord-color-on-primary);
 }
 
 .icon {
