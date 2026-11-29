@@ -22,8 +22,9 @@ export const deleteStorageObjects = (_userId: string): Promise<void> => Promise.
 /**
  * Purges one account whose deletion was requested:
  *
- * 1. Cancels the user's queued jobs (`created`, `retry`) on every queue, so they never run. User jobs carry the user
- *    in `data.userId`. A job already running checks `isAccountActive` before it writes (see `withActiveUser`).
+ * 1. Deletes the user's jobs on every queue (user jobs carry the user in `data.userId`): queued ones never run, and
+ *    finished ones keep no payload or output. A running job can't be deleted under its worker; its payload and output
+ *    are cleared, and it checks `isAccountActive` before it writes (see `withActiveUser`).
  * 2. Deletes the user's rows: deleting the profile cascades to every account table. Same transaction as 1.
  * 3. Deletes the user's Storage objects.
  * 4. Hard-deletes the Auth user (and with it every Auth session and refresh token). Last, because its cascade also
@@ -32,9 +33,9 @@ export const deleteStorageObjects = (_userId: string): Promise<void> => Promise.
  */
 export async function purgeAccount(deps: PurgeDeps, userId: string): Promise<void> {
   await withWorkerTx(deps.db, userId, async (tx) => {
+    await tx.execute(sql`delete from pgboss.job where state <> 'active' and data ->> 'userId' = ${userId}`);
     await tx.execute(
-      sql`update pgboss.job set state = 'cancelled', completed_on = now()
-          where state < 'active' and data ->> 'userId' = ${userId}`,
+      sql`update pgboss.job set data = null, output = null where state = 'active' and data ->> 'userId' = ${userId}`,
     );
     await tx.execute(sql`delete from app.profiles where user_id = app.current_user_id()`);
   });

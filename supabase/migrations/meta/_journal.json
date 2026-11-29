@@ -50,6 +50,13 @@
       "when": 1795918555231,
       "tag": "20261129021555_account_deletion_security",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795920380083,
+      "tag": "20261129024620_account_deletion_api_read",
+      "breakpoints": true
     }
   ]
 }

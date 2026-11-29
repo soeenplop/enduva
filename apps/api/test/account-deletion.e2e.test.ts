@@ -69,9 +69,9 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     return body === undefined ? req : req.send(body as object);
   };
 
-  /** A full account: profile and settings (first request), a device for its session, a consent, an entitlement, and
-   * a job queued for it that would run in an hour. Returns the job's ID. */
-  async function fillAccount(session: Session): Promise<string> {
+  /** A full account: profile and settings (first request), a device for its session, a consent, an entitlement, a
+   * job queued for it that would run in an hour and a finished one with output. Returns the jobs' IDs. */
+  async function fillAccount(session: Session): Promise<string[]> {
     expect((await getMe(session)).status).toBe(200);
     await admin.execute(
       sql`insert into app.devices (user_id, kind, auth_session_id) values (${session.userId}, 'web', ${session.sessionId})`,
@@ -82,12 +82,14 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     await admin.execute(
       sql`insert into app.entitlements (user_id, tier, source) values (${session.userId}, 'premium', 'manual')`,
     );
+    const data = JSON.stringify({ userId: session.userId });
     const { rows } = await admin.execute<{ id: string }>(
-      sql`insert into pgboss.job (name, data, start_after)
-          values ('smoke', ${JSON.stringify({ userId: session.userId })}::jsonb, now() + interval '1 hour')
+      sql`insert into pgboss.job (name, data, state, start_after, output)
+          values ('smoke', ${data}::jsonb, 'created', now() + interval '1 hour', null),
+                 ('smoke', ${data}::jsonb, 'completed', now(), '{"result": "personal"}'::jsonb)
           returning id`,
     );
-    return rows[0]!.id;
+    return rows.map((row) => row.id);
   }
 
   /** Rows per `app` table that has a `user_id` (the deletion log aside), so tables added later are covered too. */
@@ -103,19 +105,27 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
       );
       counts[table] = rows[0]!.n;
     }
-    const { rows } = await admin.execute<{ users: number; sessions: number }>(
+    const { rows } = await admin.execute<{ users: number; sessions: number; jobs: number }>(
       sql`select (select count(*)::int from auth.users where id = ${userId}) as users,
-                 (select count(*)::int from auth.sessions where user_id = ${userId}) as sessions`,
+                 (select count(*)::int from auth.sessions where user_id = ${userId}) as sessions,
+                 (select count(*)::int from pgboss.job where data ->> 'userId' = ${userId}::text) as jobs`,
     );
-    return { ...counts, 'auth.users': rows[0]!.users, 'auth.sessions': rows[0]!.sessions };
+    return { ...counts, 'auth.users': rows[0]!.users, 'auth.sessions': rows[0]!.sessions, 'pgboss.job': rows[0]!.jobs };
   }
 
-  const jobState = async (id: string) =>
-    (await admin.execute<{ state: string }>(sql`select state::text from pgboss.job where id = ${id}`)).rows[0]?.state;
+  const jobsLeft = async (ids: string[]) =>
+    (
+      await admin.execute<{ n: number }>(
+        sql`select count(*)::int as n from pgboss.job where id in (${sql.join(
+          ids.map((id) => sql`${id}::uuid`),
+          sql`, `,
+        )})`,
+      )
+    ).rows[0]!.n;
 
-  it('deletes everything of the user and cancels their queued jobs, and leaves another user alone', async () => {
+  it('deletes everything of the user, their jobs included, and leaves another user alone', async () => {
     const [doomed, other] = [await user(), await user()];
-    const [doomedJob, otherJob] = [await fillAccount(doomed), await fillAccount(other)];
+    const [doomedJobs, otherJobs] = [await fillAccount(doomed), await fillAccount(other)];
     const otherBefore = await rowsOf(other.userId);
     expect(Object.values(otherBefore).every((n) => n > 0)).toBe(true);
 
@@ -132,9 +142,14 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     expect(await runPendingDeletions(deps, (_userId, error) => expect.fail(String(error)))).toEqual([]);
 
     const left = await rowsOf(doomed.userId);
-    expect(Object.keys(left)).toEqual(expect.arrayContaining(['profiles', 'devices', 'consents', 'auth.users']));
+    expect(Object.keys(left)).toEqual(
+      expect.arrayContaining(['profiles', 'devices', 'consents', 'auth.users', 'pgboss.job']),
+    );
     expect(Object.values(left).every((n) => n === 0)).toBe(true);
-    expect(await jobState(doomedJob)).toBe('cancelled');
+    // The queued job can't run and the finished one keeps no payload: both are gone.
+    expect(await jobsLeft(doomedJobs)).toBe(0);
+    // A device that was offline during the deletion still gets the wipe signal with its unexpired token.
+    expect((await getMe(doomed)).body).toMatchObject({ status: 401, code: 'device_revoked' });
     let ran = false;
     expect(await withActiveUser(deps.db, doomed.userId, () => Promise.resolve((ran = true)))).toBeUndefined();
     expect(ran).toBe(false);
@@ -144,9 +159,20 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     expect(log).toEqual([{ completed: true }]);
 
     expect(await rowsOf(other.userId)).toEqual(otherBefore);
-    expect(await jobState(otherJob)).toBe('created');
+    expect(await jobsLeft(otherJobs)).toBe(2);
     expect((await getMe(other)).status).toBe(200);
     expect(await withActiveUser(deps.db, other.userId, () => Promise.resolve('ran'))).toBe('ran');
+  });
+
+  it('keeps the purge pending on a 404 that is no `user_not_found`', async () => {
+    const session = await user();
+    // An issuer instead of the project URL: the Admin API path is wrong and answers a generic 404.
+    const wrongUrl = authUserDeleter(auth!.issuer, auth!.secretKey);
+    await expect(wrongUrl(session.userId)).rejects.toMatchObject({ name: 'AuthAdminError', status: 404 });
+    expect((await rowsOf(session.userId))['auth.users']).toBe(1);
+    // A user that is really gone counts as deleted, so a retried purge completes.
+    await deps.deleteAuthUser(session.userId);
+    await expect(deps.deleteAuthUser(session.userId)).resolves.toBeUndefined();
   });
 
   // ADR-0002 → Session check: a first request that created the profile but hadn't committed when the deletion was

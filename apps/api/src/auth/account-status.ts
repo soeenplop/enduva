@@ -6,6 +6,7 @@ import { ProblemException } from '../problem/problem.js';
 interface Status extends Record<string, unknown> {
   readonly active: boolean;
   readonly device_revoked: boolean;
+  readonly deleted: boolean;
   readonly has_profile: boolean;
 }
 
@@ -15,7 +16,9 @@ interface Status extends Record<string, unknown> {
  *
  * - `app.auth_session_active()`: the token's session still exists and hasn't expired, and the user exists, isn't
  *   deleted and isn't banned. Otherwise `401 unauthorized`.
- * - The device registered for the session is revoked: `401 device_revoked`, so the client wipes its local data.
+ * - The device registered for the session is revoked, or the account's deletion was requested: `401
+ *   device_revoked`, so the client wipes its local data. The deletion log outlives the purge, which removes the
+ *   device rows, so a device that was offline during the deletion still gets the wipe signal.
  *
  * On a user's first request their profile and settings are created with defaults (`createFirstProfile`).
  */
@@ -25,10 +28,11 @@ export async function assertActiveAccount(tx: Transaction, claims: VerifiedClaim
     sql`select app.auth_session_active() as active,
                exists (select from app.devices
                        where auth_session_id = ${sessionId}::uuid and revoked_at is not null) as device_revoked,
+               exists (select from app.account_deletions where user_id = app.current_user_id()) as deleted,
                exists (select from app.profiles where user_id = app.current_user_id()) as has_profile`,
   );
   const [status] = rows;
-  if (status?.device_revoked === true) throw new ProblemException('device_revoked');
+  if (status?.device_revoked === true || status?.deleted === true) throw new ProblemException('device_revoked');
   if (status?.active !== true) throw new ProblemException('unauthorized');
   if (!status.has_profile) await createFirstProfile(tx);
 }
