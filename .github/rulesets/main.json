@@ -43,6 +43,7 @@
           { "context": "image (landing)", "integration_id": 15368 },
           { "context": "image (tiles)", "integration_id": 15368 },
           { "context": "apple", "integration_id": 15368 },
+          { "context": "apple-lint", "integration_id": 15368 },
           { "context": "supabase-bootstrap", "integration_id": 15368 }
         ]
       }

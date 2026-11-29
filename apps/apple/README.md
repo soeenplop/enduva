@@ -17,12 +17,14 @@ Open `Enduva.xcodeproj`, or from this directory:
 
 ```sh
 scripts/test.sh            # iPhone tests on the simulator + Watch build; `ios` or `watchos` for one
-scripts/lint.sh            # swift-format, SwiftLint, String Catalog and icon checks
+scripts/lint.sh            # swift-format, SwiftLint, String Catalog and icon checks; `code` or `assets` for one
 ```
 
-CI runs both in the `apple` job on the `xcode-27` image. Package versions come only from the committed
+CI runs `scripts/test.sh ios` and `scripts/lint.sh assets` in the `apple` job on the `xcode-27` image, and
+`scripts/lint.sh code` (swift-format, SwiftLint) in the `apple-lint` job on Linux, in the official Swift image of the
+same Swift version. Package versions come only from the committed
 `Enduva.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`. [`EnduvaAPIClient`](EnduvaAPIClient)
-is checked and tested by the `swift-client` job on Linux. On pull requests, `apple` and `swift-client` run only if
+is checked and tested by the `swift-client` job on Linux. On pull requests, the three jobs run only if
 the diff touches `apps/apple`, `apps/api/openapi.json`, `assets/brand/final`, the Apple color inputs in
 `packages/ui`, `.gitattributes` or `.github/workflows/ci.yml` (the `changes` job); otherwise they show as skipped,
 which satisfies the required checks. Every push to `main` runs them.

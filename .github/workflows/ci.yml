@@ -21,9 +21,9 @@ env:
   TURBO_TELEMETRY_DISABLED: '1'
 
 jobs:
-  # Decides whether the Apple jobs (swift-client, apple) need to run. A push to main always runs them; a pull request
-  # only when its diff touches something they read. They stay required checks: a job skipped by its `if:` counts as
-  # successful for a required check. If this job fails, they run anyway (fail-safe).
+  # Decides whether the Apple jobs (swift-client, apple-lint, apple) need to run. A push to main always runs them; a
+  # pull request only when its diff touches something they read. They stay required checks: a job skipped by its `if:`
+  # counts as successful for a required check. If this job fails, they run anyway (fail-safe).
   changes:
     name: changes
     runs-on: ubuntu-24.04
@@ -205,9 +205,40 @@ jobs:
       - name: Compile and test the Swift client
         run: swift test --force-resolved-versions
 
-  # One macOS runner for the Xcode project (0.11a): lint, then build the iPhone app, which embeds and so also builds
-  # the Watch app, and run its unit tests and EnduvaKit's on the iOS simulator (see apps/apple/README.md, "Watch
-  # tests"). The apps target iOS/watchOS 27, so this needs the Xcode 27 image, with the Xcode version pinned (the
+  # swift-format and SwiftLint (scripts/lint.sh code) need no Apple SDK, so they run here on Linux instead of on the
+  # slow macOS runner: swift-format from the official Swift image, pinned by digest (the same Swift version as the
+  # apple job's Xcode), and SwiftLint's Linux release, pinned by version and SHA-256 (the release asset's digest; a
+  # bump changes both values). Required check; skipped on PRs that don't touch the Apple inputs (see `changes`).
+  apple-lint:
+    name: apple-lint
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.apple != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SWIFT_IMAGE: swift:6.4.2-noble@sha256:97b9d09f1e922ee794067ea8eec4874083c97d2d5027a6a409e398d82ebca016
+      SWIFTLINT_VERSION: 0.65.1
+      SWIFTLINT_SHA256: caeed6f4a679c35539ffaf124f6c4ab4a8416917f7d8796279dc52b74026059d
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The image has no curl, so the download runs on the host and the binary is mounted into the container.
+      - name: Install SwiftLint
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/swiftlint.zip" \
+            "https://github.com/realm/SwiftLint/releases/download/${SWIFTLINT_VERSION}/swiftlint_linux_amd64.zip"
+          echo "${SWIFTLINT_SHA256}  $RUNNER_TEMP/swiftlint.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/swiftlint.zip" -d "$RUNNER_TEMP/swiftlint"
+      - name: Lint (swift-format, SwiftLint)
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/src" -v "$RUNNER_TEMP/swiftlint:/swiftlint:ro" \
+            -w /src/apps/apple -e SWIFTLINT=/swiftlint/swiftlint "$SWIFT_IMAGE" \
+            sh -c 'swift --version && /swiftlint/swiftlint version && scripts/lint.sh code'
+
+  # One macOS runner for the Xcode project (0.11a): the checks that need Xcode (scripts/lint.sh assets), then build
+  # the iPhone app, which embeds and so also builds the Watch app, and run its unit tests and EnduvaKit's on the iOS
+  # simulator (see apps/apple/README.md, "Watch tests"). swift-format and SwiftLint run in apple-lint. The apps target iOS/watchOS 27, so this needs the Xcode 27 image, with the Xcode version pinned (the
   # image's default moves). No build caches: this runner restores them at 1-2 MB/s, slower than building from scratch.
   # Required (lead decision on PR #133); skipped on PRs that don't touch its inputs (see `changes`).
   apple:
@@ -218,9 +249,6 @@ jobs:
     timeout-minutes: 45
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      # Release archive pinned by version and SHA-256 (the release asset's digest). A bump changes both values.
-      SWIFTLINT_VERSION: 0.65.1
-      SWIFTLINT_SHA256: c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0
     defaults:
       run:
         working-directory: apps/apple
@@ -236,14 +264,8 @@ jobs:
       # The boot runs while the steps below lint and build; scripts/test.sh ios waits for it.
       - name: Start booting the iPhone simulator
         run: scripts/test.sh boot
-      - name: Install SwiftLint
-        run: |
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/swiftlint.zip" \
-            "https://github.com/realm/SwiftLint/releases/download/${SWIFTLINT_VERSION}/portable_swiftlint.zip"
-          echo "${SWIFTLINT_SHA256}  $RUNNER_TEMP/swiftlint.zip" | shasum -a 256 -c -
-          unzip -q "$RUNNER_TEMP/swiftlint.zip" -d "$RUNNER_TEMP/swiftlint"
-      - name: Lint (swift-format, SwiftLint, String Catalog check self-test, icon layers)
-        run: SWIFTLINT="$RUNNER_TEMP/swiftlint/swiftlint" scripts/lint.sh
+      - name: String Catalog check self-test, icon layers
+        run: scripts/lint.sh assets
       - name: Build and test the iPhone app (with the embedded Watch app)
         run: scripts/test.sh ios
 
