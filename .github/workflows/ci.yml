@@ -236,10 +236,11 @@ jobs:
             -w /src/apps/apple -e SWIFTLINT=/swiftlint/swiftlint "$SWIFT_IMAGE" \
             sh -c 'swift --version && /swiftlint/swiftlint version && scripts/lint.sh code'
 
-  # One macOS runner for the Xcode project (0.11a): the checks that need Xcode (scripts/lint.sh assets), then build
-  # the iPhone app, which embeds and so also builds the Watch app, and run its unit tests and EnduvaKit's on the iOS
-  # simulator (see apps/apple/README.md, "Watch tests"). swift-format and SwiftLint run in apple-lint. The apps target iOS/watchOS 27, so this needs the Xcode 27 image, with the Xcode version pinned (the
-  # image's default moves). No build caches: this runner restores them at 1-2 MB/s, slower than building from scratch.
+  # One macOS runner for the Xcode project (0.11a): build the iPhone app, which embeds and so also builds the Watch
+  # app, run its unit tests and EnduvaKit's on the iOS simulator (see apps/apple/README.md, "Watch tests"), then the
+  # checks that need Xcode (scripts/lint.sh assets). swift-format and SwiftLint run in apple-lint. The apps target
+  # iOS/watchOS 27, so this needs the Xcode 27 image, with the Xcode version pinned (the image's default moves).
+  # No build caches: this runner restores them at 1-2 MB/s, slower than building from scratch.
   # Required (lead decision on PR #133); skipped on PRs that don't touch its inputs (see `changes`).
   apple:
     name: apple
