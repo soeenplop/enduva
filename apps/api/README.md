@@ -68,6 +68,11 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   retried on the next run. It needs `SUPABASE_URL` (`https://<project-ref>.supabase.co`) and `SUPABASE_SECRET_KEY`
   (never logged), set together; without them the worker runs no deletions and says so at start. Locally:
   `SUPABASE_URL=http://127.0.0.1:54321` and the `SECRET_KEY` from `supabase status`.
+- **Data export** (0.13c, [`src/data-export`](src/data-export)): in the same 15 s run the worker builds each
+  pending `app.data_exports` row into a ZIP (`manifest.json`, `data/<table>.json` with the user's rows of every table
+  in [`inventory.ts`](src/data-export/inventory.ts), `files/<bucket>/<path>` with the user's objects of every bucket
+  but `exports`), uploads it to `exports/<user_id>/<id>.zip` and marks it `ready` for 24 h, or `failed`. Expired
+  ZIPs are deleted and their rows marked `expired`. Same credentials as account deletion. Logs carry counts only.
 - **User jobs** carry their user in `data.userId` (the purge deletes them by it) and do their work in
   `withActiveUser`, which skips it once the account is gone or its deletion is requested.
 
