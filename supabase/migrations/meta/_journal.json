@@ -61,19 +61,33 @@
     {
       "idx": 8,
       "version": "7",
+      "when": 1795977445037,
+      "tag": "20261129183725_onboarding_consent",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795977454889,
+      "tag": "20261129183734_onboarding_consent_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
       "when": 1795977509102,
       "tag": "20261129183829_data_exports",
       "breakpoints": true
     },
     {
-      "idx": 9,
+      "idx": 11,
       "version": "7",
       "when": 1795977512072,
       "tag": "20261129183832_data_exports_security",
       "breakpoints": true
     },
     {
-      "idx": 10,
+      "idx": 12,
       "version": "7",
       "when": 1795979561508,
       "tag": "20261129191241_data_exports_cleanup",

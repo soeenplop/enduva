@@ -1,6 +1,8 @@
 // Data export end to end (task 0.13c) against the LOCAL Supabase stack with Storage: the worker's ZIP holds every
 // user-owned table and every Storage object of the user and nothing of another user; an export expires; account
 // deletion removes the user's exports.
+import { randomUUID } from 'node:crypto';
+
 import { createDatabase, type Database } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 import { unzipSync, strFromU8 } from 'fflate';
@@ -8,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { runPendingDeletions } from '../src/account-deletion/purge.js';
 import { authUserDeleter } from '../src/account-deletion/auth-admin.js';
-import { type ExportDeps, runExports } from '../src/data-export/build.js';
+import { type ExportDeps, ORPHAN_GRACE_MS, runExports, sweepOrphans } from '../src/data-export/build.js';
 import { EXPORT_BUCKET, EXPORTED_TABLES, exportObjectPath } from '../src/data-export/inventory.js';
 import { deleteUserObjects, supabaseStorage } from '../src/storage/storage.js';
 import { deleteUser, localAuth, newUser } from './local-supabase.js';
@@ -172,6 +174,28 @@ describe.skipIf(auth === undefined)('data export (e2e, local Supabase)', () => {
     await run();
     expect(await deps.storage.download(EXPORT_BUCKET, path)).toBeUndefined();
     expect(await failedRow()).toEqual({ status: 'failed', cleanup_due: false });
+  });
+
+  it('sweeps ZIPs that no ready export owns once they are older than the grace period, and keeps the ready one', async () => {
+    const user = await fullUser();
+    const id = await requestExport(user);
+    await run();
+    expect(await exportRow(id)).toMatchObject({ status: 'ready' });
+    // An upload that committed after its build was given up, and an object that no export path describes.
+    const orphan = exportObjectPath(user, randomUUID());
+    const junk = `${user}/notes.txt`;
+    for (const path of [orphan, junk])
+      await deps.storage.upload(EXPORT_BUCKET, path, new Uint8Array([1]), 'text/plain');
+
+    // Within the grace period nothing goes: a build may still be about to mark its upload ready.
+    await sweepOrphans(deps);
+    expect((await deps.storage.listObjects(EXPORT_BUCKET, user)).sort()).toEqual(
+      [exportObjectPath(user, id), orphan, junk].sort(),
+    );
+
+    // Past it, only the ready export's ZIP stays.
+    expect(await sweepOrphans(deps, Date.now() + ORPHAN_GRACE_MS + 60_000)).toBeGreaterThanOrEqual(2);
+    expect(await deps.storage.listObjects(EXPORT_BUCKET, user)).toEqual([exportObjectPath(user, id)]);
   });
 
   it('removes finished and pending exports with the account', async () => {

@@ -1,0 +1,69 @@
+<!DOCTYPE html><html lang="de" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enduva Nordic — Apple Watch App</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;family=Roboto+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-transparent font-body antialiased flex items-center justify-center p-gutter-sm">
+
+  <!-- Apple Watch OLED Bezel Container -->
+  <div class="w-60 bg-dark-surface-container-lowest border-2 border-dark-outline-variant rounded-xl p-gutter-md flex flex-col gap-gutter-sm text-dark-on-surface">
+
+    <!-- Watch Status Bar -->
+    <header class="flex items-center justify-between">
+      <div class="flex items-center gap-gutter-xs">
+        <span class="w-2 h-2 rounded-full bg-dark-primary"></span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-primary">Enduva</span>
+      </div>
+      <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-dark-on-surface tabular-nums">10:38</span>
+    </header>
+
+    <!-- Readiness & Weekly Momentum Compact Card -->
+    <div class="bg-dark-surface-container-low border border-dark-outline-variant rounded-md p-gutter-sm flex items-center justify-between gap-gutter-sm">
+      <div class="flex flex-col">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">Tagesform</span>
+        <span data-design-text-token="metric-md" class="font-metric text-metric-md text-dark-primary tabular-nums">86 %</span>
+      </div>
+      <div class="flex flex-col items-end">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">Woche</span>
+        <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-dark-on-surface tabular-nums">4 / 5</span>
+      </div>
+    </div>
+
+    <!-- Next Workout Action Card -->
+    <div class="bg-dark-surface-container border border-dark-outline-variant rounded-md p-gutter-sm flex flex-col gap-gutter-sm">
+      <div class="flex items-center justify-between">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-primary">Nächster Lauf</span>
+        <span class="material-symbols-outlined text-body-lg text-dark-primary" aria-hidden="true">directions_run</span>
+      </div>
+      <div class="flex flex-col">
+        <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Tempodauerlauf</span>
+        <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-dark-on-surface-variant tabular-nums">14,2 km · 4:38 /km</span>
+      </div>
+      <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs py-gutter-xs bg-dark-primary text-dark-on-primary rounded font-label text-label-lg">
+        <span class="material-symbols-outlined text-body-md" aria-hidden="true">play_arrow</span>
+        <span data-design-text-token="label-lg">Starten</span>
+      </button>
+    </div>
+
+    <!-- Nutrition & Strength Quick Glance -->
+    <div class="grid grid-cols-2 gap-gutter-xs">
+      <div class="bg-dark-surface-container-low border border-dark-outline-variant rounded p-gutter-xs flex flex-col">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">Carbs</span>
+        <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-dark-on-surface tabular-nums">310 g</span>
+      </div>
+      <div class="bg-dark-surface-container-low border border-dark-outline-variant rounded p-gutter-xs flex flex-col">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">Kraft</span>
+        <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-dark-secondary tabular-nums">45 Min ✓</span>
+      </div>
+    </div>
+
+  </div>
+
+
+
+</body></html>

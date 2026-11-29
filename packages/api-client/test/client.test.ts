@@ -18,6 +18,7 @@ const me: Me = {
   birthDate: null,
   sex: null,
   heightCm: 181,
+  goals: [],
   locale: 'de',
   timeZone: 'Europe/Berlin',
   role: 'user',
