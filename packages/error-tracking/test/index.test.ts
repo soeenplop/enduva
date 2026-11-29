@@ -1,7 +1,7 @@
 import type { ErrorEvent } from '@sentry/core';
 import { describe, expect, test } from 'vitest';
 
-import { privacyOptions, scrubBreadcrumb, scrubEvent, scrubString, scrubUrl } from '../src/index.js';
+import { FILTERED, privacyOptions, scrubBreadcrumb, scrubEvent, scrubUrl } from '../src/index.js';
 
 const jwt = 'eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJhYmMifQ.c2lnbmF0dXJl';
 const userId = '6f1c2b8e-5a4d-4c3b-9e2f-1a2b3c4d5e6f';
@@ -38,6 +38,13 @@ const apiEvent: ErrorEvent = {
         mechanism: { type: 'generic', handled: false, data: { function: 'handler' } },
         stacktrace: { frames: [{ filename: 'app.js', lineno: 3, function: 'save', vars: { body: health } }] },
       },
+      // A linked `cause`: Drizzle's query error lists the bound parameters unquoted.
+      {
+        type: 'DrizzleQueryError',
+        value:
+          'Failed query: update "profiles" set "weight_kg" = $1 where "user_id" = $2\nparams: 81.4,runner@example.com',
+        mechanism: { type: 'chained', source: 'cause' },
+      },
     ],
   },
   contexts: {
@@ -46,13 +53,14 @@ const apiEvent: ErrorEvent = {
     trace: { trace_id: 't', span_id: 's', data: { 'url.query': 'token=secret' } },
     health,
   },
-  tags: { route: '/v1/activities', link: signedUrl },
+  tags: { route: '/v1/activities', request_id: 'req-1', link: signedUrl },
   extra: { body: health, password: 'hunter2' },
   breadcrumbs: [
     { category: 'console', message: JSON.stringify(health) },
     {
       category: 'http',
       type: 'http',
+      message: 'request body: 173.0291',
       data: {
         method: 'GET',
         url: signedUrl,
@@ -72,6 +80,9 @@ describe('scrubEvent', () => {
     for (const leak of [
       'heartRate',
       '172',
+      '173.0291',
+      'params',
+      'weight_kg',
       '81.4',
       'asthma',
       'runner@example.com',
@@ -102,17 +113,23 @@ describe('scrubEvent', () => {
       transaction: 'POST /v1/activities',
       request: { method: 'POST', url: 'https://api.enduva.de/v1/activities' },
       contexts: { runtime: { name: 'node', version: 'v24' } },
-      tags: { route: '/v1/activities' },
+      tags: { route: '/v1/activities', request_id: 'req-1' },
     });
+    expect(scrubbed.tags).toEqual({ route: '/v1/activities', request_id: 'req-1' });
     expect(scrubbed.request).toEqual({ method: 'POST', url: 'https://api.enduva.de/v1/activities' });
     expect(scrubbed.contexts).toEqual({ runtime: { name: 'node', version: 'v24' } });
     expect(scrubbed.extra).toBeUndefined();
-    expect(scrubbed.exception?.values?.[0]).toEqual({
-      type: 'Error',
-      value: 'token [Filtered] rejected for postgres://[Filtered]@db.example.com/postgres',
-      mechanism: { type: 'generic', handled: false },
-      stacktrace: { frames: [{ filename: 'app.js', lineno: 3, function: 'save' }] },
-    });
+    expect(scrubbed.message).toBe(FILTERED);
+    expect(scrubbed.logentry).toBeUndefined();
+    expect(scrubbed.exception?.values).toEqual([
+      {
+        type: 'Error',
+        value: FILTERED,
+        mechanism: { type: 'generic', handled: false },
+        stacktrace: { frames: [{ filename: 'app.js', lineno: 3, function: 'save' }] },
+      },
+      { type: 'DrizzleQueryError', value: FILTERED, mechanism: { type: 'chained', source: 'cause' } },
+    ]);
     expect(scrubbed.breadcrumbs).toEqual([
       {
         category: 'http',
@@ -132,28 +149,16 @@ describe('scrubBreadcrumb', () => {
     expect(scrubBreadcrumb({ category: 'console', message: 'weight 81.4' })).toBeNull();
   });
 
+  test('drops the free-text message, also of http breadcrumbs', () => {
+    expect(
+      scrubBreadcrumb({ category: 'http', message: 'request body: 173.0291', data: { status_code: 500 } }),
+    ).toEqual({ category: 'http', data: { status_code: 500 } });
+  });
+
   test('strips the query from navigation URLs', () => {
     expect(
       scrubBreadcrumb({ category: 'navigation', data: { from: '/auth/callback#access_token=x', to: '/?code=y' } }),
     ).toEqual({ category: 'navigation', data: { from: '/auth/callback', to: '/' } });
-  });
-});
-
-describe('scrubString', () => {
-  test.each([
-    ['GET /v1/x?token=abc failed', 'GET /v1/x?[Filtered] failed'],
-    ['Authorization: Bearer abc.def', 'Authorization: Bearer [Filtered]'],
-    ['mail runner@example.com', 'mail [Filtered]'],
-    ['https://u:p@host/path', 'https://[Filtered]@host/path'],
-    ['invalid input syntax for type uuid: "secret-72"', 'invalid input syntax for type uuid: "[Filtered]"'],
-    [
-      'Unexpected token, "{"weightKg":81" is not valid JSON',
-      'Unexpected token, "[Filtered]"weightKg"[Filtered]" is not valid JSON',
-    ],
-    ['body {"weightKg":81.4,"note":{"x":1}} rejected', 'body {[Filtered]} rejected'],
-    ['Why is this null?', 'Why is this null?'],
-  ])('%s', (input, expected) => {
-    expect(scrubString(input)).toBe(expected);
   });
 });
 
