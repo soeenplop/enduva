@@ -8,6 +8,24 @@ import { useEffect } from 'react';
 import { viewerQuery } from '../auth/queries';
 import { getErrorTrackingConfig } from './functions';
 
+/**
+ * Same-origin path the SDK posts envelopes to instead of errors.enduva.de, which content blockers block. The web
+ * server forwards them (src/routes/relay.ts). Neutral, so filter lists don't match it.
+ */
+export const TUNNEL_PATH = '/relay';
+
+/** The browser SDK's options for this DSN. */
+export function browserOptions(dsn: string): Sentry.BrowserOptions {
+  return {
+    dsn,
+    tunnel: TUNNEL_PATH,
+    environment: import.meta.env.MODE,
+    // Release-health sessions aren't needed; only error events are sent.
+    integrations: (defaults) => defaults.filter((integration) => integration.name !== 'BrowserSession'),
+    ...privacyOptions,
+  };
+}
+
 /** Read once per page load: the DSN only changes with a deploy. */
 export const errorTrackingQuery = queryOptions({
   queryKey: ['error-tracking'],
@@ -21,13 +39,7 @@ export function ErrorTracking() {
   const userId = useQuery(viewerQuery).data?.id;
   useEffect(() => {
     if (dsn === undefined || dsn === null || Sentry.isInitialized()) return;
-    Sentry.init({
-      dsn,
-      environment: import.meta.env.MODE,
-      // Release-health sessions aren't needed; only error events are sent.
-      integrations: (defaults) => defaults.filter((integration) => integration.name !== 'BrowserSession'),
-      ...privacyOptions,
-    });
+    Sentry.init(browserOptions(dsn));
   }, [dsn]);
   useEffect(() => {
     if (Sentry.isInitialized()) Sentry.setUser(userId === undefined ? null : { id: userId });

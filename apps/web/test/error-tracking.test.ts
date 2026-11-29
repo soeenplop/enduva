@@ -8,7 +8,9 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
 const bodies: string[] = [];
+const paths: string[] = [];
 const glitchtip = createServer((request, response) => {
+  paths.push(request.url ?? '');
   const chunks: Buffer[] = [];
   request.on('data', (chunk: Buffer) => chunks.push(chunk));
   request.on('end', () => {
@@ -18,6 +20,7 @@ const glitchtip = createServer((request, response) => {
 });
 let child: ChildProcess;
 let web: string;
+let dsn: string;
 
 async function listen(server: ReturnType<typeof createServer>): Promise<number> {
   server.listen(0, '127.0.0.1');
@@ -31,6 +34,7 @@ beforeAll(async () => {
   const port = await listen(probe);
   probe.close();
   web = `http://127.0.0.1:${port}`;
+  dsn = `http://public@127.0.0.1:${glitchtipPort}/7`;
   child = spawn(process.execPath, ['server.mjs'], {
     cwd: new URL('..', import.meta.url),
     env: {
@@ -42,7 +46,7 @@ beforeAll(async () => {
       ENDUVA_API_URL: 'http://127.0.0.1:1',
       ENDUVA_AUTH_URL: 'http://127.0.0.1:1',
       ENDUVA_AUTH_PUBLISHABLE_KEY: 'test-publishable-key',
-      ENDUVA_GLITCHTIP_DSN: `http://public@127.0.0.1:${glitchtipPort}/7`,
+      ENDUVA_GLITCHTIP_DSN: dsn,
     },
     stdio: 'ignore',
   });
@@ -75,4 +79,13 @@ it('reports a failing server function from a real request, scrubbed', async () =
   expect(sent).toContain('"service":"web"');
   expect(sent).toContain('"user":{"ip_address":null}');
   for (const leak of ['TURNSTILE', 'runner-7f3', '81.4729']) expect(sent).not.toContain(leak);
+});
+
+it("forwards the browser SDK's envelopes from the same-origin tunnel to GlitchTip", async () => {
+  const envelope = `${JSON.stringify({ dsn })}\n{"type":"event"}\n{"message":"tunnel-probe"}`;
+  const res = await fetch(`${web}/relay`, { method: 'POST', body: envelope });
+  expect(res.status).toBe(200);
+  expect(bodies).toContain(envelope);
+  expect(paths).toContain('/api/7/envelope/?sentry_key=public');
+  expect((await fetch(`${web}/relay`)).status).toBe(405);
 });
