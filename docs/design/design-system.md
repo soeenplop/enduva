@@ -1,0 +1,199 @@
+# Enduva design system: Nordic Fjord
+
+Based on the owner's Stitch design "Enduva Nordic" (2026-11-29). The exported screens, screenshots and provenance
+are in [`stitch/`](stitch/README.md). This file describes the system in our own terms. Stitch uses Material 3 role
+names (`surface-container-low`, `on-surface-variant`, …), and the table below maps them to our token names.
+
+Status: the landing page uses this system. The web, iOS and watchOS apps still use concept B "Daybreak" from
+`@enduva/ui/tokens` until their own tasks move them over (see [Rollout](#rollout-per-app)).
+
+## Character
+
+The design is cool and precise. Ice-gray surfaces, deep fjord blue for actions and endurance, and warm amber for
+strength and pace accents. Cards are flat and separated by tonal layers and 1 px outlines, not shadows. Numbers
+are the heroes. They are big, bold and tabular, with a small label above and a muted unit beside them.
+
+- **Tone:** calm, factual and second person ("du" in German). No hype, no medical claims and no social
+  noise. Sample numbers use German formatting in German (`14,2 km`, `2.850 kcal`).
+- **Imagery:** natural-light outdoor endurance scenes (alpine trail, mountain road) and a calm, minimal home gym.
+  No people posing at the camera, no gym-bro aesthetics. Images sit in 12 px cards with a 1 px outline.
+- **Icons:** Material Symbols Outlined (Apache-2.0), 24 px grid, filled only for the active nav item. Shipped
+  apps inline the few they need as SVG, or use SF Symbols on Apple.
+
+## Color
+
+The amber `accent` (#E07A2F) has 3.0:1 contrast on white, so it is for graphics only (bars, dots, icons ≥ 24 px)
+and never for text. Amber text uses `secondary`. Contrast is WCAG 2 against the page background.
+
+| Token | Stitch role | Light | Dark | Use |
+| --- | --- | --- | --- | --- |
+| `background` | `background` / `surface` | `#F7FAFD` | `#101416` | Page |
+| `surface` | `surface-container-lowest` (light) / `surface-container` (dark) | `#FFFFFF` | `#1C2023` | Cards, inputs |
+| `surfaceMuted` | `surface-container-low` | `#F1F4F7` | `#181C1E` | Bands, nested panels, sidebar, footer |
+| `surfaceStrong` | `surface-container-high` | `#E5E8EB` | `#262B2D` | Progress tracks, hover |
+| `text` | `on-surface` | `#181C1E` (16.4:1) | `#E0E3E6` (14.4:1) | Body text |
+| `muted` | `on-surface-variant` | `#41474D` (9.0:1) | `#C1C7CE` (10.9:1) | Secondary text, labels |
+| `primary` | `primary` | `#00324B` (12.9:1) | `#A1CCED` (10.9:1) | Primary buttons, links, endurance |
+| `onPrimary` | `on-primary` | `#FFFFFF` | `#00344E` | Text on primary |
+| `primaryContainer` | `primary-container` | `#1B4965` | `#1B4965` | Hover of primary, success badge |
+| `onPrimaryContainer` | `on-primary-container` | `#FFFFFF` | `#FFFFFF` | Text on it |
+| `secondary` | `secondary` | `#984800` (6.2:1) | `#FFB689` (10.9:1) | Strength, amber text |
+| `onSecondary` | `on-secondary` | `#FFFFFF` | `#512300` | Text on secondary |
+| `accent` | `accent` | `#E07A2F` | `#E07A2F` | Graphics only |
+| `border` | `outline-variant` | `#C1C7CE` | `#41474D` | Card and divider lines |
+| `outline` | `outline` | `#72787E` | `#8B9198` | Strong borders, third data series |
+| `success` | `success` | `#1B4965` | `#A1CCED` | Done, synced. Stitch has no green, so success is blue |
+| `warning` | `warning` / `tertiary` | `#B45309` (4.8:1) | `#F0BD81` | Warnings |
+| `danger` | `error` | `#BA1A1A` (6.2:1) | `#FFB4AB` | Errors |
+
+The Watch is dark only. It uses `surface-container-lowest` `#0B0F11` as its OLED black.
+
+**Data colors.** Endurance = `primary`, strength = `secondary`, the third series (fat, other) = `outline`. In the
+weekly strip, planned-but-missed days use `surfaceStrong`.
+
+## Typography
+
+There are two families, both under the SIL Open Font License and self-hosted from Fontsource: **Manrope** for
+headlines and big numbers, and **Source Sans 3** for body, labels and small tabular values. Every number uses
+`font-variant-numeric: tabular-nums`. (Stitch also loads Roboto Mono but never uses it, so we drop it.)
+
+| Token | Family | Size / line | Weight | Tracking |
+| --- | --- | --- | --- | --- |
+| `display` | Manrope | 48 / 54 (mobile 32 / 38) | 800 | −0.02em |
+| `headline-lg` | Manrope | 36 / 42 (mobile 24 / 30) | 700 | −0.015em |
+| `headline-md` | Manrope | 24 / 30 | 700 | −0.01em |
+| `headline-sm` | Manrope | 18 / 24 | 700 | −0.01em |
+| `body-lg` | Source Sans 3 | 17 / 26 | 400 | 0 |
+| `body-md` | Source Sans 3 | 15 / 22 | 400 | 0 |
+| `body-sm` | Source Sans 3 | 13 / 18 | 400 | 0 |
+| `label-lg` | Source Sans 3 | 14 / 20 | 600 | 0.1px |
+| `label-sm` | Source Sans 3 | 12 / 16 | 600 | 0.2px. Section eyebrows are set in capitals |
+| `metric-lg` | Manrope | 28 / 32 | 700 | −0.5px |
+| `metric-md` | Manrope | 18 / 22 | 700 | −0.2px |
+| `metric-sm` | Source Sans 3 | 13 / 18 | 600 | 0 |
+
+The web uses `rem`, so 16 px = 1 rem and 17 px = 1.0625 rem. On iOS, map `body-lg` to `.body`, `headline-sm` to
+`.headline` and `metric-lg` to `.title` with a custom font. Sizes follow Dynamic Type.
+
+## Spacing, radii, elevation, motion
+
+- **Spacing** (4 px base): `xs` 4, `sm` 8, `md` 16, `lg` 24, `xl` 32, `section` 48. The page margin is 24 px on
+  desktop and 16 px on mobile. The Watch uses an 8 px grid.
+- **Layout:** desktop uses 12 columns with a max width of 1240 px (Stitch uses `max-w-7xl` = 1280 px). The web
+  app has a 256 px sidebar.
+- **Radii** (token names; Stitch's in brackets): `sm` 4 (badges, progress segments), `md` 8 [`DEFAULT`] (buttons,
+  inputs, nav items), `lg` 12 [`md`] (cards), `xl` 24 (Watch bezel), `pill` [`full`] (dots, progress bars,
+  avatars). Stitch's 16 px `lg` is unused.
+- **Elevation:** none. Use tonal layers (`background` → `surfaceMuted` → `surface`) plus a 1 px `border`.
+  Sticky headers get a bottom border, not a shadow.
+- **Motion:** state changes take 100 ms ease-out, and surfaces enter in 220 ms with `cubic-bezier(0.2, 0, 0, 1)`
+  and exit in 150 ms. No decorative loops. Respect `prefers-reduced-motion`.
+
+## Components
+
+- **Buttons:** 8 px radius, `label-lg`, padding 8 × 16 (24 for hero CTAs).
+  - *Primary:* `primary` fill, `onPrimary` text, `primaryContainer` on hover.
+  - *Secondary:* `surface` fill with a 1 px `border`, and `surfaceMuted` on hover.
+  - *Icon:* 36 px square with the secondary style.
+  - Optional leading icon at body size.
+- **Cards:** `surface` with a 1 px `border`, 12 px radius and 16–24 px padding.
+  - *Action card:* an eyebrow (`label-sm`, in the pillar color), title (`headline-sm`), metric row (`metric-lg`
+    with `metric-sm` beside it) and a footer split off by a top border, which holds meta text and a small button
+    or badge.
+  - *Image card:* a 192 px cover image above a bottom border, then the body.
+- **Stat tile:** `label-sm` muted label on top and a `metric-*` value below. In a row, tiles are divided by 1 px
+  left borders.
+- **Badge:** 4 px radius, `label-sm`, 4 × 8 padding. *Success* is `primaryContainer` / `onPrimaryContainer`. A
+  *dot* badge is an 8 px circle with an `aria-label`.
+- **Progress:** an 8 px `full`-radius track in `surfaceStrong` and a fill in the series color. The macro trio uses
+  three equal columns of label, value and bar.
+- **Weekly strip:** 7 equal segments, 6–8 px high with a 4 px radius and 4 px gaps. A done day is `primary`, a
+  strength day `secondary`, and an open day `surfaceStrong`.
+- **Navigation:**
+  - *Landing:* a sticky 64 px top bar with the logo, text links and the CTA on the right.
+  - *Web app:* a left sidebar in `surfaceMuted`. Items are 8 px-radius rows, and the active item is a `surface`
+    chip with a border and `primary` text and icon. The profile sits at the bottom.
+  - *iPhone:* a large title with a date eyebrow and a 4-tab bar (Today, Training, Nutrition, Profile).
+- **Tables:** `label-sm` muted headers, `label-lg` first column, `metric-sm` values, 1 px row dividers and no
+  zebra stripes.
+- **Inputs** (not in the screens; derived): `surface` fill, 1 px `border`, 8 px radius, `primary` 2 px focus
+  ring, `body-md`.
+- **Charts** (not in the screens; derived): flat lines and bars in the data colors on `surface`, 1 px `border`
+  grid lines, `label-sm` axes, no gradients or 3D, tabular numbers in tooltips.
+
+## Compared with the current brand (concept B "Daybreak")
+
+| | Daybreak (today) | Nordic Fjord (Stitch) |
+| --- | --- | --- |
+| Mood | Warm: peach, terracotta, linen | Cool: ice gray, fjord blue, amber |
+| Primary action | Terracotta `#A93420` pill buttons | Fjord blue `#00324B` 8 px buttons |
+| Background | Linen `#FFF6EB` / espresso `#291D1A` | Ice `#F7FAFD` / fjord black `#101416` |
+| Body font | Manrope | Source Sans 3 (Manrope stays for headings and numbers) |
+| Shapes | Pills, 16 px cards | 8 px buttons, 12 px cards, 4 px badges |
+| Depth | Inset 1 px ring | 1 px outline plus tonal layers |
+
+**Logo: the Stitch mark (owner request, 2026-11-29).** Stitch draws a white Material Symbols "bolt" in a
+32 px fjord-blue square with an 8 px radius, next to the "Enduva" wordmark in Manrope 700. The owner asked to adopt
+it, so the landing header uses it (`apps/landing/src/components/BrandMark.tsx`, in `primary` / `onPrimary`, also
+in dark mode). The Daybreak mark (sun over bowl) is still used by the app icon, favicon, touch icon and OG image
+in `assets/brand/final/` and by the web and Apple apps. Redoing those assets with the new mark (Icon Composer
+layers, dark and tinted variants, watchOS 1088 px, favicon, OG image) is a separate brand task for the lead
+([P6](../plan/00-decisions.md) records Daybreak as the chosen concept and needs updating too). The bolt is a
+stock glyph (Apache-2.0) that other products use too, so that task should consider a custom drawing of it.
+
+**Tokens:** `@enduva/ui/fjord` and `@enduva/ui/fjord.css` (CSS variables `--fjord-*`) hold this system. They sit
+next to the Daybreak tokens, so the web and Apple apps don't change until they opt in. Once every surface has
+moved, the Fjord values replace `tokens.ts`, the generated Xcode color sets follow, and the separate export goes
+away.
+
+## Rollout per app
+
+### Landing page (done)
+
+Implements the Stitch landing almost 1:1 with real copy. The changes from the design are listed in the landing PR
+and in [`apps/landing/README.md`](../../apps/landing/README.md#design).
+
+### Web app (`apps/web`)
+
+Today: sign-in, sign-up, profile, status and the app header with a language switch.
+
+- **Adopt now:**
+  - Switch `@enduva/ui/tokens.css` to `fjord.css` and add Source Sans 3.
+  - Restyle the header into the 64 px top bar.
+  - Restyle forms to the input and button specs, and the profile page into `surface` cards.
+  - Badges and the "dot" for sync status.
+  - Onboarding and consent (0.13a) and data export (0.13c) are being built right now. Restyle them after they
+    merge, not in parallel.
+- **Later, with features:**
+  - The left sidebar (Today, Endurance, Strength, Nutrition, Week) once there are at least two app sections.
+    Until then, keep the top bar.
+  - The "Today" dashboard: a form card (training load, 1.12c), action cards for planned and done sessions,
+    the macro trio (Phase 3) and the recent-sessions table (activity list, Phase 1).
+  - "Send to Watch" waits for training plans (Phase 4).
+
+### iPhone app (`apps/apple/Enduva`)
+
+Today: sign-in (Turnstile, Google) and profile.
+
+- **Adopt now:**
+  - Generate a Fjord colorset (`generate-apple-colors.mjs` reading the Fjord tokens) and bundle Manrope and
+    Source Sans 3 for headings and metrics.
+  - Restyle sign-in and profile with 12 px cards, 8 px buttons, the large-title header with a date eyebrow, and
+    the `.tint` in `primary`.
+  - Apple components (List, NavigationStack, TabView) stay native, with Fjord colors and fonts.
+- **Later, with features:**
+  - The 4-tab bar (Today, Training, Nutrition, Profile) once there is more than the profile.
+  - Today: the form card and weekly strip (training load), the next-session card with "Start" (planning plus
+    the Watch hand-off; Enduva doesn't record GPS itself), the strength card and the macro trio.
+
+### Watch app (`apps/apple/EnduvaWatch`)
+
+Today: a root view only.
+
+- **Adopt now:** dark-only palette (`#0B0F11` OLED black, `#A1CCED` primary, `#FFB689` strength) and SF Rounded
+  or Manrope numbers. The `AccentColor` becomes Fjord `primary` (dark).
+- **Later, with features:**
+  - The glance stack: form and week tile, a next-session card with a full-width primary button, and two small
+    tiles (carbs, strength).
+  - Standalone strength logging (Phase 2) is the Watch's main job, so its set-logging screens should follow the
+    action-card pattern: eyebrow, big metric, one primary button.

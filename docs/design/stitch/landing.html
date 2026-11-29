@@ -1,0 +1,253 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enduva Nordic — Ausdauer, Kraft und Ernährung in einer App</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;family=Roboto+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Top Navigation -->
+    <header class="sticky top-0 z-30 bg-light-surface border-b border-light-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-lg h-16 flex items-center justify-between gap-gutter-lg">
+        <a href="#top" class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded bg-light-primary text-light-on-primary">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">bolt</span>
+          </span>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Enduva</span>
+        </a>
+
+        <nav aria-label="Hauptnavigation" class="hidden md:flex items-center gap-gutter-xl">
+          <a href="#saeulen" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">Drei Säulen</a>
+          <a href="#plattformen" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">Plattformen</a>
+          <a href="#momentum" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">Tagesform</a>
+          <a href="#preise" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">Mitgliedschaft</a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-sm">
+          <a href="#login" data-design-text-token="label-lg" class="hidden sm:inline-flex px-gutter-md py-gutter-sm font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface">Anmelden</a>
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm bg-light-primary text-light-on-primary rounded border border-light-primary font-body text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-primary-container">
+            <span data-design-text-token="label-lg">Kostenlos starten</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top" class="flex-1">
+      <!-- Hero Section -->
+      <section class="max-w-7xl mx-auto px-gutter-lg py-section">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+          <div class="lg:col-span-6 flex flex-col gap-gutter-lg">
+            <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-lg" class="font-display text-display-lg-mobile lg:text-display-lg text-light-on-surface text-balance">Ausdauer, Kraft und Ernährung in einer App.</h1>
+
+            <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface-variant text-pretty max-w-prose">Enduva bringt deine Läufe, Radfahrten und Schwimmeinheiten, dein Krafttraining und deine Ernährung an einem Ort zusammen: auf iPhone, Apple Watch und im Web.</p>
+
+            <div class="flex flex-wrap items-center gap-gutter-md pt-gutter-xs">
+              <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm bg-light-primary text-light-on-primary rounded border border-light-primary font-body text-label-lg transition-colors duration-state-change hover:bg-light-primary-container">
+                <span class="material-symbols-outlined text-body-lg" aria-hidden="true">play_arrow</span>
+                <span data-design-text-token="label-lg">14 Tage testen</span>
+              </button>
+
+              <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm bg-light-surface-container-lowest text-light-on-surface rounded border border-light-outline-variant font-body text-label-lg transition-colors duration-state-change hover:bg-light-surface-container-low">
+                <span data-design-text-token="label-lg">Web-App ansehen</span>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-gutter-md pt-gutter-md border-t border-light-outline-variant">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">3-in-1</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Ausdauer, Kraft, Makros</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-primary">Apple Health</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Echtzeit-Sync mit Watch</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">0 Umwege</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Ein Kalender für alles</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-6 relative">
+            <div class="rounded-md overflow-hidden border border-light-outline-variant bg-light-surface-container-low">
+              <img src="images/hero_runner_alpine.jpg" alt="Trailläufer auf einem alpinen Höhenweg im Morgenlicht" class="w-full h-96 object-cover" data-stitch-original-src="ed368f534cd6721c===../../images/hero_runner_alpine.jpg">
+            </div>
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="mt-gutter-md lg:mt-0 lg:absolute lg:bottom-4 lg:left-4 lg:right-4 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md grid grid-cols-3 gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Tempodauerlauf</span>
+                <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-primary tabular-nums">14,2 km</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs border-l border-light-outline-variant pl-gutter-md">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Core &amp; Beine</span>
+                <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-secondary tabular-nums">45 Min</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs border-l border-light-outline-variant pl-gutter-md">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Carbs geladen</span>
+                <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface tabular-nums">310 g</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Three Pillars Section -->
+      <section id="saeulen" class="bg-light-surface-container-low border-y border-light-outline-variant py-section">
+        <div class="max-w-7xl mx-auto px-gutter-lg flex flex-col gap-gutter-xl">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-sm max-w-2xl">
+              <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface text-balance">Schluss mit drei getrennten Apps.</h2>
+            </div>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant max-w-md text-pretty">
+              Wenn dein langer Lauf mehr Kalorien verbraucht, passt Enduva dein Kohlenhydrat-Ziel und deine morgige Kraft-Intensität automatisch an.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden flex flex-col">
+              <img src="images/feature_cycling_road.jpg" alt="Rennradfahrer am Bergpass" class="w-full h-48 object-cover border-b border-light-outline-variant" data-stitch-original-src="b36c5b224bab12ff===../../images/feature_cycling_road.jpg">
+              <div class="p-gutter-lg flex flex-col gap-gutter-sm flex-1">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Laufen, Radfahren &amp; Schwimmen</h3>
+                  <span class="material-symbols-outlined text-light-primary" aria-hidden="true">directions_bike</span>
+                </div>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+                  GPS-Routen, Pace-Zonen, Wattwerte und Herzfrequenz-Drift in klaren Analysen ohne Social-Feed-Rauschen.
+                </p>
+              </div>
+            </article>
+
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden flex flex-col">
+              <img src="images/feature_strength_studio.jpg" alt="Minimalistisches Krafttraining-Studio" class="w-full h-48 object-cover border-b border-light-outline-variant" data-stitch-original-src="adb2efb9871d291d===../../images/feature_strength_studio.jpg">
+              <div class="p-gutter-lg flex flex-col gap-gutter-sm flex-1">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Kraft, Volumen &amp; Ermüdung</h3>
+                  <span class="material-symbols-outlined text-light-secondary" aria-hidden="true">fitness_center</span>
+                </div>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+                  Schnelle Satz-Erfassung auf der Apple Watch und direkte Verrechnung mit deiner Bein- und Rumpfbelastung.
+                </p>
+              </div>
+            </article>
+
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-sm">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Dynamische Makro-Ziele</h3>
+                  <span class="material-symbols-outlined text-light-on-surface" aria-hidden="true">restaurant</span>
+                </div>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+                  Kalorien, Kohlenhydrate und Protein passen sich automatisch an dein absolviertes Trainingsvolumen an.
+                </p>
+              </div>
+
+              <div class="bg-light-surface-container-low border border-light-outline-variant rounded p-gutter-md flex flex-col gap-gutter-sm">
+                <div class="flex items-center justify-between">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">Tagesbedarf heute</span>
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-primary tabular-nums">2.850 kcal</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-light-surface-container-high overflow-hidden">
+                  <div class="h-full bg-light-primary rounded-full" style="width: 87%;"></div>
+                </div>
+                <div class="flex items-center justify-between text-light-on-surface-variant">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums">310g Carbs</span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums">152g Prot</span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums">68g Fett</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Platforms Ecosystem Section -->
+      <section id="plattformen" class="max-w-7xl mx-auto px-gutter-lg py-section">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+          <div class="lg:col-span-5 flex flex-col gap-gutter-md">
+            <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface text-balance">Gemacht für iPhone, Apple Watch und Web.</h2>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+              Starte deinen Tempodauerlauf direkt vom Handgelenk, logge Mahlzeiten unterwegs am iPhone und plane deinen gesamten Trainingsblock am großen Bildschirm.
+            </p>
+            <ul class="flex flex-col gap-gutter-sm pt-gutter-xs">
+              <li class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-light-primary" aria-hidden="true">check_circle</span>
+                <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Apple Watch: Live-Zonen, Satz-Timer &amp; Readiness-Ring</span>
+              </li>
+              <li class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-light-primary" aria-hidden="true">check_circle</span>
+                <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">iPhone: Tagesübersicht, Barcode-Scan &amp; HealthKit-Sync</span>
+              </li>
+              <li class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-light-primary" aria-hidden="true">check_circle</span>
+                <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Web-App: Wochenplanung, Belastungskurve &amp; Makro-Trends</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-gutter-md items-stretch">
+            <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md">
+              <span class="material-symbols-outlined text-headline-md text-light-primary" aria-hidden="true">watch</span>
+              <div class="flex flex-col gap-gutter-xs">
+                <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Apple Watch</h3>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant text-balance">Kontraststarker Dark Mode für jedes Training im Freien.</p>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary">watchOS 11+</span>
+            </div>
+
+            <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md">
+              <span class="material-symbols-outlined text-headline-md text-light-primary" aria-hidden="true">smartphone</span>
+              <div class="flex flex-col gap-gutter-xs">
+                <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">iPhone App</h3>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant text-balance">Tagesform, nächste Einheit und Makros in einem Blick.</p>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary">iOS 18+</span>
+            </div>
+
+            <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md">
+              <span class="material-symbols-outlined text-headline-md text-light-primary" aria-hidden="true">laptop_mac</span>
+              <div class="flex flex-col gap-gutter-xs">
+                <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Web Dashboard</h3>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant text-balance">Tiefe Auswertungen für Saison- und Wochenplanung.</p>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary">Browser</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CTA Section -->
+      <section id="preise" class="max-w-7xl mx-auto px-gutter-lg pb-section">
+        <div class="bg-light-primary text-light-on-primary rounded-md p-gutter-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-gutter-lg">
+          <div class="flex flex-col gap-gutter-xs max-w-xl">
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-primary">Bereit für deinen klaren Trainingsalltag?</h2>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-primary-container opacity-90">
+              Starte mit dem kostenlosen Basis-Plan oder teste Enduva Pro 14 Tage unverbindlich auf allen Geräten.
+            </p>
+          </div>
+          <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm bg-light-surface-container-lowest text-light-on-surface rounded border border-light-surface-container-lowest font-label text-label-lg hover:bg-light-surface-container-low transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">Jetzt Account erstellen</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-light-outline-variant bg-light-surface-container-low py-gutter-lg">
+      <div class="max-w-7xl mx-auto px-gutter-lg flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">© 2026 Enduva GmbH · München</span>
+        <div class="flex items-center gap-gutter-lg">
+          <a href="#datenschutz" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant hover:text-light-on-surface">Datenschutz</a>
+          <a href="#impressum" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant hover:text-light-on-surface">Impressum</a>
+          <a href="#support" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant hover:text-light-on-surface">Support</a>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+
+</body></html>
