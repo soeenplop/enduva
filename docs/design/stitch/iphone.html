@@ -1,0 +1,149 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enduva Nordic — iPhone App</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;family=Roboto+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col bg-light-surface pb-20">
+
+    <header class="sticky top-0 z-20 bg-light-surface border-b border-light-outline-variant px-gutter-md py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex flex-col">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Sonntag, 29. Nov · KW 48</span>
+        <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface">Heute</h1>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Aktivität hinzufügen" class="inline-flex items-center justify-center w-9 h-9 bg-light-surface-container-lowest text-light-on-surface rounded border border-light-outline-variant">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">add</span>
+        </button>
+        <img src="images/avatar_lukas.jpg" alt="Lukas Weber" class="w-9 h-9 rounded-full object-cover border border-light-outline-variant" data-stitch-original-src="cbe60259d1822994===../../images/avatar_lukas.jpg">
+      </div>
+    </header>
+
+    <main class="p-gutter-md flex flex-col gap-gutter-md">
+
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">TAGESFORM</span>
+            <div class="flex items-baseline gap-gutter-sm">
+              <span data-design-text-token="metric-lg" class="font-metric text-metric-lg text-light-primary tabular-nums">86 %</span>
+              <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-light-primary-container text-light-on-primary-container font-label text-label-sm">
+                <span data-design-text-token="label-sm">Belastbar</span>
+              </span>
+            </div>
+          </div>
+          <div class="flex flex-col items-end gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Wochenziel</span>
+            <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-light-on-surface tabular-nums">4 / 5 · 84 %</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-7 gap-gutter-xs">
+          <div class="h-1.5 rounded-sm bg-light-primary"></div>
+          <div class="h-1.5 rounded-sm bg-light-primary"></div>
+          <div class="h-1.5 rounded-sm bg-light-primary"></div>
+          <div class="h-1.5 rounded-sm bg-light-surface-container-high"></div>
+          <div class="h-1.5 rounded-sm bg-light-primary"></div>
+          <div class="h-1.5 rounded-sm bg-light-surface-container-high"></div>
+          <div class="h-1.5 rounded-sm bg-light-secondary"></div>
+        </div>
+      </article>
+
+      <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+        <div class="flex items-start justify-between gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary">AUSDAUER · 16:30 UHR</span>
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Tempodauerlauf</h2>
+            <span data-design-text-token="metric-md" class="font-metric text-metric-md text-light-on-surface tabular-nums">14,2 km · 4:38 /km</span>
+          </div>
+          <span class="material-symbols-outlined text-headline-md text-light-primary" aria-hidden="true">directions_run</span>
+        </div>
+        <footer class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Zone 3 · 65 Min</span>
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs bg-light-primary text-light-on-primary rounded font-label text-label-lg">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">play_arrow</span>
+            <span data-design-text-token="label-lg">Starten</span>
+          </button>
+        </footer>
+      </article>
+
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <span class="inline-flex items-center justify-center w-10 h-10 rounded bg-light-surface-container-low border border-light-outline-variant text-light-secondary">
+            <span class="material-symbols-outlined" aria-hidden="true">fitness_center</span>
+          </span>
+          <div class="flex flex-col">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-secondary">KRAFT · 08:15 UHR</span>
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Core &amp; Beine</h2>
+            <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-light-on-surface-variant tabular-nums">45 Min · 12 Sätze</span>
+          </div>
+        </div>
+        <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-light-primary-container text-light-on-primary-container font-label text-label-sm">
+          <span data-design-text-token="label-sm">Erledigt</span>
+        </span>
+      </article>
+
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-light-on-surface" aria-hidden="true">restaurant</span>
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Ernährung</h2>
+          </div>
+          <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-light-primary tabular-nums">2.480 / 2.850 kcal</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Carbs</span>
+            <div class="w-full h-2 rounded-full bg-light-surface-container-high overflow-hidden">
+              <div class="h-full bg-light-primary rounded-full" style="width: 91%;"></div>
+            </div>
+            <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-light-on-surface tabular-nums">310 g</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Protein</span>
+            <div class="w-full h-2 rounded-full bg-light-surface-container-high overflow-hidden">
+              <div class="h-full bg-light-secondary rounded-full" style="width: 95%;"></div>
+            </div>
+            <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-light-on-surface tabular-nums">152 g</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Fett</span>
+            <div class="w-full h-2 rounded-full bg-light-surface-container-high overflow-hidden">
+              <div class="h-full bg-light-outline rounded-full" style="width: 85%;"></div>
+            </div>
+            <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-light-on-surface tabular-nums">68 g</span>
+          </div>
+        </div>
+      </article>
+
+    </main>
+
+    <nav aria-label="Mobile Navigation" class="fixed bottom-0 left-0 right-0 z-30 bg-light-surface-container-lowest border-t border-light-outline-variant px-gutter-md py-gutter-sm grid grid-cols-4 gap-gutter-xs">
+      <a href="#heute" class="flex flex-col items-center gap-gutter-xs text-light-primary">
+        <span class="material-symbols-outlined text-headline-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">today</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Heute</span>
+      </a>
+      <a href="#training" class="flex flex-col items-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">directions_run</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Training</span>
+      </a>
+      <a href="#ernaehrung" class="flex flex-col items-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">restaurant</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Ernährung</span>
+      </a>
+      <a href="#profil" class="flex flex-col items-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">person</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Profil</span>
+      </a>
+    </nav>
+
+  </div>
+
+
+</body></html>

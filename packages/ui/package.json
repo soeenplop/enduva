@@ -16,6 +16,14 @@
     "./tokens.css": {
       "types": "./tokens.css.d.ts",
       "default": "./dist/tokens.css"
+    },
+    "./fjord": {
+      "types": "./src/fjord.ts",
+      "default": "./dist/fjord.js"
+    },
+    "./fjord.css": {
+      "types": "./fjord.css.d.ts",
+      "default": "./dist/fjord.css"
     }
   },
   "scripts": {

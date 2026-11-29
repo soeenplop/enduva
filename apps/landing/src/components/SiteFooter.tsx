@@ -6,6 +6,9 @@ export function SiteFooter() {
   return (
     <footer className="site-footer">
       <div className="container site-footer-inner">
+        <p className="licence">
+          {m.footer_licence()} <a href={repositoryUrl}>{m.footer_source_link()}</a>
+        </p>
         <nav aria-label={m.footer_legal_label()}>
           <ul className="footer-links">
             <li>
@@ -25,9 +28,6 @@ export function SiteFooter() {
             </li>
           </ul>
         </nav>
-        <p className="licence">
-          {m.footer_licence()} <a href={repositoryUrl}>{m.footer_source_link()}</a>
-        </p>
       </div>
     </footer>
   );

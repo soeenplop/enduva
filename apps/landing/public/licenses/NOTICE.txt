@@ -1,0 +1,11 @@
+Third-party material on enduva.de (landing page)
+
+Material Symbols (icon paths in the brand mark and the inline icons)
+  Copyright Google LLC. Licensed under the Apache License, Version 2.0: Apache-2.0.txt
+  Source: https://github.com/google/material-design-icons, via @material-symbols/svg-400 0.49.0
+
+Manrope (variable font, self-hosted, packaged by Fontsource)
+  Copyright 2019 The Manrope Project Authors. Licensed under the SIL Open Font License 1.1: Manrope-OFL-1.1.txt
+
+Source Sans 3 (variable font, self-hosted, packaged by Fontsource)
+  Copyright 2010-2024 Adobe, with Reserved Font Name 'Source'. Licensed under the SIL Open Font License 1.1: Source-Sans-3-OFL-1.1.txt
