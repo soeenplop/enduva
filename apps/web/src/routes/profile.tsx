@@ -291,7 +291,8 @@ function DataExportSection({ userId }: Readonly<{ userId: string }>) {
     if (result.ok) queryClient.setQueryData(queryKey, result);
   }
 
-  if (data !== undefined) settle(data);
+  // The status is passive: it never navigates. A signed-out session or another account in this browser shows no
+  // status here; the profile itself (and a click on Request) handles those.
   const status = data?.ok === true ? data.export : undefined;
   const expiresAt = status?.expiresAt == null ? undefined : new Date(status.expiresAt);
   // Also offered when the status can't be loaded: the request answers with the current export either way.
