@@ -20,10 +20,11 @@ export const Route = createFileRoute('/onboarding')({
     if (context.viewer === null) throw redirect({ to: '/sign-in', search: { redirect: location.href } });
   },
   loader: async ({ context, location }) => {
-    const [profile, consents] = await Promise.all([
-      context.queryClient.fetchQuery({ ...profileQuery, staleTime: 0 }),
-      context.queryClient.fetchQuery({ ...consentsQuery, staleTime: 0 }),
-    ]);
+    const profile = await context.queryClient.fetchQuery({ ...profileQuery, staleTime: 0 });
+    // The consents of the account the profile belongs to; another tab may have switched accounts in between.
+    const consents =
+      profile === null ? null : await context.queryClient.fetchQuery({ ...consentsQuery(profile.me.id), staleTime: 0 });
+    if (consents === 'account_changed') throw redirect({ href: location.href });
     if (profile === null || consents === null) throw redirect({ to: '/sign-in', search: { redirect: location.href } });
     if (profile.me.onboardingCompletedAt !== null) throw redirect({ to: '/profile' });
   },
@@ -46,7 +47,8 @@ function answers(form: FormData): MeUpdate {
 
 function OnboardingPage() {
   const profile = useSuspenseQuery(profileQuery).data as Profile;
-  const consents = useSuspenseQuery(consentsQuery).data ?? [];
+  const consentList = useSuspenseQuery(consentsQuery(profile.me.id)).data;
+  const consents = Array.isArray(consentList) ? consentList : [];
   const hydrated = useHydrated();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ProfileSave & { ok: false }>();

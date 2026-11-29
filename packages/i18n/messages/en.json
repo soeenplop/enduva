@@ -107,5 +107,6 @@
   "onboarding_height_needs_consent": "Height is health data: give the consent above to enter it.",
   "onboarding_step_ai": "3. AI features (optional)",
   "onboarding_finish": "Finish",
-  "onboarding_skip": "Skip for now"
+  "onboarding_skip": "Skip for now",
+  "consent_outdated": "This consent text has changed. Reload the page to see the current text."
 }

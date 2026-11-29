@@ -26,23 +26,37 @@ export function ConsentCard({ consent, userId }: Readonly<{ consent: Consent; us
   const queryClient = useQueryClient();
   const hydrated = useHydrated();
   const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<'outdated' | 'unavailable'>();
   const text = texts[consent.purpose];
   const titleId = `consent-${consent.purpose}`;
+  // The version the server asks for, and its wording if this build has it. A grant names exactly this version, so
+  // the record matches what the user read; without the wording there is nothing to agree to.
+  const version = consent.currentVersion;
+  const wording = Object.hasOwn(text, version) ? text[version as keyof typeof text] : undefined;
+  const { queryKey } = consentsQuery(userId);
 
   async function change(granted: boolean) {
+    if (granted && wording === undefined) return;
     setPending(true);
-    const result = await setConsent({ data: { userId, purpose: consent.purpose, granted } }).catch(
-      (): ConsentResult => ({ ok: false, error: 'unavailable' }),
-    );
+    const purpose = consent.purpose;
+    const data = granted
+      ? { userId, purpose, granted: true as const, consentVersion: version }
+      : { userId, purpose, granted: false as const };
+    const result = await setConsent({ data }).catch((): ConsentResult => ({ ok: false, error: 'unavailable' }));
     setPending(false);
-    if (!result.ok && result.error === 'signed_out') return window.location.assign('/sign-in');
-    if (!result.ok && result.error === 'account_changed') return window.location.reload();
-    setFailed(!result.ok);
-    if (result.ok)
-      queryClient.setQueryData(consentsQuery.queryKey, (list) =>
-        list?.map((item) => (item.purpose === consent.purpose ? result.consent : item)),
-      );
+    if (!result.ok) {
+      if (result.error === 'signed_out') return window.location.assign('/sign-in');
+      if (result.error === 'account_changed') return window.location.reload();
+      setFailed(result.error);
+      // A newer text is current: load it, so the card shows (or can't offer) the wording a grant needs.
+      if (result.error === 'outdated') void queryClient.invalidateQueries({ queryKey });
+      return;
+    }
+    setFailed(undefined);
+    // Into this account's list only: the answer belongs to `userId`, whatever the tab shows by now.
+    queryClient.setQueryData(queryKey, (list) =>
+      Array.isArray(list) ? list.map((item) => (item.purpose === purpose ? result.consent : item)) : list,
+    );
   }
 
   return (
@@ -50,17 +64,21 @@ export function ConsentCard({ consent, userId }: Readonly<{ consent: Consent; us
       <h3 id={titleId} className="font-bold">
         {text.title()}
       </h3>
-      <p className="text-small">{text[consent.currentVersion as keyof typeof text]?.() ?? ''}</p>
+      {wording === undefined ? (
+        <p className="text-small text-danger">{m.consent_outdated()}</p>
+      ) : (
+        <p className="text-small">{wording()}</p>
+      )}
       <p className="text-small text-muted">{consent.granted ? m.consent_granted() : m.consent_not_granted()}</p>
-      {failed && (
+      {failed !== undefined && (
         <p role="alert" className="text-danger">
-          {m.consent_error()}
+          {failed === 'outdated' ? m.consent_outdated() : m.consent_error()}
         </p>
       )}
       <button
         type="button"
         className={`${consent.granted ? secondaryButton : primaryButton} self-start`}
-        disabled={!hydrated || pending}
+        disabled={!hydrated || pending || (!consent.granted && wording === undefined)}
         onClick={() => void change(!consent.granted)}
       >
         {consent.granted ? m.consent_withdraw() : m.consent_grant()}

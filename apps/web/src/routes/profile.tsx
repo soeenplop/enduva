@@ -24,10 +24,11 @@ export const Route = createFileRoute('/profile')({
   },
   // Always asks again on entering: a cached profile may belong to a session that was revoked, or to another account.
   loader: async ({ context, location }) => {
-    const [profile, consents] = await Promise.all([
-      context.queryClient.fetchQuery({ ...profileQuery, staleTime: 0 }),
-      context.queryClient.fetchQuery({ ...consentsQuery, staleTime: 0 }),
-    ]);
+    const profile = await context.queryClient.fetchQuery({ ...profileQuery, staleTime: 0 });
+    // The consents of the account the profile belongs to; another tab may have switched accounts in between.
+    const consents =
+      profile === null ? null : await context.queryClient.fetchQuery({ ...consentsQuery(profile.me.id), staleTime: 0 });
+    if (consents === 'account_changed') throw redirect({ href: location.href });
     if (profile === null || consents === null) {
       // The API refused the session and the server dropped it. The cached viewer must go too, or /sign-in would
       // send the browser straight back here.
@@ -110,7 +111,8 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
   const hydrated = useHydrated();
   const [pending, setPending] = useState(false);
   const [status, setStatus] = useState<'saved' | 'conflict' | 'invalid' | 'consent_required' | 'unavailable'>();
-  const consents = useQuery(consentsQuery).data ?? [];
+  const consentList = useQuery(consentsQuery(profile.me.id)).data;
+  const consents = Array.isArray(consentList) ? consentList : [];
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
