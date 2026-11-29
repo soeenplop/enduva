@@ -264,10 +264,11 @@ jobs:
       # The boot runs while the steps below lint and build; scripts/test.sh ios waits for it.
       - name: Start booting the iPhone simulator
         run: scripts/test.sh boot
-      - name: String Catalog check self-test, icon layers
-        run: scripts/lint.sh assets
       - name: Build and test the iPhone app (with the embedded Watch app)
         run: scripts/test.sh ios
+      # After the tests: right after the simulator starts booting, its xcstringstool calls took over 7 minutes.
+      - name: String Catalog check self-test, icon layers
+        run: scripts/lint.sh assets
 
   gitleaks:
     name: gitleaks
