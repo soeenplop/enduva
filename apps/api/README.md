@@ -60,12 +60,12 @@ connection switches to `enduva_worker` once and keeps that role for its session.
 - **Account deletion** (0.13b, [`src/account-deletion`](src/account-deletion)): `DELETE /v1/me` records the
   deletion in `app.account_deletions` and revokes the account's devices; from that commit on the session check
   refuses every token of the account. The worker picks up pending deletions at start and every 15 s and purges each:
-  it cancels the user's queued jobs, deletes their rows (cascade from `profiles`) and Storage objects, hard-deletes
+  it deletes the user's jobs (a running one loses its payload and output), their rows (cascade from `profiles`) and Storage objects, hard-deletes
   the Auth user through the Admin API and stamps `completed_at`. Every step is idempotent, so a failed purge is
   retried on the next run. It needs `SUPABASE_URL` (`https://<project-ref>.supabase.co`) and `SUPABASE_SECRET_KEY`
   (never logged), set together; without them the worker runs no deletions and says so at start. Locally:
   `SUPABASE_URL=http://127.0.0.1:54321` and the `SECRET_KEY` from `supabase status`.
-- **User jobs** carry their user in `data.userId` (the purge cancels them by it) and do their work in
+- **User jobs** carry their user in `data.userId` (the purge deletes them by it) and do their work in
   `withActiveUser`, which skips it once the account is gone or its deletion is requested.
 
 ## Behaviour
@@ -130,7 +130,8 @@ connection switches to `enduva_worker` once and keeps that role for its session.
   request started after a revocation committed is refused ([`src/auth/account-status.ts`](src/auth/account-status.ts)).
   `app.auth_session_active()` (ADR-0002 → Session check) confirms that the token's session still exists and hasn't
   expired and that its user exists, isn't deleted and isn't banned; otherwise `401 unauthorized`. A revoked device for
-  the session answers `401 device_revoked`, on which clients wipe their local account data. A user's first request
+  the session answers `401 device_revoked`, on which clients wipe their local account data; so does every token of an
+  account whose deletion was requested, also after the purge removed its devices. A user's first request
   creates their profile and settings with defaults.
 - **`/v1/me`:** `GET` returns the user's profile with a strong `ETag` bound to the user and version
   (`"<version>-<digest>"`, the digest an opaque hash of both), so two accounts at the same version never share a tag:
@@ -184,6 +185,7 @@ handlers use the same schemas: request bodies are parsed with them, and response
   conditional GET and `If-Match`, invalid bodies; each test with its own users) and checks the bodies against the
   contract's `Me` and `Problem` schemas. The body schema's own tests are in `@enduva/contracts`.
   `test/account-deletion.e2e.test.ts` deletes an account through `DELETE /v1/me` and the worker's purge and checks
-  that nothing of it remains (every `app` table with a `user_id`, the Auth user and sessions), that its queued job
-  was cancelled and doesn't run, that another account is untouched, and that a first request still open across the
-  deletion leaves no profile behind.
+  that nothing of it remains (every `app` table with a `user_id`, found from the catalog, the Auth user and sessions,
+  its queued and finished jobs), that its token still gets `device_revoked` after the purge, that another account is
+  untouched, that a 404 other than `user_not_found` keeps the purge pending, and that a first request still open
+  across the deletion leaves no profile behind.
