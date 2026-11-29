@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { ApiResponseError, getHealth, getMe, type Me, UNEXPECTED_RESPONSE, updateMe } from '../src/index.js';
+import { ApiResponseError, deleteMe, getHealth, getMe, type Me, UNEXPECTED_RESPONSE, updateMe } from '../src/index.js';
 
 const me: Me = {
   id: '0b5f8f6e-6c1e-4b7a-9d6a-3d1f1f3b2c4a',
@@ -62,6 +62,14 @@ describe('generated client', () => {
     const notModified = stub(304, undefined, { etag: '"2-x"' });
     const res = await getMe({ 'If-None-Match': '"2-x"' }, { baseUrl: 'http://h', fetch: notModified.fetch });
     expect(res).toMatchObject({ status: 304, data: undefined });
+  });
+
+  it('sends the deletion confirmation and returns no body for the 202', async () => {
+    const { fetch, calls } = stub(202);
+    const res = await deleteMe({ confirmation: 'DELETE' }, { baseUrl: 'http://h', accessToken: 'token', fetch });
+    expect(calls[0]?.method).toBe('DELETE');
+    expect(await calls[0]?.text()).toBe('{"confirmation":"DELETE"}');
+    expect(res).toMatchObject({ status: 202, data: undefined });
   });
 
   it.each([
