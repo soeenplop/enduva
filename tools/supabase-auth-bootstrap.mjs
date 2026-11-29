@@ -26,7 +26,8 @@ export function desiredConfig(env, readTemplate = template) {
   const google = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
   return {
     site_url: APP,
-    uri_allow_list: `${APP}/auth/callback,${APP}/auth/confirm`,
+    // The web app's callback and confirm pages, and the iOS app's OAuth callback (apps/apple, ENDUVA_OAUTH_CALLBACK_URL).
+    uri_allow_list: `${APP}/auth/callback,${APP}/auth/confirm,de.enduva.app://auth-callback`,
     // G1.0 sign-up lock: on from the start. Existing (synthetic) users can still sign in.
     disable_signup: true,
     external_anonymous_users_enabled: false,
