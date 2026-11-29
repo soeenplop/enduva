@@ -79,10 +79,12 @@ After the DSNs are set and a deploy from `main` went through:
    `worker` container).
 2. **Web (browser):** on `https://app.enduva.de`, signed in with a synthetic account, run in the devtools console
    `setTimeout(() => { throw new Error('glitchtip smoke: weight 81.4 ?token=secret'); })`. The SDK's global
-   handler reports it (network tab: a request to `errors.enduva.de/api/<id>/envelope/`); it appears in the `web`
-   project with the account's UUID as user.
+   handler reports it (network tab: a `POST` to the same-origin tunnel `/relay` with status 200, and no request to
+   `errors.enduva.de`; the web server forwards it); it appears in the `web` project with the account's UUID as
+   user. Repeat once with a content blocker (Safari with one enabled, or uBlock Origin): the event still arrives.
 3. **Inspect the stored events** (the G1 check of 0.12e): open each event, **JSON** view. Expected:
-   - `user` has only `id` (the UUID) and, for browser events, at most a /24 `ip_address` (#179 removes it);
+   - `user` has only `id` (the UUID); browser events reach GlitchTip through the tunnel, so any `ip_address` is at
+     most the web server's, never the user's (#179);
    - the exception value is `[Filtered]`: no message text reaches GlitchTip, only type, stack, route and request
      ID (find the full context in the logs by the request ID);
    - no `request.data`, `cookies`, `headers` or `query_string`, no `extra`, no breadcrumbs with bodies or query

@@ -41,3 +41,10 @@ describe('SSR locale', () => {
     });
   });
 });
+
+describe('error tunnel', () => {
+  it('answers 404 while error tracking is off (no ENDUVA_GLITCHTIP_DSN)', async () => {
+    const res = await server.fetch(new Request('http://localhost/relay', { method: 'POST', body: '{}\n' }));
+    expect(res.status).toBe(404);
+  });
+});

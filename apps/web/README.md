@@ -126,6 +126,13 @@ our internal user ID, and no messages; see the package README):
   once (`getErrorTrackingConfig`), then the Sentry browser SDK starts, without release-health sessions. `ErrorPage`
   reports the error a route threw; effects don't run during SSR, so each error is reported once. The user is the
   viewer's account ID, never the email.
+- **Tunnel** ([`src/routes/relay.ts`](src/routes/relay.ts),
+  [`src/error-tracking/tunnel.server.ts`](src/error-tracking/tunnel.server.ts)): content blockers block requests to
+  `errors.enduva.de`, so the browser SDK posts its envelopes to the same-origin `/relay` (`tunnel` option) and the
+  web server forwards them to GlitchTip. It forwards only `POST` envelopes up to 1 MB whose header names the
+  configured DSN (400 otherwise, so it is no open proxy), passes on nothing but the body (no cookies, auth or client
+  IP; GlitchTip sees the server's address) and answers with GlitchTip's status, or 502/504. Without a DSN it
+  answers 404.
 
 Without a DSN neither SDK starts, so `pnpm dev`, tests and CI send nothing.
 
