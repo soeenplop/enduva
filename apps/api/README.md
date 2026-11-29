@@ -73,7 +73,9 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   pending `app.data_exports` row into a ZIP (`manifest.json`, `data/<table>.json` with the user's rows of every table
   in [`inventory.ts`](src/data-export/inventory.ts), `files/<bucket>/<path>` with the user's objects of every bucket
   but `exports`), uploads it to `exports/<user_id>/<id>.zip` and marks it `ready` for 24 h, or `failed`. Expired
-  ZIPs are deleted and their rows marked `expired`. Same credentials as account deletion. Logs carry counts only.
+  ZIPs are deleted and their rows marked `expired`. A failed build may still have left its upload in Storage, so a
+  failed row gets `expires_at = now()` and the same scan deletes its object (retried until it succeeds). Same
+  credentials as account deletion. Logs carry counts only.
   The API side ([`data-export.controller.ts`](src/data-export/data-export.controller.ts)): `POST /v1/me/export`
   requests one (while one is pending it returns that one instead: one running export per user), `GET /v1/me/export`
   returns the latest one's status, and `GET /v1/me/export/download` streams the ready ZIP until it expires, with

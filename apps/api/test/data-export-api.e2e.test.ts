@@ -133,6 +133,27 @@ describe.skipIf(auth === undefined)('data export API (e2e, local Supabase)', () 
     expect((await request(owner)).body).toMatchObject({ status: 'pending' });
   });
 
+  it('answers 503 storage_unavailable when Storage fails before the download starts', async () => {
+    const owner = await user();
+    await request(owner);
+    await build();
+    // Same database and Auth, but a Storage URL where nothing listens.
+    const broken = await createTestApp(
+      testEnv({
+        DATABASE_URL: LOCAL_POOLER_URL,
+        AUTH_ISSUER: auth!.issuer,
+        SUPABASE_URL: 'http://127.0.0.1:1',
+        SUPABASE_SECRET_KEY: 'unused',
+      }),
+    );
+    try {
+      const res = await http(broken).get('/v1/me/export/download').set('authorization', bearer(owner));
+      expect(res.body).toMatchObject({ status: 503, code: 'storage_unavailable' });
+    } finally {
+      await broken.close();
+    }
+  });
+
   it('answers 401 without a token', async () => {
     for (const res of [
       await http(app).get('/v1/me/export'),

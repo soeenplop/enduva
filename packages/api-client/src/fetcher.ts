@@ -13,6 +13,8 @@ export interface ApiRequestInit extends RequestInit {
 }
 
 const JSON_TYPES = /^application\/(?:problem\+)?json(?:;|$)/i;
+/** Binary success bodies the spec declares (`GET /v1/me/export/download`): returned as a `Blob`. */
+const BINARY_TYPES = /^application\/zip(?:;|$)/i;
 
 /**
  * The `code` of the problem this client makes up when an error response carries no problem body (a proxy's HTML 502,
@@ -61,13 +63,15 @@ function parseJson(text: string, contentType: string | null): { ok: true; value:
 /**
  * Orval mutator: every generated call goes through here. Returns `{ data, status, headers }`, which the generated
  * per-status response types discriminate on `status`, and `data` always has the type they promise for the current
- * operations (which declare `200`, `304` on GETs, `202` on `DELETE /v1/me`, and problem responses for everything else, so Orval puts any other
- * status, `204` and a PATCH `304` included, in the `Problem` arm):
+ * operations (which declare `200`, `304` on GETs, `202` on `DELETE /v1/me` (no body) and `POST /v1/me/export` (JSON),
+ * and problem responses for everything else, so Orval puts any other status, `204` and a PATCH `304` included, in the
+ * `Problem` arm):
  *
  * - A `304` to a `GET` or `HEAD` has no body (`undefined`).
- * - A `202` to a `DELETE` (`deleteMe`) has no body (`undefined`).
- * - `200` carries its parsed JSON object (not validated against the schema). Without a JSON object body (empty,
- *   malformed, `null`, an array or a primitive), the call rejects with `ApiResponseError`.
+ * - A `202` without a body (`deleteMe`) is `undefined`; one with a JSON object body (`requestDataExport`) carries it.
+ * - A `200` with an `application/zip` body (`downloadDataExport`) carries it as a `Blob`.
+ * - Any other `200` carries its parsed JSON object (not validated against the schema). Without a JSON object body
+ *   (empty, malformed, `null`, an array or a primitive), the call rejects with `ApiResponseError`.
  * - Every other status carries a `Problem`: the response's problem body, or, if it has none (an HTML page from a
  *   proxy, malformed JSON, a bodyless `204`, an undocumented `201`), a made-up one with `code: UNEXPECTED_RESPONSE`
  *   and the response's status.
@@ -86,9 +90,11 @@ export async function apiFetch<T>(path: string, init: ApiRequestInit = {}): Prom
   const result = (data: unknown) => ({ data, status, headers: res.headers }) as T;
   const method = (request.method ?? 'GET').toUpperCase();
   if (status === 304 && (method === 'GET' || method === 'HEAD')) return result(undefined);
-  if (status === 202 && method === 'DELETE') return result(undefined);
-  const body = parseJson(await res.text(), res.headers.get('content-type'));
-  if (status === 200) {
+  if (status === 200 && BINARY_TYPES.test(res.headers.get('content-type') ?? '')) return result(await res.blob());
+  const text = await res.text();
+  if (status === 202 && text === '') return result(undefined);
+  const body = parseJson(text, res.headers.get('content-type'));
+  if (status === 200 || status === 202) {
     if (!body.ok || typeof body.value !== 'object' || body.value === null || Array.isArray(body.value)) {
       throw new ApiResponseError(status);
     }

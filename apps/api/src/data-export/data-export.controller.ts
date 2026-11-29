@@ -72,7 +72,10 @@ export class DataExportController {
     const row = rows[0];
     if (row === undefined) throw new ProblemException('not_found');
     if (this.storage === undefined) throw new ProblemException('storage_unavailable');
-    const body = await this.storage.open(EXPORT_BUCKET, exportObjectPath(row.user_id, row.id));
+    // Storage down, timing out or answering an error before the stream starts: the documented 503.
+    const body = await this.storage.open(EXPORT_BUCKET, exportObjectPath(row.user_id, row.id)).catch(() => {
+      throw new ProblemException('storage_unavailable');
+    });
     if (body === undefined) throw new ProblemException('not_found');
     return new StreamableFile(Readable.fromWeb(body), {
       type: 'application/zip',
