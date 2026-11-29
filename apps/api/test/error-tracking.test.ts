@@ -43,15 +43,16 @@ afterAll(async () => {
 
 it('sends an unexpected API error scrubbed, with the route pattern and no health data or secrets', async () => {
   const res = await http(app)
-    .post(`/v1/boom?email=${encodeURIComponent('runner@example.com')}`)
-    .set('cookie', 'sb=s3cr3t')
-    .send({ weightKg: 81.4, heartRateBpm: 172, token: 's3cr3t' });
+    .post(`/v1/boom?email=${encodeURIComponent('runner-7f3@example.com')}`)
+    .set('cookie', 'sb=s3cr3t-cookie')
+    .send({ weightKg: 81.4729, heartRateBpm: 173.0291, token: 's3cr3t-token' });
   expect(res.status).toBe(500);
   await Sentry.flush(2_000);
   const sent = envelopes.join('\n');
   expect(sent).toContain('"type":"Error"');
   expect(sent).toContain('"route":"/v1/boom"');
-  for (const leak of ['81.4', '172', 'heartRate', 'runner@example.com', 's3cr3t']) expect(sent).not.toContain(leak);
+  // Distinctive values, so a match can't come from memory sizes or addresses in the event's runtime contexts.
+  for (const leak of ['81.4729', '173.0291', 'heartRate', 'runner-7f3', 's3cr3t']) expect(sent).not.toContain(leak);
 });
 
 it('sends only the pseudonymous user ID, without an IP', async () => {
