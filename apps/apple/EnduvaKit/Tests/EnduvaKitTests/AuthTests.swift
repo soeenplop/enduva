@@ -129,6 +129,22 @@ func body(_ request: URLRequest) -> [String: Any] {
         #expect(stub.requests.last?.value(forHTTPHeaderField: "Authorization") == "Bearer access")
     }
 
+    @Test func signOutWithAnExpiredTokenRefreshesForTheLogoutWithoutStoringIt() async throws {
+        let stub = AuthStub { request in
+            request.url?.query == "grant_type=refresh_token" ? (200, session("fresh", refresh: "next")) : (204, "")
+        }
+        let expired = AuthTokens(
+            accessToken: "expired", refreshToken: "r1", expiresAt: Date().addingTimeInterval(-600),
+            email: "sam@example.test")
+        let store = InMemoryTokenStore(expired)
+        let model = AuthModel(auth: stub.api, store: store)
+        await model.signOut()
+        #expect(model.state == .signedOut && store.load() == nil)
+        let logout = try #require(stub.requests.last)
+        #expect(logout.url?.path == "/auth/v1/logout")
+        #expect(logout.value(forHTTPHeaderField: "Authorization") == "Bearer fresh")
+    }
+
     @Test func refreshesAnExpiringTokenOnceForParallelCallers() async throws {
         let stub = AuthStub { _ in (200, session("fresh", refresh: "next", email: nil)) }
         let old = AuthTokens(

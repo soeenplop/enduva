@@ -50,10 +50,17 @@ public final class AuthModel {
 
     /// Signs out here and tries to end the session at Auth. The local session ends in every case; if Auth can't be
     /// reached, tokens already issued stay valid at the API until they expire (at most an hour), as on the web.
+    /// Auth's logout needs a valid bearer, so an expiring access token is refreshed first; the fresh tokens are only
+    /// used for the logout and never stored.
     public func signOut() async {
-        let ended = tokens
+        guard let ended = tokens else { return end() }
         end()
-        if let ended { try? await auth.signOut(accessToken: ended.accessToken) }
+        var bearer = ended.accessToken
+        if ended.expiresAt.timeIntervalSince(now()) <= Self.refreshMargin {
+            guard let fresh = try? await auth.refresh(ended.refreshToken) else { return }
+            bearer = fresh.accessToken
+        }
+        try? await auth.signOut(accessToken: bearer)
     }
 
     /// The API refused the token (`401`, e.g. `device_revoked` after the account was deleted elsewhere): the session
