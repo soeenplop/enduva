@@ -115,11 +115,12 @@ show its own answer; with a module-level `QueryClient` it fails.
 
 With `ENDUVA_GLITCHTIP_DSN` set, errors go to GlitchTip, scrubbed by the shared privacy options of
 [`@enduva/error-tracking`](../../packages/error-tracking) (no bodies, cookies, headers, query strings or IPs; only
-our internal user ID):
+our internal user ID, and no messages; see the package README):
 
-- **Server** ([`src/error-tracking/server.ts`](src/error-tracking/server.ts)): errors that escape the SSR handler.
-  The SSR bundle runs without `node_modules`, so this is `@sentry/core`'s server client with a fetch transport,
-  bundled, not `@sentry/node`.
+- **Server** ([`src/error-tracking/server.ts`](src/error-tracking/server.ts)): unexpected server-function errors,
+  reported where they surface, in the `serverErrors` middleware and `guarded` (Start turns thrown errors into
+  responses itself). API failures behind them are reported by the API. The SSR bundle runs without
+  `node_modules`, so this is `@sentry/core`'s server client with a fetch transport, bundled, not `@sentry/node`.
 - **Browser** ([`src/error-tracking/client.tsx`](src/error-tracking/client.tsx)): the root loader fetches the DSN
   once (`getErrorTrackingConfig`), then the Sentry browser SDK starts, without release-health sessions. `ErrorPage`
   reports the error a route threw; effects don't run during SSR, so each error is reported once. The user is the
