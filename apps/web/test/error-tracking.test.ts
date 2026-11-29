@@ -30,12 +30,12 @@ afterAll(async () => {
 });
 
 it('sends an SSR error to GlitchTip without health data, emails or IPs', async () => {
-  const input = { weightKg: 81.4, email: 'runner@example.com' };
+  const input = { weightKg: 81.4729, email: 'runner-7f3@example.com' };
   captureServerError(new Error(`profile "${JSON.stringify(input)}" failed for ${input.email}`));
   await flush(2_000);
   const sent = bodies.join('\n');
   expect(sent).toContain('"type":"Error"');
   expect(sent).toContain('"service":"web"');
   expect(sent).toContain('"user":{"ip_address":null}');
-  for (const leak of ['81.4', 'weightKg', 'runner@example.com']) expect(sent).not.toContain(leak);
+  for (const leak of ['81.4729', 'weightKg', 'runner-7f3']) expect(sent).not.toContain(leak);
 });
