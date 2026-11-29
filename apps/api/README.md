@@ -47,7 +47,7 @@ Never point a local process at a hosted project.
 
 `dist/worker.js` runs [pg-boss](https://github.com/timgit/pg-boss) jobs from the same image
 ([`src/worker.ts`](src/worker.ts)). Its environment is `DATABASE_URL`, `DATABASE_POOL_MAX` (default `5`),
-`GLITCHTIP_DSN` (its own `worker` project), `NODE_ENV` and `LOG_LEVEL`, validated like the API's. `DATABASE_URL`
+`SUPABASE_URL` + `SUPABASE_SECRET_KEY` (see Account deletion), `GLITCHTIP_DSN` (its own `worker` project), `NODE_ENV` and `LOG_LEVEL`, validated like the API's. `DATABASE_URL`
 must connect as `enduva_worker_login` through Supabase's **session** pooler (port 5432 on the pooler host), never
 the transaction pooler: each connection switches to `enduva_worker` once and keeps that role for its session. Locally use the direct port,
 `postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres`.
@@ -58,6 +58,17 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   new migration in the same PR.
 - At every start it enqueues one job on the `smoke` queue and consumes it. The deploy smoke test checks that a
   `smoke` job completed after the deploy (0.12c).
+- **Account deletion** (0.13b, [`src/account-deletion`](src/account-deletion)): `DELETE /v1/me` records the
+  deletion in `app.account_deletions` and revokes the account's devices; from that commit on the session check
+  refuses every token of the account. The worker picks up pending deletions at start and every 15 s and purges each:
+  it deletes the user's jobs (a running one keeps only `{userId}`, and the deletion stays pending until no job of the
+  user is left), their rows (cascade from `profiles`) and Storage objects, hard-deletes
+  the Auth user through the Admin API and stamps `completed_at`. Every step is idempotent, so a failed purge is
+  retried on the next run. It needs `SUPABASE_URL` (`https://<project-ref>.supabase.co`) and `SUPABASE_SECRET_KEY`
+  (never logged), set together; without them the worker runs no deletions and says so at start. Locally:
+  `SUPABASE_URL=http://127.0.0.1:54321` and the `SECRET_KEY` from `supabase status`.
+- **User jobs** carry their user in `data.userId` (the purge deletes them by it) and do their work in
+  `withActiveUser`, which skips it once the account is gone or its deletion is requested.
 
 ## Behaviour
 
@@ -121,7 +132,8 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   request started after a revocation committed is refused ([`src/auth/account-status.ts`](src/auth/account-status.ts)).
   `app.auth_session_active()` (ADR-0002 → Session check) confirms that the token's session still exists and hasn't
   expired and that its user exists, isn't deleted and isn't banned; otherwise `401 unauthorized`. A revoked device for
-  the session answers `401 device_revoked`, on which clients wipe their local account data. A user's first request
+  the session answers `401 device_revoked`, on which clients wipe their local account data; so does every token of an
+  account whose deletion was requested, also after the purge removed its devices. A user's first request
   creates their profile and settings with defaults.
 - **`/v1/me`:** `GET` returns the user's profile with a strong `ETag` bound to the user and version
   (`"<version>-<digest>"`, the digest an opaque hash of both), so two accounts at the same version never share a tag:
@@ -161,6 +173,9 @@ handlers use the same schemas: request bodies are parsed with them, and response
 
 ## Tests
 
+- **`DELETE /v1/me`** deletes the account: it needs the body `{"confirmation": "DELETE"}` (else `400 bad_request`)
+  and answers `202` without a body. The account is refused from then on and purged in the background (see Worker →
+  Account deletion).
 - Unit tests for the env schema, the problem mapping, error categories and query-error redaction (including hostile
   thrown values: shadowed or throwing `constructor`, proxies, primitives) and the transaction interceptor.
 - `test/health.e2e.test.ts` boots the real `AppModule` under SWC: DI through decorator metadata, liveness,
@@ -185,3 +200,8 @@ handlers use the same schemas: request bodies are parsed with them, and response
   database tests. `test/me.e2e.test.ts` covers `PATCH /v1/me` there (ETags, 428/412 without writing, another account's tag in a
   conditional GET and `If-Match`, invalid bodies; each test with its own users) and checks the bodies against the
   contract's `Me` and `Problem` schemas. The body schema's own tests are in `@enduva/contracts`.
+  `test/account-deletion.e2e.test.ts` deletes an account through `DELETE /v1/me` and the worker's purge and checks
+  that nothing of it remains (every `app` table with a `user_id`, found from the catalog, the Auth user and sessions,
+  its queued and finished jobs), that its token still gets `device_revoked` after the purge, that another account is
+  untouched, that a 404 other than `user_not_found` keeps the purge pending, and that a first request still open
+  across the deletion leaves no profile behind.

@@ -2,7 +2,7 @@ import * as z from 'zod';
 import { createDocument, type ZodOpenApiResponseObject } from 'zod-openapi';
 
 import { HealthStatus } from './health.js';
-import { Me, MeUpdate } from './me.js';
+import { AccountDeletion, Me, MeUpdate } from './me.js';
 import { Problem, PROBLEM_CONTENT_TYPE } from './problem.js';
 
 /** An error answered as problem details; `headers` adds the ones that status always carries. */
@@ -145,6 +145,22 @@ export const openApiDocument = createDocument(
             '400': problem('`bad_request`: the body is invalid. Echoes no input'),
             '412': problem('`precondition_failed`: `If-Match` is outdated or not a single strong tag of this user'),
             '428': problem('`precondition_required`: `If-Match` is missing'),
+            ...authenticatedErrors,
+          },
+        },
+        delete: {
+          operationId: 'deleteMe',
+          summary: "Delete the signed-in user's account",
+          description:
+            'Irreversible. From the response on, every token of the account answers `401 device_revoked` (wipe local data), also after the purge, and the server deletes all of its data shortly after: rows, files, jobs and the Supabase Auth user. Send it only after the user confirmed.',
+          requestBody: { required: true, content: { 'application/json': { schema: AccountDeletion } } },
+          responses: {
+            '202': {
+              description:
+                'Deletion accepted. The account is disabled now; its data is deleted in the background. No body',
+              headers: z.object({ 'Cache-Control': noStore }),
+            },
+            '400': problem('`bad_request`: the body is not the confirmation'),
             ...authenticatedErrors,
           },
         },

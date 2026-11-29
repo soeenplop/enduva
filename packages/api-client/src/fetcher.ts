@@ -61,10 +61,11 @@ function parseJson(text: string, contentType: string | null): { ok: true; value:
 /**
  * Orval mutator: every generated call goes through here. Returns `{ data, status, headers }`, which the generated
  * per-status response types discriminate on `status`, and `data` always has the type they promise for the current
- * operations (which declare `200`, `304` on GETs, and problem responses for everything else, so Orval puts any other
+ * operations (which declare `200`, `304` on GETs, `202` on `DELETE /v1/me`, and problem responses for everything else, so Orval puts any other
  * status, `204` and a PATCH `304` included, in the `Problem` arm):
  *
  * - A `304` to a `GET` or `HEAD` has no body (`undefined`).
+ * - A `202` to a `DELETE` (`deleteMe`) has no body (`undefined`).
  * - `200` carries its parsed JSON object (not validated against the schema). Without a JSON object body (empty,
  *   malformed, `null`, an array or a primitive), the call rejects with `ApiResponseError`.
  * - Every other status carries a `Problem`: the response's problem body, or, if it has none (an HTML page from a
@@ -85,6 +86,7 @@ export async function apiFetch<T>(path: string, init: ApiRequestInit = {}): Prom
   const result = (data: unknown) => ({ data, status, headers: res.headers }) as T;
   const method = (request.method ?? 'GET').toUpperCase();
   if (status === 304 && (method === 'GET' || method === 'HEAD')) return result(undefined);
+  if (status === 202 && method === 'DELETE') return result(undefined);
   const body = parseJson(await res.text(), res.headers.get('content-type'));
   if (status === 200) {
     if (!body.ok || typeof body.value !== 'object' || body.value === null || Array.isArray(body.value)) {

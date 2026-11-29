@@ -84,7 +84,7 @@ const glitchtipDsn = z
 
 const loopbackHosts = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
-/** An exact issuer URL: https (plain http only on a loopback host), no trailing slash, query, fragment or credentials. */
+/** An exact issuer or project URL: https (plain http only on a loopback host), no trailing slash, query, fragment or credentials. */
 function isIssuer(value: string): boolean {
   // An empty `?` or `#` leaves `search`/`hash` empty but would still swallow the appended JWKS path.
   if (value.includes('?') || value.includes('#')) return false;
@@ -128,15 +128,32 @@ export const envSchema = z.object({
 export type Env = z.output<typeof envSchema>;
 
 /** Environment of the worker process (`dist/worker.js`). */
-export const workerEnvSchema = z.object({
-  NODE_ENV: envSchema.shape.NODE_ENV,
-  LOG_LEVEL: envSchema.shape.LOG_LEVEL,
-  /** Supabase session-pooler URL with the `enduva_worker_login` role (ADR-0002, 06-deployment → Connections). */
-  DATABASE_URL: databaseUrl(WORKER_LOGIN),
-  /** Pool size per process, pg-boss maintenance included (06-deployment → Connection budget). */
-  DATABASE_POOL_MAX: positiveInt.max(100).default(5),
-  GLITCHTIP_DSN: glitchtipDsn,
-});
+export const workerEnvSchema = z
+  .object({
+    NODE_ENV: envSchema.shape.NODE_ENV,
+    LOG_LEVEL: envSchema.shape.LOG_LEVEL,
+    /** Supabase session-pooler URL with the `enduva_worker_login` role (ADR-0002, 06-deployment → Connections). */
+    DATABASE_URL: databaseUrl(WORKER_LOGIN),
+    /** Pool size per process, pg-boss maintenance included (06-deployment → Connection budget). */
+    DATABASE_POOL_MAX: positiveInt.max(100).default(5),
+    /**
+     * Supabase project URL for the Auth Admin API (account deletion): `https://<project-ref>.supabase.co`. Set
+     * together with the secret key; without both the worker runs no account deletions (local image checks).
+     */
+    GLITCHTIP_DSN: glitchtipDsn,
+    SUPABASE_URL: z
+      .string()
+      .refine((value) => isIssuer(value) && URL.parse(value)?.pathname === '/', {
+        error: 'must be the exact https project URL, no path or trailing slash (http only on a loopback host)',
+      })
+      .optional(),
+    /** Supabase secret key (`sb_secret_…`), only for the Auth Admin API. Never logged. */
+    SUPABASE_SECRET_KEY: z.string().min(1).optional(),
+  })
+  .refine((env) => (env.SUPABASE_URL === undefined) === (env.SUPABASE_SECRET_KEY === undefined), {
+    error: 'must be set together with SUPABASE_URL',
+    path: ['SUPABASE_SECRET_KEY'],
+  });
 
 export type WorkerEnv = z.output<typeof workerEnvSchema>;
 

@@ -2,12 +2,16 @@
 // `enduva_worker_login` (ADR-0002, 06-deployment → Connections). The `pgboss` schema comes from a migration; the
 // worker only reads and writes jobs. Jobs that touch app data run in `withWorkerTx`.
 //
-// For now it handles one queue, `smoke`: at every start it enqueues one job and consumes it, which proves that
-// enqueue and consume work over the pooler. The deploy smoke test looks for that completed job.
+// It handles one queue, `smoke`: at every start it enqueues one job and consumes it, which proves that enqueue and
+// consume work over the pooler. The deploy smoke test looks for that completed job. It also runs requested account
+// deletions (src/account-deletion) at start and then every `DELETION_INTERVAL_MS`.
+import { createDatabase } from '@enduva/db';
 import { PgBoss } from 'pg-boss';
-import pg from 'pg';
+import type pg from 'pg';
 import { pino } from 'pino';
 
+import { AuthAdminError, authUserDeleter } from './account-deletion/auth-admin.js';
+import { deleteStorageObjects, type PurgeDeps, runPendingDeletions } from './account-deletion/purge.js';
 import { InvalidEnvError, loadWorkerEnv, type WorkerEnv } from './config/env.js';
 import { captureError, flushErrorTracking, initErrorTracking } from './error-tracking.js';
 import { safeError } from './logging/safe-error.js';
@@ -28,11 +32,13 @@ const env = envOrExit();
 initErrorTracking({ dsn: env.GLITCHTIP_DSN, service: 'worker', environment: env.NODE_ENV });
 const logger = pino({ level: env.LOG_LEVEL, base: { service: 'worker' } });
 
-const pool = new pg.Pool({
+// One pool for pg-boss and for the jobs' own transactions (withWorkerTx).
+const db = createDatabase({
   connectionString: env.DATABASE_URL,
   max: env.DATABASE_POOL_MAX,
-  application_name: 'enduva-worker',
+  applicationName: 'enduva-worker',
 });
+const pool = db.$client;
 pool.on('error', (error) => {
   logger.error({ err: safeError(error) }, 'idle database client failed');
   captureError(error);
@@ -75,9 +81,48 @@ await boss.work(SMOKE_QUEUE, async ([job]) => {
 });
 logger.info({ jobId: await boss.send(SMOKE_QUEUE, {}) }, 'smoke job enqueued');
 
+// Account deletion needs the Auth Admin API. Without its credentials (local image checks) no deletion runs; the
+// requested ones stay pending, and their accounts stay refused.
+const DELETION_INTERVAL_MS = 15_000;
+let deletionTimer: NodeJS.Timeout | undefined;
+if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
+  logger.warn('account deletion disabled: SUPABASE_URL and SUPABASE_SECRET_KEY are not set');
+} else {
+  const purgeDeps: PurgeDeps = {
+    db,
+    deleteAuthUser: authUserDeleter(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY),
+    deleteObjects: deleteStorageObjects,
+  };
+  let deleting = false;
+  const deletePendingAccounts = async (): Promise<void> => {
+    if (deleting) return;
+    deleting = true;
+    try {
+      // No user id in the log or the error event: it would outlive the deleted account.
+      const { waiting } = await runPendingDeletions(purgeDeps, (_userId, error) => {
+        logger.error(
+          { err: safeError(error), ...(error instanceof AuthAdminError ? { status: error.status } : {}) },
+          'account deletion failed, retrying on the next run',
+        );
+        captureError(error);
+      });
+      if (waiting.length > 0)
+        logger.info({ waiting: waiting.length }, 'account deletions wait for running jobs, retrying on the next run');
+    } catch (error) {
+      logger.error({ err: safeError(error) }, 'listing pending account deletions failed');
+      captureError(error);
+    } finally {
+      deleting = false;
+    }
+  };
+  await deletePendingAccounts();
+  deletionTimer = setInterval(() => void deletePendingAccounts(), DELETION_INTERVAL_MS);
+}
+
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {
     logger.info({ signal }, 'stopping');
+    clearInterval(deletionTimer);
     void boss
       .stop()
       .then(() => pool.end())

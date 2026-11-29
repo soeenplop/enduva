@@ -1,0 +1,118 @@
+// Account deletion, worker side (task 0.13b). `DELETE /v1/me` records the deletion in app.account_deletions and
+// revokes the user's devices; from that commit on the session check refuses the account. The worker then purges it
+// here. Every step is idempotent, so a crash or a failed step is simply retried on the next run, and two workers
+// purging the same account at once do no harm.
+import { type Database, type Transaction, withWorkerScanTx, withWorkerTx } from '@enduva/db';
+import { sql } from 'drizzle-orm';
+
+export interface PurgeDeps {
+  readonly db: Database;
+  /** Hard-deletes the Supabase Auth user; resolves when it is gone (also if it was already). */
+  readonly deleteAuthUser: (userId: string) => Promise<void>;
+  /** Deletes the user's Storage objects. */
+  readonly deleteObjects: (userId: string) => Promise<void>;
+}
+
+/**
+ * Storage hook. No bucket exists yet: each task that adds one (avatars, activity files, meal photos, exports) deletes
+ * the user's objects here, before the Auth user goes, so nothing is left without an owner.
+ */
+export const deleteStorageObjects = (_userId: string): Promise<void> => Promise.resolve();
+
+/**
+ * Purges one account whose deletion was requested:
+ *
+ * 1. Clears every job of the user on every queue (user jobs carry the user in `data.userId`), whatever its state,
+ *    down to `{userId}` with no output, then deletes those that aren't running: queued ones never run, finished ones
+ *    are gone. A running job can't be deleted under its worker; its row stays, still findable by `data.userId`, and
+ *    it checks `isAccountActive` before it writes (see `withActiveUser`).
+ * 2. Deletes the user's rows: deleting the profile cascades to every account table. Same transaction as 1.
+ * 3. Deletes the user's Storage objects.
+ * 4. Hard-deletes the Auth user (and with it every Auth session and refresh token). Last, because its cascade also
+ *    removes a profile that a first request inserted just before the deletion was requested (ADR-0002).
+ * 5. Marks the deletion complete, but only once no job of the user is left. Otherwise it stays pending and the next
+ *    run repeats the purge: a job that was running has finished, failed or been retried by then (with whatever
+ *    payload or output pg-boss wrote meanwhile) and is cleared and deleted then.
+ *
+ * Resolves to whether the deletion is complete.
+ */
+export async function purgeAccount(deps: PurgeDeps, userId: string): Promise<boolean> {
+  await withWorkerTx(deps.db, userId, async (tx) => {
+    const { rows: jobs } = await tx.execute<{ name: string; id: string }>(
+      sql`update pgboss.job set data = jsonb_build_object('userId', ${userId}::text), output = null
+          where data ->> 'userId' = ${userId} returning name, id`,
+    );
+    if (jobs.length > 0) {
+      const keys = sql.join(
+        jobs.map((job) => sql`(${job.name}, ${job.id}::uuid)`),
+        sql`, `,
+      );
+      await tx.execute(sql`delete from pgboss.job where state <> 'active' and (name, id) in (${keys})`);
+    }
+    await tx.execute(sql`delete from app.profiles where user_id = app.current_user_id()`);
+  });
+  await deps.deleteObjects(userId);
+  await deps.deleteAuthUser(userId);
+  const { rows } = await withWorkerTx(deps.db, userId, (tx) =>
+    tx.execute<{ completed: boolean }>(
+      sql`update app.account_deletions set completed_at = now()
+          where user_id = app.current_user_id() and completed_at is null
+            and not exists (select from pgboss.job where data ->> 'userId' = ${userId})
+          returning true as completed`,
+    ),
+  );
+  return rows.length > 0;
+}
+
+/** The oldest pending deletions, at most `limit`. */
+export async function pendingDeletions(db: Database, limit = 20): Promise<string[]> {
+  const { rows } = await withWorkerScanTx(db, (tx) =>
+    tx.execute<{ user_id: string }>(
+      sql`select user_id from app.account_deletions where completed_at is null order by requested_at limit ${limit}`,
+    ),
+  );
+  return rows.map((row) => row.user_id);
+}
+
+/**
+ * Runs every pending deletion once. A failed purge stays pending and is retried on the next run; the others go on.
+ * Returns the users whose purge failed and those whose purge waits for a running job (pending too).
+ */
+export async function runPendingDeletions(
+  deps: PurgeDeps,
+  onError: (userId: string, error: unknown) => void,
+): Promise<{ failed: string[]; waiting: string[] }> {
+  const failed: string[] = [];
+  const waiting: string[] = [];
+  for (const userId of await pendingDeletions(deps.db)) {
+    try {
+      if (!(await purgeAccount(deps, userId))) waiting.push(userId);
+    } catch (error) {
+      failed.push(userId);
+      onError(userId, error);
+    }
+  }
+  return { failed, waiting };
+}
+
+/** The user still has a profile and hasn't asked for deletion. For worker transactions acting for that user. */
+export async function isAccountActive(tx: Transaction): Promise<boolean> {
+  const { rows } = await tx.execute<{ active: boolean }>(
+    sql`select exists (select from app.profiles where user_id = app.current_user_id())
+               and not exists (select from app.account_deletions where user_id = app.current_user_id()) as active`,
+  );
+  return rows[0]?.active === true;
+}
+
+/**
+ * How every user job runs its work (02-architecture → Authentication: the account is checked before each queued job
+ * runs): in a worker transaction for the user, only while the account is active. Resolves to `undefined` without
+ * running `fn` if it isn't; the job then just ends.
+ */
+export function withActiveUser<T>(
+  db: Database,
+  userId: string,
+  fn: (tx: Transaction) => Promise<T>,
+): Promise<T | undefined> {
+  return withWorkerTx(db, userId, async (tx) => ((await isAccountActive(tx)) ? fn(tx) : undefined));
+}

@@ -111,3 +111,11 @@ export const MeUpdate = z
   .meta({ id: 'MeUpdate', override: { minProperties: 1 } });
 
 export type MeUpdate = z.output<typeof MeUpdate>;
+
+/**
+ * Body of `DELETE /v1/me`: the explicit confirmation a client sends only after the user confirmed, so a stray or
+ * mis-wired request can't delete an account.
+ */
+export const AccountDeletion = z.strictObject({ confirmation: z.literal('DELETE') }).meta({ id: 'AccountDeletion' });
+
+export type AccountDeletion = z.output<typeof AccountDeletion>;

@@ -118,6 +118,35 @@ extension Components {
                 ])
             }
         }
+        /// - Remark: Generated from `#/components/schemas/AccountDeletion`.
+        public struct AccountDeletion: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AccountDeletion/confirmation`.
+            @frozen public enum confirmationPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case DELETE = "DELETE"
+            }
+            /// - Remark: Generated from `#/components/schemas/AccountDeletion/confirmation`.
+            public var confirmation: Components.Schemas.AccountDeletion.confirmationPayload
+            /// Creates a new `AccountDeletion`.
+            ///
+            /// - Parameters:
+            ///   - confirmation:
+            public init(confirmation: Components.Schemas.AccountDeletion.confirmationPayload) {
+                self.confirmation = confirmation
+            }
+            public enum CodingKeys: String, CodingKey {
+                case confirmation
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.confirmation = try container.decode(
+                    Components.Schemas.AccountDeletion.confirmationPayload.self,
+                    forKey: .confirmation
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "confirmation"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/HealthStatus`.
         public struct HealthStatus: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/HealthStatus/status`.

@@ -139,6 +139,12 @@ describe('scrubEvent', () => {
     ]);
   });
 
+  test('replaces UUIDs in URLs', () => {
+    expect(scrubUrl('https://ref.supabase.co/auth/v1/admin/users/34D5E942-0A1B-4C2D-8E3F-123456789ABC?x=1')).toBe(
+      'https://ref.supabase.co/auth/v1/admin/users/:id',
+    );
+  });
+
   test('does not change the input event', () => {
     expect(apiEvent.request?.data).toBe(JSON.stringify(health));
   });

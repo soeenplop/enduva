@@ -30,6 +30,9 @@ services:
       NODE_ENV: production
       DATABASE_URL: ${WORKER_DATABASE_URL:?}
       GLITCHTIP_DSN: ${WORKER_GLITCHTIP_DSN:-}
+      # Auth Admin API for account deletion (apps/api README, Worker). The secret key never leaves this service.
+      SUPABASE_URL: ${SUPABASE_URL:?}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:?}
     healthcheck:
       disable: true
     restart: unless-stopped

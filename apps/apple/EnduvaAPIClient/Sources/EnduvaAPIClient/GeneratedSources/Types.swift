@@ -31,6 +31,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PATCH /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/patch(updateMe)`.
     func updateMe(_ input: Operations.updateMe.Input) async throws -> Operations.updateMe.Output
+    /// Delete the signed-in user's account
+    ///
+    /// Irreversible. From the response on, every token of the account answers `401 device_revoked` (wipe local data), also after the purge, and the server deletes all of its data shortly after: rows, files, jobs and the Supabase Auth user. Send it only after the user confirmed.
+    ///
+    /// - Remark: HTTP `DELETE /v1/me`.
+    /// - Remark: Generated from `#/paths//v1/me/delete(deleteMe)`.
+    func deleteMe(_ input: Operations.deleteMe.Input) async throws -> Operations.deleteMe.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -67,6 +74,21 @@ extension APIProtocol {
         body: Operations.updateMe.Input.Body
     ) async throws -> Operations.updateMe.Output {
         try await updateMe(Operations.updateMe.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete the signed-in user's account
+    ///
+    /// Irreversible. From the response on, every token of the account answers `401 device_revoked` (wipe local data), also after the purge, and the server deletes all of its data shortly after: rows, files, jobs and the Supabase Auth user. Send it only after the user confirmed.
+    ///
+    /// - Remark: HTTP `DELETE /v1/me`.
+    /// - Remark: Generated from `#/paths//v1/me/delete(deleteMe)`.
+    public func deleteMe(
+        headers: Operations.deleteMe.Input.Headers = .init(),
+        body: Operations.deleteMe.Input.Body
+    ) async throws -> Operations.deleteMe.Output {
+        try await deleteMe(Operations.deleteMe.Input(
             headers: headers,
             body: body
         ))

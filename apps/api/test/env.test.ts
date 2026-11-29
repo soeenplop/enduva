@@ -162,18 +162,35 @@ describe('loadEnv', () => {
 
 describe('loadWorkerEnv', () => {
   const workerUrl = 'postgresql://enduva_worker_login.pooler-dev:s3cret-pw@127.0.0.1:54329/postgres';
+  const auth = { SUPABASE_URL: 'https://abc.supabase.co', SUPABASE_SECRET_KEY: 'sb_secret_s3cret-key' };
 
   it('applies the defaults', () => {
-    expect(loadWorkerEnv({ DATABASE_URL: workerUrl })).toEqual({
+    expect(loadWorkerEnv({ DATABASE_URL: workerUrl, ...auth })).toEqual({
       NODE_ENV: 'development',
       LOG_LEVEL: 'info',
       DATABASE_URL: workerUrl,
       DATABASE_POOL_MAX: 5,
+      ...auth,
     });
   });
 
   it('refuses any login but the worker login, without echoing the value', () => {
-    expect(() => loadWorkerEnv({ DATABASE_URL: url })).toThrow('DATABASE_URL: must connect as enduva_worker_login');
-    expect(() => loadWorkerEnv({ DATABASE_URL: url })).not.toThrow(/s3cret-pw/);
+    expect(() => loadWorkerEnv({ DATABASE_URL: url, ...auth })).toThrow(
+      'DATABASE_URL: must connect as enduva_worker_login',
+    );
+    expect(() => loadWorkerEnv({ DATABASE_URL: url, ...auth })).not.toThrow(/s3cret-pw/);
+  });
+
+  it('takes the Supabase URL and secret key together or not at all, without echoing the key', () => {
+    expect(loadWorkerEnv({ DATABASE_URL: workerUrl })).not.toHaveProperty('SUPABASE_URL');
+    expect(() => loadWorkerEnv({ DATABASE_URL: workerUrl, SUPABASE_URL: auth.SUPABASE_URL })).toThrow(
+      'SUPABASE_SECRET_KEY: must be set together with SUPABASE_URL',
+    );
+    const plainHttp = { ...auth, SUPABASE_URL: 'http://abc.supabase.co' };
+    expect(() => loadWorkerEnv({ DATABASE_URL: workerUrl, ...plainHttp })).toThrow('SUPABASE_URL: must be');
+    expect(() => loadWorkerEnv({ DATABASE_URL: workerUrl, ...plainHttp })).not.toThrow(/s3cret-key/);
+    // The issuer is no project URL: the Admin API path would be appended to it twice.
+    const issuer = { ...auth, SUPABASE_URL: 'https://abc.supabase.co/auth/v1' };
+    expect(() => loadWorkerEnv({ DATABASE_URL: workerUrl, ...issuer })).toThrow('SUPABASE_URL: must be');
   });
 });
