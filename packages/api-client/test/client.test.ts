@@ -91,9 +91,16 @@ describe('generated client', () => {
     expect(res).toMatchObject({ status: 202, data: pending });
   });
 
-  it('rejects a 202 whose body is no JSON object with ApiResponseError', async () => {
-    const { fetch } = stub(202, '<html>Accepted</html>', { 'content-type': 'text/html' });
-    await expect(requestDataExport({ baseUrl: 'http://h', fetch })).rejects.toBeInstanceOf(ApiResponseError);
+  it.each([
+    ['no body', undefined, 'application/json'],
+    ['an empty body', '', 'application/json'],
+    ['HTML', '<html>Accepted</html>', 'text/html'],
+    ['a JSON array', '[]', 'application/json'],
+  ])('rejects a requestDataExport 202 with %s with ApiResponseError', async (_case, body, contentType) => {
+    const { fetch } = stub(202, body, { 'content-type': contentType });
+    const call = requestDataExport({ baseUrl: 'http://h', fetch });
+    await expect(call).rejects.toBeInstanceOf(ApiResponseError);
+    await expect(call).rejects.toMatchObject({ status: 202 });
   });
 
   it('returns a ZIP download as a Blob with its bytes (downloadDataExport)', async () => {
