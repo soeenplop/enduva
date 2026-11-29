@@ -8,4 +8,4 @@ Manrope (variable font, self-hosted, packaged by Fontsource)
   Copyright 2019 The Manrope Project Authors. Licensed under the SIL Open Font License 1.1: Manrope-OFL-1.1.txt
 
 Source Sans 3 (variable font, self-hosted, packaged by Fontsource)
-  Copyright notice in the license file. Licensed under the SIL Open Font License 1.1: Source-Sans-3-OFL-1.1.txt
+  Copyright 2010-2024 Adobe, with Reserved Font Name 'Source'. Licensed under the SIL Open Font License 1.1: Source-Sans-3-OFL-1.1.txt
