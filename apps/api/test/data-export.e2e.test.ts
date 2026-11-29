@@ -138,6 +138,42 @@ describe.skipIf(auth === undefined)('data export (e2e, local Supabase)', () => {
     expect(await deps.storage.download(EXPORT_BUCKET, exportObjectPath(user, id))).toBeUndefined();
   });
 
+  it('removes the ZIP of a build that failed after Storage kept the upload, retrying a failed removal', async () => {
+    const user = await fullUser();
+    const id = await requestExport(user);
+    const path = exportObjectPath(user, id);
+    // Storage keeps the upload but the call fails (e.g. the answer timed out), and the first removal fails too.
+    let removals = 0;
+    const flaky = {
+      ...deps.storage,
+      upload: async (...args: Parameters<typeof deps.storage.upload>) => {
+        await deps.storage.upload(...args);
+        throw new Error('upload answer lost');
+      },
+      remove: async (...args: Parameters<typeof deps.storage.remove>) => {
+        removals += 1;
+        if (removals === 1) throw new Error('Storage unavailable');
+        return deps.storage.remove(...args);
+      },
+    };
+    const errors: unknown[] = [];
+    await runExports({ db: deps.db, storage: flaky }, (error) => errors.push(error));
+    expect(errors.map(String)).toContain('Error: upload answer lost');
+    const failedRow = async () =>
+      (
+        await admin.execute<{ status: string; cleanup_due: boolean }>(
+          sql`select status, expires_at is not null as cleanup_due from app.data_exports where id = ${id}`,
+        )
+      ).rows[0];
+    expect(await failedRow()).toEqual({ status: 'failed', cleanup_due: true });
+    expect(await deps.storage.download(EXPORT_BUCKET, path)).toBeDefined();
+
+    // The next run's cleanup scan removes it and takes the row off the scan.
+    await run();
+    expect(await deps.storage.download(EXPORT_BUCKET, path)).toBeUndefined();
+    expect(await failedRow()).toEqual({ status: 'failed', cleanup_due: false });
+  });
+
   it('removes finished and pending exports with the account', async () => {
     const user = await fullUser();
     const ready = await requestExport(user);
