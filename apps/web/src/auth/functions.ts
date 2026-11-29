@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import * as z from 'zod';
 import { turnstileSiteKey } from '../config.server';
+import { captureServerError } from '../error-tracking/server';
 import { getLocale } from '../paraglide/runtime.js';
 import { readClaims } from './claims';
 import * as gotrue from './gotrue.server';
@@ -40,6 +41,7 @@ async function guarded<T>(name: string, run: () => Promise<T>, unavailable: T): 
     return await run();
   } catch (error) {
     console.error(`${name} failed`, error);
+    captureServerError(error);
     return unavailable;
   }
 }

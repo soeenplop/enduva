@@ -1,9 +1,15 @@
 import { type ErrorComponentProps, Link, useRouter } from '@tanstack/react-router';
+import { useEffect } from 'react';
+import { reportError } from '../error-tracking/client';
 import { m } from '../paraglide/messages.js';
 
-/** Shown for any error a route throws. Never renders the error itself, which may hold internals. */
-export function ErrorPage({ reset }: ErrorComponentProps) {
+/**
+ * Shown for any error a route throws. Never renders the error itself, which may hold internals. The browser reports
+ * it (scrubbed) to error tracking; effects don't run during SSR, so it is reported once.
+ */
+export function ErrorPage({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
+  useEffect(() => reportError(error), [error]);
   const retry = () => {
     reset();
     void router.invalidate();

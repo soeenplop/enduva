@@ -13,6 +13,7 @@ import { pino } from 'pino';
 import { AuthAdminError, authUserDeleter } from './account-deletion/auth-admin.js';
 import { deleteStorageObjects, type PurgeDeps, runPendingDeletions } from './account-deletion/purge.js';
 import { InvalidEnvError, loadWorkerEnv, type WorkerEnv } from './config/env.js';
+import { captureError, flushErrorTracking, initErrorTracking } from './error-tracking.js';
 import { safeError } from './logging/safe-error.js';
 
 export const SMOKE_QUEUE = 'smoke';
@@ -28,6 +29,7 @@ function envOrExit(): WorkerEnv {
 }
 
 const env = envOrExit();
+initErrorTracking({ dsn: env.GLITCHTIP_DSN, service: 'worker', environment: env.NODE_ENV });
 const logger = pino({ level: env.LOG_LEVEL, base: { service: 'worker' } });
 
 // One pool for pg-boss and for the jobs' own transactions (withWorkerTx).
@@ -37,7 +39,10 @@ const db = createDatabase({
   applicationName: 'enduva-worker',
 });
 const pool = db.$client;
-pool.on('error', (error) => logger.error({ err: safeError(error) }, 'idle database client failed'));
+pool.on('error', (error) => {
+  logger.error({ err: safeError(error) }, 'idle database client failed');
+  captureError(error);
+});
 
 // The login has no privileges of its own (NOINHERIT). The session pooler keeps one session per client connection,
 // so each connection switches to `enduva_worker` once, before its first query.
@@ -65,7 +70,10 @@ const boss = new PgBoss({
   createSchema: false,
   schedule: false,
 });
-boss.on('error', (error) => logger.error({ err: safeError(error) }, 'pg-boss error'));
+boss.on('error', (error) => {
+  logger.error({ err: safeError(error) }, 'pg-boss error');
+  captureError(error);
+});
 
 await boss.start();
 await boss.work(SMOKE_QUEUE, async ([job]) => {
@@ -90,17 +98,19 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
     if (deleting) return;
     deleting = true;
     try {
-      // No user id in the log: it would outlive the deleted account.
-      const { waiting } = await runPendingDeletions(purgeDeps, (_userId, error) =>
+      // No user id in the log or the error event: it would outlive the deleted account.
+      const { waiting } = await runPendingDeletions(purgeDeps, (_userId, error) => {
         logger.error(
           { err: safeError(error), ...(error instanceof AuthAdminError ? { status: error.status } : {}) },
           'account deletion failed, retrying on the next run',
-        ),
-      );
+        );
+        captureError(error);
+      });
       if (waiting.length > 0)
         logger.info({ waiting: waiting.length }, 'account deletions wait for running jobs, retrying on the next run');
     } catch (error) {
       logger.error({ err: safeError(error) }, 'listing pending account deletions failed');
+      captureError(error);
     } finally {
       deleting = false;
     }
@@ -116,6 +126,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     void boss
       .stop()
       .then(() => pool.end())
+      .then(flushErrorTracking)
       .then(() => process.exit(0));
   });
 }

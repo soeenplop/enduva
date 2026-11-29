@@ -1,6 +1,9 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, Logger } from '@nestjs/common';
 import type { Response } from 'express';
 
+import type { IdentifiedRequest } from '../db/request-transaction.js';
+import { captureError } from '../error-tracking.js';
+
 import {
   codeForStatus,
   isProblemCode,
@@ -27,16 +30,26 @@ function isClientStatus(status: unknown): status is number {
  * Answers every error with RFC 9457 problem details (`application/problem+json`) and a stable `code`. Messages of
  * Nest and Express exceptions are not passed on: they can echo request input. Unexpected errors become a bare 500
  * and are logged with the request ID and their class only (the `err` serializer, `safeError`), never sent to the
- * client.
+ * client. They also go to error tracking, scrubbed, with the user ID, the route pattern and the request ID.
  */
 @Catch()
 export class ProblemFilter implements ExceptionFilter {
   private readonly logger = new Logger(ProblemFilter.name);
 
   catch(exception: unknown, host: ArgumentsHost): void {
-    const response = host.switchToHttp().getResponse<Response>();
+    const http = host.switchToHttp();
+    const response = http.getResponse<Response>();
     const body = this.toProblem(exception);
-    if (body.code === 'internal_error') this.logger.error({ err: exception, code: body.code }, 'unexpected error');
+    if (body.code === 'internal_error') {
+      this.logger.error({ err: exception, code: body.code }, 'unexpected error');
+      const request = http.getRequest<IdentifiedRequest>();
+      const route: unknown = request.route?.path;
+      captureError(exception, {
+        userId: request.claims?.sub,
+        route: typeof route === 'string' ? route : undefined,
+        requestId: typeof request.id === 'string' ? request.id : undefined,
+      });
+    }
     if (response.headersSent) {
       response.end();
       return;
