@@ -27,8 +27,10 @@ check_strings() {
 
 # Only the committed Package.resolved counts; simulator builds need no signing.
 # No index store: nothing reads it from these command-line builds.
+# Only the host's architecture, which the simulators run: the iPhone destination sets no active architecture for the
+# embedded Watch app, so its simulator build (and every package it uses) would also compile for the other one.
 common="-project Enduva.xcodeproj -derivedDataPath $derived -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO \
-  COMPILER_INDEX_STORE_ENABLE=NO -quiet"
+  COMPILER_INDEX_STORE_ENABLE=NO ARCHS=$(uname -m) -quiet"
 
 # Sets $udid to the iPhone simulator's UDID.
 iphone() {
