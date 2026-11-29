@@ -27,6 +27,12 @@ const updatedAt = timestamptz('updated_at').notNull().defaultNow();
 /** Optimistic-concurrency version (ETag / If-Match); bumped by a trigger on every update. */
 const version = bigint('version', { mode: 'number' }).notNull().default(1);
 
+/** Onboarding goals; the API contract lists the same values. */
+export const profileGoals = ['endurance', 'strength', 'weight_loss', 'general_fitness'] as const;
+
+/** Where a consent was granted or withdrawn. */
+export const consentSources = ['web', 'ios'] as const;
+
 const userIdRef = () =>
   uuid('user_id')
     .notNull()
@@ -51,6 +57,11 @@ export const profiles = app.table(
       .notNull()
       .default('user'),
     onboardingCompletedAt: timestamptz('onboarding_completed_at'),
+    /** Training goals picked in onboarding (task 0.13a), any subset of `profileGoals`. */
+    goals: text('goals', { enum: profileGoals })
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     version,
     createdAt,
     updatedAt,
@@ -60,6 +71,10 @@ export const profiles = app.table(
     check('profiles_height_cm_check', sql`${t.heightCm} between 50 and 300`),
     check('profiles_locale_check', sql`${t.locale} in ('de', 'en')`),
     check('profiles_role_check', sql`${t.role} in ('user', 'admin')`),
+    check(
+      'profiles_goals_check',
+      sql`${t.goals} <@ array[${sql.raw(profileGoals.map((goal) => `'${goal}'`).join(', '))}]::text[]`,
+    ),
   ],
 );
 
@@ -111,7 +126,8 @@ export const entitlements = app.table(
 
 /**
  * Purpose-specific, versioned consent. Revoking sets `revoked_at`, which the database stamps and never lets change
- * again; granting again inserts a new row.
+ * again; granting again inserts a new row. Each row is one grant event and at most one withdrawal event (time,
+ * text version, source), so the privacy event log (G1.3) can be filled from it row by row.
  */
 export const consents = app.table(
   'consents',
@@ -123,9 +139,15 @@ export const consents = app.table(
     consentVersion: text('consent_version').notNull(),
     grantedAt: timestamptz('granted_at').notNull().defaultNow(),
     revokedAt: timestamptz('revoked_at'),
+    /** Client the grant came from. Null only for rows written before task 0.13a. */
+    grantedSource: text('granted_source', { enum: consentSources }),
+    /** Client the withdrawal came from. Null while active, and for a withdrawal the worker made. */
+    revokedSource: text('revoked_source', { enum: consentSources }),
     createdAt,
   },
   (t) => [
+    check('consents_granted_source_check', sql`${t.grantedSource} in ('web', 'ios')`),
+    check('consents_revoked_source_check', sql`${t.revokedSource} in ('web', 'ios')`),
     uniqueIndex('consents_active_purpose_key')
       .on(t.userId, t.purpose)
       .where(sql`${t.revokedAt} is null`),
