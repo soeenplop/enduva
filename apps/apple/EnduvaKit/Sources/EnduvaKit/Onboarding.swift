@@ -58,15 +58,22 @@ public final class OnboardingModel {
     /// The update for "skip": onboarding is done, nothing else changes.
     public static let skip = ProfileUpdate(onboardingCompleted: true)
 
+    /// The API's dates are Gregorian, whatever calendar the device shows (the picker stays localized).
+    private static var gregorian: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        return calendar
+    }
+
     /// A birth date as the calendar date the user picked, `YYYY-MM-DD`, without a time zone shift.
     static func string(_ date: Date) -> String {
-        let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        let parts = gregorian.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
     static func date(_ value: String) -> Date? {
         let parts = value.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
-        return Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+        return gregorian.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
 }
