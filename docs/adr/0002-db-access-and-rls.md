@@ -130,6 +130,8 @@ function **owned by `postgres`**, the only function in `app` not owned by `enduv
   it and hard-deletes the Auth user last. To find pending deletions it has one cross-user policy, `pending` (select
   of rows with `completed_at is null`, worker only), and it completes a row only for the user it acts for. Nobody
   deletes from the log; a restore replays it by purging every listed user again (the durable log is G1.3).
+  The API reads its own user's row: every token of an account with a deletion answers `device_revoked`, also after
+  the purge removed the device rows, so an offline client still gets the wipe signal.
 
 ### RLS decides whose rows, grants decide which operations
 
@@ -147,7 +149,7 @@ revoked.
 | `entitlements` | select | select; insert; update of `tier`, `valid_from`, `valid_until` |
 | `consents` | select; insert of `purpose`, `consent_version` (+ `user_id`); update of `revoked_at` | select; update of `revoked_at` |
 | `devices` | select; insert of `kind`, `name`, `auth_session_id`, `last_seen_at` (+ `user_id`); update of `name`, `last_seen_at`, `revoked_at` | select; update of `last_seen_at`, `revoked_at` |
-| `account_deletions` | insert of `user_id` | select; update of `completed_at` |
+| `account_deletions` | select; insert of `user_id` | select; update of `completed_at` |
 
 - **`role` is in no grant.** Profiles start as `user`; only an operator (the migration role) makes an admin.
   `role` and entitlements are authorisation inputs (architecture → Authentication), so the request path can write

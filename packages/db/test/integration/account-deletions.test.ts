@@ -1,5 +1,5 @@
-// The deletion log (supabase/migrations/…_account_deletion_security.sql, task 0.13b): the API records only its own
-// user's deletion, the worker sees every pending deletion but completes only the one of the user it acts for, and
+// The deletion log (supabase/migrations/…_account_deletion_security.sql, task 0.13b): the API records and reads only
+// its own user's deletion, the worker sees every pending deletion but completes only the one of the user it acts for, and
 // nobody deletes a row.
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -55,7 +55,7 @@ describe('app.account_deletions', () => {
     ).toEqual({ denied: true });
   });
 
-  it('shows the worker every pending deletion, and lets it complete only its own user’s', async () => {
+  it('shows the API only its own user’s deletion, the worker every pending one, and lets it complete only its own user’s', async () => {
     // Committed rows are needed across connections; they are removed again at the end.
     await admin.execute(
       sql`insert into app.account_deletions (user_id, completed_at) values (${USER_A}, null), (${USER_B}, now())`,
@@ -63,9 +63,20 @@ describe('app.account_deletions', () => {
     try {
       const pending = await withWorkerScanTx(
         worker,
-        async (tx) => (await tx.execute<{ user_id: string }>(sql`select user_id from app.account_deletions`)).rows,
+        async (tx) =>
+          (
+            await tx.execute<{ user_id: string }>(
+              sql`select user_id from app.account_deletions where user_id in (${USER_A}, ${USER_B})`,
+            )
+          ).rows,
       );
       expect(pending).toEqual([{ user_id: USER_A }]);
+      const seenByApi = await withUserTx(
+        api,
+        claimsFor(USER_B),
+        async (tx) => (await tx.execute<{ user_id: string }>(sql`select user_id from app.account_deletions`)).rows,
+      );
+      expect(seenByApi).toEqual([{ user_id: USER_B }]);
       const asB = <T>(fn: (tx: Transaction) => Promise<T>) =>
         rolledBack((run) => withWorkerTx(worker, USER_B, run), fn);
       expect(

@@ -152,7 +152,7 @@ export const openApiDocument = createDocument(
           operationId: 'deleteMe',
           summary: "Delete the signed-in user's account",
           description:
-            'Irreversible. From the response on, every token of the account is refused (its devices answer `401 device_revoked`), and the server deletes all of its data shortly after: rows, files, queued jobs and the Supabase Auth user. Send it only after the user confirmed.',
+            'Irreversible. From the response on, every token of the account answers `401 device_revoked` (wipe local data), also after the purge, and the server deletes all of its data shortly after: rows, files, jobs and the Supabase Auth user. Send it only after the user confirmed.',
           requestBody: { required: true, content: { 'application/json': { schema: AccountDeletion } } },
           responses: {
             '202': {

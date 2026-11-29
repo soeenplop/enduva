@@ -33,7 +33,7 @@ public protocol APIProtocol: Sendable {
     func updateMe(_ input: Operations.updateMe.Input) async throws -> Operations.updateMe.Output
     /// Delete the signed-in user's account
     ///
-    /// Irreversible. From the response on, every token of the account is refused (its devices answer `401 device_revoked`), and the server deletes all of its data shortly after: rows, files, queued jobs and the Supabase Auth user. Send it only after the user confirmed.
+    /// Irreversible. From the response on, every token of the account answers `401 device_revoked` (wipe local data), also after the purge, and the server deletes all of its data shortly after: rows, files, jobs and the Supabase Auth user. Send it only after the user confirmed.
     ///
     /// - Remark: HTTP `DELETE /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/delete(deleteMe)`.
@@ -80,7 +80,7 @@ extension APIProtocol {
     }
     /// Delete the signed-in user's account
     ///
-    /// Irreversible. From the response on, every token of the account is refused (its devices answer `401 device_revoked`), and the server deletes all of its data shortly after: rows, files, queued jobs and the Supabase Auth user. Send it only after the user confirmed.
+    /// Irreversible. From the response on, every token of the account answers `401 device_revoked` (wipe local data), also after the purge, and the server deletes all of its data shortly after: rows, files, jobs and the Supabase Auth user. Send it only after the user confirmed.
     ///
     /// - Remark: HTTP `DELETE /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/delete(deleteMe)`.

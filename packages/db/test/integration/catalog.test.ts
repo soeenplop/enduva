@@ -251,6 +251,7 @@ describe('runtime role grants', () => {
       'enduva_api INSERT devices(auth_session_id, kind, last_seen_at, name, user_id)',
       'enduva_api INSERT profiles(avatar_path, birth_date, display_name, height_cm, locale, onboarding_completed_at, sex, time_zone, user_id)',
       'enduva_api INSERT user_settings(health_sync, notification_prefs, theme, user_id, week_start)',
+      'enduva_api SELECT account_deletions(*)',
       'enduva_api SELECT consents(*)',
       'enduva_api SELECT devices(*)',
       'enduva_api SELECT entitlements(*)',
