@@ -10,6 +10,7 @@ const row = {
   birthDate: null,
   sex: null,
   heightCm: null,
+  goals: [] as Me['goals'],
   locale: 'de',
   timeZone: 'Europe/Berlin',
   role: 'user',

@@ -5,7 +5,7 @@ import * as z from 'zod';
 import { readClaims } from '../auth/claims';
 import { sessionMiddleware } from '../auth/middleware';
 import { dropSession } from '../auth/session.server';
-import { apiBaseUrl } from '../config.server';
+import { api } from '../api/client.server';
 
 /**
  * The profile with the `ETag` that a `PATCH` must send back in `If-Match` (apps/api README, `/v1/me`), and the email
@@ -19,13 +19,9 @@ export interface Profile {
 
 export type ProfileSave =
   | { ok: true; profile: Profile }
-  | { ok: false; error: 'conflict' | 'invalid' | 'unavailable'; profile?: Profile }
+  | { ok: false; error: 'conflict' | 'invalid' | 'consent_required' | 'unavailable'; profile?: Profile }
   | { ok: false; error: 'signed_out' }
   | { ok: false; error: 'account_changed' };
-
-const API_TIMEOUT_MS = 5_000;
-const api = (accessToken: string) =>
-  ({ baseUrl: apiBaseUrl(), accessToken, cache: 'no-store', signal: AbortSignal.timeout(API_TIMEOUT_MS) }) as const;
 
 const emailOf = (accessToken: string) => readClaims(accessToken)?.email ?? '';
 
@@ -81,6 +77,8 @@ export const updateProfile = createServerFn({ method: 'POST' })
         return profile === null ? { ok: false, error: 'signed_out' } : { ok: false, error: 'conflict', profile };
       }
       if (res.status === 400) return { ok: false, error: 'invalid' };
+      // Body data without the health-data consent (task 0.13a).
+      if (res.status === 403 && res.data.code === 'consent_required') return { ok: false, error: 'consent_required' };
       console.error('PATCH /v1/me failed', res.status, res.data.code);
     } catch (error) {
       console.error('PATCH /v1/me failed', error);
