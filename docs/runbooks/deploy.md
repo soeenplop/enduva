@@ -135,8 +135,8 @@ deploy job):
    in the saved compose until the first deploy with it, so create it through the Dokploy API (`domain.create` with
    `serviceName: tiles`), as for the other hosts.
 3. **Ingress log:** Traefik must not log this host at all, since a tile path next to a client IP or `Referer` tells
-   where someone looked at a map. With no `accessLog` section (above) that already holds. If an access log is ever
-   turned on, exclude `tiles.enduva.de`, or drop `ClientHost`, `RequestPath` and `Referer` from its fields.
+   where someone looked at a map. With no `accessLog` section (above) that already holds. An access log must never
+   cover `tiles.enduva.de`; there is no field-exclusion fallback.
 4. **Check (acceptance of 0.12f):** after the deploy, load `https://tiles.enduva.de/styles/liberty` and a map tile,
    then on the server confirm `docker logs` of the `tiles` container and the Traefik logs contain no line with the
    path, a client IP or a `Referer`. Comment the result in #23.
