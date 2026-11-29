@@ -72,7 +72,8 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   pending `app.data_exports` row into a ZIP (`manifest.json`, `data/<table>.json` with the user's rows of every table
   in [`inventory.ts`](src/data-export/inventory.ts), `files/<bucket>/<path>` with the user's objects of every bucket
   but `exports`), uploads it to `exports/<user_id>/<id>.zip` and marks it `ready` for 24 h, or `failed`. Expired
-  ZIPs are deleted and their rows marked `expired`. Same credentials as account deletion. Logs carry counts only.
+  ZIPs are deleted and their rows marked `expired`. A failed build may still have left its upload in Storage, so a
+  failed row gets `expires_at = now()` and the same scan deletes its object (retried until it succeeds). Same credentials as account deletion. Logs carry counts only.
 - **User jobs** carry their user in `data.userId` (the purge deletes them by it) and do their work in
   `withActiveUser`, which skips it once the account is gone or its deletion is requested.
 

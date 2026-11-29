@@ -63,7 +63,8 @@ async function buildZip(storage: Storage, userId: string, tables: Record<string,
 /**
  * Builds one pending export: reads the user's rows and Storage objects, uploads the ZIP and marks the export ready
  * for `EXPORT_TTL_HOURS`. If the account is deleted meanwhile, nothing is kept: the purge took the row, and the
- * upload is removed again. On an error the export is marked failed, so the user can request a new one.
+ * upload is removed again. On an error the export is marked failed, so the user can request a new one, and its
+ * object is removed (`discardFailed`): Storage may have kept the upload although the call failed.
  */
 export async function buildExport(deps: ExportDeps, { id, user_id: userId }: ExportRow): Promise<void> {
   const path = exportObjectPath(userId, id);
@@ -80,13 +81,33 @@ export async function buildExport(deps: ExportDeps, { id, user_id: userId }: Exp
     );
     if ((marked?.rowCount ?? 0) === 0) await deps.storage.remove(EXPORT_BUCKET, [path]);
   } catch (error) {
-    await withWorkerTx(deps.db, userId, (tx) =>
-      tx.execute(
-        sql`update app.data_exports set status = 'failed', completed_at = now() where id = ${id} and status = 'pending'`,
-      ),
-    );
+    await discardFailed(deps, { id, user_id: userId });
     throw error;
   }
+}
+
+/**
+ * After a failed build: marks a still-pending export failed with `expires_at = now()`, which puts its object on the
+ * cleanup scan (`runExports`), then tries to remove the object right away. If the ready update did commit (only its
+ * answer was lost), the row isn't pending, so nothing changes and its ZIP stays. A failed removal is retried by the
+ * scan, so no ZIP is left behind.
+ */
+async function discardFailed(deps: ExportDeps, row: ExportRow): Promise<void> {
+  const { rowCount } = await withWorkerTx(deps.db, row.user_id, (tx) =>
+    tx.execute(
+      sql`update app.data_exports set status = 'failed', completed_at = now(), expires_at = now()
+          where id = ${row.id} and status = 'pending'`,
+    ),
+  );
+  if ((rowCount ?? 0) > 0) await removeFailed(deps, row).catch(() => undefined);
+}
+
+/** Deletes a failed export's object, then clears `expires_at`, which takes it off the cleanup scan. */
+async function removeFailed(deps: ExportDeps, { id, user_id: userId }: ExportRow): Promise<void> {
+  await deps.storage.remove(EXPORT_BUCKET, [exportObjectPath(userId, id)]);
+  await withWorkerTx(deps.db, userId, (tx) =>
+    tx.execute(sql`update app.data_exports set expires_at = null where id = ${id} and status = 'failed'`),
+  );
 }
 
 /** Deletes the ZIP of one expired export and marks it expired. */
@@ -98,8 +119,9 @@ export async function expireExport(deps: ExportDeps, { id, user_id: userId }: Ex
 }
 
 /**
- * Builds every pending export and expires every overdue one, oldest first, at most `limit` each. A failure is
- * reported and the others go on; a failed build is marked failed, a failed expiry is retried on the next run.
+ * Builds every pending export, expires every overdue one and removes the objects of failed ones, oldest first, at
+ * most `limit` each. A failure is reported and the others go on; a failed build is marked failed, a failed expiry or
+ * removal is retried on the next run.
  */
 export async function runExports(
   deps: ExportDeps,
@@ -113,6 +135,9 @@ export async function runExports(
   );
   const overdue = await scan(
     sql`select id, user_id from app.data_exports where status = 'ready' and expires_at <= now() order by expires_at`,
+  );
+  const failed = await scan(
+    sql`select id, user_id from app.data_exports where status = 'failed' and expires_at <= now() order by expires_at`,
   );
   let built = 0;
   let expired = 0;
@@ -128,6 +153,13 @@ export async function runExports(
     try {
       await expireExport(deps, row);
       expired += 1;
+    } catch (error) {
+      onError(error);
+    }
+  }
+  for (const row of failed) {
+    try {
+      await removeFailed(deps, row);
     } catch (error) {
       onError(error);
     }
