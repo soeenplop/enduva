@@ -1,0 +1,70 @@
+# TestFlight upload of the iPhone app (roadmap 0.11b; 06-deployment.md, "Apple builds"; docs/runbooks/testflight.md).
+# Started by hand only. It archives the Release configuration (production config, apps/apple/Config/Release.xcconfig)
+# with automatic signing through the App Store Connect API key, and uploads it with `xcodebuild -exportArchive`
+# (destination upload). App Store Connect then processes the build and hands it to the internal group "Intern".
+# The key's secrets live in the `testflight` environment, so only this job can read them.
+name: testflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One upload at a time; a second run waits instead of racing for the same build number range.
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: upload (TestFlight)
+    runs-on: xcode-27
+    timeout-minutes: 60
+    environment: testflight
+    env:
+      # The same Xcode as the `apple` job in ci.yml.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ARCHIVE: ${{ runner.temp }}/Enduva.xcarchive
+      # CFBundleVersion of both apps: monotonic per run of this workflow. The version (CFBundleShortVersionString)
+      # stays MARKETING_VERSION from Config/Shared.xcconfig.
+      BUILD_NUMBER: ${{ github.run_number }}
+    defaults:
+      run:
+        working-directory: apps/apple
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain versions
+        run: xcodebuild -version
+      # Readable only by this user, in the job's temp directory; the last step deletes it in every case.
+      - name: Write the App Store Connect API key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          test -n "$ASC_KEY_ID" && test -n "$ASC_ISSUER_ID" && test -n "$ASC_KEY_P8"
+          key="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          (umask 077 && printf '%s\n' "$ASC_KEY_P8" > "$key")
+          echo "ASC_KEY_PATH=$key" >> "$GITHUB_ENV"
+      - name: Archive (Release)
+        run: |
+          xcodebuild archive -project Enduva.xcodeproj -scheme Enduva -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" \
+            -onlyUsePackageVersionsFromResolvedFile \
+            -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+      - name: Upload to App Store Connect
+        run: |
+          xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist Config/ExportOptions-TestFlight.plist \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "Uploaded build $BUILD_NUMBER. App Store Connect processes it before it appears in TestFlight." \
+            >> "$GITHUB_STEP_SUMMARY"
+      - name: Delete the API key
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8

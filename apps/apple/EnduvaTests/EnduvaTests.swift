@@ -23,6 +23,11 @@ struct EnduvaTests {
         #expect(config.oauthCallbackURL.absoluteString == "de.enduva.app://auth-callback")
     }
 
+    /// Lets App Store Connect skip the export-compliance question for each TestFlight build.
+    @Test func theAppDeclaresNoNonExemptEncryption() {
+        #expect(Bundle.main.object(forInfoDictionaryKey: "ITSAppUsesNonExemptEncryption") as? Bool == false)
+    }
+
     @Test(arguments: [
         (AuthError.invalidCredentials, "signIn.error.invalidCredentials"),
         (.emailNotConfirmed, "signIn.error.invalidCredentials"), (.captchaFailed, "signIn.error.captcha"),

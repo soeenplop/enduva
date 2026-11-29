@@ -14,6 +14,9 @@
 	<string>$(ENDUVA_TURNSTILE_SITE_KEY)</string>
 	<key>EnduvaOAuthCallbackURL</key>
 	<string>$(ENDUVA_OAUTH_CALLBACK_URL)</string>
+	<!-- Only standard HTTPS (and the OS's own cryptography): exempt from export documentation in App Store Connect. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
