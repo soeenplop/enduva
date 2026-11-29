@@ -628,6 +628,30 @@ describe.skipIf(stack === undefined)('account deletion', () => {
     await close();
   });
 
+  it('requests a data export, shows it as being prepared, and sends a download without a ready export back', async () => {
+    const { page, errors, close } = await open();
+    const user = await newSession(stack!);
+    await page.context().addCookies(sessionCookies(user, 'E2Eexport0000000'));
+    await page.goto(`${origin}/profile`);
+    await page.getByRole('heading', { name: 'Your data' }).waitFor();
+
+    await page.getByRole('button', { name: 'Request data export' }).click();
+    await page.getByRole('status').filter({ hasText: 'Your export is being prepared.' }).waitFor();
+    // One pending export at a time: no button to request another while it runs, also after a reload.
+    await page.reload();
+    await page.getByRole('status').filter({ hasText: 'Your export is being prepared.' }).waitFor();
+    expect(await page.getByRole('button', { name: 'Request data export' }).count()).toBe(0);
+
+    // Nothing is ready yet (no worker here): the download route sends the browser back to the profile.
+    const { sub } = JSON.parse(Buffer.from(user.accessToken.split('.')[1] ?? '', 'base64url').toString()) as {
+      sub: string;
+    };
+    const res = await page.goto(`${origin}/data-export?account=${sub}`);
+    expect(res?.url()).toBe(`${origin}/profile`);
+    expect(errors).toEqual([]);
+    await close();
+  });
+
   it('closes an open confirmation when another tab signs in as someone else', async () => {
     const { page, errors, close } = await open();
     const [first, second] = [await newSession(stack!), await newSession(stack!)];
