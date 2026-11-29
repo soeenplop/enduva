@@ -1,10 +1,9 @@
 #!/bin/sh
-# `scripts/test.sh [ios|watchos|boot]`, ios and watchos by default. ios builds the iPhone app, which embeds and so also
+# `scripts/test.sh [ios|watchos]`, ios and watchos by default. ios builds the iPhone app, which embeds and so also
 # builds the Watch app, runs EnduvaTests and EnduvaKitTests on the simulator and checks both apps' String Catalogs
 # against the keys the compiler extracted (scripts/check-strings.sh). IOS_SIMULATOR overrides the device name, the
 # newest installed runtime is used. watchos only builds the Watch app on its own (CI doesn't: ios covers it); starting
-# the test runner on CI's watchOS simulator alone took ~20 minutes (README.md, "Watch tests"). boot starts booting the
-# iPhone simulator without waiting, so CI can overlap the boot with the build.
+# the test runner on CI's watchOS simulator alone took ~20 minutes (README.md, "Watch tests").
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -42,15 +41,10 @@ iphone() {
   fi
 }
 
-# Starts the boot; `simctl bootstatus -b` in ios waits for it. An already booted device is fine.
-boot() {
-  iphone
-  xcrun simctl boot "$udid" || true
-}
-
-# Builds first, for a generic simulator destination: simctl calls stall for minutes while CI's freshly started
-# simulator boots, so the build doesn't look the device up. Then boots the simulator (or waits for an earlier `boot`)
-# until it has fully booted, and only then runs the tests by UDID.
+# Builds first, for a generic simulator destination, and only then boots the simulator (`bootstatus -b` boots it and
+# waits; an already booted device is fine) and runs the tests by UDID. On CI the build takes 1-2 minutes before a boot,
+# but 5-12 minutes while a freshly created simulator boots or has just booted, so booting earlier to overlap the two is
+# slower (measured on PR #188).
 ios() {
   # shellcheck disable=SC2086 # $common is a list of plain words.
   xcodebuild build-for-testing $common -scheme Enduva -destination 'generic/platform=iOS Simulator'
@@ -71,11 +65,10 @@ watchos() {
 case "${1:-all}" in
   ios) ios ;;
   watchos) watchos ;;
-  boot) boot ;;
   # Two plain commands: on the left of `&&`, a failure inside `ios` wouldn't stop it (set -e is off there).
   all)
     ios
     watchos
     ;;
-  *) echo "usage: $0 [ios|watchos|boot]" >&2; exit 64 ;;
+  *) echo "usage: $0 [ios|watchos]" >&2; exit 64 ;;
 esac
