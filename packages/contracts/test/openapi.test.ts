@@ -35,6 +35,7 @@ describe('OpenAPI document', () => {
   it('is OpenAPI 3.1 with the existing routes and unique operation IDs', () => {
     expect(doc.openapi).toBe('3.1.0');
     expect(operations.map((o) => o.name).sort()).toEqual([
+      'DELETE /v1/me',
       'GET /v1/health',
       'GET /v1/health/ready',
       'GET /v1/me',
@@ -49,7 +50,7 @@ describe('OpenAPI document', () => {
     expect(doc.security).toEqual([{ bearer: [] }]);
     for (const { name, op } of operations)
       expect(op.security, name).toEqual(name.startsWith('GET /v1/health') ? [] : undefined);
-    for (const name of ['GET /v1/me', 'PATCH /v1/me'])
+    for (const name of ['GET /v1/me', 'PATCH /v1/me', 'DELETE /v1/me'])
       expect(operation(name).responses['401'].headers['WWW-Authenticate'].schema).toEqual({
         type: 'string',
         const: 'Bearer',

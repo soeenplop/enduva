@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MeUpdate } from '../src/index.js';
+import { AccountDeletion, MeUpdate } from '../src/index.js';
 
 const parse = (body: unknown) => MeUpdate.safeParse(body);
 
@@ -61,5 +61,13 @@ describe('PATCH /v1/me body', () => {
     ['onboardingCompleted false', { onboardingCompleted: false }],
   ])('refuses %s', (_case, body) => {
     expect(parse(body).success).toBe(false);
+  });
+});
+
+describe('AccountDeletion', () => {
+  it('accepts only the exact confirmation', () => {
+    expect(AccountDeletion.safeParse({ confirmation: 'DELETE' }).success).toBe(true);
+    for (const body of [{}, { confirmation: 'delete' }, { confirmation: true }, { confirmation: 'DELETE', x: 1 }, null])
+      expect(AccountDeletion.safeParse(body).success).toBe(false);
   });
 });
