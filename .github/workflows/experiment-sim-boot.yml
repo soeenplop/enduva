@@ -1,0 +1,74 @@
+# Temporary experiment (do not merge): how long a fresh iPhone simulator takes to boot per iOS runtime.
+name: experiment-sim-boot
+on:
+  pull_request:
+    paths:
+      - .github/workflows/experiment-sim-boot.yml
+permissions:
+  contents: read
+jobs:
+  boot:
+    name: boot ${{ matrix.candidate }}
+    runs-on: xcode-27
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate: [ios-27.0, ios-27.1, ios-27.2, ios-27.2-dyld-cache, ios-27.2-device-specific]
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      CANDIDATE: ${{ matrix.candidate }}
+    steps:
+      - name: Diagnostics
+        run: |
+          sw_vers; uname -m; sysctl -n hw.ncpu hw.memsize
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcrun simctl runtime list || true
+          xcrun simctl list devicetypes | grep -i iphone || true
+      - name: Measure
+        run: |
+          set -eu
+          case "$CANDIDATE" in
+            ios-27.0) version=27.0 ;;
+            ios-27.1) version=27.1 ;;
+            *) version=27.2 ;;
+          esac
+          runtimes=$(xcrun simctl list runtimes -j)
+          echo "$runtimes" | jq '.runtimes[] | select(.platform == "iOS")
+            | {identifier, version, buildversion, isAvailable, supportedDeviceTypes: [.supportedDeviceTypes[].name]}'
+          if [ "$CANDIDATE" = ios-27.2-device-specific ]; then
+            rt=$(echo "$runtimes" | jq -r --arg v "$version" '[.runtimes[] | select(.platform == "iOS" and .version == $v
+              and (.identifier | test("-[0-9]+-[0-9]+$") | not))] | first | .identifier // empty')
+          else
+            rt=$(echo "$runtimes" | jq -r --arg v "$version" '[.runtimes[] | select(.platform == "iOS" and .version == $v
+              and (.identifier | test("-[0-9]+-[0-9]+$")))] | first | .identifier // empty')
+          fi
+          echo "runtime: $rt"
+          [ -n "$rt" ]
+          cache_s=-
+          if [ "$CANDIDATE" = ios-27.2-dyld-cache ]; then
+            t0=$(date +%s)
+            xcrun simctl runtime dyld_shared_cache update "$rt" || xcrun simctl runtime dyld_shared_cache update --all
+            cache_s=$(( $(date +%s) - t0 ))
+          fi
+          # Prefer the image's own "iPhone 18 Pro" on this runtime (as scripts/test.sh does), else create one.
+          udid=$(xcrun simctl list devices available -j | jq -r --arg rt "$rt" \
+            '.devices[$rt] // [] | map(select(.name == "iPhone 18 Pro")) | first | .udid // empty')
+          origin=preinstalled
+          if [ -z "$udid" ]; then
+            origin=created
+            type=$(echo "$runtimes" | jq -r --arg rt "$rt" '.runtimes[] | select(.identifier == $rt)
+              | [.supportedDeviceTypes[] | select(.name == "iPhone 18 Pro")] + [.supportedDeviceTypes[] | select(.productFamily == "iPhone")]
+              | first | .identifier')
+            udid=$(xcrun simctl create "exp-$CANDIDATE" "$type" "$rt")
+          fi
+          xcrun simctl list devices | grep "$udid"
+          t0=$(date +%s)
+          xcrun simctl boot "$udid"
+          t1=$(date +%s)
+          xcrun simctl bootstatus "$udid" -b
+          t2=$(date +%s)
+          boot_s=$((t1 - t0)); status_s=$((t2 - t1))
+          echo "RESULT candidate=$CANDIDATE runtime=$rt device=$origin cache_s=$cache_s boot_s=$boot_s bootstatus_s=$status_s total_s=$((t2 - t0))"
+          echo "| $CANDIDATE | $rt | $origin | $cache_s | $boot_s | $status_s | $((t2 - t0)) |" >> "$GITHUB_STEP_SUMMARY"
