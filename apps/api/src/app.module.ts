@@ -8,6 +8,7 @@ import type { HttpLogger } from 'pino-http';
 
 import { AuthModule } from './auth/auth.module.js';
 import type { Env } from './config/env.js';
+import { ConsentModule } from './consent/consent.module.js';
 import { DatabaseModule } from './db/database.module.js';
 import { HealthModule } from './health/health.module.js';
 import { createHttpLogger, loggerParams } from './logging/logging.js';
@@ -39,6 +40,7 @@ export class AppModule {
         AuthModule.register(env),
         HealthModule,
         MeModule,
+        ConsentModule,
       ],
       providers: [
         { provide: APP_FILTER, useClass: ProblemFilter },

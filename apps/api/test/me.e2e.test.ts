@@ -1,4 +1,4 @@
-import { Me, PROBLEM_CONTENT_TYPE, Problem } from '@enduva/contracts';
+import { consentVersions, Me, PROBLEM_CONTENT_TYPE, Problem } from '@enduva/contracts';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -43,8 +43,20 @@ describe.skipIf(auth === undefined)(`/v1/me (e2e, local Supabase${auth ? '' : ':
     return ifMatch === undefined ? req : req.set('if-match', ifMatch);
   };
 
+  /** Body data needs the health-data consent (task 0.13a, covered in consent.e2e.test.ts). */
+  const grantHealthData = async (user: Session) =>
+    expect(
+      (
+        await http(app)
+          .put('/v1/me/consents/health_data')
+          .set('authorization', `Bearer ${user.accessToken}`)
+          .send({ granted: true, consentVersion: consentVersions.health_data, source: 'web' })
+      ).status,
+    ).toBe(200);
+
   it('updates the profile with If-Match and returns it with the next ETag', async () => {
     const user = await newUser();
+    await grantHealthData(user);
     const before = await get(user);
     expect(before.headers.etag).toMatch(/^"1-[\w-]{22}"$/);
     const res = await patch(
@@ -81,6 +93,7 @@ describe.skipIf(auth === undefined)(`/v1/me (e2e, local Supabase${auth ? '' : ':
 
   it('keeps the first onboarding time and clears fields with null', async () => {
     const user = await newUser();
+    await grantHealthData(user);
     const first = await patch(user, { onboardingCompleted: true, heightCm: 170 }, (await get(user)).headers.etag);
     expect(first.status).toBe(200);
     const second = await patch(user, { onboardingCompleted: true, heightCm: null }, first.headers.etag);

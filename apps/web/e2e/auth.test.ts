@@ -120,13 +120,12 @@ describe.skipIf(stack === undefined)(`sign-in (local Supabase${stack ? '' : ': S
     expect(await page.evaluate(() => document.cookie)).not.toMatch(/enduva-(session|login)/);
     expect(loginId).toMatch(/^[A-Za-z0-9_-]{16}$/);
 
+    // Body data needs the health-data consent (task 0.13a), so the name stands in for every field.
     await page.getByLabel('Name').fill('Ada Runner');
-    await page.getByLabel('Height (cm)').fill('171.5');
     await page.getByRole('button', { name: 'Save' }).click();
     await page.getByRole('status').filter({ hasText: 'Saved.' }).waitFor();
     await page.reload();
     expect(await page.getByLabel('Name').inputValue()).toBe('Ada Runner');
-    expect(await page.getByLabel('Height (cm)').inputValue()).toBe('171.5');
 
     // A confirmed sign-out goes home, and Auth ended the session: its access token no longer works at the API.
     const me = (token: string) => fetch(`${apiUrl}/v1/me`, { headers: { authorization: `Bearer ${token}` } });

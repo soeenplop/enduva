@@ -68,7 +68,9 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   (never logged), set together; without them the worker runs no deletions and says so at start. Locally:
   `SUPABASE_URL=http://127.0.0.1:54321` and the `SECRET_KEY` from `supabase status`.
 - **User jobs** carry their user in `data.userId` (the purge deletes them by it) and do their work in
-  `withActiveUser`, which skips it once the account is gone or its deletion is requested.
+  `withActiveUser`, which skips it once the account is gone or its deletion is requested. **Every job that
+  processes health data** uses `withHealthDataConsent` instead ([`src/consent/consent.ts`](src/consent/consent.ts)),
+  which also skips it without an active `health_data` consent, so a job queued before a withdrawal does nothing.
 
 ## Behaviour
 
@@ -147,7 +149,17 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   once. `PATCH` requires `If-Match` with **exactly one strong tag, the current one**: missing →
   `428 precondition_required`; outdated, another account's, weak (`W/"…"`), `*` or a list of tags →
   `412 precondition_failed`. HTTP allows `*` and lists, but this endpoint deliberately takes only the single form.
-  An invalid body is a bare `400 bad_request` that echoes no input. Both use `Cache-Control: no-store`.
+  An invalid body is a bare `400 bad_request` that echoes no input. Both use `Cache-Control: no-store`. Setting body
+  data (`heightCm`) needs an active `health_data` consent (`403 consent_required`); clearing it doesn't.
+- **Consents** (0.13a, [`src/consent`](src/consent)): `GET /v1/me/consents` lists the state of each purpose
+  (`health_data`, `ai_nutrition`, `ai_coach`); `PUT /v1/me/consents/{purpose}` grants (`granted: true` with the
+  current text version from `consentVersions` in the contracts, else `409 consent_version_outdated`) or withdraws
+  (`granted: false`), each with its `source` (`web`/`ios`). Each grant is a row with version, time and source; a
+  withdrawal stamps `revoked_at` and `revoked_source`, so the rows are the consent history. **Every endpoint that
+  ingests or processes health data** (sync pushes, file uploads, …) calls `assertHealthDataConsent(tx)` first.
+  The guard and the worker check lock the active consent row until their transaction ends, so a withdrawal waits
+  for running ingestion and jobs. AI consent is enforced before AI egress (1.8). The rows go with the account
+  (cascade from `profiles` in the purge).
 
 ## Error tracking
 
