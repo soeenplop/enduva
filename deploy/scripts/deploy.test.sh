@@ -23,7 +23,8 @@ STUB
 chmod +x "$stubs/curl"
 
 digest() { printf 'sha256:%064d' "$1"; }
-jq -n --arg a "$(digest 1)" --arg w "$(digest 2)" --arg l "$(digest 3)" '{api: $a, web: $w, landing: $l}' >"$stubs/ok.json"
+jq -n --arg a "$(digest 1)" --arg w "$(digest 2)" --arg l "$(digest 3)" --arg t "$(digest 4)" \
+  '{api: $a, web: $w, landing: $l, tiles: $t}' >"$stubs/ok.json"
 jq -n --arg a "$(digest 1)" '{api: $a, web: "latest"}' >"$stubs/bad.json"
 export STUB_DIR="$stubs" TITLE=t1 DOKPLOY_URL=https://dokploy.invalid DOKPLOY_API_KEY=k DOKPLOY_COMPOSE_ID=c1
 export POLL_SECONDS=0 POLLS=3

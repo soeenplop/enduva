@@ -1,5 +1,5 @@
 # Container images (task 0.12a, deploy/README.md) and, on `main`, the production pipeline (task 0.12c).
-# Pull requests build every image (api, also the worker; web; landing) without pushing. A push to `main` builds and
+# Pull requests build every image (api, also the worker; web; landing; tiles) without pushing. A push to `main` builds and
 # pushes them to GHCR, verifies exactly those digests in the isolated candidate environment against the applied
 # production migration history, and hands the receipt to the receipt-gated production deploy
 # (06-deployment.md, "Pipeline", single-environment phase). The `image (…)` jobs are required checks
@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [api, web, landing]
+        image: [api, web, landing, tiles]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,6 +53,9 @@ jobs:
           target: ${{ matrix.image }}
           platforms: linux/amd64
           push: false
+          # The tile proxy is loaded into Docker for its header test below.
+          load: ${{ matrix.image == 'tiles' }}
+          tags: enduva-${{ matrix.image }}:ci
           # Pull requests read main's layer cache but write only their own scope.
           cache-from: |
             type=gha,scope=image-${{ matrix.image }}-refs/heads/main
@@ -62,6 +65,9 @@ jobs:
       - name: Build context keeps credentials out
         if: matrix.image == 'api'
         run: tools/check-docker-context.sh
+      - name: Tile proxy strips client data
+        if: matrix.image == 'tiles'
+        run: deploy/scripts/tiles.test.sh enduva-tiles:ci
 
   publish:
     name: publish (${{ matrix.image }})
@@ -75,7 +81,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [api, web, landing]
+        image: [api, web, landing, tiles]
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/enduva-${{ matrix.image }}
     steps:

@@ -158,3 +158,27 @@ export const devices = app.table(
     check('devices_kind_check', sql`${t.kind} in ('iphone', 'watch', 'web')`),
   ],
 );
+
+/**
+ * Deletion log (task 0.13b): one row per account deletion, kept after the account is gone, so no foreign key. The API
+ * writes the row when the user asks; from then on the session check refuses the account, and the worker purges it and
+ * stamps `completed_at`. A restore replays it by purging every listed user again. The durable privacy event log
+ * outside the database replaces it as the source of truth in G1.3.
+ */
+export const accountDeletions = app.table(
+  'account_deletions',
+  {
+    userId: uuid('user_id').primaryKey(),
+    requestedAt: timestamptz('requested_at').notNull().defaultNow(),
+    completedAt: timestamptz('completed_at'),
+  },
+  (t) => [
+    index('account_deletions_pending_idx')
+      .on(t.requestedAt)
+      .where(sql`${t.completedAt} is null`),
+    check(
+      'account_deletions_completed_after_requested_check',
+      sql`${t.completedAt} is null or ${t.completedAt} >= ${t.requestedAt}`,
+    ),
+  ],
+);

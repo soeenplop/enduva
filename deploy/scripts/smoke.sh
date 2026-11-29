@@ -2,12 +2,14 @@
 # Smoke tests after a deploy (task 0.12c), the same for the isolated candidate environment and for production.
 # Each URL must answer exactly 200, without following redirects, with a body marker of the service that should
 # answer, within about 5 minutes: API readiness (database reachable as the API login), the web server and its SSR
-# home page, the landing page. With DB_URL and SINCE, a `smoke` job must also have completed
+# home page, the landing page, and an OpenFreeMap style through the tile proxy with its URLs pointing at
+# the proxy. With DB_URL and SINCE, a `smoke` job must also have completed
 # after SINCE: the worker enqueues and consumes one at every start, over its pooler (apps/api README, Worker).
 #
-# Usage: API_URL=… WEB_URL=… LANDING_URL=… [DB_URL=… SINCE=<timestamptz>] deploy/scripts/smoke.sh
+# Usage: API_URL=… WEB_URL=… LANDING_URL=… TILES_URL=… [DB_URL=… SINCE=<timestamptz>] deploy/scripts/smoke.sh
 set -euo pipefail
 : "${API_URL:?API_URL is not set}" "${WEB_URL:?WEB_URL is not set}" "${LANDING_URL:?LANDING_URL is not set}"
+: "${TILES_URL:?TILES_URL is not set}"
 
 failed=0
 body="$(mktemp)"
@@ -31,6 +33,7 @@ check "$API_URL/v1/health/ready" '"status":"ok"'
 check "$WEB_URL/healthz" 'ok'
 check "$WEB_URL/" 'id="home-title"'
 check "$LANDING_URL/de/" 'id="hero-title"'
+check "$TILES_URL/styles/liberty" "\"$TILES_URL/fonts/"
 
 if [ -n "${DB_URL:-}" ]; then
   : "${SINCE:?SINCE is not set}"

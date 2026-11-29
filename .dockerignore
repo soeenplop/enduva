@@ -16,6 +16,7 @@
 !packages
 !assets/brand/final/web
 !deploy/landing.nginx.conf
+!deploy/tiles.nginx.conf.template
 
 # Excluded again inside the allowed directories, at any depth (these rules come after the exceptions above, so
 # they win): installs, build output, caches, generated sources (the build regenerates them, as in a clean
