@@ -2,10 +2,16 @@ import type { MeUpdate } from '@enduva/api-client';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { type FormEvent, useEffect, useState } from 'react';
-import { Field, formText, primaryButton, selectControl, useHydrated } from '../components/form';
+import { Field, formText, primaryButton, secondaryButton, selectControl, useHydrated } from '../components/form';
 import { m } from '../paraglide/messages.js';
 import { getLocale, setLocale } from '../paraglide/runtime.js';
-import { type Profile, type ProfileSave, updateProfile } from '../profile/functions';
+import {
+  type AccountDeletionResult,
+  deleteAccount,
+  type Profile,
+  type ProfileSave,
+  updateProfile,
+} from '../profile/functions';
 import { profileQuery } from '../profile/queries';
 import { viewerQuery } from '../auth/queries';
 
@@ -59,8 +65,22 @@ function changes(form: FormData, me: Profile['me']): MeUpdate {
 
 function ProfilePage() {
   const profile = useSuspenseQuery(profileQuery).data;
+  const [deleted, setDeleted] = useState(false);
+  // Checked first: once the account is deleted, a refetch finds the session gone, which is expected here.
+  if (deleted) return <AccountDeleted />;
   // A later refetch (focus, reconnect) found the session gone.
-  return profile === null ? <SignedOut /> : <ProfileForm profile={profile} />;
+  return profile === null ? <SignedOut /> : <ProfileForm profile={profile} onDeleted={() => setDeleted(true)} />;
+}
+
+function AccountDeleted() {
+  return (
+    <section role="status" className="flex max-w-md flex-col gap-4">
+      <p>{m.profile_deleted()}</p>
+      <a href="/" className="self-start font-semibold underline">
+        {m.profile_deleted_home()}
+      </a>
+    </section>
+  );
 }
 
 /** A document load, so no router or query state of the old session survives. */
@@ -69,7 +89,7 @@ function SignedOut() {
   return null;
 }
 
-function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
+function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDeleted: () => void }>) {
   const queryClient = useQueryClient();
   const { data: viewer } = useQuery(viewerQuery);
   // A refetch brought another account's profile (another tab signed in): the header follows it.
@@ -183,6 +203,72 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
           {m.profile_save()}
         </button>
       </form>
+      {/* Keyed by account: a refetch that brings another account (another tab signed in) closes an open confirmation,
+          so it can never delete the account that took over. */}
+      <DeleteAccount key={me.id} userId={me.id} onDeleted={onDeleted} />
+    </section>
+  );
+}
+
+const dangerButton =
+  'rounded-md bg-danger px-4 py-2 font-semibold text-surface disabled:cursor-not-allowed disabled:opacity-60';
+
+/** Account deletion with a confirmation step. Afterwards the page only says that the account is gone. */
+function DeleteAccount({ userId, onDeleted }: Readonly<{ userId: string; onDeleted: () => void }>) {
+  const queryClient = useQueryClient();
+  const hydrated = useHydrated();
+  const [step, setStep] = useState<'idle' | 'confirm' | 'pending' | 'failed'>('idle');
+
+  async function confirm() {
+    setStep('pending');
+    const result = await deleteAccount({ data: { userId } }).catch((): AccountDeletionResult => ({
+      ok: false,
+      error: 'unavailable',
+    }));
+    if (!result.ok && result.error === 'signed_out') return window.location.assign('/sign-in?redirect=%2Fprofile');
+    if (!result.ok && result.error === 'account_changed') return window.location.reload();
+    if (!result.ok) return setStep('failed');
+    // Signed out: the header follows, and the profile isn't fetched again.
+    queryClient.setQueryData(viewerQuery.queryKey, null);
+    onDeleted();
+  }
+
+  return (
+    <section aria-labelledby="delete-account-title" className="flex flex-col gap-3 border-t border-border pt-6">
+      <h2 id="delete-account-title" className="text-lead font-bold">
+        {m.profile_delete_title()}
+      </h2>
+      <p className="text-muted">{m.profile_delete_text()}</p>
+      {step === 'idle' ? (
+        <button
+          type="button"
+          className={`${secondaryButton} self-start`}
+          disabled={!hydrated}
+          onClick={() => setStep('confirm')}
+        >
+          {m.profile_delete_start()}
+        </button>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <p role="alert" className="font-semibold">
+            {m.profile_delete_confirm_text()}
+          </p>
+          {step === 'failed' && <p className="text-danger">{m.profile_delete_error()}</p>}
+          <div className="flex flex-wrap gap-3">
+            <button type="button" className={dangerButton} disabled={step === 'pending'} onClick={() => void confirm()}>
+              {m.profile_delete_confirm()}
+            </button>
+            <button
+              type="button"
+              className={secondaryButton}
+              disabled={step === 'pending'}
+              onClick={() => setStep('idle')}
+            >
+              {m.profile_delete_cancel()}
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

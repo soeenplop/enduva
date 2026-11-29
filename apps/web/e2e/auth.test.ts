@@ -550,3 +550,52 @@ describe.skipIf(stack === undefined)('SSR isolation with real sessions', () => {
     }
   });
 });
+
+describe.skipIf(stack === undefined)('account deletion', () => {
+  it('deletes the account only after confirming, signs out and refuses its token', async () => {
+    const { page, errors, close } = await open();
+    const user = await newSession(stack!);
+    await page.context().addCookies(sessionCookies(user, 'E2Edelete0000000'));
+    await page.goto(`${origin}/profile`);
+    await page.getByRole('heading', { name: 'Delete account' }).waitFor();
+
+    // Cancel leaves the account alone.
+    await page.getByRole('button', { name: 'Delete account…' }).click();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    expect((await apiMe(user.accessToken)).status).toBe(200);
+
+    await page.getByRole('button', { name: 'Delete account…' }).click();
+    await page.getByRole('alert').filter({ hasText: 'Are you sure?' }).waitFor();
+    await page.getByRole('button', { name: 'Delete permanently' }).click();
+    await page.getByRole('status').filter({ hasText: 'Your account has been deleted.' }).waitFor();
+
+    expect((await apiMe(user.accessToken)).status).toBe(401);
+    expect((await loginCookies(page)).session).toBeUndefined();
+    await page.goto(`${origin}/profile`);
+    await page.waitForURL(`${origin}/sign-in?redirect=%2Fprofile`);
+    expect(errors).toEqual([]);
+    await close();
+  });
+
+  it('closes an open confirmation when another tab signs in as someone else', async () => {
+    const { page, errors, close } = await open();
+    const [first, second] = [await newSession(stack!), await newSession(stack!)];
+    await page.context().addCookies(sessionCookies(first, 'E2Edeletefirst00'));
+    await page.goto(`${origin}/profile`);
+    await page.getByRole('button', { name: 'Delete account…' }).click();
+    await page.getByRole('button', { name: 'Delete permanently' }).waitFor();
+
+    // Another tab signs in as `second`; this tab then fetches the profile again (here: its Profile link) and gets
+    // that account, while the confirmation was open.
+    await page.context().addCookies(sessionCookies(second, 'E2Edeletesecond0'));
+    await page.getByRole('link', { name: 'Profile' }).click();
+    await page.getByText(second.email).first().waitFor();
+
+    expect(await page.getByRole('button', { name: 'Delete permanently' }).count()).toBe(0);
+    expect(await page.getByRole('button', { name: 'Delete account…' }).isVisible()).toBe(true);
+    expect((await apiMe(second.accessToken)).status).toBe(200);
+    expect((await apiMe(first.accessToken)).status).toBe(200);
+    expect(errors).toEqual([]);
+    await close();
+  });
+});

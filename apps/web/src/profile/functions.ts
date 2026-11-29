@@ -1,4 +1,4 @@
-import { getMe, type Me, type MeUpdate as MeUpdateBody, updateMe } from '@enduva/api-client';
+import { deleteMe, getMe, type Me, type MeUpdate as MeUpdateBody, updateMe } from '@enduva/api-client';
 import { MeUpdate } from '@enduva/contracts';
 import { createServerFn } from '@tanstack/react-start';
 import * as z from 'zod';
@@ -84,6 +84,34 @@ export const updateProfile = createServerFn({ method: 'POST' })
       console.error('PATCH /v1/me failed', res.status, res.data.code);
     } catch (error) {
       console.error('PATCH /v1/me failed', error);
+    }
+    return { ok: false, error: 'unavailable' };
+  });
+
+export type AccountDeletionResult =
+  | { ok: true }
+  | { ok: false; error: 'signed_out' | 'account_changed' | 'unavailable' };
+
+/**
+ * Deletes the account the page was rendered for (`userId`), after the user confirmed on the page. On success the API
+ * has disabled the account and the session cookie is dropped; the data goes in the background. If this browser has
+ * signed in as someone else since (another tab), nothing is deleted and the answer is `account_changed`.
+ */
+export const deleteAccount = createServerFn({ method: 'POST' })
+  .middleware([sessionMiddleware])
+  .validator((input: { userId: string }) => input)
+  .handler(async ({ context, data }): Promise<AccountDeletionResult> => {
+    if (context.session === null) return { ok: false, error: 'signed_out' };
+    const { accessToken } = context.session;
+    if (readClaims(accessToken)?.sub !== data.userId) return { ok: false, error: 'account_changed' };
+    try {
+      const res = await deleteMe({ confirmation: 'DELETE' }, api(accessToken));
+      if (res.status === 202 || res.status === 401) await dropSession();
+      if (res.status === 202) return { ok: true };
+      if (res.status === 401) return { ok: false, error: 'signed_out' };
+      console.error('DELETE /v1/me failed', res.status, res.data.code);
+    } catch (error) {
+      console.error('DELETE /v1/me failed', error);
     }
     return { ok: false, error: 'unavailable' };
   });
