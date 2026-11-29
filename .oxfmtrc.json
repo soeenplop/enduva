@@ -12,6 +12,7 @@
     "**/*.yaml",
     "**/*.yml",
     "spikes/**",
+    "docs/design/stitch/**",
     "supabase/migrations/meta/**",
     "tools/fixtures/**",
     "apps/api/openapi.json",
