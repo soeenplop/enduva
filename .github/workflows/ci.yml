@@ -43,12 +43,20 @@ jobs:
           fetch-depth: 2
       - name: Which jobs need to run?
         id: diff
+        # The flags reach $GITHUB_OUTPUT only if the detector succeeded and printed every key; otherwise this step
+        # fails, and every job runs (each condition also checks this job's result).
         run: |
+          set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            tools/ci-changes.sh HEAD^1 HEAD | tee -a "$GITHUB_OUTPUT"
+            tools/ci-changes.sh HEAD^1 HEAD > "$RUNNER_TEMP/changes"
           else
-            tools/ci-changes.sh --all | tee -a "$GITHUB_OUTPUT"
+            tools/ci-changes.sh --all > "$RUNNER_TEMP/changes"
           fi
+          cat "$RUNNER_TEMP/changes"
+          for key in full apple db e2e_web e2e_landing; do
+            grep -Eq "^$key=(true|false)$" "$RUNNER_TEMP/changes" || { echo "::error::Missing flag $key"; exit 1; }
+          done
+          cat "$RUNNER_TEMP/changes" >> "$GITHUB_OUTPUT"
 
   # On pull requests only the packages Turbo finds affected (and their dependencies) unless `changes` says `full`.
   build:
@@ -65,7 +73,7 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Build, typecheck, lint and test (turbo)
         env:
-          FULL: ${{ needs.changes.outputs.full }}
+          FULL: ${{ needs.changes.result == 'success' && needs.changes.outputs.full || 'true' }}
         run: |
           if [ "$FULL" = false ]; then
             TURBO_SCM_BASE=HEAD^1 TURBO_SCM_HEAD=HEAD pnpm turbo build typecheck lint test --affected
@@ -128,12 +136,12 @@ jobs:
   e2e:
     name: e2e
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.outputs.e2e_web != 'false' || needs.changes.outputs.e2e_landing != 'false') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.e2e_web != 'false' || needs.changes.outputs.e2e_landing != 'false') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      E2E_WEB: ${{ needs.changes.outputs.e2e_web != 'false' }}
-      E2E_LANDING: ${{ needs.changes.outputs.e2e_landing != 'false' }}
+      E2E_WEB: ${{ needs.changes.result != 'success' || needs.changes.outputs.e2e_web != 'false' }}
+      E2E_LANDING: ${{ needs.changes.result != 'success' || needs.changes.outputs.e2e_landing != 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -166,7 +174,7 @@ jobs:
   supabase-bootstrap:
     name: supabase-bootstrap
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.db != 'false' }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.db != 'false') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -200,7 +208,7 @@ jobs:
   swift-client:
     name: swift-client
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.apple != 'false' }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.apple != 'false') }}
     runs-on: ubuntu-24.04
     container: swift:6.2.4-noble@sha256:576698469fd3cf95b2abdeb91a7571d3afcd91806c87283dd01d564803554c0f
     timeout-minutes: 20
@@ -231,7 +239,7 @@ jobs:
   apple-lint:
     name: apple-lint
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.apple != 'false' }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.apple != 'false') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -268,7 +276,7 @@ jobs:
   apple:
     name: apple
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.apple != 'false' }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.apple != 'false') }}
     runs-on: >-
       ${{ vars.APPLE_SELF_HOSTED != 'false'
         && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
