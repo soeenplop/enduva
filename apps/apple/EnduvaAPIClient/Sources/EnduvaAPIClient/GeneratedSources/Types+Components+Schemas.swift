@@ -28,6 +28,8 @@ extension Components {
             public var sex: Components.Schemas.MeUpdate.sexPayload?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/heightCm`.
             public var heightCm: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/MeUpdate/goals`.
+            public var goals: [Components.Schemas.ProfileGoal]?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/locale`.
             @frozen public enum localePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case de = "de"
@@ -48,6 +50,7 @@ extension Components {
             ///   - birthDate:
             ///   - sex:
             ///   - heightCm:
+            ///   - goals:
             ///   - locale:
             ///   - timeZone: IANA time zone (`Area/Location` in any letter case, or `UTC`); stored as ICU's canonical ID
             ///   - onboardingCompleted:
@@ -56,6 +59,7 @@ extension Components {
                 birthDate: Swift.String? = nil,
                 sex: Components.Schemas.MeUpdate.sexPayload? = nil,
                 heightCm: Swift.Double? = nil,
+                goals: [Components.Schemas.ProfileGoal]? = nil,
                 locale: Components.Schemas.MeUpdate.localePayload? = nil,
                 timeZone: Swift.String? = nil,
                 onboardingCompleted: Swift.Bool? = nil
@@ -64,6 +68,7 @@ extension Components {
                 self.birthDate = birthDate
                 self.sex = sex
                 self.heightCm = heightCm
+                self.goals = goals
                 self.locale = locale
                 self.timeZone = timeZone
                 self.onboardingCompleted = onboardingCompleted
@@ -73,6 +78,7 @@ extension Components {
                 case birthDate
                 case sex
                 case heightCm
+                case goals
                 case locale
                 case timeZone
                 case onboardingCompleted
@@ -95,6 +101,10 @@ extension Components {
                     Swift.Double.self,
                     forKey: .heightCm
                 )
+                self.goals = try container.decodeIfPresent(
+                    [Components.Schemas.ProfileGoal].self,
+                    forKey: .goals
+                )
                 self.locale = try container.decodeIfPresent(
                     Components.Schemas.MeUpdate.localePayload.self,
                     forKey: .locale
@@ -112,11 +122,19 @@ extension Components {
                     "birthDate",
                     "sex",
                     "heightCm",
+                    "goals",
                     "locale",
                     "timeZone",
                     "onboardingCompleted"
                 ])
             }
+        }
+        /// - Remark: Generated from `#/components/schemas/ProfileGoal`.
+        @frozen public enum ProfileGoal: String, Codable, Hashable, Sendable, CaseIterable {
+            case endurance = "endurance"
+            case strength = "strength"
+            case weight_loss = "weight_loss"
+            case general_fitness = "general_fitness"
         }
         /// - Remark: Generated from `#/components/schemas/AccountDeletion`.
         public struct AccountDeletion: Codable, Hashable, Sendable {
@@ -229,6 +247,8 @@ extension Components {
             public var sex: Components.Schemas.Me.sexPayload?
             /// - Remark: Generated from `#/components/schemas/Me/heightCm`.
             public var heightCm: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/Me/goals`.
+            public var goals: [Components.Schemas.ProfileGoal]
             /// - Remark: Generated from `#/components/schemas/Me/locale`.
             @frozen public enum localePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case de = "de"
@@ -259,6 +279,7 @@ extension Components {
             ///   - birthDate:
             ///   - sex:
             ///   - heightCm:
+            ///   - goals:
             ///   - locale:
             ///   - timeZone: IANA time zone, as ICU's canonical ID
             ///   - role:
@@ -270,6 +291,7 @@ extension Components {
                 birthDate: Swift.String? = nil,
                 sex: Components.Schemas.Me.sexPayload? = nil,
                 heightCm: Swift.Double? = nil,
+                goals: [Components.Schemas.ProfileGoal],
                 locale: Components.Schemas.Me.localePayload,
                 timeZone: Swift.String,
                 role: Components.Schemas.Me.rolePayload,
@@ -281,6 +303,7 @@ extension Components {
                 self.birthDate = birthDate
                 self.sex = sex
                 self.heightCm = heightCm
+                self.goals = goals
                 self.locale = locale
                 self.timeZone = timeZone
                 self.role = role
@@ -293,6 +316,7 @@ extension Components {
                 case birthDate
                 case sex
                 case heightCm
+                case goals
                 case locale
                 case timeZone
                 case role

@@ -14,6 +14,7 @@ const meColumns = {
   birthDate: profiles.birthDate,
   sex: profiles.sex,
   heightCm: profiles.heightCm,
+  goals: profiles.goals,
   locale: profiles.locale,
   timeZone: profiles.timeZone,
   role: profiles.role,

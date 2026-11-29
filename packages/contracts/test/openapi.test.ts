@@ -24,6 +24,7 @@ const me = {
   birthDate: '1990-02-28',
   sex: null,
   heightCm: 181.5,
+  goals: ['endurance'],
   locale: 'de',
   timeZone: 'Europe/Berlin',
   role: 'user',

@@ -71,3 +71,13 @@ describe('AccountDeletion', () => {
       expect(AccountDeletion.safeParse(body).success).toBe(false);
   });
 });
+
+describe('PATCH /v1/me goals', () => {
+  it('accepts a subset of the goals and refuses duplicates and unknown goals', () => {
+    expect(MeUpdate.safeParse({ goals: [] }).success).toBe(true);
+    expect(MeUpdate.safeParse({ goals: ['endurance', 'strength'] }).success).toBe(true);
+    expect(MeUpdate.safeParse({ goals: ['endurance', 'endurance'] }).success).toBe(false);
+    expect(MeUpdate.safeParse({ goals: ['marathon'] }).success).toBe(false);
+    expect(MeUpdate.safeParse({ goals: null }).success).toBe(false);
+  });
+});
