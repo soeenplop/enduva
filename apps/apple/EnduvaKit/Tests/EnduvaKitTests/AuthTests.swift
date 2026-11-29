@@ -209,7 +209,14 @@ func body(_ request: URLRequest) -> [String: Any] {
 /// header. Shared state, so the tests that use it run one at a time (`APIClientTests`).
 final class APIStub: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var authorization: String?
-    nonisolated(unsafe) static var request: (method: String, path: String, body: [String: Any])?
+    /// The last request the stub answered.
+    struct Recorded {
+        let method: String
+        let path: String
+        let body: [String: Any]
+    }
+
+    nonisolated(unsafe) static var request: Recorded?
     nonisolated(unsafe) static var answer: (status: Int, body: String) = (200, "")
     /// Answers for one HTTP method instead of `answer`, and how long a GET answer is held back.
     nonisolated(unsafe) static var answers: [String: (status: Int, body: String)] = [:]
@@ -220,7 +227,7 @@ final class APIStub: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         Self.authorization = request.value(forHTTPHeaderField: "Authorization")
         let method = request.httpMethod ?? ""
-        Self.request = (method, request.url?.path ?? "", Self.json(request))
+        Self.request = Recorded(method: method, path: request.url?.path ?? "", body: Self.json(request))
         let (status, body) = Self.answers[method] ?? Self.answer
         let delay = method == "GET" ? Self.getDelay : 0
         if delay > 0 {

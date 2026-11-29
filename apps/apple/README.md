@@ -27,7 +27,8 @@ same Swift version. Package versions come only from the committed
 `Enduva.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`. [`EnduvaAPIClient`](EnduvaAPIClient)
 is checked and tested by the `swift-client` job on Linux. On pull requests, the three jobs run only if
 the diff touches `apps/apple`, `apps/api/openapi.json`, `assets/brand/final`, the Apple color inputs in
-`packages/ui`, `.gitattributes` or `.github/workflows/ci.yml` (the `changes` job); otherwise they show as skipped,
+`packages/ui` or the shared CI setup ([`tools/ci-changes.sh`](../../tools/ci-changes.sh), run by the `changes` job);
+otherwise they show as skipped,
 which satisfies the required checks. Every push to `main` runs them.
 
 ## TestFlight
