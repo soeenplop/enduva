@@ -23,6 +23,8 @@ export const problemStatus = {
   database_unavailable: 503,
   /** The signing keys (JWKS) can't be fetched, so no token can be verified. */
   auth_unavailable: 503,
+  /** File storage can't be reached (or isn't configured), so no file can be served. */
+  storage_unavailable: 503,
 } as const satisfies Record<string, number>;
 
 export type ProblemCode = keyof typeof problemStatus;

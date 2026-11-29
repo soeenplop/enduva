@@ -176,7 +176,7 @@ extension Components {
             public var title: Swift.String
             /// - Remark: Generated from `#/components/schemas/Problem/status`.
             public var status: Swift.Int
-            /// Stable error code: bad_request, unauthorized, device_revoked, forbidden, not_found, method_not_allowed, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, auth_unavailable
+            /// Stable error code: bad_request, unauthorized, device_revoked, forbidden, not_found, method_not_allowed, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, auth_unavailable, storage_unavailable
             ///
             /// - Remark: Generated from `#/components/schemas/Problem/code`.
             public var code: Swift.String
@@ -188,7 +188,7 @@ extension Components {
             ///   - _type: `about:blank`: `title` is the status phrase and `code` tells errors apart
             ///   - title:
             ///   - status:
-            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, forbidden, not_found, method_not_allowed, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, auth_unavailable
+            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, forbidden, not_found, method_not_allowed, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, auth_unavailable, storage_unavailable
             ///   - detail:
             public init(
                 _type: Swift.String,
@@ -298,6 +298,43 @@ extension Components {
                 case role
                 case onboardingCompletedAt
                 case version
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DataExport`.
+        public struct DataExport: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DataExport/status`.
+            @frozen public enum statusPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case none = "none"
+                case pending = "pending"
+                case ready = "ready"
+                case failed = "failed"
+                case expired = "expired"
+            }
+            /// - Remark: Generated from `#/components/schemas/DataExport/status`.
+            public var status: Components.Schemas.DataExport.statusPayload
+            /// - Remark: Generated from `#/components/schemas/DataExport/requestedAt`.
+            public var requestedAt: Foundation.Date?
+            /// - Remark: Generated from `#/components/schemas/DataExport/expiresAt`.
+            public var expiresAt: Foundation.Date?
+            /// Creates a new `DataExport`.
+            ///
+            /// - Parameters:
+            ///   - status:
+            ///   - requestedAt:
+            ///   - expiresAt:
+            public init(
+                status: Components.Schemas.DataExport.statusPayload,
+                requestedAt: Foundation.Date? = nil,
+                expiresAt: Foundation.Date? = nil
+            ) {
+                self.status = status
+                self.requestedAt = requestedAt
+                self.expiresAt = expiresAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case status
+                case requestedAt
+                case expiresAt
             }
         }
     }
