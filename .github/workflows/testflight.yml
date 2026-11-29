@@ -27,7 +27,6 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      ARCHIVE: ${{ runner.temp }}/Enduva.xcarchive
       # CFBundleVersion of both apps: monotonic per run of this workflow. The version (CFBundleShortVersionString)
       # stays MARKETING_VERSION from Config/Shared.xcconfig.
       BUILD_NUMBER: ${{ github.run_number }}
@@ -45,21 +44,24 @@ jobs:
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
-          test -n "$ASC_KEY_ID" && test -n "$ASC_ISSUER_ID" && test -n "$ASC_KEY_P8"
+          # One check per line: a failure inside an `&&` list would not stop the step.
+          test -n "$ASC_KEY_ID"
+          test -n "$ASC_ISSUER_ID"
+          test -n "$ASC_KEY_P8"
           key="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
           (umask 077 && printf '%s\n' "$ASC_KEY_P8" > "$key")
           echo "ASC_KEY_PATH=$key" >> "$GITHUB_ENV"
       - name: Archive (Release)
         run: |
           xcodebuild archive -project Enduva.xcodeproj -scheme Enduva -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Enduva.xcarchive" \
             -onlyUsePackageVersionsFromResolvedFile \
             -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
       - name: Upload to App Store Connect
         run: |
-          xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist Config/ExportOptions-TestFlight.plist \
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Enduva.xcarchive" -exportOptionsPlist Config/ExportOptions-TestFlight.plist \
             -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
