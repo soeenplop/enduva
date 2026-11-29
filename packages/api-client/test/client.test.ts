@@ -1,6 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { ApiResponseError, deleteMe, getHealth, getMe, type Me, UNEXPECTED_RESPONSE, updateMe } from '../src/index.js';
+import {
+  ApiResponseError,
+  deleteMe,
+  downloadDataExport,
+  getHealth,
+  getMe,
+  type Me,
+  requestDataExport,
+  UNEXPECTED_RESPONSE,
+  updateMe,
+} from '../src/index.js';
 
 const me: Me = {
   id: '0b5f8f6e-6c1e-4b7a-9d6a-3d1f1f3b2c4a',
@@ -70,6 +80,28 @@ describe('generated client', () => {
     expect(calls[0]?.method).toBe('DELETE');
     expect(await calls[0]?.text()).toBe('{"confirmation":"DELETE"}');
     expect(res).toMatchObject({ status: 202, data: undefined });
+  });
+
+  it('returns the JSON body of a 202 (requestDataExport)', async () => {
+    const pending = { status: 'pending', requestedAt: '2026-11-29T10:00:00.000Z', expiresAt: null };
+    const { fetch, calls } = stub(202, pending, { 'content-type': 'application/json; charset=utf-8' });
+    const res = await requestDataExport({ baseUrl: 'http://h', accessToken: 'token', fetch });
+    expect(calls[0]?.method).toBe('POST');
+    expect(res).toMatchObject({ status: 202, data: pending });
+  });
+
+  it('rejects a 202 whose body is no JSON object with ApiResponseError', async () => {
+    const { fetch } = stub(202, '<html>Accepted</html>', { 'content-type': 'text/html' });
+    await expect(requestDataExport({ baseUrl: 'http://h', fetch })).rejects.toBeInstanceOf(ApiResponseError);
+  });
+
+  it('returns a ZIP download as a Blob with its bytes (downloadDataExport)', async () => {
+    const zip = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00, 0xff]);
+    const fetch = vi.fn(async () => new Response(zip, { status: 200, headers: { 'content-type': 'application/zip' } }));
+    const res = await downloadDataExport({ baseUrl: 'http://h', accessToken: 'token', fetch });
+    if (res.status !== 200) throw new Error(`unexpected ${res.status}`);
+    expect(res.data).toBeInstanceOf(Blob);
+    expect(new Uint8Array(await res.data.arrayBuffer())).toEqual(zip);
   });
 
   it.each([
