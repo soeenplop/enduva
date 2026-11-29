@@ -48,3 +48,8 @@ const TURNSTILE_TEST_SITE_KEY = '1x00000000000000000000AA';
 export function turnstileSiteKey(): string {
   return required('ENDUVA_TURNSTILE_SITE_KEY', TURNSTILE_TEST_SITE_KEY);
 }
+
+/** DSN of the GlitchTip `web` project, for the server and (public) the browser. Unset turns error tracking off. */
+export function glitchtipDsn(): string | undefined {
+  return env('ENDUVA_GLITCHTIP_DSN');
+}

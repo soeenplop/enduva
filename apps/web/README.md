@@ -38,6 +38,7 @@ holds user data) at module scope. Loaders fill the cache with `context.queryClie
 | `ENDUVA_AUTH_PUBLISHABLE_KEY` | the server | Supabase publishable key. Always required; locally `PUBLISHABLE_KEY` from `supabase status` |
 | `ENDUVA_WEB_ORIGIN` | the server | This app's public origin (`https://app.enduva.de`): https makes the auth cookies `Secure` and `__Host-`, and it builds the OAuth callback URL. `server.mjs` serves every request at this origin, whatever the socket or `X-Forwarded-*` say, so server-function calls pass the `Origin` check behind TLS termination. Required in a production build, `pnpm dev` uses the request's origin |
 | `ENDUVA_TURNSTILE_SITE_KEY` | the server, sent to the sign-in pages | Turnstile site key (public). Required in a production build, `pnpm dev` defaults to Cloudflare's always-passing test key |
+| `ENDUVA_GLITCHTIP_DSN` | the server, sent to the browser | DSN of the GlitchTip `web` project (public). Unset or empty turns error tracking off (see Error tracking) |
 
 Nothing is baked in at build time, so one image serves every environment. The browser never calls the API or Auth:
 every call goes through the web server, which holds the session.
@@ -109,6 +110,22 @@ result contract). [`/status`](src/routes/status.tsx) shows the API's liveness an
 of holding the page, and unexpected errors are logged on the server and reach the page only as a generic error. [`test/ssr-isolation.test.ts`](test/ssr-isolation.test.ts) renders
 that page for two visitors at once against a stub API that answers each call differently, and requires each page to
 show its own answer; with a module-level `QueryClient` it fails.
+
+## Error tracking
+
+With `ENDUVA_GLITCHTIP_DSN` set, errors go to GlitchTip, scrubbed by the shared privacy options of
+[`@enduva/error-tracking`](../../packages/error-tracking) (no bodies, cookies, headers, query strings or IPs; only
+our internal user ID):
+
+- **Server** ([`src/error-tracking/server.ts`](src/error-tracking/server.ts)): errors that escape the SSR handler.
+  The SSR bundle runs without `node_modules`, so this is `@sentry/core`'s server client with a fetch transport,
+  bundled, not `@sentry/node`.
+- **Browser** ([`src/error-tracking/client.tsx`](src/error-tracking/client.tsx)): the root loader fetches the DSN
+  once (`getErrorTrackingConfig`), then the Sentry browser SDK starts, without release-health sessions. `ErrorPage`
+  reports the error a route threw; effects don't run during SSR, so each error is reported once. The user is the
+  viewer's account ID, never the email.
+
+Without a DSN neither SDK starts, so `pnpm dev`, tests and CI send nothing.
 
 ## Locale
 
