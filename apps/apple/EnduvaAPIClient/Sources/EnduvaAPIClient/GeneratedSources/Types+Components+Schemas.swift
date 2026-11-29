@@ -28,6 +28,8 @@ extension Components {
             public var sex: Components.Schemas.MeUpdate.sexPayload?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/heightCm`.
             public var heightCm: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/MeUpdate/goals`.
+            public var goals: [Components.Schemas.ProfileGoal]?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/locale`.
             @frozen public enum localePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case de = "de"
@@ -48,6 +50,7 @@ extension Components {
             ///   - birthDate:
             ///   - sex:
             ///   - heightCm:
+            ///   - goals:
             ///   - locale:
             ///   - timeZone: IANA time zone (`Area/Location` in any letter case, or `UTC`); stored as ICU's canonical ID
             ///   - onboardingCompleted:
@@ -56,6 +59,7 @@ extension Components {
                 birthDate: Swift.String? = nil,
                 sex: Components.Schemas.MeUpdate.sexPayload? = nil,
                 heightCm: Swift.Double? = nil,
+                goals: [Components.Schemas.ProfileGoal]? = nil,
                 locale: Components.Schemas.MeUpdate.localePayload? = nil,
                 timeZone: Swift.String? = nil,
                 onboardingCompleted: Swift.Bool? = nil
@@ -64,6 +68,7 @@ extension Components {
                 self.birthDate = birthDate
                 self.sex = sex
                 self.heightCm = heightCm
+                self.goals = goals
                 self.locale = locale
                 self.timeZone = timeZone
                 self.onboardingCompleted = onboardingCompleted
@@ -73,6 +78,7 @@ extension Components {
                 case birthDate
                 case sex
                 case heightCm
+                case goals
                 case locale
                 case timeZone
                 case onboardingCompleted
@@ -95,6 +101,10 @@ extension Components {
                     Swift.Double.self,
                     forKey: .heightCm
                 )
+                self.goals = try container.decodeIfPresent(
+                    [Components.Schemas.ProfileGoal].self,
+                    forKey: .goals
+                )
                 self.locale = try container.decodeIfPresent(
                     Components.Schemas.MeUpdate.localePayload.self,
                     forKey: .locale
@@ -112,11 +122,19 @@ extension Components {
                     "birthDate",
                     "sex",
                     "heightCm",
+                    "goals",
                     "locale",
                     "timeZone",
                     "onboardingCompleted"
                 ])
             }
+        }
+        /// - Remark: Generated from `#/components/schemas/ProfileGoal`.
+        @frozen public enum ProfileGoal: String, Codable, Hashable, Sendable, CaseIterable {
+            case endurance = "endurance"
+            case strength = "strength"
+            case weight_loss = "weight_loss"
+            case general_fitness = "general_fitness"
         }
         /// - Remark: Generated from `#/components/schemas/AccountDeletion`.
         public struct AccountDeletion: Codable, Hashable, Sendable {
@@ -147,6 +165,68 @@ extension Components {
                 ])
             }
         }
+        /// - Remark: Generated from `#/components/schemas/ConsentPurpose`.
+        @frozen public enum ConsentPurpose: String, Codable, Hashable, Sendable, CaseIterable {
+            case health_data = "health_data"
+            case ai_nutrition = "ai_nutrition"
+            case ai_coach = "ai_coach"
+        }
+        /// `consentVersion` is required to grant and must be absent to withdraw
+        ///
+        /// - Remark: Generated from `#/components/schemas/ConsentUpdate`.
+        public struct ConsentUpdate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ConsentUpdate/granted`.
+            public var granted: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/ConsentUpdate/consentVersion`.
+            public var consentVersion: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ConsentUpdate/source`.
+            public var source: Components.Schemas.ConsentSource
+            /// Creates a new `ConsentUpdate`.
+            ///
+            /// - Parameters:
+            ///   - granted:
+            ///   - consentVersion:
+            ///   - source:
+            public init(
+                granted: Swift.Bool,
+                consentVersion: Swift.String? = nil,
+                source: Components.Schemas.ConsentSource
+            ) {
+                self.granted = granted
+                self.consentVersion = consentVersion
+                self.source = source
+            }
+            public enum CodingKeys: String, CodingKey {
+                case granted
+                case consentVersion
+                case source
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.granted = try container.decode(
+                    Swift.Bool.self,
+                    forKey: .granted
+                )
+                self.consentVersion = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .consentVersion
+                )
+                self.source = try container.decode(
+                    Components.Schemas.ConsentSource.self,
+                    forKey: .source
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "granted",
+                    "consentVersion",
+                    "source"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ConsentSource`.
+        @frozen public enum ConsentSource: String, Codable, Hashable, Sendable, CaseIterable {
+            case web = "web"
+            case ios = "ios"
+        }
         /// - Remark: Generated from `#/components/schemas/HealthStatus`.
         public struct HealthStatus: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/HealthStatus/status`.
@@ -176,7 +256,7 @@ extension Components {
             public var title: Swift.String
             /// - Remark: Generated from `#/components/schemas/Problem/status`.
             public var status: Swift.Int
-            /// Stable error code: bad_request, unauthorized, device_revoked, forbidden, not_found, method_not_allowed, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, auth_unavailable
+            /// Stable error code: bad_request, unauthorized, device_revoked, forbidden, consent_required, not_found, method_not_allowed, consent_version_outdated, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, auth_unavailable
             ///
             /// - Remark: Generated from `#/components/schemas/Problem/code`.
             public var code: Swift.String
@@ -188,7 +268,7 @@ extension Components {
             ///   - _type: `about:blank`: `title` is the status phrase and `code` tells errors apart
             ///   - title:
             ///   - status:
-            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, forbidden, not_found, method_not_allowed, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, auth_unavailable
+            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, forbidden, consent_required, not_found, method_not_allowed, consent_version_outdated, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, auth_unavailable
             ///   - detail:
             public init(
                 _type: Swift.String,
@@ -229,6 +309,8 @@ extension Components {
             public var sex: Components.Schemas.Me.sexPayload?
             /// - Remark: Generated from `#/components/schemas/Me/heightCm`.
             public var heightCm: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/Me/goals`.
+            public var goals: [Components.Schemas.ProfileGoal]
             /// - Remark: Generated from `#/components/schemas/Me/locale`.
             @frozen public enum localePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case de = "de"
@@ -259,6 +341,7 @@ extension Components {
             ///   - birthDate:
             ///   - sex:
             ///   - heightCm:
+            ///   - goals:
             ///   - locale:
             ///   - timeZone: IANA time zone, as ICU's canonical ID
             ///   - role:
@@ -270,6 +353,7 @@ extension Components {
                 birthDate: Swift.String? = nil,
                 sex: Components.Schemas.Me.sexPayload? = nil,
                 heightCm: Swift.Double? = nil,
+                goals: [Components.Schemas.ProfileGoal],
                 locale: Components.Schemas.Me.localePayload,
                 timeZone: Swift.String,
                 role: Components.Schemas.Me.rolePayload,
@@ -281,6 +365,7 @@ extension Components {
                 self.birthDate = birthDate
                 self.sex = sex
                 self.heightCm = heightCm
+                self.goals = goals
                 self.locale = locale
                 self.timeZone = timeZone
                 self.role = role
@@ -293,11 +378,68 @@ extension Components {
                 case birthDate
                 case sex
                 case heightCm
+                case goals
                 case locale
                 case timeZone
                 case role
                 case onboardingCompletedAt
                 case version
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ConsentList`.
+        public struct ConsentList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ConsentList/consents`.
+            public var consents: [Components.Schemas.Consent]
+            /// Creates a new `ConsentList`.
+            ///
+            /// - Parameters:
+            ///   - consents:
+            public init(consents: [Components.Schemas.Consent]) {
+                self.consents = consents
+            }
+            public enum CodingKeys: String, CodingKey {
+                case consents
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/Consent`.
+        public struct Consent: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Consent/purpose`.
+            public var purpose: Components.Schemas.ConsentPurpose
+            /// - Remark: Generated from `#/components/schemas/Consent/granted`.
+            public var granted: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/Consent/consentVersion`.
+            public var consentVersion: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Consent/grantedAt`.
+            public var grantedAt: Foundation.Date?
+            /// - Remark: Generated from `#/components/schemas/Consent/currentVersion`.
+            public var currentVersion: Swift.String
+            /// Creates a new `Consent`.
+            ///
+            /// - Parameters:
+            ///   - purpose:
+            ///   - granted:
+            ///   - consentVersion:
+            ///   - grantedAt:
+            ///   - currentVersion:
+            public init(
+                purpose: Components.Schemas.ConsentPurpose,
+                granted: Swift.Bool,
+                consentVersion: Swift.String? = nil,
+                grantedAt: Foundation.Date? = nil,
+                currentVersion: Swift.String
+            ) {
+                self.purpose = purpose
+                self.granted = granted
+                self.consentVersion = consentVersion
+                self.grantedAt = grantedAt
+                self.currentVersion = currentVersion
+            }
+            public enum CodingKeys: String, CodingKey {
+                case purpose
+                case granted
+                case consentVersion
+                case grantedAt
+                case currentVersion
             }
         }
     }

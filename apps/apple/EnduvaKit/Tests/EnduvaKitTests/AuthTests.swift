@@ -240,7 +240,7 @@ final class APIStub: URLProtocol, @unchecked Sendable {
         defer { URLProtocol.unregisterClass(APIStub.self) }
         APIStub.answer = (
             200,
-            #"{"id":"0b5f8f6e-6c1e-4b7a-9d6a-3d1f1f3b2c4a","displayName":"Synthetic Sam","birthDate":"1990-04-01","sex":null,"heightCm":181,"locale":"de","timeZone":"Europe/Berlin","role":"user","onboardingCompletedAt":null,"version":1}"#
+            #"{"id":"0b5f8f6e-6c1e-4b7a-9d6a-3d1f1f3b2c4a","displayName":"Synthetic Sam","birthDate":"1990-04-01","sex":null,"heightCm":181,"goals":[],"locale":"de","timeZone":"Europe/Berlin","role":"user","onboardingCompletedAt":null,"version":1}"#
         )
         guard case .loaded(let profile) = await model.loadProfile() else {
             Issue.record("expected the profile")
