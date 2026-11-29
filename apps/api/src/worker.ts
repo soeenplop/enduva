@@ -9,6 +9,7 @@ import pg from 'pg';
 import { pino } from 'pino';
 
 import { InvalidEnvError, loadWorkerEnv, type WorkerEnv } from './config/env.js';
+import { captureError, flushErrorTracking, initErrorTracking } from './error-tracking.js';
 import { safeError } from './logging/safe-error.js';
 
 export const SMOKE_QUEUE = 'smoke';
@@ -24,6 +25,7 @@ function envOrExit(): WorkerEnv {
 }
 
 const env = envOrExit();
+initErrorTracking({ dsn: env.GLITCHTIP_DSN, service: 'worker', environment: env.NODE_ENV });
 const logger = pino({ level: env.LOG_LEVEL, base: { service: 'worker' } });
 
 const pool = new pg.Pool({
@@ -31,7 +33,10 @@ const pool = new pg.Pool({
   max: env.DATABASE_POOL_MAX,
   application_name: 'enduva-worker',
 });
-pool.on('error', (error) => logger.error({ err: safeError(error) }, 'idle database client failed'));
+pool.on('error', (error) => {
+  logger.error({ err: safeError(error) }, 'idle database client failed');
+  captureError(error);
+});
 
 // The login has no privileges of its own (NOINHERIT). The session pooler keeps one session per client connection,
 // so each connection switches to `enduva_worker` once, before its first query.
@@ -59,7 +64,10 @@ const boss = new PgBoss({
   createSchema: false,
   schedule: false,
 });
-boss.on('error', (error) => logger.error({ err: safeError(error) }, 'pg-boss error'));
+boss.on('error', (error) => {
+  logger.error({ err: safeError(error) }, 'pg-boss error');
+  captureError(error);
+});
 
 await boss.start();
 await boss.work(SMOKE_QUEUE, async ([job]) => {
@@ -73,6 +81,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     void boss
       .stop()
       .then(() => pool.end())
+      .then(flushErrorTracking)
       .then(() => process.exit(0));
   });
 }

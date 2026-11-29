@@ -75,6 +75,13 @@ const trustedProxies = z
     error: 'must be comma-separated proxy IPs or CIDRs (or loopback, linklocal, uniquelocal), not a hop count',
   });
 
+/** GlitchTip DSN (`https://<key>@errors.enduva.de/<project>`). Empty or unset turns error tracking off. */
+const glitchtipDsn = z
+  .string()
+  .refine((value) => value === '' || URL.canParse(value), { error: 'must be a DSN URL, or empty' })
+  .transform((value) => (value === '' ? undefined : value))
+  .optional();
+
 const loopbackHosts = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 /** An exact issuer URL: https (plain http only on a loopback host), no trailing slash, query, fragment or credentials. */
@@ -115,6 +122,7 @@ export const envSchema = z.object({
   /** Requests per client IP, endpoint and window. */
   THROTTLE_LIMIT: positiveInt.default(100),
   THROTTLE_TTL_SECONDS: positiveInt.default(60),
+  GLITCHTIP_DSN: glitchtipDsn,
 });
 
 export type Env = z.output<typeof envSchema>;
@@ -127,6 +135,7 @@ export const workerEnvSchema = z.object({
   DATABASE_URL: databaseUrl(WORKER_LOGIN),
   /** Pool size per process, pg-boss maintenance included (06-deployment → Connection budget). */
   DATABASE_POOL_MAX: positiveInt.max(100).default(5),
+  GLITCHTIP_DSN: glitchtipDsn,
 });
 
 export type WorkerEnv = z.output<typeof workerEnvSchema>;

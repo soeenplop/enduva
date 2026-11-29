@@ -37,6 +37,7 @@ process with exit code 1 and a list of the offending variable names (never their
 | `TRUST_PROXY` | empty | Comma-separated IPs/CIDRs of the ingress peers whose `X-Forwarded-For` is honoured: Traefik's own address(es), or a subnet that only trusted proxies can join. **Not** the subnet of Dokploy's `dokploy-network`, `uniquelocal` or `linklocal` (see Client IPs). Empty trusts none. No hop counts |
 | `THROTTLE_LIMIT` / `THROTTLE_TTL_SECONDS` | `100` / `60` | Requests per client IP **and endpoint** per window (see Throttling) |
 | `AUTH_ISSUER` | required | Supabase Auth issuer, compared exactly with a token's `iss`: `https://<project-ref>.supabase.co/auth/v1`, locally `http://127.0.0.1:54321/auth/v1`. https only, except on a loopback host; no trailing slash. The JWKS comes from `<issuer>/.well-known/jwks.json` |
+| `GLITCHTIP_DSN` | empty | DSN of the GlitchTip `api` project. Empty or unset turns error tracking off (see Error tracking) |
 | `AUTH_JWT_ALGORITHM` | `ES256` | The one asymmetric algorithm the project signs access tokens with: `ES256` or `RS256`. HS256 and `none` are never accepted |
 
 Locally, start the database with `pnpm --filter @enduva/db db:start` and `db:reset` ([`packages/db`](../db/README.md)).
@@ -46,9 +47,9 @@ Never point a local process at a hosted project.
 
 `dist/worker.js` runs [pg-boss](https://github.com/timgit/pg-boss) jobs from the same image
 ([`src/worker.ts`](src/worker.ts)). Its environment is `DATABASE_URL`, `DATABASE_POOL_MAX` (default `5`),
-`NODE_ENV` and `LOG_LEVEL`, validated like the API's. `DATABASE_URL` must connect as `enduva_worker_login`
-through Supabase's **session** pooler (port 5432 on the pooler host), never the transaction pooler: each
-connection switches to `enduva_worker` once and keeps that role for its session. Locally use the direct port,
+`GLITCHTIP_DSN` (its own `worker` project), `NODE_ENV` and `LOG_LEVEL`, validated like the API's. `DATABASE_URL`
+must connect as `enduva_worker_login` through Supabase's **session** pooler (port 5432 on the pooler host), never
+the transaction pooler: each connection switches to `enduva_worker` once and keeps that role for its session. Locally use the direct port,
 `postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres`.
 
 - The `pgboss` schema and its queues come from a migration
@@ -135,6 +136,19 @@ connection switches to `enduva_worker` once and keeps that role for its session.
   `428 precondition_required`; outdated, another account's, weak (`W/"…"`), `*` or a list of tags →
   `412 precondition_failed`. HTTP allows `*` and lists, but this endpoint deliberately takes only the single form.
   An invalid body is a bare `400 bad_request` that echoes no input. Both use `Cache-Control: no-store`.
+
+## Error tracking
+
+With `GLITCHTIP_DSN` set, API and worker report unexpected errors to GlitchTip through the Sentry Node SDK
+([`src/error-tracking.ts`](src/error-tracking.ts)): the API every error that becomes a 500 (`ProblemFilter`), with
+our internal user ID, the route pattern and the request ID; the worker database and pg-boss errors; both uncaught
+exceptions and unhandled rejections. Without a DSN the SDK is never started, so local development and CI send nothing.
+
+Every event passes the shared privacy scrubber [`@enduva/error-tracking`](../../packages/error-tracking): no
+bodies, cookies, headers, query strings, local variables or IPs, only a pseudonymous user ID, and **no free text**:
+exception messages (causes included) are replaced, since a message can carry request values, e.g. a
+`DrizzleQueryError` with its bound parameters. The exception type, stack, route and request ID remain; the request
+ID leads to the log lines. There is no tracing.
 
 ## OpenAPI
 
