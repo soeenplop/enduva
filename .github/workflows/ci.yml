@@ -12,7 +12,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # PRs: one run per branch, a new push cancels the old run. Pushes to main: one group per commit,
+  # so every merge commit gets its own run (a shared group would keep only one pending run).
+  group: ci-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
