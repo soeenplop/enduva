@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Header, Headers, Patch, Req, Res } from '@nestjs/common';
-import { type Me, MeUpdate } from '@enduva/contracts';
+import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Patch, Req, Res } from '@nestjs/common';
+import { AccountDeletion, type Me, MeUpdate } from '@enduva/contracts';
 import { profiles, type Transaction } from '@enduva/db';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Response } from 'express';
@@ -80,5 +80,20 @@ export class MeController {
     if (me === undefined) throw new ProblemException('precondition_failed');
     response.setHeader('ETag', etag(me.id, me.version));
     return toMe(me);
+  }
+
+  /**
+   * Deletes the account (task 0.13b). Needs the body `{"confirmation": "DELETE"}`, else a bare `400 bad_request`. In
+   * the request transaction it records the deletion, which makes the session check refuse every token of the account
+   * from the commit on, and revokes the account's devices, so their clients get `401 device_revoked` and wipe local
+   * data. The worker then purges the account (src/account-deletion/purge.ts). `202`, no body.
+   */
+  @Delete()
+  @HttpCode(202)
+  @Header('Cache-Control', 'no-store')
+  async delete(@RequestTx() tx: Transaction, @Body() body: unknown): Promise<void> {
+    if (!AccountDeletion.safeParse(body).success) throw new ProblemException('bad_request');
+    await tx.execute(sql`insert into app.account_deletions (user_id) values (app.current_user_id())`);
+    await tx.execute(sql`update app.devices set revoked_at = now() where revoked_at is null`);
   }
 }

@@ -1,0 +1,101 @@
+// Account deletion, worker side (task 0.13b). `DELETE /v1/me` records the deletion in app.account_deletions and
+// revokes the user's devices; from that commit on the session check refuses the account. The worker then purges it
+// here. Every step is idempotent, so a crash or a failed step is simply retried on the next run, and two workers
+// purging the same account at once do no harm.
+import { type Database, type Transaction, withWorkerScanTx, withWorkerTx } from '@enduva/db';
+import { sql } from 'drizzle-orm';
+
+export interface PurgeDeps {
+  readonly db: Database;
+  /** Hard-deletes the Supabase Auth user; resolves when it is gone (also if it was already). */
+  readonly deleteAuthUser: (userId: string) => Promise<void>;
+  /** Deletes the user's Storage objects. */
+  readonly deleteObjects: (userId: string) => Promise<void>;
+}
+
+/**
+ * Storage hook. No bucket exists yet: each task that adds one (avatars, activity files, meal photos, exports) deletes
+ * the user's objects here, before the Auth user goes, so nothing is left without an owner.
+ */
+export const deleteStorageObjects = (_userId: string): Promise<void> => Promise.resolve();
+
+/**
+ * Purges one account whose deletion was requested:
+ *
+ * 1. Cancels the user's queued jobs (`created`, `retry`) on every queue, so they never run. User jobs carry the user
+ *    in `data.userId`. A job already running checks `isAccountActive` before it writes (see `withActiveUser`).
+ * 2. Deletes the user's rows: deleting the profile cascades to every account table. Same transaction as 1.
+ * 3. Deletes the user's Storage objects.
+ * 4. Hard-deletes the Auth user (and with it every Auth session and refresh token). Last, because its cascade also
+ *    removes a profile that a first request inserted just before the deletion was requested (ADR-0002).
+ * 5. Marks the deletion complete.
+ */
+export async function purgeAccount(deps: PurgeDeps, userId: string): Promise<void> {
+  await withWorkerTx(deps.db, userId, async (tx) => {
+    await tx.execute(
+      sql`update pgboss.job set state = 'cancelled', completed_on = now()
+          where state < 'active' and data ->> 'userId' = ${userId}`,
+    );
+    await tx.execute(sql`delete from app.profiles where user_id = app.current_user_id()`);
+  });
+  await deps.deleteObjects(userId);
+  await deps.deleteAuthUser(userId);
+  await withWorkerTx(deps.db, userId, (tx) =>
+    tx.execute(
+      sql`update app.account_deletions set completed_at = now()
+          where user_id = app.current_user_id() and completed_at is null`,
+    ),
+  );
+}
+
+/** The oldest pending deletions, at most `limit`. */
+export async function pendingDeletions(db: Database, limit = 20): Promise<string[]> {
+  const { rows } = await withWorkerScanTx(db, (tx) =>
+    tx.execute<{ user_id: string }>(
+      sql`select user_id from app.account_deletions where completed_at is null order by requested_at limit ${limit}`,
+    ),
+  );
+  return rows.map((row) => row.user_id);
+}
+
+/**
+ * Runs every pending deletion once. A failed purge stays pending and is retried on the next run; the others go on.
+ * Returns the users whose purge failed.
+ */
+export async function runPendingDeletions(
+  deps: PurgeDeps,
+  onError: (userId: string, error: unknown) => void,
+): Promise<string[]> {
+  const failed: string[] = [];
+  for (const userId of await pendingDeletions(deps.db)) {
+    try {
+      await purgeAccount(deps, userId);
+    } catch (error) {
+      failed.push(userId);
+      onError(userId, error);
+    }
+  }
+  return failed;
+}
+
+/** The user still has a profile and hasn't asked for deletion. For worker transactions acting for that user. */
+export async function isAccountActive(tx: Transaction): Promise<boolean> {
+  const { rows } = await tx.execute<{ active: boolean }>(
+    sql`select exists (select from app.profiles where user_id = app.current_user_id())
+               and not exists (select from app.account_deletions where user_id = app.current_user_id()) as active`,
+  );
+  return rows[0]?.active === true;
+}
+
+/**
+ * How every user job runs its work (02-architecture → Authentication: the account is checked before each queued job
+ * runs): in a worker transaction for the user, only while the account is active. Resolves to `undefined` without
+ * running `fn` if it isn't; the job then just ends.
+ */
+export function withActiveUser<T>(
+  db: Database,
+  userId: string,
+  fn: (tx: Transaction) => Promise<T>,
+): Promise<T | undefined> {
+  return withWorkerTx(db, userId, async (tx) => ((await isAccountActive(tx)) ? fn(tx) : undefined));
+}

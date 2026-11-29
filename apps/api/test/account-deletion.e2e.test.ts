@@ -1,0 +1,176 @@
+// Account deletion end to end (task 0.13b) against the LOCAL Supabase stack: `DELETE /v1/me`, then the worker's purge.
+// Nothing of the deleted user remains (every `app` table with a `user_id`, Auth user and sessions), a job queued
+// before the deletion never runs, and another user's data is untouched.
+import { createDatabase, type Database, type VerifiedClaims, withUserTx } from '@enduva/db';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { authUserDeleter } from '../src/account-deletion/auth-admin.js';
+import {
+  deleteStorageObjects,
+  type PurgeDeps,
+  runPendingDeletions,
+  withActiveUser,
+} from '../src/account-deletion/purge.js';
+import { createFirstProfile } from '../src/auth/account-status.js';
+import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
+import { createTestApp, http, testEnv } from './support.js';
+
+const auth = localAuth();
+if (auth === undefined)
+  console.warn('[skipped] local Supabase is not running: account deletion e2e tests need `db:start` + `db:reset`');
+
+const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
+
+describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', () => {
+  let app: NestExpressApplication;
+  let admin: Database;
+  let api: Database;
+  let deps: PurgeDeps;
+  const users: string[] = [];
+
+  beforeAll(async () => {
+    if (auth === undefined) return;
+    app = await createTestApp(testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth.issuer }));
+    admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
+    api = createDatabase({ connectionString: LOCAL_POOLER_URL, max: 2 });
+    deps = {
+      db: createDatabase({ connectionString: WORKER_URL, max: 2 }),
+      deleteAuthUser: authUserDeleter(auth.issuer.replace(/\/auth\/v1$/, ''), auth.secretKey),
+      deleteObjects: deleteStorageObjects,
+    };
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    if (users.length > 0) {
+      const ids = sql.join(
+        users.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      );
+      await admin.execute(sql`delete from pgboss.job where (data ->> 'userId')::uuid in (${ids})`);
+      await admin.execute(sql`delete from app.account_deletions where user_id in (${ids})`);
+      await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    }
+    await Promise.all([admin?.$client.end(), api?.$client.end(), deps?.db.$client.end()]);
+  });
+
+  async function user(): Promise<Session> {
+    const session = await newUser(auth!);
+    users.push(session.userId);
+    return session;
+  }
+
+  const getMe = (session: Session) => http(app).get('/v1/me').set('authorization', `Bearer ${session.accessToken}`);
+  const deleteMe = (session: Session, body?: unknown) => {
+    const req = http(app).delete('/v1/me').set('authorization', `Bearer ${session.accessToken}`);
+    return body === undefined ? req : req.send(body as object);
+  };
+
+  /** A full account: profile and settings (first request), a device for its session, a consent, an entitlement, and
+   * a job queued for it that would run in an hour. Returns the job's ID. */
+  async function fillAccount(session: Session): Promise<string> {
+    expect((await getMe(session)).status).toBe(200);
+    await admin.execute(
+      sql`insert into app.devices (user_id, kind, auth_session_id) values (${session.userId}, 'web', ${session.sessionId})`,
+    );
+    await admin.execute(
+      sql`insert into app.consents (user_id, purpose, consent_version) values (${session.userId}, 'health_data', 'v1')`,
+    );
+    await admin.execute(
+      sql`insert into app.entitlements (user_id, tier, source) values (${session.userId}, 'premium', 'manual')`,
+    );
+    const { rows } = await admin.execute<{ id: string }>(
+      sql`insert into pgboss.job (name, data, start_after)
+          values ('smoke', ${JSON.stringify({ userId: session.userId })}::jsonb, now() + interval '1 hour')
+          returning id`,
+    );
+    return rows[0]!.id;
+  }
+
+  /** Rows per `app` table that has a `user_id` (the deletion log aside), so tables added later are covered too. */
+  async function rowsOf(userId: string): Promise<Record<string, number>> {
+    const { rows: tables } = await admin.execute<{ table: string }>(
+      sql`select table_name::text as table from information_schema.columns
+          where table_schema = 'app' and column_name = 'user_id' and table_name <> 'account_deletions' order by 1`,
+    );
+    const counts: Record<string, number> = {};
+    for (const { table } of tables) {
+      const { rows } = await admin.execute<{ n: number }>(
+        sql`select count(*)::int as n from ${sql.identifier('app')}.${sql.identifier(table)} where user_id = ${userId}`,
+      );
+      counts[table] = rows[0]!.n;
+    }
+    const { rows } = await admin.execute<{ users: number; sessions: number }>(
+      sql`select (select count(*)::int from auth.users where id = ${userId}) as users,
+                 (select count(*)::int from auth.sessions where user_id = ${userId}) as sessions`,
+    );
+    return { ...counts, 'auth.users': rows[0]!.users, 'auth.sessions': rows[0]!.sessions };
+  }
+
+  const jobState = async (id: string) =>
+    (await admin.execute<{ state: string }>(sql`select state::text from pgboss.job where id = ${id}`)).rows[0]?.state;
+
+  it('deletes everything of the user and cancels their queued jobs, and leaves another user alone', async () => {
+    const [doomed, other] = [await user(), await user()];
+    const [doomedJob, otherJob] = [await fillAccount(doomed), await fillAccount(other)];
+    const otherBefore = await rowsOf(other.userId);
+    expect(Object.values(otherBefore).every((n) => n > 0)).toBe(true);
+
+    // Only the explicit confirmation deletes.
+    for (const body of [undefined, {}, { confirmation: 'delete' }])
+      expect((await deleteMe(doomed, body)).body).toMatchObject({ status: 400, code: 'bad_request' });
+
+    const accepted = await deleteMe(doomed, { confirmation: 'DELETE' });
+    expect(accepted.status).toBe(202);
+    expect(accepted.text).toBe('');
+    // Refused at once: its device is revoked, and the account is disabled before any data is gone.
+    expect((await getMe(doomed)).body).toMatchObject({ status: 401, code: 'device_revoked' });
+
+    expect(await runPendingDeletions(deps, (_userId, error) => expect.fail(String(error)))).toEqual([]);
+
+    const left = await rowsOf(doomed.userId);
+    expect(Object.keys(left)).toEqual(expect.arrayContaining(['profiles', 'devices', 'consents', 'auth.users']));
+    expect(Object.values(left).every((n) => n === 0)).toBe(true);
+    expect(await jobState(doomedJob)).toBe('cancelled');
+    let ran = false;
+    expect(await withActiveUser(deps.db, doomed.userId, () => Promise.resolve((ran = true)))).toBeUndefined();
+    expect(ran).toBe(false);
+    const { rows: log } = await admin.execute<{ completed: boolean }>(
+      sql`select completed_at is not null as completed from app.account_deletions where user_id = ${doomed.userId}`,
+    );
+    expect(log).toEqual([{ completed: true }]);
+
+    expect(await rowsOf(other.userId)).toEqual(otherBefore);
+    expect(await jobState(otherJob)).toBe('created');
+    expect((await getMe(other)).status).toBe(200);
+    expect(await withActiveUser(deps.db, other.userId, () => Promise.resolve('ran'))).toBe('ran');
+  });
+
+  // ADR-0002 → Session check: a first request that created the profile but hadn't committed when the deletion was
+  // requested and purged leaves no row behind (the Auth user's cascade waits for it).
+  it('leaves no profile behind from a first request still open across the deletion', async () => {
+    const session = await user();
+    const claims: VerifiedClaims = { sub: session.userId, role: 'authenticated', session_id: session.sessionId };
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let inserted!: () => void;
+    const insertedOnce = new Promise<void>((resolve) => (inserted = resolve));
+    const firstRequest = withUserTx(api, claims, async (tx) => {
+      await createFirstProfile(tx);
+      inserted();
+      await released;
+    });
+    await insertedOnce;
+    await admin.execute(sql`insert into app.account_deletions (user_id) values (${session.userId})`);
+    const purge = runPendingDeletions(deps, (_userId, error) => expect.fail(String(error)));
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    release();
+    await firstRequest;
+    expect(await purge).toEqual([]);
+    const left = await rowsOf(session.userId);
+    expect(Object.values(left).every((n) => n === 0)).toBe(true);
+  });
+});
