@@ -13,7 +13,7 @@ mirrors [`supabase/config.toml`](../../supabase/config.toml), but with the produ
 | --- | --- |
 | Sign-up | **off** (`disable_signup`, G1.0 sign-up lock). Existing users can still sign in |
 | Site URL | `https://app.enduva.de` |
-| Redirect allow-list | `https://app.enduva.de/auth/callback`, `…/auth/confirm` |
+| Redirect allow-list | `https://app.enduva.de/auth/callback`, `…/auth/confirm`, and the iOS app's `de.enduva.app://auth-callback` (Google sign-in, 0.11b) |
 | Email | email + password on, confirmation required, secure email change, password ≥ 8. Phone, anonymous sign-in and manual linking off |
 | Email templates | confirmation and magic link from [`supabase/templates`](../../supabase/templates) (de/en), with their subjects |
 | Captcha | Turnstile, with the production secret |

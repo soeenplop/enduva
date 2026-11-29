@@ -3,9 +3,20 @@ import SwiftUI
 
 @main
 struct EnduvaApp: App {
+    @State private var auth: AuthModel
+
+    init() {
+        // The values come from the build configuration (Config/Debug.xcconfig, Config/Release.xcconfig); a build
+        // without them is broken, not something a user can fix.
+        guard let config = AppConfig(info: Bundle.main.infoDictionary ?? [:]) else {
+            fatalError("The Enduva* keys are missing from Info.plist")
+        }
+        _auth = State(initialValue: AuthModel(auth: AuthAPI(config: config), store: KeychainTokenStore()))
+    }
+
     var body: some Scene {
         WindowGroup {
-            RootView()
+            RootView(auth: auth)
         }
     }
 }

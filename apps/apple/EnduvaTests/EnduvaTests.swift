@@ -1,5 +1,9 @@
+import EnduvaKit
 import Foundation
+import SwiftUI
 import Testing
+
+@testable import Enduva
 
 /// The String Catalogs compile into one table per language, and the Watch app is embedded in the iPhone app. The
 /// Watch app's own bundle is checked here, inside the embedded copy, because a hosted test on the watchOS simulator
@@ -10,6 +14,25 @@ struct EnduvaTests {
     ])
     func theTaglineIsTranslated(language: String, expected: String) throws {
         #expect(try localized("shell.tagline", in: .main, language: language) == expected)
+    }
+
+    @Test func theDebugBuildSignsInAgainstTheLocalStack() throws {
+        let config = try #require(AppConfig(info: Bundle.main.infoDictionary ?? [:]))
+        #expect(config.supabaseURL.absoluteString == "http://127.0.0.1:54321")
+        #expect(config.api.baseURL.absoluteString == "http://127.0.0.1:3000")
+        #expect(config.oauthCallbackURL.absoluteString == "de.enduva.app://auth-callback")
+    }
+
+    @Test(arguments: [
+        (AuthError.invalidCredentials, "signIn.error.invalidCredentials"),
+        (.emailNotConfirmed, "signIn.error.invalidCredentials"), (.captchaFailed, "signIn.error.captcha"),
+        (.rateLimited, "signIn.error.rateLimited"), (.unavailable, "signIn.error.unavailable"),
+    ])
+    func everySignInErrorHasATranslatedMessage(error: AuthError, key: String) throws {
+        #expect(SignInView.message(for: error) == LocalizedStringKey(key))
+        for language in ["en", "de"] {
+            #expect(try localized(key, in: .main, language: language) != key)
+        }
     }
 
     @Test(arguments: [("en", "In development"), ("de", "In Entwicklung")])

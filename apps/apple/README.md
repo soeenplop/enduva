@@ -37,6 +37,14 @@ which satisfies the required checks. Every push to `main` runs them.
 - **Colors:** `Palette` in EnduvaKit. Its catalog and the apps' `AccentColor`/`LaunchBackground` are generated from
   [`packages/ui/src/tokens.ts`](../../packages/ui/src/tokens.ts) by `pnpm --filter @enduva/ui build`; change the
   tokens, not the catalogs. CI fails on stale catalogs.
+- **Sign-in and API config:** `Config/Debug.xcconfig` points at the local stack (`supabase start`, the API on port
+  3000, Cloudflare's Turnstile test key), `Config/Release.xcconfig` at production. The values reach the app through
+  `Config/Enduva-Info.plist` (`AppConfig` in EnduvaKit); all of them are public. Set your own in the git-ignored
+  `Config/Local.xcconfig`, e.g. your Mac's address to test Debug on a device. Sign-in is email + password with a
+  Turnstile check in a web view, as on the web; Google appears only when Auth reports it enabled and returns through
+  `de.enduva.app://auth-callback`, which must be on Auth's redirect allow-list (`supabase/config.toml`, and
+  `tools/supabase-auth-bootstrap.mjs` for production). Tokens live in the Keychain, which an unsigned build
+  (`CODE_SIGNING_ALLOWED=NO`, as in `scripts/test.sh`) can't write, so such a build forgets the session on relaunch.
 - **Signing:** automatic, Team ID `4K9Y59Z87Y` in `Config/Shared.xcconfig`; the git-ignored `Config/Local.xcconfig`
   can override it. Bundle IDs: `de.enduva.app` and `de.enduva.app.watchkitapp`.
 - **Watch tests:** there is no hosted Watch test target. On CI's watchOS simulator, a test host app fails to launch
