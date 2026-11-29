@@ -117,6 +117,7 @@ jobs:
           API_URL: https://api.enduva.de
           WEB_URL: https://app.enduva.de
           LANDING_URL: https://enduva.de
+          TILES_URL: https://tiles.enduva.de
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           SINCE: ${{ steps.start.outputs.since }}
         run: deploy/scripts/smoke.sh

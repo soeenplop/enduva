@@ -41,6 +41,7 @@
           { "context": "image (api)", "integration_id": 15368 },
           { "context": "image (web)", "integration_id": 15368 },
           { "context": "image (landing)", "integration_id": 15368 },
+          { "context": "image (tiles)", "integration_id": 15368 },
           { "context": "apple", "integration_id": 15368 },
           { "context": "supabase-bootstrap", "integration_id": 15368 }
         ]

@@ -47,9 +47,9 @@ pnpm --filter @enduva/db test:integration
 image() { echo "$registry/enduva-$1@$(jq -r --arg image "$1" '.[$image]' "$DIGESTS")"; }
 since="$(psql "$local_db" -Atc 'select now()')"
 ENDUVA_AUTH_PUBLISHABLE_KEY="$(supabase status -o json | jq -r .PUBLISHABLE_KEY)" \
-  API_IMAGE="$(image api)" WEB_IMAGE="$(image web)" LANDING_IMAGE="$(image landing)" \
+  API_IMAGE="$(image api)" WEB_IMAGE="$(image web)" LANDING_IMAGE="$(image landing)" TILES_IMAGE="$(image tiles)" \
   docker compose -f deploy/compose.yaml up --no-build --quiet-pull --detach
 API_URL=http://127.0.0.1:3000 WEB_URL=http://127.0.0.1:3001 LANDING_URL=http://127.0.0.1:3002 \
-  DB_URL="$local_db" SINCE="$since" deploy/scripts/smoke.sh
+  TILES_URL=http://127.0.0.1:3003 DB_URL="$local_db" SINCE="$since" deploy/scripts/smoke.sh
 
 node tools/receipt-gate.mjs --write "$RECEIPT" --sha "$SHA" --digests "$DIGESTS" --applied "$BASELINE"
