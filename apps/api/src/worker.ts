@@ -90,9 +90,10 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
     if (deleting) return;
     deleting = true;
     try {
-      const { waiting } = await runPendingDeletions(purgeDeps, (userId, error) =>
+      // No user id in the log: it would outlive the deleted account.
+      const { waiting } = await runPendingDeletions(purgeDeps, (_userId, error) =>
         logger.error(
-          { userId, err: safeError(error), ...(error instanceof AuthAdminError ? { status: error.status } : {}) },
+          { err: safeError(error), ...(error instanceof AuthAdminError ? { status: error.status } : {}) },
           'account deletion failed, retrying on the next run',
         ),
       );
