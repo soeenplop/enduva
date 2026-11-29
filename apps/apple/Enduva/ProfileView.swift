@@ -14,7 +14,7 @@ struct ProfileView: View {
                 Section {
                     LabeledContent("profile.email") { Text(verbatim: email) }
                     switch result {
-                    case .loaded(let profile): fields(profile)
+                    case .loaded(let profile, _): fields(profile)
                     case .unavailable:
                         Text("profile.unavailable").foregroundStyle(Palette.danger)
                         Button("profile.retry") { Task { await load() } }
