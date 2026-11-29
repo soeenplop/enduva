@@ -9,15 +9,9 @@ export interface PurgeDeps {
   readonly db: Database;
   /** Hard-deletes the Supabase Auth user; resolves when it is gone (also if it was already). */
   readonly deleteAuthUser: (userId: string) => Promise<void>;
-  /** Deletes the user's Storage objects. */
+  /** Deletes the user's Storage objects in every bucket (`deleteUserObjects`, src/storage), exports included. */
   readonly deleteObjects: (userId: string) => Promise<void>;
 }
-
-/**
- * Storage hook. No bucket exists yet: each task that adds one (avatars, activity files, meal photos, exports) deletes
- * the user's objects here, before the Auth user goes, so nothing is left without an owner.
- */
-export const deleteStorageObjects = (_userId: string): Promise<void> => Promise.resolve();
 
 /**
  * Purges one account whose deletion was requested:

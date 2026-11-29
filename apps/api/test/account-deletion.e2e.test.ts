@@ -7,13 +7,9 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { authUserDeleter } from '../src/account-deletion/auth-admin.js';
-import {
-  deleteStorageObjects,
-  type PurgeDeps,
-  runPendingDeletions,
-  withActiveUser,
-} from '../src/account-deletion/purge.js';
+import { type PurgeDeps, runPendingDeletions, withActiveUser } from '../src/account-deletion/purge.js';
 import { createFirstProfile } from '../src/auth/account-status.js';
+import { deleteUserObjects, supabaseStorage } from '../src/storage/storage.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
@@ -39,7 +35,8 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     deps = {
       db: createDatabase({ connectionString: WORKER_URL, max: 2 }),
       deleteAuthUser: authUserDeleter(auth.issuer.replace(/\/auth\/v1$/, ''), auth.secretKey),
-      deleteObjects: deleteStorageObjects,
+      deleteObjects: (userId) =>
+        deleteUserObjects(supabaseStorage(auth.issuer.replace(/\/auth\/v1$/, ''), auth.secretKey), userId),
     };
   });
 
@@ -82,6 +79,7 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     await admin.execute(
       sql`insert into app.entitlements (user_id, tier, source) values (${session.userId}, 'premium', 'manual')`,
     );
+    await admin.execute(sql`insert into app.data_exports (user_id) values (${session.userId})`);
     const data = JSON.stringify({ userId: session.userId });
     const { rows } = await admin.execute<{ id: string }>(
       sql`insert into pgboss.job (name, data, state, start_after, output)

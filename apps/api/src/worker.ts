@@ -11,10 +11,11 @@ import type pg from 'pg';
 import { pino } from 'pino';
 
 import { AuthAdminError, authUserDeleter } from './account-deletion/auth-admin.js';
-import { deleteStorageObjects, type PurgeDeps, runPendingDeletions } from './account-deletion/purge.js';
+import { type PurgeDeps, runPendingDeletions } from './account-deletion/purge.js';
 import { InvalidEnvError, loadWorkerEnv, type WorkerEnv } from './config/env.js';
 import { captureError, flushErrorTracking, initErrorTracking } from './error-tracking.js';
 import { safeError } from './logging/safe-error.js';
+import { deleteUserObjects, StorageError, supabaseStorage } from './storage/storage.js';
 
 export const SMOKE_QUEUE = 'smoke';
 
@@ -81,27 +82,25 @@ await boss.work(SMOKE_QUEUE, async ([job]) => {
 });
 logger.info({ jobId: await boss.send(SMOKE_QUEUE, {}) }, 'smoke job enqueued');
 
-// Account deletion needs the Auth Admin API. Without its credentials (local image checks) no deletion runs; the
-// requested ones stay pending, and their accounts stay refused.
+// Account deletion needs the Auth Admin API and Storage. Without their credentials (local image checks) no deletion
+// runs; the requested ones stay pending, and their accounts stay refused.
 const DELETION_INTERVAL_MS = 15_000;
 let deletionTimer: NodeJS.Timeout | undefined;
 if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
   logger.warn('account deletion disabled: SUPABASE_URL and SUPABASE_SECRET_KEY are not set');
 } else {
+  const storage = supabaseStorage(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY);
   const purgeDeps: PurgeDeps = {
     db,
     deleteAuthUser: authUserDeleter(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY),
-    deleteObjects: deleteStorageObjects,
+    deleteObjects: (userId) => deleteUserObjects(storage, userId),
   };
-  let deleting = false;
   const deletePendingAccounts = async (): Promise<void> => {
-    if (deleting) return;
-    deleting = true;
     try {
       // No user id in the log or the error event: it would outlive the deleted account.
       const { waiting } = await runPendingDeletions(purgeDeps, (_userId, error) => {
         logger.error(
-          { err: safeError(error), ...(error instanceof AuthAdminError ? { status: error.status } : {}) },
+          { err: safeError(error), ...statusOf(error) },
           'account deletion failed, retrying on the next run',
         );
         captureError(error);
@@ -111,12 +110,26 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
     } catch (error) {
       logger.error({ err: safeError(error) }, 'listing pending account deletions failed');
       captureError(error);
-    } finally {
-      deleting = false;
     }
   };
-  await deletePendingAccounts();
-  deletionTimer = setInterval(() => void deletePendingAccounts(), DELETION_INTERVAL_MS);
+  // One run at a time: a slow run makes the timer skip a tick instead of overlapping.
+  let running = false;
+  const runAccountJobs = async (): Promise<void> => {
+    if (running) return;
+    running = true;
+    try {
+      await deletePendingAccounts();
+    } finally {
+      running = false;
+    }
+  };
+  await runAccountJobs();
+  deletionTimer = setInterval(() => void runAccountJobs(), DELETION_INTERVAL_MS);
+}
+
+/** The HTTP status of a failed Supabase Admin or Storage request, the only detail logged about it. */
+function statusOf(error: unknown): { status?: number } {
+  return error instanceof AuthAdminError || error instanceof StorageError ? { status: error.status } : {};
 }
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
