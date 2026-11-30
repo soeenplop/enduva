@@ -19,6 +19,13 @@ test('keeps a single-sample spike that striding would drop', () => {
   expect(lttb(xs, ys, 50)).toContain(503);
 });
 
+test('the last interior point can be chosen despite floating-point bucket edges', () => {
+  // 63 points into 9: (61 / 7) * 7 rounds below 61, which used to leave index 61 out of every bucket.
+  const xs = Array.from({ length: 63 }, (_, i) => i);
+  const ys = xs.map((i) => (i === 61 ? 200 : 100));
+  expect(lttb(xs, ys, 9)).toContain(61);
+});
+
 test('returns all valid samples when there are fewer than the threshold', () => {
   expect(lttb([0, 1, 2, 3], [1, null, 3, 4], 10)).toEqual([0, 2, 3]);
 });

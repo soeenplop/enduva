@@ -20,13 +20,16 @@ export function lttb(xs: readonly number[], ys: Column, threshold: number): numb
   if (n <= threshold) return valid;
   const x = (k: number) => xs[valid[k]!]!;
   const y = (k: number) => ys[valid[k]!]!;
-  const every = (n - 2) / (threshold - 2);
+  const buckets = threshold - 2;
+  // First index of a bucket. The integer numerator keeps the edges exact: `(n - 2) / buckets * buckets` can round
+  // below `n - 2` and leave the last interior point out of every bucket.
+  const edge = (bucket: number) => Math.floor((bucket * (n - 2)) / buckets) + 1;
   const out = [valid[0]!];
   let a = 0;
-  for (let bucket = 0; bucket < threshold - 2; bucket++) {
-    const start = Math.floor(bucket * every) + 1;
-    const end = Math.floor((bucket + 1) * every) + 1;
-    const nextEnd = Math.min(Math.floor((bucket + 2) * every) + 1, n);
+  for (let bucket = 0; bucket < buckets; bucket++) {
+    const start = edge(bucket);
+    const end = edge(bucket + 1);
+    const nextEnd = Math.min(edge(bucket + 2), n);
     let avgX = 0;
     let avgY = 0;
     for (let k = end; k < nextEnd; k++) {
