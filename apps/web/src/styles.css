@@ -3,20 +3,27 @@
    `text-muted` switch with the theme on their own. */
 @import 'tailwindcss';
 @import '@enduva/ui/tokens.css';
-/* Manrope (SIL OFL), self-hosted. */
+/* Manrope for headings and numbers, Source Sans 3 for text (both SIL OFL), self-hosted. */
 @import '@fontsource-variable/manrope/wght.css';
+@import '@fontsource-variable/source-sans-3/wght.css';
 
 @theme inline {
   --color-*: initial;
   --color-background: var(--enduva-color-background);
   --color-surface: var(--enduva-color-surface);
+  --color-surface-muted: var(--enduva-color-surface-muted);
+  --color-surface-strong: var(--enduva-color-surface-strong);
   --color-text: var(--enduva-color-text);
   --color-muted: var(--enduva-color-muted);
   --color-primary: var(--enduva-color-primary);
   --color-on-primary: var(--enduva-color-on-primary);
+  --color-primary-container: var(--enduva-color-primary-container);
+  --color-on-primary-container: var(--enduva-color-on-primary-container);
+  --color-secondary: var(--enduva-color-secondary);
   --color-accent: var(--enduva-color-accent);
   --color-on-accent: var(--enduva-color-on-accent);
   --color-border: var(--enduva-color-border);
+  --color-outline: var(--enduva-color-outline);
   --color-success: var(--enduva-color-success);
   --color-warning: var(--enduva-color-warning);
   --color-danger: var(--enduva-color-danger);
@@ -24,11 +31,13 @@
   --radius-md: var(--enduva-radii-md);
   --radius-lg: var(--enduva-radii-lg);
   --radius-pill: var(--enduva-radii-pill);
-  --font-body: 'Manrope Variable', var(--enduva-fonts-body);
+  --font-body: var(--enduva-fonts-body);
+  --font-headline: var(--enduva-fonts-heading);
   --text-caption: var(--enduva-type-label-sm);
   --text-small: var(--enduva-type-body-sm);
   --text-body: var(--enduva-type-body-lg);
   --text-lead: var(--enduva-type-headline-sm);
+  --text-title: var(--enduva-type-headline-md);
   --text-heading: var(--enduva-type-headline-lg);
   --text-display: var(--enduva-type-display);
 }
@@ -37,12 +46,29 @@
   h1,
   h2,
   h3 {
+    font-family: var(--enduva-fonts-heading);
+    font-weight: 700;
     line-height: 1.15;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.015em;
     text-wrap: balance;
     /* Long German compounds must wrap at 320 CSS px (WCAG 1.4.10 Reflow), as on the landing page. */
     hyphens: auto;
     overflow-wrap: anywhere;
+  }
+
+  /* As on the landing page: a primary ring on every focusable element, kept off the skip target. */
+  :focus-visible {
+    outline: 2px solid var(--enduva-color-primary);
+    outline-offset: 2px;
+  }
+
+  main:focus {
+    outline: none;
+  }
+
+  /* Anchored sections (the sidebar's profile links) stay clear of the sticky header. */
+  [id] {
+    scroll-margin-top: 6rem;
   }
 
   .brand-mark-tile {
@@ -53,11 +79,20 @@
     fill: var(--enduva-color-on-primary);
   }
 
-  /* Chevron for selects with `appearance-none` (components/form.tsx). A mid-tone that reads on both themes. */
+  /* Chevron for selects with `appearance-none` (components/form.tsx). The outline tone reads on both themes. */
   .select-chevron {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238a7f75' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2372787e' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
     background-position: right 0.75rem center;
     background-repeat: no-repeat;
     background-size: 1rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    a,
+    button {
+      transition:
+        background-color 100ms ease-out,
+        color 100ms ease-out;
+    }
   }
 }

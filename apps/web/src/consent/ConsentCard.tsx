@@ -60,8 +60,11 @@ export function ConsentCard({ consent, userId }: Readonly<{ consent: Consent; us
   }
 
   return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-2 rounded-md border border-border p-4">
-      <h3 id={titleId} className="font-bold">
+    <section
+      aria-labelledby={titleId}
+      className="flex flex-col gap-2 rounded-lg border border-border bg-surface-muted p-4"
+    >
+      <h3 id={titleId} className="text-body">
         {text.title()}
       </h3>
       {wording === undefined ? (
