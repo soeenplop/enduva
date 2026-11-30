@@ -60,8 +60,8 @@ public final class ConsentsModel {
         }
     }
 
-    /// Gives (for the text this app shows) or withdraws one purpose. After a failed write the list is read again: the
-    /// write may have reached the server, and a load that overlapped it skipped this purpose, so its state is unknown.
+    /// Gives (for the text this app shows) or withdraws one purpose. After a failed write the purpose is unknown (the
+    /// write may have reached the server) and the list is read again; it stays unknown if that read fails too.
     public func set(_ purpose: ConsentPurpose, granted: Bool) async {
         pending.insert(purpose)
         touch(purpose)
@@ -70,6 +70,8 @@ public final class ConsentsModel {
             pending.remove(purpose)
         }
         guard await write(purpose, granted: granted) == .unavailable else { return }
+        // The write may have reached the server: the old state is no longer known, until a read returns it.
+        consents[purpose] = nil
         await load()
         failure = .unavailable
     }

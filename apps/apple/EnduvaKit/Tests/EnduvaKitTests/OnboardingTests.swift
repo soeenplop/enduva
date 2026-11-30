@@ -92,6 +92,19 @@ extension APIClientTests {
         #expect(consents.failure == .unavailable && consents.pending.isEmpty)
     }
 
+    /// A grant whose answer is lost and whose re-read fails too: unknown (Settings shows retry), never the old state.
+    @Test func aFailedWriteAndAFailedReReadLeaveThePurposeUnknown() async {
+        let failed = (503, #"{"type":"about:blank","title":"x","status":503,"code":"x"}"#)
+        server.answer = (200, #"{"consents":[\#(Self.consent("ai_coach", granted: false))]}"#)
+        let consents = ConsentsModel(auth: model)
+        await consents.load()
+        #expect(consents.isKnown(.ai_coach) && !consents.isGranted(.ai_coach))
+        server.answer = failed
+        await consents.set(.ai_coach, granted: true)
+        // `loaded` with an unknown purpose: its row shows "Unknown" and the retry button.
+        #expect(consents.loaded && !consents.isKnown(.ai_coach) && consents.failure == .unavailable)
+    }
+
     @Test func givesAndWithdrawsOnePurposeWithTheShownTextAndTheSource() async {
         let consents = ConsentsModel(auth: model)
         server.answer = (200, Self.consent("ai_nutrition", granted: true))
