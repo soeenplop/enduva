@@ -31,7 +31,8 @@ export interface GradedSpeed {
 
 /**
  * Grade-adjusted speed over the moving intervals of a stream, resampled to one value per second of moving time
- * (pauses removed). Returns `null` without distance.
+ * (pauses removed): each value is the time-weighted mean over its second. A trailing partial second is left out.
+ * Returns `null` without distance.
  */
 export function gradedSpeed(stream: ActivityStream, sport: EnduranceSport): GradedSpeed | null {
   const distance = cumulativeDistance(stream);
@@ -40,16 +41,26 @@ export function gradedSpeed(stream: ActivityStream, sport: EnduranceSport): Grad
   const moving = movingIntervals(stream, { minSpeedMps: MOVING_SPEED_THRESHOLD_MPS[sport] });
   const perSecond: number[] = [];
   let movingS = 0;
+  // Graded distance of the current one-second bin of moving time. Each interval adds its speed times its overlap
+  // with the bin, so a bin is the time-weighted mean of every interval inside it, whatever the sample spacing.
+  let bin = 0;
   moving.forEach((isMoving, i) => {
     if (!isMoving) return;
     const dt = stream.time[i + 1]! - stream.time[i]!;
     const dd = distance[i + 1]! - distance[i]!;
     const grade = altitude && dd >= MIN_GRADE_DISTANCE_M ? (altitude[i + 1]! - altitude[i]!) / dd : 0;
     const speed = (dd / dt) * gradeFactor(grade);
-    // Emit one value for every whole second of moving time this interval crosses.
-    const before = Math.floor(movingS);
-    movingS += dt;
-    for (let s = before; s < Math.floor(movingS); s++) perSecond.push(speed);
+    const end = movingS + dt;
+    while (movingS < end) {
+      const binEnd = Math.floor(movingS) + 1;
+      const next = Math.min(end, binEnd);
+      bin += speed * (next - movingS);
+      if (next === binEnd) {
+        perSecond.push(bin);
+        bin = 0;
+      }
+      movingS = next;
+    }
   });
   return { movingS, perSecond };
 }
