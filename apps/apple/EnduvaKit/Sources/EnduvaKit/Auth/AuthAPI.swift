@@ -68,18 +68,30 @@ public struct AuthAPI: Sendable {
         try tokens(from: await post("token?grant_type=pkce", ["auth_code": code, "code_verifier": verifier]))
     }
 
+    /// Signs in with an OpenID Connect ID token from a native provider sign-in (Sign in with Apple, task 0.14). `nonce`
+    /// is the raw nonce whose SHA-256 the app put into the Apple request; Auth checks the token's `nonce` against it.
+    public func signIn(provider: String, idToken: String, nonce: String) async throws(AuthError) -> AuthTokens {
+        try tokens(
+            from: await post("token?grant_type=id_token", ["provider": provider, "id_token": idToken, "nonce": nonce]))
+    }
+
     /// Ends this session at Auth (`scope=local`: the user's other devices stay signed in).
     public func signOut(accessToken: String) async throws(AuthError) {
         _ = try await post("logout?scope=local", [:], accessToken: accessToken)
     }
 
     /// Whether Google sign-in is enabled for the project (Auth's public settings). False if Auth can't be asked.
-    public func googleEnabled() async -> Bool {
+    public func googleEnabled() async -> Bool { await providerEnabled("google") }
+
+    /// Whether Sign in with Apple is enabled for the project. False if Auth can't be asked.
+    public func appleEnabled() async -> Bool { await providerEnabled("apple") }
+
+    private func providerEnabled(_ provider: String) async -> Bool {
         guard let (data, response) = try? await send(request("settings")),
             (response as? HTTPURLResponse)?.statusCode == 200,
             let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return false }
-        return (body["external"] as? [String: Any])?["google"] as? Bool == true
+        return (body["external"] as? [String: Any])?[provider] as? Bool == true
     }
 
     /// The URL that starts an OAuth sign-in at Auth, which redirects to `config.oauthCallbackURL` with `?code=`.
@@ -167,6 +179,24 @@ public struct PKCE: Sendable {
     init(verifier: String) {
         self.verifier = verifier
         challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64URL
+    }
+}
+
+/// The nonce of a Sign in with Apple request: the raw value goes to Auth, its SHA-256 (hex) into the Apple request,
+/// so an ID token can't be replayed into another sign-in.
+public struct AppleNonce: Sendable {
+    public let raw: String
+    public let hashed: String
+
+    public init() {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        for index in bytes.indices { bytes[index] = UInt8.random(in: .min ... .max) }
+        self.init(raw: Data(bytes).base64URL)
+    }
+
+    init(raw: String) {
+        self.raw = raw
+        hashed = SHA256.hash(data: Data(raw.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 }
 

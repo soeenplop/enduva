@@ -65,13 +65,13 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
   );
 }
 
-/** Signed in: the sidebar and the page side by side (stacked on narrow screens). Signed out: the page alone. */
+/** Signed in from `lg`: the sidebar and the page side by side. Otherwise the page alone (the menu sheet has the links). */
 function Layout({ children }: Readonly<{ children: ReactNode }>) {
   const { data: viewer } = useQuery(viewerQuery);
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col lg:flex-row">
       {viewer && <AppSidebar />}
-      <main id="main" tabIndex={-1} className="w-full min-w-0 flex-1 px-4 py-8 sm:px-6 lg:py-10">
+      <main id="main" tabIndex={-1} className="w-full min-w-0 flex-1 px-4 py-4 sm:px-6 sm:py-8 lg:py-10">
         {children}
       </main>
     </div>

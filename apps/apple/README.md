@@ -54,6 +54,13 @@ build number is the workflow's run number. Steps, secrets and the sign-in check 
   `de.enduva.app://auth-callback`, which must be on Auth's redirect allow-list (`supabase/config.toml`, and
   `tools/supabase-auth-bootstrap.mjs` for production). Tokens live in the Keychain, which an unsigned build
   (`CODE_SIGNING_ALLOWED=NO`, as in `scripts/test.sh`) can't write, so such a build forgets the session on relaunch.
+- **Sign in with Apple** (task 0.14): native `ASAuthorizationAppleIDProvider` with a nonce (its SHA-256 to Apple,
+  the raw value to Auth's `id_token` grant), shown when Auth enables Apple. The entitlement is in
+  `Config/Enduva.entitlements`. After signing in, the app sends Apple's `authorizationCode` to
+  `POST /v1/me/apple/tokens`; the API redeems it with the bundle ID and keeps the refresh token, so account deletion
+  (Profile → Delete account) revokes the Apple authorization. If the API has none (`GET /v1/me/apple`), deletion
+  first asks the user to confirm with Apple; if that fails, it deletes anyway and explains how to remove Enduva under
+  Settings → Sign in with Apple. Needs a signed build on a device or a simulator with an Apple ID.
 - **Signing:** automatic, Team ID `4K9Y59Z87Y` in `Config/Shared.xcconfig`; the git-ignored `Config/Local.xcconfig`
   can override it. Bundle IDs: `de.enduva.app` and `de.enduva.app.watchkitapp`.
 - **Watch tests:** there is no hosted Watch test target. On CI's watchOS simulator, a test host app fails to launch

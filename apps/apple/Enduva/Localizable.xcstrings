@@ -239,6 +239,159 @@
         }
       }
     },
+    "delete.apple.anyway" : {
+      "comment" : "Deletes the account without revoking Sign in with Apple.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trotzdem löschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete anyway"
+          }
+        }
+      }
+    },
+    "delete.apple.manual" : {
+      "comment" : "Confirming with Apple failed: how to remove Enduva from the Apple ID by hand.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das hat nicht geklappt. Du kannst dein Konto trotzdem löschen und Enduva danach selbst entfernen: Einstellungen → dein Name → Anmelden & Sicherheit → Mit Apple anmelden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That didn't work. You can delete your account anyway and then remove Enduva yourself: Settings → your name → Sign-In & Security → Sign in with Apple."
+          }
+        }
+      }
+    },
+    "delete.apple.text" : {
+      "comment" : "Before deleting an Apple account: confirm with Apple so Enduva is also removed from the Apple ID.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du meldest dich mit Apple an. Bestätige mit Apple, damit beim Löschen deines Kontos Enduva auch aus deiner Apple-ID entfernt wird."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You sign in with Apple. Confirm with Apple, so that deleting your account also removes Enduva from your Apple ID."
+          }
+        }
+      }
+    },
+    "delete.confirm" : {
+      "comment" : "Button that deletes the account for good.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endgültig löschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete permanently"
+          }
+        }
+      }
+    },
+    "delete.confirmText" : {
+      "comment" : "Message of the account deletion confirmation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Konto und alle deine Daten werden endgültig gelöscht, und du wirst auf allen Geräten abgemeldet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your account and all of your data will be deleted permanently, and you'll be signed out on every device."
+          }
+        }
+      }
+    },
+    "delete.confirmTitle" : {
+      "comment" : "Title of the account deletion confirmation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto löschen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete your account?"
+          }
+        }
+      }
+    },
+    "delete.error" : {
+      "comment" : "Account deletion failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Konto konnte nicht gelöscht werden. Versuch es später noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your account couldn't be deleted. Try again later."
+          }
+        }
+      }
+    },
+    "delete.start" : {
+      "comment" : "Button that starts deleting the account.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto löschen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete account…"
+          }
+        }
+      }
+    },
+    "delete.text" : {
+      "comment" : "Footer of the account deletion section.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löscht dein Konto und alle deine Daten endgültig. Das lässt sich nicht rückgängig machen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deletes your account and all of your data for good. This can't be undone."
+          }
+        }
+      }
+    },
     "goal.endurance" : {
       "comment" : "Onboarding goal.",
       "localizations" : {
@@ -762,6 +915,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Email"
+          }
+        }
+      }
+    },
+    "signIn.error.apple" : {
+      "comment" : "Sign in with Apple failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anmeldung mit Apple hat nicht geklappt. Versuch es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing in with Apple didn't work. Try again."
           }
         }
       }

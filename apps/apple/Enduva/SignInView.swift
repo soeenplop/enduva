@@ -2,7 +2,7 @@ import AuthenticationServices
 import EnduvaKit
 import SwiftUI
 
-/// Sign-in with email and password, as on the web, and with Google when Auth has it enabled. There is no sign-up:
+/// Sign-in with email and password, as on the web, and with Apple and Google when Auth has them enabled. There is no sign-up:
 /// it is locked on production until G1 (G1.0), so the screen says accounts are invite-only for now.
 struct SignInView: View {
     let auth: AuthModel
@@ -16,6 +16,10 @@ struct SignInView: View {
     @State private var pending = false
     @State private var error: LocalizedStringKey?
     @State private var googleEnabled = false
+    @State private var appleEnabled = false
+    /// The nonce of the Apple request in flight: its hash goes to Apple, the raw value to Auth. Used once: a
+    /// completion without one (a duplicate) is ignored.
+    @State private var appleNonce: AppleNonce?
 
     var body: some View {
         ScrollView {
@@ -50,6 +54,18 @@ struct SignInView: View {
                 .controlSize(.large)
                 .disabled(!canSubmit)
                 .accessibilityIdentifier("signIn.submit")
+                if appleEnabled {
+                    SignInWithAppleButton(.signIn) { request in
+                        let nonce = AppleNonce()
+                        appleNonce = nonce
+                        request.requestedScopes = [.email]
+                        request.nonce = nonce.hashed
+                    } onCompletion: { result in
+                        signInWithApple(result)
+                    }
+                    .frame(height: 50)
+                    .disabled(pending)
+                }
                 if googleEnabled {
                     Button(action: signInWithGoogle) {
                         Text("signIn.google").frame(maxWidth: .infinity)
@@ -66,7 +82,11 @@ struct SignInView: View {
         .scrollDismissesKeyboard(.interactively)
         .foregroundStyle(Palette.text)
         .background(Palette.background)
-        .task { googleEnabled = await auth.googleEnabled() }
+        .task {
+            async let google = auth.googleEnabled()
+            async let apple = auth.appleEnabled()
+            (googleEnabled, appleEnabled) = await (google, apple)
+        }
     }
 
     private var canSubmit: Bool { !pending && !email.isEmpty && !password.isEmpty && captchaToken != nil }
@@ -79,6 +99,26 @@ struct SignInView: View {
                 attempt += 1
             }
             try await auth.signIn(email: email, password: password, captchaToken: captchaToken)
+        }
+    }
+
+    /// Native Sign in with Apple: Auth signs in with the ID token, and the authorization code goes to the API so that
+    /// deleting the account can revoke the Apple authorization (task 0.14).
+    private func signInWithApple(_ result: Result<ASAuthorization, any Error>) {
+        guard let nonce = appleNonce?.raw else { return }
+        appleNonce = nil
+        run {
+            let authorization: ASAuthorization
+            switch result {
+            case .success(let value): authorization = value
+            case .failure(ASAuthorizationError.canceled): return
+            case .failure: throw AppleSignInFailed()
+            }
+            guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+                let idToken = credential.identityToken.flatMap({ String(data: $0, encoding: .utf8) })
+            else { throw AppleSignInFailed() }
+            let code = credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
+            try await auth.signInWithApple(idToken: idToken, nonce: nonce, authorizationCode: code)
         }
     }
 
@@ -112,6 +152,8 @@ struct SignInView: View {
                 try await action()
             } catch let failure as AuthError {
                 error = Self.message(for: failure)
+            } catch is AppleSignInFailed {
+                self.error = "signIn.error.apple"
             } catch {
                 self.error = "signIn.error.google"
             }
@@ -130,3 +172,5 @@ struct SignInView: View {
 }
 
 private struct GoogleSignInFailed: Error {}
+
+private struct AppleSignInFailed: Error {}

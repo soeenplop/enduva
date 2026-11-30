@@ -32,6 +32,8 @@ struct OnboardingView: View {
                     Button("onboarding.skip") { save(OnboardingModel.skip) }.disabled(saving)
                 }
                 .fjordCard()
+                // Deletion needs no finished onboarding and no profile write (App Review 5.1.1(v)).
+                DeleteAccountSection(auth: auth).fjordCard()
             }
             .fjordList()
             .navigationTitle(Text("onboarding.title"))
