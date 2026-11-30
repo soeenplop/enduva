@@ -15,6 +15,9 @@ export const EXPORTED_TABLES = [
   'data_exports',
   'apple_tokens',
   'sync_mutations',
+  // Tombstones included: the user's data until the purge (ADR-0004). Full streams are the `activity-streams` objects.
+  'activities',
+  'activity_streams',
 ] as const;
 
 /**
