@@ -307,6 +307,9 @@ function appleSecretOk() {
   );
 }
 
+// Synthetic, credential-shaped values for the self-test: error output must never echo them.
+const ECHOED_CODES = ['sb_secret_abc123XYZ', 'sbp_0123456789abcdef', 're_SMTPpass_42', 'leaked eyJ.secret']; // gitleaks:allow
+
 function selfTest() {
   const env = { TURNSTILE_SECRET: 't' };
   const desired = desiredConfig(env, (name) => `<p>${name}</p>`);
@@ -361,7 +364,7 @@ function selfTest() {
     ],
     [
       'a credential echoed in the code field itself is printed as unknown',
-      ['sb_secret_abc123XYZ', 'sbp_0123456789abcdef', 're_SMTPpass_42', 'leaked eyJ.secret'].every(
+      ECHOED_CODES.every(
         (code) =>
           managementError('PATCH', '/x', 500, JSON.stringify({ code })).message === 'PATCH /x: HTTP 500 (unknown)' &&
           errorCode(JSON.stringify({ error: code })) === 'unknown',
