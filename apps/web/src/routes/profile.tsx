@@ -18,11 +18,14 @@ import { getLocale, setLocale } from '../paraglide/runtime.js';
 import {
   type AccountDeletionResult,
   deleteAccount,
+  getAppleDeletionStatus,
   type Profile,
+  startAppleReauth,
   type ProfileSave,
   updateProfile,
 } from '../profile/functions';
 import { type DataExportResult, getExportStatus, startExport } from '../profile/data-export';
+import { appleDeletionGate } from '../profile/apple-gate';
 import { profileQuery } from '../profile/queries';
 import { viewerQuery } from '../auth/queries';
 import { ConsentCards } from '../consent/ConsentCard';
@@ -369,6 +372,24 @@ function DeleteAccount({ userId, onDeleted }: Readonly<{ userId: string; onDelet
   const queryClient = useQueryClient();
   const hydrated = useHydrated();
   const [step, setStep] = useState<'idle' | 'confirm' | 'pending' | 'failed'>('idle');
+  // Apple accounts (task 0.14): the server must hold an Apple token to revoke the authorization on deletion.
+  const appleKey = ['apple-deletion-status', userId];
+  const apple = useQuery({
+    queryKey: appleKey,
+    queryFn: () => getAppleDeletionStatus(),
+    enabled: step !== 'idle',
+    staleTime: 0,
+    gcTime: 0,
+  });
+  // The final step waits for this attempt's answer, so an Apple account always sees the re-auth or the manual
+  // instructions (appleDeletionGate).
+  const { loading: appleLoading, reauth: appleReauth, unknown: appleUnknown } = appleDeletionGate(apple);
+
+  /** Each confirmation asks again: an earlier answer is dropped, so it can't enable Delete while the new one runs. */
+  function openConfirmation() {
+    queryClient.removeQueries({ queryKey: appleKey });
+    setStep('confirm');
+  }
 
   async function confirm() {
     setStep('pending');
@@ -395,7 +416,7 @@ function DeleteAccount({ userId, onDeleted }: Readonly<{ userId: string; onDelet
           type="button"
           className={`${secondaryButton} self-start`}
           disabled={!hydrated}
-          onClick={() => setStep('confirm')}
+          onClick={openConfirmation}
         >
           {m.profile_delete_start()}
         </button>
@@ -404,9 +425,16 @@ function DeleteAccount({ userId, onDeleted }: Readonly<{ userId: string; onDelet
           <p role="alert" className="font-semibold">
             {m.profile_delete_confirm_text()}
           </p>
+          {appleReauth && <AppleReauth />}
+          {appleUnknown && <p className="text-muted">{m.profile_delete_apple_unknown()}</p>}
           {step === 'failed' && <p className="text-danger">{m.profile_delete_error()}</p>}
           <div className="flex flex-wrap gap-3">
-            <button type="button" className={dangerButton} disabled={step === 'pending'} onClick={() => void confirm()}>
+            <button
+              type="button"
+              className={dangerButton}
+              disabled={step === 'pending' || appleLoading}
+              onClick={() => void confirm()}
+            >
               {m.profile_delete_confirm()}
             </button>
             <button
@@ -421,5 +449,32 @@ function DeleteAccount({ userId, onDeleted }: Readonly<{ userId: string; onDelet
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * The account signs in with Apple but the server has no Apple token to revoke: confirm with Apple first, which
+ * hands the server one and comes back here. Deleting without it still works; then the user removes Enduva from
+ * their Apple ID themselves, as the second paragraph says.
+ */
+function AppleReauth() {
+  const [pending, setPending] = useState(false);
+  async function start() {
+    setPending(true);
+    try {
+      const { url } = await startAppleReauth();
+      window.location.assign(url);
+    } catch {
+      setPending(false);
+    }
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <p>{m.profile_delete_apple_text()}</p>
+      <button type="button" className={`${secondaryButton} self-start`} disabled={pending} onClick={() => void start()}>
+        {m.profile_delete_apple_button()}
+      </button>
+      <p className="text-muted">{m.profile_delete_apple_manual()}</p>
+    </div>
   );
 }

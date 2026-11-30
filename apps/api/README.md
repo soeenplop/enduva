@@ -39,7 +39,7 @@ process with exit code 1 and a list of the offending variable names (never their
 | `AUTH_ISSUER` | required | Supabase Auth issuer, compared exactly with a token's `iss`: `https://<project-ref>.supabase.co/auth/v1`, locally `http://127.0.0.1:54321/auth/v1`. https only, except on a loopback host; no trailing slash. The JWKS comes from `<issuer>/.well-known/jwks.json` |
 | `GLITCHTIP_DSN` | empty | DSN of the GlitchTip `api` project. Empty or unset turns error tracking off (see Error tracking) |
 | `SUPABASE_URL` + `SUPABASE_SECRET_KEY` | unset | Supabase project URL and secret key, set together, for Storage: the API streams data exports to their owner (see Data export). Unset: downloads answer `503 storage_unavailable`. The key is never logged |
-| `APPLE_SIGNIN_TEAM_ID`, `APPLE_SIGNIN_KEY_ID`, `APPLE_SIGNIN_P8`, `APPLE_TOKEN_ENCRYPTION_KEY` | unset | Sign in with Apple, set together (see Sign in with Apple). The `.p8` is base64 of the PEM; the token key is 32 bytes, base64. Unset: no Apple token is stored or revoked. Never logged |
+| `APPLE_SIGNIN_TEAM_ID`, `APPLE_SIGNIN_KEY_ID`, `APPLE_SIGNIN_P8`, `APPLE_TOKEN_ENCRYPTION_KEY` | unset | Sign in with Apple, set together (see Sign in with Apple). The `.p8` is base64 of the PEM; the token key is 32 bytes, base64. Unset: `POST /v1/me/apple/tokens` answers `503 apple_unavailable`. Never logged |
 | `APPLE_IOS_CLIENT_ID` / `APPLE_WEB_CLIENT_ID` | `de.enduva.app` / `de.enduva.web` | Apple client IDs: the bundle ID and the web Services ID |
 | `APPLE_WEB_REDIRECT_URI` | `https://app.enduva.de/auth/apple` | Return URL of the web re-auth, registered on the Services ID |
 | `APPLE_AUTH_URL` | `https://appleid.apple.com` | Apple's auth server (a stub in tests) |
@@ -185,6 +185,21 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   The guard and the worker check lock the active consent row until their transaction ends, so a withdrawal waits
   for running ingestion and jobs. AI consent is enforced before AI egress (1.8). The rows go with the account
   (cascade from `profiles` in the purge).
+- **Sign in with Apple** (0.14, [`src/apple`](src/apple)): account deletion must revoke the Apple authorization
+  with the client ID the user signed in with (App Review 5.1.1(v), TN3194), so the API keeps one Apple refresh token
+  per client ID in `app.apple_tokens`, AES-256-GCM encrypted (`APPLE_TOKEN_ENCRYPTION_KEY`, bound to user and client
+  ID). `POST /v1/me/apple/tokens` takes `{client: "ios", authorizationCode}` (native sign-in, re-auth before
+  deletion), `{client: "web", authorizationCode}` (web re-auth, redeemed with `APPLE_WEB_REDIRECT_URI`) or
+  `{client: "web", refreshToken}` (the provider refresh token of a web OAuth sign-in, sent by the web server). It
+  redeems or checks it with Apple, refuses a token of another Apple ID than the account's (`409
+  apple_account_mismatch`; the account's Apple `sub` comes from `app.apple_subject()`), and upserts it. `GET
+  /v1/me/apple` says whether the account has an Apple identity (`linked`) and a stored token (`revocable`): linked but
+  not revocable means re-authenticate with Apple before `DELETE /v1/me`. Every call to Apple carries a client secret
+  made on the spot: an ES256 JWT signed with the `.p8`, valid for five minutes, so the API stores no secret that
+  expires. The endpoint holds no database connection while Apple answers (`OwnTransactions`): a short transaction
+  reads the Apple subject, Apple is called, and a second one locks the profile row, runs the account check and stores
+  the token. The purge locks the same row before it reads the tokens to revoke, so a capture racing a deletion is
+  either revoked or refused (`401 device_revoked`). The data export lists the rows without the ciphertext.
 
 ## Error tracking
 

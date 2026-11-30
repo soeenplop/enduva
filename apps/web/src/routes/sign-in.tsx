@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
-import { type AuthError, sendMagicLink, signIn, startGoogleSignIn } from '../auth/functions';
+import { type AuthError, sendMagicLink, signIn, startOAuthSignIn } from '../auth/functions';
 import { authOptionsQuery } from '../auth/queries';
 import { safeRedirect } from '../auth/redirect';
 import { Field, FormMessage, formText, pageTitle, primaryButton, secondaryButton, settle } from '../components/form';
@@ -60,10 +60,10 @@ function SignInPage() {
     else setError(outcome.error);
   }
 
-  async function google() {
+  async function oauth(provider: 'google' | 'apple') {
     setPending(true);
     try {
-      const { url } = await startGoogleSignIn({ data: { redirect: target } });
+      const { url } = await startOAuthSignIn({ data: { provider, redirect: target } });
       window.location.assign(url);
     } catch {
       setPending(false);
@@ -103,10 +103,19 @@ function SignInPage() {
           </button>
         </div>
       </form>
-      {options.google && (
-        <button type="button" className={secondaryButton} disabled={pending} onClick={() => void google()}>
-          {m.sign_in_google()}
-        </button>
+      {(options.apple || options.google) && (
+        <div className="flex flex-wrap gap-3">
+          {options.apple && (
+            <button type="button" className={secondaryButton} disabled={pending} onClick={() => void oauth('apple')}>
+              {m.sign_in_apple()}
+            </button>
+          )}
+          {options.google && (
+            <button type="button" className={secondaryButton} disabled={pending} onClick={() => void oauth('google')}>
+              {m.sign_in_google()}
+            </button>
+          )}
+        </div>
       )}
       <p>
         {m.sign_in_no_account()}{' '}

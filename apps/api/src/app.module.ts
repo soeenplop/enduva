@@ -6,6 +6,7 @@ import { Logger, LoggerModule } from 'nestjs-pino';
 import type { DestinationStream } from 'pino';
 import type { HttpLogger } from 'pino-http';
 
+import { AppleModule } from './apple/apple.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import type { Env } from './config/env.js';
 import { ConsentModule } from './consent/consent.module.js';
@@ -42,6 +43,7 @@ export class AppModule {
         HealthModule,
         MeModule,
         ConsentModule,
+        AppleModule.register(env),
         DataExportModule.register(env),
       ],
       providers: [
