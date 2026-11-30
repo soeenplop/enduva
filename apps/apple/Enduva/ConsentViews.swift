@@ -38,10 +38,10 @@ struct ConsentCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            purpose.title.font(.headline)
+            purpose.title.font(.manrope(18, relativeTo: .headline))
             purpose.text.font(.footnote)
             let granted = model.isGranted(purpose)
-            Text(granted ? "consent.granted" : "consent.notGranted").font(.footnote).foregroundStyle(.secondary)
+            Text(granted ? "consent.granted" : "consent.notGranted").font(.footnote).foregroundStyle(Palette.muted)
             Button(granted ? "consent.withdraw" : "consent.grant") {
                 Task { await model.set(purpose, granted: !granted) }
             }
@@ -75,10 +75,12 @@ struct ConsentsView: View {
                 Text("consent.intro").font(.footnote)
                 ConsentFailure(model: model)
             }
+            .fjordCard()
             ForEach(ConsentPurpose.allCases, id: \.self) { purpose in
-                Section { ConsentCard(model: model, purpose: purpose) }
+                Section { ConsentCard(model: model, purpose: purpose) }.fjordCard()
             }
         }
+        .fjordList()
         .navigationTitle(Text("consent.title"))
         .task { await model.load() }
         .refreshable { await model.load() }

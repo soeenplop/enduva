@@ -136,11 +136,11 @@ The web uses `rem`, so 16 px = 1 rem and 17 px = 1.0625 rem. On iOS, map `body-l
 **Logo: the Stitch mark (owner request, 2026-11-29).** Stitch draws a white Material Symbols "bolt" in a
 32 px fjord-blue square with an 8 px radius, next to the "Enduva" wordmark in Manrope 700. The owner asked to adopt
 it, so the landing header uses it (`apps/landing/src/components/BrandMark.tsx`, in `primary` / `onPrimary`, also
-in dark mode). The Daybreak mark (sun over bowl) is still used by the app icon, favicon, touch icon and OG image
-in `assets/brand/final/` and by the web and Apple apps. Redoing those assets with the new mark (Icon Composer
-layers, dark and tinted variants, watchOS 1088 px, favicon, OG image) is a separate brand task for the lead
-([P6](../plan/00-decisions.md) records Daybreak as the chosen concept and needs updating too). The bolt is a
-stock glyph (Apache-2.0) that other products use too, so that task should consider a custom drawing of it.
+in dark mode). The web and Apple apps use the same mark, and the app icon, favicon, touch icon and OG image in
+[`assets/brand/final/`](../../assets/brand/final/README.md) use its filled bolt (the outer outline of the same
+glyph) on `primary`, which stays legible at 16 px. The bolt is a stock glyph (Apache-2.0) that other products use
+too; its licence notice ships under `/licenses/` on the web and in both Apple apps (iPhone: Profile → Open-source licences; Watch: below the name).
+A custom drawing can replace it later without changing the layout.
 
 **Tokens:** `packages/ui/src/tokens.ts` holds the system (the names in the color table above), as CSS variables
 `--enduva-*` in `@enduva/ui/tokens.css` and as the generated Xcode color sets in `apps/apple`. The type scale uses
@@ -156,34 +156,38 @@ and in [`apps/landing/README.md`](../../apps/landing/README.md#design).
 
 ### Web app (`apps/web`)
 
-Today: sign-in, sign-up, profile, status and the app header with a language switch.
+Today: sign-in, sign-up, onboarding, profile (with consent, data export and account deletion), status and the
+"Today" dashboard as an empty state.
 
-- **Adopt now:**
-  - Done: Fjord colors through `tokens.css`, links and primary buttons in `primary`, Tailwind sizes mapped onto
-    the Fjord type scale.
-  - Next: Source Sans 3 for text, and the Stitch mark in the header instead of the Daybreak mark.
-  - Restyle the header into the 64 px top bar.
-  - Restyle forms to the input and button specs, and the profile page into `surface` cards.
-  - Badges and the "dot" for sync status.
-  - Onboarding and consent (0.13a) and data export (0.13c) are being built right now. Restyle them after they
-    merge, not in parallel.
+- **Done:**
+  - Fjord colors, Manrope headings and Source Sans 3 text (self-hosted, OFL notices under `/licenses/`), the
+    primary focus ring, the Stitch mark, favicon and touch icon.
+  - The 64 px top bar (brand, main nav, language switch, sign-out) and, when signed in, the left sidebar in
+    `surfaceMuted`: Today, Profile and the profile's sections (consent, data export, account deletion). On narrow
+    screens the sidebar becomes a band above the page.
+  - Cards, 8 px buttons (`primaryContainer` on hover) and inputs per the specs; the profile and onboarding forms and
+    the consent cards sit in `surface` cards.
+  - "Today": one card per pillar (endurance, strength, nutrition) that says what will appear there, with a "Not
+    available yet" badge, plus a card linking to the profile. No sample numbers.
+  - Sign-in, sign-up and confirm pages only pick up the shared styles (Sign in with Apple, 0.14, works on them).
 - **Later, with features:**
-  - The left sidebar (Today, Endurance, Strength, Nutrition, Week) once there are at least two app sections.
-    Until then, keep the top bar.
-  - The "Today" dashboard: a form card (training load, 1.12c), action cards for planned and done sessions,
+  - Sidebar items Endurance, Strength, Nutrition and Week as their pages arrive.
+  - The real "Today" content: the form card (training load, 1.12c), action cards for planned and done sessions,
     the macro trio (Phase 3) and the recent-sessions table (activity list, Phase 1).
   - "Send to Watch" waits for training plans (Phase 4).
 
 ### iPhone app (`apps/apple/Enduva`)
 
-Today: sign-in (Turnstile, Google) and profile.
+Today: sign-in (Turnstile, Google), onboarding, profile, consent settings and the licences screen.
 
-- **Adopt now:**
-  - Done: Fjord color sets (generated from the tokens) and `AccentColor` = `primary`.
-  - Next: bundle Manrope and Source Sans 3 for headings and metrics, and replace the Daybreak `BrandMark`.
-  - Restyle sign-in and profile with 12 px cards, 8 px buttons, the large-title header with a date eyebrow, and
-    the `.tint` in `primary`.
-  - Apple components (List, NavigationStack, TabView) stay native, with Fjord colors and fonts.
+- **Done:**
+  - Fjord color sets (generated from the tokens), `.tint` and `AccentColor` = `primary`, 8 pt button shapes.
+  - The Stitch mark (`BrandMark`) and the app icon.
+  - Manrope Bold and ExtraBold (static latin instances, `EnduvaKit/Fonts`, OFL text in `EnduvaKit/Licenses` so both
+    apps carry it) for navigation titles, the sign-in title and consent titles; body text stays in the system font
+    for native lists and Dynamic Type.
+  - Lists and forms as `surface` cards on `background`, Fjord inputs on sign-in.
+  - No tab bar yet: only the profile has content, so the navigation stays as it is.
 - **Later, with features:**
   - The 4-tab bar (Today, Training, Nutrition, Profile) once there is more than the profile.
   - Today: the form card and weekly strip (training load), the next-session card with "Start" (planning plus
@@ -193,8 +197,9 @@ Today: sign-in (Turnstile, Google) and profile.
 
 Today: a root view only.
 
-- **Adopt now:** dark-only palette (`#0B0F11` OLED black, `#A1CCED` primary, `#FFB689` strength) and SF Rounded
-  or Manrope numbers. Done: the `AccentColor` is Fjord `primary`.
+- **Done:** dark-only Fjord palette (`preferredColorScheme(.dark)`, so `Palette` gives `#A1CCED` primary and
+  the dark text colors), `AccentColor` = Fjord `primary`, the bolt mark and app icon, and the name in Manrope. The
+  OLED black `#0B0F11` is close to the system black, so the Watch keeps the system background.
 - **Later, with features:**
   - The glance stack: form and week tile, a next-session card with a full-width primary button, and two small
     tiles (carbs, strength).
