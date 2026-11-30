@@ -69,13 +69,17 @@ together, so **the database row decides which object is current**, and an object
    (`pg_advisory_xact_lock`), so concurrent uploads of the same activity run one after the other, the first upload
    included. It reads the current `revision`, uploads the new object under a **new random revision**, and upserts
    the row with that revision and the derived data.
-3. After the commit it removes the previous revision's object. That is best effort: a failure leaves an old object
-   behind.
+3. It doesn't remove the previous revision's object. That object stays for a **grace period**, so a download that read
+   the old revision just before the commit still finds it.
 
 Readers only ever follow the row's revision, so the full stream and the derived data always come from the same upload.
-A failed transaction leaves a new object no row points at, and a failed removal an old one; neither is ever served.
-Both are removed with the activity's tombstone purge, which deletes everything under `<user_id>/<activity_id>/`, or
-with the account.
+
+**Stream sweep.** A worker job (hourly, with the sync purge) lists the bucket and removes every object that is older
+than the grace period of **10 minutes** and isn't the revision a stream row names: superseded revisions, objects of
+uploads whose transaction failed, and objects left behind by a purge (below). The grace period is longer than any
+upload transaction takes (60 s body timeout plus the Storage call), so the sweep never removes an object whose row is
+about to commit, and longer than any download takes to open its object. A tombstone keeps its row, so its current
+object stays until the purge.
 
 ### Limits
 
@@ -155,10 +159,12 @@ both: the activity's version and the stream revision. `PATCH` returns the same r
   without consent, so a user who withdrew it can still see and remove their data.
 - **Delete:** deleting an activity leaves a tombstone (ADR-0004); its stream row and object stay until the tombstone
   is purged, so a restore within the retention window brings the stream back. The sync purge takes the user's feed
-  lock first, like every writer, and holds it while it selects the expired tombstones, removes their objects and
-  deletes their rows; a restore takes the same lock, so it either comes before the purge (the row is live and isn't
-  purged) or after it (`gone`). The stream row goes with the activity (`on delete cascade`). If the removal fails, that
-  user's tombstones stay for the next run, and the purge goes on with the other users.
+  lock first, like every writer, and holds it while it selects the expired tombstones and deletes their rows (the
+  stream row goes with them, `on delete cascade`); a restore takes the same lock, so it either comes before the purge
+  (the row is live and isn't purged) or after it (`gone`). **Objects are removed only after that commit:** a tombstone
+  is never restorable once its objects may be gone. If the removal fails, the objects have no row any more and the
+  stream sweep removes them; a lost cleanup costs storage, never data. A failing user doesn't stop the purge of the
+  others.
 - **Account deletion:** the profile cascade removes activities and stream rows, and the bucket convention removes the
   objects (0.13b), so nothing new is needed.
 - **Export:** `activities` and `activity_streams` are exported tables, and the objects appear as
@@ -173,5 +179,5 @@ both: the activity's version and the stream revision. `PATCH` returns the same r
 - The `activity-streams` bucket isn't in the nightly Storage backup (06-deployment): HealthKit streams can be imported
   again from the device and imported files keep their original in `activity-files`. If that changes, the bucket is
   added to the backup job.
-- **Known gaps:** objects no row points at (above) stay until the activity's tombstone purge or the account deletion.
-  Visibility (`private`/`link`) is added with share links (1.10).
+- **Known gaps:** the stream sweep lists the whole bucket each run; when that grows too slow, superseded revisions get
+  a table of their own to sweep from. Visibility (`private`/`link`) is added with share links (1.10).
