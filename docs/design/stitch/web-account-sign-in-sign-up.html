@@ -1,0 +1,117 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Web · Konto · Anmeldung &amp; Registrierung — Enduva</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col justify-between p-gutter-lg">
+
+    <header class="max-w-5xl w-full mx-auto flex items-center justify-between gap-gutter-md">
+      <a href="../landing-page-nordic/EnduvaLandingNordic.html" class="flex items-center gap-gutter-sm">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded bg-light-primary text-light-on-primary">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">bolt</span>
+        </span>
+        <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Enduva</span>
+      </a>
+
+      <div class="flex items-center gap-gutter-xs bg-light-surface-container p-gutter-xs rounded border border-light-outline-variant" role="tablist" aria-label="Anmelden oder Registrieren">
+        <button type="button" data-state="login" class="state-btn px-gutter-md py-gutter-xs rounded-sm bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-sm">Anmelden</button>
+        <button type="button" data-state="register" class="state-btn px-gutter-md py-gutter-xs rounded-sm text-light-on-surface-variant font-label text-label-sm">Registrieren</button>
+      </div>
+    </header>
+
+    <main class="max-w-md w-full mx-auto my-gutter-xl">
+      <!-- State 1: Anmelden (inkl. Apple, Google, Magic Link, Passwort-Reset) -->
+      <section id="state-login" class="state-panel bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-xl flex flex-col gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Bei Enduva anmelden</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Greife auf Training, Ernährung und deinen KI-Coach zu.</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <button type="button" class="inline-flex items-center justify-center gap-gutter-xs py-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-lg text-light-on-surface hover:bg-light-surface-container-low">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">ios</span>
+            <span data-design-text-token="label-lg">Mit Apple</span>
+          </button>
+          <button type="button" class="inline-flex items-center justify-center gap-gutter-xs py-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-lg text-light-on-surface hover:bg-light-surface-container-low">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">account_circle</span>
+            <span data-design-text-token="label-lg">Mit Google</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <div class="h-px flex-1 bg-light-outline-variant"></div>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">oder per E-Mail</span>
+          <div class="h-px flex-1 bg-light-outline-variant"></div>
+        </div>
+
+        <form class="flex flex-col gap-gutter-md">
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">E-Mail-Adresse</span>
+            <input type="email" value="lukas.weber@enduva.de" class="rounded border border-light-outline-variant bg-light-surface px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-light-primary">
+          </label>
+          <label class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Passwort</span>
+              <a href="#reset" data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary hover:underline">Passwort vergessen?</a>
+            </div>
+            <input type="password" value="••••••••••••" class="rounded border border-light-outline-variant bg-light-surface px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-light-primary">
+          </label>
+
+          <a href="../web-dashboard-nordic/EnduvaWebDashboardNordic.html" class="w-full inline-flex items-center justify-center py-gutter-sm px-gutter-lg bg-light-primary text-light-on-primary rounded border border-light-primary font-label text-label-lg hover:bg-light-primary-container">
+            Anmelden
+          </a>
+          <button type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs py-gutter-sm px-gutter-lg bg-light-surface-container-low text-light-on-surface rounded border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">mail</span>
+            <span>Magic Link senden</span>
+          </button>
+        </form>
+      </section>
+
+      <!-- State 2: Registrierung -->
+      <section id="state-register" class="state-panel hidden bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-xl flex flex-col gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Konto erstellen</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Danach richtest du Körperdaten und Datenschutz-Einwilligungen ein.</p>
+        </div>
+        <form class="flex flex-col gap-gutter-md">
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">E-Mail-Adresse</span>
+            <input type="email" placeholder="name@beispiel.de" class="rounded border border-light-outline-variant bg-light-surface px-gutter-md py-gutter-sm font-body text-body-md">
+          </label>
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Passwort (min. 10 Zeichen)</span>
+            <input type="password" placeholder="••••••••••" class="rounded border border-light-outline-variant bg-light-surface px-gutter-md py-gutter-sm font-body text-body-md">
+          </label>
+          <a href="../onboarding-iphone-nordic/EnduvaOnboardingIphoneNordic.html" class="w-full inline-flex items-center justify-center py-gutter-sm px-gutter-lg bg-light-primary text-light-on-primary rounded border border-light-primary font-label text-label-lg">
+            Registrieren &amp; weiter zum Onboarding
+          </a>
+        </form>
+      </section>
+    </main>
+
+    <footer class="max-w-5xl w-full mx-auto text-center">
+      <a href="../public-legal-nordic/EnduvaPublicLegalNordic.html" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant hover:underline">Datenschutz · Impressum · KI-Hinweis</a>
+    </footer>
+
+    <script>
+      document.querySelectorAll('.state-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.state-btn').forEach((b) => {
+            b.className = 'state-btn px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface-variant font-label text-label-sm';
+          });
+          btn.className = 'state-btn px-gutter-sm py-gutter-xs rounded-sm bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-sm';
+          document.querySelectorAll('.state-panel').forEach((p) => p.classList.add('hidden'));
+          document.getElementById('state-' + btn.dataset.state).classList.remove('hidden');
+        });
+      });
+    </script>
+  </div>
+
+
+</body></html>
