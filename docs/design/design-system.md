@@ -182,8 +182,9 @@ Today: sign-in (Turnstile, Google), onboarding, profile, consent settings and th
 - **Done:**
   - Fjord color sets (generated from the tokens), `.tint` and `AccentColor` = `primary`, 8 pt button shapes.
   - The Stitch mark (`BrandMark`) and the app icon.
-  - Manrope Bold and ExtraBold (static latin instances, `EnduvaKit/Fonts`) for navigation titles, the sign-in title
-    and consent titles; body text stays in the system font for native lists and Dynamic Type.
+  - Manrope Bold and ExtraBold (static latin instances, `EnduvaKit/Fonts`, OFL text in `EnduvaKit/Licenses` so both
+    apps carry it) for navigation titles, the sign-in title and consent titles; body text stays in the system font
+    for native lists and Dynamic Type.
   - Lists and forms as `surface` cards on `background`, Fjord inputs on sign-in.
   - No tab bar yet: only the profile has content, so the navigation stays as it is.
 - **Later, with features:**
