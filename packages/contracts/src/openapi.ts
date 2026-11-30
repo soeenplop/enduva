@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import { createDocument, type ZodOpenApiResponseObject } from 'zod-openapi';
 
+import { AppleStatus, AppleTokenGrant } from './apple.js';
 import { Consent, ConsentList, ConsentPurpose, ConsentUpdate } from './consent.js';
 import { DataExport } from './data-export.js';
 import { HealthStatus } from './health.js';
@@ -165,6 +166,32 @@ export const openApiDocument = createDocument(
             },
             '400': problem('`bad_request`: the body is not the confirmation'),
             ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/me/apple': {
+        get: {
+          operationId: 'getAppleStatus',
+          summary: 'Whether the account uses Sign in with Apple and its authorization can be revoked',
+          responses: {
+            '200': json('The Apple status', AppleStatus, z.object({ 'Cache-Control': noStore })),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/me/apple/tokens': {
+        post: {
+          operationId: 'storeAppleToken',
+          summary: 'Hand the server an Apple authorization code or refresh token',
+          description:
+            'The server redeems or checks it with Apple under the client ID of `client` and keeps the refresh token, encrypted, so that deleting the account revokes the Apple authorization. Replaces an earlier token of the same client. The token must belong to the Apple ID the account signs in with.',
+          requestBody: { required: true, content: { 'application/json': { schema: AppleTokenGrant } } },
+          responses: {
+            '204': { description: 'Stored. No body', headers: z.object({ 'Cache-Control': noStore }) },
+            '400': problem('`bad_request`: invalid body. `apple_grant_invalid`: Apple refused the code or token'),
+            '409': problem('`apple_not_linked`: no Apple identity. `apple_account_mismatch`: another Apple ID'),
+            ...authenticatedErrors,
+            '503': problem('`apple_unavailable`, `database_unavailable` or `auth_unavailable`'),
           },
         },
       },

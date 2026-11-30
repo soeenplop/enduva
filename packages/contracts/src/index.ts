@@ -1,3 +1,4 @@
+export * from './apple.js';
 export * from './consent.js';
 export * from './data-export.js';
 export * from './health.js';
