@@ -38,12 +38,14 @@ export function summarizeRanges(
     });
     let weighted = 0;
     let weight = 0;
+    let max: number | null = null;
     for (const span of held) {
       const w = overlap(range, span.startS, span.endS);
       weighted += span.value * w;
       weight += w;
+      // A held value that counts towards the average also counts towards the maximum.
+      if (w > 0 && (max === null || span.value > max)) max = span.value;
     }
-    let max: number | null = null;
     time.forEach((t, i) => {
       const hr = heartRate[i] ?? null;
       if (hr !== null && t >= range.startS && t <= range.endS && (max === null || hr > max)) max = hr;
@@ -64,8 +66,8 @@ export function summarizeRanges(
 /**
  * Splits an activity every `splitM` metres (`KILOMETRE_M`, `MILE_M`). The moment a boundary is crossed is
  * interpolated linearly between the two samples around it, so splits don't jitter with the sample rate. A pause
- * on a boundary belongs to the next split. The remainder after the last full split becomes a shorter final split.
- * Returns no splits without distance data.
+ * on a boundary belongs to the next split, and a pause at the very end to the last one. The remainder after the
+ * last full split becomes a shorter final split. Returns no splits without distance data.
  */
 export function splitsByDistance(stream: ActivityStream, splitM: number, options: MovingTimeOptions): Segment[] {
   const { time } = stream;
@@ -84,7 +86,13 @@ export function splitsByDistance(stream: ActivityStream, splitM: number, options
     boundaries.push(time[i]! + f * (time[i + 1]! - time[i]!));
   }
   const end = time[time.length - 1]!;
-  if (total > Math.floor(total / splitM) * splitM && end > boundaries[boundaries.length - 1]!) boundaries.push(end);
+  const full = boundaries.length - 1;
+  if (end > boundaries[full]!) {
+    // Remaining distance becomes a shorter final split; a pause after the last full split, with no distance left,
+    // belongs to that split so the splits always add up to the elapsed time.
+    if (total > full * splitM) boundaries.push(end);
+    else if (full > 0) boundaries[full] = end;
+  }
   const ranges = boundaries.slice(1).map((endS, k) => ({ startS: boundaries[k]!, endS }));
   return summarizeRanges(stream, ranges, options);
 }

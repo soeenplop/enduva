@@ -42,6 +42,12 @@ describe('splitsByDistance', () => {
     expect(splits.map((s) => s.endS)).toEqual([expect.closeTo(16.667, 3), 20]);
   });
 
+  test('a pause at the end of an exact-distance activity belongs to the last split', () => {
+    const splits = splitsByDistance({ time: [0, 100, 200], distance: [0, 1000, 1000] }, KILOMETRE_M, options);
+    expect(splits).toHaveLength(1);
+    expect(splits[0]).toMatchObject({ startS: 0, endS: 200, elapsedS: 200, distanceM: 1000 });
+  });
+
   test('returns no splits without distance', () => {
     expect(splitsByDistance({ time: [0, 1], heartRate: [100, 100] }, KILOMETRE_M, options)).toEqual([]);
   });
@@ -68,5 +74,13 @@ describe('summarizeRanges', () => {
     );
     expect(lap!.avgHeartRateBpm).toBe(120);
     expect(lap!.maxHeartRateBpm).toBe(170);
+  });
+
+  test('the maximum includes a held value that contributes to the average', () => {
+    const [lap] = summarizeRanges({ time: [0, 10, 20], heartRate: [180, 100, 100] }, [{ startS: 5, endS: 15 }], {
+      minSpeedMps: 0.5,
+    });
+    expect(lap!.avgHeartRateBpm).toBe(140);
+    expect(lap!.maxHeartRateBpm).toBe(180);
   });
 });

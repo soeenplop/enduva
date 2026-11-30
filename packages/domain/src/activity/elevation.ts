@@ -59,15 +59,34 @@ export function smoothAltitude(stream: ActivityStream, windowS: number): number[
 /**
  * Total ascent and descent of an altitude series with hysteresis: while climbing, every new high counts at once;
  * a descent only starts counting once the altitude has dropped `hysteresisM` below the last high (and vice versa).
- * Monotonic climbs are counted in full, while wiggles smaller than the threshold add nothing.
+ * Until the first direction is established, the lowest and highest values so far serve as references, so a climb
+ * that starts after an initial dip is measured from the bottom of the dip. Monotonic climbs are counted in full,
+ * while wiggles smaller than the threshold add nothing.
  */
 export function gainLoss(altitude: readonly number[], hysteresisM: number): ElevationChange {
   let gainM = 0;
   let lossM = 0;
-  let ref = altitude[0];
+  const first = altitude[0];
+  if (first === undefined) return { gainM, lossM };
+  let ref = first;
+  let low = first;
+  let high = first;
   let direction: 'up' | 'down' | null = null;
   for (const value of altitude) {
-    if (ref === undefined) break;
+    if (direction === null) {
+      low = Math.min(low, value);
+      high = Math.max(high, value);
+      if (value - low >= hysteresisM && value - low > 0) {
+        gainM += value - low;
+        ref = value;
+        direction = 'up';
+      } else if (high - value >= hysteresisM && high - value > 0) {
+        lossM += high - value;
+        ref = value;
+        direction = 'down';
+      }
+      continue;
+    }
     const delta = value - ref;
     if (delta > 0 && (direction === 'up' || delta >= hysteresisM)) {
       gainM += delta;
