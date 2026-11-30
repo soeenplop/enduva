@@ -1,4 +1,4 @@
-// Privacy event log (task G1.3, ADR-0003): append-only, in its own Postgres database outside the main Supabase
+// Privacy event log (task G1.3, ADR-0007): append-only, in its own Postgres database outside the main Supabase
 // database, so a restore of that database or of Storage can't roll it back. Every event is written, and durable,
 // before the irreversible action or state change it records; replay (./replay.ts) applies the whole log to a restored
 // system.
@@ -69,7 +69,7 @@ const SCHEMA_LOCK = 7_301_013;
 const PAGE = 1000;
 const TIMEOUT_MS = 5_000;
 
-/** The log in the Postgres database at `connectionString` (the `privacy-log` service, ADR-0003). */
+/** The log in the Postgres database at `connectionString` (the `privacy-log` service, ADR-0007). */
 export function postgresPrivacyLog(connectionString: string, max = 2): PrivacyLog {
   const pool = new pg.Pool({
     connectionString,
