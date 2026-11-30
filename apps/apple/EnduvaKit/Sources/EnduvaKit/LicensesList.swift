@@ -4,7 +4,7 @@ import SwiftUI
 /// so the iPhone and the Watch app each carry them), as the web apps serve them under `/licenses/`. The apps add
 /// their own navigation title.
 public struct LicensesList: View {
-    static let files = ["NOTICE", "Apache-2.0"]
+    static let files = ["NOTICE", "Apache-2.0", "Manrope-OFL-1.1"]
 
     public init() {}
 

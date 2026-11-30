@@ -178,15 +178,16 @@ Today: sign-in, sign-up, onboarding, profile (with consent, data export and acco
 
 ### iPhone app (`apps/apple/Enduva`)
 
-Today: sign-in (Turnstile, Google) and profile.
+Today: sign-in (Turnstile, Google), onboarding, profile, consent settings and the licences screen.
 
-- **Adopt now:**
-  - Done: Fjord color sets (generated from the tokens) and `AccentColor` = `primary`.
-  - Done: the Stitch mark (`BrandMark`) and the app icon.
-  - Next: bundle Manrope and Source Sans 3 for headings and metrics.
-  - Restyle sign-in and profile with 12 px cards, 8 px buttons, the large-title header with a date eyebrow, and
-    the `.tint` in `primary`.
-  - Apple components (List, NavigationStack, TabView) stay native, with Fjord colors and fonts.
+- **Done:**
+  - Fjord color sets (generated from the tokens), `.tint` and `AccentColor` = `primary`, 8 pt button shapes.
+  - The Stitch mark (`BrandMark`) and the app icon.
+  - Manrope Bold and ExtraBold (static latin instances, `EnduvaKit/Fonts`, OFL text in `EnduvaKit/Licenses` so both
+    apps carry it) for navigation titles, the sign-in title and consent titles; body text stays in the system font
+    for native lists and Dynamic Type.
+  - Lists and forms as `surface` cards on `background`, Fjord inputs on sign-in.
+  - No tab bar yet: only the profile has content, so the navigation stays as it is.
 - **Later, with features:**
   - The 4-tab bar (Today, Training, Nutrition, Profile) once there is more than the profile.
   - Today: the form card and weekly strip (training load), the next-session card with "Start" (planning plus
@@ -196,8 +197,9 @@ Today: sign-in (Turnstile, Google) and profile.
 
 Today: a root view only.
 
-- **Adopt now:** dark-only palette (`#0B0F11` OLED black, `#A1CCED` primary, `#FFB689` strength) and SF Rounded
-  or Manrope numbers. Done: the `AccentColor` is Fjord `primary`.
+- **Done:** dark-only Fjord palette (`preferredColorScheme(.dark)`, so `Palette` gives `#A1CCED` primary and
+  the dark text colors), `AccentColor` = Fjord `primary`, the bolt mark and app icon, and the name in Manrope. The
+  OLED black `#0B0F11` is close to the system black, so the Watch keeps the system background.
 - **Later, with features:**
   - The glance stack: form and week tile, a next-session card with a full-width primary button, and two small
     tiles (carbs, strength).

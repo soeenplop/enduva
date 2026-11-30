@@ -17,9 +17,9 @@ struct OnboardingView: View {
         let healthData = consents.isGranted(.health_data)
         NavigationStack {
             Form {
-                Section { Text("onboarding.intro").font(.footnote) }
+                Section { Text("onboarding.intro").font(.footnote) }.fjordCard()
                 ForEach(answers.steps(healthDataGranted: healthData), id: \.self) { step in
-                    section(step, healthData: healthData)
+                    section(step, healthData: healthData).fjordCard()
                 }
                 Section {
                     ConsentFailure(model: consents)
@@ -31,7 +31,9 @@ struct OnboardingView: View {
                         .disabled(saving)
                     Button("onboarding.skip") { save(OnboardingModel.skip) }.disabled(saving)
                 }
+                .fjordCard()
             }
+            .fjordList()
             .navigationTitle(Text("onboarding.title"))
             .task { await consents.load() }
         }
@@ -56,7 +58,7 @@ struct OnboardingView: View {
                 TextField("profile.height", value: $answers.heightCm, format: .number)
                     .keyboardType(.decimalPad)
                     .disabled(!healthData)
-                if !healthData { Text("onboarding.heightNeedsConsent").font(.footnote).foregroundStyle(.secondary) }
+                if !healthData { Text("onboarding.heightNeedsConsent").font(.footnote).foregroundStyle(Palette.muted) }
                 ForEach(ProfileGoal.allCases, id: \.self) { goal in
                     Toggle(
                         isOn: Binding(

@@ -14,7 +14,7 @@ let package = Package(
         .target(
             name: "EnduvaKit",
             dependencies: [.product(name: "EnduvaAPIClient", package: "EnduvaAPIClient")],
-            resources: [.process("Colors.xcassets"), .copy("Licenses")]
+            resources: [.process("Colors.xcassets"), .copy("Fonts"), .copy("Licenses")]
         ),
         .testTarget(name: "EnduvaKitTests", dependencies: ["EnduvaKit"]),
     ]
