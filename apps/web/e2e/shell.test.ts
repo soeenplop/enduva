@@ -121,6 +121,8 @@ describe('web app shell', () => {
     await sheet.waitFor({ state: 'hidden' });
     await expect.poll(() => menu.getAttribute('aria-expanded')).toBe('false');
     expect(await focusedOnMenu()).toBe(true);
+    // Closed, the sheet keeps no contents, so its links and the email never repeat the page's in the DOM.
+    expect(await sheet.locator('a, button').count()).toBe(0);
 
     // A click beside the sheet lands on the backdrop.
     await menu.click();
