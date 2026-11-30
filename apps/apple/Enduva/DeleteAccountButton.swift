@@ -4,8 +4,9 @@ import SwiftUI
 
 /// In-app account deletion (App Review 5.1.1(v)). For an Apple account whose authorization the server can't revoke
 /// yet, the user first confirms with Apple, which hands the server a token (task 0.14). If that fails, deletion still
-/// works and the screen says how to remove Enduva under Apple ID → Sign in with Apple.
-struct DeleteAccountSection: View {
+/// works and the screen says how to remove Enduva under Apple ID → Sign in with Apple. The button and its error, for a
+/// list section or a card.
+struct DeleteAccountButton: View {
     let auth: AuthModel
 
     @State private var confirming = false
@@ -15,13 +16,12 @@ struct DeleteAccountSection: View {
     @State private var failed = false
 
     var body: some View {
-        Section {
+        VStack(alignment: .leading, spacing: 8) {
             Button("delete.start", role: .destructive) { confirming = true }
+                .tint(Palette.danger)
                 .disabled(pending)
                 .accessibilityIdentifier("delete.start")
-            if failed { Text("delete.error").foregroundStyle(Palette.danger) }
-        } footer: {
-            Text("delete.text")
+            if failed { Text("delete.error").font(.footnote).foregroundStyle(Palette.danger) }
         }
         .confirmationDialog("delete.confirmTitle", isPresented: $confirming, titleVisibility: .visible) {
             Button("delete.confirm", role: .destructive) { Task { await prepare() } }
