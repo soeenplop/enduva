@@ -79,7 +79,7 @@ the worker and the replay command (run with the API image, `node dist/privacy-re
 - **Replay** reads the entire log in `seq` order and applies it idempotently: every deleted account is marked and
   purged again (resumable, the 0.13b purge), every user's consent per purpose is set to its latest event, and every
   purge is re-run for data recorded before the event. Replaying twice changes nothing. A re-applied withdrawal keeps
-  its logged time (the transaction-local `app.revoked_at`, which the revocation trigger accepts only between the
+  the logged time of the first withdrawal since the last grant (the endpoint also logs repeated, no-op withdrawals) (the transaction-local `app.revoked_at`, which the revocation trigger accepts only between the
   grant and now), so a restore doesn't restart the grace period before withdrawn health data is purged. An Auth user
   without a profile (the backup predates their first request) gets one, as their first request would have created
   it; a user the restored Auth doesn't have is skipped.

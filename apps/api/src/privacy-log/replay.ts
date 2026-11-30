@@ -8,6 +8,7 @@ import { sql } from 'drizzle-orm';
 
 import { purgeAccount, type PurgeDeps } from '../account-deletion/purge.js';
 import { ensureDeletionMarker } from '../account-deletion/reconcile.js';
+import { bindPrivacyLog } from './binding.js';
 import { setConsent } from '../consent/consent.js';
 import type { LoggedEvent, PrivacyLog } from './log.js';
 
@@ -36,11 +37,17 @@ export interface ReplaySummary {
 
 type ConsentEvent = Extract<LoggedEvent, { type: 'consent_change' }>;
 
+/** A purpose's latest event, and since when that state holds (see `fold`). */
+interface ConsentState {
+  readonly event: ConsentEvent;
+  readonly since: Date;
+}
+
 /** What the log says, folded per user: the outcome doesn't depend on the order users are replayed in. */
 interface Folded {
   readonly deleted: Set<string>;
   /** The latest consent event per user and purpose. */
-  readonly consents: Map<string, Map<ConsentPurpose, ConsentEvent>>;
+  readonly consents: Map<string, Map<ConsentPurpose, ConsentState>>;
   /** The latest purge per user: purging everything up to it covers every earlier purge. */
   readonly purges: Map<string, Date>;
 }
@@ -50,8 +57,13 @@ async function fold(log: PrivacyLog): Promise<Folded> {
   for await (const event of log.events()) {
     if (event.type === 'account_deletion') folded.deleted.add(event.userId);
     else if (event.type === 'consent_change') {
-      const purposes = folded.consents.get(event.userId) ?? new Map<ConsentPurpose, ConsentEvent>();
-      purposes.set(event.purpose, event); // log order: a later event replaces an earlier one
+      const purposes = folded.consents.get(event.userId) ?? new Map<ConsentPurpose, ConsentState>();
+      // Log order: a later event replaces an earlier one. A withdrawal repeated without a grant in between (the
+      // endpoint logs no-op changes too) keeps the time of the first: that is when the consent ended, and when the
+      // grace period before withdrawn health data is purged began.
+      const previous = purposes.get(event.purpose);
+      const continued = !event.granted && previous !== undefined && !previous.event.granted;
+      purposes.set(event.purpose, { event, since: continued ? previous.since : event.recordedAt });
       folded.consents.set(event.userId, purposes);
     } else {
       const before = new Date(event.before);
@@ -111,12 +123,12 @@ async function ensureProfile(tx: Transaction): Promise<boolean> {
  * Sets each purpose to its latest event, a withdrawal at its logged time. Skips users the restored Auth doesn't
  * have; creates the profile of one that has no profile yet.
  */
-async function replayConsents(deps: ReplayDeps, userId: string, events: Iterable<ConsentEvent>): Promise<number> {
+async function replayConsents(deps: ReplayDeps, userId: string, states: Iterable<ConsentState>): Promise<number> {
   return withUserTx(deps.api, claimsOf(userId), async (tx) => {
     if (!(await ensureProfile(tx))) return 0;
     let applied = 0;
-    for (const event of events) {
-      await setConsent(tx, event.purpose, event.granted ? event.consentVersion : null, event.source, event.recordedAt);
+    for (const { event, since } of states) {
+      await setConsent(tx, event.purpose, event.granted ? event.consentVersion : null, event.source, since);
       applied += 1;
     }
     return applied;
@@ -125,6 +137,8 @@ async function replayConsents(deps: ReplayDeps, userId: string, events: Iterable
 
 /** Applies the whole log to the restored system. Rejects on the first failure; running it again resumes. */
 export async function replayPrivacyLog(log: PrivacyLog, deps: ReplayDeps): Promise<ReplaySummary> {
+  // Only the log this database belongs to: a log recreated empty after a lost volume would replay nothing.
+  await bindPrivacyLog(deps.purge.db, log);
   const { deleted, consents, purges } = await fold(log);
   const purgeHealthData = deps.purgeHealthData;
   if (purgeHealthData === undefined && [...purges.keys()].some((userId) => !deleted.has(userId)))

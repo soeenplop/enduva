@@ -11,6 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { authUserDeleter } from '../src/account-deletion/auth-admin.js';
 import type { PurgeDeps } from '../src/account-deletion/purge.js';
+import { PrivacyLogMismatchError } from '../src/privacy-log/binding.js';
 import { type PrivacyLog, postgresPrivacyLog } from '../src/privacy-log/log.js';
 import { type ReplayDeps, replayPrivacyLog } from '../src/privacy-log/replay.js';
 import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
@@ -184,6 +185,48 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
       if (event.type === 'consent_change' && event.purpose === 'health_data' && !event.granted)
         withdrawnAt = event.recordedAt;
     expect(await revokedAt(userId, 'health_data')).toEqual(withdrawnAt);
+  });
+
+  it('keeps the first of repeated withdrawals, and starts over after a grant', async () => {
+    const [repeated, regranted] = [await restoredUser(), await restoredUser()];
+    // Restored: both have an active grant. After the backup: withdrawn at T1, withdrawn again at T2 (a no-op the
+    // endpoint logs too); the second user re-granted in between, so its withdrawal period starts at T2.
+    for (const userId of [repeated, regranted]) await grantRow(userId, 'health_data');
+    const change = (userId: string, granted: boolean) =>
+      log.append({
+        type: 'consent_change',
+        userId,
+        purpose: 'health_data',
+        granted,
+        consentVersion: granted ? consentVersions.health_data : null,
+        source: 'web',
+      });
+    await change(repeated, false);
+    await change(regranted, false);
+    await change(regranted, true);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await change(repeated, false);
+    await change(regranted, false);
+    const withdrawals = new Map<string, Date[]>();
+    for await (const event of log.events())
+      if (event.type === 'consent_change' && !event.granted)
+        withdrawals.set(event.userId, [...(withdrawals.get(event.userId) ?? []), event.recordedAt]);
+
+    await replayPrivacyLog(log, deps());
+    expect(await revokedAt(repeated, 'health_data')).toEqual(withdrawals.get(repeated)![0]);
+    expect(await revokedAt(regranted, 'health_data')).toEqual(withdrawals.get(regranted)![1]);
+  });
+
+  it('refuses a log that replaced the one this database is bound to', async () => {
+    await replayPrivacyLog(log, deps());
+    const replaced = await privacyLogStandIn({ instanceId: randomUUID() });
+    const replacedLog = postgresPrivacyLog(replaced.url);
+    try {
+      await expect(replayPrivacyLog(replacedLog, deps())).rejects.toBeInstanceOf(PrivacyLogMismatchError);
+    } finally {
+      await replacedLog.close();
+      await replaced.drop();
+    }
   });
 
   it('keeps a replayed withdrawal at or after the grant it ends', async () => {
