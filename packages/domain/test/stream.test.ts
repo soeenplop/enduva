@@ -34,6 +34,11 @@ describe('cumulativeDistance', () => {
     ]);
   });
 
+  test('falls back to GPS when the device distance column has no sample', () => {
+    const distance = cumulativeDistance({ time: [0, 1], distance: [null, null], lat: [0, 0.001], lng: [0, 0] });
+    expect(distance![1]).toBeCloseTo(111.2, 1);
+  });
+
   test('derives distance from GPS within 4 % of the true hike distance (jitter adds a little)', () => {
     const { stream, truth } = fixtures.hike;
     const distance = cumulativeDistance(stream)!;
