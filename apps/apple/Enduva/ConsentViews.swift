@@ -45,7 +45,8 @@ struct ConsentCard: View {
                 purpose.title.font(.manrope(18, relativeTo: .headline)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 StatusBadge(
-                    text: granted ? "consent.granted" : "consent.notGranted",
+                    text: model.isKnown(purpose)
+                        ? (granted ? "consent.granted" : "consent.notGranted") : "consent.unknownShort",
                     color: granted ? Palette.primary : Palette.muted)
             }
             purpose.text.font(.footnote).foregroundStyle(Palette.muted)
@@ -93,5 +94,73 @@ struct ConsentsView: View {
         .navigationTitle(Text("consent.title"))
         .task { await model.load() }
         .refreshable { await model.load() }
+    }
+}
+
+/// Settings: each consent with its state and date. Withdrawing takes one tap; giving one opens its text first.
+struct ConsentSettingsCard: View {
+    let model: ConsentsModel
+
+    var body: some View {
+        FjordCard(spacing: 12) {
+            CardTitle(text: "consent.title")
+            Text("settings.consents.note").font(.footnote).foregroundStyle(Palette.muted)
+            if model.loaded {
+                ConsentFailure(model: model).font(.footnote)
+                ForEach(ConsentPurpose.allCases, id: \.self) { purpose in
+                    row(purpose)
+                }
+            } else if model.failure == nil {
+                ProgressView().frame(maxWidth: .infinity)
+            } else {
+                // Unknown is never shown as "not given": without the list, no state and no action.
+                Text("consent.unknown").font(.footnote).foregroundStyle(Palette.muted)
+                Button("profile.retry") { Task { await model.load() } }.buttonStyle(.fjordSecondary)
+            }
+            NavigationLink("consent.texts") { ConsentsView(model: model) }.font(.subheadline.weight(.semibold))
+                .foregroundStyle(Palette.primary)
+        }
+        .task { await model.load() }
+    }
+
+    private func row(_ purpose: ConsentPurpose) -> some View {
+        let consent = model.consents[purpose]
+        let granted = consent?.granted == true
+        return HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                purpose.title.font(.subheadline.weight(.semibold))
+                Group {
+                    if consent == nil {
+                        Text("consent.unknownShort")
+                    } else if granted, let date = consent?.grantedAt {
+                        Text("consent.grantedOn \(date.formatted(date: .numeric, time: .omitted))")
+                    } else {
+                        Text(granted ? "consent.granted" : "consent.notGranted")
+                    }
+                }
+                .font(.footnote).foregroundStyle(Palette.muted)
+            }
+            Spacer()
+            if consent == nil {
+                // Unknown (e.g. a failed write overlapped the load): no guessed state and no guessed action.
+                Button("profile.retry") { Task { await model.load() } }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.primary)
+                    .disabled(model.pending.contains(purpose))
+            } else if granted {
+                Button("consent.withdrawShort") { Task { await model.set(purpose, granted: false) } }
+                    .accessibilityLabel(Text("consent.withdrawFor \(purpose.title)"))
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.secondary)
+                    .disabled(model.pending.contains(purpose))
+            } else {
+                NavigationLink("consent.review") { ConsentsView(model: model) }.font(.footnote.weight(.semibold))
+                    .accessibilityLabel(Text("consent.reviewFor \(purpose.title)"))
+                    .foregroundStyle(Palette.primary)
+            }
+        }
+        .padding(12)
+        .background(Palette.surfaceMuted, in: .rect(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.border))
     }
 }

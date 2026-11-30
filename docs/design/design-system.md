@@ -197,6 +197,10 @@ licences screen.
     page with an icon, title, card, note and full-width buttons. The health-data consent stays the first step
     (height is health data), so the order is Health data → Profile → AI; the Apple Health step joins after the
     health-data consent once HealthKit import exists (task 1.3a). The two AI consents stay two decisions.
+  - Profile and settings as cards after the web settings screen: initials header, the profile, devices (Apple
+    Health and Watch honestly "not connected" / "coming soon"), consents with their date and one-tap withdrawal,
+    data export (a link to the web app, which builds the ZIP), About with the website's data sources (G1.2) and the
+    licences, sign-out and a danger card for account deletion.
 - **Later, with features:**
   - Today: the form value and weekly strip (training load), the next session with "Start" (planning plus the Watch
     hand-off; Enduva doesn't record GPS itself), the "+" button, the strength session and the macro trio.
