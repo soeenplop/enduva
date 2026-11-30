@@ -76,6 +76,10 @@ describe('summarizeRanges', () => {
     expect(lap!.maxHeartRateBpm).toBe(170);
   });
 
+  test('the maximum includes a held value that contributes to the average', () => {
+    const [lap] = summarizeRanges({ time: [0, 10, 20], heartRate: [180, 100, 100] }, [{ startS: 5, endS: 15 }], {
+      minSpeedMps: 0.5,
+    });
     expect(lap!.avgHeartRateBpm).toBe(140);
     expect(lap!.maxHeartRateBpm).toBe(180);
   });

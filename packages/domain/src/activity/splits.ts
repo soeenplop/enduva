@@ -38,12 +38,14 @@ export function summarizeRanges(
     });
     let weighted = 0;
     let weight = 0;
+    let max: number | null = null;
     for (const span of held) {
       const w = overlap(range, span.startS, span.endS);
       weighted += span.value * w;
       weight += w;
+      // A held value that counts towards the average also counts towards the maximum.
+      if (w > 0 && (max === null || span.value > max)) max = span.value;
     }
-    let max: number | null = null;
     time.forEach((t, i) => {
       const hr = heartRate[i] ?? null;
       if (hr !== null && t >= range.startS && t <= range.endS && (max === null || hr > max)) max = hr;
