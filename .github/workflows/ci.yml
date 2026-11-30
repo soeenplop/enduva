@@ -162,9 +162,14 @@ jobs:
       - name: Install Chromium and its system dependencies
         run: pnpm --filter @enduva/web exec playwright-core install --with-deps --only-shell chromium
       - name: E2E (turbo, after the builds)
+        # With the stack started, a failed discovery fails the API suites instead of skipping them (test/local-supabase.ts).
+        env:
+          E2E_REQUIRE_SUPABASE: ${{ env.E2E_WEB == 'true' && '1' || '' }}
         run: |
           filters=()
-          if [ "$E2E_WEB" = true ]; then filters+=(--filter=@enduva/web); fi
+          # The API's own serial e2e suites (storage, data export, sync) need the same stack, and E2E_WEB is set
+          # whenever the API or the migrations change (tools/ci-changes.sh).
+          if [ "$E2E_WEB" = true ]; then filters+=(--filter=@enduva/web --filter=@enduva/api); fi
           if [ "$E2E_LANDING" = true ]; then filters+=(--filter=@enduva/landing); fi
           pnpm turbo run test:e2e "${filters[@]}"
 

@@ -81,6 +81,27 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/me/export/download`.
     /// - Remark: Generated from `#/paths//v1/me/export/download/get(downloadDataExport)`.
     func downloadDataExport(_ input: Operations.downloadDataExport.Input) async throws -> Operations.downloadDataExport.Output
+    /// Apply a batch of outbox mutations
+    ///
+    /// Applied in order, in one transaction. Each mutation gets a result; a mutation id applied before returns its stored result with `duplicate: true` and is never applied twice. See ADR-0004.
+    ///
+    /// - Remark: HTTP `POST /v1/sync/push`.
+    /// - Remark: Generated from `#/paths//v1/sync/push/post(syncPush)`.
+    func syncPush(_ input: Operations.syncPush.Input) async throws -> Operations.syncPush.Output
+    /// Changes after a cursor
+    ///
+    /// Rows and tombstones after `cursor`, in commit order, each once in its current state. Repeat with the returned cursor while `hasMore`.
+    ///
+    /// - Remark: HTTP `GET /v1/sync/pull`.
+    /// - Remark: Generated from `#/paths//v1/sync/pull/get(syncPull)`.
+    func syncPull(_ input: Operations.syncPull.Input) async throws -> Operations.syncPull.Output
+    /// Every live row, for a full resync
+    ///
+    /// Page through with `nextPage`, then pull from the last page’s `cursor`. Rows written meanwhile arrive through that pull.
+    ///
+    /// - Remark: HTTP `GET /v1/sync/snapshot`.
+    /// - Remark: Generated from `#/paths//v1/sync/snapshot/get(syncSnapshot)`.
+    func syncSnapshot(_ input: Operations.syncSnapshot.Input) async throws -> Operations.syncSnapshot.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -206,6 +227,51 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//v1/me/export/download/get(downloadDataExport)`.
     public func downloadDataExport(headers: Operations.downloadDataExport.Input.Headers = .init()) async throws -> Operations.downloadDataExport.Output {
         try await downloadDataExport(Operations.downloadDataExport.Input(headers: headers))
+    }
+    /// Apply a batch of outbox mutations
+    ///
+    /// Applied in order, in one transaction. Each mutation gets a result; a mutation id applied before returns its stored result with `duplicate: true` and is never applied twice. See ADR-0004.
+    ///
+    /// - Remark: HTTP `POST /v1/sync/push`.
+    /// - Remark: Generated from `#/paths//v1/sync/push/post(syncPush)`.
+    public func syncPush(
+        headers: Operations.syncPush.Input.Headers = .init(),
+        body: Operations.syncPush.Input.Body
+    ) async throws -> Operations.syncPush.Output {
+        try await syncPush(Operations.syncPush.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Changes after a cursor
+    ///
+    /// Rows and tombstones after `cursor`, in commit order, each once in its current state. Repeat with the returned cursor while `hasMore`.
+    ///
+    /// - Remark: HTTP `GET /v1/sync/pull`.
+    /// - Remark: Generated from `#/paths//v1/sync/pull/get(syncPull)`.
+    public func syncPull(
+        query: Operations.syncPull.Input.Query = .init(),
+        headers: Operations.syncPull.Input.Headers = .init()
+    ) async throws -> Operations.syncPull.Output {
+        try await syncPull(Operations.syncPull.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Every live row, for a full resync
+    ///
+    /// Page through with `nextPage`, then pull from the last page’s `cursor`. Rows written meanwhile arrive through that pull.
+    ///
+    /// - Remark: HTTP `GET /v1/sync/snapshot`.
+    /// - Remark: Generated from `#/paths//v1/sync/snapshot/get(syncSnapshot)`.
+    public func syncSnapshot(
+        query: Operations.syncSnapshot.Input.Query = .init(),
+        headers: Operations.syncSnapshot.Input.Headers = .init()
+    ) async throws -> Operations.syncSnapshot.Output {
+        try await syncSnapshot(Operations.syncSnapshot.Input(
+            query: query,
+            headers: headers
+        ))
     }
 }
 

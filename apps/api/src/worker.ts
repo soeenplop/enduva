@@ -5,7 +5,7 @@
 // It handles one queue, `smoke`: at every start it enqueues one job and consumes it, which proves that enqueue and
 // consume work over the pooler. The deploy smoke test looks for that completed job. It also runs requested account
 // deletions (src/account-deletion) and builds and expires data exports (src/data-export) at start and then every
-// `DELETION_INTERVAL_MS`.
+// `DELETION_INTERVAL_MS`, and purges expired sync tombstones (src/sync/purge.ts) at start and then hourly.
 import { createDatabase } from '@enduva/db';
 import { PgBoss } from 'pg-boss';
 import type pg from 'pg';
@@ -21,6 +21,8 @@ import { runExports } from './data-export/build.js';
 import { captureError, flushErrorTracking, initErrorTracking } from './error-tracking.js';
 import { safeError } from './logging/safe-error.js';
 import { deleteUserObjects, StorageError, supabaseStorage } from './storage/storage.js';
+import { SYNC_ENTITIES, SyncRegistry } from './sync/entity.js';
+import { purgeSync } from './sync/purge.js';
 
 export const SMOKE_QUEUE = 'smoke';
 
@@ -86,6 +88,21 @@ await boss.work(SMOKE_QUEUE, async ([job]) => {
   logger.info({ jobId: job?.id }, 'smoke job consumed');
 });
 logger.info({ jobId: await boss.send(SMOKE_QUEUE, {}) }, 'smoke job enqueued');
+
+// Sync retention (ADR-0004): tombstones and delivery-log rows older than 90 days. Counts only in the log.
+const SYNC_PURGE_INTERVAL_MS = 60 * 60 * 1000;
+const syncRegistry = new SyncRegistry(SYNC_ENTITIES);
+const purgeSyncData = async (): Promise<void> => {
+  try {
+    const counts = await purgeSync(db, syncRegistry);
+    if (counts.users > 0) logger.info(counts, 'expired sync data purged');
+  } catch (error) {
+    logger.error({ err: safeError(error) }, 'sync purge failed, retrying on the next run');
+    captureError(error);
+  }
+};
+await purgeSyncData();
+const syncPurgeTimer = setInterval(() => void purgeSyncData(), SYNC_PURGE_INTERVAL_MS);
 
 // Account deletion needs the Auth Admin API, and it and the data export need Storage. Without the credentials (local
 // image checks) neither runs; requested deletions and exports stay pending, and deleted accounts stay refused.
@@ -164,6 +181,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {
     logger.info({ signal }, 'stopping');
     clearInterval(deletionTimer);
+    clearInterval(syncPurgeTimer);
     void boss
       .stop()
       .then(() => pool.end())

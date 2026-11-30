@@ -44,9 +44,12 @@ describe('OpenAPI document', () => {
       'GET /v1/me/consents',
       'GET /v1/me/export',
       'GET /v1/me/export/download',
+      'GET /v1/sync/pull',
+      'GET /v1/sync/snapshot',
       'PATCH /v1/me',
       'POST /v1/me/apple/tokens',
       'POST /v1/me/export',
+      'POST /v1/sync/push',
       'PUT /v1/me/consents/{purpose}',
     ]);
     const ids = operations.map((o) => o.op.operationId);

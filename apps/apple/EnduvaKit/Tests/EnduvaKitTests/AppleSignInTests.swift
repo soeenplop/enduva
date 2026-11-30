@@ -29,48 +29,45 @@ import Testing
     }
 }
 
-/// In the serialized API suite: they share `APIStub`.
+/// In the API suite: each test has its own `APIStub.Server`.
 extension APIClientTests {
     @Test func handsTheAppleCodeToTheAPIAfterSigningIn() async throws {
-        defer { URLProtocol.unregisterClass(APIStub.self) }
-        APIStub.answer = (204, "")
-        let model = AuthModel(auth: AuthStub { _ in (200, session("apple-access")) }.api, store: InMemoryTokenStore())
+        server.answer = (204, "")
+        let auth = AuthStub { _ in (200, session("apple-access")) }.api(server.config)
+        let model = AuthModel(auth: auth, store: InMemoryTokenStore())
         try await model.signInWithApple(idToken: "id", nonce: "raw", authorizationCode: "code-1")
         #expect(model.state == .signedIn(email: "sam@example.test"))
-        #expect(APIStub.request?.method == "POST" && APIStub.request?.path == "/v1/me/apple/tokens")
-        #expect(APIStub.request?.body["client"] as? String == "ios")
-        #expect(APIStub.request?.body["authorizationCode"] as? String == "code-1")
-        #expect(APIStub.authorization == "Bearer apple-access")
+        #expect(server.request?.method == "POST" && server.request?.path == "/v1/me/apple/tokens")
+        #expect(server.request?.body["client"] as? String == "ios")
+        #expect(server.request?.body["authorizationCode"] as? String == "code-1")
+        #expect(server.authorization == "Bearer apple-access")
     }
 
     @Test func asksForAnAppleReauthOnlyWhenTheServerCantRevoke() async {
-        defer { URLProtocol.unregisterClass(APIStub.self) }
-        APIStub.answer = (200, #"{"linked":true,"revocable":false}"#)
+        server.answer = (200, #"{"linked":true,"revocable":false}"#)
         #expect(await model.prepareDeletion() == .appleReauth)
-        APIStub.answer = (200, #"{"linked":true,"revocable":true}"#)
+        server.answer = (200, #"{"linked":true,"revocable":true}"#)
         #expect(await model.prepareDeletion() == .ready)
-        APIStub.answer = (200, #"{"linked":false,"revocable":false}"#)
+        server.answer = (200, #"{"linked":false,"revocable":false}"#)
         #expect(await model.prepareDeletion() == .ready)
-        APIStub.answer = (503, #"{"type":"about:blank","title":"x","status":503,"code":"database_unavailable"}"#)
+        server.answer = (503, #"{"type":"about:blank","title":"x","status":503,"code":"database_unavailable"}"#)
         #expect(await model.prepareDeletion() == .unavailable)
     }
 
     @Test func deletesTheAccountWithTheConfirmationAndSignsOut() async {
-        defer { URLProtocol.unregisterClass(APIStub.self) }
-        APIStub.answer = (202, "")
+        server.answer = (202, "")
         let model = model
         #expect(await model.deleteAccount() == .deleted)
-        #expect(APIStub.request?.method == "DELETE" && APIStub.request?.path == "/v1/me")
-        #expect(APIStub.request?.body["confirmation"] as? String == "DELETE")
+        #expect(server.request?.method == "DELETE" && server.request?.path == "/v1/me")
+        #expect(server.request?.body["confirmation"] as? String == "DELETE")
         #expect(model.state == .signedOut && store.load() == nil)
     }
 
     @Test func storingAnAppleCodeReportsTheAPIsAnswer() async {
-        defer { URLProtocol.unregisterClass(APIStub.self) }
-        APIStub.answer = (409, #"{"type":"about:blank","title":"x","status":409,"code":"apple_account_mismatch"}"#)
+        server.answer = (409, #"{"type":"about:blank","title":"x","status":409,"code":"apple_account_mismatch"}"#)
         let refused = await model.storeAppleCode("c")
         #expect(!refused)
-        APIStub.answer = (204, "")
+        server.answer = (204, "")
         let stored = await model.storeAppleCode("c")
         #expect(stored)
     }

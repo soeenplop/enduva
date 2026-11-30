@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { type Database, type Transaction, type VerifiedClaims, withUserTx } from '@enduva/db';
+import type { PgTransactionConfig } from 'drizzle-orm/pg-core';
 import type { Request } from 'express';
 import { defer, lastValueFrom, type Observable } from 'rxjs';
 
@@ -29,11 +30,17 @@ export function withRequestUser<T>(
   db: Database,
   claims: VerifiedClaims,
   fn: (tx: Transaction) => Promise<T>,
+  config?: PgTransactionConfig,
 ): Promise<T> {
-  return withUserTx(db, claims, async (tx) => {
-    await assertActiveAccount(tx, claims);
-    return fn(tx);
-  });
+  return withUserTx(
+    db,
+    claims,
+    async (tx) => {
+      await assertActiveAccount(tx, claims);
+      return fn(tx);
+    },
+    config,
+  );
 }
 
 /**
