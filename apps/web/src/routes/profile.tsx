@@ -2,7 +2,7 @@ import type { MeUpdate } from '@enduva/api-client';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { type FormEvent, useEffect, useState } from 'react';
-import { Field, formText, primaryButton, secondaryButton, selectControl, useHydrated } from '../components/form';
+import { card, Field, formText, primaryButton, secondaryButton, selectControl, useHydrated } from '../components/form';
 import { m } from '../paraglide/messages.js';
 import { getLocale, setLocale } from '../paraglide/runtime.js';
 import {
@@ -148,13 +148,15 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
     unavailable: m.profile_error_unavailable,
   };
   return (
-    <section aria-labelledby="profile-title" className="flex max-w-md flex-col gap-6">
-      <h1 id="profile-title" className="text-heading font-extrabold">
-        {m.profile_title()}
-      </h1>
-      <p className="break-words text-muted">{profile.email}</p>
+    <section aria-labelledby="profile-title" className="flex max-w-2xl flex-col gap-6">
+      <div>
+        <h1 id="profile-title" className="text-heading font-extrabold">
+          {m.profile_title()}
+        </h1>
+        <p className="mt-1 break-words text-muted">{profile.email}</p>
+      </div>
       {me.onboardingCompletedAt === null && (
-        <p>
+        <p className="rounded-lg border border-border bg-surface-muted p-4">
           {m.profile_onboarding_notice()}{' '}
           <a href="/onboarding" className="font-semibold underline">
             {m.profile_onboarding_link()}
@@ -163,7 +165,12 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
       )}
       {/* Keyed by version: after a conflict the form shows the latest profile. */}
       {/* POST, and Save stays disabled until the page runs: personal fields never end up in a URL. */}
-      <form key={profile.etag} method="post" className="flex flex-col gap-4" onSubmit={(event) => void save(event)}>
+      <form
+        key={profile.etag}
+        method="post"
+        className={`${card} flex flex-col gap-4`}
+        onSubmit={(event) => void save(event)}
+      >
         <Field
           label={m.profile_display_name()}
           name="displayName"
@@ -227,7 +234,7 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
           {m.profile_save()}
         </button>
       </form>
-      <section aria-labelledby="consent-title" className="flex flex-col gap-3 border-t border-border pt-6">
+      <section aria-labelledby="consent-title" className={`${card} flex flex-col gap-3`}>
         <h2 id="consent-title" className="text-lead font-bold">
           {m.consent_title()}
         </h2>
@@ -298,7 +305,7 @@ function DataExportSection({ userId }: Readonly<{ userId: string }>) {
   // Also offered when the status can't be loaded: the request answers with the current export either way.
   const canRequest = status === undefined ? isError : status.status !== 'pending' && status.status !== 'ready';
   return (
-    <section aria-labelledby="data-export-title" className="flex flex-col gap-3 border-t border-border pt-6">
+    <section aria-labelledby="data-export-title" className={`${card} flex flex-col gap-3`}>
       <h2 id="data-export-title" className="text-lead font-bold">
         {m.profile_export_title()}
       </h2>
@@ -368,7 +375,7 @@ function DeleteAccount({ userId, onDeleted }: Readonly<{ userId: string; onDelet
   }
 
   return (
-    <section aria-labelledby="delete-account-title" className="flex flex-col gap-3 border-t border-border pt-6">
+    <section aria-labelledby="delete-account-title" className={`${card} flex flex-col gap-3`}>
       <h2 id="delete-account-title" className="text-lead font-bold">
         {m.profile_delete_title()}
       </h2>
