@@ -1,4 +1,7 @@
 // Fixtures for the activity suites (task 1.1).
+import { randomUUID } from 'node:crypto';
+
+import type { ActivityData } from '@enduva/contracts';
 import type { Database } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
@@ -21,3 +24,49 @@ export async function seedActivity(admin: Database, userId: string): Promise<str
     return id;
   });
 }
+
+/** A complete, valid activity payload with a fresh external id. */
+export const activityData = (overrides: Partial<ActivityData> = {}): ActivityData => ({
+  sport: 'run',
+  subType: 'trail',
+  startedAt: '2026-11-20T07:30:00.000Z',
+  timeZone: 'Europe/Berlin',
+  durationS: 3600,
+  movingTimeS: 3450,
+  distanceM: 10_000,
+  elevationGainM: 120.5,
+  avgHeartRate: 148,
+  maxHeartRate: 171,
+  avgSpeedMps: 2.9,
+  maxSpeedMps: 4.1,
+  avgCadence: 172,
+  energyKcal: 690,
+  rpe: 6,
+  title: 'Morning run',
+  description: null,
+  privateNotes: 'Felt good',
+  source: 'healthkit',
+  externalId: randomUUID().toUpperCase(),
+  device: 'Apple Watch',
+  laps: [
+    {
+      index: 0,
+      kind: 'auto_km',
+      startOffsetS: 0,
+      durationS: 345,
+      distanceM: 1000,
+      avgHeartRate: 140,
+      avgSpeedMps: 2.9,
+    },
+    {
+      index: 1,
+      kind: 'auto_km',
+      startOffsetS: 345,
+      durationS: 350,
+      distanceM: 1000,
+      avgHeartRate: null,
+      avgSpeedMps: null,
+    },
+  ],
+  ...overrides,
+});

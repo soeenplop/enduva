@@ -13,7 +13,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "oxlint -c node_modules/@enduva/config/oxlint.json --type-aware --deny-warnings src test",
     "test": "vitest run",
-    "test:e2e": "vitest run --no-file-parallelism test/storage.e2e.test.ts test/data-export.e2e.test.ts test/data-export-api.e2e.test.ts test/sync.e2e.test.ts test/e2e-env.e2e.test.ts"
+    "test:e2e": "vitest run --no-file-parallelism test/storage.e2e.test.ts test/data-export.e2e.test.ts test/data-export-api.e2e.test.ts test/sync.e2e.test.ts test/activity-sync.e2e.test.ts test/e2e-env.e2e.test.ts"
   },
   "dependencies": {
     "@enduva/contracts": "workspace:*",

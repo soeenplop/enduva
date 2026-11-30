@@ -1,3 +1,4 @@
+export * from './activity.js';
 export * from './apple.js';
 export * from './consent.js';
 export * from './data-export.js';

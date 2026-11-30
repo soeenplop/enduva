@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import { createDocument, type ZodOpenApiResponseObject } from 'zod-openapi';
 
+import { ActivityData } from './activity.js';
 import { AppleStatus, AppleTokenGrant } from './apple.js';
 import { Consent, ConsentList, ConsentPurpose, ConsentUpdate } from './consent.js';
 import { DataExport } from './data-export.js';
@@ -317,6 +318,8 @@ export const openApiDocument = createDocument(
       },
     },
     components: {
+      // Payloads of the synced entities: `data` of a sync record and `payload` of an upsert, per `entity`.
+      schemas: { ActivityData },
       securitySchemes: {
         bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Supabase access token' },
       },

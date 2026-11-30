@@ -1,0 +1,75 @@
+import * as z from 'zod';
+
+// Activities (task 1.1, 03-domain-model → Endurance). SI units throughout: seconds, metres, m/s, bpm, kcal.
+// `ActivityData` is the synced entity `activity` (ADR-0004): the whole state a sync upsert sends and a pull returns.
+
+export const activitySports = ['run', 'ride', 'hike', 'swim_pool', 'swim_open_water'] as const;
+export const ActivitySport = z.enum(activitySports).meta({ id: 'ActivitySport' });
+export type ActivitySport = z.output<typeof ActivitySport>;
+
+export const activitySources = ['healthkit', 'fit', 'gpx', 'tcx', 'manual'] as const;
+export const ActivitySource = z.enum(activitySources).meta({ id: 'ActivitySource' });
+export type ActivitySource = z.output<typeof ActivitySource>;
+
+export const ActivityLapKind = z.enum(['device_lap', 'auto_km', 'pool_length']).meta({ id: 'ActivityLapKind' });
+
+/** Most laps per activity: a 50 km swim in a 25 m pool (ADR-0003 → Laps). */
+export const ACTIVITY_MAX_LAPS = 2000;
+
+const seconds = z.number().min(0).max(1e7);
+const metres = z.number().min(0).max(1e8);
+const speed = z.number().min(0).max(1000);
+const heartRate = z.number().min(0).max(300);
+const text = (max: number) => z.string().min(1).max(max);
+
+export const ActivityLap = z
+  .strictObject({
+    index: z.int().min(0).max(ACTIVITY_MAX_LAPS),
+    kind: ActivityLapKind,
+    startOffsetS: seconds.meta({ description: 'Seconds since the activity start' }),
+    durationS: seconds,
+    distanceM: metres.nullable(),
+    avgHeartRate: heartRate.nullable(),
+    avgSpeedMps: speed.nullable(),
+  })
+  // No component id: as one, it would be rendered twice (request and response form) for the Swift generator.
+  .meta({ description: 'A device lap, an automatic kilometre split or a pool length' });
+export type ActivityLap = z.output<typeof ActivityLap>;
+
+/**
+ * An activity's own fields, as a sync upsert sends them (all of them: an upsert replaces the whole state) and a pull
+ * returns them. Streams are not part of it (ADR-0003). Unknown fields are refused.
+ */
+export const ActivityData = z
+  .strictObject({
+    sport: ActivitySport,
+    subType: z
+      .string()
+      .regex(/^[a-z][a-z0-9_]{0,31}$/)
+      .nullable()
+      .meta({ description: 'Variant of the sport, e.g. `indoor`, `trail`' }),
+    startedAt: z.iso.datetime({ offset: true }),
+    timeZone: text(64).meta({ description: 'IANA time zone the activity took place in', example: 'Europe/Berlin' }),
+    durationS: seconds.meta({ description: 'Elapsed time, pauses included' }),
+    movingTimeS: seconds.nullable(),
+    distanceM: metres.nullable(),
+    elevationGainM: metres.nullable(),
+    avgHeartRate: heartRate.nullable(),
+    maxHeartRate: heartRate.nullable(),
+    avgSpeedMps: speed.nullable(),
+    maxSpeedMps: speed.nullable(),
+    avgCadence: z.number().min(0).max(1000).nullable(),
+    energyKcal: z.number().min(0).max(1e5).nullable(),
+    rpe: z.int().min(1).max(10).nullable(),
+    title: text(200).nullable(),
+    description: text(4000).nullable(),
+    privateNotes: text(4000).nullable(),
+    source: ActivitySource,
+    externalId: text(200)
+      .nullable()
+      .meta({ description: 'The source’s own id (HealthKit UUID): one activity per source and id' }),
+    device: text(200).nullable(),
+    laps: z.array(ActivityLap).max(ACTIVITY_MAX_LAPS),
+  })
+  .meta({ id: 'ActivityData' });
+export type ActivityData = z.output<typeof ActivityData>;
