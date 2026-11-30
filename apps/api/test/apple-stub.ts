@@ -28,6 +28,8 @@ export interface AppleStub {
   next: { sub: string } | { error: string; status: number };
   /** Status of `/auth/revoke`. */
   revokeStatus: number;
+  /** `/auth/token` answers only once this settles (a slow Apple). */
+  hold: Promise<void>;
   close: () => Promise<void>;
 }
 
@@ -40,6 +42,7 @@ export async function startAppleStub(): Promise<AppleStub> {
     calls: [],
     next: { sub: 'apple-sub' },
     revokeStatus: 200,
+    hold: Promise.resolve(),
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };
   server = createServer((req, res) => {
@@ -65,6 +68,7 @@ export async function startAppleStub(): Promise<AppleStub> {
         stub.calls.push({ path: req.url ?? '', clientId, fields });
         if (req.url === '/auth/revoke')
           return stub.revokeStatus === 200 ? send(200, {}) : send(stub.revokeStatus, { error: 'server_error' });
+        await stub.hold;
         const next = stub.next;
         if ('error' in next) return send(next.status, { error: next.error });
         return send(200, {

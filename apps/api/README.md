@@ -76,7 +76,9 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   `SUPABASE_URL=http://127.0.0.1:54321` and the `SECRET_KEY` from `supabase status`.
 - **Sign in with Apple** (0.14, [`src/apple`](src/apple)): before deleting the rows, the purge revokes every stored
   Apple refresh token with Apple (`/auth/revoke`, TN3194) under the client ID it was issued to. A failed revocation
-  keeps the deletion pending and retries; so does a missing Apple configuration while a token is stored.
+  keeps the deletion pending and the token stored, and retries; so do a missing Apple configuration and a token that
+  doesn't decrypt with `APPLE_TOKEN_ENCRYPTION_KEY` (a wrong key never costs the token). A failing purge is backed
+  off per user (1 min, doubling up to 1 h), so it never holds up the deletions behind it.
 - **Data export** (0.13c, [`src/data-export`](src/data-export)): in the same 15 s run the worker builds each
   pending `app.data_exports` row into a ZIP (`manifest.json`, `data/<table>.json` with the user's rows of every table
   in [`inventory.ts`](src/data-export/inventory.ts), `files/<bucket>/<path>` with the user's objects of every bucket
@@ -194,7 +196,10 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   /v1/me/apple` says whether the account has an Apple identity (`linked`) and a stored token (`revocable`): linked but
   not revocable means re-authenticate with Apple before `DELETE /v1/me`. Every call to Apple carries a client secret
   made on the spot: an ES256 JWT signed with the `.p8`, valid for five minutes, so the API stores no secret that
-  expires. The data export lists the rows without the ciphertext.
+  expires. The endpoint holds no database connection while Apple answers (`OwnTransactions`): a short transaction
+  reads the Apple subject, Apple is called, and a second one locks the profile row, runs the account check and stores
+  the token. The purge locks the same row before it reads the tokens to revoke, so a capture racing a deletion is
+  either revoked or refused (`401 device_revoked`). The data export lists the rows without the ciphertext.
 
 ## Error tracking
 

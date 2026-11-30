@@ -17,8 +17,9 @@ struct SignInView: View {
     @State private var error: LocalizedStringKey?
     @State private var googleEnabled = false
     @State private var appleEnabled = false
-    /// The nonce of the Apple request in flight: its hash goes to Apple, the raw value to Auth.
-    @State private var appleNonce = AppleNonce()
+    /// The nonce of the Apple request in flight: its hash goes to Apple, the raw value to Auth. Used once: a
+    /// completion without one (a duplicate) is ignored.
+    @State private var appleNonce: AppleNonce?
 
     var body: some View {
         ScrollView {
@@ -55,9 +56,10 @@ struct SignInView: View {
                 .accessibilityIdentifier("signIn.submit")
                 if appleEnabled {
                     SignInWithAppleButton(.signIn) { request in
-                        appleNonce = AppleNonce()
+                        let nonce = AppleNonce()
+                        appleNonce = nonce
                         request.requestedScopes = [.email]
-                        request.nonce = appleNonce.hashed
+                        request.nonce = nonce.hashed
                     } onCompletion: { result in
                         signInWithApple(result)
                     }
@@ -103,7 +105,8 @@ struct SignInView: View {
     /// Native Sign in with Apple: Auth signs in with the ID token, and the authorization code goes to the API so that
     /// deleting the account can revoke the Apple authorization (task 0.14).
     private func signInWithApple(_ result: Result<ASAuthorization, any Error>) {
-        let nonce = appleNonce.raw
+        guard let nonce = appleNonce?.raw else { return }
+        appleNonce = nil
         run {
             let authorization: ASAuthorization
             switch result {
