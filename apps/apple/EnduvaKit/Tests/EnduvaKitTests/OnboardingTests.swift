@@ -59,6 +59,18 @@ extension APIClientTests {
         #expect(consents.isGranted(.health_data) && !consents.isGranted(.ai_coach) && consents.failure == nil)
     }
 
+    /// Settings never show "not given" for a purpose whose state the server hasn't sent.
+    @Test func theStateStaysUnknownUntilTheListArrives() async {
+        let consents = ConsentsModel(auth: model)
+        #expect(!consents.loaded)
+        server.answer = (503, #"{"type":"about:blank","title":"x","status":503,"code":"x"}"#)
+        await consents.load()
+        #expect(!consents.loaded && consents.failure == .unavailable)
+        server.answer = (200, #"{"consents":[\#(Self.consent("health_data", granted: true))]}"#)
+        await consents.load()
+        #expect(consents.loaded && consents.failure == nil && consents.isGranted(.health_data))
+    }
+
     @Test func givesAndWithdrawsOnePurposeWithTheShownTextAndTheSource() async {
         let consents = ConsentsModel(auth: model)
         server.answer = (200, Self.consent("ai_nutrition", granted: true))
