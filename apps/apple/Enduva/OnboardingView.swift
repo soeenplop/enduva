@@ -10,15 +10,24 @@ struct OnboardingView: View {
     let etag: String
     let onDone: () -> Void
 
-    @State var answers: OnboardingModel
-    @State private var current = OnboardingStep.healthData
+    @State private var flow: OnboardingFlow
     @State private var saving = false
     @State private var failure: ProfileSave?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(auth: AuthModel, consents: ConsentsModel, etag: String, onDone: @escaping () -> Void, answers: OnboardingModel)
+    {
+        self.auth = auth
+        self.consents = consents
+        self.etag = etag
+        self.onDone = onDone
+        _flow = State(initialValue: OnboardingFlow(consents: consents, answers: answers))
+    }
 
     var body: some View {
         let healthData = consents.isGranted(.health_data)
-        let steps = answers.steps(healthDataGranted: healthData)
-        let step = steps.contains(current) ? current : steps[0]
+        let steps = flow.steps
+        let step = flow.step
         VStack(spacing: 0) {
             header(steps, current: step)
             ScrollView {
@@ -48,21 +57,26 @@ struct OnboardingView: View {
                 Button("onboarding.skip") { save(OnboardingModel.skip) }
                     .font(.caption.weight(.semibold)).disabled(saving)
             }
-            HStack(spacing: 4) {
+            // Side by side; stacked at accessibility sizes, where the labels wouldn't fit.
+            let layout =
+                typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+            layout {
                 ForEach(Array(steps.enumerated()), id: \.element) { index, step in
                     let selected = step == current
                     Button {
-                        self.current = step
+                        flow.show(step)
                     } label: {
                         Text("onboarding.tab \(index + 1) \(step.tabLabel)")
                             .font(.caption.weight(.semibold))
-                            .lineLimit(1)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                             .minimumScaleFactor(0.7)
+                            .padding(.horizontal, 4)
                             .frame(maxWidth: .infinity, minHeight: 28)
                             .foregroundStyle(selected ? Palette.onPrimary : Palette.muted)
                             .background(selected ? Palette.primary : Palette.surfaceStrong, in: .rect(cornerRadius: 4))
                     }
                     .buttonStyle(.plain)
+                    .disabled(flow.deciding)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
@@ -84,6 +98,7 @@ struct OnboardingView: View {
             FjordCard(spacing: 12) { bodyFields(healthData: healthData) }
             FjordCard(spacing: 8) {
                 Text("profile.goals").font(.subheadline.weight(.semibold))
+                @Bindable var answers = flow.answers
                 ForEach(ProfileGoal.allCases, id: \.self) { goal in GoalOption(goal: goal, goals: $answers.goals) }
             }
         case .healthKit:
@@ -99,6 +114,7 @@ struct OnboardingView: View {
 
     @ViewBuilder
     private func bodyFields(healthData: Bool) -> some View {
+        @Bindable var answers = flow.answers
         DatePicker(
             "profile.birthDate",
             selection: Binding(get: { answers.birthDate ?? .now }, set: { answers.birthDate = $0 }),
@@ -129,33 +145,19 @@ struct OnboardingView: View {
     private func actions(_ step: OnboardingStep, steps: [OnboardingStep], healthData: Bool) -> some View {
         VStack(spacing: 8) {
             if step == .healthData && !healthData {
-                Button("consent.grant") {
-                    Task {
-                        await consents.set(.health_data, granted: true)
-                        if consents.isGranted(.health_data) { advance(from: step) }
-                    }
-                }
-                .buttonStyle(.fjordPrimary)
-                .disabled(consents.pending.contains(.health_data))
-                Button("onboarding.health.decline") { advance(from: step) }.buttonStyle(.fjordSecondary)
+                Button("consent.grant") { Task { await flow.grantHealthData() } }.buttonStyle(.fjordPrimary)
+                Button("onboarding.health.decline") { flow.next() }.buttonStyle(.fjordSecondary)
             } else if step == steps.last {
-                Button("onboarding.finish") { save(answers.update(healthDataGranted: healthData)) }
-                    .buttonStyle(.fjordPrimary).disabled(saving)
+                Button("onboarding.finish") { flow.finish.map(save) }.buttonStyle(.fjordPrimary).disabled(saving)
             } else {
-                Button("onboarding.next") { advance(from: step) }.buttonStyle(.fjordPrimary)
+                Button("onboarding.next") { flow.next() }.buttonStyle(.fjordPrimary)
                 if step == .healthData {
-                    Button("consent.withdraw") { Task { await consents.set(.health_data, granted: false) } }
-                        .buttonStyle(.fjordSecondary)
-                        .disabled(consents.pending.contains(.health_data))
+                    Button("consent.withdraw") { Task { await flow.withdrawHealthData() } }.buttonStyle(.fjordSecondary)
                 }
             }
         }
-    }
-
-    private func advance(from step: OnboardingStep) {
-        let steps = answers.steps(healthDataGranted: consents.isGranted(.health_data))
-        guard let index = steps.firstIndex(of: step), index + 1 < steps.count else { return }
-        current = steps[index + 1]
+        // While a health-data grant or withdrawal is on its way, no other decision can be made (`OnboardingFlow`).
+        .disabled(flow.deciding)
     }
 
     private func save(_ update: ProfileUpdate) {

@@ -733,18 +733,18 @@
       }
     },
     "onboarding.ai.text" : {
-      "comment" : "Onboarding: the AI consents are optional and separate.",
+      "comment" : "Onboarding: the AI consents are optional and separate from the health-data consent.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Freiwillig und komplett getrennt von deinen Gesundheitsdaten. Du entscheidest für jede Funktion einzeln."
+            "value" : "Freiwillig: Jede KI-Funktion hat ihre eigene Einwilligung, getrennt von deiner Einwilligung für Gesundheitsdaten. Jede Einwilligung unten sagt, welche Daten sie übermittelt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Optional, and completely separate from your health data. You decide for each feature."
+            "value" : "Optional: each AI feature has its own consent, separate from your health-data consent. Each consent below says which data it sends."
           }
         }
       }
