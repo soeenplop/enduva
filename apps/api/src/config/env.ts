@@ -111,7 +111,7 @@ const supabaseTogether = (env: { SUPABASE_URL?: string | undefined; SUPABASE_SEC
   (env.SUPABASE_URL === undefined) === (env.SUPABASE_SECRET_KEY === undefined);
 const supabaseTogetherError = { error: 'must be set together with SUPABASE_URL', path: ['SUPABASE_SECRET_KEY'] };
 
-/** The privacy event log's own Postgres (ADR-0003), outside the Supabase project. */
+/** The privacy event log's own Postgres (ADR-0007), outside the Supabase project. */
 const privacyLogUrl = z.url({ protocol: /^postgres(ql)?$/, error: 'must be a postgres:// or postgresql:// URL' });
 
 /** A 10-character Apple Team or Key ID. */
@@ -231,7 +231,7 @@ export const workerEnvSchema = z
 export type WorkerEnv = z.output<typeof workerEnvSchema>;
 
 /**
- * Environment of the privacy-log replay (`dist/privacy-replay.js`, ADR-0003), run against a restored system before
+ * Environment of the privacy-log replay (`dist/privacy-replay.js`, ADR-0007), run against a restored system before
  * the API and the worker start. It records deletions and consents as the API login and purges as the worker login.
  */
 export const replayEnvSchema = z

@@ -1,4 +1,4 @@
-// Privacy-log replay entrypoint (`node dist/privacy-replay.js`, same image as the API; ADR-0003). Run it once after a
+// Privacy-log replay entrypoint (`node dist/privacy-replay.js`, same image as the API; ADR-0007). Run it once after a
 // restore of the Supabase database and/or Storage, in maintenance mode, BEFORE the API and the worker start: it
 // applies the entire privacy event log (src/privacy-log/replay.ts). Safe to run again: it is idempotent, and a run
 // that failed completes on the next one. Exit code 0 when everything was applied.
