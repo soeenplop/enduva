@@ -1,6 +1,23 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "comingSoon.title" : {
+      "comment" : "Card title on a tab whose feature is being built.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Entwicklung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In development"
+          }
+        }
+      }
+    },
     "consent.ai_coach.text.2026-11-draft" : {
       "comment" : "DRAFT pending owner approval: AI coach consent text, version 2026-11-draft.",
       "localizations" : {
@@ -460,6 +477,210 @@
         }
       }
     },
+    "home.comingSoon" : {
+      "comment" : "Badge on a Today card whose feature doesn't exist yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demnächst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coming soon"
+          }
+        }
+      }
+    },
+    "home.dateLine %@ %lld" : {
+      "comment" : "Today header: the weekday and date, then the ISO week number.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · KW %2$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · Week %2$lld"
+          }
+        }
+      }
+    },
+    "home.endurance.eyebrow" : {
+      "comment" : "Today card eyebrow: endurance training.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausdauer"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endurance"
+          }
+        }
+      }
+    },
+    "home.endurance.text" : {
+      "comment" : "Today: what the endurance card will offer.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingspläne und der Start einer Einheit auf der Apple Watch kommen noch."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training plans and starting a session on Apple Watch are coming."
+          }
+        }
+      }
+    },
+    "home.endurance.title" : {
+      "comment" : "Today: the endurance card while nothing is planned.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Einheit geplant"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No session planned"
+          }
+        }
+      }
+    },
+    "home.form.empty" : {
+      "comment" : "Today: the daily form card before workouts are imported.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Tagesform erscheint hier, sobald Enduva deine Trainings aus Apple Health importiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your daily form will show here once Enduva imports your workouts from Apple Health."
+          }
+        }
+      }
+    },
+    "home.form.title" : {
+      "comment" : "Today card eyebrow: the daily form (readiness).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily form"
+          }
+        }
+      }
+    },
+    "home.nutrition.text" : {
+      "comment" : "Today: what the nutrition card will offer.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Ernährungstagebuch mit Kalorien und Makros kommt noch."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The food journal with calories and macros is coming."
+          }
+        }
+      }
+    },
+    "home.openProfile" : {
+      "comment" : "VoiceOver label of the avatar button on Today.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open profile"
+          }
+        }
+      }
+    },
+    "home.strength.eyebrow" : {
+      "comment" : "Today card eyebrow: strength training.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kraft"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strength"
+          }
+        }
+      }
+    },
+    "home.strength.text" : {
+      "comment" : "Today: what the strength card will offer.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Routinen und Satz-Logging kommen noch."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Routines and set logging are coming."
+          }
+        }
+      }
+    },
+    "home.strength.title" : {
+      "comment" : "Today: the strength card title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Krafttraining"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strength training"
+          }
+        }
+      }
+    },
     "licenses.title" : {
       "comment" : "Title of the screen and profile row that list third-party licences.",
       "localizations" : {
@@ -473,6 +694,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open-source licences"
+          }
+        }
+      }
+    },
+    "nutrition.text" : {
+      "comment" : "Nutrition tab: what it will hold.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier erscheint dein Ernährungstagebuch mit Kalorien und Makros."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your food journal with calories and macros will show here."
           }
         }
       }
@@ -1102,6 +1340,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign out"
+          }
+        }
+      }
+    },
+    "tab.nutrition" : {
+      "comment" : "Tab and card title: nutrition (not built yet).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ernährung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutrition"
+          }
+        }
+      }
+    },
+    "tab.today" : {
+      "comment" : "Tab and page title: today's overview.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        }
+      }
+    },
+    "tab.training" : {
+      "comment" : "Tab and page title: training (not built yet).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training"
+          }
+        }
+      }
+    },
+    "training.text" : {
+      "comment" : "Training tab: what it will hold.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier erscheinen deine Trainings aus Apple Health, Kraftroutinen und Trainingspläne."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your workouts from Apple Health, strength routines and training plans will show here."
           }
         }
       }
