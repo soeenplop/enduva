@@ -7,7 +7,7 @@ import { m } from '../paraglide/messages.js';
 import { BrandMark } from './BrandMark';
 import { LanguageSwitch } from './LanguageSwitch';
 
-const navLink = 'rounded-md px-3 py-2 font-semibold text-muted hover:text-text';
+const navLink = 'rounded-md px-3 py-2 font-semibold text-muted hover:bg-surface-muted hover:text-text';
 
 export function AppHeader() {
   const { data: viewer } = useQuery(viewerQuery);
@@ -32,9 +32,13 @@ export function AppHeader() {
   }
 
   return (
-    <header className="border-b border-border bg-surface">
-      <div className="mx-auto flex min-h-16 w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-4">
-        <Link to="/" className="flex items-center gap-2 text-lg font-extrabold" aria-label={m.home_link_label()}>
+    <header className="sticky top-0 z-20 border-b border-border bg-surface">
+      <div className="mx-auto flex min-h-16 w-full max-w-[1240px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 sm:px-6">
+        <Link
+          to="/"
+          className="flex items-center gap-2 font-headline text-lead font-bold"
+          aria-label={m.home_link_label()}
+        >
           <BrandMark />
           <span aria-hidden="true">Enduva</span>
         </Link>
@@ -45,13 +49,17 @@ export function AppHeader() {
                 to="/"
                 activeOptions={{ exact: true }}
                 className={navLink}
-                activeProps={{ className: 'text-text', 'aria-current': 'page' }}
+                activeProps={{ className: 'bg-surface-muted text-primary', 'aria-current': 'page' }}
               >
                 {m.nav_home()}
               </Link>
             </li>
             <li>
-              <Link to="/status" className={navLink} activeProps={{ className: 'text-text', 'aria-current': 'page' }}>
+              <Link
+                to="/status"
+                className={navLink}
+                activeProps={{ className: 'bg-surface-muted text-primary', 'aria-current': 'page' }}
+              >
                 {m.nav_status()}
               </Link>
             </li>
@@ -62,15 +70,6 @@ export function AppHeader() {
           <ul className="flex items-center gap-1">
             {viewer ? (
               <>
-                <li>
-                  <Link
-                    to="/profile"
-                    className={navLink}
-                    activeProps={{ className: 'text-text', 'aria-current': 'page' }}
-                  >
-                    {m.nav_profile()}
-                  </Link>
-                </li>
                 <li>
                   <button
                     type="button"
@@ -87,7 +86,7 @@ export function AppHeader() {
                 <Link
                   to="/sign-in"
                   className={navLink}
-                  activeProps={{ className: 'text-text', 'aria-current': 'page' }}
+                  activeProps={{ className: 'bg-surface-muted text-primary', 'aria-current': 'page' }}
                 >
                   {m.nav_sign_in()}
                 </Link>
@@ -97,7 +96,7 @@ export function AppHeader() {
         </nav>
       </div>
       {signOutFailed && (
-        <p role="alert" className="mx-auto w-full max-w-5xl px-4 pb-3 text-small text-danger">
+        <p role="alert" className="mx-auto w-full max-w-[1240px] px-4 pb-3 text-small text-danger sm:px-6">
           {m.sign_out_failed()}
         </p>
       )}
