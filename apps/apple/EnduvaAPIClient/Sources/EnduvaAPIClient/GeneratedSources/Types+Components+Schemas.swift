@@ -297,8 +297,6 @@ extension Components {
         public struct ActivityUpdate: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ActivityUpdate/sport`.
             public var sport: Components.Schemas.ActivitySport?
-            /// Variant of the sport, e.g. `indoor`, `trail`
-            ///
             /// - Remark: Generated from `#/components/schemas/ActivityUpdate/subType`.
             public var subType: Swift.String?
             /// - Remark: Generated from `#/components/schemas/ActivityUpdate/title`.
@@ -313,7 +311,7 @@ extension Components {
             ///
             /// - Parameters:
             ///   - sport:
-            ///   - subType: Variant of the sport, e.g. `indoor`, `trail`
+            ///   - subType:
             ///   - title:
             ///   - description:
             ///   - privateNotes:

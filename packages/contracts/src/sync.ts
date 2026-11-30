@@ -5,6 +5,8 @@ import * as z from 'zod';
 
 /** Most mutations one push may carry. */
 export const SYNC_PUSH_MAX = 100;
+/** Largest push body in bytes (JSON). One activity with the most laps is about 150 KiB; clients batch by size too. */
+export const SYNC_PUSH_MAX_BYTES = 1024 * 1024;
 export const SYNC_PULL_DEFAULT_LIMIT = 500;
 export const SYNC_PULL_MAX_LIMIT = 1000;
 
