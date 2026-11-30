@@ -193,6 +193,10 @@ licences screen.
     then the form, endurance, strength and nutrition cards, each with an honest "coming soon" text until its
     feature exists. Shared pieces (`FjordCard`, `Eyebrow`, `IconTile`, `StatusBadge`, `InitialsAvatar`) are in
     `FjordComponents.swift`.
+  - Onboarding after the Stitch "iPhone · Onboarding · Einwilligungen & Health" screen: a step bar and one step per
+    page with an icon, title, card, note and full-width buttons. The health-data consent stays the first step
+    (height is health data), so the order is Health data → Profile → AI; the Apple Health step joins after the
+    health-data consent once HealthKit import exists (task 1.3a). The two AI consents stay two decisions.
 - **Later, with features:**
   - Today: the form value and weekly strip (training load), the next session with "Start" (planning plus the Watch
     hand-off; Enduva doesn't record GPS itself), the "+" button, the strength session and the macro trio.

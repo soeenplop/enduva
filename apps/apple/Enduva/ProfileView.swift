@@ -33,7 +33,12 @@ struct ProfileView: View {
                     Button("signOut", role: .destructive) { Task { await auth.signOut() } }
                 }
                 .fjordCard()
-                DeleteAccountSection(auth: auth).fjordCard()
+                Section {
+                    DeleteAccountButton(auth: auth)
+                } footer: {
+                    Text("delete.text")
+                }
+                .fjordCard()
             }
             .fjordList()
             .navigationTitle(Text("profile.title"))
