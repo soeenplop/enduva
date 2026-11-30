@@ -1,0 +1,84 @@
+import Foundation
+import Testing
+
+@testable import EnduvaKit
+
+/// A test-only synced entity, like the API's sync suite uses.
+enum Note: SyncEntity {
+    struct Payload: Codable, Sendable, Equatable {
+        var text: String
+    }
+    static let key = "note"
+}
+
+/// A transport that is never reachable.
+struct OfflineTransport: SyncTransport {
+    func push(_: [SyncMutation]) async throws(SyncTransportError) -> [SyncResult] { throw .unavailable }
+    func pull(cursor _: String?, limit _: Int) async throws(SyncTransportError) -> SyncChanges { throw .unavailable }
+    func snapshot(page _: String?) async throws(SyncTransportError) -> SyncSnapshotPage { throw .unavailable }
+}
+
+func note(_ text: String) -> Note.Payload { Note.Payload(text: text) }
+
+/// Local changes: the store and the outbox they write, before anything is sent.
+@Suite struct SyncStoreTests {
+    let engine: SyncEngine
+
+    init() throws {
+        engine = SyncEngine(container: try SyncEngine.container(inMemory: true), transport: OfflineTransport())
+    }
+
+    @Test func chainsCreateEditDeleteWithPredictedVersions() async throws {
+        let id = try await engine.create(Note.self, note("a"))
+        try await engine.update(Note.self, id: id, note("b"))
+        #expect(try await engine.item(Note.self, id: id)?.version == 2)
+        try await engine.delete(Note.self, id: id)
+
+        let queued = try await engine.queuedMutations()
+        #expect(queued.map(\.op) == [.upsert, .upsert, .delete])
+        #expect(queued.map(\.baseVersion) == [nil, 1, 2])
+        #expect(queued.map(\.entityId) == [id, id, id] && queued.allSatisfy { $0.entity == "note" })
+        #expect(Set(queued.map(\.mutationId)).count == 3)
+        #expect(queued[1].payload == Data(#"{"text":"b"}"#.utf8) && queued[2].payload == nil)
+        #expect(try await engine.item(Note.self, id: id) == nil)
+        #expect(try await engine.items(Note.self).isEmpty)
+        #expect(try await engine.pendingCount() == 3)
+    }
+
+    @Test func restoreUndoesADeleteWithTheLastPayload() async throws {
+        let id = try await engine.create(Note.self, note("a"))
+        try await engine.delete(Note.self, id: id)
+        try await engine.restore(Note.self, id: id)
+        let item = try #require(try await engine.item(Note.self, id: id))
+        #expect(item.payload == note("a") && item.version == 3 && item.pending)
+        let restore = try #require(try await engine.queuedMutations().last)
+        #expect(restore.op == .restore && restore.baseVersion == 2 && restore.payload == Data(#"{"text":"a"}"#.utf8))
+    }
+
+    @Test func refusesChangesThatDontFitTheRowsState() async throws {
+        let id = try await engine.create(Note.self, note("a"))
+        await #expect(throws: SyncStoreError.exists) { try await engine.create(Note.self, id: id, note("x")) }
+        await #expect(throws: SyncStoreError.notDeleted) { try await engine.restore(Note.self, id: id) }
+        await #expect(throws: SyncStoreError.notFound) { try await engine.update(Note.self, id: UUID(), note("x")) }
+        try await engine.delete(Note.self, id: id)
+        await #expect(throws: SyncStoreError.deleted) { try await engine.update(Note.self, id: id, note("x")) }
+        await #expect(throws: SyncStoreError.deleted) { try await engine.delete(Note.self, id: id) }
+        #expect(try await engine.pendingCount() == 2)
+    }
+
+    @Test func listsLiveItemsOldestFirst() async throws {
+        let first = try await engine.create(Note.self, id: .v7(now: Date(timeIntervalSince1970: 1)), note("1"))
+        let second = try await engine.create(Note.self, id: .v7(now: Date(timeIntervalSince1970: 2)), note("2"))
+        #expect(try await engine.items(Note.self).map(\.id) == [first, second])
+        #expect(try await engine.items(Note.self).map(\.payload) == [note("1"), note("2")])
+    }
+
+    @Test func keepsTheOutboxAcrossLaunches() async throws {
+        let container = try SyncEngine.container(inMemory: true)
+        let id = try await SyncEngine(container: container, transport: OfflineTransport()).create(Note.self, note("a"))
+        let relaunched = SyncEngine(container: container, transport: OfflineTransport())
+        #expect(try await relaunched.queuedMutations().map(\.entityId) == [id])
+        try await relaunched.update(Note.self, id: id, note("b"))
+        #expect(try await relaunched.queuedMutations().map(\.baseVersion) == [nil, 1])
+    }
+}
