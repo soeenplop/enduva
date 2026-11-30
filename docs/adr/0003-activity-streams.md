@@ -64,22 +64,28 @@ together, so **the database row decides which object is current**, and an object
 
 1. The API reads and validates the whole upload (with a size limit and a timeout) **before** it opens a database
    transaction, so a slow client never holds a pooled connection.
-2. In one transaction it checks consent and the live activity, derives the preview, route and splits (bounded CPU
+2. In one transaction, bounded by `transaction_timeout` = **5 minutes**, it checks consent and the live activity, derives the preview, route and splits (bounded CPU
    work, limits above), then takes a per-activity advisory lock
    (`pg_advisory_xact_lock`), so concurrent uploads of the same activity run one after the other, the first upload
    included. It reads the current `revision`, uploads the new object under a **new random revision**, and upserts
    the row with that revision and the derived data.
-3. It doesn't remove the previous revision's object. That object stays for a **grace period**, so a download that read
-   the old revision just before the commit still finds it.
+3. It doesn't remove the previous revision's object; the stream sweep does, later (below).
 
 Readers only ever follow the row's revision, so the full stream and the derived data always come from the same upload.
+A download reads the current revision and opens its object. If a replacement committed and the sweep removed that
+revision in between, the object is missing: the download reads the current revision again and opens that one, once.
+It answers `404` only if the activity has no stream (any more).
 
 **Stream sweep.** A worker job (hourly, with the sync purge) lists the bucket and removes every object that is older
-than the grace period of **10 minutes** and isn't the revision a stream row names: superseded revisions, objects of
-uploads whose transaction failed, and objects left behind by a purge (below). The grace period is longer than any
-upload transaction takes (60 s body timeout plus the Storage call), so the sweep never removes an object whose row is
-about to commit, and longer than any download takes to open its object. A tombstone keeps its row, so its current
+than the grace period of **1 hour** and isn't the revision a stream row names: superseded revisions, objects of
+uploads whose transaction failed, and objects left behind by a purge (below). A tombstone keeps its row, so its current
 object stays until the purge.
+
+**Invariant:** the grace period is far longer than an upload transaction can run (its `transaction_timeout`, 5
+minutes, from before the object is written until the row that names it commits or the transaction is aborted). So
+when the sweep finds an object old enough and no row naming it, no row ever will. The margin of 55 minutes also covers
+clock differences between Storage and the worker. Any change to either value keeps the grace period at least ten
+times the timeout.
 
 ### Limits
 
@@ -161,9 +167,12 @@ both: the activity's version and the stream revision. `PATCH` returns the same r
   is purged, so a restore within the retention window brings the stream back. The sync purge takes the user's feed
   lock first, like every writer, and holds it while it selects the expired tombstones and deletes their rows (the
   stream row goes with them, `on delete cascade`); a restore takes the same lock, so it either comes before the purge
-  (the row is live and isn't purged) or after it (`gone`). **Objects are removed only after that commit:** a tombstone
-  is never restorable once its objects may be gone. If the removal fails, the objects have no row any more and the
-  stream sweep removes them; a lost cleanup costs storage, never data. A failing user doesn't stop the purge of the
+  (the row is live and isn't purged) or after it (`gone`). In the same transaction it reads the **exact object keys**
+  (the current revision of each purged stream row). **Objects are removed only after that commit**, and only those
+  keys: a tombstone is never restorable once its objects may be gone, and an activity created again with the same id
+  keeps its own objects (revisions are unique per upload). Superseded revisions have no row and go with the sweep. If
+  the removal fails, those objects have no row any more either and the sweep removes them; a lost cleanup costs
+  storage, never data. A failing user doesn't stop the purge of the
   others.
 - **Account deletion:** the profile cascade removes activities and stream rows, and the bucket convention removes the
   objects (0.13b), so nothing new is needed.
