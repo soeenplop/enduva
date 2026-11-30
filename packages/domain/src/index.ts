@@ -3,6 +3,8 @@ export function metresToKilometres(metres: number): number {
   return metres / 1000;
 }
 
+export * from './activity/elevation.js';
+export * from './activity/heart-rate-zones.js';
 export * from './activity/moving-time.js';
 export * from './activity/pace.js';
 export * from './activity/splits.js';
