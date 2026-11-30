@@ -1,5 +1,5 @@
-/* "Nordic Fjord" (docs/design/design-system.md): colors, scales and light/dark from @enduva/ui/fjord.css. */
-@import '@enduva/ui/fjord.css';
+/* "Nordic Fjord" (docs/design/design-system.md): colors, scales and light/dark from @enduva/ui/tokens.css. */
+@import '@enduva/ui/tokens.css';
 /* Manrope and Source Sans 3 (SIL OFL), self-hosted. `unicode-range` fetches only the subsets a page uses. */
 @import '@fontsource-variable/manrope/wght.css';
 @import '@fontsource-variable/source-sans-3/wght.css';
@@ -20,9 +20,9 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--fjord-color-background);
-  color: var(--fjord-color-text);
-  font-family: var(--fjord-fonts-body);
+  background: var(--enduva-color-background);
+  color: var(--enduva-color-text);
+  font-family: var(--enduva-fonts-body);
   font-size: 1rem;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -39,9 +39,9 @@ main:focus {
 h1,
 h2,
 h3 {
-  font-family: var(--fjord-fonts-heading);
+  font-family: var(--enduva-fonts-heading);
   font-weight: 700;
-  margin: 0 0 var(--fjord-space-4);
+  margin: 0 0 var(--enduva-space-4);
   text-wrap: balance;
   /* Long German compounds must wrap at 320 CSS px (WCAG 1.4.10 Reflow): hyphenate by the page's
      `lang`, and break anywhere where hyphenation isn't available. */
@@ -50,26 +50,26 @@ h3 {
 }
 
 h1 {
-  font-size: clamp(2rem, 5vw, var(--fjord-type-display));
+  font-size: clamp(2rem, 5vw, var(--enduva-type-display));
   font-weight: 800;
   line-height: 1.125;
   letter-spacing: -0.02em;
 }
 
 h2 {
-  font-size: clamp(1.5rem, 3.5vw, var(--fjord-type-headline-lg));
+  font-size: clamp(1.5rem, 3.5vw, var(--enduva-type-headline-lg));
   line-height: 1.17;
   letter-spacing: -0.015em;
 }
 
 h3 {
-  font-size: var(--fjord-type-headline-sm);
+  font-size: var(--enduva-type-headline-sm);
   line-height: 1.33;
   letter-spacing: -0.01em;
 }
 
 p {
-  margin: 0 0 var(--fjord-space-4);
+  margin: 0 0 var(--enduva-space-4);
 }
 
 dl,
@@ -89,21 +89,21 @@ img {
 }
 
 a {
-  color: var(--fjord-color-primary);
+  color: var(--enduva-color-primary);
   text-underline-offset: 0.15em;
 }
 
 /* The outline sits on the surface around the element (offset), so it uses the primary color, which meets
    3:1 on every page surface in both modes. The amber accent doesn't (2.9:1 on the light background). */
 :focus-visible {
-  outline: 3px solid var(--fjord-color-primary);
+  outline: 3px solid var(--enduva-color-primary);
   outline-offset: 3px;
-  border-radius: var(--fjord-radii-sm);
+  border-radius: var(--enduva-radii-sm);
 }
 
 /* On the primary-colored call-to-action panel the outline needs the panel's own foreground color. */
 .cta :focus-visible {
-  outline-color: var(--fjord-color-on-primary);
+  outline-color: var(--enduva-color-on-primary);
 }
 
 .icon {
@@ -114,7 +114,7 @@ a {
   width: 100%;
   max-width: 80rem;
   margin: 0 auto;
-  padding-inline: var(--fjord-space-4);
+  padding-inline: var(--enduva-space-4);
 }
 
 .narrow {
@@ -123,16 +123,16 @@ a {
 
 .skip-link {
   position: absolute;
-  left: var(--fjord-space-4);
+  left: var(--enduva-space-4);
   top: -100%;
   z-index: 2;
-  padding: var(--fjord-space-2) var(--fjord-space-4);
-  background: var(--fjord-color-surface);
-  color: var(--fjord-color-text);
+  padding: var(--enduva-space-2) var(--enduva-space-4);
+  background: var(--enduva-color-surface);
+  color: var(--enduva-color-text);
 }
 
 .skip-link:focus {
-  top: var(--fjord-space-4);
+  top: var(--enduva-space-4);
 }
 
 /* Keeps anchored sections clear of the sticky header. */
@@ -141,9 +141,9 @@ section[id] {
 }
 
 .card {
-  background: var(--fjord-color-surface);
-  border: 1px solid var(--fjord-color-border);
-  border-radius: var(--fjord-radii-lg);
+  background: var(--enduva-color-surface);
+  border: 1px solid var(--enduva-color-border);
+  border-radius: var(--enduva-radii-lg);
 }
 
 /* Buttons: 8 px radius, label-lg, at least 44 px high. */
@@ -152,43 +152,43 @@ section[id] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--fjord-space-2);
+  gap: var(--enduva-space-2);
   min-height: 2.75rem;
-  padding: var(--fjord-space-2) var(--fjord-space-6);
+  padding: var(--enduva-space-2) var(--enduva-space-6);
   border: 1px solid transparent;
-  border-radius: var(--fjord-radii-md);
-  font-size: var(--fjord-type-label-lg);
+  border-radius: var(--enduva-radii-md);
+  font-size: var(--enduva-type-label-lg);
   font-weight: 600;
   line-height: 1.25rem;
   text-decoration: none;
   transition:
-    background-color var(--fjord-motion-state-change),
-    color var(--fjord-motion-state-change);
+    background-color var(--enduva-motion-state-change),
+    color var(--enduva-motion-state-change);
 }
 
 .button-primary {
-  background: var(--fjord-color-primary);
-  color: var(--fjord-color-on-primary);
+  background: var(--enduva-color-primary);
+  color: var(--enduva-color-on-primary);
 }
 
 .button-primary:hover {
-  background: var(--fjord-color-primary-container);
-  color: var(--fjord-color-on-primary-container);
+  background: var(--enduva-color-primary-container);
+  color: var(--enduva-color-on-primary-container);
 }
 
 .button-secondary {
-  background: var(--fjord-color-surface);
-  border-color: var(--fjord-color-border);
-  color: var(--fjord-color-text);
+  background: var(--enduva-color-surface);
+  border-color: var(--enduva-color-border);
+  color: var(--enduva-color-text);
 }
 
 .button-secondary:hover {
-  background: var(--fjord-color-surface-muted);
+  background: var(--enduva-color-surface-muted);
 }
 
 .button-on-primary {
-  background: var(--fjord-color-on-primary);
-  color: var(--fjord-color-primary);
+  background: var(--enduva-color-on-primary);
+  color: var(--enduva-color-primary);
 }
 
 .button-on-primary:hover {
@@ -201,38 +201,38 @@ section[id] {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--fjord-color-background);
-  border-bottom: 1px solid var(--fjord-color-border);
+  background: var(--enduva-color-background);
+  border-bottom: 1px solid var(--enduva-color-border);
 }
 
 .site-header-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--fjord-space-4);
+  gap: var(--enduva-space-4);
   min-height: 4rem;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: var(--fjord-space-2);
-  color: var(--fjord-color-text);
+  gap: var(--enduva-space-2);
+  color: var(--enduva-color-text);
   text-decoration: none;
 }
 
 .brand-name {
-  font-family: var(--fjord-fonts-heading);
-  font-size: var(--fjord-type-headline-sm);
+  font-family: var(--enduva-fonts-heading);
+  font-size: var(--enduva-type-headline-sm);
   font-weight: 700;
 }
 
 .brand-mark-tile {
-  fill: var(--fjord-color-primary);
+  fill: var(--enduva-color-primary);
 }
 
 .brand-mark-bolt {
-  fill: var(--fjord-color-on-primary);
+  fill: var(--enduva-color-on-primary);
 }
 
 .site-nav {
@@ -241,91 +241,91 @@ section[id] {
 
 .site-nav ul {
   display: flex;
-  gap: var(--fjord-space-8);
+  gap: var(--enduva-space-8);
 }
 
 .site-nav a,
 .language-switch a {
-  color: var(--fjord-color-muted);
-  font-size: var(--fjord-type-label-lg);
+  color: var(--enduva-color-muted);
+  font-size: var(--enduva-type-label-lg);
   font-weight: 600;
   text-decoration: none;
 }
 
 .site-nav a:hover {
-  color: var(--fjord-color-text);
+  color: var(--enduva-color-text);
 }
 
 .language-switch ul {
   display: flex;
-  gap: var(--fjord-space-1);
+  gap: var(--enduva-space-1);
 }
 
 .language-switch a {
   display: inline-block;
   min-height: 2.75rem;
-  padding: var(--fjord-space-2) var(--fjord-space-3);
+  padding: var(--enduva-space-2) var(--enduva-space-3);
   border: 1px solid transparent;
-  border-radius: var(--fjord-radii-md);
+  border-radius: var(--enduva-radii-md);
   line-height: 1.625rem;
 }
 
 .language-switch a[aria-current='page'] {
-  background: var(--fjord-color-surface);
-  border-color: var(--fjord-color-border);
-  color: var(--fjord-color-text);
+  background: var(--enduva-color-surface);
+  border-color: var(--enduva-color-border);
+  color: var(--enduva-color-text);
 }
 
 /* Home: hero */
 
 .hero {
   display: grid;
-  gap: var(--fjord-space-8);
+  gap: var(--enduva-space-8);
   align-items: center;
-  padding-top: var(--fjord-space-12);
-  padding-bottom: var(--fjord-space-12);
+  padding-top: var(--enduva-space-12);
+  padding-bottom: var(--enduva-space-12);
 }
 
 .badge {
   display: inline-block;
-  margin-bottom: var(--fjord-space-4);
-  padding: var(--fjord-space-1) var(--fjord-space-2);
-  border-radius: var(--fjord-radii-sm);
-  background: var(--fjord-color-primary-container);
-  color: var(--fjord-color-on-primary-container);
-  font-size: var(--fjord-type-label-sm);
+  margin-bottom: var(--enduva-space-4);
+  padding: var(--enduva-space-1) var(--enduva-space-2);
+  border-radius: var(--enduva-radii-sm);
+  background: var(--enduva-color-primary-container);
+  color: var(--enduva-color-on-primary-container);
+  font-size: var(--enduva-type-label-sm);
   font-weight: 600;
   letter-spacing: 0.0125rem;
 }
 
 .lead {
   max-width: 65ch;
-  color: var(--fjord-color-muted);
-  font-size: var(--fjord-type-body-lg);
+  color: var(--enduva-color-muted);
+  font-size: var(--enduva-type-body-lg);
   line-height: 1.53;
-  margin-bottom: var(--fjord-space-6);
+  margin-bottom: var(--enduva-space-6);
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--fjord-space-4);
+  gap: var(--enduva-space-4);
 }
 
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: var(--fjord-space-4);
-  margin-top: var(--fjord-space-6);
-  padding-top: var(--fjord-space-4);
-  border-top: 1px solid var(--fjord-color-border);
+  gap: var(--enduva-space-4);
+  margin-top: var(--enduva-space-6);
+  padding-top: var(--enduva-space-4);
+  border-top: 1px solid var(--enduva-color-border);
 }
 
 .fact,
 .stat {
   display: flex;
   flex-direction: column;
-  gap: var(--fjord-space-1);
+  gap: var(--enduva-space-1);
   min-width: 0;
 }
 
@@ -337,15 +337,15 @@ section[id] {
 
 .fact dt,
 .stat dt {
-  color: var(--fjord-color-muted);
-  font-size: var(--fjord-type-body-sm);
+  color: var(--enduva-color-muted);
+  font-size: var(--enduva-type-body-sm);
   line-height: 1.125rem;
 }
 
 .fact dd,
 .stat dd {
-  font-family: var(--fjord-fonts-heading);
-  font-size: var(--fjord-type-headline-sm);
+  font-family: var(--enduva-fonts-heading);
+  font-size: var(--enduva-type-headline-sm);
   font-weight: 700;
   line-height: 1.5rem;
   font-variant-numeric: tabular-nums;
@@ -353,11 +353,11 @@ section[id] {
 
 .fact-health dd,
 .stat-run dd {
-  color: var(--fjord-color-primary);
+  color: var(--enduva-color-primary);
 }
 
 .stat-strength dd {
-  color: var(--fjord-color-secondary);
+  color: var(--enduva-color-secondary);
 }
 
 .hero-media {
@@ -369,26 +369,26 @@ section[id] {
   width: 100%;
   height: 24rem;
   object-fit: cover;
-  border: 1px solid var(--fjord-color-border);
-  border-radius: var(--fjord-radii-lg);
-  background: var(--fjord-color-surface-muted);
+  border: 1px solid var(--enduva-color-border);
+  border-radius: var(--enduva-radii-lg);
+  background: var(--enduva-color-surface-muted);
 }
 
 .example {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--fjord-space-4);
-  margin-top: var(--fjord-space-4);
-  padding: var(--fjord-space-4);
+  gap: var(--enduva-space-4);
+  margin-top: var(--enduva-space-4);
+  padding: var(--enduva-space-4);
 }
 
 .example .stat + .stat {
-  padding-left: var(--fjord-space-4);
-  border-left: 1px solid var(--fjord-color-border);
+  padding-left: var(--enduva-space-4);
+  border-left: 1px solid var(--enduva-color-border);
 }
 
 .example dt {
-  font-size: var(--fjord-type-label-sm);
+  font-size: var(--enduva-type-label-sm);
   font-weight: 600;
   hyphens: auto;
   overflow-wrap: anywhere;
@@ -397,21 +397,21 @@ section[id] {
 /* Home: sections */
 
 .section {
-  padding-top: var(--fjord-space-12);
-  padding-bottom: var(--fjord-space-12);
+  padding-top: var(--enduva-space-12);
+  padding-bottom: var(--enduva-space-12);
 }
 
 .band {
-  padding: var(--fjord-space-12) 0;
-  background: var(--fjord-color-surface-muted);
-  border-block: 1px solid var(--fjord-color-border);
+  padding: var(--enduva-space-12) 0;
+  background: var(--enduva-color-surface-muted);
+  border-block: 1px solid var(--enduva-color-border);
 }
 
 .section-head {
   display: flex;
   flex-direction: column;
-  gap: var(--fjord-space-4);
-  margin-bottom: var(--fjord-space-8);
+  gap: var(--enduva-space-4);
+  margin-bottom: var(--enduva-space-8);
 }
 
 .section-head h2 {
@@ -422,13 +422,13 @@ section[id] {
 .platforms-copy > p {
   margin: 0;
   max-width: 28rem;
-  color: var(--fjord-color-muted);
-  font-size: var(--fjord-type-body-md);
+  color: var(--enduva-color-muted);
+  font-size: var(--enduva-type-body-md);
 }
 
 .pillars {
   display: grid;
-  gap: var(--fjord-space-6);
+  gap: var(--enduva-space-6);
 }
 
 .pillar {
@@ -441,146 +441,146 @@ section[id] {
   width: 100%;
   height: 12rem;
   object-fit: cover;
-  border-bottom: 1px solid var(--fjord-color-border);
+  border-bottom: 1px solid var(--enduva-color-border);
 }
 
 .pillar-body {
   flex: 1;
-  padding: var(--fjord-space-6);
+  padding: var(--enduva-space-6);
 }
 
 .pillar-title {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--fjord-space-2);
+  gap: var(--enduva-space-2);
 }
 
 .pillar-title h3 {
-  margin-bottom: var(--fjord-space-2);
+  margin-bottom: var(--enduva-space-2);
 }
 
 .pillar-endurance .icon {
-  color: var(--fjord-color-primary);
+  color: var(--enduva-color-primary);
 }
 
 .pillar-strength .icon {
-  color: var(--fjord-color-secondary);
+  color: var(--enduva-color-secondary);
 }
 
 .pillar p,
 .platform p {
   margin: 0;
-  color: var(--fjord-color-muted);
-  font-size: var(--fjord-type-body-md);
+  color: var(--enduva-color-muted);
+  font-size: var(--enduva-type-body-md);
 }
 
 .macro-example {
-  margin: 0 var(--fjord-space-6) var(--fjord-space-6);
-  padding: var(--fjord-space-4);
-  border: 1px solid var(--fjord-color-border);
-  border-radius: var(--fjord-radii-md);
-  background: var(--fjord-color-surface-muted);
+  margin: 0 var(--enduva-space-6) var(--enduva-space-6);
+  padding: var(--enduva-space-4);
+  border: 1px solid var(--enduva-color-border);
+  border-radius: var(--enduva-radii-md);
+  background: var(--enduva-color-surface-muted);
 }
 
 .macro-example p {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--fjord-space-1) var(--fjord-space-2);
-  font-size: var(--fjord-type-label-sm);
+  gap: var(--enduva-space-1) var(--enduva-space-2);
+  font-size: var(--enduva-type-label-sm);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .macro-head {
-  color: var(--fjord-color-text);
+  color: var(--enduva-color-text);
 }
 
 .macro-head strong {
-  color: var(--fjord-color-primary);
-  font-size: var(--fjord-type-label-lg);
+  color: var(--enduva-color-primary);
+  font-size: var(--enduva-type-label-lg);
 }
 
 .progress {
   height: 0.5rem;
-  margin: var(--fjord-space-2) 0;
+  margin: var(--enduva-space-2) 0;
   overflow: hidden;
-  border-radius: var(--fjord-radii-pill);
-  background: var(--fjord-color-surface-strong);
+  border-radius: var(--enduva-radii-pill);
+  background: var(--enduva-color-surface-strong);
 }
 
 .progress span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--fjord-color-primary);
+  background: var(--enduva-color-primary);
 }
 
 .platforms {
   display: grid;
-  gap: var(--fjord-space-8);
+  gap: var(--enduva-space-8);
   align-items: center;
 }
 
 .checklist {
   display: grid;
-  gap: var(--fjord-space-2);
-  margin-top: var(--fjord-space-4);
+  gap: var(--enduva-space-2);
+  margin-top: var(--enduva-space-4);
 }
 
 .checklist li {
   display: flex;
   align-items: flex-start;
-  gap: var(--fjord-space-2);
-  font-size: var(--fjord-type-body-md);
+  gap: var(--enduva-space-2);
+  font-size: var(--enduva-type-body-md);
 }
 
 .checklist .icon,
 .platform .icon,
 .platform-os {
-  color: var(--fjord-color-primary);
+  color: var(--enduva-color-primary);
 }
 
 .platform-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: var(--fjord-space-4);
+  gap: var(--enduva-space-4);
 }
 
 .platform {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: var(--fjord-space-4);
-  padding: var(--fjord-space-6);
+  gap: var(--enduva-space-4);
+  padding: var(--enduva-space-6);
 }
 
 .platform h3 {
-  margin-bottom: var(--fjord-space-1);
+  margin-bottom: var(--enduva-space-1);
 }
 
 .platform p {
-  font-size: var(--fjord-type-body-sm);
+  font-size: var(--enduva-type-body-sm);
 }
 
 .platform .platform-os {
-  font-size: var(--fjord-type-label-sm);
+  font-size: var(--enduva-type-label-sm);
   font-weight: 600;
 }
 
 .ai {
-  padding: var(--fjord-space-8);
+  padding: var(--enduva-space-8);
 }
 
 .ai h2 {
-  font-size: var(--fjord-type-headline-md);
+  font-size: var(--enduva-type-headline-md);
 }
 
 .ai p {
   margin: 0;
   max-width: 65ch;
-  color: var(--fjord-color-muted);
+  color: var(--enduva-color-muted);
 }
 
 .section-ai {
@@ -588,55 +588,55 @@ section[id] {
 }
 
 .section-cta {
-  padding-bottom: var(--fjord-space-12);
+  padding-bottom: var(--enduva-space-12);
 }
 
 .cta {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--fjord-space-6);
-  padding: var(--fjord-space-8);
-  border-radius: var(--fjord-radii-lg);
-  background: var(--fjord-color-primary);
-  color: var(--fjord-color-on-primary);
+  gap: var(--enduva-space-6);
+  padding: var(--enduva-space-8);
+  border-radius: var(--enduva-radii-lg);
+  background: var(--enduva-color-primary);
+  color: var(--enduva-color-on-primary);
 }
 
 .cta h2 {
-  margin-bottom: var(--fjord-space-1);
-  font-size: var(--fjord-type-headline-md);
+  margin-bottom: var(--enduva-space-1);
+  font-size: var(--enduva-type-headline-md);
 }
 
 .cta p {
   margin: 0;
   max-width: 36rem;
-  font-size: var(--fjord-type-body-md);
+  font-size: var(--enduva-type-body-md);
 }
 
 /* Placeholder pages */
 
 .page {
-  padding-top: var(--fjord-space-12);
-  padding-bottom: var(--fjord-space-12);
+  padding-top: var(--enduva-space-12);
+  padding-bottom: var(--enduva-space-12);
 }
 
 .notice {
-  padding: var(--fjord-space-4);
-  border: 1px solid var(--fjord-color-border);
-  border-left: 4px solid var(--fjord-color-warning);
-  border-radius: var(--fjord-radii-sm);
-  background: var(--fjord-color-surface);
+  padding: var(--enduva-space-4);
+  border: 1px solid var(--enduva-color-border);
+  border-left: 4px solid var(--enduva-color-warning);
+  border-radius: var(--enduva-radii-sm);
+  background: var(--enduva-color-surface);
   font-weight: 600;
 }
 
 /* Footer */
 
 .site-footer {
-  padding: var(--fjord-space-6) 0;
-  border-top: 1px solid var(--fjord-color-border);
-  background: var(--fjord-color-surface-muted);
-  color: var(--fjord-color-muted);
-  font-size: var(--fjord-type-body-sm);
+  padding: var(--enduva-space-6) 0;
+  border-top: 1px solid var(--enduva-color-border);
+  background: var(--enduva-color-surface-muted);
+  color: var(--enduva-color-muted);
+  font-size: var(--enduva-type-body-sm);
 }
 
 .site-footer-inner {
@@ -644,7 +644,7 @@ section[id] {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--fjord-space-4) var(--fjord-space-8);
+  gap: var(--enduva-space-4) var(--enduva-space-8);
 }
 
 .licence {
@@ -655,24 +655,24 @@ section[id] {
 .footer-links {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--fjord-space-1) var(--fjord-space-6);
+  gap: var(--enduva-space-1) var(--enduva-space-6);
 }
 
 .site-footer a {
   display: inline-block;
-  padding: var(--fjord-space-1) 0;
-  color: var(--fjord-color-muted);
+  padding: var(--enduva-space-1) 0;
+  color: var(--enduva-color-muted);
   text-decoration: none;
 }
 
 .site-footer a:hover {
-  color: var(--fjord-color-text);
+  color: var(--enduva-color-text);
   text-decoration: underline;
 }
 
 @media (min-width: 48rem) {
   .container {
-    padding-inline: var(--fjord-space-6);
+    padding-inline: var(--enduva-space-6);
   }
 
   .site-nav {
@@ -703,9 +703,9 @@ section[id] {
 
   .example {
     position: absolute;
-    right: var(--fjord-space-4);
-    bottom: var(--fjord-space-4);
-    left: var(--fjord-space-4);
+    right: var(--enduva-space-4);
+    bottom: var(--enduva-space-4);
+    left: var(--enduva-space-4);
     margin: 0;
   }
 

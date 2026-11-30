@@ -71,7 +71,7 @@ function ConfirmPage() {
           ) : (
             <FormMessage error={outcome.error} />
           )}
-          <Link to="/sign-in" className="font-semibold text-accent underline">
+          <Link to="/sign-in" className="font-semibold text-primary underline">
             {m.nav_sign_in()}
           </Link>
         </>

@@ -24,7 +24,7 @@ export function ErrorPage({ error, reset }: ErrorComponentProps) {
         <button type="button" onClick={retry} className="rounded-md bg-primary px-4 py-2 font-semibold text-on-primary">
           {m.error_retry()}
         </button>
-        <Link to="/" className="font-semibold text-accent underline">
+        <Link to="/" className="font-semibold text-primary underline">
           {m.back_home()}
         </Link>
       </div>

@@ -25,11 +25,11 @@
   --radius-lg: var(--enduva-radii-lg);
   --radius-pill: var(--enduva-radii-pill);
   --font-body: 'Manrope Variable', var(--enduva-fonts-body);
-  --text-caption: var(--enduva-type-caption);
-  --text-small: var(--enduva-type-small);
-  --text-body: var(--enduva-type-body);
-  --text-lead: var(--enduva-type-lead);
-  --text-heading: var(--enduva-type-heading);
+  --text-caption: var(--enduva-type-label-sm);
+  --text-small: var(--enduva-type-body-sm);
+  --text-body: var(--enduva-type-body-lg);
+  --text-lead: var(--enduva-type-headline-sm);
+  --text-heading: var(--enduva-type-headline-lg);
   --text-display: var(--enduva-type-display);
 }
 

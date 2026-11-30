@@ -34,7 +34,7 @@ Each `negative/*.tsx` starts with `// @expect TS<code> at <line>:<col>` and must
 
 ## Design
 
-"Nordic Fjord" from the owner's Stitch design ([`docs/design/design-system.md`](../../docs/design/design-system.md), export in [`docs/design/stitch/`](../../docs/design/stitch/README.md)): colors, spacing and type come from `@enduva/ui/fjord.css`, which follows the system's light/dark setting. Manrope (headings, numbers) and Source Sans 3 (text) are self-hosted from Fontsource (SIL OFL). Icons are inlined Material Symbols (Apache-2.0, [`Icon.tsx`](src/components/Icon.tsx)). The page makes no third-party requests.
+"Nordic Fjord" from the owner's Stitch design ([`docs/design/design-system.md`](../../docs/design/design-system.md), export in [`docs/design/stitch/`](../../docs/design/stitch/README.md)): colors, spacing and type come from `@enduva/ui/tokens.css`, which follows the system's light/dark setting. Manrope (headings, numbers) and Source Sans 3 (text) are self-hosted from Fontsource (SIL OFL). Icons are inlined Material Symbols (Apache-2.0, [`Icon.tsx`](src/components/Icon.tsx)). The page makes no third-party requests.
 
 Differences from the Stitch landing screen:
 

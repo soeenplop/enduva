@@ -1,5 +1,5 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
-import { fjord } from '@enduva/ui/fjord';
+import { tokens } from '@enduva/ui/tokens';
 import manrope from '@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?url';
 import sourceSans from '@fontsource-variable/source-sans-3/files/source-sans-3-latin-wght-normal.woff2?url';
 import type { ReactNode } from 'react';
@@ -40,8 +40,8 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
       <head>
         <HeadContent />
         {/* Rendered here rather than in `head()`, which keeps only one meta tag per name. */}
-        <meta name="theme-color" content={fjord.colors.light.background} media="(prefers-color-scheme: light)" />
-        <meta name="theme-color" content={fjord.colors.dark.background} media="(prefers-color-scheme: dark)" />
+        <meta name="theme-color" content={tokens.colors.light.background} media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content={tokens.colors.dark.background} media="(prefers-color-scheme: dark)" />
       </head>
       <body>
         <a className="skip-link" href="#main">

@@ -70,7 +70,7 @@ function SignUpPage() {
       )}
       <p>
         {m.sign_up_have_account()}{' '}
-        <Link to="/sign-in" className="font-semibold text-accent underline">
+        <Link to="/sign-in" className="font-semibold text-primary underline">
           {m.sign_up_to_sign_in()}
         </Link>
       </p>

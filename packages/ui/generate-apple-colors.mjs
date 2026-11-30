@@ -31,5 +31,6 @@ function write(catalog, colors, { clean = false } = {}) {
 // EnduvaKit owns its catalog completely; the apps' catalogs only get the colors the system reads by name.
 const semantic = Object.fromEntries(Object.keys(tokens.colors.light).map((token) => [token, token]));
 write('EnduvaKit/Sources/EnduvaKit/Colors.xcassets', semantic, { clean: true });
-write('Enduva/Assets.xcassets', { AccentColor: 'accent', LaunchBackground: 'background' });
-write('EnduvaWatch/Assets.xcassets', { AccentColor: 'accent' });
+// The system tint is the action color (`primary`); the amber `accent` is too light for tinted text.
+write('Enduva/Assets.xcassets', { AccentColor: 'primary', LaunchBackground: 'background' });
+write('EnduvaWatch/Assets.xcassets', { AccentColor: 'primary' });
