@@ -1,4 +1,4 @@
-// SSR request isolation (taken over from spikes/ts7-toolchain/scripts/ssr-isolation.mjs). Two concurrent requests
+// SSR request isolation (taken over from scripts/ssr-isolation.mjs of the removed TS7 spike, ADR-0001). Two concurrent requests
 // for the same page (same query key) from two different visitors, rendered through the production SSR bundle against
 // a stub API that answers each readiness call differently. Each request must ask the API itself and render its own
 // answer in its own locale. A QueryClient shared between requests would serve the second request from the first

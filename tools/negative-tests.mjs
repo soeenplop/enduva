@@ -1,4 +1,4 @@
-// Negative tests (ADR-0001, ported from spikes/ts7-toolchain in 0.5): deliberately broken fixtures
+// Negative tests (ADR-0001, ported from the removed TS7 spike in 0.5): deliberately broken fixtures
 // must FAIL with exactly the diagnostic they name. Apps and packages only add fixtures; the runner
 // finds every workspace package with a `negative/` directory.
 //
