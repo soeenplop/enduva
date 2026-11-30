@@ -1,0 +1,9 @@
+{
+  "durationS": 1800,
+  "externalId": "6F9619FF-8B86-D011-B42D-00CF4FC964FF",
+  "laps": [{ "distanceM": 25, "durationS": 31.5, "index": 0, "kind": "pool_length", "startOffsetS": 0 }],
+  "source": "healthkit",
+  "sport": "swim_pool",
+  "startedAt": "2026-11-24T06:00:00Z",
+  "timeZone": "Europe/Berlin"
+}
