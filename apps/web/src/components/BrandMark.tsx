@@ -4,9 +4,16 @@
  * full text and notice in public/licenses/, served at /licenses/; same as apps/landing).
  * Decorative: the link around it carries the label. Colors follow the Fjord tokens, also in dark mode.
  */
-export function BrandMark({ size = 32 }: Readonly<{ size?: number }>) {
+export function BrandMark({ size = 32, className = '' }: Readonly<{ size?: number; className?: string }>) {
   return (
-    <svg className="brand-mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+    <svg
+      className={`brand-mark ${className}`}
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      aria-hidden="true"
+      focusable="false"
+    >
       <rect className="brand-mark-tile" width="32" height="32" rx="8" />
       <path
         className="brand-mark-bolt"

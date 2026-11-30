@@ -1,6 +1,7 @@
 import { type ErrorComponentProps, Link, useRouter } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { reportError } from '../error-tracking/client';
+import { pageTitle } from './form';
 import { m } from '../paraglide/messages.js';
 
 /**
@@ -16,7 +17,7 @@ export function ErrorPage({ error, reset }: ErrorComponentProps) {
   };
   return (
     <section role="alert" aria-labelledby="error-title" className="max-w-prose">
-      <h1 id="error-title" className="mb-4 text-heading font-extrabold">
+      <h1 id="error-title" className={`mb-4 ${pageTitle}`}>
         {m.error_title()}
       </h1>
       <p className="mb-6 text-muted">{m.error_body()}</p>

@@ -3,7 +3,7 @@ import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import { type AuthError, signUp } from '../auth/functions';
 import { authOptionsQuery } from '../auth/queries';
-import { Field, FormMessage, formText, primaryButton, settle } from '../components/form';
+import { Field, FormMessage, formText, pageTitle, primaryButton, settle } from '../components/form';
 import { Turnstile } from '../components/Turnstile';
 import { m } from '../paraglide/messages.js';
 
@@ -42,8 +42,8 @@ function SignUpPage() {
   }
 
   return (
-    <section aria-labelledby="sign-up-title" className="flex max-w-md flex-col gap-6">
-      <h1 id="sign-up-title" className="text-heading font-extrabold">
+    <section aria-labelledby="sign-up-title" className="flex max-w-md flex-col gap-4 lg:gap-6">
+      <h1 id="sign-up-title" className={`${pageTitle}`}>
         {m.sign_up_title()}
       </h1>
       {done ? (

@@ -2,7 +2,17 @@ import type { MeUpdate } from '@enduva/api-client';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { type FormEvent, useEffect, useState } from 'react';
-import { card, Field, formText, primaryButton, secondaryButton, selectControl, useHydrated } from '../components/form';
+import {
+  card,
+  Field,
+  formText,
+  pageLead,
+  pageTitle,
+  primaryButton,
+  secondaryButton,
+  selectControl,
+  useHydrated,
+} from '../components/form';
 import { m } from '../paraglide/messages.js';
 import { getLocale, setLocale } from '../paraglide/runtime.js';
 import {
@@ -151,12 +161,12 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
     unavailable: m.profile_error_unavailable,
   };
   return (
-    <section aria-labelledby="profile-title" className="flex max-w-2xl flex-col gap-6">
+    <section aria-labelledby="profile-title" className="flex max-w-2xl flex-col gap-4 lg:gap-6">
       <div>
-        <h1 id="profile-title" className="text-heading font-extrabold">
+        <h1 id="profile-title" className={`${pageTitle}`}>
           {m.profile_title()}
         </h1>
-        <p className="mt-1 break-words text-muted">{profile.email}</p>
+        <p className={`mt-1 break-words ${pageLead}`}>{profile.email}</p>
       </div>
       {me.onboardingCompletedAt === null && (
         <p className="rounded-lg border border-border bg-surface-muted p-4">
