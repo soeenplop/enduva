@@ -1,0 +1,243 @@
+// Privacy-log replay (task G1.3, ADR-0003) against the LOCAL Supabase stack and the log's local stand-in. Each case
+// builds the state a restore would leave behind (the database and Storage from before the event, the log from after
+// it) and checks that replay brings back what the log says: deleted accounts gone, the latest consent per purpose,
+// purged health data purged. Replaying twice changes nothing, and a replay that fails resumes to completion.
+import { randomUUID } from 'node:crypto';
+
+import { consentVersions } from '@enduva/contracts';
+import { createDatabase, type Database } from '@enduva/db';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { authUserDeleter } from '../src/account-deletion/auth-admin.js';
+import type { PurgeDeps } from '../src/account-deletion/purge.js';
+import { type PrivacyLog, postgresPrivacyLog } from '../src/privacy-log/log.js';
+import { type ReplayDeps, replayPrivacyLog } from '../src/privacy-log/replay.js';
+import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
+import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser } from './local-supabase.js';
+import { privacyLogStandIn, type StandIn } from './privacy-log-standin.js';
+
+const auth = localAuth();
+if (auth === undefined) console.warn('[skipped] local Supabase is not running: replay e2e tests need `db:start`');
+
+const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
+const BUCKET = 'e2e-replay-files';
+
+describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', () => {
+  let admin: Database;
+  let api: Database;
+  let worker: Database;
+  let storage: Storage;
+  let purge: PurgeDeps;
+  // A fresh, empty log per test: replay applies the whole log, so cases must not see each other's events.
+  let standIn: StandIn;
+  let log: PrivacyLog;
+  const users: string[] = [];
+
+  beforeAll(async () => {
+    const projectUrl = auth!.issuer.replace(/\/auth\/v1$/, '');
+    const response = await fetch(`${projectUrl}/storage/v1/bucket`, {
+      method: 'POST',
+      headers: {
+        apikey: auth!.secretKey,
+        authorization: `Bearer ${auth!.secretKey}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ id: BUCKET, name: BUCKET, public: false }),
+    });
+    // 400/409: it exists from an earlier run.
+    await response.body?.cancel();
+    admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
+    api = createDatabase({ connectionString: LOCAL_POOLER_URL, max: 2 });
+    worker = createDatabase({ connectionString: WORKER_URL, max: 2 });
+    storage = supabaseStorage(projectUrl, auth!.secretKey);
+    purge = {
+      db: worker,
+      deleteAuthUser: authUserDeleter(projectUrl, auth!.secretKey),
+      deleteObjects: (userId) => deleteUserObjects(storage, userId),
+      revokeAppleToken: () => Promise.resolve(),
+    };
+  });
+
+  beforeEach(async () => {
+    await log?.close();
+    await standIn?.drop();
+    standIn = await privacyLogStandIn();
+    log = postgresPrivacyLog(standIn.url);
+  });
+
+  afterAll(async () => {
+    await log?.close();
+    await standIn?.drop();
+    const ids = users.map((id) => sql`${id}::uuid`);
+    if (ids.length > 0)
+      await admin.execute(sql`delete from app.account_deletions where user_id in (${sql.join(ids, sql`, `)})`);
+    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => deleteUserObjects(storage, userId)));
+    await Promise.all([admin.$client.end(), api.$client.end(), worker.$client.end()]);
+  });
+
+  const deps = (overrides: Partial<ReplayDeps> = {}): ReplayDeps => ({ api, purge, ...overrides });
+
+  /** A user with a profile, a device and a file, as the restored database and Storage hold them. */
+  async function restoredUser(): Promise<string> {
+    const { userId, sessionId } = await newUser(auth!);
+    users.push(userId);
+    await admin.execute(sql`insert into app.profiles (user_id) values (${userId})`);
+    await admin.execute(
+      sql`insert into app.devices (user_id, kind, auth_session_id) values (${userId}, 'web', ${sessionId})`,
+    );
+    await storage.upload(BUCKET, `${userId}/a.txt`, new Uint8Array([1, 2, 3]), 'text/plain');
+    return userId;
+  }
+
+  const grantRow = (userId: string, purpose: string) =>
+    admin.execute(
+      sql`insert into app.consents (user_id, purpose, consent_version, granted_source)
+          values (${userId}, ${purpose}, ${consentVersions.health_data}, 'web')`,
+    );
+
+  /** Everything of the user that a deletion must remove, and their consents. */
+  async function stateOf(userId: string) {
+    const { rows } = await admin.execute<{ profiles: number; auth_users: number; completed: boolean | null }>(
+      sql`select (select count(*)::int from app.profiles where user_id = ${userId}) as profiles,
+                 (select count(*)::int from auth.users where id = ${userId}) as auth_users,
+                 (select completed_at is not null from app.account_deletions where user_id = ${userId}) as completed`,
+    );
+    const { rows: consents } = await admin.execute<{ purpose: string; version: string; active: boolean }>(
+      sql`select purpose, consent_version as version, revoked_at is null as active from app.consents
+          where user_id = ${userId} order by purpose, granted_at, revoked_at nulls last`,
+    );
+    const objects = await storage.listObjects(BUCKET, userId);
+    return { ...rows[0], objects: objects.length, consents };
+  }
+
+  it('removes an account deleted after the backup, and one whose marker predates the backup', async () => {
+    const [after, marked] = [await restoredUser(), await restoredUser()];
+    // `marked` asked for deletion before the backup: its marker was restored, its purge ran after the backup.
+    await admin.execute(sql`insert into app.account_deletions (user_id) values (${marked})`);
+    await log.append({ type: 'account_deletion', userId: marked });
+    await log.append({ type: 'account_deletion', userId: after });
+    const bystander = await restoredUser();
+
+    expect(await replayPrivacyLog(log, deps())).toEqual({ accounts: 2, pending: 0, consents: 0, purges: 0 });
+    for (const userId of [after, marked])
+      expect(await stateOf(userId)).toEqual({ profiles: 0, auth_users: 0, completed: true, objects: 0, consents: [] });
+    expect(await stateOf(bystander)).toMatchObject({ profiles: 1, auth_users: 1, completed: null, objects: 1 });
+  });
+
+  it('removes objects a Storage restore brought back for an account whose deletion had completed', async () => {
+    const userId = await restoredUser();
+    await log.append({ type: 'account_deletion', userId });
+    await replayPrivacyLog(log, deps());
+    // Storage is restored from a sync taken before the deletion.
+    await storage.upload(BUCKET, `${userId}/a.txt`, new Uint8Array([1]), 'text/plain');
+    await replayPrivacyLog(log, deps());
+    expect(await stateOf(userId)).toMatchObject({ completed: true, objects: 0 });
+  });
+
+  it('sets each purpose to its latest event and never touches deleted accounts', async () => {
+    const userId = await restoredUser();
+    // Restored: health data granted, AI coach never decided. After the backup: health data withdrawn, AI coach
+    // granted then withdrawn then granted again.
+    await grantRow(userId, 'health_data');
+    const change = (purpose: 'health_data' | 'ai_coach', granted: boolean) =>
+      log.append({
+        type: 'consent_change',
+        userId,
+        purpose,
+        granted,
+        consentVersion: granted ? consentVersions[purpose] : null,
+        source: 'ios',
+      });
+    await change('health_data', true);
+    await change('ai_coach', true);
+    await change('health_data', false);
+    await change('ai_coach', false);
+    await change('ai_coach', true);
+
+    expect(await replayPrivacyLog(log, deps())).toMatchObject({ consents: 2 });
+    expect((await stateOf(userId)).consents).toEqual([
+      { purpose: 'ai_coach', version: consentVersions.ai_coach, active: true },
+      { purpose: 'health_data', version: consentVersions.health_data, active: false },
+    ]);
+  });
+
+  it('re-runs health-data purges up to their time, and refuses a log with purges it cannot run', async () => {
+    const [kept, deleted] = [await restoredUser(), await restoredUser()];
+    await log.append({ type: 'health_data_purge', userId: kept, before: '2026-11-01T00:00:00.000Z' });
+    await log.append({ type: 'health_data_purge', userId: kept, before: '2026-11-20T00:00:00.000Z' });
+    await log.append({ type: 'health_data_purge', userId: kept, before: '2026-11-10T00:00:00.000Z' });
+    await log.append({ type: 'health_data_purge', userId: deleted, before: '2026-11-10T00:00:00.000Z' });
+    await log.append({ type: 'account_deletion', userId: deleted });
+
+    // Nothing is applied, not even the deletion, while the purge isn't available (issue #212).
+    await expect(replayPrivacyLog(log, deps())).rejects.toThrow(/no health-data purge/);
+    expect(await stateOf(deleted)).toMatchObject({ profiles: 1, completed: null });
+
+    const purged: [string, string][] = [];
+    const purgeHealthData = (userId: string, before: Date) => {
+      purged.push([userId, before.toISOString()]);
+      return Promise.resolve();
+    };
+    expect(await replayPrivacyLog(log, deps({ purgeHealthData }))).toMatchObject({ accounts: 1, purges: 1 });
+    // Up to the latest purge, which covers the earlier ones; the deleted account is purged as a whole instead.
+    expect(purged).toEqual([[kept, '2026-11-20T00:00:00.000Z']]);
+  });
+
+  it('changes nothing when replayed twice', async () => {
+    const [gone, stays] = [await restoredUser(), await restoredUser()];
+    await grantRow(stays, 'health_data');
+    await log.append({ type: 'account_deletion', userId: gone });
+    await log.append({
+      type: 'consent_change',
+      userId: stays,
+      purpose: 'ai_nutrition',
+      granted: true,
+      consentVersion: consentVersions.ai_nutrition,
+      source: 'web',
+    });
+    await replayPrivacyLog(log, deps());
+    const first = [await stateOf(gone), await stateOf(stays)];
+    const { rows: before } = await admin.execute(sql`select * from app.consents where user_id = ${stays} order by id`);
+    await replayPrivacyLog(log, deps());
+    expect([await stateOf(gone), await stateOf(stays)]).toEqual(first);
+    expect((await admin.execute(sql`select * from app.consents where user_id = ${stays} order by id`)).rows).toEqual(
+      before,
+    );
+  });
+
+  it.each(['objects', 'auth user'] as const)('resumes to completion after failing at the %s step', async (step) => {
+    const userId = await restoredUser();
+    await log.append({ type: 'account_deletion', userId });
+    const crash = () => Promise.reject(new Error(`crash at ${step}`));
+    const failing = deps({
+      purge: {
+        ...purge,
+        ...(step === 'objects' ? { deleteObjects: crash } : { deleteAuthUser: crash }),
+      },
+    });
+    await expect(replayPrivacyLog(log, failing)).rejects.toThrow(`crash at ${step}`);
+    // The marker landed before the crash: the account is disabled, and its rows are already gone.
+    expect(await stateOf(userId)).toMatchObject({ profiles: 0, completed: false });
+    await replayPrivacyLog(log, deps());
+    expect(await stateOf(userId)).toEqual({ profiles: 0, auth_users: 0, completed: true, objects: 0, consents: [] });
+  });
+
+  it('applies nothing for an event of a user unknown to the restored system but still completes', async () => {
+    const userId = randomUUID();
+    users.push(userId);
+    await log.append({ type: 'account_deletion', userId });
+    await log.append({
+      type: 'consent_change',
+      userId: randomUUID(),
+      purpose: 'health_data',
+      granted: false,
+      consentVersion: null,
+      source: 'web',
+    });
+    expect(await replayPrivacyLog(log, deps())).toEqual({ accounts: 1, pending: 0, consents: 0, purges: 0 });
+    expect(await stateOf(userId)).toMatchObject({ profiles: 0, auth_users: 0, completed: true });
+  });
+});

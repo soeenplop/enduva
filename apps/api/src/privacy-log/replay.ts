@@ -1,0 +1,123 @@
+// Privacy-log replay (task G1.3, ADR-0003): applies the ENTIRE privacy event log to a restored system (Supabase
+// database + Storage) before any API or worker serves it. Not only the events after the backup: a deletion marker
+// can predate the backup while its purge landed after it. Every step is idempotent, so replaying twice changes
+// nothing, and a replay that fails anywhere (crash, Storage or Auth down) completes when it is run again.
+import type { ConsentPurpose } from '@enduva/contracts';
+import { type Database, withUserTx, withWorkerTx } from '@enduva/db';
+import { sql } from 'drizzle-orm';
+
+import { purgeAccount, type PurgeDeps } from '../account-deletion/purge.js';
+import { setConsent } from '../consent/consent.js';
+import type { LoggedEvent, PrivacyLog } from './log.js';
+
+export interface ReplayDeps {
+  /** As the API login: records deletion markers and sets consents, under RLS like a request of that user. */
+  readonly api: Database;
+  /** The account purge (src/account-deletion), as the worker login. */
+  readonly purge: PurgeDeps;
+  /**
+   * Deletes the user's health data recorded up to `before` (issue #212, not built yet). Replay refuses a log with
+   * purge events while it is missing.
+   */
+  readonly purgeHealthData?: (userId: string, before: Date) => Promise<void>;
+}
+
+export interface ReplaySummary {
+  /** Deleted accounts purged again. */
+  readonly accounts: number;
+  /** Of those, the ones still pending: a restored `active` job of the user is left (the worker completes them). */
+  readonly pending: number;
+  /** Users × purposes whose latest consent was applied. */
+  readonly consents: number;
+  /** Users whose health-data purge was re-run. */
+  readonly purges: number;
+}
+
+type ConsentEvent = Extract<LoggedEvent, { type: 'consent_change' }>;
+
+/** What the log says, folded per user: the outcome doesn't depend on the order users are replayed in. */
+interface Folded {
+  readonly deleted: Set<string>;
+  /** The latest consent event per user and purpose. */
+  readonly consents: Map<string, Map<ConsentPurpose, ConsentEvent>>;
+  /** The latest purge per user: purging everything up to it covers every earlier purge. */
+  readonly purges: Map<string, Date>;
+}
+
+async function fold(log: PrivacyLog): Promise<Folded> {
+  const folded: Folded = { deleted: new Set(), consents: new Map(), purges: new Map() };
+  for await (const event of log.events()) {
+    if (event.type === 'account_deletion') folded.deleted.add(event.userId);
+    else if (event.type === 'consent_change') {
+      const purposes = folded.consents.get(event.userId) ?? new Map<ConsentPurpose, ConsentEvent>();
+      purposes.set(event.purpose, event); // log order: a later event replaces an earlier one
+      folded.consents.set(event.userId, purposes);
+    } else {
+      const before = new Date(event.before);
+      const known = folded.purges.get(event.userId);
+      if (known === undefined || before > known) folded.purges.set(event.userId, before);
+    }
+  }
+  return folded;
+}
+
+const claimsOf = (userId: string) => ({ sub: userId, role: 'authenticated' as const });
+
+/**
+ * Re-runs one account deletion: the marker (which disables every session, ADR-0002), the revoked devices, then the
+ * whole 0.13b purge (jobs, rows, Storage objects, Auth user), also if the restored marker says it was complete,
+ * because the Storage backup can be older than the database. Resolves to whether the deletion is complete.
+ */
+async function replayDeletion(deps: ReplayDeps, userId: string): Promise<boolean> {
+  await withUserTx(deps.api, claimsOf(userId), async (tx) => {
+    await tx.execute(
+      sql`insert into app.account_deletions (user_id) values (app.current_user_id()) on conflict do nothing`,
+    );
+    await tx.execute(sql`update app.devices set revoked_at = now() where revoked_at is null`);
+  });
+  if (await purgeAccount(deps.purge, userId)) return true;
+  const { rows } = await withWorkerTx(deps.purge.db, userId, (tx) =>
+    tx.execute<{ done: boolean }>(
+      sql`select completed_at is not null as done from app.account_deletions where user_id = app.current_user_id()`,
+    ),
+  );
+  return rows[0]?.done === true;
+}
+
+/** Sets each purpose to its latest event. A user without a profile in the restored database has no consent rows. */
+async function replayConsents(deps: ReplayDeps, userId: string, events: Iterable<ConsentEvent>): Promise<number> {
+  return withUserTx(deps.api, claimsOf(userId), async (tx) => {
+    const { rows } = await tx.execute(sql`select from app.profiles where user_id = app.current_user_id()`);
+    if (rows.length === 0) return 0;
+    let applied = 0;
+    for (const event of events) {
+      await setConsent(tx, event.purpose, event.granted ? event.consentVersion : null, event.source);
+      applied += 1;
+    }
+    return applied;
+  });
+}
+
+/** Applies the whole log to the restored system. Rejects on the first failure; running it again resumes. */
+export async function replayPrivacyLog(log: PrivacyLog, deps: ReplayDeps): Promise<ReplaySummary> {
+  const { deleted, consents, purges } = await fold(log);
+  const purgeHealthData = deps.purgeHealthData;
+  if (purgeHealthData === undefined && [...purges.keys()].some((userId) => !deleted.has(userId)))
+    throw new Error('The privacy log has health-data purge events, but no health-data purge is configured');
+
+  let pending = 0;
+  for (const userId of deleted) if (!(await replayDeletion(deps, userId))) pending += 1;
+
+  let consentCount = 0;
+  for (const [userId, purposes] of consents)
+    if (!deleted.has(userId)) consentCount += await replayConsents(deps, userId, purposes.values());
+
+  let purgeCount = 0;
+  for (const [userId, before] of purges)
+    if (!deleted.has(userId)) {
+      await purgeHealthData!(userId, before);
+      purgeCount += 1;
+    }
+
+  return { accounts: deleted.size, pending, consents: consentCount, purges: purgeCount };
+}
