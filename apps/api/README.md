@@ -75,7 +75,7 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   retried on the next run. It needs `SUPABASE_URL` (`https://<project-ref>.supabase.co`) and `SUPABASE_SECRET_KEY`
   (never logged), set together; without them the worker runs no deletions and says so at start. Locally:
   `SUPABASE_URL=http://127.0.0.1:54321` and the `SECRET_KEY` from `supabase status`.
-- **Privacy event log** (G1.3, [ADR-0003](../../docs/adr/0003-privacy-event-log.md),
+- **Privacy event log** (G1.3, [ADR-0007](../../docs/adr/0007-privacy-event-log.md),
   [`src/privacy-log`](src/privacy-log)): account deletions and consent changes (and, once the purge job exists,
   health-data purges) are appended to a Postgres of their own, outside the Supabase project, and the API waits until
   the event is durable before it records the change, so a restore of the Supabase database or Storage can't undo

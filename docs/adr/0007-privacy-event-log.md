@@ -1,4 +1,4 @@
-# ADR-0003: Privacy event log outside the rollback boundary
+# ADR-0007: Privacy event log outside the rollback boundary
 
 - **Status:** Proposed (task G1.3, issue [#31](https://github.com/soeenplop/enduva/issues/31)). Becomes Accepted when
   the PR merges under the normal merge rules ([`AGENTS.md` → Merging](../../AGENTS.md#merging), W12).

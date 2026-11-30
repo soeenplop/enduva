@@ -26,7 +26,7 @@ x-api-env: &api-env
   # Must equal the `iss` of local tokens. The API fetches the JWKS from this loopback URL, which `auth-forward`
   # relays to the host's Supabase.
   AUTH_ISSUER: http://127.0.0.1:54321/auth/v1
-  # The privacy event log's own Postgres below (ADR-0003), with its local password. Not a secret.
+  # The privacy event log's own Postgres below (ADR-0007), with its local password. Not a secret.
   PRIVACY_LOG_DATABASE_URL: postgresql://privacy_log:enduva-local-privacy-log@privacy-log:5432/privacy_log
 
 services:
@@ -39,7 +39,7 @@ services:
       - 127.0.0.1:3000:3000
     restart: unless-stopped
 
-  # Privacy event log (ADR-0003): its own Postgres, outside the Supabase database, as in production.
+  # Privacy event log (ADR-0007): its own Postgres, outside the Supabase database, as in production.
   privacy-log:
     image: 'postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
     environment:

@@ -30,7 +30,7 @@ services:
       APPLE_SIGNIN_KEY_ID: ${APPLE_SIGNIN_KEY_ID:?}
       APPLE_SIGNIN_P8: ${APPLE_SIGNIN_P8:?}
       APPLE_TOKEN_ENCRYPTION_KEY: ${APPLE_TOKEN_ENCRYPTION_KEY:?}
-      # The privacy event log below (ADR-0003): account deletions and consent changes are recorded there first.
+      # The privacy event log below (ADR-0007): account deletions and consent changes are recorded there first.
       PRIVACY_LOG_DATABASE_URL: postgresql://privacy_log:${PRIVACY_LOG_DB_PASSWORD:?}@privacy-log:5432/privacy_log
     restart: unless-stopped
 
@@ -55,7 +55,7 @@ services:
       disable: true
     restart: unless-stopped
 
-  # Privacy event log (ADR-0003): its own Postgres and volume, outside the Supabase project, so a restore of the
+  # Privacy event log (ADR-0007): its own Postgres and volume, outside the Supabase project, so a restore of the
   # Supabase database or Storage can't roll it back. Only on the stack's network; no domain. The password must not
   # contain URL-reserved characters (it is part of the API's connection URL).
   privacy-log:

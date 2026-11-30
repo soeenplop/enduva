@@ -1,4 +1,4 @@
-// Privacy event log (task G1.3, ADR-0003) against its local stand-in: a database of its own on the local Supabase
+// Privacy event log (task G1.3, ADR-0007) against its local stand-in: a database of its own on the local Supabase
 // Postgres. Appends are idempotent and durable, events come back in log order, and nothing can change or remove one.
 import { randomUUID } from 'node:crypto';
 

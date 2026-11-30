@@ -1,4 +1,4 @@
-// Privacy-log replay (task G1.3, ADR-0003) against the LOCAL Supabase stack and the log's local stand-in. Each case
+// Privacy-log replay (task G1.3, ADR-0007) against the LOCAL Supabase stack and the log's local stand-in. Each case
 // builds the state a restore would leave behind (the database and Storage from before the event, the log from after
 // it) and checks that replay brings back what the log says: deleted accounts gone, the latest consent per purpose,
 // purged health data purged. Replaying twice changes nothing, and a replay that fails resumes to completion.
