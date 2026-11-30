@@ -32,6 +32,11 @@ describe('gainLoss', () => {
     expect(gainLoss([0, 1, 2, 10, 8, 9, 3], 3)).toEqual({ gainM: 10, lossM: 7 });
   });
 
+  test('measures the first climb or descent from the extreme before it', () => {
+    expect(gainLoss([10, 6, 14], 5)).toEqual({ gainM: 8, lossM: 0 });
+    expect(gainLoss([10, 14, 6], 5)).toEqual({ gainM: 0, lossM: 8 });
+  });
+
   test('ignores wiggles below the hysteresis', () => {
     expect(gainLoss([0, 2, 0, 2, 0], 3)).toEqual({ gainM: 0, lossM: 0 });
   });
