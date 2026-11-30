@@ -156,22 +156,23 @@ and in [`apps/landing/README.md`](../../apps/landing/README.md#design).
 
 ### Web app (`apps/web`)
 
-Today: sign-in, sign-up, profile, status and the app header with a language switch.
+Today: sign-in, sign-up, onboarding, profile (with consent, data export and account deletion), status and the
+"Today" dashboard as an empty state.
 
-- **Adopt now:**
-  - Done: Fjord colors through `tokens.css`, links and primary buttons in `primary`, Tailwind sizes mapped onto
-    the Fjord type scale.
-  - Done: the Stitch mark in the header, favicon and touch icon.
-  - Next: Source Sans 3 for text.
-  - Restyle the header into the 64 px top bar.
-  - Restyle forms to the input and button specs, and the profile page into `surface` cards.
-  - Badges and the "dot" for sync status.
-  - Onboarding and consent (0.13a) and data export (0.13c) are being built right now. Restyle them after they
-    merge, not in parallel.
+- **Done:**
+  - Fjord colors, Manrope headings and Source Sans 3 text (self-hosted, OFL notices under `/licenses/`), the
+    primary focus ring, the Stitch mark, favicon and touch icon.
+  - The 64 px top bar (brand, main nav, language switch, sign-out) and, when signed in, the left sidebar in
+    `surfaceMuted`: Today, Profile and the profile's sections (consent, data export, account deletion). On narrow
+    screens the sidebar becomes a band above the page.
+  - Cards, 8 px buttons (`primaryContainer` on hover) and inputs per the specs; the profile and onboarding forms and
+    the consent cards sit in `surface` cards.
+  - "Today": one card per pillar (endurance, strength, nutrition) that says what will appear there, with a "Not
+    available yet" badge, plus a card linking to the profile. No sample numbers.
+  - Sign-in, sign-up and confirm pages only pick up the shared styles (Sign in with Apple, 0.14, works on them).
 - **Later, with features:**
-  - The left sidebar (Today, Endurance, Strength, Nutrition, Week) once there are at least two app sections.
-    Until then, keep the top bar.
-  - The "Today" dashboard: a form card (training load, 1.12c), action cards for planned and done sessions,
+  - Sidebar items Endurance, Strength, Nutrition and Week as their pages arrive.
+  - The real "Today" content: the form card (training load, 1.12c), action cards for planned and done sessions,
     the macro trio (Phase 3) and the recent-sessions table (activity list, Phase 1).
   - "Send to Watch" waits for training plans (Phase 4).
 
