@@ -11,3 +11,4 @@ export {
   profiles,
   userSettings,
 } from './account.js';
+export { syncEntities, syncMutations, syncOps, syncRejectReasons, syncState, syncStatuses } from './sync.js';

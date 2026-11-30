@@ -115,7 +115,8 @@ Diary entries store a **nutrient snapshot**, so later changes to food data don't
 
 | Entity | Key fields |
 | --- | --- |
-| `sync_state` | user_id (PK), last_seq. Locked and incremented per write transaction, so `change_seq` follows commit order |
-| `sync_mutations` | (user_id, mutation_id) unique, entity, entity_id, base_version, applied_at, result (applied/conflict + server record) |
+| `sync_state` | user_id (PK), last_seq, seq_xact, purged_seq. Locked and incremented per write transaction, so `change_seq` follows commit order (ADR-0004) |
+| `sync_entities` | name (PK): the registered synced entity keys |
+| `sync_mutations` | (user_id, mutation_id) unique, entity (→ sync_entities), entity_id, op, base_version, status, result_version, reason code, applied_at. Content-free: no server record (ADR-0004) |
 | `change_seq` column | on every synced table, plus tombstones (soft-deleted rows, retained for 90 days) |
 | `devices` | user_id, kind (`iphone`/`watch`/`web`), name, auth session ID, last_seen_at, revoked_at |

@@ -1,0 +1,349 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enduva Nordic — Krafttraining, Routinen &amp; Bibliothek</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex bg-light-surface">
+
+    <!-- Persistent Left Sidebar -->
+    <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:justify-between min-h-screen bg-light-surface-container-low border-r border-light-outline-variant p-gutter-lg shrink-0">
+      <div class="flex flex-col gap-gutter-xl">
+        <a href="../web-dashboard-nordic/EnduvaWebDashboardNordic.html" class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded bg-light-primary text-light-on-primary">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">bolt</span>
+          </span>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Enduva</span>
+        </a>
+
+        <nav aria-label="App-Navigation" class="flex flex-col gap-gutter-xs">
+          <a href="../web-dashboard-nordic/EnduvaWebDashboardNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">today</span>
+            <span data-design-text-token="label-lg">Heute</span>
+          </a>
+          <a href="../endurance-list-web-nordic/EnduvaEnduranceListWebNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">directions_run</span>
+            <span data-design-text-token="label-lg">Ausdauer</span>
+          </a>
+          <a href="../strength-library-web-nordic/EnduvaStrengthLibraryWebNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary font-label text-label-lg">
+            <span class="material-symbols-outlined text-body-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">fitness_center</span>
+            <span data-design-text-token="label-lg">Kraft</span>
+          </a>
+          <a href="#ernaehrung" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">restaurant</span>
+            <span data-design-text-token="label-lg">Ernährung</span>
+          </a>
+          <a href="#kalender" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">calendar_month</span>
+            <span data-design-text-token="label-lg">Wochenplan</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm pt-gutter-md border-t border-light-outline-variant">
+        <img src="images/avatar_lukas.jpg" alt="Lukas Weber" class="w-10 h-10 rounded-full object-cover border border-light-outline-variant" data-stitch-original-src="322de65ca5405ba6===../../images/avatar_lukas.jpg">
+        <div class="flex flex-col">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Lukas Weber</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Watch Ultra 2 aktiv</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="bg-light-surface border-b border-light-outline-variant px-gutter-xl h-16 flex items-center justify-between gap-gutter-md">
+        <div class="flex flex-col">
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Krafttraining</h1>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Sonntag, 29. November · KW 48</span>
+        </div>
+
+        <div class="flex items-center gap-gutter-md">
+          <a href="../strength-workout-web-nordic/EnduvaStrengthWorkoutWebNordic.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm bg-light-primary text-light-on-primary rounded border border-light-primary font-body text-label-lg hover:bg-light-primary-container transition-colors duration-state-change shrink-0">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">play_arrow</span>
+            <span data-design-text-token="label-lg">Leeres Training starten</span>
+          </a>
+        </div>
+      </header>
+
+      <main class="p-gutter-xl max-w-6xl w-full mx-auto flex flex-col gap-gutter-lg">
+
+        <!-- Section Tabs -->
+        <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="inline-flex rounded bg-light-surface-container-low p-gutter-xs border border-light-outline-variant" role="tablist" aria-label="Kraftbereich wählen">
+            <button type="button" role="tab" aria-selected="true" onclick="switchStrengthTab(&#39;routines&#39;, this)" class="str-tab px-gutter-md py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary font-label text-label-sm">Routinen &amp; Editor</button>
+            <button type="button" role="tab" aria-selected="false" onclick="switchStrengthTab(&#39;library&#39;, this)" class="str-tab px-gutter-md py-gutter-xs rounded text-light-on-surface-variant font-label text-label-sm">Übungsbibliothek</button>
+            <button type="button" role="tab" aria-selected="false" onclick="switchStrengthTab(&#39;history&#39;, this)" class="str-tab px-gutter-md py-gutter-xs rounded text-light-on-surface-variant font-label text-label-sm">Verlauf &amp; Bestleistungen</button>
+          </div>
+
+          <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">
+            <span class="w-1.5 h-1.5 rounded-full bg-light-secondary" aria-hidden="true"></span>
+            <span>KW 48: 2 Kraft-Einheiten · 9.480 kg Volumen</span>
+          </span>
+        </div>
+
+        <!-- Tab 1: Routines & Web Editor -->
+        <section id="tab-routines" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+          <div class="lg:col-span-5 flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Ordner: Hybrid &amp; Läufer-Kraft</h2>
+              <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">create_new_folder</span>
+                <span>Neuer Ordner</span>
+              </button>
+            </div>
+
+            <article class="bg-light-surface-container-lowest border border-light-primary rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-gutter-xs">
+                  <h3 class="font-headline text-headline-sm text-light-on-surface">Core &amp; Beine</h3>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">4 Übungen · 12 Sätze · ca. 45 Min</span>
+                </div>
+                <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">Heute 08:15 erledigt</span>
+              </div>
+              <p class="font-body text-body-sm text-light-on-surface-variant">Rumänisches Kreuzheben, Bulgarische Kniebeuge, Wadenheben einbeinig, Plank mit Gewicht.</p>
+              <div class="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+                <span class="font-label text-label-sm text-light-primary">Im Editor geöffnet</span>
+                <a href="../strength-workout-web-nordic/EnduvaStrengthWorkoutWebNordic.html" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-light-primary text-light-on-primary font-label text-label-sm">
+                  <span class="material-symbols-outlined text-body-md" aria-hidden="true">play_arrow</span>
+                  <span>Starten</span>
+                </a>
+              </div>
+            </article>
+
+            <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-gutter-xs">
+                  <h3 class="font-headline text-headline-sm text-light-on-surface">Oberkörper Zug &amp; Druck</h3>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">5 Übungen · 14 Sätze · ca. 50 Min</span>
+                </div>
+                <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-sm">Di, 24. Nov</span>
+              </div>
+              <p class="font-body text-body-sm text-light-on-surface-variant">Klimmzüge, Schrägbankdrücken Kurzhantel, Rudern am Kabelzug, Schulterdrücken, Face Pulls.</p>
+              <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+                <a href="../strength-workout-web-nordic/EnduvaStrengthWorkoutWebNordic.html" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-light-primary bg-light-surface-container-lowest text-light-primary font-label text-label-sm">
+                  <span>Starten</span>
+                </a>
+              </div>
+            </article>
+          </div>
+
+          <!-- Web Routine Editor -->
+          <article class="lg:col-span-7 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm pb-gutter-md border-b border-light-outline-variant">
+              <div class="flex flex-col">
+                <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Routinen-Editor: Core &amp; Beine</h2>
+                <span class="font-body text-body-sm text-light-on-surface-variant">Änderungen werden auf iPhone und Apple Watch synchronisiert.</span>
+              </div>
+              <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg">
+                <span class="material-symbols-outlined text-body-lg" aria-hidden="true">save</span>
+                <span>Routine speichern</span>
+              </button>
+            </div>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="material-symbols-outlined text-light-on-surface-variant" aria-hidden="true">drag_indicator</span>
+                  <div class="flex flex-col">
+                    <span class="font-headline text-headline-sm text-light-on-surface">Rumänisches Kreuzheben (Langhantel)</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant">Beinbeuger, Gesäß · Pause 90 s</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-gutter-sm tabular-nums">
+                  <span class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant font-label text-label-sm">4 Sätze × 8 Wdh</span>
+                  <span class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant font-label text-label-sm">Ziel: 90 kg</span>
+                </div>
+              </div>
+
+              <div class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="material-symbols-outlined text-light-on-surface-variant" aria-hidden="true">drag_indicator</span>
+                  <div class="flex flex-col">
+                    <span class="font-headline text-headline-sm text-light-on-surface">Bulgarische Kniebeuge (Kurzhantel)</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant">Quadrizeps, Stabilität · Pause 75 s</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-gutter-sm tabular-nums">
+                  <span class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant font-label text-label-sm">3 Sätze × 10 Wdh</span>
+                  <span class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant font-label text-label-sm">Ziel: 2 × 20 kg</span>
+                </div>
+              </div>
+
+              <div class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="material-symbols-outlined text-light-on-surface-variant" aria-hidden="true">drag_indicator</span>
+                  <div class="flex flex-col">
+                    <span class="font-headline text-headline-sm text-light-on-surface">Wadenheben stehend (einbeinig)</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant">Waden, Achillessehne · Pause 45 s</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-gutter-sm tabular-nums">
+                  <span class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant font-label text-label-sm">3 Sätze × 12 Wdh</span>
+                  <span class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant font-label text-label-sm">Ziel: 16 kg</span>
+                </div>
+              </div>
+
+              <button type="button" onclick="switchStrengthTab(&#39;library&#39;, document.querySelectorAll(&#39;.str-tab&#39;)[1])" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded border border-dashed border-light-outline-variant bg-light-surface-container-low text-light-primary font-label text-label-lg hover:bg-light-surface-container">
+                <span class="material-symbols-outlined text-body-lg" aria-hidden="true">add</span>
+                <span>Übung aus Bibliothek hinzufügen</span>
+              </button>
+            </div>
+          </article>
+        </section>
+
+        <!-- Tab 2: Exercise Library -->
+        <section id="tab-library" class="hidden flex-col gap-gutter-md">
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col md:flex-row gap-gutter-md items-stretch md:items-center justify-between">
+            <div class="flex flex-wrap items-center gap-gutter-sm flex-1">
+              <input type="search" placeholder="Übung suchen (z. B. Kniebeuge, Rudern)…" class="w-full md:w-72 rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-xs font-body text-body-md">
+              <select class="rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-xs font-body text-body-md">
+                <option>Alle Muskelgruppen</option>
+                <option>Beine &amp; Gesäß</option>
+                <option>Rücken</option>
+                <option>Brust &amp; Schultern</option>
+                <option>Core</option>
+              </select>
+              <select class="rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-xs font-body text-body-md">
+                <option>Jedes Equipment</option>
+                <option>Langhantel</option>
+                <option>Kurzhantel</option>
+                <option>Körpergewicht</option>
+                <option>Kabelzug</option>
+              </select>
+            </div>
+            <button type="button" onclick="toggleCustomExercise()" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-light-primary bg-light-surface-container-lowest text-light-primary font-label text-label-lg shrink-0">
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">add</span>
+              <span>Eigene Übung</span>
+            </button>
+          </div>
+
+          <div id="custom-exercise-box" class="hidden bg-light-surface-container-lowest border border-light-primary rounded-md p-gutter-lg grid-cols-1 md:grid-cols-3 gap-gutter-md">
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant">Übungsname</span>
+              <input type="text" placeholder="z. B. Copenhagen Plank" class="rounded border border-light-outline-variant px-gutter-md py-gutter-xs font-body text-body-md">
+            </label>
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant">Primäre Muskelgruppe</span>
+              <select class="rounded border border-light-outline-variant px-gutter-md py-gutter-xs font-body text-body-md">
+                <option>Core &amp; Adduktoren</option>
+                <option>Beine</option>
+                <option>Rücken</option>
+              </select>
+            </label>
+            <div class="flex items-end gap-gutter-sm">
+              <button type="button" onclick="toggleCustomExercise()" class="px-gutter-md py-gutter-xs rounded bg-light-primary text-light-on-primary font-label text-label-lg">Anlegen</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+            <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-light-secondary">Langhantel · Beine</span>
+                <h3 class="font-headline text-headline-sm text-light-on-surface">Rumänisches Kreuzheben</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant">Primär: Beinbeuger, Gesäß · Sekundär: Unterer Rücken</p>
+              </div>
+              <span class="font-body text-body-sm text-light-primary tabular-nums">Bestleistung: 95 kg × 8</span>
+            </article>
+            <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-light-secondary">Kurzhantel · Beine</span>
+                <h3 class="font-headline text-headline-sm text-light-on-surface">Bulgarische Kniebeuge</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant">Primär: Quadrizeps · Sekundär: Hüftstabilisatoren</p>
+              </div>
+              <span class="font-body text-body-sm text-light-primary tabular-nums">Bestleistung: 2 × 22 kg × 10</span>
+            </article>
+            <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-light-secondary">Körpergewicht · Rücken</span>
+                <h3 class="font-headline text-headline-sm text-light-on-surface">Klimmzüge (Ristgriff)</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant">Primär: Latissimus · Sekundär: Bizeps, Core</p>
+              </div>
+              <span class="font-body text-body-sm text-light-primary tabular-nums">Bestleistung: +12,5 kg × 8</span>
+            </article>
+          </div>
+        </section>
+
+        <!-- Tab 3: History & Progress -->
+        <section id="tab-history" class="hidden flex-col gap-gutter-lg">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+            <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-xs">
+              <span class="font-body text-body-sm text-light-on-surface-variant">Geschätztes 1RM · Rum. Kreuzheben</span>
+              <span class="font-metric text-metric-lg text-light-secondary tabular-nums">118 kg</span>
+              <span class="font-body text-body-sm text-light-primary">+4 kg in den letzten 4 Wochen</span>
+            </article>
+            <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-xs">
+              <span class="font-body text-body-sm text-light-on-surface-variant">Wochenvolumen (KW 48)</span>
+              <span class="font-metric text-metric-lg text-light-on-surface tabular-nums">9.480 kg</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant">26 Arbeitssätze · Ø RPE 7,2</span>
+            </article>
+            <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-xs">
+              <span class="font-body text-body-sm text-light-on-surface-variant">Fokus Muskelvolumen</span>
+              <span class="font-metric text-metric-md text-light-on-surface tabular-nums">Beine 48 % · Rücken 28 %</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant">Brust &amp; Core: 24 %</span>
+            </article>
+          </div>
+
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md divide-y divide-light-outline-variant">
+            <div class="p-gutter-md flex items-center justify-between gap-gutter-md">
+              <div class="flex flex-col">
+                <span class="font-headline text-headline-sm text-light-on-surface">Core &amp; Beine</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant">So, 29. Nov · 08:15 Uhr · 45 Min</span>
+              </div>
+              <div class="flex items-center gap-gutter-md tabular-nums">
+                <span class="font-metric text-metric-md text-light-on-surface">4.820 kg</span>
+                <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">1 neuer PB</span>
+              </div>
+            </div>
+            <div class="p-gutter-md flex items-center justify-between gap-gutter-md">
+              <div class="flex flex-col">
+                <span class="font-headline text-headline-sm text-light-on-surface">Oberkörper Zug &amp; Druck</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant">Di, 24. Nov · 18:10 Uhr · 50 Min</span>
+              </div>
+              <div class="flex items-center gap-gutter-md tabular-nums">
+                <span class="font-metric text-metric-md text-light-on-surface">4.660 kg</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant">RPE 7</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    function switchStrengthTab(tab, btn) {
+      ['routines', 'library', 'history'].forEach(function(t) {
+        var el = document.getElementById('tab-' + t);
+        el.classList.toggle('hidden', t !== tab);
+        if (t === 'routines') {
+          el.classList.toggle('grid', t === tab);
+        } else {
+          el.classList.toggle('flex', t === tab);
+        }
+      });
+      document.querySelectorAll('.str-tab').forEach(function(b) {
+        var active = b === btn;
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+        b.classList.toggle('bg-light-surface-container-lowest', active);
+        b.classList.toggle('border', active);
+        b.classList.toggle('border-light-outline-variant', active);
+        b.classList.toggle('text-light-primary', active);
+        b.classList.toggle('text-light-on-surface-variant', !active);
+      });
+    }
+
+    function toggleCustomExercise() {
+      var box = document.getElementById('custom-exercise-box');
+      box.classList.toggle('hidden');
+      box.classList.toggle('grid');
+    }
+  </script>
+
+
+</body></html>

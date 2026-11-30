@@ -10,6 +10,7 @@ export type AuthError =
   | 'weak_password'
   | 'rate_limited'
   | 'link_invalid'
+  | 'signup_closed'
   | 'unavailable';
 export type AuthOutcome = { ok: true } | { ok: false; error: AuthError };
 
@@ -43,6 +44,16 @@ export function emailFlowOutcome(result: { ok: true } | ({ ok: false } & AuthFai
   if (result.ok || recipientDependent.has(result.code)) return ok;
   if (result.code === 'weak_password') return fail('weak_password');
   return fail(commonError(result) ?? 'unavailable');
+}
+
+/**
+ * Sign-up: as the other email flows, except that Auth's `signup_disabled` (the G1.0 sign-up lock) becomes
+ * `signup_closed`, so the page can say that sign-up opens later. Auth refuses every sign-up that way while the lock is
+ * on, known address or not, so the answer says nothing about an account.
+ */
+export function signUpOutcome(result: { ok: true } | ({ ok: false } & AuthFailure)): AuthOutcome {
+  if (!result.ok && result.code === 'signup_disabled') return fail('signup_closed');
+  return emailFlowOutcome(result);
 }
 
 /** Password sign-in: unknown email, wrong password and unconfirmed email look the same. */
