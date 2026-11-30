@@ -110,8 +110,22 @@
     {
       "idx": 15,
       "version": "7",
-      "when": 1796042955950,
-      "tag": "20261130124915_account_deletion_worker_marker",
+      "when": 1796040168821,
+      "tag": "20261130120248_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796040169955,
+      "tag": "20261130120249_sync_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796060060687,
+      "tag": "20261130173420_account_deletion_worker_marker",
       "breakpoints": true
     }
   ]

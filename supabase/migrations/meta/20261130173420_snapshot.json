@@ -1,6 +1,6 @@
 {
-  "id": "7160d09e-921c-4987-bbd7-effa44258b52",
-  "prevId": "90c002d1-f94c-4ef7-bfb2-babe58e0b5d1",
+  "id": "2f275064-bf2b-48af-8934-ab767ffce34b",
+  "prevId": "fa5809d8-888e-45ea-9c95-f3b0003d2ea6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -758,6 +758,237 @@
         "profiles_goals_check": {
           "name": "profiles_goals_check",
           "value": "\"app\".\"profiles\".\"goals\" <@ array['endurance', 'strength', 'weight_loss', 'general_fitness']::text[]"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.sync_entities": {
+      "name": "sync_entities",
+      "schema": "app",
+      "columns": {
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sync_entities_name_check": {
+          "name": "sync_entities_name_check",
+          "value": "\"app\".\"sync_entities\".\"name\" ~ '^[a-z][a-z0-9_]{0,62}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.sync_mutations": {
+      "name": "sync_mutations",
+      "schema": "app",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mutation_id": {
+          "name": "mutation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entity": {
+          "name": "entity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "op": {
+          "name": "op",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "base_version": {
+          "name": "base_version",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "result_version": {
+          "name": "result_version",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "applied_at": {
+          "name": "applied_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sync_mutations_applied_at_idx": {
+          "name": "sync_mutations_applied_at_idx",
+          "columns": [
+            {
+              "expression": "applied_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "sync_mutations_user_id_profiles_user_id_fk": {
+          "name": "sync_mutations_user_id_profiles_user_id_fk",
+          "tableFrom": "sync_mutations",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "profiles",
+          "schemaTo": "app",
+          "columnsTo": [
+            "user_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "sync_mutations_entity_sync_entities_name_fk": {
+          "name": "sync_mutations_entity_sync_entities_name_fk",
+          "tableFrom": "sync_mutations",
+          "columnsFrom": [
+            "entity"
+          ],
+          "tableTo": "sync_entities",
+          "schemaTo": "app",
+          "columnsTo": [
+            "name"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "sync_mutations_user_id_mutation_id_pk": {
+          "name": "sync_mutations_user_id_mutation_id_pk",
+          "columns": [
+            "user_id",
+            "mutation_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sync_mutations_op_check": {
+          "name": "sync_mutations_op_check",
+          "value": "\"app\".\"sync_mutations\".\"op\" in ('upsert', 'delete', 'restore')"
+        },
+        "sync_mutations_status_check": {
+          "name": "sync_mutations_status_check",
+          "value": "\"app\".\"sync_mutations\".\"status\" in ('applied', 'conflict', 'gone', 'rejected')"
+        },
+        "sync_mutations_reason_check": {
+          "name": "sync_mutations_reason_check",
+          "value": "(\"app\".\"sync_mutations\".\"status\" = 'rejected') = (\"app\".\"sync_mutations\".\"reason\" is not null)"
+        },
+        "sync_mutations_reason_code_check": {
+          "name": "sync_mutations_reason_code_check",
+          "value": "\"app\".\"sync_mutations\".\"reason\" in ('unknown_entity', 'invalid_payload', 'id_conflict', 'constraint_violation', 'consent_required')"
+        },
+        "sync_mutations_entity_check": {
+          "name": "sync_mutations_entity_check",
+          "value": "(\"app\".\"sync_mutations\".\"entity\" is null) = (\"app\".\"sync_mutations\".\"reason\" is not distinct from 'unknown_entity')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.sync_state": {
+      "name": "sync_state",
+      "schema": "app",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "last_seq": {
+          "name": "last_seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "seq_xact": {
+          "name": "seq_xact",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "purged_seq": {
+          "name": "purged_seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "sync_state_user_id_profiles_user_id_fk": {
+          "name": "sync_state_user_id_profiles_user_id_fk",
+          "tableFrom": "sync_state",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "profiles",
+          "schemaTo": "app",
+          "columnsTo": [
+            "user_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sync_state_seq_check": {
+          "name": "sync_state_seq_check",
+          "value": "\"app\".\"sync_state\".\"purged_seq\" >= 0 and \"app\".\"sync_state\".\"purged_seq\" <= \"app\".\"sync_state\".\"last_seq\""
         }
       },
       "isRLSEnabled": false
