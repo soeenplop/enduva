@@ -39,3 +39,9 @@ private func resolve(_ color: Color, _ scheme: ColorScheme) -> Color.Resolved {
         #expect(CTFontCopyPostScriptName(CTFontCreateWithName(name as CFString, 17, nil)) as String == name)
     }
 }
+
+@Test func theLicenceTextsShipInThePackage() {
+    for name in LicensesList.files {
+        #expect(!LicensesList.text(name).isEmpty)
+    }
+}
