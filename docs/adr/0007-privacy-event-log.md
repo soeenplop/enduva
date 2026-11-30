@@ -48,7 +48,8 @@ the worker and the replay command (run with the API image, `node dist/privacy-re
 - **Two credentials.** The owner (the container's bootstrap user) is used only by provisioning, a one-shot
   `node dist/privacy-log-provision.js` run before the API and the worker start. It creates the table, the trigger and
   the runtime role (`privacy_log_app`, `LOGIN NOINHERIT`, no other attributes) and grants that role `CONNECT`,
-  `SELECT` and `INSERT`, nothing else. The API, the worker and the replay use only the runtime role: it can't update,
+  `SELECT`, and `INSERT` on the writer's columns only (`id`, `type`, `user_id`, `payload`), nothing else: `seq` and
+  `recorded_at`, which replay trusts for order and time, are always assigned by the log database. The API, the worker and the replay use only the runtime role: it can't update,
   delete or truncate, and as it owns nothing it can't drop or disable the trigger, alter the table or create objects.
   Provisioning is idempotent and serialised by an advisory lock.
 - **No implicit setup at run time:** the runtime role never creates the log. Reading or writing a database without
