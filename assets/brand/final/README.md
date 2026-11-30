@@ -1,26 +1,33 @@
-# Daybreak
+# Enduva Nordic mark
 
-![Daybreak in Default, Dark and Mono](appearances.png)
+![The mark in Default, Dark and Mono](appearances.png)
+
+The Stitch "Enduva Nordic" mark ([design system](../../../docs/design/design-system.md)): a bolt on fjord blue. The
+icons use the filled Material Symbols `bolt` (the outer outline of the outlined glyph that the in-app `BrandMark`
+draws), because it stays legible at 16 px. Material Symbols is © Google LLC under the Apache License 2.0. The web
+apps serve the notice under `/licenses/`, and the iPhone app shows it under Profile → Open-source licences.
+
+The bolt sits on the 1024 grid at `M400 792 428 596H288L540 232H596L568 456H736L456 792Z`: 448 × 560, centred.
 
 ## Apple app icon
 
-1. In Icon Composer, create an iOS document. Use the solid fill from `ios/light/background.svg` for the canvas. Import `sun.svg` and `bowl.svg` from the same folder as separate foreground layers at their original position and scale. Both use the full 1024 × 1024 canvas, with the sun centered at x = 512.
-2. Set per-appearance fill overrides using the table below. The matching SVGs in each folder provide editable color references with transparent foregrounds. Preview Mono with several light and dark user tints. For a legacy Dark asset-catalog export, export the foreground on transparency.
-3. For the Watch platform use the single light appearance. The `watchos/` layers share a 1088 × 1088 canvas with 32 px added on each edge of the iOS grid. Apply the peach fill edge to edge and inspect the circular mask in Composer.
-4. Save as `Enduva.icon`. App-target integration and checking material effects on device belong to task 0.11a. [Apple Icon Composer guide](https://developer.apple.com/documentation/xcode/creating-your-app-icon-using-icon-composer)
+`apps/apple/Enduva/AppIcon.icon` and `apps/apple/EnduvaWatch/AppIcon.icon` are Icon Composer documents with one
+foreground layer, `bolt.svg`, copied from `ios/light/` and `watchos/`. `apps/apple/scripts/lint.sh assets` checks
+that the copies match. The canvas fill and the per-appearance layer fills are set in each `icon.json`:
 
-| Appearance | Canvas | Sun | Bowl |
-| --- | --- | --- | --- |
-| Default | #FFD7AD | #A93420 | #38241D |
-| Dark | #291D1A | #EFA174 | #FFF2E3 |
-| Mono (tinted) | #202020 | #A8A8A8 | #EEEEEE |
+| Appearance | Canvas | Bolt |
+| --- | --- | --- |
+| Default | #00324B (`primary`) | #FFFFFF (`onPrimary`) |
+| Dark | #101416 (dark `background`) | #A1CCED (dark `primary`) |
+| Mono (tinted) | #202020 | #EEEEEE |
 
-## Legibility
+The SVGs in `ios/<appearance>/` are color references with the same values. watchOS uses the Default appearance on a
+1088 × 1088 canvas (`watchos/`, 32 px added on each edge of the iOS grid); check the circular mask in Composer.
 
-At 16, 29, 60, 180 and 1024 px, raster checks on each appearance and the Watch artwork distinguish three solid colors along the centerline: sun, open space, then bowl. At 16 px the sun spans about five pixels and the central opening about three. When adjusting material effects, check these smallest sizes again at actual scale.
+## Web
 
-## Web and UI
-
-Run `pnpm install --frozen-lockfile` and `node tools/render-brand.mjs` from the repository root. The pinned resvg WebAssembly renderer produces the PNGs and preview. The ICO embeds the 16 and 32 px PNGs. The OG artwork uses the original outlined wordmark for both German and English.
-
-Build with `pnpm --filter @enduva/ui build`. Import `{ tokens }` from `@enduva/ui/tokens` or load `@enduva/ui/tokens.css`. CSS variables such as `--enduva-color-text` follow the system appearance. Set `data-theme="light"` or `data-theme="dark"` for an explicit theme. Use the on-primary and on-accent colors for labels on those fills. The product typeface is [Manrope, SIL Open Font License](https://github.com/google/fonts/tree/main/ofl/manrope).
+Run `pnpm install --frozen-lockfile` and `node tools/render-brand.mjs` from the repository root. The pinned resvg
+WebAssembly renderer produces the PNGs, the ICO (16 and 32 px) and `appearances.png` from the layers, and `og.png`
+from `web/og.svg`. The OG wordmark is "Enduva" in Manrope 700 (SIL Open Font License 1.1), converted to outlines so
+rendering needs no font. The landing page serves all files in `web/`; the web app serves the favicon and the touch
+icon.
