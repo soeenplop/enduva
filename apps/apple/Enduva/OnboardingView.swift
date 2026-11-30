@@ -31,6 +31,8 @@ struct OnboardingView: View {
                         .disabled(saving)
                     Button("onboarding.skip") { save(OnboardingModel.skip) }.disabled(saving)
                 }
+                // Deletion needs no finished onboarding and no profile write (App Review 5.1.1(v)).
+                DeleteAccountSection(auth: auth)
             }
             .navigationTitle(Text("onboarding.title"))
             .task { await consents.load() }
