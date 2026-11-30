@@ -92,6 +92,20 @@
       "when": 1795979561508,
       "tag": "20261129191241_data_exports_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795987542457,
+      "tag": "20261129212542_apple_tokens",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795987550873,
+      "tag": "20261129212550_apple_tokens_security",
+      "breakpoints": true
     }
   ]
 }

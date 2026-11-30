@@ -109,7 +109,14 @@ export interface Access {
 }
 
 export interface TableCase {
-  readonly name: 'profiles' | 'user_settings' | 'entitlements' | 'consents' | 'devices' | 'data_exports';
+  readonly name:
+    | 'profiles'
+    | 'user_settings'
+    | 'entitlements'
+    | 'consents'
+    | 'devices'
+    | 'data_exports'
+    | 'apple_tokens';
   /** Column list and VALUES of a new row for `userId` that violates no constraint. */
   readonly newRow: (userId: string) => SQL;
   /**
@@ -176,6 +183,16 @@ export const TABLE_CASES: readonly TableCase[] = [
     access: {
       enduva_api: { insert: true, ...NO_UPDATE_OR_DELETE },
       enduva_worker: { insert: false, set: 'status = status', delete: false },
+    },
+  },
+  {
+    name: 'apple_tokens',
+    newRow: (userId) =>
+      sql`(user_id, client_id, refresh_token_ciphertext) values (${userId}, gen_random_uuid()::text, 'ciphertext')`,
+    freshUser: undefined,
+    access: {
+      enduva_api: { insert: true, set: 'refresh_token_ciphertext = refresh_token_ciphertext', delete: false },
+      enduva_worker: { insert: false, ...NO_UPDATE_OR_DELETE },
     },
   },
 ];

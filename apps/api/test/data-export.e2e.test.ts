@@ -69,6 +69,10 @@ describe.skipIf(auth === undefined)('data export (e2e, local Supabase)', () => {
     await admin.execute(
       sql`insert into app.devices (user_id, kind, auth_session_id) values (${userId}, 'web', ${sessionId})`,
     );
+    await admin.execute(
+      sql`insert into app.apple_tokens (user_id, client_id, refresh_token_ciphertext)
+          values (${userId}, 'de.enduva.web', 'secret-ciphertext')`,
+    );
     const encoder = new TextEncoder();
     await deps.storage.upload(FILES_BUCKET, `${userId}/a.txt`, encoder.encode(`a of ${userId}`), 'text/plain');
     await deps.storage.upload(
@@ -123,6 +127,10 @@ describe.skipIf(auth === undefined)('data export (e2e, local Supabase)', () => {
       expect(rows.length, table).toBeGreaterThan(0);
       expect(new Set(rows.map((row) => row.user_id)), table).toEqual(new Set([user]));
     }
+    // The Apple token row is exported, its ciphertext isn't.
+    const appleRows = JSON.parse(strFromU8(entries['data/apple_tokens.json']!)) as Record<string, unknown>[];
+    expect(appleRows.map((row) => row['client_id'])).toEqual(['de.enduva.web']);
+    expect(strFromU8(entries['data/apple_tokens.json']!)).not.toContain('secret-ciphertext');
     expect(strFromU8(entries[`files/${FILES_BUCKET}/a.txt`]!)).toBe(`a of ${user}`);
     expect(entries[`files/${FILES_BUCKET}/run/1.fit`]).toEqual(new Uint8Array([1, 2, 3]));
     expect(strFromU8(entries['manifest.json']!)).not.toContain(other);
