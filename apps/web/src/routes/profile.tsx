@@ -6,7 +6,6 @@ import {
   card,
   Field,
   formText,
-  pageLead,
   pageTitle,
   primaryButton,
   secondaryButton,
@@ -162,12 +161,10 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
   };
   return (
     <section aria-labelledby="profile-title" className="flex max-w-2xl flex-col gap-4 lg:gap-6">
-      <div>
-        <h1 id="profile-title" className={`${pageTitle}`}>
-          {m.profile_title()}
-        </h1>
-        <p className={`mt-1 break-words ${pageLead}`}>{profile.email}</p>
-      </div>
+      {/* The account's email is in the shell (sidebar, phone menu), as in the Stitch design. */}
+      <h1 id="profile-title" className={`${pageTitle}`}>
+        {m.profile_title()}
+      </h1>
       {me.onboardingCompletedAt === null && (
         <p className="rounded-lg border border-border bg-surface-muted p-4">
           {m.profile_onboarding_notice()}{' '}
