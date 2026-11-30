@@ -4,6 +4,7 @@ import { profiles, type Transaction } from '@enduva/db';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Response } from 'express';
 
+import { assertHealthDataConsent } from '../consent/consent.js';
 import { type IdentifiedRequest, RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
 import { etag, ifMatchVersion } from './etag.js';
@@ -14,6 +15,7 @@ const meColumns = {
   birthDate: profiles.birthDate,
   sex: profiles.sex,
   heightCm: profiles.heightCm,
+  goals: profiles.goals,
   locale: profiles.locale,
   timeZone: profiles.timeZone,
   role: profiles.role,
@@ -50,6 +52,7 @@ export class MeController {
    * Partial update of the user-editable fields. `If-Match` with the ETag from `GET` is required, so a stale client
    * can't overwrite a change made on another device: missing `428 precondition_required`; outdated, another user's,
    * weak, `*` or a list `412 precondition_failed`. An invalid body is a bare `400 bad_request` that echoes no input.
+   * Setting body data without an active `health_data` consent is `403 consent_required`.
    */
   @Patch()
   @Header('Cache-Control', 'no-store')
@@ -67,6 +70,8 @@ export class MeController {
     const version = userId === undefined ? undefined : ifMatchVersion(ifMatch, userId);
     if (version === undefined) throw new ProblemException('precondition_failed');
     const { onboardingCompleted, ...fields } = parsed.data;
+    // Body data is health data (task 0.13a): setting it needs the consent; clearing it doesn't.
+    if (fields.heightCm !== undefined && fields.heightCm !== null) await assertHealthDataConsent(tx);
     const [me] = await tx
       .update(profiles)
       .set({

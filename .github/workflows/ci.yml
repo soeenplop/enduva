@@ -21,53 +21,65 @@ env:
   TURBO_TELEMETRY_DISABLED: '1'
 
 jobs:
-  # Decides whether the Apple jobs (swift-client, apple-lint, apple) need to run. A push to main always runs them; a
-  # pull request only when its diff touches something they read. They stay required checks: a job skipped by its `if:`
-  # counts as successful for a required check. If this job fails, they run anyway (fail-safe).
+  # Decides which jobs a pull request needs (tools/ci-changes.sh): the Apple jobs, supabase-bootstrap and e2e run only
+  # when their inputs changed, and the build runs Turbo with `--affected` unless the shared setup changed. A push to
+  # main always runs everything. The skipped jobs stay required checks: a job skipped by its `if:` counts as successful
+  # for a required check. If this job fails, everything runs (fail-safe: every condition tests `!= 'false'`).
   changes:
     name: changes
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
+      full: ${{ steps.diff.outputs.full }}
       apple: ${{ steps.diff.outputs.apple }}
+      db: ${{ steps.diff.outputs.db }}
+      e2e_web: ${{ steps.diff.outputs.e2e_web }}
+      e2e_landing: ${{ steps.diff.outputs.e2e_landing }}
     steps:
       # A pull request checks out its merge commit, whose first parent is the base: HEAD^1..HEAD is the PR's diff.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 2
-      # Paths the Apple jobs read: the Apple app and its scripts, the API spec the Swift client is generated from
-      # (apps/api/openapi.json, symlinked into EnduvaAPIClient), the brand icons scripts/lint.sh compares, the
-      # tokens the Apple colors are generated from, .gitattributes (it can change checked-out bytes) and this workflow.
-      - name: Do the Apple jobs need to run?
+      - name: Which jobs need to run?
         id: diff
+        # The flags reach $GITHUB_OUTPUT only if the detector succeeded and printed every key; otherwise this step
+        # fails, and every job runs (each condition also checks this job's result).
         run: |
-          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
-            echo "apple=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git diff --name-only HEAD^1 HEAD -- \
-            apps/apple apps/api/openapi.json assets/brand/final \
-            packages/ui/src/tokens.ts packages/ui/generate-apple-colors.mjs \
-            .gitattributes .github/workflows/ci.yml > "$RUNNER_TEMP/apple-paths"
-          cat "$RUNNER_TEMP/apple-paths"
-          if [ -s "$RUNNER_TEMP/apple-paths" ]; then
-            echo "apple=true" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            tools/ci-changes.sh HEAD^1 HEAD > "$RUNNER_TEMP/changes"
           else
-            echo "apple=false" >> "$GITHUB_OUTPUT"
+            tools/ci-changes.sh --all > "$RUNNER_TEMP/changes"
           fi
+          cat "$RUNNER_TEMP/changes"
+          for key in full apple db e2e_web e2e_landing; do
+            grep -Eq "^$key=(true|false)$" "$RUNNER_TEMP/changes" || { echo "::error::Missing flag $key"; exit 1; }
+          done
+          cat "$RUNNER_TEMP/changes" >> "$GITHUB_OUTPUT"
 
+  # On pull requests only the packages Turbo finds affected (and their dependencies) unless `changes` says `full`.
   build:
     name: build-typecheck-lint-test
+    needs: changes
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: ./.github/actions/setup
       - name: Build, typecheck, lint and test (turbo)
-        run: pnpm turbo build typecheck lint test
+        env:
+          FULL: ${{ needs.changes.result == 'success' && needs.changes.outputs.full || 'true' }}
+        run: |
+          if [ "$FULL" = false ]; then
+            TURBO_SCM_BASE=HEAD^1 TURBO_SCM_HEAD=HEAD pnpm turbo build typecheck lint test --affected
+          else
+            pnpm turbo build typecheck lint test
+          fi
       # Turbo's `generate` tasks ran above. A committed generated file (apps/api/openapi.json from the Zod contracts)
       # that differs from the fresh output, or a generated file missing from git, fails here.
       - name: Generated files are committed and up to date
@@ -120,34 +132,50 @@ jobs:
   # Browser tests (0.9a): web smoke test and the landing's 320 px reflow check (#113), on the production builds.
   # playwright-core only, driven from Vitest (apps/web/README.md, E2E; lead decision W13 on PR #134). Required check.
   # The sign-in tests (0.9b) run against the local Supabase stack and the built API.
+  # Each app's e2e runs only when `changes` says so; the Supabase stack starts only for the web's.
   e2e:
     name: e2e
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.e2e_web != 'false' || needs.changes.outputs.e2e_landing != 'false') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    env:
+      E2E_WEB: ${{ needs.changes.result != 'success' || needs.changes.outputs.e2e_web != 'false' }}
+      E2E_LANDING: ${{ needs.changes.result != 'success' || needs.changes.outputs.e2e_landing != 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        if: env.E2E_WEB == 'true'
         with:
           version: 3.2.0
-      # Auth, Mailpit, the database and its pooler are what the tests use; the rest stays off.
+      # Auth, Mailpit, the database and its pooler, and Storage (the API's data export test) are what the tests use;
+      # the rest stays off.
       - name: Start the local Supabase stack
+        if: env.E2E_WEB == 'true'
         run: |
           pnpm --filter @enduva/db db:keys
-          supabase start --exclude studio,imgproxy,edge-runtime,logflare,vector,realtime,postgres-meta,storage-api
+          supabase start --exclude studio,imgproxy,edge-runtime,logflare,vector,realtime,postgres-meta
       # The browser build is the one the pinned playwright-core expects.
       - name: Install Chromium and its system dependencies
         run: pnpm --filter @enduva/web exec playwright-core install --with-deps --only-shell chromium
       - name: E2E (turbo, after the builds)
-        run: pnpm test:e2e
+        run: |
+          filters=()
+          if [ "$E2E_WEB" = true ]; then filters+=(--filter=@enduva/web); fi
+          if [ "$E2E_LANDING" = true ]; then filters+=(--filter=@enduva/landing); fi
+          pnpm turbo run test:e2e "${filters[@]}"
 
   # Isolated bootstrap check (0.12b): a fresh local Supabase stack applies every migration from scratch (plus the
   # synthetic seed), then the cross-tenant suite and the rest of the database integration tests run against it.
   # Required check (lead decision on PR #147).
+  # Skipped on PRs that don't touch the migrations or the db package (see `changes`).
   supabase-bootstrap:
     name: supabase-bootstrap
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.db != 'false') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -181,7 +209,7 @@ jobs:
   swift-client:
     name: swift-client
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.apple != 'false' }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.apple != 'false') }}
     runs-on: ubuntu-24.04
     container: swift:6.2.4-noble@sha256:576698469fd3cf95b2abdeb91a7571d3afcd91806c87283dd01d564803554c0f
     timeout-minutes: 20
@@ -212,7 +240,7 @@ jobs:
   apple-lint:
     name: apple-lint
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.apple != 'false' }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.apple != 'false') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -249,7 +277,7 @@ jobs:
   apple:
     name: apple
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.apple != 'false' }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.apple != 'false') }}
     runs-on: >-
       ${{ vars.APPLE_SELF_HOSTED != 'false'
         && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)

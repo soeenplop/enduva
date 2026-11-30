@@ -38,6 +38,7 @@ process with exit code 1 and a list of the offending variable names (never their
 | `THROTTLE_LIMIT` / `THROTTLE_TTL_SECONDS` | `100` / `60` | Requests per client IP **and endpoint** per window (see Throttling) |
 | `AUTH_ISSUER` | required | Supabase Auth issuer, compared exactly with a token's `iss`: `https://<project-ref>.supabase.co/auth/v1`, locally `http://127.0.0.1:54321/auth/v1`. https only, except on a loopback host; no trailing slash. The JWKS comes from `<issuer>/.well-known/jwks.json` |
 | `GLITCHTIP_DSN` | empty | DSN of the GlitchTip `api` project. Empty or unset turns error tracking off (see Error tracking) |
+| `SUPABASE_URL` + `SUPABASE_SECRET_KEY` | unset | Supabase project URL and secret key, set together, for Storage: the API streams data exports to their owner (see Data export). Unset: downloads answer `503 storage_unavailable`. The key is never logged |
 | `AUTH_JWT_ALGORITHM` | `ES256` | The one asymmetric algorithm the project signs access tokens with: `ES256` or `RS256`. HS256 and `none` are never accepted |
 
 Locally, start the database with `pnpm --filter @enduva/db db:start` and `db:reset` ([`packages/db`](../db/README.md)).
@@ -62,13 +63,29 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   deletion in `app.account_deletions` and revokes the account's devices; from that commit on the session check
   refuses every token of the account. The worker picks up pending deletions at start and every 15 s and purges each:
   it deletes the user's jobs (a running one keeps only `{userId}`, and the deletion stays pending until no job of the
-  user is left), their rows (cascade from `profiles`) and Storage objects, hard-deletes
+  user is left), their rows (cascade from `profiles`) and Storage objects (everything under `<user_id>/` in every
+  bucket, exports included, [`src/storage`](src/storage)), hard-deletes
   the Auth user through the Admin API and stamps `completed_at`. Every step is idempotent, so a failed purge is
   retried on the next run. It needs `SUPABASE_URL` (`https://<project-ref>.supabase.co`) and `SUPABASE_SECRET_KEY`
   (never logged), set together; without them the worker runs no deletions and says so at start. Locally:
   `SUPABASE_URL=http://127.0.0.1:54321` and the `SECRET_KEY` from `supabase status`.
+- **Data export** (0.13c, [`src/data-export`](src/data-export)): in the same 15 s run the worker builds each
+  pending `app.data_exports` row into a ZIP (`manifest.json`, `data/<table>.json` with the user's rows of every table
+  in [`inventory.ts`](src/data-export/inventory.ts), `files/<bucket>/<path>` with the user's objects of every bucket
+  but `exports`), uploads it to `exports/<user_id>/<id>.zip` and marks it `ready` for 24 h, or `failed`. Expired
+  ZIPs are deleted and their rows marked `expired`. A failed build may still have left its upload in Storage, so a
+  failed row gets `expires_at = now()` and the same scan deletes its object (retried until it succeeds).
+  As a backstop, every run also sweeps `exports`: an object older than 1 h that belongs to no ready, unexpired export
+  (e.g. an upload that committed after its build was given up) is deleted. Same credentials as account deletion.
+  Logs carry counts only.
+  The API side ([`data-export.controller.ts`](src/data-export/data-export.controller.ts)): `POST /v1/me/export`
+  requests one (while one is pending it returns that one instead: one running export per user), `GET /v1/me/export`
+  returns the latest one's status, and `GET /v1/me/export/download` streams the ready ZIP until it expires, with
+  the bearer token like any other call, never as a Supabase signed URL (02-architecture → Authorisation).
 - **User jobs** carry their user in `data.userId` (the purge deletes them by it) and do their work in
-  `withActiveUser`, which skips it once the account is gone or its deletion is requested.
+  `withActiveUser`, which skips it once the account is gone or its deletion is requested. **Every job that
+  processes health data** uses `withHealthDataConsent` instead ([`src/consent/consent.ts`](src/consent/consent.ts)),
+  which also skips it without an active `health_data` consent, so a job queued before a withdrawal does nothing.
 
 ## Behaviour
 
@@ -147,7 +164,17 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   once. `PATCH` requires `If-Match` with **exactly one strong tag, the current one**: missing →
   `428 precondition_required`; outdated, another account's, weak (`W/"…"`), `*` or a list of tags →
   `412 precondition_failed`. HTTP allows `*` and lists, but this endpoint deliberately takes only the single form.
-  An invalid body is a bare `400 bad_request` that echoes no input. Both use `Cache-Control: no-store`.
+  An invalid body is a bare `400 bad_request` that echoes no input. Both use `Cache-Control: no-store`. Setting body
+  data (`heightCm`) needs an active `health_data` consent (`403 consent_required`); clearing it doesn't.
+- **Consents** (0.13a, [`src/consent`](src/consent)): `GET /v1/me/consents` lists the state of each purpose
+  (`health_data`, `ai_nutrition`, `ai_coach`); `PUT /v1/me/consents/{purpose}` grants (`granted: true` with the
+  current text version from `consentVersions` in the contracts, else `409 consent_version_outdated`) or withdraws
+  (`granted: false`), each with its `source` (`web`/`ios`). Each grant is a row with version, time and source; a
+  withdrawal stamps `revoked_at` and `revoked_source`, so the rows are the consent history. **Every endpoint that
+  ingests or processes health data** (sync pushes, file uploads, …) calls `assertHealthDataConsent(tx)` first.
+  The guard and the worker check lock the active consent row until their transaction ends, so a withdrawal waits
+  for running ingestion and jobs. AI consent is enforced before AI egress (1.8). The rows go with the account
+  (cascade from `profiles` in the purge).
 
 ## Error tracking
 

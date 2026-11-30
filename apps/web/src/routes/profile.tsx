@@ -12,8 +12,12 @@ import {
   type ProfileSave,
   updateProfile,
 } from '../profile/functions';
+import { type DataExportResult, getExportStatus, startExport } from '../profile/data-export';
 import { profileQuery } from '../profile/queries';
 import { viewerQuery } from '../auth/queries';
+import { ConsentCards } from '../consent/ConsentCard';
+import { consentsQuery } from '../consent/queries';
+import { formGoals, GoalsField } from '../profile/GoalsField';
 
 export const Route = createFileRoute('/profile')({
   beforeLoad: ({ context, location }) => {
@@ -22,7 +26,11 @@ export const Route = createFileRoute('/profile')({
   // Always asks again on entering: a cached profile may belong to a session that was revoked, or to another account.
   loader: async ({ context, location }) => {
     const profile = await context.queryClient.fetchQuery({ ...profileQuery, staleTime: 0 });
-    if (profile === null) {
+    // The consents of the account the profile belongs to; another tab may have switched accounts in between.
+    const consents =
+      profile === null ? null : await context.queryClient.fetchQuery({ ...consentsQuery(profile.me.id), staleTime: 0 });
+    if (consents === 'account_changed') throw redirect({ href: location.href });
+    if (profile === null || consents === null) {
       // The API refused the session and the server dropped it. The cached viewer must go too, or /sign-in would
       // send the browser straight back here.
       context.queryClient.setQueryData(viewerQuery.queryKey, null);
@@ -60,7 +68,11 @@ function changes(form: FormData, me: Profile['me']): MeUpdate {
     locale: text('locale') as MeUpdate['locale'],
     timeZone: text('timeZone'),
   };
-  return Object.fromEntries(Object.entries(next).filter(([key, value]) => me[key as keyof typeof next] !== value));
+  const changed: MeUpdate = Object.fromEntries(
+    Object.entries(next).filter(([key, value]) => me[key as keyof typeof next] !== value),
+  );
+  const goals = formGoals(form);
+  return goals.join() === me.goals.join() ? changed : { ...changed, goals };
 }
 
 function ProfilePage() {
@@ -99,7 +111,9 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
   }, [queryClient, viewer?.id, profile]);
   const hydrated = useHydrated();
   const [pending, setPending] = useState(false);
-  const [status, setStatus] = useState<'saved' | 'conflict' | 'invalid' | 'unavailable'>();
+  const [status, setStatus] = useState<'saved' | 'conflict' | 'invalid' | 'consent_required' | 'unavailable'>();
+  const consentList = useQuery(consentsQuery(profile.me.id)).data;
+  const consents = Array.isArray(consentList) ? consentList : [];
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -130,6 +144,7 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
   const message = {
     conflict: m.profile_error_conflict,
     invalid: m.profile_error_invalid,
+    consent_required: m.profile_error_consent,
     unavailable: m.profile_error_unavailable,
   };
   return (
@@ -138,6 +153,14 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
         {m.profile_title()}
       </h1>
       <p className="break-words text-muted">{profile.email}</p>
+      {me.onboardingCompletedAt === null && (
+        <p>
+          {m.profile_onboarding_notice()}{' '}
+          <a href="/onboarding" className="font-semibold underline">
+            {m.profile_onboarding_link()}
+          </a>
+        </p>
+      )}
       {/* Keyed by version: after a conflict the form shows the latest profile. */}
       {/* POST, and Save stays disabled until the page runs: personal fields never end up in a URL. */}
       <form key={profile.etag} method="post" className="flex flex-col gap-4" onSubmit={(event) => void save(event)}>
@@ -168,6 +191,7 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
           step="any"
           defaultValue={me.heightCm ?? ''}
         />
+        <GoalsField defaultGoals={me.goals} />
         <Field
           label={m.profile_locale()}
           control={(id) => (
@@ -203,9 +227,119 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
           {m.profile_save()}
         </button>
       </form>
+      <section aria-labelledby="consent-title" className="flex flex-col gap-3 border-t border-border pt-6">
+        <h2 id="consent-title" className="text-lead font-bold">
+          {m.consent_title()}
+        </h2>
+        <p className="text-muted">{m.consent_intro()}</p>
+        <ConsentCards consents={consents} purposes={['health_data', 'ai_nutrition', 'ai_coach']} userId={me.id} />
+      </section>
+      <DataExportSection key={`export-${me.id}`} userId={me.id} />
       {/* Keyed by account: a refetch that brings another account (another tab signed in) closes an open confirmation,
           so it can never delete the account that took over. */}
       <DeleteAccount key={me.id} userId={me.id} onDeleted={onDeleted} />
+    </section>
+  );
+}
+
+/** While an export is being built, its status is polled this often. */
+const EXPORT_POLL_MS = 5_000;
+
+/**
+ * "Download my data" (task 0.13c): requests an export, shows its status (polled while pending) and, once ready, links
+ * to `/data-export`, which streams the ZIP with this browser's session. Loaded in the browser only.
+ */
+function DataExportSection({ userId }: Readonly<{ userId: string }>) {
+  const queryClient = useQueryClient();
+  const hydrated = useHydrated();
+  const queryKey = ['data-export', userId];
+  const unavailable = (): DataExportResult => ({ ok: false, error: 'unavailable' });
+  // A transient failure throws, so the query keeps the last known export (and its polling) and only marks an error.
+  const { data, isError } = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const result = await getExportStatus({ data: { userId } }).catch(unavailable);
+      if (!result.ok && result.error === 'unavailable') throw new Error('Export status unavailable');
+      return result;
+    },
+    enabled: hydrated,
+    retry: false,
+    refetchInterval: (query) =>
+      query.state.data?.ok === true && query.state.data.export.status === 'pending' ? EXPORT_POLL_MS : false,
+  });
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  function settle(result: DataExportResult): boolean {
+    if (!result.ok && result.error === 'signed_out') {
+      window.location.assign('/sign-in?redirect=%2Fprofile');
+      return false;
+    }
+    if (!result.ok && result.error === 'account_changed') {
+      window.location.reload();
+      return false;
+    }
+    return true;
+  }
+
+  async function request() {
+    setPending(true);
+    const result = await startExport({ data: { userId } }).catch(unavailable);
+    setPending(false);
+    if (!settle(result)) return;
+    setFailed(!result.ok);
+    if (result.ok) queryClient.setQueryData(queryKey, result);
+  }
+
+  // The status is passive: it never navigates. A signed-out session or another account in this browser shows no
+  // status here; the profile itself (and a click on Request) handles those.
+  const status = data?.ok === true ? data.export : undefined;
+  const expiresAt = status?.expiresAt == null ? undefined : new Date(status.expiresAt);
+  // Also offered when the status can't be loaded: the request answers with the current export either way.
+  const canRequest = status === undefined ? isError : status.status !== 'pending' && status.status !== 'ready';
+  return (
+    <section aria-labelledby="data-export-title" className="flex flex-col gap-3 border-t border-border pt-6">
+      <h2 id="data-export-title" className="text-lead font-bold">
+        {m.profile_export_title()}
+      </h2>
+      <p className="text-muted">{m.profile_export_text()}</p>
+      {status?.status === 'pending' && <p role="status">{m.profile_export_pending()}</p>}
+      {status?.status === 'ready' && expiresAt !== undefined && (
+        <div className="flex flex-col gap-3">
+          <p role="status">
+            {m.profile_export_ready()}{' '}
+            <time dateTime={expiresAt.toISOString()}>
+              {new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(expiresAt)}
+            </time>
+          </p>
+          {/* A document request: the server streams the file with the session cookie. */}
+          {/* Bound to the account shown here: a stale tab never downloads another account's export. */}
+          <a
+            href={`/data-export?account=${encodeURIComponent(userId)}`}
+            download
+            className={`${primaryButton} self-start`}
+          >
+            {m.profile_export_download()}
+          </a>
+        </div>
+      )}
+      {status?.status === 'failed' && <p className="text-danger">{m.profile_export_failed()}</p>}
+      {status?.status === 'expired' && <p className="text-muted">{m.profile_export_expired()}</p>}
+      {(failed || (isError && status === undefined)) && (
+        <p role="alert" className="text-danger">
+          {m.profile_export_error()}
+        </p>
+      )}
+      {canRequest && (
+        <button
+          type="button"
+          className={`${secondaryButton} self-start`}
+          disabled={pending}
+          onClick={() => void request()}
+        >
+          {status === undefined || status.status === 'none' ? m.profile_export_start() : m.profile_export_again()}
+        </button>
+      )}
     </section>
   );
 }

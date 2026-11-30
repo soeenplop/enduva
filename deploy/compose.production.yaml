@@ -20,6 +20,10 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-}
       # GlitchTip DSN of the `api` project; empty turns error tracking off (apps/api README, Error tracking).
       GLITCHTIP_DSN: ${API_GLITCHTIP_DSN:-}
+      # Storage, server side only: the API streams private files (data exports) to their owner (apps/api README,
+      # Data export). The secret key never reaches a client.
+      SUPABASE_URL: ${SUPABASE_URL:?}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:?}
     restart: unless-stopped
 
   # Same image, pg-boss over the session pooler as enduva_worker_login (apps/api README, Worker).
@@ -30,7 +34,8 @@ services:
       NODE_ENV: production
       DATABASE_URL: ${WORKER_DATABASE_URL:?}
       GLITCHTIP_DSN: ${WORKER_GLITCHTIP_DSN:-}
-      # Auth Admin API for account deletion (apps/api README, Worker). The secret key never leaves this service.
+      # Auth Admin API and Storage for account deletion and data export (apps/api README, Worker). Never sent to a
+      # client.
       SUPABASE_URL: ${SUPABASE_URL:?}
       SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:?}
     healthcheck:

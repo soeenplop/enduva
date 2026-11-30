@@ -1,6 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { ApiResponseError, deleteMe, getHealth, getMe, type Me, UNEXPECTED_RESPONSE, updateMe } from '../src/index.js';
+import {
+  ApiResponseError,
+  deleteMe,
+  downloadDataExport,
+  getHealth,
+  getMe,
+  type Me,
+  requestDataExport,
+  UNEXPECTED_RESPONSE,
+  updateMe,
+} from '../src/index.js';
 
 const me: Me = {
   id: '0b5f8f6e-6c1e-4b7a-9d6a-3d1f1f3b2c4a',
@@ -8,6 +18,7 @@ const me: Me = {
   birthDate: null,
   sex: null,
   heightCm: 181,
+  goals: [],
   locale: 'de',
   timeZone: 'Europe/Berlin',
   role: 'user',
@@ -70,6 +81,35 @@ describe('generated client', () => {
     expect(calls[0]?.method).toBe('DELETE');
     expect(await calls[0]?.text()).toBe('{"confirmation":"DELETE"}');
     expect(res).toMatchObject({ status: 202, data: undefined });
+  });
+
+  it('returns the JSON body of a 202 (requestDataExport)', async () => {
+    const pending = { status: 'pending', requestedAt: '2026-11-29T10:00:00.000Z', expiresAt: null };
+    const { fetch, calls } = stub(202, pending, { 'content-type': 'application/json; charset=utf-8' });
+    const res = await requestDataExport({ baseUrl: 'http://h', accessToken: 'token', fetch });
+    expect(calls[0]?.method).toBe('POST');
+    expect(res).toMatchObject({ status: 202, data: pending });
+  });
+
+  it.each([
+    ['no body', undefined, 'application/json'],
+    ['an empty body', '', 'application/json'],
+    ['HTML', '<html>Accepted</html>', 'text/html'],
+    ['a JSON array', '[]', 'application/json'],
+  ])('rejects a requestDataExport 202 with %s with ApiResponseError', async (_case, body, contentType) => {
+    const { fetch } = stub(202, body, { 'content-type': contentType });
+    const call = requestDataExport({ baseUrl: 'http://h', fetch });
+    await expect(call).rejects.toBeInstanceOf(ApiResponseError);
+    await expect(call).rejects.toMatchObject({ status: 202 });
+  });
+
+  it('returns a ZIP download as a Blob with its bytes (downloadDataExport)', async () => {
+    const zip = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00, 0xff]);
+    const fetch = vi.fn(async () => new Response(zip, { status: 200, headers: { 'content-type': 'application/zip' } }));
+    const res = await downloadDataExport({ baseUrl: 'http://h', accessToken: 'token', fetch });
+    if (res.status !== 200) throw new Error(`unexpected ${res.status}`);
+    expect(res.data).toBeInstanceOf(Blob);
+    expect(new Uint8Array(await res.data.arrayBuffer())).toEqual(zip);
   });
 
   it.each([

@@ -209,13 +209,35 @@ func body(_ request: URLRequest) -> [String: Any] {
 /// header. Shared state, so the tests that use it run one at a time (`APIClientTests`).
 final class APIStub: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var authorization: String?
+    /// The last request the stub answered.
+    struct Recorded {
+        let method: String
+        let path: String
+        let body: [String: Any]
+    }
+
+    nonisolated(unsafe) static var request: Recorded?
     nonisolated(unsafe) static var answer: (status: Int, body: String) = (200, "")
+    /// Answers for one HTTP method instead of `answer`, and how long a GET answer is held back.
+    nonisolated(unsafe) static var answers: [String: (status: Int, body: String)] = [:]
+    nonisolated(unsafe) static var getDelay: TimeInterval = 0
 
     override static func canInit(with request: URLRequest) -> Bool { request.url?.host == "api.example.test" }
     override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         Self.authorization = request.value(forHTTPHeaderField: "Authorization")
-        let (status, body) = Self.answer
+        let method = request.httpMethod ?? ""
+        Self.request = Recorded(method: method, path: request.url?.path ?? "", body: Self.json(request))
+        let (status, body) = Self.answers[method] ?? Self.answer
+        let delay = method == "GET" ? Self.getDelay : 0
+        if delay > 0 {
+            DispatchQueue.global().asyncAfter(deadline: .now() + delay) { self.answer(status, body) }
+        } else {
+            answer(status, body)
+        }
+    }
+
+    private func answer(_ status: Int, _ body: String) {
         let contentType = status == 200 ? "application/json" : "application/problem+json"
         let response = HTTPURLResponse(
             url: request.url!, statusCode: status, httpVersion: nil,
@@ -225,6 +247,21 @@ final class APIStub: URLProtocol, @unchecked Sendable {
         client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}
+
+    /// The JSON body, which reaches a URLProtocol as a stream.
+    private static func json(_ request: URLRequest) -> [String: Any] {
+        guard let stream = request.httpBodyStream else { return [:] }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let read = stream.read(&buffer, maxLength: buffer.count)
+            if read <= 0 { break }
+            data.append(buffer, count: read)
+        }
+        return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+    }
 }
 
 @MainActor @Suite(.serialized) struct APIClientTests {
@@ -240,14 +277,15 @@ final class APIStub: URLProtocol, @unchecked Sendable {
         defer { URLProtocol.unregisterClass(APIStub.self) }
         APIStub.answer = (
             200,
-            #"{"id":"0b5f8f6e-6c1e-4b7a-9d6a-3d1f1f3b2c4a","displayName":"Synthetic Sam","birthDate":"1990-04-01","sex":null,"heightCm":181,"locale":"de","timeZone":"Europe/Berlin","role":"user","onboardingCompletedAt":null,"version":1}"#
+            #"{"id":"0b5f8f6e-6c1e-4b7a-9d6a-3d1f1f3b2c4a","displayName":"Synthetic Sam","birthDate":"1990-04-01","sex":null,"heightCm":181,"goals":[],"locale":"de","timeZone":"Europe/Berlin","role":"user","onboardingCompletedAt":null,"version":1}"#
         )
-        guard case .loaded(let profile) = await model.loadProfile() else {
+        guard case .loaded(let profile, let etag) = await model.loadProfile() else {
             Issue.record("expected the profile")
             return
         }
         #expect(APIStub.authorization == "Bearer access")
         #expect(profile.displayName == "Synthetic Sam" && profile.heightCm == 181)
+        #expect(etag == "\"1-x\"")
     }
 
     @Test func aRevokedSessionSignsOut() async throws {

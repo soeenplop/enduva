@@ -5,10 +5,21 @@ import Foundation
 public typealias Profile = Components.Schemas.Me
 
 public enum ProfileResult: Sendable {
-    case loaded(Profile)
+    /// The profile and its `ETag`, which an update sends back in `If-Match`.
+    case loaded(Profile, etag: String)
     /// The API refused the session (`401`, e.g. `device_revoked`): the app is signed out now.
     case signedOut
     /// The API or Auth can't be reached, or answered something else. Worth a retry.
+    case unavailable
+}
+
+public enum ProfileSave: Sendable, Equatable {
+    case saved
+    /// Changed elsewhere since it was loaded (`412`): reload, then try again.
+    case conflict
+    /// Body data without the health-data consent (`403 consent_required`).
+    case consentRequired
+    case signedOut
     case unavailable
 }
 
@@ -20,12 +31,27 @@ extension AuthModel {
         switch response {
         case .ok(let ok):
             guard let profile = try? ok.body.json else { return .unavailable }
-            return .loaded(profile)
+            return .loaded(profile, etag: ok.headers.ETag)
         case .unauthorized:
             sessionRejected()
             return .signedOut
         default:
             return .unavailable
+        }
+    }
+
+    /// Updates the profile if it is still at `etag`.
+    public func updateProfile(_ update: ProfileUpdate, etag: String) async -> ProfileSave {
+        guard let response = try? await client().updateMe(headers: .init(If_hyphen_Match: etag), body: .json(update))
+        else { return .unavailable }
+        switch response {
+        case .ok: return .saved
+        case .preconditionFailed: return .conflict
+        case .forbidden: return .consentRequired
+        case .unauthorized:
+            sessionRejected()
+            return .signedOut
+        default: return .unavailable
         }
     }
 }
