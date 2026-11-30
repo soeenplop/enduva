@@ -177,15 +177,15 @@ Today: sign-in, sign-up, profile, status and the app header with a language swit
 
 ### iPhone app (`apps/apple/Enduva`)
 
-Today: sign-in (Turnstile, Google) and profile.
+Today: sign-in (Turnstile, Google), onboarding, profile, consent settings and the licences screen.
 
-- **Adopt now:**
-  - Done: Fjord color sets (generated from the tokens) and `AccentColor` = `primary`.
-  - Done: the Stitch mark (`BrandMark`) and the app icon.
-  - Next: bundle Manrope and Source Sans 3 for headings and metrics.
-  - Restyle sign-in and profile with 12 px cards, 8 px buttons, the large-title header with a date eyebrow, and
-    the `.tint` in `primary`.
-  - Apple components (List, NavigationStack, TabView) stay native, with Fjord colors and fonts.
+- **Done:**
+  - Fjord color sets (generated from the tokens), `.tint` and `AccentColor` = `primary`, 8 pt button shapes.
+  - The Stitch mark (`BrandMark`) and the app icon.
+  - Manrope Bold and ExtraBold (static latin instances, `EnduvaKit/Fonts`) for navigation titles, the sign-in title
+    and consent titles; body text stays in the system font for native lists and Dynamic Type.
+  - Lists and forms as `surface` cards on `background`, Fjord inputs on sign-in.
+  - No tab bar yet: only the profile has content, so the navigation stays as it is.
 - **Later, with features:**
   - The 4-tab bar (Today, Training, Nutrition, Profile) once there is more than the profile.
   - Today: the form card and weekly strip (training load), the next-session card with "Start" (planning plus

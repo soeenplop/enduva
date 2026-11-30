@@ -32,3 +32,10 @@ private func resolve(_ color: Color, _ scheme: ColorScheme) -> Color.Resolved {
     #expect(tile.insetBy(dx: 4, dy: 4).contains(bounds))
     #expect(abs(bounds.midX - 16) < 1)
 }
+
+@Test func manropeIsBundledAndRegistered() {
+    Typography.registerFonts()
+    for name in ["Manrope-Bold", "Manrope-ExtraBold"] {
+        #expect(CTFontCopyPostScriptName(CTFontCreateWithName(name as CFString, 17, nil)) as String == name)
+    }
+}

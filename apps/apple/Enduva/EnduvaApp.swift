@@ -12,11 +12,12 @@ struct EnduvaApp: App {
             fatalError("The Enduva* keys are missing from Info.plist")
         }
         _auth = State(initialValue: AuthModel(auth: AuthAPI(config: config), store: KeychainTokenStore()))
+        FjordStyle.apply()
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView(auth: auth)
+            RootView(auth: auth).fjordDefaults()
         }
     }
 }
