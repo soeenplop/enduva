@@ -106,8 +106,11 @@ export class MeController {
     // One event per user however often this is retried; if the process stops before the commit below, the worker
     // finds the event and records the deletion itself (src/account-deletion/reconcile.ts).
     const userId = request.claims!.sub;
-    await recordPrivacyEvent(this.privacyLog, { type: 'account_deletion', userId }, accountDeletionEventId(userId));
-    await tx.execute(sql`insert into app.account_deletions (user_id) values (app.current_user_id())`);
+    await recordPrivacyEvent(this.privacyLog, tx, { type: 'account_deletion', userId }, accountDeletionEventId(userId));
+    // The worker may have recorded it from the log meanwhile (src/account-deletion/reconcile.ts).
+    await tx.execute(
+      sql`insert into app.account_deletions (user_id) values (app.current_user_id()) on conflict do nothing`,
+    );
     await tx.execute(sql`update app.devices set revoked_at = now() where revoked_at is null`);
   }
 }

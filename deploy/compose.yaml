@@ -62,6 +62,9 @@ services:
     environment:
       PRIVACY_LOG_OWNER_URL: postgresql://privacy_log:enduva-local-privacy-log@privacy-log:5432/privacy_log
       PRIVACY_LOG_APP_PASSWORD: enduva-local-privacy-log-app
+      # The local Supabase database is shared with the e2e suites' stand-in logs, so every local log gets the same
+      # identity (app.privacy_log_binding, ADR-0007). Production logs get a random one.
+      PRIVACY_LOG_INSTANCE_ID: 00000000-0000-4000-8000-00000000e2e0
     depends_on:
       privacy-log:
         condition: service_healthy

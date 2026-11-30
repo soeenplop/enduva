@@ -131,8 +131,22 @@
     {
       "idx": 18,
       "version": "7",
-      "when": 1796060086300,
-      "tag": "20261130173446_consent_revocation_time",
+      "when": 1796064713703,
+      "tag": "20261130185153_privacy_log_binding",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796064714370,
+      "tag": "20261130185154_privacy_log_binding_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796064975846,
+      "tag": "20261130185615_consent_revocation_time",
       "breakpoints": true
     }
   ]

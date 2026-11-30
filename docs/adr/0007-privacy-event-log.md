@@ -48,7 +48,8 @@ the worker and the replay command (run with the API image, `node dist/privacy-re
 - **Two credentials.** The owner (the container's bootstrap user) is used only by provisioning, a one-shot
   `node dist/privacy-log-provision.js` run before the API and the worker start. It creates the table, the trigger and
   the runtime role (`privacy_log_app`, `LOGIN NOINHERIT`, no other attributes) and grants that role `CONNECT`,
-  `SELECT` and `INSERT`, nothing else. The API, the worker and the replay use only the runtime role: it can't update,
+  `SELECT`, and `INSERT` on the writer's columns only (`id`, `type`, `user_id`, `payload`), nothing else: `seq` and
+  `recorded_at`, which replay trusts for order and time, are always assigned by the log database. The API, the worker and the replay use only the runtime role: it can't update,
   delete or truncate, and as it owns nothing it can't drop or disable the trigger, alter the table or create objects.
   Provisioning is idempotent and serialised by an advisory lock.
 - **No implicit setup at run time:** the runtime role never creates the log. Reading or writing a database without
@@ -61,8 +62,15 @@ the worker and the replay command (run with the API image, `node dist/privacy-re
   the main database by a transaction advisory lock taken before the log write and held until the commit, so for each
   user and purpose the event with the highest `seq` is the state that took effect, also when no consent row exists
   yet.
+- **A lost log volume is noticed, not silently replaced:** provisioning gives a new log a random identity
+  (`privacy_log_instance`). The main database keeps the identity of its log in `app.privacy_log_binding`, written by
+  the worker (or the replay) the first time it sees the log. If the volume is lost, the next deploy recreates the log
+  empty under a new identity; the API then answers `503 privacy_log_unavailable` to every deletion and consent change,
+  the worker stops reconciling and the replay fails, all naming the mismatch, instead of treating the empty log as a
+  log without events.
 - **Crash between log write and commit:** an account deletion has one event per user (a name-based ID), so a retry
-  stores no second one. If the request stops after its log write, the worker reads the log's deletions on every run,
+  stores no second one. If the request stops after its log write, the worker reads all of the log's deletions on
+  every run (a full scan, not a cursor: an event whose `seq` was allocated first can commit last),
   records any deletion the database is missing (marker and revoked devices, as the request would have) and the purge
   completes it. A consent change in that window takes effect at the next replay (see below).
 - **Event types:** `account_deletion` (written before `DELETE /v1/me` records the deletion), `consent_change` (per
@@ -71,7 +79,7 @@ the worker and the replay command (run with the API image, `node dist/privacy-re
 - **Replay** reads the entire log in `seq` order and applies it idempotently: every deleted account is marked and
   purged again (resumable, the 0.13b purge), every user's consent per purpose is set to its latest event, and every
   purge is re-run for data recorded before the event. Replaying twice changes nothing. A re-applied withdrawal keeps
-  its logged time (the transaction-local `app.revoked_at`, which the revocation trigger accepts only between the
+  the logged time of the first withdrawal since the last grant (the endpoint also logs repeated, no-op withdrawals) (the transaction-local `app.revoked_at`, which the revocation trigger accepts only between the
   grant and now), so a restore doesn't restart the grace period before withdrawn health data is purged. An Auth user
   without a profile (the backup predates their first request) gets one, as their first request would have created
   it; a user the restored Auth doesn't have is skipped.
@@ -85,6 +93,11 @@ the worker and the replay command (run with the API image, `node dist/privacy-re
   `PRIVACY_LOG_APP_PASSWORD` (runtime role) in the production compose's environment in Dokploy (long random values
   without URL-reserved characters). A missing value stops the deploy, as for every other required variable. No new
   account, no new cost.
+- **Recovery after a lost log volume:** restore the `privacy_log` database from its backup (`pg_dump` restores keep
+  `privacy_log_instance`, so the binding matches again), then replay. Only if no backup exists does the owner decide
+  to accept the loss; an operator then removes the binding as the migration role (`delete from
+  app.privacy_log_binding`) and the worker binds the new, empty log. Consent changes and deletions since the last
+  backup of the log are then no longer protected against a restore of the main database.
 - **The log has to be backed up itself**, off the Dokploy host, or losing the host loses the log. A nightly
   encrypted `pg_dump` of `privacy_log` goes with the other backups (06-deployment → Backups, task 5.2); until G1 there
   is no real data. The log is small (a few rows per user).

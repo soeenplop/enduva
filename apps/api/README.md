@@ -85,7 +85,10 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   write until the commit), so the log's order is the order they took effect in. A deletion has one event per user
   (a name-based ID); if the request stops between its log write and its commit, the worker finds the event on its
   next run, records the deletion and purges ([`src/account-deletion/reconcile.ts`](src/account-deletion/reconcile.ts)).
-  The e2e tests provision a database of their own on the local Supabase Postgres as the stand-in.
+  The main database remembers which log it belongs to (`app.privacy_log_binding`, bound by the worker on its first
+  run); a replaced log (lost volume, recreated empty) is refused with `503 privacy_log_unavailable` and an error
+  naming the mismatch, recovery in ADR-0007. The e2e tests provision a database of their own on the local Supabase
+  Postgres as the stand-in, all with one local identity (`PRIVACY_LOG_INSTANCE_ID`, local stacks only).
 - **Privacy-log replay** ([`src/privacy-replay.ts`](src/privacy-replay.ts), [`src/privacy-log/replay.ts`](src/privacy-log/replay.ts)):
   after any restore of the Supabase database or Storage, run `node dist/privacy-replay.js` (same image) **with the
   API and the worker stopped** and before they start. It applies the **entire** log, idempotently: every deleted
