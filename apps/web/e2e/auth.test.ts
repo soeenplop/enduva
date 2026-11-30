@@ -319,6 +319,32 @@ describe.skipIf(stack === undefined)('account boundaries', () => {
     await close();
   });
 
+  it('offers the account links and sign-out in the phone menu', async () => {
+    const { page, errors, close } = await open();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const user = await newSession(stack!);
+    await page.context().addCookies(sessionCookies(user));
+    await page.goto(`${origin}/status`);
+    await page.waitForLoadState('networkidle');
+    const menu = page.getByRole('button', { name: 'Open menu' });
+    const sheet = page.getByRole('dialog', { name: 'Menu' });
+    await menu.click();
+    await sheet.getByText(user.email).waitFor();
+    for (const name of ['Today', 'Profile', 'Consents', 'Data export', 'Delete account'])
+      expect(await sheet.getByRole('link', { name, exact: true }).count(), name).toBe(1);
+    await sheet.getByRole('link', { name: 'Profile', exact: true }).click();
+    await sheet.waitFor({ state: 'hidden' });
+    await page.getByRole('heading', { name: 'Profile' }).waitFor();
+
+    await menu.click();
+    await Promise.all([page.waitForURL(`${origin}/`), sheet.getByRole('button', { name: 'Sign out' }).click()]);
+    await page.getByRole('heading', { name: 'Welcome to Enduva' }).waitFor();
+    // Signed out: the phone header offers sign-in once (the welcome page has its own link).
+    expect(await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).count()).toBe(1);
+    expect(errors).toEqual([]);
+    await close();
+  });
+
   it('goes to sign-in, and stays there, when the API refuses the session during navigation', async () => {
     const { page, errors, close } = await open();
     const user = await newSession(stack!);

@@ -35,6 +35,7 @@
   --font-headline: var(--enduva-fonts-heading);
   --text-caption: var(--enduva-type-label-sm);
   --text-small: var(--enduva-type-body-sm);
+  --text-label: var(--enduva-type-label-lg);
   --text-body: var(--enduva-type-body-lg);
   --text-lead: var(--enduva-type-headline-sm);
   --text-title: var(--enduva-type-headline-md);
@@ -66,13 +67,37 @@
     outline: none;
   }
 
-  /* The header is sticky only from `lg`, where it fits on one 64 px row. Scrolling to a focused control or an
-     anchor (the sidebar's profile links) keeps that row clear, so it never covers a focus ring. Below `lg` it
-     can wrap, so it scrolls away with the page instead. */
+  /* The sticky header is one 56 px row below `lg` and one 64 px row from it. Scrolling to a focused control or an
+     anchor (the profile section links) keeps that row clear, so it never covers a focus ring. */
+  html {
+    scroll-padding-top: 4.5rem;
+  }
+
   @media (width >= 64rem) {
     html {
       scroll-padding-top: 5rem;
     }
+  }
+
+  /* The menu sheet (components/MobileNav.tsx): a full-height 288 px panel from the left over an on-surface scrim. */
+  .nav-drawer {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(18rem, calc(100vw - 2rem));
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    border: 0;
+    border-right: 1px solid var(--enduva-color-border);
+    background: var(--enduva-color-surface-muted);
+    color: var(--enduva-color-text);
+  }
+
+  .nav-drawer::backdrop {
+    background: color-mix(in srgb, var(--enduva-color-text) 15%, transparent);
   }
 
   .brand-mark-tile {
@@ -97,6 +122,16 @@
       transition:
         background-color 100ms ease-out,
         color 100ms ease-out;
+    }
+
+    .nav-drawer[open] {
+      animation: nav-drawer-enter var(--enduva-motion-surface-enter);
+    }
+  }
+
+  @keyframes nav-drawer-enter {
+    from {
+      transform: translateX(-100%);
     }
   }
 }

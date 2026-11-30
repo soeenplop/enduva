@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { apiStatusQuery } from '../api/queries';
+import { pageTitle } from '../components/form';
 import { m } from '../paraglide/messages.js';
 
 export const Route = createFileRoute('/status')({
@@ -17,7 +18,7 @@ function StatusPage() {
   ] as const;
   return (
     <section aria-labelledby="status-title" className="max-w-prose">
-      <h1 id="status-title" className="mb-6 text-heading font-extrabold">
+      <h1 id="status-title" className={`mb-6 ${pageTitle}`}>
         {m.status_title()}
       </h1>
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">

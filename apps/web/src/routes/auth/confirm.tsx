@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { type FormEvent, useEffect, useState } from 'react';
 import { type ConfirmOutcome, confirmEmail } from '../../auth/functions';
-import { Field, FormMessage, formText, primaryButton, useHydrated } from '../../components/form';
+import { Field, FormMessage, formText, pageTitle, primaryButton, useHydrated } from '../../components/form';
 import { m } from '../../paraglide/messages.js';
 
 /**
@@ -49,8 +49,8 @@ function ConfirmPage() {
   }
 
   return (
-    <section aria-labelledby="confirm-title" className="flex max-w-md flex-col gap-6">
-      <h1 id="confirm-title" className="text-heading font-extrabold">
+    <section aria-labelledby="confirm-title" className="flex max-w-md flex-col gap-4 lg:gap-6">
+      <h1 id="confirm-title" className={`${pageTitle}`}>
         {m.confirm_title()}
       </h1>
       {outcome === undefined || outcome.ok ? (
