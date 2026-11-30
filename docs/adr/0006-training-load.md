@@ -130,7 +130,7 @@ User values always win; auto values are labelled as estimates.
 | HRmax | Highest 5-s rolling mean HR of the given sessions (values outside 100-230 bpm ignored) | Tanaka: `208 − 0.7 × age` |
 | HRrest | Median of HealthKit resting-HR samples (caller passes the last 30 days) | Default 60 bpm (only inside hrTSS) |
 | LTHR | 95 % of the best 20-minute mean HR of a run or ride (Friel), if that effort reached 80 % of HRmax | `0.89 × HRmax` |
-| Threshold pace | Best 20, 30 and 60-minute normalised graded speeds of runs, each scaled to one hour with Riegel's exponent 1.06 (`v₆₀ = v_t × (t / 3600)^(0.06/1.06)`); the highest wins | None |
+| Threshold pace | Best 20, 30 and 60-minute mean graded speeds of runs (moving time), each scaled to one hour with Riegel's exponent 1.06 (`v₆₀ = v_t × (t / 3600)^(0.06/1.06)`); the highest wins | None |
 | CSS | `(d₂ − d₁) / (t₂ − t₁)` from a 200 m and 400 m test swim (Wakayoshi) | None |
 
 Best efforts from training underestimate thresholds unless the athlete went hard, which overstates load; the 80 %
