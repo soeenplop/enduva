@@ -2009,6 +2009,34 @@
         ],
         "additionalProperties": false
       },
+      "ActivitySport": {
+        "type": "string",
+        "enum": [
+          "run",
+          "ride",
+          "hike",
+          "swim_pool",
+          "swim_open_water"
+        ]
+      },
+      "ActivitySource": {
+        "type": "string",
+        "enum": [
+          "healthkit",
+          "fit",
+          "gpx",
+          "tcx",
+          "manual"
+        ]
+      },
+      "ActivityLapKind": {
+        "type": "string",
+        "enum": [
+          "device_lap",
+          "auto_km",
+          "pool_length"
+        ]
+      },
       "HealthStatus": {
         "type": "object",
         "properties": {
@@ -2404,6 +2432,269 @@
           "records",
           "nextPage",
           "cursor"
+        ]
+      },
+      "ActivityData": {
+        "type": "object",
+        "properties": {
+          "sport": {
+            "$ref": "#/components/schemas/ActivitySport"
+          },
+          "subType": {
+            "default": null,
+            "description": "Variant of the sport, e.g. `indoor`, `trail`",
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "timeZone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "IANA time zone the activity took place in",
+            "example": "Europe/Berlin"
+          },
+          "durationS": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000000,
+            "description": "Elapsed time, pauses included"
+          },
+          "movingTimeS": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "distanceM": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000000
+          },
+          "elevationGainM": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000000
+          },
+          "avgHeartRate": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 300
+          },
+          "maxHeartRate": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 300
+          },
+          "avgSpeedMps": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "maxSpeedMps": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "avgCadence": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "energyKcal": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "rpe": {
+            "default": null,
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 10
+          },
+          "title": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "privateNotes": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "source": {
+            "$ref": "#/components/schemas/ActivitySource"
+          },
+          "externalId": {
+            "default": null,
+            "description": "The source’s own id (HealthKit UUID): one activity per source and id",
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "device": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "laps": {
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000
+                },
+                "kind": {
+                  "$ref": "#/components/schemas/ActivityLapKind"
+                },
+                "startOffsetS": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 10000000,
+                  "description": "Seconds since the activity start"
+                },
+                "durationS": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 10000000
+                },
+                "distanceM": {
+                  "default": null,
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 100000000
+                },
+                "avgHeartRate": {
+                  "default": null,
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 300
+                },
+                "avgSpeedMps": {
+                  "default": null,
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 1000
+                }
+              },
+              "required": [
+                "index",
+                "kind",
+                "startOffsetS",
+                "durationS",
+                "distanceM",
+                "avgHeartRate",
+                "avgSpeedMps"
+              ],
+              "description": "A device lap, an automatic kilometre split or a pool length"
+            }
+          }
+        },
+        "required": [
+          "sport",
+          "subType",
+          "startedAt",
+          "timeZone",
+          "durationS",
+          "movingTimeS",
+          "distanceM",
+          "elevationGainM",
+          "avgHeartRate",
+          "maxHeartRate",
+          "avgSpeedMps",
+          "maxSpeedMps",
+          "avgCadence",
+          "energyKcal",
+          "rpe",
+          "title",
+          "description",
+          "privateNotes",
+          "source",
+          "externalId",
+          "device",
+          "laps"
         ]
       }
     },
