@@ -106,7 +106,7 @@ describe.skipIf(stack === undefined)(`sign-in (local Supabase${stack ? '' : ': S
 
     await openMailedLink(page, email);
     await skipOnboarding(page);
-    await page.getByRole('heading', { name: 'Profile' }).waitFor();
+    await page.getByRole('heading', { name: 'Account, privacy & export' }).waitFor();
     expect(await page.getByText(email).isVisible()).toBe(true);
 
     // The login and session cookies are HttpOnly and Lax, and the tokens are nowhere in the page.
@@ -336,7 +336,7 @@ describe.skipIf(stack === undefined)('account boundaries', () => {
     expect(await sheet.getByRole('link', { name: 'Endurance' }).count()).toBe(0);
     await sheet.getByRole('link', { name: 'Account & privacy', exact: true }).click();
     await sheet.waitFor({ state: 'hidden' });
-    await page.getByRole('heading', { name: 'Profile' }).waitFor();
+    await page.getByRole('heading', { name: 'Account, privacy & export' }).waitFor();
 
     await menu.click();
     await Promise.all([page.waitForURL(`${origin}/`), sheet.getByRole('button', { name: 'Sign out' }).click()]);
@@ -600,7 +600,7 @@ describe.skipIf(stack === undefined)('auth pages', () => {
     const user = await newSession(stack!);
     await context.addCookies(sessionCookies(user));
     await page.goto(`${origin}/profile`);
-    await page.getByRole('heading', { name: 'Profil' }).waitFor();
+    await page.getByRole('heading', { name: 'Konto, Datenschutz & Export' }).waitFor();
     expect(await page.evaluate(() => document.documentElement.scrollWidth), '/profile').toBeLessThanOrEqual(320);
     await context.close();
   });
@@ -661,7 +661,7 @@ describe.skipIf(stack === undefined)('account deletion', () => {
     const user = await newSession(stack!);
     await page.context().addCookies(sessionCookies(user, 'E2Eexport0000000'));
     await page.goto(`${origin}/profile`);
-    await page.getByRole('heading', { name: 'Your data' }).waitFor();
+    await page.getByRole('heading', { name: 'Data export as ZIP' }).waitFor();
 
     await page.getByRole('button', { name: 'Request data export' }).click();
     await page.getByRole('status').filter({ hasText: 'Your export is being prepared.' }).waitFor();
