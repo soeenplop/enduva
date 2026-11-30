@@ -165,6 +165,64 @@ extension Components {
                 ])
             }
         }
+        /// - Remark: Generated from `#/components/schemas/AppleTokenGrant`.
+        public struct AppleTokenGrant: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AppleTokenGrant/client`.
+            public var client: Components.Schemas.AppleClient
+            /// Apple's `authorizationCode`, unused, at most 5 minutes old
+            ///
+            /// - Remark: Generated from `#/components/schemas/AppleTokenGrant/authorizationCode`.
+            public var authorizationCode: Swift.String?
+            /// Apple refresh token (web only)
+            ///
+            /// - Remark: Generated from `#/components/schemas/AppleTokenGrant/refreshToken`.
+            public var refreshToken: Swift.String?
+            /// Creates a new `AppleTokenGrant`.
+            ///
+            /// - Parameters:
+            ///   - client:
+            ///   - authorizationCode: Apple's `authorizationCode`, unused, at most 5 minutes old
+            ///   - refreshToken: Apple refresh token (web only)
+            public init(
+                client: Components.Schemas.AppleClient,
+                authorizationCode: Swift.String? = nil,
+                refreshToken: Swift.String? = nil
+            ) {
+                self.client = client
+                self.authorizationCode = authorizationCode
+                self.refreshToken = refreshToken
+            }
+            public enum CodingKeys: String, CodingKey {
+                case client
+                case authorizationCode
+                case refreshToken
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.client = try container.decode(
+                    Components.Schemas.AppleClient.self,
+                    forKey: .client
+                )
+                self.authorizationCode = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .authorizationCode
+                )
+                self.refreshToken = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .refreshToken
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "client",
+                    "authorizationCode",
+                    "refreshToken"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AppleClient`.
+        @frozen public enum AppleClient: String, Codable, Hashable, Sendable, CaseIterable {
+            case ios = "ios"
+            case web = "web"
+        }
         /// - Remark: Generated from `#/components/schemas/ConsentPurpose`.
         @frozen public enum ConsentPurpose: String, Codable, Hashable, Sendable, CaseIterable {
             case health_data = "health_data"
@@ -256,7 +314,7 @@ extension Components {
             public var title: Swift.String
             /// - Remark: Generated from `#/components/schemas/Problem/status`.
             public var status: Swift.Int
-            /// Stable error code: bad_request, unauthorized, device_revoked, forbidden, consent_required, not_found, method_not_allowed, consent_version_outdated, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, auth_unavailable, storage_unavailable
+            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, forbidden, consent_required, not_found, method_not_allowed, apple_not_linked, apple_account_mismatch, consent_version_outdated, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable
             ///
             /// - Remark: Generated from `#/components/schemas/Problem/code`.
             public var code: Swift.String
@@ -268,7 +326,7 @@ extension Components {
             ///   - _type: `about:blank`: `title` is the status phrase and `code` tells errors apart
             ///   - title:
             ///   - status:
-            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, forbidden, consent_required, not_found, method_not_allowed, consent_version_outdated, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, auth_unavailable, storage_unavailable
+            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, forbidden, consent_required, not_found, method_not_allowed, apple_not_linked, apple_account_mismatch, consent_version_outdated, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable
             ///   - detail:
             public init(
                 _type: Swift.String,
@@ -384,6 +442,33 @@ extension Components {
                 case role
                 case onboardingCompletedAt
                 case version
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AppleStatus`.
+        public struct AppleStatus: Codable, Hashable, Sendable {
+            /// The account has a Sign in with Apple identity
+            ///
+            /// - Remark: Generated from `#/components/schemas/AppleStatus/linked`.
+            public var linked: Swift.Bool
+            /// The server holds an Apple token, so deleting the account revokes the Apple authorization. If `linked` is true and this is false, re-authenticate with Apple and send the result to `POST /v1/me/apple/tokens` before deleting
+            ///
+            /// - Remark: Generated from `#/components/schemas/AppleStatus/revocable`.
+            public var revocable: Swift.Bool
+            /// Creates a new `AppleStatus`.
+            ///
+            /// - Parameters:
+            ///   - linked: The account has a Sign in with Apple identity
+            ///   - revocable: The server holds an Apple token, so deleting the account revokes the Apple authorization. If `linked` is true and this is false, re-authenticate with Apple and send the result to `POST /v1/me/apple/tokens` before deleting
+            public init(
+                linked: Swift.Bool,
+                revocable: Swift.Bool
+            ) {
+                self.linked = linked
+                self.revocable = revocable
+            }
+            public enum CodingKeys: String, CodingKey {
+                case linked
+                case revocable
             }
         }
         /// - Remark: Generated from `#/components/schemas/ConsentList`.

@@ -38,6 +38,18 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/delete(deleteMe)`.
     func deleteMe(_ input: Operations.deleteMe.Input) async throws -> Operations.deleteMe.Output
+    /// Whether the account uses Sign in with Apple and its authorization can be revoked
+    ///
+    /// - Remark: HTTP `GET /v1/me/apple`.
+    /// - Remark: Generated from `#/paths//v1/me/apple/get(getAppleStatus)`.
+    func getAppleStatus(_ input: Operations.getAppleStatus.Input) async throws -> Operations.getAppleStatus.Output
+    /// Hand the server an Apple authorization code or refresh token
+    ///
+    /// The server redeems or checks it with Apple under the client ID of `client` and keeps the refresh token, encrypted, so that deleting the account revokes the Apple authorization. Replaces an earlier token of the same client. The token must belong to the Apple ID the account signs in with.
+    ///
+    /// - Remark: HTTP `POST /v1/me/apple/tokens`.
+    /// - Remark: Generated from `#/paths//v1/me/apple/tokens/post(storeAppleToken)`.
+    func storeAppleToken(_ input: Operations.storeAppleToken.Input) async throws -> Operations.storeAppleToken.Output
     /// The current state of every consent purpose
     ///
     /// - Remark: HTTP `GET /v1/me/consents`.
@@ -120,6 +132,28 @@ extension APIProtocol {
         body: Operations.deleteMe.Input.Body
     ) async throws -> Operations.deleteMe.Output {
         try await deleteMe(Operations.deleteMe.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Whether the account uses Sign in with Apple and its authorization can be revoked
+    ///
+    /// - Remark: HTTP `GET /v1/me/apple`.
+    /// - Remark: Generated from `#/paths//v1/me/apple/get(getAppleStatus)`.
+    public func getAppleStatus(headers: Operations.getAppleStatus.Input.Headers = .init()) async throws -> Operations.getAppleStatus.Output {
+        try await getAppleStatus(Operations.getAppleStatus.Input(headers: headers))
+    }
+    /// Hand the server an Apple authorization code or refresh token
+    ///
+    /// The server redeems or checks it with Apple under the client ID of `client` and keeps the refresh token, encrypted, so that deleting the account revokes the Apple authorization. Replaces an earlier token of the same client. The token must belong to the Apple ID the account signs in with.
+    ///
+    /// - Remark: HTTP `POST /v1/me/apple/tokens`.
+    /// - Remark: Generated from `#/paths//v1/me/apple/tokens/post(storeAppleToken)`.
+    public func storeAppleToken(
+        headers: Operations.storeAppleToken.Input.Headers = .init(),
+        body: Operations.storeAppleToken.Input.Body
+    ) async throws -> Operations.storeAppleToken.Output {
+        try await storeAppleToken(Operations.storeAppleToken.Input(
             headers: headers,
             body: body
         ))

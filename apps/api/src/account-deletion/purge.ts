@@ -37,12 +37,15 @@ export interface PurgeDeps {
  * Resolves to whether the deletion is complete.
  */
 export async function purgeAccount(deps: PurgeDeps, userId: string): Promise<boolean> {
-  const { rows: appleTokens } = await withWorkerTx(deps.db, userId, (tx) =>
-    tx.execute<{ clientId: string; ciphertext: string }>(
+  // The profile lock waits for a token capture in flight (POST /v1/me/apple/tokens takes it too), so its token is
+  // read here and revoked; a capture after this point finds the deletion and stores nothing.
+  const { rows: appleTokens } = await withWorkerTx(deps.db, userId, async (tx) => {
+    await tx.execute(sql`select from app.profiles where user_id = app.current_user_id() for update`);
+    return tx.execute<{ clientId: string; ciphertext: string }>(
       sql`select client_id as "clientId", refresh_token_ciphertext as ciphertext from app.apple_tokens
           where user_id = app.current_user_id() order by client_id`,
-    ),
-  );
+    );
+  });
   for (const token of appleTokens) await deps.revokeAppleToken(userId, token);
   await withWorkerTx(deps.db, userId, async (tx) => {
     const { rows: jobs } = await tx.execute<{ name: string; id: string }>(
