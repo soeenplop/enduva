@@ -20,7 +20,7 @@ import * as z from 'zod';
 
 import { type SyncEntity, SyncRegistry } from '../src/sync/entity.js';
 import { snapshotPage } from '../src/sync/feed.js';
-import { purgeUser } from '../src/sync/purge.js';
+import { purgeSync, purgeUser } from '../src/sync/purge.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
@@ -114,16 +114,25 @@ describe.skipIf(auth === undefined)('sync (e2e, local Supabase)', () => {
     }
   }
 
-  const create = (id: string, title = 'note', body: string | null = null): SyncMutation => ({
+  type Upsert = Extract<SyncMutation, { op: 'upsert' }>;
+  const create = (id: string, title = 'note', body: string | null = null): Upsert => ({
     mutationId: randomUUID(),
     entity: 'note',
     entityId: id,
     op: 'upsert',
     payload: { title, body },
   });
-  const update = (id: string, baseVersion: number, title: string): SyncMutation => ({
+  const update = (id: string, baseVersion: number, title: string): Upsert => ({
     ...create(id, title),
     baseVersion,
+  });
+  const restore = (id: string, baseVersion: number, title: string): SyncMutation => ({
+    mutationId: randomUUID(),
+    entity: 'note',
+    entityId: id,
+    op: 'restore',
+    baseVersion,
+    payload: { title, body: null },
   });
   const remove = (id: string, baseVersion: number): SyncMutation => ({
     mutationId: randomUUID(),
@@ -137,14 +146,18 @@ describe.skipIf(auth === undefined)('sync (e2e, local Supabase)', () => {
    * Ages a tombstone past the retention window (migration role, without the stamp trigger) and runs the user's purge.
    * Only that user's: the seeded log rows other suites rely on stay.
    */
-  async function deleteAndPurge(user: Session, id: string) {
-    await admin.transaction(async (tx) => {
-      await tx.execute(sql`alter table sync_test.notes disable trigger sync_stamp`);
-      await tx.execute(sql`update sync_test.notes set deleted_at = now() - interval '91 days' where id = ${id}`);
-      await tx.execute(sql`alter table sync_test.notes enable trigger sync_stamp`);
-    });
+  async function deleteAndPurge(user: Session, ...ids: string[]) {
+    await age(...ids);
     await purgeUser(worker, registry, user.userId);
   }
+  /** Moves tombstones past the retention window (migration role, without the stamp trigger). */
+  const age = (...ids: string[]) =>
+    admin.transaction(async (tx) => {
+      await tx.execute(sql`alter table sync_test.notes disable trigger sync_stamp`);
+      for (const id of ids)
+        await tx.execute(sql`update sync_test.notes set deleted_at = now() - interval '91 days' where id = ${id}`);
+      await tx.execute(sql`alter table sync_test.notes enable trigger sync_stamp`);
+    });
 
   /** A device's local store: applies pulled records like the client does. */
   const apply = (store: Map<string, SyncRecord>, records: readonly SyncRecord[]) => {
@@ -203,12 +216,51 @@ describe.skipIf(auth === undefined)('sync (e2e, local Supabase)', () => {
     const [again] = await push(user, remove(id, 2));
     expect(again).toMatchObject({ status: 'conflict', record: { deleted: true } });
 
-    const [restored] = await push(user, update(id, 2, 'restored'));
+    // Restoring needs the explicit op and the tombstone's exact version.
+    expect((await push(user, restore(id, 1, 'stale undo')))[0]).toMatchObject({ status: 'conflict' });
+    const [restored] = await push(user, restore(id, 2, 'restored'));
     expect(restored).toMatchObject({
       status: 'applied',
       version: 3,
       record: { deleted: false, data: { title: 'restored' } },
     });
+    expect((await push(user, restore(id, 3, 'live')))[0]).toMatchObject({ status: 'conflict', version: 3 });
+    expect((await push(user, restore(randomUUID(), 1, 'absent')))[0]).toMatchObject({ status: 'gone' });
+  });
+
+  it('never lets a queued edit resurrect a tombstone whose version it happens to carry', async () => {
+    const user = await newUser();
+    const id = randomUUID();
+    await push(user, create(id));
+    // The Watch queued two edits (bases 1 and 2) while the iPhone deleted version 1, making tombstone version 2.
+    await push(user, remove(id, 1));
+    const results = await push(user, update(id, 1, 'watch edit 1'), update(id, 2, 'watch edit 2'));
+    expect(results.map((r) => [r.status, r.record?.deleted])).toEqual([
+      ['conflict', true],
+      ['conflict', true],
+    ]);
+    expect((await serverState(user)).has(id)).toBe(false);
+  });
+
+  it('replays a duplicate with its logged target, and with a record only where one belongs', async () => {
+    const user = await newUser();
+    const [original, other] = [randomUUID(), randomUUID()];
+    const first = create(original, 'original');
+    await push(user, first);
+    // A buggy client reuses the mutation id for another row: the replay describes the original, and nothing is
+    // created.
+    const [reused] = await push(user, { ...create(other, 'other'), mutationId: first.mutationId });
+    expect(reused).toMatchObject({ status: 'applied', duplicate: true, record: { id: original } });
+    expect((await serverState(user)).has(other)).toBe(false);
+
+    // A stored `gone` stays without a record, even once the row exists.
+    const late = randomUUID();
+    const edit = update(late, 1, 'before create');
+    expect((await push(user, edit))[0]).toMatchObject({ status: 'gone' });
+    await push(user, create(late));
+    const [replayed] = await push(user, edit);
+    expect(replayed).toMatchObject({ status: 'gone', duplicate: true, version: null });
+    expect(replayed!.record).toBeUndefined();
   });
 
   it('answers gone to an offline edit after the target was deleted and purged', async () => {
@@ -229,6 +281,50 @@ describe.skipIf(auth === undefined)('sync (e2e, local Supabase)', () => {
     const expired = await pullRaw(user, { cursor });
     expect(expired.status).toBe(410);
     expect(Problem.parse(expired.body).code).toBe('sync_cursor_expired');
+  });
+
+  it('expires a cursor that stopped inside a sequence whose later tombstone was purged', async () => {
+    const user = await newUser();
+    const [low, high] = [
+      '00000000-0000-4000-8000-' + randomUUID().slice(-12),
+      'ffffffff-ffff-4fff-bfff-' + randomUUID().slice(-12),
+    ];
+    await push(user, create(low), create(high));
+    const { cursor: start } = await pullAll(user);
+    // One transaction deletes both, so both tombstones share a sequence number.
+    await push(user, remove(low, 1), remove(high, 1));
+    const page = await pull(user, start, 1);
+    expect(page.changes.map((c) => c.id)).toEqual([low]);
+    expect(page.hasMore).toBe(true);
+    // The later tombstone of that sequence is purged before the device pulls on.
+    await deleteAndPurge(user, low, high);
+    const res = await pullRaw(user, { cursor: page.cursor });
+    expect(res.status).toBe(410);
+    expect(Problem.parse(res.body).code).toBe('sync_cursor_expired');
+  });
+
+  it('purges expired tombstones and log rows through the scanning job, and nothing recent', async () => {
+    const user = await newUser();
+    const [old, recent] = [randomUUID(), randomUUID()];
+    const oldCreate = create(old);
+    await push(user, oldCreate, create(recent));
+    await push(user, remove(old, 1), remove(recent, 1));
+    await age(old);
+    await admin.execute(
+      sql`update app.sync_mutations set applied_at = now() - interval '91 days' where mutation_id = ${oldCreate.mutationId}`,
+    );
+    const counts = await purgeSync(worker, registry);
+    expect(counts.tombstones).toBeGreaterThanOrEqual(1);
+    expect(counts.mutations).toBeGreaterThanOrEqual(1);
+    const left = await admin.execute<{ id: string }>(
+      sql`select id from sync_test.notes where id in (${old}, ${recent})`,
+    );
+    expect(left.rows.map((r) => r.id)).toEqual([recent]);
+    const log = await admin.execute<{ n: number }>(
+      sql`select count(*)::int as n from app.sync_mutations where user_id = ${user.userId}`,
+    );
+    // Four logged mutations, one of them expired.
+    expect(log.rows[0]!.n).toBe(3);
   });
 
   it('resolves concurrent edits from Watch and iPhone with one winner and one conflict', async () => {
@@ -306,7 +402,8 @@ describe.skipIf(auth === undefined)('sync (e2e, local Supabase)', () => {
     expect(store.has(late)).toBe(true);
 
     // A write between snapshot pages arrives through the pull as well.
-    const between = randomUUID();
+    // Sorts after the first page's boundary, so only the watermark can keep it out of the later pages.
+    const between = `ffffffff-ffff-4fff-bfff-${randomUUID().slice(-12)}`;
     const first = await http(app).get('/v1/sync/snapshot').query({ limit: 1 }).set('authorization', bearer(user));
     const firstPage = SyncSnapshotResponse.parse(first.body);
     expect(firstPage.nextPage).not.toBeNull();
