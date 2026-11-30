@@ -36,7 +36,11 @@ describe('OpenAPI document', () => {
   it('is OpenAPI 3.1 with the existing routes and unique operation IDs', () => {
     expect(doc.openapi).toBe('3.1.0');
     expect(operations.map((o) => o.name).sort()).toEqual([
+      'DELETE /v1/activities/{id}',
       'DELETE /v1/me',
+      'GET /v1/activities',
+      'GET /v1/activities/{id}',
+      'GET /v1/activities/{id}/streams',
       'GET /v1/health',
       'GET /v1/health/ready',
       'GET /v1/me',
@@ -46,10 +50,12 @@ describe('OpenAPI document', () => {
       'GET /v1/me/export/download',
       'GET /v1/sync/pull',
       'GET /v1/sync/snapshot',
+      'PATCH /v1/activities/{id}',
       'PATCH /v1/me',
       'POST /v1/me/apple/tokens',
       'POST /v1/me/export',
       'POST /v1/sync/push',
+      'PUT /v1/activities/{id}/streams',
       'PUT /v1/me/consents/{purpose}',
     ]);
     const ids = operations.map((o) => o.op.operationId);

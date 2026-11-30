@@ -16,6 +16,8 @@ export const problemStatus = {
   consent_required: 403,
   not_found: 404,
   method_not_allowed: 405,
+  /** The client took too long to send the request body (stream uploads). */
+  request_timeout: 408,
   /** The account has no Sign in with Apple identity. */
   apple_not_linked: 409,
   /** The Apple token belongs to another Apple ID than the account's. */

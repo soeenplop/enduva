@@ -13,11 +13,12 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "oxlint -c node_modules/@enduva/config/oxlint.json --type-aware --deny-warnings src test",
     "test": "vitest run",
-    "test:e2e": "vitest run --no-file-parallelism test/storage.e2e.test.ts test/data-export.e2e.test.ts test/data-export-api.e2e.test.ts test/sync.e2e.test.ts test/e2e-env.e2e.test.ts"
+    "test:e2e": "vitest run --no-file-parallelism test/storage.e2e.test.ts test/data-export.e2e.test.ts test/data-export-api.e2e.test.ts test/sync.e2e.test.ts test/activity-sync.e2e.test.ts test/activities.e2e.test.ts test/activity-streams.e2e.test.ts test/e2e-env.e2e.test.ts"
   },
   "dependencies": {
     "@enduva/contracts": "workspace:*",
     "@enduva/db": "workspace:*",
+    "@enduva/domain": "workspace:*",
     "@enduva/error-tracking": "workspace:*",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
@@ -25,6 +26,7 @@
     "@nestjs/throttler": "6.8.0",
     "@sentry/node": "11.19.0",
     "drizzle-orm": "0.45.4",
+    "express": "5.3.0",
     "fflate": "0.8.2",
     "jose": "6.2.18",
     "nestjs-pino": "5.3.2",
