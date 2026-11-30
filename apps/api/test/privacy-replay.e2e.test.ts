@@ -98,6 +98,14 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
           values (${userId}, ${purpose}, ${consentVersions.health_data}, 'web')`,
     );
 
+  const revokedAt = async (userId: string, purpose: string) =>
+    (
+      await admin.execute<{ at: string }>(
+        sql`select revoked_at as at from app.consents where user_id = ${userId} and purpose = ${purpose}
+            and revoked_at is not null`,
+      )
+    ).rows.map((row) => new Date(row.at))[0];
+
   /** Everything of the user that a deletion must remove, and their consents. */
   async function stateOf(userId: string) {
     const { rows } = await admin.execute<{ profiles: number; auth_users: number; completed: boolean | null }>(
@@ -115,11 +123,19 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
 
   it('removes an account deleted after the backup, and one whose marker predates the backup', async () => {
     const [after, marked] = [await restoredUser(), await restoredUser()];
-    // `marked` asked for deletion before the backup: its marker was restored, its purge ran after the backup.
-    await admin.execute(sql`insert into app.account_deletions (user_id) values (${marked})`);
+    // `marked` asked for deletion before the backup: its event, then its marker...
     await log.append({ type: 'account_deletion', userId: marked });
+    await admin.execute(sql`insert into app.account_deletions (user_id) values (${marked})`);
+    // ...then the backup is taken (the database and Storage as they are now are what the restore brings back), and
+    // its purge ran only after the backup. `after` asked for deletion after the backup: only the log knows.
+    const { rows: backup } = await admin.execute<{ at: string }>(sql`select clock_timestamp() as at`);
+    const backupAt = new Date(backup[0]!.at).getTime();
     await log.append({ type: 'account_deletion', userId: after });
     const bystander = await restoredUser();
+    const logged = new Map<string, Date>();
+    for await (const event of log.events()) logged.set(event.userId, event.recordedAt);
+    expect(logged.get(marked)!.getTime()).toBeLessThan(backupAt);
+    expect(logged.get(after)!.getTime()).toBeGreaterThan(backupAt);
 
     expect(await replayPrivacyLog(log, deps())).toEqual({ accounts: 2, pending: 0, consents: 0, purges: 0 });
     for (const userId of [after, marked])
@@ -162,6 +178,51 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
       { purpose: 'ai_coach', version: consentVersions.ai_coach, active: true },
       { purpose: 'health_data', version: consentVersions.health_data, active: false },
     ]);
+    // The withdrawal keeps its logged time, so a restore doesn't restart the grace period before the purge.
+    let withdrawnAt: Date | undefined;
+    for await (const event of log.events())
+      if (event.type === 'consent_change' && event.purpose === 'health_data' && !event.granted)
+        withdrawnAt = event.recordedAt;
+    expect(await revokedAt(userId, 'health_data')).toEqual(withdrawnAt);
+  });
+
+  it('keeps a replayed withdrawal at or after the grant it ends', async () => {
+    const userId = await restoredUser();
+    await log.append({
+      type: 'consent_change',
+      userId,
+      purpose: 'health_data',
+      granted: false,
+      consentVersion: null,
+      source: 'web',
+    });
+    // The restored grant is younger than the logged withdrawal (e.g. the clocks of the two servers differ).
+    await grantRow(userId, 'health_data');
+    await replayPrivacyLog(log, deps());
+    const { rows } = await admin.execute<{ at_grant: boolean }>(
+      sql`select revoked_at = granted_at as at_grant from app.consents where user_id = ${userId}`,
+    );
+    expect(rows).toEqual([{ at_grant: true }]);
+  });
+
+  it('restores the consent of an Auth user who had no profile yet when the backup was taken', async () => {
+    const { userId } = await newUser(auth!);
+    users.push(userId);
+    await log.append({
+      type: 'consent_change',
+      userId,
+      purpose: 'health_data',
+      granted: true,
+      consentVersion: consentVersions.health_data,
+      source: 'ios',
+    });
+    expect(await replayPrivacyLog(log, deps())).toMatchObject({ consents: 1 });
+    expect(await stateOf(userId)).toMatchObject({
+      profiles: 1,
+      consents: [{ purpose: 'health_data', version: consentVersions.health_data, active: true }],
+    });
+    const { rows } = await admin.execute(sql`select from app.user_settings where user_id = ${userId}`);
+    expect(rows).toHaveLength(1);
   });
 
   it('re-runs health-data purges up to their time, and refuses a log with purges it cannot run', async () => {

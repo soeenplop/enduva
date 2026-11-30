@@ -6,7 +6,7 @@ import type { Response } from 'express';
 
 import { assertHealthDataConsent } from '../consent/consent.js';
 import { type IdentifiedRequest, RequestTx } from '../db/request-transaction.js';
-import type { PrivacyLog } from '../privacy-log/log.js';
+import { accountDeletionEventId, type PrivacyLog } from '../privacy-log/log.js';
 import { PRIVACY_LOG, recordPrivacyEvent } from '../privacy-log/privacy-log.module.js';
 import { ProblemException } from '../problem/problem.js';
 import { etag, ifMatchVersion } from './etag.js';
@@ -103,7 +103,10 @@ export class MeController {
   async delete(@RequestTx() tx: Transaction, @Req() request: IdentifiedRequest, @Body() body: unknown): Promise<void> {
     if (!AccountDeletion.safeParse(body).success) throw new ProblemException('bad_request');
     // Durable in the privacy event log before the deletion is recorded, so a restore can't bring the account back.
-    await recordPrivacyEvent(this.privacyLog, { type: 'account_deletion', userId: request.claims!.sub });
+    // One event per user however often this is retried; if the process stops before the commit below, the worker
+    // finds the event and records the deletion itself (src/account-deletion/reconcile.ts).
+    const userId = request.claims!.sub;
+    await recordPrivacyEvent(this.privacyLog, { type: 'account_deletion', userId }, accountDeletionEventId(userId));
     await tx.execute(sql`insert into app.account_deletions (user_id) values (app.current_user_id())`);
     await tx.execute(sql`update app.devices set revoked_at = now() where revoked_at is null`);
   }

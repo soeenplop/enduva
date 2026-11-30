@@ -106,6 +106,20 @@
       "when": 1795987550873,
       "tag": "20261129212550_apple_tokens_security",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796042955950,
+      "tag": "20261130124915_account_deletion_worker_marker",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796043314392,
+      "tag": "20261130125514_consent_revocation_time",
+      "breakpoints": true
     }
   ]
 }

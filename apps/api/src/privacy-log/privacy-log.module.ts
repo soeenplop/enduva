@@ -11,10 +11,10 @@ export const PRIVACY_LOG = Symbol('enduva.privacy-log');
  * records, inside the request: if the log isn't configured or can't be reached, the request fails with `503
  * privacy_log_unavailable` and changes nothing.
  */
-export async function recordPrivacyEvent(log: PrivacyLog | undefined, event: PrivacyEvent): Promise<void> {
+export async function recordPrivacyEvent(log: PrivacyLog | undefined, event: PrivacyEvent, id?: string): Promise<void> {
   if (log === undefined) throw new ProblemException('privacy_log_unavailable');
   try {
-    await log.append(event);
+    await log.append(event, id);
   } catch {
     throw new ProblemException('privacy_log_unavailable');
   }

@@ -2,51 +2,60 @@ import { randomUUID } from 'node:crypto';
 
 import pg from 'pg';
 
+import { provisionPrivacyLog } from '../src/privacy-log/provision.js';
+
 // The local stand-in for the `privacy-log` Postgres (ADR-0007): a database of its own on the LOCAL Supabase Postgres,
-// outside the `postgres` database that a "restore" replaces. One fresh database per suite; dropped afterwards.
+// outside the `postgres` database that a "restore" replaces, provisioned like production with an owner (`postgres`
+// here) and its own runtime role. One fresh database and role per suite; both dropped afterwards.
 
 const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 
 export interface StandIn {
+  /** As the runtime role: what the API, the worker and the replay get. */
   readonly url: string;
+  /** As the owner. */
+  readonly ownerUrl: string;
   readonly drop: () => Promise<void>;
 }
 
-export async function privacyLogStandIn(): Promise<StandIn> {
-  const name = `enduva_privacy_log_${randomUUID().replaceAll('-', '')}`;
-  const admin = new pg.Client({ connectionString: ADMIN_URL });
-  await admin.connect();
-  try {
-    await admin.query(`create database ${name}`);
-  } finally {
-    await admin.end();
-  }
+/** A fresh database; provisioned unless `provisioned: false` (an empty database, as after a lost volume). */
+export async function privacyLogStandIn({ provisioned = true } = {}): Promise<StandIn> {
+  const suffix = randomUUID().replaceAll('-', '');
+  const name = `enduva_privacy_log_${suffix}`;
+  const role = `privacy_log_app_${suffix}`;
+  const password = randomUUID();
+  const ownerUrl = `postgresql://postgres:postgres@127.0.0.1:54322/${name}`;
+  if (provisioned) await provisionPrivacyLog({ ownerUrl, appRole: role, appPassword: password });
+  else await admin(`create database ${name}`);
   return {
-    url: `postgresql://postgres:postgres@127.0.0.1:54322/${name}`,
+    url: provisioned ? `postgresql://${role}:${password}@127.0.0.1:54322/${name}` : ownerUrl,
+    ownerUrl,
     async drop() {
-      const client = new pg.Client({ connectionString: ADMIN_URL });
-      await client.connect();
-      try {
-        await client.query(`drop database if exists ${name} with (force)`);
-      } finally {
-        await client.end();
-      }
+      await admin(`drop database if exists ${name} with (force)`);
+      await admin(`drop role if exists ${role}`);
     },
   };
 }
 
-/** The shared stand-in `enduva_privacy_log` (also used by the web e2e suite), created if missing. */
-export async function sharedPrivacyLogUrl(): Promise<string> {
-  const admin = new pg.Client({ connectionString: ADMIN_URL });
-  await admin.connect();
+async function admin(statement: string): Promise<void> {
+  const client = new pg.Client({ connectionString: ADMIN_URL });
+  await client.connect();
   try {
-    const { rowCount } = await admin.query(`select from pg_database where datname = 'enduva_privacy_log'`);
-    if (rowCount === 0) await admin.query('create database enduva_privacy_log');
-  } catch (error) {
-    // Another suite created it meanwhile.
-    if ((error as { code?: string }).code !== '42P04') throw error;
+    await client.query(statement);
   } finally {
-    await admin.end();
+    await client.end();
   }
-  return 'postgresql://postgres:postgres@127.0.0.1:54322/enduva_privacy_log';
+}
+
+/** Local runtime password of the shared stand-in (also used by the web e2e suite). Not a secret. */
+const SHARED_PASSWORD = 'enduva-local-privacy-log-app';
+
+/** The shared, provisioned stand-in `enduva_privacy_log` with the runtime role `privacy_log_app`, as the runtime role. */
+export async function sharedPrivacyLogUrl(): Promise<string> {
+  await provisionPrivacyLog({
+    ownerUrl: 'postgresql://postgres:postgres@127.0.0.1:54322/enduva_privacy_log',
+    appRole: 'privacy_log_app',
+    appPassword: SHARED_PASSWORD,
+  });
+  return `postgresql://privacy_log_app:${SHARED_PASSWORD}@127.0.0.1:54322/enduva_privacy_log`;
 }

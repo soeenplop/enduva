@@ -46,19 +46,27 @@ export function withHealthDataConsent<T>(
  * Sets the user's consent for one purpose, idempotently: granted with `consentVersion`, or withdrawn (`null`).
  * Granting a version over an active grant of another version withdraws the old one. Used by
  * `PUT /v1/me/consents/{purpose}` and by the privacy-log replay; runs as the API role.
+ *
+ * `revokedAt` is the replay's: the logged time of the change, so a re-applied withdrawal keeps its original time (and
+ * with it the grace period before withdrawn health data is purged). The database keeps it between the grant and now
+ * (keep_revocation, 20261130125514_consent_revocation_time.sql). Without it, the database stamps the time itself.
  */
 export async function setConsent(
   tx: Transaction,
   purpose: ConsentPurpose,
   consentVersion: string | null,
   source: ConsentSource,
+  revokedAt?: Date,
 ): Promise<void> {
+  if (revokedAt !== undefined)
+    await tx.execute(sql`select set_config('app.revoked_at', ${revokedAt.toISOString()}, true)`);
   // A grant withdraws only an active grant of another version; a withdrawal withdraws any.
   await tx.execute(
     sql`update app.consents set revoked_at = now(), revoked_source = ${source}
         where user_id = app.current_user_id() and purpose = ${purpose} and revoked_at is null
           ${consentVersion === null ? sql`` : sql`and consent_version <> ${consentVersion}`}`,
   );
+  if (revokedAt !== undefined) await tx.execute(sql`select set_config('app.revoked_at', '', true)`);
   if (consentVersion !== null)
     await tx.execute(
       sql`insert into app.consents (user_id, purpose, consent_version, granted_source)

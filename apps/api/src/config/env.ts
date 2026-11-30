@@ -223,6 +223,14 @@ export const workerEnvSchema = z
     SUPABASE_URL: supabaseUrl,
     /** Supabase secret key (`sb_secret_…`), for the Auth Admin API and Storage. Never logged. */
     SUPABASE_SECRET_KEY: supabaseSecretKey,
+    /**
+     * The privacy event log (ADR-0007), as its runtime role: the worker records deletions that are in the log but not
+     * in the database. Unset: it doesn't. Carries a password: never logged.
+     */
+    PRIVACY_LOG_DATABASE_URL: z
+      .string()
+      .regex(/^postgres(ql)?:\/\/[^\s]+$/, 'must be a postgresql:// URL')
+      .optional(),
     ...appleFields,
   })
   .refine(supabaseTogether, supabaseTogetherError)
