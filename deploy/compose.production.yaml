@@ -24,6 +24,12 @@ services:
       # Data export). The secret key never reaches a client.
       SUPABASE_URL: ${SUPABASE_URL:?}
       SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:?}
+      # Sign in with Apple (apps/api README, Sign in with Apple): the key signs client secrets for redeeming Apple
+      # codes; the token key encrypts the stored refresh tokens. Server side only.
+      APPLE_SIGNIN_TEAM_ID: ${APPLE_SIGNIN_TEAM_ID:?}
+      APPLE_SIGNIN_KEY_ID: ${APPLE_SIGNIN_KEY_ID:?}
+      APPLE_SIGNIN_P8: ${APPLE_SIGNIN_P8:?}
+      APPLE_TOKEN_ENCRYPTION_KEY: ${APPLE_TOKEN_ENCRYPTION_KEY:?}
     restart: unless-stopped
 
   # Same image, pg-boss over the session pooler as enduva_worker_login (apps/api README, Worker).
@@ -38,6 +44,11 @@ services:
       # client.
       SUPABASE_URL: ${SUPABASE_URL:?}
       SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:?}
+      # Account deletion revokes the stored Apple tokens with Apple (apps/api README, Sign in with Apple).
+      APPLE_SIGNIN_TEAM_ID: ${APPLE_SIGNIN_TEAM_ID:?}
+      APPLE_SIGNIN_KEY_ID: ${APPLE_SIGNIN_KEY_ID:?}
+      APPLE_SIGNIN_P8: ${APPLE_SIGNIN_P8:?}
+      APPLE_TOKEN_ENCRYPTION_KEY: ${APPLE_TOKEN_ENCRYPTION_KEY:?}
     healthcheck:
       disable: true
     restart: unless-stopped

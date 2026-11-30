@@ -39,6 +39,10 @@ process with exit code 1 and a list of the offending variable names (never their
 | `AUTH_ISSUER` | required | Supabase Auth issuer, compared exactly with a token's `iss`: `https://<project-ref>.supabase.co/auth/v1`, locally `http://127.0.0.1:54321/auth/v1`. https only, except on a loopback host; no trailing slash. The JWKS comes from `<issuer>/.well-known/jwks.json` |
 | `GLITCHTIP_DSN` | empty | DSN of the GlitchTip `api` project. Empty or unset turns error tracking off (see Error tracking) |
 | `SUPABASE_URL` + `SUPABASE_SECRET_KEY` | unset | Supabase project URL and secret key, set together, for Storage: the API streams data exports to their owner (see Data export). Unset: downloads answer `503 storage_unavailable`. The key is never logged |
+| `APPLE_SIGNIN_TEAM_ID`, `APPLE_SIGNIN_KEY_ID`, `APPLE_SIGNIN_P8`, `APPLE_TOKEN_ENCRYPTION_KEY` | unset | Sign in with Apple, set together (see Sign in with Apple). The `.p8` is base64 of the PEM; the token key is 32 bytes, base64. Unset: no Apple token is stored or revoked. Never logged |
+| `APPLE_IOS_CLIENT_ID` / `APPLE_WEB_CLIENT_ID` | `de.enduva.app` / `de.enduva.web` | Apple client IDs: the bundle ID and the web Services ID |
+| `APPLE_WEB_REDIRECT_URI` | `https://app.enduva.de/auth/apple` | Return URL of the web re-auth, registered on the Services ID |
+| `APPLE_AUTH_URL` | `https://appleid.apple.com` | Apple's auth server (a stub in tests) |
 | `AUTH_JWT_ALGORITHM` | `ES256` | The one asymmetric algorithm the project signs access tokens with: `ES256` or `RS256`. HS256 and `none` are never accepted |
 
 Locally, start the database with `pnpm --filter @enduva/db db:start` and `db:reset` ([`packages/db`](../db/README.md)).
@@ -48,7 +52,8 @@ Never point a local process at a hosted project.
 
 `dist/worker.js` runs [pg-boss](https://github.com/timgit/pg-boss) jobs from the same image
 ([`src/worker.ts`](src/worker.ts)). Its environment is `DATABASE_URL`, `DATABASE_POOL_MAX` (default `5`),
-`SUPABASE_URL` + `SUPABASE_SECRET_KEY` (see Account deletion), `GLITCHTIP_DSN` (its own `worker` project), `NODE_ENV` and `LOG_LEVEL`, validated like the API's. `DATABASE_URL`
+`SUPABASE_URL` + `SUPABASE_SECRET_KEY` (see Account deletion), the four Apple variables above and `APPLE_AUTH_URL`
+(see Sign in with Apple), `GLITCHTIP_DSN` (its own `worker` project), `NODE_ENV` and `LOG_LEVEL`, validated like the API's. `DATABASE_URL`
 must connect as `enduva_worker_login` through Supabase's **session** pooler (port 5432 on the pooler host), never
 the transaction pooler: each connection switches to `enduva_worker` once and keeps that role for its session. Locally use the direct port,
 `postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres`.
@@ -69,6 +74,11 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   retried on the next run. It needs `SUPABASE_URL` (`https://<project-ref>.supabase.co`) and `SUPABASE_SECRET_KEY`
   (never logged), set together; without them the worker runs no deletions and says so at start. Locally:
   `SUPABASE_URL=http://127.0.0.1:54321` and the `SECRET_KEY` from `supabase status`.
+- **Sign in with Apple** (0.14, [`src/apple`](src/apple)): before deleting the rows, the purge revokes every stored
+  Apple refresh token with Apple (`/auth/revoke`, TN3194) under the client ID it was issued to. A failed revocation
+  keeps the deletion pending and the token stored, and retries; so do a missing Apple configuration and a token that
+  doesn't decrypt with `APPLE_TOKEN_ENCRYPTION_KEY` (a wrong key never costs the token). A failing purge is backed
+  off per user (1 min, doubling up to 1 h), so it never holds up the deletions behind it.
 - **Data export** (0.13c, [`src/data-export`](src/data-export)): in the same 15 s run the worker builds each
   pending `app.data_exports` row into a ZIP (`manifest.json`, `data/<table>.json` with the user's rows of every table
   in [`inventory.ts`](src/data-export/inventory.ts), `files/<bucket>/<path>` with the user's objects of every bucket

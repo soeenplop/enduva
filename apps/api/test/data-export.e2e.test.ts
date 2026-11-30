@@ -217,6 +217,7 @@ describe.skipIf(auth === undefined)('data export (e2e, local Supabase)', () => {
       db: deps.db,
       deleteAuthUser: authUserDeleter(projectUrl(), auth!.secretKey),
       deleteObjects: (userId: string) => deleteUserObjects(deps.storage, userId),
+      revokeAppleToken: async () => undefined,
     };
     expect((await runPendingDeletions(purgeDeps, (_userId, error) => expect.fail(String(error)))).failed).toEqual([]);
 

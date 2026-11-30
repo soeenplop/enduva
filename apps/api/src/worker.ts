@@ -12,7 +12,10 @@ import type pg from 'pg';
 import { pino } from 'pino';
 
 import { AuthAdminError, authUserDeleter } from './account-deletion/auth-admin.js';
-import { type PurgeDeps, runPendingDeletions } from './account-deletion/purge.js';
+import { type PurgeDeps, RetryBackoff, runPendingDeletions } from './account-deletion/purge.js';
+import { AppleAuthError } from './apple/apple-auth.js';
+import { appleConfig } from './apple/apple-config.js';
+import { appleTokenRevoker } from './apple/revoke.js';
 import { InvalidEnvError, loadWorkerEnv, type WorkerEnv } from './config/env.js';
 import { runExports } from './data-export/build.js';
 import { captureError, flushErrorTracking, initErrorTracking } from './error-tracking.js';
@@ -96,17 +99,25 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
     db,
     deleteAuthUser: authUserDeleter(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY),
     deleteObjects: (userId) => deleteUserObjects(storage, userId),
+    // Without the Apple key a deletion with a stored Apple token stays pending (and is logged) until it is set.
+    revokeAppleToken: appleTokenRevoker(appleConfig(env)),
   };
+  // A failing purge (e.g. Apple down for its revocation) waits and lets the deletions behind it run.
+  const backoff = new RetryBackoff();
   const deletePendingAccounts = async (): Promise<void> => {
     try {
       // No user id in the log or the error event: it would outlive the deleted account.
-      const { waiting } = await runPendingDeletions(purgeDeps, (_userId, error) => {
-        logger.error(
-          { err: safeError(error), ...statusOf(error) },
-          'account deletion failed, retrying on the next run',
-        );
-        captureError(error);
-      });
+      const { waiting } = await runPendingDeletions(
+        purgeDeps,
+        (_userId, error) => {
+          logger.error(
+            { err: safeError(error), ...statusOf(error) },
+            'account deletion failed, retrying on the next run',
+          );
+          captureError(error);
+        },
+        { backoff },
+      );
       if (waiting.length > 0)
         logger.info({ waiting: waiting.length }, 'account deletions wait for running jobs, retrying on the next run');
     } catch (error) {
@@ -143,8 +154,9 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
   deletionTimer = setInterval(() => void runAccountJobs(), DELETION_INTERVAL_MS);
 }
 
-/** The HTTP status of a failed Supabase Admin or Storage request, the only detail logged about it. */
-function statusOf(error: unknown): { status?: number } {
+/** The HTTP status (and Apple's error code) of a failed Supabase or Apple request, the only details logged about it. */
+function statusOf(error: unknown): { status?: number; code?: string } {
+  if (error instanceof AppleAuthError) return { status: error.status, code: error.code };
   return error instanceof AuthAdminError || error instanceof StorageError ? { status: error.status } : {};
 }
 

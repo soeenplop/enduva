@@ -111,6 +111,46 @@ const supabaseTogether = (env: { SUPABASE_URL?: string | undefined; SUPABASE_SEC
   (env.SUPABASE_URL === undefined) === (env.SUPABASE_SECRET_KEY === undefined);
 const supabaseTogetherError = { error: 'must be set together with SUPABASE_URL', path: ['SUPABASE_SECRET_KEY'] };
 
+/** A 10-character Apple Team or Key ID. */
+const appleId = z
+  .string()
+  .regex(/^[A-Z0-9]{10}$/, 'must be a 10-character Apple ID')
+  .optional();
+
+/** The AES-256 key for stored Apple refresh tokens: 32 bytes, base64 (`openssl rand -base64 32`). */
+const tokenKey = z
+  .string()
+  .transform((value) => Buffer.from(value, 'base64'))
+  .refine((key) => key.length === 32, { error: 'must be 32 bytes, base64-encoded' })
+  .optional();
+
+/**
+ * Sign in with Apple (task 0.14), the same in the API and the worker. The key (`.p8`, base64 of the PEM) signs the
+ * client secrets; the encryption key protects the stored refresh tokens. All four are set together or not at all:
+ * without them Apple tokens are neither stored nor revoked.
+ */
+const appleFields = {
+  APPLE_SIGNIN_TEAM_ID: appleId,
+  APPLE_SIGNIN_KEY_ID: appleId,
+  APPLE_SIGNIN_P8: z.string().min(1).optional(),
+  APPLE_TOKEN_ENCRYPTION_KEY: tokenKey,
+  /** Apple's auth server; a stub in tests. */
+  APPLE_AUTH_URL: z
+    .string()
+    .refine(isIssuer, { error: 'must be an https URL without a trailing slash (http only on a loopback host)' })
+    .default('https://appleid.apple.com'),
+};
+
+const APPLE_GROUP = [
+  'APPLE_SIGNIN_TEAM_ID',
+  'APPLE_SIGNIN_KEY_ID',
+  'APPLE_SIGNIN_P8',
+  'APPLE_TOKEN_ENCRYPTION_KEY',
+] as const;
+const appleTogether = (env: Partial<Record<(typeof APPLE_GROUP)[number], unknown>>) =>
+  APPLE_GROUP.every((name) => env[name] === undefined) || APPLE_GROUP.every((name) => env[name] !== undefined);
+const appleTogetherError = { error: `must be set together: ${APPLE_GROUP.join(', ')}`, path: ['APPLE_SIGNIN_P8'] };
+
 /** Environment of the API process. Every value is validated at boot; the process refuses to start otherwise. */
 export const envSchema = z
   .object({
@@ -146,8 +186,15 @@ export const envSchema = z
     SUPABASE_URL: supabaseUrl,
     /** Never logged. */
     SUPABASE_SECRET_KEY: supabaseSecretKey,
+    ...appleFields,
+    /** Apple client IDs: the iOS bundle ID and the web Services ID. A token is revoked with the one it came from. */
+    APPLE_IOS_CLIENT_ID: z.string().min(1).default('de.enduva.app'),
+    APPLE_WEB_CLIENT_ID: z.string().min(1).default('de.enduva.web'),
+    /** Where Apple returns the web re-auth (apps/web `/auth/apple`): a return URL of the Services ID. */
+    APPLE_WEB_REDIRECT_URI: z.url({ protocol: /^https?$/ }).default('https://app.enduva.de/auth/apple'),
   })
-  .refine(supabaseTogether, supabaseTogetherError);
+  .refine(supabaseTogether, supabaseTogetherError)
+  .refine(appleTogether, appleTogetherError);
 
 export type Env = z.output<typeof envSchema>;
 
@@ -168,8 +215,10 @@ export const workerEnvSchema = z
     SUPABASE_URL: supabaseUrl,
     /** Supabase secret key (`sb_secret_…`), for the Auth Admin API and Storage. Never logged. */
     SUPABASE_SECRET_KEY: supabaseSecretKey,
+    ...appleFields,
   })
-  .refine(supabaseTogether, supabaseTogetherError);
+  .refine(supabaseTogether, supabaseTogetherError)
+  .refine(appleTogether, appleTogetherError);
 
 export type WorkerEnv = z.output<typeof workerEnvSchema>;
 
