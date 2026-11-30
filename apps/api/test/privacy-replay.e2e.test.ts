@@ -12,7 +12,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { authUserDeleter } from '../src/account-deletion/auth-admin.js';
 import type { PurgeDeps } from '../src/account-deletion/purge.js';
 import { type PrivacyLog, postgresPrivacyLog } from '../src/privacy-log/log.js';
-import { type ReplayDeps, replayPrivacyLog } from '../src/privacy-log/replay.js';
+import { type ReplayDeps, replayExitCode, replayPrivacyLog } from '../src/privacy-log/replay.js';
 import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser } from './local-supabase.js';
 import { privacyLogStandIn, type StandIn } from './privacy-log-standin.js';
@@ -284,6 +284,25 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
     expect(await stateOf(userId)).toMatchObject({ profiles: 0, completed: false });
     await replayPrivacyLog(log, deps());
     expect(await stateOf(userId)).toEqual({ profiles: 0, auth_users: 0, completed: true, objects: 0, consents: [] });
+  });
+
+  it('reports a deletion held by a restored running job, and clears it with the workers stopped', async () => {
+    const userId = await restoredUser();
+    await log.append({ type: 'account_deletion', userId });
+    // The backup caught a job of the user mid-run; after the restore no worker runs it.
+    await admin.execute(
+      sql`insert into pgboss.job (name, data, state) values ('smoke', ${JSON.stringify({ userId })}::jsonb, 'active')`,
+    );
+    const held = await replayPrivacyLog(log, deps());
+    expect(held).toMatchObject({ accounts: 1, pending: 1 });
+    expect(replayExitCode(held)).toBe(2);
+
+    const cleared = await replayPrivacyLog(log, deps({ workersStopped: true }));
+    expect(cleared).toMatchObject({ accounts: 1, pending: 0 });
+    expect(replayExitCode(cleared)).toBe(0);
+    const { rows } = await admin.execute(sql`select from pgboss.job where data ->> 'userId' = ${userId}`);
+    expect(rows).toEqual([]);
+    expect(await stateOf(userId)).toMatchObject({ profiles: 0, auth_users: 0, completed: true, objects: 0 });
   });
 
   it('applies nothing for an event of a user unknown to the restored system but still completes', async () => {

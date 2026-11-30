@@ -1,7 +1,8 @@
 // Privacy-log replay entrypoint (`node dist/privacy-replay.js`, same image as the API; ADR-0007). Run it once after a
 // restore of the Supabase database and/or Storage, in maintenance mode, BEFORE the API and the worker start: it
 // applies the entire privacy event log (src/privacy-log/replay.ts). Safe to run again: it is idempotent, and a run
-// that failed completes on the next one. Exit code 0 when everything was applied.
+// that failed completes on the next one. Exit code 0: everything applied; 1: failed, run it again; 2: deletions still
+// pending, stay in maintenance mode and run it again (README → Privacy-log replay).
 import { createDatabase } from '@enduva/db';
 import { pino } from 'pino';
 
@@ -10,8 +11,8 @@ import { appleConfig } from './apple/apple-config.js';
 import { appleTokenRevoker } from './apple/revoke.js';
 import { InvalidEnvError, loadReplayEnv, type ReplayEnv } from './config/env.js';
 import { safeError } from './logging/safe-error.js';
-import { postgresPrivacyLog } from './privacy-log/log.js';
-import { replayPrivacyLog } from './privacy-log/replay.js';
+import { PrivacyLogUnprovisionedError, postgresPrivacyLog } from './privacy-log/log.js';
+import { replayExitCode, replayPrivacyLog } from './privacy-log/replay.js';
 import { deleteUserObjects, supabaseStorage } from './storage/storage.js';
 
 function envOrExit(): ReplayEnv {
@@ -43,12 +44,23 @@ try {
       revokeAppleToken: appleTokenRevoker(appleConfig(env)),
     },
     // The health-data purge (issue #212) plugs in here once it exists.
+    // The restore procedure runs this with the API and the worker stopped.
+    workersStopped: true,
   });
-  logger.info(summary, 'privacy event log replayed');
-  if (summary.pending > 0)
-    logger.warn({ pending: summary.pending }, 'deletions wait for restored running jobs; the worker completes them');
+  exitCode = replayExitCode(summary);
+  if (exitCode === 0) logger.info(summary, 'privacy event log replayed; the API and the worker may start');
+  else
+    logger.error(
+      summary,
+      'privacy event log replay incomplete: deletions are still pending. Stay in maintenance mode, make sure no worker runs, and run it again',
+    );
 } catch (error) {
-  logger.error({ err: safeError(error) }, 'privacy event log replay failed; run it again');
+  logger.error(
+    { err: safeError(error) },
+    error instanceof PrivacyLogUnprovisionedError
+      ? 'privacy event log replay failed: the log database is not provisioned (wrong database or lost volume?)'
+      : 'privacy event log replay failed; run it again',
+  );
   exitCode = 1;
 } finally {
   await Promise.allSettled([api.$client.end(), worker.$client.end(), log.close()]);

@@ -21,6 +21,11 @@ export interface ReplayDeps {
    * purge events while it is missing.
    */
   readonly purgeHealthData?: (userId: string, before: Date) => Promise<void>;
+  /**
+   * No worker runs (the restore procedure): a restored `active` job is stale, not running, and is deleted with the
+   * user's other jobs instead of keeping the deletion pending until a worker finishes it.
+   */
+  readonly workersStopped?: boolean;
 }
 
 export interface ReplaySummary {
@@ -72,6 +77,10 @@ const claimsOf = (userId: string) => ({ sub: userId, role: 'authenticated' as co
  */
 async function replayDeletion(deps: ReplayDeps, userId: string): Promise<boolean> {
   await ensureDeletionMarker(deps.purge.db, userId);
+  if (deps.workersStopped === true)
+    await withWorkerTx(deps.purge.db, userId, (tx) =>
+      tx.execute(sql`delete from pgboss.job where data ->> 'userId' = ${userId} and state = 'active'`),
+    );
   if (await purgeAccount(deps.purge, userId)) return true;
   const { rows } = await withWorkerTx(deps.purge.db, userId, (tx) =>
     tx.execute<{ done: boolean }>(
@@ -145,4 +154,12 @@ export async function replayPrivacyLog(log: PrivacyLog, deps: ReplayDeps): Promi
     }
 
   return { accounts: deleted.size, pending, consents: consentCount, purges: purgeCount };
+}
+
+/**
+ * The replay command's exit code for a finished replay: 0 when everything is applied and the API and the worker may
+ * start, 2 while deletions are still pending (stay in maintenance mode and run it again). A failed replay exits 1.
+ */
+export function replayExitCode(summary: ReplaySummary): 0 | 2 {
+  return summary.pending > 0 ? 2 : 0;
 }
