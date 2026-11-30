@@ -1,10 +1,19 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute, Link, redirect } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import { type AuthError, sendMagicLink, signIn, startOAuthSignIn } from '../auth/functions';
 import { authOptionsQuery } from '../auth/queries';
 import { safeRedirect } from '../auth/redirect';
-import { Field, FormMessage, formText, pageTitle, primaryButton, secondaryButton, settle } from '../components/form';
+import {
+  AuthDivider,
+  AuthHeading,
+  AuthIcon,
+  AuthLayout,
+  authControl,
+  fullWidth,
+  mutedButton,
+} from '../components/AuthLayout';
+import { Field, FormMessage, formText, primaryButton, secondaryButton, settle } from '../components/form';
 import { Turnstile } from '../components/Turnstile';
 import { m } from '../paraglide/messages.js';
 
@@ -71,13 +80,46 @@ function SignInPage() {
     }
   }
 
+  const providers = options.apple || options.google;
   return (
-    <section aria-labelledby="sign-in-title" className="flex max-w-md flex-col gap-4 lg:gap-6">
-      <h1 id="sign-in-title" className={`${pageTitle}`}>
-        {m.sign_in_title()}
-      </h1>
+    <AuthLayout>
+      <AuthHeading title={m.sign_in_heading()} lead={m.sign_in_lead()} />
+      {providers && (
+        <>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {options.apple && (
+              <button
+                type="button"
+                className={`${secondaryButton} ${fullWidth}`}
+                disabled={pending}
+                onClick={() => void oauth('apple')}
+              >
+                {m.sign_in_apple()}
+              </button>
+            )}
+            {options.google && (
+              <button
+                type="button"
+                className={`${secondaryButton} ${fullWidth}`}
+                disabled={pending}
+                onClick={() => void oauth('google')}
+              >
+                {m.sign_in_google()}
+              </button>
+            )}
+          </div>
+          <AuthDivider label={m.sign_in_divider()} />
+        </>
+      )}
       <form method="post" className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
-        <Field label={m.field_email()} name="email" type="email" autoComplete="email" required />
+        <Field
+          label={m.field_email()}
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          className={authControl}
+        />
         <Field
           label={m.field_password()}
           name="password"
@@ -85,44 +127,31 @@ function SignInPage() {
           autoComplete="current-password"
           maxLength={72}
           required
+          className={authControl}
         />
         <Turnstile siteKey={options.turnstileSiteKey} resetKey={resetKey} onToken={setToken} />
         {(error !== undefined || linkSent) && <FormMessage error={error} notice={m.sign_in_magic_link_sent()} />}
-        <div className="flex flex-wrap gap-3">
-          <button type="submit" name="password" className={primaryButton} disabled={pending || token === null}>
+        <div className="flex flex-col gap-2">
+          <button
+            type="submit"
+            name="password"
+            className={`${primaryButton} ${fullWidth}`}
+            disabled={pending || token === null}
+          >
             {m.sign_in_submit()}
           </button>
           <button
             type="submit"
             name="magic"
             formNoValidate
-            className={secondaryButton}
+            className={`${mutedButton} ${fullWidth}`}
             disabled={pending || token === null}
           >
+            <AuthIcon name="mail" />
             {m.sign_in_magic_link()}
           </button>
         </div>
       </form>
-      {(options.apple || options.google) && (
-        <div className="flex flex-wrap gap-3">
-          {options.apple && (
-            <button type="button" className={secondaryButton} disabled={pending} onClick={() => void oauth('apple')}>
-              {m.sign_in_apple()}
-            </button>
-          )}
-          {options.google && (
-            <button type="button" className={secondaryButton} disabled={pending} onClick={() => void oauth('google')}>
-              {m.sign_in_google()}
-            </button>
-          )}
-        </div>
-      )}
-      <p>
-        {m.sign_in_no_account()}{' '}
-        <Link to="/sign-up" className="font-semibold text-primary underline">
-          {m.sign_in_to_sign_up()}
-        </Link>
-      </p>
-    </section>
+    </AuthLayout>
   );
 }

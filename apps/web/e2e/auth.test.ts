@@ -330,9 +330,11 @@ describe.skipIf(stack === undefined)('account boundaries', () => {
     const sheet = page.getByRole('dialog', { name: 'Menu' });
     await menu.click();
     await sheet.getByText(user.email).waitFor();
-    for (const name of ['Today', 'Profile', 'Consents', 'Data export', 'Delete account'])
+    for (const name of ['Today', 'Account & privacy', 'Status', 'About & data sources'])
       expect(await sheet.getByRole('link', { name, exact: true }).count(), name).toBe(1);
-    await sheet.getByRole('link', { name: 'Profile', exact: true }).click();
+    // The pillars without a feature yet are listed, but aren't links.
+    expect(await sheet.getByRole('link', { name: 'Endurance' }).count()).toBe(0);
+    await sheet.getByRole('link', { name: 'Account & privacy', exact: true }).click();
     await sheet.waitFor({ state: 'hidden' });
     await page.getByRole('heading', { name: 'Profile' }).waitFor();
 
@@ -353,7 +355,7 @@ describe.skipIf(stack === undefined)('account boundaries', () => {
     await page.waitForLoadState('networkidle');
     // Signed out elsewhere: the token is still unexpired, but its session is gone.
     await revokeAtAuth(user);
-    await page.getByRole('link', { name: 'Profile' }).click();
+    await page.getByRole('link', { name: 'Account & privacy' }).click();
     await page.waitForURL(`${origin}/sign-in?redirect=%2Fprofile`);
     await page.getByRole('heading', { name: 'Sign in' }).waitFor();
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -477,8 +479,8 @@ describe.skipIf(stack === undefined)('late answers after an account switch', () 
     await tab1.getByRole('button', { name: 'Save' }).click();
     await held.sent;
     await tab1.context().addCookies(sessionCookies(b, 'E2EloginB0000000', 'b'));
-    await tab1.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click();
-    await tab1.getByRole('link', { name: 'Profile' }).click();
+    await tab1.getByRole('navigation', { name: 'App' }).getByRole('link', { name: 'Today' }).click();
+    await tab1.getByRole('link', { name: 'Account & privacy' }).click();
     await tab1.getByText(b.email).waitFor();
     expect(await tab1.getByLabel('Name').inputValue()).toBe('Bravo');
     held.release();
@@ -509,8 +511,8 @@ describe.skipIf(stack === undefined)('late answers after an account switch', () 
     await health().getByRole('button', { name: 'I agree' }).click();
     await held.sent;
     await tab1.context().addCookies(sessionCookies(b, 'E2EloginB0000000', 'b'));
-    await tab1.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click();
-    await tab1.getByRole('link', { name: 'Profile' }).click();
+    await tab1.getByRole('navigation', { name: 'App' }).getByRole('link', { name: 'Today' }).click();
+    await tab1.getByRole('link', { name: 'Account & privacy' }).click();
     await tab1.getByText(b.email).waitFor();
     held.release();
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -553,10 +555,10 @@ describe.skipIf(stack === undefined)('session loss and failures', () => {
     await page.context().addCookies(sessionCookies(user));
     await page.goto(`${origin}/profile`);
     await page.getByText(user.email).waitFor();
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click();
+    await page.getByRole('navigation', { name: 'App' }).getByRole('link', { name: 'Today' }).click();
     await page.waitForURL(`${origin}/`);
     await revokeAtAuth(user);
-    await page.getByRole('link', { name: 'Profile' }).click();
+    await page.getByRole('link', { name: 'Account & privacy' }).click();
     await page.waitForURL(`${origin}/sign-in?redirect=%2Fprofile`);
     await page.getByRole('heading', { name: 'Sign in' }).waitFor();
     expect(errors).toEqual([]);
@@ -689,7 +691,7 @@ describe.skipIf(stack === undefined)('account deletion', () => {
     // Another tab signs in as `second`; this tab then fetches the profile again (here: its Profile link) and gets
     // that account, while the confirmation was open.
     await page.context().addCookies(sessionCookies(second, 'E2Edeletesecond0'));
-    await page.getByRole('link', { name: 'Profile' }).click();
+    await page.getByRole('link', { name: 'Account & privacy' }).click();
     await page.getByText(second.email).first().waitFor();
 
     expect(await page.getByRole('button', { name: 'Delete permanently' }).count()).toBe(0);

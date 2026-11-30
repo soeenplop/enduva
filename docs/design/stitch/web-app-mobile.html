@@ -1,0 +1,220 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enduva Nordic — Web App (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col bg-light-surface">
+
+    <!-- Mobile Web Top Bar -->
+    <header class="sticky top-0 z-30 bg-light-surface border-b border-light-outline-variant px-gutter-md h-14 flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Menü öffnen" class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">menu</span>
+        </button>
+        <a href="#heute" class="flex items-center gap-gutter-xs">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded bg-light-primary text-light-on-primary">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">bolt</span>
+          </span>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Enduva</span>
+        </a>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm">
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md h-9 bg-light-primary text-light-on-primary rounded border border-light-primary font-label text-label-lg shrink-0">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">add</span>
+          <span data-design-text-token="label-lg">Erfassen</span>
+        </button>
+        <img src="images/avatar_lukas.jpg" alt="Lukas Weber" class="w-8 h-8 rounded-full object-cover border border-light-outline-variant" data-stitch-original-src="322de65ca5405ba6===../../images/avatar_lukas.jpg">
+      </div>
+    </header>
+
+    <!-- Main Mobile Web Content -->
+    <main class="p-gutter-md flex flex-col gap-gutter-md">
+
+      <!-- Page Header & Sync Pill -->
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div class="flex flex-col">
+          <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface">Tagesübersicht</h1>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">So, 29. Nov · KW 48</span>
+        </div>
+        <div class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container shrink-0">
+          <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Watch synchronisiert" class="inline-block w-2 h-2 rounded-full bg-light-primary"></span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Sync 4 Min</span>
+        </div>
+      </div>
+
+      <!-- 1. Tagesform & Wochenziel -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+        <div class="flex items-start justify-between gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">TAGESFORM &amp; WOCHENZIEL</span>
+            <div class="flex items-center gap-gutter-sm">
+              <span data-design-text-token="metric-lg" class="font-metric text-metric-lg text-light-primary tabular-nums">86 %</span>
+              <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">
+                <span class="w-1.5 h-1.5 rounded-full bg-light-primary" aria-hidden="true"></span>
+                <span data-design-text-token="label-sm">Belastbar</span>
+              </span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-headline-md text-light-primary" aria-hidden="true">ecg_heart</span>
+        </div>
+
+        <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+          Ruhepuls bei 47 bpm und 7 h 42 min Schlaf. Du bist bereit für den geplanten Tempodauerlauf am Nachmittag.
+        </p>
+
+        <div class="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Wochen-Momentum</span>
+            <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-light-primary tabular-nums">4 / 5 · 84 %</span>
+          </div>
+          <div class="grid grid-cols-7 gap-gutter-xs">
+            <div class="h-2 rounded-sm bg-light-primary"></div>
+            <div class="h-2 rounded-sm bg-light-primary"></div>
+            <div class="h-2 rounded-sm bg-light-primary"></div>
+            <div class="h-2 rounded-sm bg-light-surface-container-high"></div>
+            <div class="h-2 rounded-sm bg-light-primary"></div>
+            <div class="h-2 rounded-sm bg-light-surface-container-high"></div>
+            <div class="h-2 rounded-sm bg-light-secondary"></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 2. Ausdauer · Heute -->
+      <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary">AUSDAUER · HEUTE</span>
+            <span class="material-symbols-outlined text-light-primary" aria-hidden="true">directions_run</span>
+          </div>
+          <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Tempodauerlauf</h2>
+          <div class="flex items-baseline gap-gutter-sm">
+            <span data-design-text-token="metric-lg" class="font-metric text-metric-lg text-light-on-surface tabular-nums">14,2 km</span>
+            <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-light-on-surface-variant tabular-nums">4:38 /km · Z3</span>
+          </div>
+        </div>
+        <footer class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">65 Min · 16:30 Uhr</span>
+          <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-light-surface-container-lowest border border-light-primary font-label text-label-sm text-light-primary hover:bg-light-primary hover:text-light-on-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">watch</span>
+            <span data-design-text-token="label-sm">An Watch senden</span>
+          </button>
+        </footer>
+      </article>
+
+      <!-- 3. Kraft · Erledigt -->
+      <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-secondary">KRAFT · ERLEDIGT</span>
+            <span class="material-symbols-outlined text-light-secondary" aria-hidden="true">fitness_center</span>
+          </div>
+          <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Core &amp; Beine</h2>
+          <div class="flex items-baseline gap-gutter-sm">
+            <span data-design-text-token="metric-lg" class="font-metric text-metric-lg text-light-on-surface tabular-nums">45 Min</span>
+            <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-light-on-surface-variant tabular-nums">12 Sätze · RPE 7</span>
+          </div>
+        </div>
+        <footer class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">08:15 Uhr · 4.820 kg</span>
+          <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">
+            <span class="material-symbols-outlined text-body-sm" aria-hidden="true">check_circle</span>
+            <span data-design-text-token="label-sm">Abgeschlossen</span>
+          </span>
+        </footer>
+      </article>
+
+      <!-- 4. Ernährungsbilanz -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-light-on-surface" aria-hidden="true">restaurant</span>
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Ernährungsbilanz</h2>
+          </div>
+          <div class="flex items-baseline gap-gutter-xs">
+            <span data-design-text-token="metric-md" class="font-metric text-metric-md text-light-primary tabular-nums">2.480</span>
+            <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-light-on-surface-variant tabular-nums">/ 2.850 kcal</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Carbs</span>
+            <div class="w-full h-2 rounded-full bg-light-surface-container-high overflow-hidden">
+              <div class="h-full bg-light-primary rounded-full" style="width: 91%;"></div>
+            </div>
+            <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-light-on-surface tabular-nums">310 / 340 g</span>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Protein</span>
+            <div class="w-full h-2 rounded-full bg-light-surface-container-high overflow-hidden">
+              <div class="h-full bg-light-secondary rounded-full" style="width: 95%;"></div>
+            </div>
+            <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-light-on-surface tabular-nums">152 / 160 g</span>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Fett</span>
+            <div class="w-full h-2 rounded-full bg-light-surface-container-high overflow-hidden">
+              <div class="h-full bg-light-outline rounded-full" style="width: 85%;"></div>
+            </div>
+            <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-light-on-surface tabular-nums">68 / 80 g</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- 5. Letzte Einheiten · KW 48 -->
+      <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Letzte Einheiten</h2>
+          <a href="#kalender" data-design-text-token="label-lg" class="font-label text-label-lg text-light-primary">Alle anzeigen</a>
+        </div>
+
+        <div class="divide-y divide-light-outline-variant">
+          <div class="py-gutter-sm flex items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Core &amp; Beine</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-secondary">Kraft · Heute, 08:15</span>
+            </div>
+            <div class="flex flex-col items-end">
+              <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-light-on-surface tabular-nums">45 Min · 4.820 kg</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">RPE 7</span>
+            </div>
+          </div>
+
+          <div class="py-gutter-sm flex items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Technik-Schwimmen</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-primary">Ausdauer · Fr, 27. Nov</span>
+            </div>
+            <div class="flex flex-col items-end">
+              <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-light-on-surface tabular-nums">2.200 m · 44 Min</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">138 bpm</span>
+            </div>
+          </div>
+
+          <div class="py-gutter-sm flex items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Ausfahrt Starnberg</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-primary">Ausdauer · Mi, 25. Nov</span>
+            </div>
+            <div class="flex flex-col items-end">
+              <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-light-on-surface tabular-nums">54,8 km · 218 W</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">149 bpm</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+
+</body></html>
