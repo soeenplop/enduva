@@ -4,17 +4,20 @@
 //
 // It handles one queue, `smoke`: at every start it enqueues one job and consumes it, which proves that enqueue and
 // consume work over the pooler. The deploy smoke test looks for that completed job. It also runs requested account
-// deletions (src/account-deletion) at start and then every `DELETION_INTERVAL_MS`.
+// deletions (src/account-deletion) and builds and expires data exports (src/data-export) at start and then every
+// `DELETION_INTERVAL_MS`.
 import { createDatabase } from '@enduva/db';
 import { PgBoss } from 'pg-boss';
 import type pg from 'pg';
 import { pino } from 'pino';
 
 import { AuthAdminError, authUserDeleter } from './account-deletion/auth-admin.js';
-import { deleteStorageObjects, type PurgeDeps, runPendingDeletions } from './account-deletion/purge.js';
+import { type PurgeDeps, runPendingDeletions } from './account-deletion/purge.js';
 import { InvalidEnvError, loadWorkerEnv, type WorkerEnv } from './config/env.js';
+import { runExports } from './data-export/build.js';
 import { captureError, flushErrorTracking, initErrorTracking } from './error-tracking.js';
 import { safeError } from './logging/safe-error.js';
+import { deleteUserObjects, StorageError, supabaseStorage } from './storage/storage.js';
 
 export const SMOKE_QUEUE = 'smoke';
 
@@ -81,27 +84,25 @@ await boss.work(SMOKE_QUEUE, async ([job]) => {
 });
 logger.info({ jobId: await boss.send(SMOKE_QUEUE, {}) }, 'smoke job enqueued');
 
-// Account deletion needs the Auth Admin API. Without its credentials (local image checks) no deletion runs; the
-// requested ones stay pending, and their accounts stay refused.
+// Account deletion needs the Auth Admin API, and it and the data export need Storage. Without the credentials (local
+// image checks) neither runs; requested deletions and exports stay pending, and deleted accounts stay refused.
 const DELETION_INTERVAL_MS = 15_000;
 let deletionTimer: NodeJS.Timeout | undefined;
 if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
-  logger.warn('account deletion disabled: SUPABASE_URL and SUPABASE_SECRET_KEY are not set');
+  logger.warn('account deletion and data export disabled: SUPABASE_URL and SUPABASE_SECRET_KEY are not set');
 } else {
+  const storage = supabaseStorage(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY);
   const purgeDeps: PurgeDeps = {
     db,
     deleteAuthUser: authUserDeleter(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY),
-    deleteObjects: deleteStorageObjects,
+    deleteObjects: (userId) => deleteUserObjects(storage, userId),
   };
-  let deleting = false;
   const deletePendingAccounts = async (): Promise<void> => {
-    if (deleting) return;
-    deleting = true;
     try {
       // No user id in the log or the error event: it would outlive the deleted account.
       const { waiting } = await runPendingDeletions(purgeDeps, (_userId, error) => {
         logger.error(
-          { err: safeError(error), ...(error instanceof AuthAdminError ? { status: error.status } : {}) },
+          { err: safeError(error), ...statusOf(error) },
           'account deletion failed, retrying on the next run',
         );
         captureError(error);
@@ -111,12 +112,40 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
     } catch (error) {
       logger.error({ err: safeError(error) }, 'listing pending account deletions failed');
       captureError(error);
-    } finally {
-      deleting = false;
     }
   };
-  await deletePendingAccounts();
-  deletionTimer = setInterval(() => void deletePendingAccounts(), DELETION_INTERVAL_MS);
+  // No user or export id in the log: counts only.
+  const exportData = async (): Promise<void> => {
+    try {
+      const { built, expired } = await runExports({ db, storage }, (error) => {
+        logger.error({ err: safeError(error), ...statusOf(error) }, 'data export step failed');
+        captureError(error);
+      });
+      if (built > 0 || expired > 0) logger.info({ built, expired }, 'data exports processed');
+    } catch (error) {
+      logger.error({ err: safeError(error) }, 'listing data exports failed');
+      captureError(error);
+    }
+  };
+  // One run at a time: a slow run makes the timer skip a tick instead of overlapping.
+  let running = false;
+  const runAccountJobs = async (): Promise<void> => {
+    if (running) return;
+    running = true;
+    try {
+      await deletePendingAccounts();
+      await exportData();
+    } finally {
+      running = false;
+    }
+  };
+  await runAccountJobs();
+  deletionTimer = setInterval(() => void runAccountJobs(), DELETION_INTERVAL_MS);
+}
+
+/** The HTTP status of a failed Supabase Admin or Storage request, the only detail logged about it. */
+function statusOf(error: unknown): { status?: number } {
+  return error instanceof AuthAdminError || error instanceof StorageError ? { status: error.status } : {};
 }
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {

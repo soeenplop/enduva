@@ -96,64 +96,80 @@ function isIssuer(value: string): boolean {
   return url.protocol === 'https:' || (url.protocol === 'http:' && loopbackHosts.has(url.hostname));
 }
 
+const nodeEnv = z.enum(['development', 'test', 'production']).default('development');
+const logLevel = z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info');
+
+/** Supabase project URL (`https://<project-ref>.supabase.co`), for the Auth Admin API and Storage. */
+const supabaseUrl = z
+  .string()
+  .refine((value) => isIssuer(value) && URL.parse(value)?.pathname === '/', {
+    error: 'must be the exact https project URL, no path or trailing slash (http only on a loopback host)',
+  })
+  .optional();
+const supabaseSecretKey = z.string().min(1).optional();
+const supabaseTogether = (env: { SUPABASE_URL?: string | undefined; SUPABASE_SECRET_KEY?: string | undefined }) =>
+  (env.SUPABASE_URL === undefined) === (env.SUPABASE_SECRET_KEY === undefined);
+const supabaseTogetherError = { error: 'must be set together with SUPABASE_URL', path: ['SUPABASE_SECRET_KEY'] };
+
 /** Environment of the API process. Every value is validated at boot; the process refuses to start otherwise. */
-export const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  HOST: z.string().min(1).default('0.0.0.0'),
-  PORT: port.default(3000),
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  /** Supabase transaction-pooler URL with the `enduva_api_login` role (ADR-0002). */
-  DATABASE_URL: databaseUrl(API_LOGIN),
-  /** Pool size per process (06-deployment → Connection budget). */
-  DATABASE_POOL_MAX: positiveInt.max(100).default(10),
-  /** How long a checkout may wait for a connection, queued or new, before it fails (node-postgres). */
-  DATABASE_CONNECT_TIMEOUT_MS: positiveInt.max(60_000).default(5_000),
-  /**
-   * Supabase Auth issuer, compared exactly with a token's `iss`: `https://<project-ref>.supabase.co/auth/v1`, locally
-   * `http://127.0.0.1:54321/auth/v1`. The JWKS is fetched from `<issuer>/.well-known/jwks.json`.
-   */
-  AUTH_ISSUER: z.string().refine(isIssuer, {
-    error: 'must be the exact https issuer URL without a trailing slash (http only on a loopback host)',
-  }),
-  /** The one asymmetric algorithm the project signs access tokens with. HS256 and `none` are never accepted. */
-  AUTH_JWT_ALGORITHM: z.enum(['ES256', 'RS256']).default('ES256'),
-  /** Trusted ingress proxies (addresses/CIDRs). Empty: `X-Forwarded-For` is ignored and the socket peer is the client. */
-  TRUST_PROXY: trustedProxies.default([]),
-  /** Requests per client IP, endpoint and window. */
-  THROTTLE_LIMIT: positiveInt.default(100),
-  THROTTLE_TTL_SECONDS: positiveInt.default(60),
-  GLITCHTIP_DSN: glitchtipDsn,
-});
+export const envSchema = z
+  .object({
+    NODE_ENV: nodeEnv,
+    HOST: z.string().min(1).default('0.0.0.0'),
+    PORT: port.default(3000),
+    LOG_LEVEL: logLevel,
+    /** Supabase transaction-pooler URL with the `enduva_api_login` role (ADR-0002). */
+    DATABASE_URL: databaseUrl(API_LOGIN),
+    /** Pool size per process (06-deployment → Connection budget). */
+    DATABASE_POOL_MAX: positiveInt.max(100).default(10),
+    /** How long a checkout may wait for a connection, queued or new, before it fails (node-postgres). */
+    DATABASE_CONNECT_TIMEOUT_MS: positiveInt.max(60_000).default(5_000),
+    /**
+     * Supabase Auth issuer, compared exactly with a token's `iss`: `https://<project-ref>.supabase.co/auth/v1`, locally
+     * `http://127.0.0.1:54321/auth/v1`. The JWKS is fetched from `<issuer>/.well-known/jwks.json`.
+     */
+    AUTH_ISSUER: z.string().refine(isIssuer, {
+      error: 'must be the exact https issuer URL without a trailing slash (http only on a loopback host)',
+    }),
+    /** The one asymmetric algorithm the project signs access tokens with. HS256 and `none` are never accepted. */
+    AUTH_JWT_ALGORITHM: z.enum(['ES256', 'RS256']).default('ES256'),
+    /** Trusted ingress proxies (addresses/CIDRs). Empty: `X-Forwarded-For` is ignored and the socket peer is the client. */
+    TRUST_PROXY: trustedProxies.default([]),
+    /** Requests per client IP, endpoint and window. */
+    THROTTLE_LIMIT: positiveInt.default(100),
+    THROTTLE_TTL_SECONDS: positiveInt.default(60),
+    GLITCHTIP_DSN: glitchtipDsn,
+    /**
+     * Supabase project URL and secret key for Storage: the API streams private files (data exports) to their owner
+     * (02-architecture → Authorisation). Set together; without them file downloads answer `503 storage_unavailable`.
+     */
+    SUPABASE_URL: supabaseUrl,
+    /** Never logged. */
+    SUPABASE_SECRET_KEY: supabaseSecretKey,
+  })
+  .refine(supabaseTogether, supabaseTogetherError);
 
 export type Env = z.output<typeof envSchema>;
 
 /** Environment of the worker process (`dist/worker.js`). */
 export const workerEnvSchema = z
   .object({
-    NODE_ENV: envSchema.shape.NODE_ENV,
-    LOG_LEVEL: envSchema.shape.LOG_LEVEL,
+    NODE_ENV: nodeEnv,
+    LOG_LEVEL: logLevel,
     /** Supabase session-pooler URL with the `enduva_worker_login` role (ADR-0002, 06-deployment → Connections). */
     DATABASE_URL: databaseUrl(WORKER_LOGIN),
     /** Pool size per process, pg-boss maintenance included (06-deployment → Connection budget). */
     DATABASE_POOL_MAX: positiveInt.max(100).default(5),
-    /**
-     * Supabase project URL for the Auth Admin API (account deletion): `https://<project-ref>.supabase.co`. Set
-     * together with the secret key; without both the worker runs no account deletions (local image checks).
-     */
     GLITCHTIP_DSN: glitchtipDsn,
-    SUPABASE_URL: z
-      .string()
-      .refine((value) => isIssuer(value) && URL.parse(value)?.pathname === '/', {
-        error: 'must be the exact https project URL, no path or trailing slash (http only on a loopback host)',
-      })
-      .optional(),
-    /** Supabase secret key (`sb_secret_…`), only for the Auth Admin API. Never logged. */
-    SUPABASE_SECRET_KEY: z.string().min(1).optional(),
+    /**
+     * Supabase project URL for the Auth Admin API and Storage (account deletion, data export). Set together with the
+     * secret key; without both the worker runs neither (local image checks).
+     */
+    SUPABASE_URL: supabaseUrl,
+    /** Supabase secret key (`sb_secret_…`), for the Auth Admin API and Storage. Never logged. */
+    SUPABASE_SECRET_KEY: supabaseSecretKey,
   })
-  .refine((env) => (env.SUPABASE_URL === undefined) === (env.SUPABASE_SECRET_KEY === undefined), {
-    error: 'must be set together with SUPABASE_URL',
-    path: ['SUPABASE_SECRET_KEY'],
-  });
+  .refine(supabaseTogether, supabaseTogetherError);
 
 export type WorkerEnv = z.output<typeof workerEnvSchema>;
 

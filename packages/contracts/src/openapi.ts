@@ -1,6 +1,8 @@
 import * as z from 'zod';
 import { createDocument, type ZodOpenApiResponseObject } from 'zod-openapi';
 
+import { Consent, ConsentList, ConsentPurpose, ConsentUpdate } from './consent.js';
+import { DataExport } from './data-export.js';
 import { HealthStatus } from './health.js';
 import { AccountDeletion, Me, MeUpdate } from './me.js';
 import { Problem, PROBLEM_CONTENT_TYPE } from './problem.js';
@@ -143,6 +145,7 @@ export const openApiDocument = createDocument(
           responses: {
             '200': json('The updated profile', Me, cacheHeaders(strongEtag)),
             '400': problem('`bad_request`: the body is invalid. Echoes no input'),
+            '403': problem('`consent_required`: the update sets health data without an active `health_data` consent'),
             '412': problem('`precondition_failed`: `If-Match` is outdated or not a single strong tag of this user'),
             '428': problem('`precondition_required`: `If-Match` is missing'),
             ...authenticatedErrors,
@@ -162,6 +165,73 @@ export const openApiDocument = createDocument(
             },
             '400': problem('`bad_request`: the body is not the confirmation'),
             ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/me/consents': {
+        get: {
+          operationId: 'listConsents',
+          summary: 'The current state of every consent purpose',
+          responses: {
+            '200': json('One entry per purpose', ConsentList, z.object({ 'Cache-Control': noStore })),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/me/consents/{purpose}': {
+        put: {
+          operationId: 'updateConsent',
+          summary: 'Grant or withdraw one consent purpose',
+          description:
+            'Each purpose is its own decision. Withdrawing `health_data` stops all ingestion and processing of health data at once; export and deletion stay available.',
+          requestParams: { path: z.object({ purpose: ConsentPurpose }) },
+          requestBody: { required: true, content: { 'application/json': { schema: ConsentUpdate } } },
+          responses: {
+            '200': json("The purpose's new state", Consent, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: unknown purpose or invalid body. Echoes no input'),
+            '409': problem('`consent_version_outdated`: `consentVersion` is not the current text version'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/me/export': {
+        get: {
+          operationId: 'getDataExport',
+          summary: "The status of the signed-in user's latest data export",
+          responses: {
+            '200': json('The latest export, or status `none`', DataExport, z.object({ 'Cache-Control': noStore })),
+            ...authenticatedErrors,
+          },
+        },
+        post: {
+          operationId: 'requestDataExport',
+          summary: 'Request a data export',
+          description:
+            'The server builds a ZIP of all of the user’s data (one JSON file per table, plus their original files) in the background; poll `GET` until it is `ready`. At most one export runs per user: while one is `pending`, this returns it instead of starting another.',
+          responses: {
+            '202': json('The pending export', DataExport, z.object({ 'Cache-Control': noStore })),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/me/export/download': {
+        get: {
+          operationId: 'downloadDataExport',
+          summary: 'Download the ready data export as a ZIP',
+          description:
+            'Streams the latest `ready` export until it expires (24 h). Needs the bearer token like every other call, so it is fetched by the app, never opened as a bare link.',
+          responses: {
+            '200': {
+              description: 'The ZIP',
+              headers: z.object({
+                'Cache-Control': noStore,
+                'Content-Disposition': z.string().optional().meta({ description: '`attachment` with a file name' }),
+              }),
+              content: { 'application/zip': { schema: z.string().meta({ format: 'binary' }) } },
+            },
+            '404': problem('`not_found`: no export is ready (none requested, still pending, failed or expired)'),
+            ...authenticatedErrors,
+            '503': problem('`database_unavailable`, `auth_unavailable` or `storage_unavailable`'),
           },
         },
       },

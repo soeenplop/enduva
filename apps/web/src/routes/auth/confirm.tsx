@@ -42,7 +42,8 @@ function ConfirmPage() {
       ok: false,
       error: 'unavailable',
     }));
-    if (result.ok) return window.location.assign('/profile');
+    // A new account starts with onboarding, which sends an onboarded one on to the profile.
+    if (result.ok) return window.location.assign('/onboarding');
     setPending(false);
     setOutcome(result);
   }

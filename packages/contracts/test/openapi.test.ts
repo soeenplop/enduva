@@ -24,6 +24,7 @@ const me = {
   birthDate: '1990-02-28',
   sex: null,
   heightCm: 181.5,
+  goals: ['endurance'],
   locale: 'de',
   timeZone: 'Europe/Berlin',
   role: 'user',
@@ -39,7 +40,12 @@ describe('OpenAPI document', () => {
       'GET /v1/health',
       'GET /v1/health/ready',
       'GET /v1/me',
+      'GET /v1/me/consents',
+      'GET /v1/me/export',
+      'GET /v1/me/export/download',
       'PATCH /v1/me',
+      'POST /v1/me/export',
+      'PUT /v1/me/consents/{purpose}',
     ]);
     const ids = operations.map((o) => o.op.operationId);
     expect(new Set(ids).size).toBe(ids.length);
