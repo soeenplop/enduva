@@ -339,7 +339,8 @@ describe.skipIf(stack === undefined)('account boundaries', () => {
     await menu.click();
     await Promise.all([page.waitForURL(`${origin}/`), sheet.getByRole('button', { name: 'Sign out' }).click()]);
     await page.getByRole('heading', { name: 'Welcome to Enduva' }).waitFor();
-    expect(await page.getByRole('link', { name: 'Sign in' }).count()).toBe(1);
+    // Signed out: the phone header offers sign-in once (the welcome page has its own link).
+    expect(await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).count()).toBe(1);
     expect(errors).toEqual([]);
     await close();
   });
