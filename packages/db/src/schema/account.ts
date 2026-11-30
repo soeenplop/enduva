@@ -5,6 +5,7 @@ import {
   date,
   index,
   jsonb,
+  primaryKey,
   real,
   smallint,
   text,
@@ -232,4 +233,22 @@ export const dataExports = app.table(
     check('data_exports_status_check', sql`${t.status} in ('pending', 'ready', 'failed', 'expired')`),
     check('data_exports_ready_expires_check', sql`${t.status} <> 'ready' or ${t.expiresAt} is not null`),
   ],
+);
+
+/**
+ * Sign in with Apple refresh tokens (task 0.14), one per Apple client ID the user signed in with: the iOS bundle ID or
+ * the web Services ID. Apple revokes a token only with the client ID it was issued to, so account deletion revokes
+ * each row with its own `client_id` (TN3194) before the profile cascade removes it. The token is AES-256-GCM
+ * encrypted by the API (`APPLE_TOKEN_ENCRYPTION_KEY`); the database never sees it in clear.
+ */
+export const appleTokens = app.table(
+  'apple_tokens',
+  {
+    userId: userIdRef(),
+    clientId: text('client_id').notNull(),
+    refreshTokenCiphertext: text('refresh_token_ciphertext').notNull(),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.clientId] })],
 );

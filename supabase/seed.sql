@@ -43,6 +43,11 @@ select gen_random_uuid(), id, id::text, 'email',
 from auth.users
 where email like 'athlete._@example.com';
 
+-- B also signs in with Apple (task 0.14): app.apple_subject() returns this `sub` for B and null for A.
+insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
+values (gen_random_uuid(), '0000000b-0000-4000-8000-00000000000b', '000123.seed-apple-b.0001', 'apple',
+  '{"sub": "000123.seed-apple-b.0001", "email": "athlete.b@example.com", "email_verified": true}', now(), now(), now());
+
 -- A and B have rows in every account table, so the cross-tenant suite has something to (not) find. C and D are the
 -- suite's fixtures for creating a profile and settings.
 insert into app.profiles (user_id, display_name, locale, time_zone)
@@ -76,3 +81,9 @@ insert into app.data_exports (user_id, status, completed_at, expires_at)
 values
   ('0000000a-0000-4000-8000-00000000000a', 'expired', now(), now()),
   ('0000000b-0000-4000-8000-00000000000b', 'failed', now(), null);
+
+-- Placeholder ciphertexts (task 0.14): never decrypted in tests that read the seed.
+insert into app.apple_tokens (user_id, client_id, refresh_token_ciphertext)
+values
+  ('0000000a-0000-4000-8000-00000000000a', 'de.enduva.app', 'seed-a'),
+  ('0000000b-0000-4000-8000-00000000000b', 'de.enduva.web', 'seed-b');

@@ -1,6 +1,7 @@
 export { app } from './app.js';
 export {
   accountDeletions,
+  appleTokens,
   consentSources,
   consents,
   dataExports,

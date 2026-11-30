@@ -80,6 +80,10 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
       sql`insert into app.entitlements (user_id, tier, source) values (${session.userId}, 'premium', 'manual')`,
     );
     await admin.execute(sql`insert into app.data_exports (user_id) values (${session.userId})`);
+    await admin.execute(
+      sql`insert into app.apple_tokens (user_id, client_id, refresh_token_ciphertext)
+          values (${session.userId}, 'de.enduva.app', 'ciphertext')`,
+    );
     const data = JSON.stringify({ userId: session.userId });
     const { rows } = await admin.execute<{ id: string }>(
       sql`insert into pgboss.job (name, data, state, start_after, output)

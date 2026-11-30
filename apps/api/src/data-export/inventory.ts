@@ -13,7 +13,16 @@ export const EXPORTED_TABLES = [
   'consents',
   'devices',
   'data_exports',
+  'apple_tokens',
 ] as const;
+
+/**
+ * Columns left out of a table's export: secrets, even encrypted ones, never go into a ZIP the user may pass around.
+ * The row itself (which Apple client the account signed in with, and when) is exported.
+ */
+export const OMITTED_COLUMNS: Readonly<Partial<Record<(typeof EXPORTED_TABLES)[number], readonly string[]>>> = {
+  apple_tokens: ['refresh_token_ciphertext'],
+};
 
 /** Tables with a `user_id` that aren't exported, and why. */
 export const NOT_EXPORTED: Readonly<Record<string, string>> = {

@@ -82,6 +82,7 @@ describe('schema app', () => {
     );
     expect(rows.map((row) => row.table)).toEqual([
       'account_deletions',
+      'apple_tokens',
       'consents',
       'data_exports',
       'devices',
@@ -111,7 +112,7 @@ describe('schema app', () => {
           union all
           select 'function', proname::text from pg_proc
           where pronamespace = 'app'::regnamespace and pg_get_userbyid(proowner) <> 'enduva_owner'
-            and oid <> 'app.auth_session_active()'::regprocedure
+            and oid not in ('app.auth_session_active()'::regprocedure, 'app.apple_subject()'::regprocedure)
           union all
           select 'schema', nspname::text from pg_namespace
           where nspname = 'app' and pg_get_userbyid(nspowner) like 'enduva\\_%'`,
@@ -119,16 +120,24 @@ describe('schema app', () => {
     expect(rows).toEqual([]);
   });
 
-  // The session check reads Supabase's `auth` schema, which only the migration role can (ADR-0002 → Session check).
-  it('has exactly one SECURITY DEFINER function: the session check, owned by postgres and callable by the API only', async () => {
+  // The session check and the Apple identity lookup read Supabase's `auth` schema, which only the migration role can
+  // (ADR-0002 → Session check).
+  it('has exactly two SECURITY DEFINER functions, owned by postgres and callable by the API only', async () => {
     const rows = await query(
       sql`select p.oid::regprocedure::text as function, pg_get_userbyid(p.proowner)::text as owner, p.proconfig as config,
                  p.provolatile as volatility,
                  array(select a.grantee::regrole::text from aclexplode(p.proacl) a
                        where a.privilege_type = 'EXECUTE' and a.grantee <> p.proowner order by 1) as execute
-          from pg_proc p where p.pronamespace = 'app'::regnamespace and p.prosecdef`,
+          from pg_proc p where p.pronamespace = 'app'::regnamespace and p.prosecdef order by 1`,
     );
     expect(rows).toEqual([
+      {
+        function: 'app.apple_subject()',
+        owner: 'postgres',
+        config: ['search_path=pg_catalog, pg_temp'],
+        volatility: 's',
+        execute: ['enduva_api'],
+      },
       {
         function: 'app.auth_session_active()',
         owner: 'postgres',
@@ -142,9 +151,11 @@ describe('schema app', () => {
   it('runs the session check and its helper with pg_temp last on the search path', async () => {
     const rows = await query(
       sql`select p.proname::text as function, p.proconfig as config from pg_proc p
-          where p.oid in ('app.auth_session_active()'::regprocedure, 'app.current_user_id()'::regprocedure) order by 1`,
+          where p.oid in ('app.auth_session_active()'::regprocedure, 'app.current_user_id()'::regprocedure,
+                          'app.apple_subject()'::regprocedure) order by 1`,
     );
     expect(rows).toEqual([
+      { function: 'apple_subject', config: ['search_path=pg_catalog, pg_temp'] },
       { function: 'auth_session_active', config: ['search_path=pg_catalog, pg_temp'] },
       { function: 'current_user_id', config: ['search_path=pg_catalog, pg_temp'] },
     ]);
@@ -248,18 +259,21 @@ describe('runtime role grants', () => {
     );
     expect(rows.map((row) => row.grant)).toEqual([
       'enduva_api INSERT account_deletions(user_id)',
+      'enduva_api INSERT apple_tokens(client_id, refresh_token_ciphertext, user_id)',
       'enduva_api INSERT consents(consent_version, granted_source, purpose, user_id)',
       'enduva_api INSERT data_exports(user_id)',
       'enduva_api INSERT devices(auth_session_id, kind, last_seen_at, name, user_id)',
       'enduva_api INSERT profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, onboarding_completed_at, sex, time_zone, user_id)',
       'enduva_api INSERT user_settings(health_sync, notification_prefs, theme, user_id, week_start)',
       'enduva_api SELECT account_deletions(*)',
+      'enduva_api SELECT apple_tokens(*)',
       'enduva_api SELECT consents(*)',
       'enduva_api SELECT data_exports(*)',
       'enduva_api SELECT devices(*)',
       'enduva_api SELECT entitlements(*)',
       'enduva_api SELECT profiles(*)',
       'enduva_api SELECT user_settings(*)',
+      'enduva_api UPDATE apple_tokens(refresh_token_ciphertext)',
       'enduva_api UPDATE consents(revoked_at, revoked_source)',
       'enduva_api UPDATE devices(last_seen_at, name, revoked_at)',
       'enduva_api UPDATE profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, onboarding_completed_at, sex, time_zone)',
@@ -267,6 +281,7 @@ describe('runtime role grants', () => {
       'enduva_worker DELETE profiles(*)',
       'enduva_worker INSERT entitlements(external_id, source, tier, user_id, valid_from, valid_until)',
       'enduva_worker SELECT account_deletions(*)',
+      'enduva_worker SELECT apple_tokens(*)',
       'enduva_worker SELECT consents(*)',
       'enduva_worker SELECT data_exports(*)',
       'enduva_worker SELECT devices(*)',

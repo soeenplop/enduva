@@ -7,7 +7,7 @@ import { strToU8, zipSync, type Zippable } from 'fflate';
 
 import { withActiveUser } from '../account-deletion/purge.js';
 import type { Storage } from '../storage/storage.js';
-import { EXPORT_BUCKET, EXPORT_TTL_HOURS, EXPORTED_TABLES, exportObjectPath } from './inventory.js';
+import { EXPORT_BUCKET, EXPORT_TTL_HOURS, EXPORTED_TABLES, exportObjectPath, OMITTED_COLUMNS } from './inventory.js';
 
 export interface ExportDeps {
   readonly db: Database;
@@ -25,8 +25,11 @@ async function readTables(db: Database, userId: string): Promise<Record<string, 
     const tables: Record<string, unknown[]> = {};
     for (const table of EXPORTED_TABLES) {
       // RLS (`own_rows`) limits every read to the user; Postgres renders the rows as JSON (ISO timestamps).
+      // As an array literal (`{a,b}`); the names are constants above.
+      const omitted = `{${(OMITTED_COLUMNS[table] ?? []).join(',')}}`;
       const { rows } = await tx.execute<{ rows: unknown[] }>(
-        sql`select coalesce(json_agg(t), '[]'::json) as rows from ${sql.identifier('app')}.${sql.identifier(table)} t`,
+        sql`select coalesce(json_agg(to_jsonb(t) - ${omitted}::text[]), '[]'::json) as rows
+            from ${sql.identifier('app')}.${sql.identifier(table)} t`,
       );
       tables[table] = rows[0]?.rows ?? [];
     }
