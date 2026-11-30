@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emailFlowOutcome, linkOutcome, signInOutcome } from '../src/auth/outcomes';
+import { emailFlowOutcome, linkOutcome, signInOutcome, signUpOutcome } from '../src/auth/outcomes';
 
 const failure = (status: number, code: string) => ({ ok: false, status, code }) as const;
 
@@ -19,6 +19,18 @@ describe('emailFlowOutcome', () => {
     [failure(503, 'unexpected_response'), 'unavailable'],
     [failure(400, 'validation_failed'), 'unavailable'],
   ])('maps %j to %s', (result, error) => expect(emailFlowOutcome(result)).toEqual({ ok: false, error }));
+});
+
+describe('signUpOutcome', () => {
+  it('reports the sign-up lock as signup_closed', () =>
+    expect(signUpOutcome(failure(422, 'signup_disabled'))).toEqual({ ok: false, error: 'signup_closed' }));
+
+  it.each([
+    [{ ok: true } as const, { ok: true }],
+    [failure(422, 'user_already_exists'), { ok: true }],
+    [failure(422, 'weak_password'), { ok: false, error: 'weak_password' }],
+    [failure(503, 'unexpected_response'), { ok: false, error: 'unavailable' }],
+  ])('answers %j like the other email flows', (result, outcome) => expect(signUpOutcome(result)).toEqual(outcome));
 });
 
 describe('signInOutcome', () => {

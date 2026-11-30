@@ -44,7 +44,23 @@ function SignUpPage() {
 
   return (
     <AuthLayout>
-      {done ? (
+      {error === 'signup_closed' ? (
+        <AuthState
+          icon="lock_clock"
+          tone="closed"
+          title={m.sign_up_closed_title()}
+          focus
+          action={
+            <Link to="/sign-in" className={outlineAction}>
+              {m.auth_back_to_sign_in()}
+            </Link>
+          }
+        >
+          <p role="status" className="text-muted">
+            {m.auth_error_signup_closed()}
+          </p>
+        </AuthState>
+      ) : done ? (
         <AuthState
           icon="mark_email_unread"
           tone="pending"
