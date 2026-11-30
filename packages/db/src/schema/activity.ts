@@ -109,8 +109,8 @@ export const activities = app.table(
 
 /**
  * What the list and detail need from an activity's stream (ADR-0003): sizes, the chart preview, the route and the
- * splits. The full stream is the object `activity-streams/<user_id>/<activity_id>.json.gz`. Not synced; replaced on
- * every upload, and gone with its activity.
+ * splits. The full stream is the object `activity-streams/<user_id>/<activity_id>/<revision>.json.gz`. Not synced;
+ * replaced on every upload, and gone with its activity.
  */
 export const activityStreams = app.table(
   'activity_streams',
@@ -129,6 +129,8 @@ export const activityStreams = app.table(
     splits: jsonb('splits')
       .notNull()
       .default(sql`'[]'::jsonb`),
+    /** Names the current object; every upload writes a new one (ADR-0003 → Revisions). */
+    revision: uuid('revision').notNull().defaultRandom(),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },

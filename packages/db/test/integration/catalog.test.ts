@@ -274,7 +274,7 @@ describe('runtime role grants', () => {
     expect(rows.map((row) => row.grant)).toEqual([
       'enduva_api INSERT account_deletions(user_id)',
       'enduva_api INSERT activities(avg_cadence, avg_heart_rate, avg_speed_mps, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title, user_id)',
-      'enduva_api INSERT activity_streams(activity_id, channels, duration_s, preview, route_polyline, sample_count, splits, user_id)',
+      'enduva_api INSERT activity_streams(activity_id, channels, duration_s, preview, revision, route_polyline, sample_count, splits, user_id)',
       'enduva_api INSERT apple_tokens(client_id, refresh_token_ciphertext, user_id)',
       'enduva_api INSERT consents(consent_version, granted_source, purpose, user_id)',
       'enduva_api INSERT data_exports(user_id)',
@@ -296,7 +296,7 @@ describe('runtime role grants', () => {
       'enduva_api SELECT sync_state(*)',
       'enduva_api SELECT user_settings(*)',
       'enduva_api UPDATE activities(avg_cadence, avg_heart_rate, avg_speed_mps, deleted_at, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title)',
-      'enduva_api UPDATE activity_streams(channels, duration_s, preview, route_polyline, sample_count, splits)',
+      'enduva_api UPDATE activity_streams(channels, duration_s, preview, revision, route_polyline, sample_count, splits)',
       'enduva_api UPDATE apple_tokens(refresh_token_ciphertext)',
       'enduva_api UPDATE consents(revoked_at, revoked_source)',
       'enduva_api UPDATE devices(last_seen_at, name, revoked_at)',

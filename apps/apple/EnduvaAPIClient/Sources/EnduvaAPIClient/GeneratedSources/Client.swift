@@ -3368,7 +3368,7 @@ public struct Client: APIProtocol {
     }
     /// Upload or replace the full stream
     ///
-    /// Body: gzip of an `enduva-stream-1` JSON file, at most 8 MiB compressed and 32 MiB decompressed, at most 100,000 samples. Every column is as long as `time`, which strictly increases. Needs an active `health_data` consent. Returns the derived data the detail shows.
+    /// Body: gzip of an `enduva-stream-1` JSON file, at most 8 MiB compressed and 32 MiB decompressed, at most 100,000 samples. Every column is as long as `time`, which strictly increases; `distance` never decreases. Needs an active `health_data` consent. Replaces an earlier stream and changes the detail’s ETag. Returns the derived data the detail shows.
     ///
     /// - Remark: HTTP `PUT /v1/activities/{id}/streams`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/streams/put(putActivityStreams)`.
@@ -3531,6 +3531,28 @@ public struct Client: APIProtocol {
                         preconditionFailure("bestContentType chose an invalid content type.")
                     }
                     return .notFound(.init(body: body))
+                case 408:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.putActivityStreams.Output.RequestTimeout.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/problem+json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/problem+json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.Problem.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .application_problem_plus_json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .requestTimeout(.init(body: body))
                 case 413:
                     let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
                     let body: Operations.putActivityStreams.Output.ContentTooLarge.Body

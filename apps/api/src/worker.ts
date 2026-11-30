@@ -101,7 +101,14 @@ const streamPurge = removePurgedStreams(
 );
 const purgeSyncData = async (): Promise<void> => {
   try {
-    const counts = await purgeSync(db, syncRegistry, streamPurge);
+    // A failing user (e.g. Storage down for their stream objects) keeps their tombstones; the others are purged.
+    const counts = await purgeSync(db, syncRegistry, {
+      beforePurge: streamPurge,
+      onError: (error) => {
+        logger.error({ err: safeError(error) }, "a user's sync purge failed, retrying on the next run");
+        captureError(error);
+      },
+    });
     if (counts.users > 0) logger.info(counts, 'expired sync data purged');
   } catch (error) {
     logger.error({ err: safeError(error) }, 'sync purge failed, retrying on the next run');

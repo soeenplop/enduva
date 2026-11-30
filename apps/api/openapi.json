@@ -1956,7 +1956,7 @@
       "put": {
         "operationId": "putActivityStreams",
         "summary": "Upload or replace the full stream",
-        "description": "Body: gzip of an `enduva-stream-1` JSON file, at most 8 MiB compressed and 32 MiB decompressed, at most 100,000 samples. Every column is as long as `time`, which strictly increases. Needs an active `health_data` consent. Returns the derived data the detail shows.",
+        "description": "Body: gzip of an `enduva-stream-1` JSON file, at most 8 MiB compressed and 32 MiB decompressed, at most 100,000 samples. Every column is as long as `time`, which strictly increases; `distance` never decreases. Needs an active `health_data` consent. Replaces an earlier stream and changes the detail’s ETag. Returns the derived data the detail shows.",
         "parameters": [
           {
             "in": "path",
@@ -2042,6 +2042,16 @@
           },
           "404": {
             "description": "`not_found`: no such live activity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "`request_timeout`: the body took longer than 60 s",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2931,7 +2941,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, forbidden, consent_required, not_found, method_not_allowed, apple_not_linked, apple_account_mismatch, consent_version_outdated, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable"
+            "description": "Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, forbidden, consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable"
           },
           "detail": {
             "type": "string"

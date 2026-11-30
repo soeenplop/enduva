@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 
 import {
@@ -29,20 +30,29 @@ import {
   ActivityUpdate,
   STREAM_MAX_UPLOAD_BYTES,
 } from '@enduva/contracts';
-import type { Transaction } from '@enduva/db';
+import type { Database, Transaction } from '@enduva/db';
 import { HUNDRED_METRES_M, KILOMETRE_M, speedMps, speedToPace } from '@enduva/domain';
 import { type SQL, sql } from 'drizzle-orm';
-import type { Request, Response } from 'express';
+import type { Response } from 'express';
 import * as z from 'zod';
 
 import { assertHealthDataConsent } from '../consent/consent.js';
 import { STORAGE } from '../data-export/data-export.controller.js';
-import { type IdentifiedRequest, RequestTx } from '../db/request-transaction.js';
-import { ifMatchVersion, resourceEtag } from '../me/etag.js';
+import { DATABASE } from '../db/database.js';
+import { type IdentifiedRequest, OwnTransactions, RequestTx, withRequestUser } from '../db/request-transaction.js';
+import { resourceEtag } from '../me/etag.js';
 import { ProblemException } from '../problem/problem.js';
 import type { Storage } from '../storage/storage.js';
 import { ACTIVITY_COLUMNS } from './activity-entity.js';
-import { parseStream, serializeStream, STREAM_BUCKET, streamObjectPath, summarizeStream } from './streams.js';
+import {
+  parseStream,
+  readBody,
+  serializeStream,
+  STREAM_BUCKET,
+  STREAM_UPLOAD_TIMEOUT_MS,
+  streamObjectPath,
+  summarizeStream,
+} from './streams.js';
 
 // REST view of the synced activities (task 1.1). Reads and deletes work without consent; edits need the health-data
 // consent like a sync upsert. Writers outside the push lock the user's feed first (`app.sync_begin()`, ADR-0004), and
@@ -95,6 +105,7 @@ type StreamRow = {
   readonly preview: ActivityStreams['preview'];
   readonly route_polyline: string | null;
   readonly splits: ActivityStreams['splits'];
+  readonly revision: string;
   readonly updated_at: string;
 };
 
@@ -121,17 +132,12 @@ async function streamRow(tx: Transaction, id: string): Promise<StreamRow | undef
   return rows[0]?.row;
 }
 
-/** The request body, at most `max` bytes: `413 payload_too_large` beyond. */
-async function readBody(request: Request, max: number): Promise<Buffer> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of request as AsyncIterable<Buffer>) {
-    size += chunk.length;
-    if (size > max) throw new ProblemException('payload_too_large');
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
-}
+/**
+ * The strong ETag of the detail: it shows the activity and its stream's derived data, so the tag covers the
+ * activity's version and the stream revision (ADR-0003 → REST representation).
+ */
+const detailEtag = (row: Row, streams: StreamRow | undefined) =>
+  resourceEtag(ETAG_KIND, row.id, row.version, streams?.revision ?? 'none');
 
 const CursorWire = z.strictObject({ s: z.iso.datetime({ offset: true }), i: z.uuid() });
 
@@ -155,7 +161,10 @@ async function liveRow(tx: Transaction, id: string, lock = false): Promise<Row |
 
 @Controller('activities')
 export class ActivitiesController {
-  constructor(@Inject(STORAGE) private readonly storage: Storage | undefined) {}
+  constructor(
+    @Inject(STORAGE) private readonly storage: Storage | undefined,
+    @Inject(DATABASE) private readonly db: Database,
+  ) {}
 
   /** Live activities, newest first, with optional sport and start-time filters; cursor-paginated. */
   @Get()
@@ -189,58 +198,82 @@ export class ActivitiesController {
   ): Promise<Activity> {
     const row = await liveRow(tx, id);
     if (row === undefined) throw new ProblemException('not_found');
-    response.setHeader('ETag', resourceEtag(ETAG_KIND, row.id, row.version));
-    return detail(row, await streamRow(tx, id));
+    const streams = await streamRow(tx, row.id);
+    response.setHeader('ETag', detailEtag(row, streams));
+    return detail(row, streams);
   }
 
   /**
-   * Uploads the full stream as gzip JSON (`Content-Type: application/gzip`, ADR-0003): validated, stored as a private
-   * object and summarised into the preview, route and splits. Replaces an earlier stream. Needs a live activity and
-   * the health-data consent. Doesn't change the activity's version.
+   * Uploads the full stream as gzip JSON (`Content-Type: application/gzip`, ADR-0003): validated, stored as a new
+   * revision's object and summarised into the preview, route and splits, replacing an earlier stream. Needs a live
+   * activity and the health-data consent; doesn't change the activity's version. The body is read before any
+   * database work, so a slow client holds no pooled connection (ADR-0003 → Revisions).
    */
   @Put(':id/streams')
+  @OwnTransactions()
   @Header('Cache-Control', 'no-store')
   async putStreams(
-    @RequestTx() tx: Transaction,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Req() request: IdentifiedRequest,
+    @Res({ passthrough: true }) response: Response,
   ): Promise<ActivityStreams> {
+    const { claims } = request;
+    if (claims === undefined) throw new ProblemException('unauthorized');
     if (request.headers['content-type']?.split(';')[0]?.trim().toLowerCase() !== 'application/gzip')
       throw new ProblemException('unsupported_media_type');
-    const stream = parseStream(await readBody(request, STREAM_MAX_UPLOAD_BYTES));
-    await assertHealthDataConsent(tx);
-    // Locked, so a delete or purge of the activity waits until the stream row is written.
-    const { rows } = await tx.execute<{ user_id: string; sport: Activity['sport'] }>(
-      sql`select user_id, sport from app.activities where id = ${id} and deleted_at is null for share`,
+    // A refused body is drained, and the connection closed after the problem response.
+    const body = await readBody(request, STREAM_MAX_UPLOAD_BYTES, STREAM_UPLOAD_TIMEOUT_MS, () =>
+      response.setHeader('Connection', 'close'),
     );
-    const activity = rows[0];
-    if (activity === undefined) throw new ProblemException('not_found');
-    if (this.storage === undefined) throw new ProblemException('storage_unavailable');
-    const derived = summarizeStream(stream, activity.sport);
-    await this.storage
-      .upload(STREAM_BUCKET, streamObjectPath(activity.user_id, id), serializeStream(stream), 'application/gzip')
-      .catch(() => {
-        throw new ProblemException('storage_unavailable');
-      });
-    const values = {
-      sampleCount: derived.sampleCount,
-      durationS: derived.durationS,
-      channels: `{${derived.channels.join(',')}}`,
-      preview: JSON.stringify(derived.preview),
-      routePolyline: derived.routePolyline,
-      splits: JSON.stringify(derived.splits),
-    };
-    const { rows: written } = await tx.execute<{ row: StreamRow }>(
-      sql`insert into app.activity_streams as s
-            (activity_id, user_id, sample_count, duration_s, channels, preview, route_polyline, splits)
-          values (${id}, app.current_user_id(), ${values.sampleCount}, ${values.durationS}, ${values.channels},
-                  ${values.preview}, ${values.routePolyline}, ${values.splits})
-          on conflict (activity_id) do update set sample_count = excluded.sample_count,
-            duration_s = excluded.duration_s, channels = excluded.channels, preview = excluded.preview,
-            route_polyline = excluded.route_polyline, splits = excluded.splits
-          returning to_jsonb(s) as row`,
-    );
-    return streamsOf(written[0]!.row);
+    const stream = parseStream(body);
+    const { storage } = this;
+    if (storage === undefined) throw new ProblemException('storage_unavailable');
+
+    const { streams, replaced } = await withRequestUser(this.db, claims, async (tx) => {
+      await assertHealthDataConsent(tx);
+      // Locked, so a delete waits until the stream row is written. The id is the stored one: canonical lower case,
+      // whatever spelling the route had, so every key of the activity lives under one folder.
+      const { rows } = await tx.execute<{ id: string; user_id: string; sport: Activity['sport'] }>(
+        sql`select id, user_id, sport from app.activities where id = ${id} and deleted_at is null for share`,
+      );
+      const activity = rows[0];
+      if (activity === undefined) throw new ProblemException('not_found');
+      const derived = summarizeStream(stream, activity.sport);
+      // One upload per activity at a time, the first one included: the row and the object it names always come from
+      // the same upload. Taken after the ownership check, so nobody waits on another user's activity.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`activity_streams:${activity.id}`}, 0))`);
+      const previous = await streamRow(tx, activity.id);
+      const revision = randomUUID();
+      await storage
+        .upload(
+          STREAM_BUCKET,
+          streamObjectPath(activity.user_id, activity.id, revision),
+          serializeStream(stream),
+          'application/gzip',
+        )
+        .catch(() => {
+          throw new ProblemException('storage_unavailable');
+        });
+      const { rows: written } = await tx.execute<{ row: StreamRow }>(
+        sql`insert into app.activity_streams as s
+              (activity_id, user_id, sample_count, duration_s, channels, preview, route_polyline, splits, revision)
+            values (${activity.id}, app.current_user_id(), ${derived.sampleCount}, ${derived.durationS},
+                    ${`{${derived.channels.join(',')}}`}, ${JSON.stringify(derived.preview)}, ${derived.routePolyline},
+                    ${JSON.stringify(derived.splits)}, ${revision})
+            on conflict (activity_id) do update set sample_count = excluded.sample_count,
+              duration_s = excluded.duration_s, channels = excluded.channels, preview = excluded.preview,
+              route_polyline = excluded.route_polyline, splits = excluded.splits, revision = excluded.revision
+            returning to_jsonb(s) as row`,
+      );
+      return {
+        streams: streamsOf(written[0]!.row),
+        replaced:
+          previous === undefined ? undefined : streamObjectPath(activity.user_id, activity.id, previous.revision),
+      };
+    });
+    // After the commit, best effort: a leftover old object is never served and goes with the activity's purge.
+    if (replaced !== undefined) await storage.remove(STREAM_BUCKET, [replaced]).catch(() => undefined);
+    return streams;
   }
 
   /**
@@ -254,14 +287,16 @@ export class ActivitiesController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile> {
-    const { rows } = await tx.execute<{ user_id: string }>(
-      sql`select a.user_id from app.activities a join app.activity_streams s on s.activity_id = a.id
+    // The key from the stored ids and the row's revision: the object of exactly the derived data the detail shows.
+    const { rows } = await tx.execute<{ id: string; user_id: string; revision: string }>(
+      sql`select a.id, a.user_id, s.revision from app.activities a join app.activity_streams s on s.activity_id = a.id
           where a.id = ${id} and a.deleted_at is null`,
     );
-    const owner = rows[0]?.user_id;
-    if (owner === undefined) throw new ProblemException('not_found');
+    const found = rows[0];
+    if (found === undefined) throw new ProblemException('not_found');
     if (this.storage === undefined) throw new ProblemException('storage_unavailable');
-    const body = await this.storage.open(STREAM_BUCKET, streamObjectPath(owner, id)).catch(() => {
+    const path = streamObjectPath(found.user_id, found.id, found.revision);
+    const body = await this.storage.open(STREAM_BUCKET, path).catch(() => {
       throw new ProblemException('storage_unavailable');
     });
     if (body === undefined) throw new ProblemException('not_found');
@@ -270,8 +305,9 @@ export class ActivitiesController {
   }
 
   /**
-   * Edits the user-editable metadata. Needs `If-Match` with the ETag from `GET` (missing `428`, outdated `412`) and
-   * the health-data consent (`403 consent_required`).
+   * Edits the user-editable metadata. Needs `If-Match` with the current ETag of the detail (missing `428`, any other
+   * tag `412`, also after a stream replacement) and the health-data consent (`403 consent_required`). Returns the
+   * detail with its new tag.
    */
   @Patch(':id')
   @Header('Cache-Control', 'no-store')
@@ -285,12 +321,12 @@ export class ActivitiesController {
     if (ifMatch === undefined) throw new ProblemException('precondition_required');
     const parsed = ActivityUpdate.safeParse(body);
     if (!parsed.success) throw new ProblemException('bad_request');
-    const version = ifMatchVersion(ifMatch, id, ETAG_KIND);
     await assertHealthDataConsent(tx);
     await tx.execute(sql`select app.sync_begin()`);
     const current = await liveRow(tx, id, true);
     if (current === undefined) throw new ProblemException('not_found');
-    if (version !== current.version) throw new ProblemException('precondition_failed');
+    const streams = await streamRow(tx, current.id);
+    if (ifMatch.trim() !== detailEtag(current, streams)) throw new ProblemException('precondition_failed');
     const changes = Object.entries(parsed.data).map(
       ([field, value]) =>
         sql`${sql.identifier(ACTIVITY_COLUMNS[field as keyof typeof ACTIVITY_COLUMNS])} = ${value ?? null}`,
@@ -305,8 +341,8 @@ export class ActivitiesController {
                   returning to_jsonb(a) as row`,
             )
           ).rows[0]!.row;
-    response.setHeader('ETag', resourceEtag(ETAG_KIND, row.id, row.version));
-    return detail(row);
+    response.setHeader('ETag', detailEtag(row, streams));
+    return detail(row, streams);
   }
 
   /** Deletes the activity: a tombstone that devices pull (ADR-0004). Works without consent. `204`. */

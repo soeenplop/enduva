@@ -358,7 +358,7 @@ export const openApiDocument = createDocument(
           operationId: 'putActivityStreams',
           summary: 'Upload or replace the full stream',
           description:
-            'Body: gzip of an `enduva-stream-1` JSON file, at most 8 MiB compressed and 32 MiB decompressed, at most 100,000 samples. Every column is as long as `time`, which strictly increases. Needs an active `health_data` consent. Returns the derived data the detail shows.',
+            'Body: gzip of an `enduva-stream-1` JSON file, at most 8 MiB compressed and 32 MiB decompressed, at most 100,000 samples. Every column is as long as `time`, which strictly increases; `distance` never decreases. Needs an active `health_data` consent. Replaces an earlier stream and changes the detail’s ETag. Returns the derived data the detail shows.',
           requestParams: { path: activityId },
           requestBody: {
             required: true,
@@ -369,6 +369,7 @@ export const openApiDocument = createDocument(
             '400': problem('`bad_request`: not gzip, not a valid stream file'),
             '403': problem('`consent_required`: no active `health_data` consent'),
             '404': problem('`not_found`: no such live activity'),
+            '408': problem('`request_timeout`: the body took longer than 60 s'),
             '413': problem('`payload_too_large`'),
             '415': problem('`unsupported_media_type`: the body is not `application/gzip`'),
             ...authenticatedErrors,

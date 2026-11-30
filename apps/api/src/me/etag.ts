@@ -10,13 +10,14 @@ export function etag(userId: string, version: number): string {
 }
 
 /**
- * The same kind of tag for any versioned resource: `kind` and `id` go into the digest, so tags of two resources (or
- * two kinds) at the same version never match.
+ * The same kind of tag for any versioned resource: `kind`, `id` and `variant` go into the digest, so tags of two
+ * resources (or two kinds, or two variants) at the same version never match.
  */
-export function resourceEtag(kind: string, id: string, version: number): string {
+export function resourceEtag(kind: string, id: string, version: number, variant?: string): string {
   // The canonical (lower-case) UUID, as PostgreSQL returns it: the verifier also accepts an upper-case `sub`.
+  // `variant` covers parts of the representation outside the version, e.g. an activity's stream revision.
   const digest = createHash('sha256')
-    .update(`enduva.${kind}:${id.toLowerCase()}:${version}`)
+    .update(`enduva.${kind}:${id.toLowerCase()}:${version}${variant === undefined ? '' : `:${variant}`}`)
     .digest('base64url')
     .slice(0, 22);
   return `"${version}-${digest}"`;
