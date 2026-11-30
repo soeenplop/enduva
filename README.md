@@ -1,4 +1,4 @@
-<img src="assets/brand/concept-b/icon.svg" width="64" height="64" alt="Enduva icon">
+<img src="assets/brand/final/web/favicon.svg" width="64" height="64" alt="Enduva icon">
 
 # Enduva
 
