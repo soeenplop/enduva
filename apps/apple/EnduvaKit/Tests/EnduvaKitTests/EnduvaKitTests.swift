@@ -26,9 +26,22 @@ private func resolve(_ color: Color, _ scheme: ColorScheme) -> Color.Resolved {
     return color.resolve(in: environment)
 }
 
-@Test func theMarkStaysInsideTheIconGrid() {
-    let grid = CGRect(x: 0, y: 0, width: 1024, height: 1024)
-    #expect(grid.contains(BrandMark.sun.boundingRect))
-    #expect(grid.contains(BrandMark.bowl.boundingRect))
-    #expect(BrandMark.sun.boundingRect.maxY < BrandMark.bowl.boundingRect.minY)
+@Test func theBoltStaysInsideTheTile() {
+    let tile = CGRect(x: 0, y: 0, width: 32, height: 32)
+    let bounds = BrandMark.bolt.boundingRect
+    #expect(tile.insetBy(dx: 4, dy: 4).contains(bounds))
+    #expect(abs(bounds.midX - 16) < 1)
+}
+
+@Test func manropeIsBundledAndRegistered() {
+    Typography.registerFonts()
+    for name in ["Manrope-Bold", "Manrope-ExtraBold"] {
+        #expect(CTFontCopyPostScriptName(CTFontCreateWithName(name as CFString, 17, nil)) as String == name)
+    }
+}
+
+@Test func theLicenceTextsShipInThePackage() {
+    for name in LicensesList.files {
+        #expect(!LicensesList.text(name).isEmpty)
+    }
 }

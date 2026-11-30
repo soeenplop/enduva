@@ -1,0 +1,8 @@
+Third-party material in the Enduva web app (app.enduva.de)
+
+Material Symbols (the bolt in the brand mark, favicon and app icons)
+  Copyright Google LLC. Licensed under the Apache License, Version 2.0: Apache-2.0.txt
+  Source: https://github.com/google/material-design-icons, via @material-symbols/svg-400 0.49.0
+
+Manrope (variable font, self-hosted, packaged by Fontsource)
+  Copyright 2019 The Manrope Project Authors. Licensed under the SIL Open Font License 1.1: Manrope-OFL-1.1.txt

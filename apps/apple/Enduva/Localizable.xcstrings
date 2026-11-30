@@ -460,6 +460,23 @@
         }
       }
     },
+    "licenses.title" : {
+      "comment" : "Title of the screen and profile row that list third-party licences.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open-Source-Lizenzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open-source licences"
+          }
+        }
+      }
+    },
     "onboarding.finish" : {
       "comment" : "Button that saves onboarding.",
       "localizations" : {

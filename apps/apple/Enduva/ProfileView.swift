@@ -29,14 +29,19 @@ struct ProfileView: View {
                     case .signedOut, nil: ProgressView()
                     }
                 }
+                .fjordCard()
                 Section {
                     NavigationLink("consent.title") { ConsentsView(model: consents) }
+                    NavigationLink("licenses.title") { LicensesView() }
                 }
+                .fjordCard()
                 Section {
                     Button("signOut", role: .destructive) { Task { await auth.signOut() } }
                 }
-                DeleteAccountSection(auth: auth)
+                .fjordCard()
+                DeleteAccountSection(auth: auth).fjordCard()
             }
+            .fjordList()
             .navigationTitle(Text("profile.title"))
             .refreshable { await load() }
             .task { await load() }
