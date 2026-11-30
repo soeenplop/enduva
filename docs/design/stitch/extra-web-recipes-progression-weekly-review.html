@@ -1,0 +1,134 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enduva Nordic — Ergänzend: Rezepte, Progression &amp; Wochenrückblick</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex bg-light-surface">
+
+    <!-- Persistent Left Sidebar -->
+    <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:justify-between min-h-screen bg-light-surface-container-low border-r border-light-outline-variant p-gutter-lg shrink-0">
+      <div class="flex flex-col gap-gutter-xl">
+        <a href="../web-dashboard-nordic/EnduvaWebDashboardNordic.html" class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded bg-light-primary text-light-on-primary">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">bolt</span>
+          </span>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Enduva</span>
+        </a>
+        <nav aria-label="App-Navigation" class="flex flex-col gap-gutter-xs">
+          <a href="../web-dashboard-nordic/EnduvaWebDashboardNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container font-label text-label-lg">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">today</span>
+            <span>Heute</span>
+          </a>
+          <a href="../endurance-list-web-nordic/EnduvaEnduranceListWebNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container font-label text-label-lg">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">directions_run</span>
+            <span>Ausdauer</span>
+          </a>
+          <a href="../strength-library-web-nordic/EnduvaStrengthLibraryWebNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container font-label text-label-lg">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">fitness_center</span>
+            <span>Kraft</span>
+          </a>
+          <a href="../nutrition-web-nordic/EnduvaNutritionWebNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container font-label text-label-lg">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">restaurant</span>
+            <span>Ernährung</span>
+          </a>
+          <a href="../plan-web-nordic/EnduvaPlanWebNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container font-label text-label-lg">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">calendar_month</span>
+            <span>Wochenplan</span>
+          </a>
+        </nav>
+      </div>
+      <div class="flex items-center gap-gutter-sm pt-gutter-md border-t border-light-outline-variant">
+        <img src="images/avatar_lukas.jpg" alt="Lukas Weber" class="w-10 h-10 rounded-full object-cover border border-light-outline-variant" data-stitch-original-src="322de65ca5405ba6===../../images/avatar_lukas.jpg">
+        <div class="flex flex-col">
+          <span class="font-label text-label-lg text-light-on-surface">Lukas Weber</span>
+          <span class="font-body text-body-sm text-light-on-surface-variant">KW 48 · Rückblick</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="bg-light-surface border-b border-light-outline-variant px-gutter-xl h-16 flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Rezepte, Progression &amp; Wochenrückblick</h1>
+          <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Ergänzender v1-Umfang</span>
+        </div>
+      </header>
+
+      <main class="p-gutter-xl max-w-6xl w-full mx-auto flex flex-col gap-gutter-lg">
+        <!-- Weekly Review -->
+        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-headline-sm text-light-on-surface">Wochenrückblick · KW 48</h2>
+            <span class="font-label text-label-sm text-light-primary">4 / 5 Einheiten · 84 % Planerfüllung</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-gutter-md tabular-nums">
+            <div class="p-gutter-md rounded bg-light-surface-container-low"><span class="font-body text-body-sm text-light-on-surface-variant block">Ausdauer</span><span class="font-metric text-metric-lg text-light-primary">68,4 km</span></div>
+            <div class="p-gutter-md rounded bg-light-surface-container-low"><span class="font-body text-body-sm text-light-on-surface-variant block">Kraftvolumen</span><span class="font-metric text-metric-lg text-light-secondary">9.480 kg</span></div>
+            <div class="p-gutter-md rounded bg-light-surface-container-low"><span class="font-body text-body-sm text-light-on-surface-variant block">Ø Kalorien</span><span class="font-metric text-metric-lg text-light-on-surface">2.680 kcal</span></div>
+            <div class="p-gutter-md rounded bg-light-surface-container-low"><span class="font-body text-body-sm text-light-on-surface-variant block">Gewicht-Trend</span><span class="font-metric text-metric-lg text-light-on-surface">74,2 kg</span></div>
+          </div>
+        </section>
+
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+          <!-- Private Recipes -->
+          <article class="lg:col-span-6 h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <h2 class="font-headline text-headline-sm text-light-on-surface">Private Rezepte</h2>
+                <button type="button" class="px-gutter-sm py-gutter-xs rounded border border-light-primary text-light-primary font-label text-label-sm">Neues Rezept</button>
+              </div>
+              <div class="divide-y divide-light-outline-variant">
+                <div class="py-gutter-sm flex items-center justify-between">
+                  <div>
+                    <span class="font-label text-label-lg text-light-on-surface block">Hafer-Skyr-Bowl (4 Portionen)</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Pro Portion: 520 kcal · 38 g Protein · 64 g Carbs</span>
+                  </div>
+                  <button type="button" class="px-gutter-sm py-gutter-xs rounded bg-light-primary text-light-on-primary font-label text-label-sm">Loggen</button>
+                </div>
+                <div class="py-gutter-sm flex items-center justify-between">
+                  <div>
+                    <span class="font-label text-label-lg text-light-on-surface block">Lachs-Reis-Pfanne (2 Portionen)</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Pro Portion: 780 kcal · 46 g Protein · 72 g Carbs</span>
+                  </div>
+                  <button type="button" class="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant font-label text-label-sm">Loggen</button>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- AI Routine Suggestions & Progression -->
+          <article class="lg:col-span-6 h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-md">
+              <div class="flex items-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-light-primary" aria-hidden="true">trending_up</span>
+                <h2 class="font-headline text-headline-sm text-light-on-surface">KI-Routinenvorschläge &amp; Progression</h2>
+              </div>
+              <div class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-lg text-light-secondary">Rumänisches Kreuzheben: +2,5 kg</span>
+                <p class="font-body text-body-sm text-light-on-surface-variant">
+                  Alle 4 Sätze mit 95 kg × 8 bei RIR 2 sauber absolviert. Vorschlag für nächste Woche: 97,5 kg × 8.
+                </p>
+              </div>
+              <div class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-lg text-light-primary">Neue Routine: Sprunggelenk &amp; Hüftstabilität (20 Min)</span>
+                <p class="font-body text-body-sm text-light-on-surface-variant">
+                  Ergänzung für den Halbmarathon-Aufbau an lockeren Lauftagen.
+                </p>
+              </div>
+            </div>
+            <button type="button" class="w-full py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg">Progressions-Ziele übernehmen</button>
+          </article>
+        </section>
+      </main>
+    </div>
+  </div>
+
+
+</body></html>

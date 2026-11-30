@@ -1,0 +1,218 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enduva Nordic — iPhone Ausdauer &amp; Health-Import</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col bg-light-surface pb-20">
+
+    <!-- Sticky Header matching iPhone Shell -->
+    <header class="sticky top-0 z-20 bg-light-surface border-b border-light-outline-variant px-gutter-md py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex flex-col">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">KW 48 · 68,4 km</span>
+        <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface">Ausdauer</h1>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <button type="button" onclick="setMobileTab(&#39;import&#39;, document.querySelectorAll(&#39;.m-tab&#39;)[2])" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary font-label text-label-sm">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">favorite</span>
+          <span>Health</span>
+        </button>
+        <img src="images/avatar_lukas.jpg" alt="Lukas Weber" class="w-9 h-9 rounded-full object-cover border border-light-outline-variant" data-stitch-original-src="322de65ca5405ba6===../../images/avatar_lukas.jpg">
+      </div>
+    </header>
+
+    <main class="p-gutter-md flex flex-col gap-gutter-md">
+      <!-- Segmented Switcher -->
+      <div class="grid grid-cols-3 rounded bg-light-surface-container-low p-gutter-xs border border-light-outline-variant" role="tablist">
+        <button type="button" role="tab" aria-selected="true" onclick="setMobileTab(&#39;list&#39;, this)" class="m-tab py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary font-label text-label-sm">Liste</button>
+        <button type="button" role="tab" aria-selected="false" onclick="setMobileTab(&#39;detail&#39;, this)" class="m-tab py-gutter-xs rounded text-light-on-surface-variant font-label text-label-sm">Detail</button>
+        <button type="button" role="tab" aria-selected="false" onclick="setMobileTab(&#39;import&#39;, this)" class="m-tab py-gutter-xs rounded text-light-on-surface-variant font-label text-label-sm">Health-Import</button>
+      </div>
+
+      <!-- Tab 1: List -->
+      <section id="m-list" class="flex flex-col gap-gutter-md">
+        <div class="flex gap-gutter-xs overflow-x-auto pb-gutter-xs">
+          <span class="px-gutter-sm py-gutter-xs rounded bg-light-primary text-light-on-primary font-label text-label-sm shrink-0">Alle</span>
+          <span class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant font-label text-label-sm shrink-0">Laufen</span>
+          <span class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant font-label text-label-sm shrink-0">Radfahren</span>
+          <span class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant font-label text-label-sm shrink-0">Schwimmen</span>
+        </div>
+
+        <article onclick="setMobileTab(&#39;detail&#39;, document.querySelectorAll(&#39;.m-tab&#39;)[1])" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm cursor-pointer">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-light-primary">Laufen · Heute, 16:30</span>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">RPE 7</span>
+          </div>
+          <h2 class="font-headline text-headline-sm text-light-on-surface">Tempodauerlauf am See</h2>
+          <div class="flex items-baseline justify-between tabular-nums">
+            <span class="font-metric text-metric-md text-light-on-surface">14,2 km · 4:38 /km</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">1:05:48 · 162 bpm</span>
+          </div>
+        </article>
+
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-light-primary">Radfahren · Sa, 28. Nov</span>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">FIT-Upload</span>
+          </div>
+          <h2 class="font-headline text-headline-sm text-light-on-surface">Fjord-Runde Grundlagentour</h2>
+          <div class="flex items-baseline justify-between tabular-nums">
+            <span class="font-metric text-metric-md text-light-on-surface">54,8 km · 30,4 km/h</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">1:48:20 · 218 W</span>
+          </div>
+        </article>
+
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-light-primary">Schwimmen · Fr, 27. Nov</span>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">Watch</span>
+          </div>
+          <h2 class="font-headline text-headline-sm text-light-on-surface">Bahnen-Technik &amp; GA1</h2>
+          <div class="flex items-baseline justify-between tabular-nums">
+            <span class="font-metric text-metric-md text-light-on-surface">2.200 m · 1:55 /100m</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">42:10 · 138 bpm</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- Tab 2: Detail -->
+      <section id="m-detail" class="hidden flex-col gap-gutter-md">
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+          <div class="flex items-start justify-between">
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 class="font-headline text-headline-sm text-light-on-surface">Tempodauerlauf am See</h2>
+              <span class="font-body text-body-sm text-light-on-surface-variant">So, 29. Nov · 16:30 Uhr</span>
+            </div>
+            <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">RPE 7</span>
+          </div>
+
+          <div class="rounded bg-light-surface-container-low border border-light-outline-variant p-gutter-sm">
+            <svg viewBox="0 0 320 120" class="w-full h-28" role="img" aria-label="Mini-Streckenkarte">
+              <rect x="0" y="0" width="320" height="120" rx="6" fill="#F1F4F7"></rect>
+              <path d="M35 88 C 70 30, 140 35, 190 58 C 240 80, 275 30, 285 65 C 292 90, 210 96, 35 88 Z" fill="none" stroke="#00324B" stroke-width="3.5" stroke-linecap="round"></path>
+              <circle cx="35" cy="88" r="5" fill="#1B4965"></circle>
+              <circle cx="285" cy="65" r="5" fill="#E07A2F"></circle>
+            </svg>
+          </div>
+
+          <div class="grid grid-cols-2 gap-gutter-sm tabular-nums">
+            <div class="p-gutter-sm rounded bg-light-surface-container-low">
+              <span class="font-body text-body-sm text-light-on-surface-variant block">Distanz</span>
+              <span class="font-metric text-metric-md text-light-primary">14,2 km</span>
+            </div>
+            <div class="p-gutter-sm rounded bg-light-surface-container-low">
+              <span class="font-body text-body-sm text-light-on-surface-variant block">Ø Pace</span>
+              <span class="font-metric text-metric-md text-light-on-surface">4:38 /km</span>
+            </div>
+            <div class="p-gutter-sm rounded bg-light-surface-container-low">
+              <span class="font-body text-body-sm text-light-on-surface-variant block">Ø Herzfrequenz</span>
+              <span class="font-metric text-metric-md text-light-on-surface">162 bpm</span>
+            </div>
+            <div class="p-gutter-sm rounded bg-light-surface-container-low">
+              <span class="font-body text-body-sm text-light-on-surface-variant block">Höhenmeter</span>
+              <span class="font-metric text-metric-md text-light-on-surface">+145 hm</span>
+            </div>
+          </div>
+
+          <button type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">auto_awesome</span>
+            <span>KI-Analyse anzeigen</span>
+          </button>
+        </article>
+      </section>
+
+      <!-- Tab 3: Apple Health Import -->
+      <section id="m-import" class="hidden flex-col gap-gutter-md">
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-headline text-headline-sm text-light-on-surface">Apple Health</span>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">
+              <span class="w-1.5 h-1.5 rounded-full bg-light-primary" aria-hidden="true"></span>
+              <span>Verbunden</span>
+            </span>
+          </div>
+          <p class="font-body text-body-sm text-light-on-surface-variant">
+            2 neue Ausdauer-Workouts aus Apple Health gefunden.
+          </p>
+        </article>
+
+        <!-- Delayed Route State -->
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-light-primary">Laufen · Heute, 16:30</span>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">GPS-Route verzögert</span>
+          </div>
+          <h3 class="font-headline text-headline-sm text-light-on-surface">Abendlauf · 8,4 km</h3>
+          <p class="font-body text-body-sm text-light-on-surface-variant">
+            Distanz, Pace und Herzfrequenz sind bereit. Apple Health synchronisiert die GPS-Strecke noch – sie wird automatisch nachgeladen.
+          </p>
+          <button type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg">
+            <span>Jetzt importieren</span>
+          </button>
+        </article>
+
+        <!-- Missing Route State (Indoor/Treadmill) -->
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-light-on-surface-variant">Laufband · Gestern</span>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-sm">Ohne GPS-Route</span>
+          </div>
+          <h3 class="font-headline text-headline-sm text-light-on-surface">Indoor-Lauf · 6,0 km</h3>
+          <p class="font-body text-body-sm text-light-on-surface-variant">
+            Keine Streckendaten vorhanden (Indoor-Workout). Import mit Dauer, Distanz und Herzfrequenz möglich.
+          </p>
+          <button type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded border border-light-primary bg-light-surface-container-lowest text-light-primary font-label text-label-lg">
+            <span>Ohne Route importieren</span>
+          </button>
+        </article>
+      </section>
+    </main>
+
+    <!-- Fixed Bottom Navigation matching iPhone Shell -->
+    <nav aria-label="Mobile Navigation" class="fixed bottom-0 left-0 right-0 z-30 bg-light-surface-container-lowest border-t border-light-outline-variant px-gutter-md py-gutter-sm grid grid-cols-4 gap-gutter-xs">
+      <a href="../iphone-dashboard-nordic/EnduvaIphoneAppNordic.html" class="flex flex-col items-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">today</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Heute</span>
+      </a>
+      <a href="../endurance-iphone-nordic/EnduvaEnduranceIphoneNordic.html" class="flex flex-col items-center gap-gutter-xs text-light-primary">
+        <span class="material-symbols-outlined text-headline-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">directions_run</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Training</span>
+      </a>
+      <a href="#ernaehrung" class="flex flex-col items-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">restaurant</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Ernährung</span>
+      </a>
+      <a href="#profil" class="flex flex-col items-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">person</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Profil</span>
+      </a>
+    </nav>
+
+  </div>
+
+  <script>
+    function setMobileTab(tab, btn) {
+      ['list', 'detail', 'import'].forEach(function(t) {
+        var el = document.getElementById('m-' + t);
+        el.classList.toggle('hidden', t !== tab);
+        el.classList.toggle('flex', t === tab);
+      });
+      document.querySelectorAll('.m-tab').forEach(function(b) {
+        var active = b === btn;
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+        b.classList.toggle('bg-light-surface-container-lowest', active);
+        b.classList.toggle('border', active);
+        b.classList.toggle('border-light-outline-variant', active);
+        b.classList.toggle('text-light-primary', active);
+        b.classList.toggle('text-light-on-surface-variant', !active);
+      });
+    }
+  </script>
+
+
+</body></html>
