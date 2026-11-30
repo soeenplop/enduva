@@ -34,16 +34,26 @@ export type LoggedEvent = PrivacyEvent & { readonly seq: bigint; readonly id: st
 export interface PrivacyLog {
   /**
    * Writes the event and resolves once it is durable (committed). `id` makes it idempotent: an event with the same
-   * ID is stored once. Rejects if the log can't be reached; the caller then must not do the action.
+   * ID is stored once. Rejects if the log can't be reached; the caller then must not do the action. With
+   * `expectedInstance`, rejects with `PrivacyLogMismatchError` unless the connection that writes is to that log.
    */
-  append(event: PrivacyEvent, id?: string): Promise<void>;
-  /** Every event in log order (after `after`, a `seq`, if given), in pages. */
-  events(options?: { readonly after?: bigint }): AsyncIterable<LoggedEvent>;
+  append(event: PrivacyEvent, id?: string, expectedInstance?: string): Promise<void>;
+  /** Every event in log order (after `after`, a `seq`, if given), in pages, all read on one connection. */
+  events(options?: { readonly after?: bigint; readonly expectedInstance?: string }): AsyncIterable<LoggedEvent>;
   /** Every user with an `account_deletion` event, from a full scan: a late-committing event is never skipped. */
-  deletedUserIds(): Promise<string[]>;
-  /** The log's identity, created once when the log was first provisioned (see ./binding.ts). */
+  deletedUserIds(expectedInstance?: string): Promise<string[]>;
+  /** The log's identity, created once when the log was first provisioned (see ./binding.ts), read afresh. */
   instanceId(): Promise<string>;
   close(): Promise<void>;
+}
+
+/** The log is not the one the main database's history was written to (lost or replaced volume). */
+export class PrivacyLogMismatchError extends Error {
+  override readonly name = 'PrivacyLogMismatchError';
+
+  constructor() {
+    super('The privacy event log is not the one this database is bound to: restore it from its backup (ADR-0007)');
+  }
 }
 
 /**
@@ -90,57 +100,89 @@ export function postgresPrivacyLog(connectionString: string, max = 2): PrivacyLo
   // An idle client that fails is dropped by the pool; the next call reconnects.
   pool.on('error', () => undefined);
 
-  let instance: string | undefined;
+  // The identity of each connection's log, read once per connection: a connection never changes its database, but a
+  // reconnect may reach a log that replaced the old one at the same address, so it is read again on every new one.
+  const identities = new WeakMap<pg.PoolClient, string>();
+  const identityOf = async (client: pg.PoolClient): Promise<string> => {
+    let identity = identities.get(client);
+    if (identity === undefined) {
+      const { rows } = await client.query<{ id: string }>('select id from privacy_log_instance').catch(unprovisioned);
+      if (rows[0] === undefined) throw new PrivacyLogUnprovisionedError();
+      identity = rows[0].id;
+      identities.set(client, identity);
+    }
+    return identity;
+  };
+  /** Runs `fn` on one connection, after checking that it reaches the expected log (if one is given). */
+  const onLog = async <T>(expectedInstance: string | undefined, fn: (client: pg.PoolClient) => Promise<T>) => {
+    const client = await pool.connect();
+    let broken = false;
+    try {
+      const identity = await identityOf(client);
+      if (expectedInstance !== undefined && identity !== expectedInstance) throw new PrivacyLogMismatchError();
+      return await fn(client);
+    } catch (error) {
+      broken = !(error instanceof PrivacyLogMismatchError || error instanceof PrivacyLogUnprovisionedError);
+      throw error;
+    } finally {
+      client.release(broken);
+    }
+  };
+
   return {
-    async append(event, id = randomUUID()) {
+    async append(event, id = randomUUID(), expectedInstance) {
       const { type, userId, ...payload } = PrivacyEvent.parse(event);
       // Autocommit: the query resolves after the commit is flushed.
-      await pool
-        .query(
-          `insert into privacy_events (id, type, user_id, payload) values ($1, $2, $3, $4) on conflict (id) do nothing`,
-          [id, type, userId, JSON.stringify(payload)],
-        )
-        .catch(unprovisioned);
-    },
-    async *events({ after: start = 0n } = {}) {
-      for (let after = start.toString(); ;) {
-        const { rows } = await pool
-          .query<{
-            seq: string;
-            id: string;
-            type: string;
-            user_id: string;
-            payload: Record<string, unknown>;
-            recorded_at: Date;
-          }>(
-            `select seq::text, id, type, user_id, payload, recorded_at from privacy_events
-           where seq > $1 order by privacy_events.seq limit ${PAGE}`,
-            [after],
+      await onLog(expectedInstance, (client) =>
+        client
+          .query(
+            `insert into privacy_events (id, type, user_id, payload) values ($1, $2, $3, $4) on conflict (id) do nothing`,
+            [id, type, userId, JSON.stringify(payload)],
           )
-          .catch(unprovisioned);
-        for (const row of rows) {
-          const event = PrivacyEvent.parse({ ...row.payload, type: row.type, userId: row.user_id });
-          yield { ...event, seq: BigInt(row.seq), id: row.id, recordedAt: row.recorded_at };
+          .catch(unprovisioned),
+      );
+    },
+    async *events({ after: start = 0n, expectedInstance } = {}) {
+      const client = await pool.connect();
+      let broken = true;
+      try {
+        const identity = await identityOf(client);
+        if (expectedInstance !== undefined && identity !== expectedInstance) throw new PrivacyLogMismatchError();
+        for (let after = start.toString(); ;) {
+          const { rows } = await client
+            .query<{
+              seq: string;
+              id: string;
+              type: string;
+              user_id: string;
+              payload: Record<string, unknown>;
+              recorded_at: Date;
+            }>(
+              `select seq::text, id, type, user_id, payload, recorded_at from privacy_events
+               where seq > $1 order by privacy_events.seq limit ${PAGE}`,
+              [after],
+            )
+            .catch(unprovisioned);
+          for (const row of rows) {
+            const event = PrivacyEvent.parse({ ...row.payload, type: row.type, userId: row.user_id });
+            yield { ...event, seq: BigInt(row.seq), id: row.id, recordedAt: row.recorded_at };
+          }
+          if (rows.length < PAGE) break;
+          after = rows.at(-1)!.seq;
         }
-        if (rows.length < PAGE) return;
-        after = rows.at(-1)!.seq;
+        broken = false;
+      } finally {
+        client.release(broken);
       }
     },
-    async deletedUserIds() {
-      const { rows } = await pool
-        .query<{ user_id: string }>(`select distinct user_id from privacy_events where type = 'account_deletion'`)
-        .catch(unprovisioned);
-      return rows.map((row) => row.user_id);
-    },
-    async instanceId() {
-      // It never changes for a log.
-      if (instance === undefined) {
-        const { rows } = await pool.query<{ id: string }>('select id from privacy_log_instance').catch(unprovisioned);
-        if (rows[0] === undefined) throw new PrivacyLogUnprovisionedError();
-        instance = rows[0].id;
-      }
-      return instance;
-    },
+    deletedUserIds: (expectedInstance) =>
+      onLog(expectedInstance, async (client) => {
+        const { rows } = await client
+          .query<{ user_id: string }>(`select distinct user_id from privacy_events where type = 'account_deletion'`)
+          .catch(unprovisioned);
+        return rows.map((row) => row.user_id);
+      }),
+    instanceId: () => onLog(undefined, identityOf),
     close: () => pool.end(),
   };
 }

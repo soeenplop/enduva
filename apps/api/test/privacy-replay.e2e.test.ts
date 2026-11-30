@@ -229,6 +229,51 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
     }
   });
 
+  it('restores a withdrawal period that began after the backup when the backup already holds an older one', async () => {
+    const userId = await restoredUser();
+    const change = (granted: boolean) =>
+      log.append({
+        type: 'consent_change',
+        userId,
+        purpose: 'health_data',
+        granted,
+        consentVersion: granted ? consentVersions.health_data : null,
+        source: 'web',
+      });
+    // Before the backup: granted, then withdrawn at T1. The backup holds that revoked row.
+    await change(true);
+    await grantRow(userId, 'health_data');
+    await change(false);
+    await admin.execute(
+      sql`update app.consents set revoked_at = now(), revoked_source = 'web'
+          where user_id = ${userId} and revoked_at is null`,
+    );
+    // After the backup: granted again at T2, withdrawn at T3.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await change(true);
+    await change(false);
+    const times: { granted: boolean; at: Date }[] = [];
+    for await (const event of log.events())
+      if (event.type === 'consent_change' && event.userId === userId)
+        times.push({ granted: event.granted, at: event.recordedAt });
+    const [t2, t3] = [times[2]!.at, times[3]!.at];
+
+    const periods = async () =>
+      (
+        await admin.execute<{ granted_at: string; revoked_at: string }>(
+          sql`select granted_at, revoked_at from app.consents where user_id = ${userId} order by granted_at`,
+        )
+      ).rows.map((row) => ({ granted: new Date(row.granted_at), revoked: new Date(row.revoked_at) }));
+    await replayPrivacyLog(log, deps());
+    const restored = await periods();
+    expect(restored).toHaveLength(2);
+    // The latest withdrawal on record is T3: the grace period runs from it.
+    expect(restored[1]).toEqual({ granted: t2, revoked: t3 });
+    // A retry changes nothing.
+    await replayPrivacyLog(log, deps());
+    expect(await periods()).toEqual(restored);
+  });
+
   it('keeps a replayed withdrawal at or after the grant it ends', async () => {
     const userId = await restoredUser();
     await log.append({

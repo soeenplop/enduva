@@ -3,12 +3,12 @@
 // can predate the backup while its purge landed after it. Every step is idempotent, so replaying twice changes
 // nothing, and a replay that fails anywhere (crash, Storage or Auth down) completes when it is run again.
 import type { ConsentPurpose } from '@enduva/contracts';
-import { type Database, type Transaction, withUserTx, withWorkerTx } from '@enduva/db';
+import { type Database, type Transaction, withUserTx, withWorkerScanTx, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
 import { purgeAccount, type PurgeDeps } from '../account-deletion/purge.js';
 import { ensureDeletionMarker } from '../account-deletion/reconcile.js';
-import { bindPrivacyLog } from './binding.js';
+import { bindInstance, PrivacyLogMismatchError, PrivacyLogUnboundError, readBinding } from './binding.js';
 import { setConsent } from '../consent/consent.js';
 import type { LoggedEvent, PrivacyLog } from './log.js';
 
@@ -27,6 +27,11 @@ export interface ReplayDeps {
    * user's other jobs instead of keeping the deletion pending until a worker finishes it.
    */
   readonly workersStopped?: boolean;
+  /**
+   * The identity of the log to replay, named by an operator, for a restored database that isn't bound to a log yet
+   * (ADR-0007). Ignored when the database is bound: then only its bound log is replayed.
+   */
+  readonly expectedInstance?: string;
 }
 
 export interface ReplaySummary {
@@ -42,10 +47,12 @@ export interface ReplaySummary {
 
 type ConsentEvent = Extract<LoggedEvent, { type: 'consent_change' }>;
 
-/** A purpose's latest event, and since when that state holds (see `fold`). */
+/** A purpose's latest event, since when that state holds, and the grant before it (see `fold`). */
 interface ConsentState {
   readonly event: ConsentEvent;
   readonly since: Date;
+  /** The latest grant at or before `event`, if the log has one. */
+  readonly lastGrant: ConsentEvent | undefined;
 }
 
 /** What the log says, folded per user: the outcome doesn't depend on the order users are replayed in. */
@@ -57,18 +64,23 @@ interface Folded {
   readonly purges: Map<string, Date>;
 }
 
-async function fold(log: PrivacyLog): Promise<Folded> {
+async function fold(log: PrivacyLog, instance: string): Promise<Folded> {
   const folded: Folded = { deleted: new Set(), consents: new Map(), purges: new Map() };
-  for await (const event of log.events()) {
+  for await (const event of log.events({ expectedInstance: instance })) {
     if (event.type === 'account_deletion') folded.deleted.add(event.userId);
     else if (event.type === 'consent_change') {
       const purposes = folded.consents.get(event.userId) ?? new Map<ConsentPurpose, ConsentState>();
       // Log order: a later event replaces an earlier one. A withdrawal repeated without a grant in between (the
       // endpoint logs no-op changes too) keeps the time of the first: that is when the consent ended, and when the
-      // grace period before withdrawn health data is purged began.
+      // grace period before withdrawn health data is purged began. A grant ends that period; the next withdrawal
+      // starts a new one.
       const previous = purposes.get(event.purpose);
       const continued = !event.granted && previous !== undefined && !previous.event.granted;
-      purposes.set(event.purpose, { event, since: continued ? previous.since : event.recordedAt });
+      purposes.set(event.purpose, {
+        event,
+        since: continued ? previous.since : event.recordedAt,
+        lastGrant: event.granted ? event : previous?.lastGrant,
+      });
       folded.consents.set(event.userId, purposes);
     } else {
       const before = new Date(event.before);
@@ -129,26 +141,68 @@ async function ensureProfile(tx: Transaction): Promise<boolean> {
 }
 
 /**
- * Sets each purpose to its latest event, a withdrawal at its logged time. Skips users the restored Auth doesn't
+ * Sets one purpose to its latest state. A grant: as the endpoint would (an active grant of that version stays). A
+ * withdrawal: an active grant is withdrawn at the time the withdrawn state began. If nothing is active and the restored
+ * rows end before that time (the backup holds an older withdrawal, and the user granted again and withdrew after the
+ * backup), the later period is restored as a row of its own: the last logged grant, withdrawn at that time. So the
+ * latest withdrawal on record is always the one that began the current withdrawn state, and the grace period before
+ * withdrawn health data is purged runs from it.
+ */
+async function replayConsent(tx: Transaction, { event, since, lastGrant }: ConsentState): Promise<void> {
+  if (event.granted) {
+    await setConsent(tx, event.purpose, event.consentVersion, event.source, { grantedAt: since });
+    return;
+  }
+  const { rows } = await tx.execute<{ active: boolean; covered: boolean }>(
+    sql`select bool_or(revoked_at is null) as active, bool_or(revoked_at >= ${since.toISOString()}::timestamptz) as covered
+        from app.consents where user_id = app.current_user_id() and purpose = ${event.purpose}`,
+  );
+  const { active = false, covered = false } = rows[0] ?? {};
+  if (!active && !covered && lastGrant !== undefined)
+    await setConsent(tx, event.purpose, lastGrant.consentVersion, lastGrant.source, {
+      grantedAt: lastGrant.recordedAt,
+    });
+  await setConsent(tx, event.purpose, null, event.source, { revokedAt: since });
+}
+
+/**
+ * Sets each purpose to its latest event, a withdrawal at the time it began. Skips users the restored Auth doesn't
  * have; creates the profile of one that has no profile yet.
  */
 async function replayConsents(deps: ReplayDeps, userId: string, states: Iterable<ConsentState>): Promise<number> {
   return withUserTx(deps.api, claimsOf(userId), async (tx) => {
     if (!(await ensureProfile(tx))) return 0;
     let applied = 0;
-    for (const { event, since } of states) {
-      await setConsent(tx, event.purpose, event.granted ? event.consentVersion : null, event.source, since);
+    for (const state of states) {
+      await replayConsent(tx, state);
       applied += 1;
     }
     return applied;
   });
 }
 
+/**
+ * The identity of the log the restored database is bound to. A database restored from before its first binding has
+ * none: then only an operator who names the expected log (`expectedInstance`, read from the log they verified) binds
+ * it, and only to that log.
+ */
+async function establishBinding(deps: ReplayDeps, log: PrivacyLog): Promise<string> {
+  try {
+    return await readBinding(deps.purge.db);
+  } catch (error) {
+    if (!(error instanceof PrivacyLogUnboundError) || deps.expectedInstance === undefined) throw error;
+    if ((await log.instanceId()) !== deps.expectedInstance) throw new PrivacyLogMismatchError();
+    const expected = deps.expectedInstance;
+    await withWorkerScanTx(deps.purge.db, (tx) => bindInstance(tx, expected));
+    return expected;
+  }
+}
+
 /** Applies the whole log to the restored system. Rejects on the first failure; running it again resumes. */
 export async function replayPrivacyLog(log: PrivacyLog, deps: ReplayDeps): Promise<ReplaySummary> {
   // Only the log this database belongs to: a log recreated empty after a lost volume would replay nothing.
-  await bindPrivacyLog(deps.purge.db, log);
-  const { deleted, consents, purges } = await fold(log);
+  const instance = await establishBinding(deps, log);
+  const { deleted, consents, purges } = await fold(log, instance);
   const purgeHealthData = deps.purgeHealthData;
   if (purgeHealthData === undefined && [...purges.keys()].some((userId) => !deleted.has(userId)))
     throw new Error('The privacy log has health-data purge events, but no health-data purge is configured');

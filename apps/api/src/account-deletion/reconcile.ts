@@ -6,7 +6,7 @@
 import { type Database, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
-import { bindPrivacyLog } from '../privacy-log/binding.js';
+import { readBinding } from '../privacy-log/binding.js';
 import type { PrivacyLog } from '../privacy-log/log.js';
 
 /**
@@ -28,7 +28,7 @@ export async function ensureDeletionMarker(db: Database, userId: string): Promis
  * Brings the log's deletions into the database. Every run reads the user IDs of all deletion events, so an event that
  * committed late (its `seq` was allocated before another event's that committed first) is still found; a cursor over
  * `seq` would skip it. Users it has already handled since the worker started are not looked at again. Resolves to the
- * number of markers it had to record. Rejects with `PrivacyLogMismatchError` if the log isn't this database's.
+ * number of markers it had to record. Rejects if the database isn't bound or the log isn't its log.
  */
 export class DeletionReconciler {
   private readonly handled = new Set<string>();
@@ -39,10 +39,10 @@ export class DeletionReconciler {
   ) {}
 
   async run(): Promise<number> {
-    // Binds the database to the log on first sight; refuses a replaced log (`PrivacyLogMismatchError`).
-    await bindPrivacyLog(this.db, this.log);
+    // Only from the log this database is bound to (`PrivacyLogUnboundError`, `PrivacyLogMismatchError` otherwise).
+    const instance = await readBinding(this.db);
     let recorded = 0;
-    for (const userId of await this.log.deletedUserIds()) {
+    for (const userId of await this.log.deletedUserIds(instance)) {
       if (this.handled.has(userId)) continue;
       if (await ensureDeletionMarker(this.db, userId)) recorded += 1;
       this.handled.add(userId);

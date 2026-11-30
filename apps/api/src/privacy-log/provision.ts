@@ -55,6 +55,13 @@ export interface ProvisionOptions {
   readonly instanceId?: string;
 }
 
+export interface Provisioned {
+  /** The log's identity (privacy_log_instance). */
+  readonly instanceId: string;
+  /** This run created the log (an empty database: first deploy, or a lost volume). */
+  readonly created: boolean;
+}
+
 const ROLE_NAME = /^[a-z_][a-z0-9_]{0,62}$/;
 
 /** Creates the database (if missing), the table, the trigger and the runtime role with its grants. */
@@ -63,7 +70,7 @@ export async function provisionPrivacyLog({
   appRole,
   appPassword,
   instanceId,
-}: ProvisionOptions): Promise<void> {
+}: ProvisionOptions): Promise<Provisioned> {
   if (!ROLE_NAME.test(appRole)) throw new TypeError('The runtime role must be a plain lower-case identifier');
   if (appPassword.length < 16) throw new TypeError('The runtime role password must be at least 16 characters');
   const url = new URL(ownerUrl);
@@ -76,10 +83,11 @@ export async function provisionPrivacyLog({
     await client.query('begin');
     await client.query('select pg_advisory_xact_lock($1)', [PROVISION_LOCK]);
     await client.query(SCHEMA);
-    await client.query(
+    const created = await client.query(
       `insert into privacy_log_instance (id) values (coalesce($1::uuid, gen_random_uuid())) on conflict do nothing`,
       [instanceId ?? null],
     );
+    const { rows: identity } = await client.query<{ id: string }>('select id from privacy_log_instance');
     const { rowCount } = await client.query('select from pg_roles where rolname = $1', [appRole]);
     const verb = rowCount === 0 ? 'create' : 'alter';
     // DDL takes no parameters: format() quotes the name and the password.
@@ -99,6 +107,7 @@ export async function provisionPrivacyLog({
     );
     for (const { statement } of grants.rows) await client.query(statement);
     await client.query('commit');
+    return { instanceId: identity[0]!.id, created: created.rowCount === 1 };
   } catch (error) {
     await client.query('rollback').catch(() => undefined);
     throw error;
