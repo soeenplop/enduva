@@ -105,6 +105,20 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/activities/{id}`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/delete(deleteActivity)`.
     func deleteActivity(_ input: Operations.deleteActivity.Input) async throws -> Operations.deleteActivity.Output
+    /// The full stream of an activity
+    ///
+    /// The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`.
+    ///
+    /// - Remark: HTTP `GET /v1/activities/{id}/streams`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/streams/get(getActivityStreams)`.
+    func getActivityStreams(_ input: Operations.getActivityStreams.Input) async throws -> Operations.getActivityStreams.Output
+    /// Upload or replace the full stream
+    ///
+    /// Body: gzip of an `enduva-stream-1` JSON file, at most 8 MiB compressed and 32 MiB decompressed, at most 100,000 samples. Every column is as long as `time`, which strictly increases; `distance` never decreases. Needs an active `health_data` consent. Replaces an earlier stream and changes the detail’s ETag. Returns the derived data the detail shows.
+    ///
+    /// - Remark: HTTP `PUT /v1/activities/{id}/streams`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/streams/put(putActivityStreams)`.
+    func putActivityStreams(_ input: Operations.putActivityStreams.Input) async throws -> Operations.putActivityStreams.Output
     /// Apply a batch of outbox mutations
     ///
     /// Applied in order, in one transaction. Each mutation gets a result; a mutation id applied before returns its stored result with `duplicate: true` and is never applied twice. See ADR-0004.
@@ -308,6 +322,38 @@ extension APIProtocol {
         try await deleteActivity(Operations.deleteActivity.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// The full stream of an activity
+    ///
+    /// The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`.
+    ///
+    /// - Remark: HTTP `GET /v1/activities/{id}/streams`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/streams/get(getActivityStreams)`.
+    public func getActivityStreams(
+        path: Operations.getActivityStreams.Input.Path,
+        headers: Operations.getActivityStreams.Input.Headers = .init()
+    ) async throws -> Operations.getActivityStreams.Output {
+        try await getActivityStreams(Operations.getActivityStreams.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Upload or replace the full stream
+    ///
+    /// Body: gzip of an `enduva-stream-1` JSON file, at most 8 MiB compressed and 32 MiB decompressed, at most 100,000 samples. Every column is as long as `time`, which strictly increases; `distance` never decreases. Needs an active `health_data` consent. Replaces an earlier stream and changes the detail’s ETag. Returns the derived data the detail shows.
+    ///
+    /// - Remark: HTTP `PUT /v1/activities/{id}/streams`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/streams/put(putActivityStreams)`.
+    public func putActivityStreams(
+        path: Operations.putActivityStreams.Input.Path,
+        headers: Operations.putActivityStreams.Input.Headers = .init(),
+        body: Operations.putActivityStreams.Input.Body
+    ) async throws -> Operations.putActivityStreams.Output {
+        try await putActivityStreams(Operations.putActivityStreams.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
     /// Apply a batch of outbox mutations

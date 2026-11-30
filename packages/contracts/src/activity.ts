@@ -105,7 +105,13 @@ export const ActivitySummary = z
 export type ActivitySummary = z.output<typeof ActivitySummary>;
 
 /** `GET /v1/activities/{id}`. */
-export const Activity = ActivitySummary.extend({ laps: z.array(ActivityLap) }).meta({ id: 'Activity' });
+export const Activity = ActivitySummary.extend({
+  laps: z.array(ActivityLap),
+  /** Absent without a stream (optional, not nullable: the Swift generator drops a nullable `$ref`). */
+  get streams() {
+    return ActivityStreams.optional();
+  },
+}).meta({ id: 'Activity' });
 export type Activity = z.output<typeof Activity>;
 
 export const ACTIVITY_LIST_DEFAULT_LIMIT = 50;
@@ -142,3 +148,65 @@ export const ActivityUpdate = z
   })
   .meta({ id: 'ActivityUpdate' });
 export type ActivityUpdate = z.output<typeof ActivityUpdate>;
+
+// Streams (ADR-0003). The full stream is uploaded and downloaded as gzip JSON; the detail carries its derived data.
+
+export const STREAM_FORMAT = 'enduva-stream-1';
+export const STREAM_MAX_SAMPLES = 100_000;
+/** Upload body (gzip) and decompressed JSON limits in bytes. */
+export const STREAM_MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+export const STREAM_MAX_JSON_BYTES = 32 * 1024 * 1024;
+
+const column = (value: z.ZodNumber) => z.array(value.nullable()).max(STREAM_MAX_SAMPLES).optional();
+const nonNegative = z.number().min(0).max(1e9);
+
+/**
+ * The full stream file, as `packages/domain`'s `ActivityStream` with a format marker: parallel columns as long as
+ * `time`, `null` for a missing sample, an absent column for a missing sensor. SI units.
+ */
+export const ActivityStreamFile = z.strictObject({
+  format: z.literal(STREAM_FORMAT),
+  time: z.array(z.number().min(0).max(1e7)).min(1).max(STREAM_MAX_SAMPLES),
+  lat: column(z.number().min(-90).max(90)),
+  lng: column(z.number().min(-180).max(180)),
+  altitude: column(z.number().min(-1000).max(10_000)),
+  distance: column(nonNegative),
+  heartRate: column(z.number().min(0).max(300)),
+  speed: column(nonNegative),
+  cadence: column(nonNegative),
+  power: column(nonNegative),
+});
+export type ActivityStreamFile = z.output<typeof ActivityStreamFile>;
+
+export const streamChannels = ['lat', 'lng', 'altitude', 'distance', 'heartRate', 'speed', 'cadence', 'power'] as const;
+export type StreamChannel = (typeof streamChannels)[number];
+
+export const ActivitySplit = z.object({
+  index: z.int(),
+  startS: z.number(),
+  endS: z.number(),
+  elapsedS: z.number(),
+  movingS: z.number(),
+  distanceM: z.number(),
+  avgHeartRate: z.number().nullable(),
+  maxHeartRate: z.number().nullable(),
+});
+
+/** What the detail needs from the stream: sizes, chart series, the route and 1 km splits. */
+export const ActivityStreams = z
+  .object({
+    sampleCount: z.int(),
+    durationS: z.number(),
+    channels: z.array(z.enum(streamChannels)),
+    preview: z
+      .record(z.string(), z.object({ time: z.array(z.number()), values: z.array(z.number()) }))
+      .meta({ description: 'Per channel, downsampled (LTTB) to at most 500 points, with its own time axis' }),
+    routePolyline: z
+      .string()
+      .nullable()
+      .meta({ description: 'Encoded polyline (precision 5) of at most 2,500 route points' }),
+    splits: z.array(ActivitySplit),
+    updatedAt: z.iso.datetime({ offset: true }),
+  })
+  .meta({ id: 'ActivityStreams' });
+export type ActivityStreams = z.output<typeof ActivityStreams>;

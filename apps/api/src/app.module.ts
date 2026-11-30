@@ -53,7 +53,7 @@ export class AppModule {
         AppleModule.register(env),
         DataExportModule.register(env),
         SyncModule.register(options.syncEntities ?? SYNC_ENTITIES),
-        ActivitiesModule,
+        ActivitiesModule.register(env),
       ],
       providers: [
         { provide: APP_FILTER, useClass: ProblemFilter },
