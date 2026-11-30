@@ -79,7 +79,7 @@ export class ConsentController {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`consent:${userId}:${purpose.data}`}, 0))`);
     // Durable in the privacy event log before the consent changes, so a restore can't undo the user's choice. Also
     // when nothing changes: replay sets the latest choice per purpose, and an extra identical event is harmless.
-    await recordPrivacyEvent(this.privacyLog, {
+    await recordPrivacyEvent(this.privacyLog, tx, {
       type: 'consent_change',
       userId,
       purpose: purpose.data,

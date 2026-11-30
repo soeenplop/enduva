@@ -21,6 +21,7 @@ import { InvalidEnvError, loadWorkerEnv, type WorkerEnv } from './config/env.js'
 import { runExports } from './data-export/build.js';
 import { captureError, flushErrorTracking, initErrorTracking } from './error-tracking.js';
 import { safeError } from './logging/safe-error.js';
+import { PrivacyLogMismatchError } from './privacy-log/binding.js';
 import { postgresPrivacyLog } from './privacy-log/log.js';
 import { deleteUserObjects, StorageError, supabaseStorage } from './storage/storage.js';
 
@@ -117,7 +118,11 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
       const recorded = (await reconciler?.run()) ?? 0;
       if (recorded > 0) logger.warn({ recorded }, 'recorded account deletions found only in the privacy event log');
     } catch (error) {
-      logger.error({ err: safeError(error) }, 'reading the privacy event log failed, retrying on the next run');
+      // A PrivacyLogMismatchError (lost and recreated log volume) needs an operator: ADR-0007 → Consequences.
+      logger.error(
+        { err: safeError(error), ...(error instanceof PrivacyLogMismatchError ? { mismatch: true } : {}) },
+        'reading the privacy event log failed, retrying on the next run',
+      );
       captureError(error);
     }
     try {

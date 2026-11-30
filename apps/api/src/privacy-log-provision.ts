@@ -16,7 +16,14 @@ if (missing.length > 0) {
 }
 
 try {
-  await provisionPrivacyLog({ ownerUrl: ownerUrl!, appRole, appPassword: appPassword! });
+  // PRIVACY_LOG_INSTANCE_ID: local stacks only (a log shared with the local Supabase database); never in production.
+  const instanceId = process.env['PRIVACY_LOG_INSTANCE_ID'] || undefined;
+  await provisionPrivacyLog({
+    ownerUrl: ownerUrl!,
+    appRole,
+    appPassword: appPassword!,
+    ...(instanceId === undefined ? {} : { instanceId }),
+  });
   process.stdout.write(
     `${JSON.stringify({ service: 'privacy-log-provision', msg: 'privacy event log provisioned' })}\n`,
   );

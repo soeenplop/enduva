@@ -73,7 +73,13 @@ function privacyLogUrl(stack: LocalStack): string {
   owner.pathname = '/enduva_privacy_log';
   execFileSync('node', ['dist/privacy-log-provision.js'], {
     cwd: new URL('../../api/', import.meta.url),
-    env: { ...process.env, PRIVACY_LOG_OWNER_URL: owner.toString(), PRIVACY_LOG_APP_PASSWORD: PRIVACY_LOG_PASSWORD },
+    env: {
+      ...process.env,
+      PRIVACY_LOG_OWNER_URL: owner.toString(),
+      PRIVACY_LOG_APP_PASSWORD: PRIVACY_LOG_PASSWORD,
+      // The identity every local log shares (apps/api test/privacy-log-standin.ts, ADR-0007).
+      PRIVACY_LOG_INSTANCE_ID: '00000000-0000-4000-8000-00000000e2e0',
+    },
     stdio: ['ignore', 'ignore', 'inherit'],
     timeout: 30_000,
   });
