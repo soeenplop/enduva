@@ -2,3 +2,6 @@
 export function metresToKilometres(metres: number): number {
   return metres / 1000;
 }
+
+export * from './activity/pace.js';
+export * from './activity/stream.js';
