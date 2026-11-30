@@ -131,12 +131,16 @@ User values always win; auto values are labelled as estimates.
 | --- | --- | --- |
 | HRmax | Highest 5-s rolling mean HR of the given sessions (values outside 100-230 bpm ignored) | Tanaka: `208 − 0.7 × age` |
 | HRrest | Median of HealthKit resting-HR samples (caller passes the last 30 days) | Default 60 bpm (only inside hrTSS) |
-| LTHR | 95 % of the best 20-minute mean HR of a run or ride (Friel), if that effort reached 80 % of HRmax | `0.89 × HRmax` |
-| Threshold pace | Best 20, 30 and 60-minute normalised graded speeds of runs, each scaled to one hour with Riegel's exponent 1.06 (`v₆₀ = v_t × (t / 3600)^(0.06/1.06)`); the highest wins | None |
+| LTHR | 95 % of the best 20-minute mean HR of a run or ride (Friel), if that effort reached 80 % of the reference HRmax (below) | `0.89 ×` reference HRmax; no estimate without a reference |
+| Threshold pace | Best 20, 30 and 60-minute mean graded speeds of runs (moving time), each scaled to one hour with Riegel's exponent 1.06 (`v₆₀ = v_t × (t / 3600)^(0.06/1.06)`); the highest wins | None |
 | CSS | `(d₂ − d₁) / (t₂ − t₁)` from a 200 m and 400 m test swim (Wakayoshi) | None |
 
-Best efforts from training underestimate thresholds unless the athlete went hard, which overstates load; the 80 %
-gate for LTHR and the HRmax fallback keep easy-only histories from producing a very low LTHR. Re-estimation and
+Best efforts from training underestimate thresholds unless the athlete went hard, which overstates load. The LTHR gate
+therefore uses a **reference HRmax the same sessions cannot lower**: the user's HRmax if set, otherwise the higher of
+the observed and the age-predicted HRmax. An easy-only history then fails the gate and falls back to 89 % of the
+reference instead of producing a very low LTHR. Without a user HRmax and without an age (no birth date) there is no
+reference and no LTHR estimate; hrTSS is skipped until the user enters an LTHR, HRmax or birth date. Best windows are
+time-weighted over continuous recording and consider windows that start or end at any sample. Re-estimation and
 validity dates are task 1.12b.
 
 ## Consequences
