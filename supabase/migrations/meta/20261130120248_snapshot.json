@@ -1,5 +1,5 @@
 {
-  "id": "67451b6b-bf14-4d62-9526-ca5f8a876f8d",
+  "id": "f93963c6-2cf2-44e7-ba79-c9e84577e2ce",
   "prevId": "90c002d1-f94c-4ef7-bfb2-babe58e0b5d1",
   "version": "7",
   "dialect": "postgresql",
@@ -762,6 +762,30 @@
       },
       "isRLSEnabled": false
     },
+    "app.sync_entities": {
+      "name": "sync_entities",
+      "schema": "app",
+      "columns": {
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sync_entities_name_check": {
+          "name": "sync_entities_name_check",
+          "value": "\"app\".\"sync_entities\".\"name\" ~ '^[a-z][a-z0-9_]{0,62}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "app.sync_mutations": {
       "name": "sync_mutations",
       "schema": "app",
@@ -782,7 +806,7 @@
           "name": "entity",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "entity_id": {
           "name": "entity_id",
@@ -859,6 +883,20 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "sync_mutations_entity_sync_entities_name_fk": {
+          "name": "sync_mutations_entity_sync_entities_name_fk",
+          "tableFrom": "sync_mutations",
+          "tableTo": "sync_entities",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "entity"
+          ],
+          "columnsTo": [
+            "name"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -875,7 +913,7 @@
       "checkConstraints": {
         "sync_mutations_op_check": {
           "name": "sync_mutations_op_check",
-          "value": "\"app\".\"sync_mutations\".\"op\" in ('upsert', 'delete')"
+          "value": "\"app\".\"sync_mutations\".\"op\" in ('upsert', 'delete', 'restore')"
         },
         "sync_mutations_status_check": {
           "name": "sync_mutations_status_check",
@@ -884,6 +922,14 @@
         "sync_mutations_reason_check": {
           "name": "sync_mutations_reason_check",
           "value": "(\"app\".\"sync_mutations\".\"status\" = 'rejected') = (\"app\".\"sync_mutations\".\"reason\" is not null)"
+        },
+        "sync_mutations_reason_code_check": {
+          "name": "sync_mutations_reason_code_check",
+          "value": "\"app\".\"sync_mutations\".\"reason\" in ('unknown_entity', 'invalid_payload', 'id_conflict', 'constraint_violation', 'consent_required')"
+        },
+        "sync_mutations_entity_check": {
+          "name": "sync_mutations_entity_check",
+          "value": "(\"app\".\"sync_mutations\".\"entity\" is null) = (\"app\".\"sync_mutations\".\"reason\" is not distinct from 'unknown_entity')"
         }
       },
       "isRLSEnabled": false
@@ -904,6 +950,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "seq_xact": {
+          "name": "seq_xact",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
         },
         "purged_seq": {
           "name": "purged_seq",

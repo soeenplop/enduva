@@ -42,19 +42,26 @@ version of its own. The runtime roles get no grant on these columns. A checklist
 
 ### Commit-ordered change feed
 
-`app.sync_state(user_id, last_seq, purged_seq)`, one row per user, created on the user's first synced write.
+`app.sync_state(user_id, last_seq, seq_xact, purged_seq)`, one row per user, created on the user's first synced
+write.
 
 - Every write transaction takes **one** sequence number: `insert … on conflict (user_id) do update set last_seq =
-  last_seq + 1 returning last_seq`. Every row the transaction writes is stamped with that number. The row lock on
+  last_seq + 1, seq_xact = <this transaction> returning last_seq`. Every row the transaction writes is stamped with
+  that number. The row lock on
   `sync_state` is held until commit, so the user's next writer waits, and sequence numbers commit in order: a pull
   that sees `change_seq = n` also sees every committed `n' < n`.
 - **Decision: the lock is taken first.** The trigger can take the number lazily on the first synced write, but a
   transaction that locks an entity row before `sync_state` can deadlock with one that does the opposite. Writers call
   `app.sync_begin()` as their first write, which takes (or reuses) the transaction's number. The push endpoint does;
   the lazy path stays as a fallback, and a deadlock there is a retryable `40P01`, never a wrong feed.
-- The number is cached transaction-locally (`set_config('enduva.sync_seq', '<xid>:<user>:<seq>', true)`), so later
-  writes of the same transaction reuse it. A rolled-back savepoint reverts the cached value with the `sync_state`
-  update. A rolled-back transaction leaves a gap in the sequence, which is harmless.
+- **Decision: the allocator is the only writer of the sequence.** `app.sync_begin()` is `SECURITY DEFINER` (owned by
+  `enduva_owner`) and acts for the transaction's own user; the runtime roles have no write grant on `last_seq` or
+  `seq_xact`. Later writes of the same transaction find their number through `seq_xact = pg_current_xact_id()`: only
+  the transaction that updated the row can see its own id there, and it holds the row lock until it ends, so a hit
+  proves the number was allocated under the lock. No caller-writable setting is trusted. A rolled-back savepoint
+  reverts the update together with `seq_xact`, so the number is allocated again.
+- Sequence numbers aren't gapless, and nothing relies on that: a rolled-back transaction releases its number to the
+  next writer, and a committed one whose rows were all changed again later leaves no row at its number.
 - A transaction may write any number of rows; the feed orders them by the composite position `(change_seq, entity,
   id)`, which is unique.
 
@@ -68,7 +75,7 @@ A batch of at most 100 mutations, applied **in order, in one transaction**, each
 ```
 
 - `op = upsert` without `baseVersion` is a **create**. With `baseVersion` it is an **update**, and never turns into a
-  create. `op = delete` requires `baseVersion`.
+  create. `op = delete` requires `baseVersion`. `op = restore` requires `baseVersion` and `payload` (below).
 - **Decision: an upsert replaces the whole entity payload** (no field-level patch). Field-level merging is a
   per-entity policy on the client after a conflict.
 - **Decision: versions are predictable.** A create yields version 1, every applied update or delete yields
@@ -79,14 +86,16 @@ A batch of at most 100 mutations, applied **in order, in one transaction**, each
 
 | `status` | When | `record` |
 | --- | --- | --- |
-| `applied` | Create of a new id; update/delete with `baseVersion` = current version of a live row; **restore** (below) | the new server record |
-| `conflict` | Stale `baseVersion`; update or delete of a tombstone (**delete wins**); create of an id that already exists | the current server record (a tombstone if deleted) |
-| `gone` | Update or delete of a row that doesn't exist: never created, or a tombstone already purged | none |
+| `applied` | Create of a new id; update/delete with `baseVersion` = current version of a live row; restore of a tombstone with its exact version | the new server record |
+| `conflict` | Stale `baseVersion`; update or delete of a tombstone (**delete wins**); restore of a live row or with another version; create of an id that already exists | the current server record (a tombstone if deleted) |
+| `gone` | Update, delete or restore of a row that doesn't exist: never created, or a tombstone already purged | none |
 | `rejected` | Unknown entity, invalid payload, an id taken by another account, a constraint violation. `reason` says which | none |
 
-- **Decision: restore.** An upsert whose `baseVersion` equals a tombstone's version restores the row with that payload
-  (`deleted_at` cleared, version + 1). A client only holds that version after it pulled the tombstone, so a restore is
-  always an explicit user action; any older `baseVersion` stays a `conflict`, so a delayed edit never resurrects a row.
+- **Decision: restore is its own op.** `op = restore` with the tombstone's exact `baseVersion` brings the row back with
+  that payload (`deleted_at` cleared, version + 1). An `upsert` of a tombstone is **always** a `conflict`, whatever its
+  base version: predictable versions mean a queued edit can carry the tombstone's version by coincidence (live v1, a
+  Watch queues edits with bases 1 and 2, another device deletes v1 → tombstone v2), and it must not resurrect the row.
+  Only a user's explicit undo sends `restore`.
 - **Decision: a delete of a tombstone is a `conflict`** carrying the tombstone. The client's intent is already the
   server's state, so it drops the mutation without a notice.
 - **Decision: an id that exists for another user** is `rejected` with reason `id_conflict`. Row-level security hides
@@ -102,8 +111,13 @@ stored result is answered with `duplicate: true`. Two deliveries racing in paral
 takes effect at most once.
 
 - **Decision: the log stores no record.** The domain model sketched "result + server record". A duplicate is
-  answered with the stored status and version plus the **current** server record, which is what the client needs to
-  converge. That keeps entity content (health data) out of the log; the log holds ids, ops, statuses and times only.
+  answered with the stored status and version plus the **current** server record of the **logged** entity and id
+  (not the retry's, should a client reuse a mutation id for another target), and only for `applied` and `conflict`.
+  That is what the client needs to converge.
+- **Decision: the log is content-free by construction.** It holds ids, ops, statuses, versions and times. `entity`
+  references `app.sync_entities`, the registry of entity keys that migrations fill (null for an unknown entity), and
+  `reason` is one of the server's codes (`unknown_entity`, `invalid_payload`, `id_conflict`,
+  `constraint_violation`, `consent_required`), enforced by a check. No client-supplied text reaches it.
 
 ### Pull: `GET /v1/sync/pull?cursor=…&limit=…`
 
@@ -123,8 +137,10 @@ tombstones deleted more than **90 days** ago and log rows older than 90 days, at
 user's `sync_state` lock first, like every writer.
 
 - **Decision: expiry by purge watermark, not by cursor age.** The purge raises `sync_state.purged_seq` to the highest
-  `change_seq` it removed. A pull whose cursor's sequence number is below `purged_seq` might have missed a tombstone
-  and gets `410 Gone` with code `sync_cursor_expired`. A cursor that is merely old but missed nothing keeps working.
+  `change_seq` it removed. A cursor that might have missed a purged tombstone gets `410 Gone` with code
+  `sync_cursor_expired`: an end-of-sequence cursor (the snapshot's, "after all of `n`") when `n < purged_seq`, a row
+  cursor `(n, entity, id)` when `n ≤ purged_seq`, because a later-sorting tombstone of the same sequence may be among
+  the purged rows. That is conservative for row cursors at exactly `purged_seq`; the client recovers with a snapshot. A cursor that is merely old but missed nothing keeps working.
   This expires exactly the cursors the architecture's "older than the retention window" rule is there to catch. The
   pull reads its rows **before** it checks `purged_seq`, so a purge that commits in between yields a (harmless) 410,
   never a silently skipped tombstone.
@@ -163,6 +179,8 @@ account deletion, not tombstoned. The sync tables cascade with the profile like 
   90 days. Accepted as rare; 1.0b should drop outbox entries older than the retention window instead of sending
   them.
 - **Clock-free:** `clientTime` is accepted and not stored. Conflict policies use versions only.
+- **Statuses are closed:** `status` is an enum in the contract (reasons are open strings). Adding a status is a
+  protocol change: it needs a new API version, because older clients can't decode it.
 - **Health-data consent:** the registry hook exists; 1.1 wires the `health_data` consent check (0.13a) into the
   activity entry.
 
