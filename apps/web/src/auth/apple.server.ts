@@ -50,8 +50,11 @@ export function beginAppleReauth(): string {
   return url.href;
 }
 
-const sameState = (a: string, b: string) =>
-  a.length === b.length && timingSafeEqual(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
+/** Constant-time comparison of the byte forms, so a value of another UTF-8 length is a mismatch, not a throw. */
+function sameState(a: string, b: string): boolean {
+  const [x, y] = [Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8')];
+  return x.length === y.length && timingSafeEqual(x, y);
+}
 
 /**
  * `GET /auth/apple?code=…&state=…`: hands the code to the API (which redeems it with Apple) and returns to the

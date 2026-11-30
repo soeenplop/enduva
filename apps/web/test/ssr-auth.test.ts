@@ -209,6 +209,10 @@ describe('Sign in with Apple', () => {
     const foreign = await reauth('?code=c1&state=other', `${session()}; __Host-enduva-apple=mine`);
     expect(foreign.headers.get('location')).toBe('https://app.example/profile');
     expect(tokenCalls()).toEqual([]);
+    // Same string length, other byte length: a mismatch, not a server error.
+    const odd = await reauth(`?code=c1&state=${encodeURIComponent('mïne')}`, `${session()}; __Host-enduva-apple=mine`);
+    expect(odd.headers.get('location')).toBe('https://app.example/profile');
+    expect(tokenCalls()).toEqual([]);
     const res = await reauth('?code=c1&state=mine', `${session()}; __Host-enduva-apple=mine`);
     expect(res.headers.get('location')).toBe('https://app.example/profile');
     expect(tokenCalls().map((call) => call.body)).toEqual([{ client: 'web', authorizationCode: 'c1' }]);

@@ -122,5 +122,6 @@
   "sign_in_apple": "Mit Apple fortfahren",
   "profile_delete_apple_text": "Du meldest dich mit Apple an. Bestätige zuerst mit Apple, damit beim Löschen deines Kontos Enduva auch aus deiner Apple-ID entfernt wird.",
   "profile_delete_apple_button": "Mit Apple bestätigen",
-  "profile_delete_apple_manual": "Falls das nicht klappt, lösche dein Konto trotzdem und entferne Enduva danach selbst: auf dem iPhone unter Einstellungen → dein Name → Anmelden & Sicherheit → Mit Apple anmelden, oder auf account.apple.com."
+  "profile_delete_apple_manual": "Falls das nicht klappt, lösche dein Konto trotzdem und entferne Enduva danach selbst: auf dem iPhone unter Einstellungen → dein Name → Anmelden & Sicherheit → Mit Apple anmelden, oder auf account.apple.com.",
+  "profile_delete_apple_unknown": "Wir konnten nicht prüfen, ob du dich mit Apple anmeldest. Falls ja, entferne Enduva nach dem Löschen selbst: auf dem iPhone unter Einstellungen → dein Name → Anmelden & Sicherheit → Mit Apple anmelden, oder auf account.apple.com."
 }
