@@ -582,7 +582,7 @@
             }
           },
           "503": {
-            "description": "`database_unavailable` or `auth_unavailable`",
+            "description": "`database_unavailable`, `auth_unavailable` or `privacy_log_unavailable`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -995,7 +995,7 @@
             }
           },
           "503": {
-            "description": "`database_unavailable` or `auth_unavailable`",
+            "description": "`database_unavailable`, `auth_unavailable` or `privacy_log_unavailable`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1485,7 +1485,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, forbidden, consent_required, not_found, method_not_allowed, apple_not_linked, apple_account_mismatch, consent_version_outdated, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable"
+            "description": "Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, forbidden, consent_required, not_found, method_not_allowed, apple_not_linked, apple_account_mismatch, consent_version_outdated, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable"
           },
           "detail": {
             "type": "string"
