@@ -8,6 +8,7 @@ import request from 'supertest';
 
 import { AppModule, configureApp } from '../src/app.module.js';
 import { type Env, loadEnv } from '../src/config/env.js';
+import type { SyncEntity } from '../src/sync/entity.js';
 
 /** Nothing listens on port 1: the pool fails fast, as with a database that is down. */
 export const UNREACHABLE_DATABASE_URL = 'postgresql://enduva_api_login:unused@127.0.0.1:1/postgres';
@@ -30,13 +31,19 @@ export interface TestAppOptions {
   /** Extra controllers and providers, e.g. a stand-in for the 0.8b auth guard. */
   readonly controllers?: Type[];
   readonly providers?: Provider[];
+  readonly syncEntities?: readonly SyncEntity[];
 }
 
 /** Boots the real AppModule, compiled by SWC through the Vitest preset, with the same HTTP setup as `main.ts`. */
 export async function createTestApp(env: Env, options: TestAppOptions = {}): Promise<NestExpressApplication> {
-  const { logDestination, controllers = [], providers = [] } = options;
+  const { logDestination, controllers = [], providers = [], syncEntities } = options;
   const moduleRef = await Test.createTestingModule({
-    imports: [AppModule.register(env, logDestination === undefined ? {} : { logDestination })],
+    imports: [
+      AppModule.register(env, {
+        ...(logDestination === undefined ? {} : { logDestination }),
+        ...(syncEntities === undefined ? {} : { syncEntities }),
+      }),
+    ],
     controllers,
     providers,
   }).compile();

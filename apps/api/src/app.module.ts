@@ -16,12 +16,16 @@ import { HealthModule } from './health/health.module.js';
 import { createHttpLogger, loggerParams } from './logging/logging.js';
 import { MeModule } from './me/me.module.js';
 import { ProblemFilter } from './problem/problem.filter.js';
+import { SYNC_ENTITIES, type SyncEntity } from './sync/entity.js';
+import { SyncModule } from './sync/sync.module.js';
 
 const HTTP_LOGGER = Symbol('enduva.http-logger');
 
 export interface AppOptions {
   /** Where logs go instead of stdout (tests). */
   readonly logDestination?: DestinationStream;
+  /** Synced entities instead of the production ones (tests). */
+  readonly syncEntities?: readonly SyncEntity[];
 }
 
 @Module({})
@@ -45,6 +49,7 @@ export class AppModule {
         ConsentModule,
         AppleModule.register(env),
         DataExportModule.register(env),
+        SyncModule.register(options.syncEntities ?? SYNC_ENTITIES),
       ],
       providers: [
         { provide: APP_FILTER, useClass: ProblemFilter },
