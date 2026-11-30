@@ -81,7 +81,8 @@ describe.each(ACTORS)('$role', (actor) => {
           expect(isBlocked(outcome)).toBe(true);
 
           const own = await attempt(() => inTx((tx) => rowCount(tx, sql`${statement}${me}`)));
-          if (access.delete) expectTouched(own);
+          if (access.delete === 'expired') expect(own).toEqual({ rows: 0 });
+          else if (access.delete) expectTouched(own);
           else expect(own).toEqual({ denied: true });
         });
 
