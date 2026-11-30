@@ -14,3 +14,4 @@ export * from './activity/stream.js';
 export * from './load/methods.js';
 export * from './load/rtss.js';
 export * from './load/session.js';
+export * from './load/series.js';
