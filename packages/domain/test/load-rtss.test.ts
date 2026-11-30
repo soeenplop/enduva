@@ -41,6 +41,24 @@ test('rTSS: a steady climb counts as the flat speed with the same cost', () => {
   expect(load?.intensityFactor).toBeCloseTo((2.4 * gradeFactor(0.1)) / 4, 2);
 });
 
+test('rTSS: sub-second and irregular samples are time-weighted into each second', () => {
+  // Half a second at 2 m/s, half a second at 4 m/s, for an hour: 3 m/s on average.
+  const time = Array.from({ length: 7201 }, (_, i) => i / 2);
+  const distance = time.map((t) => 3 * Math.floor(t) + (t % 1 === 0 ? 0 : 1));
+  const alternating = rTss({ sport: 'run', stream: { time, distance } }, { thresholdSpeedMps: 3 });
+  expect(alternating?.load).toBeCloseTo(100, 6);
+  // Irregular spacing (0.7, 1.6, 0.4, 1.3 s, repeating) at a constant 3 m/s.
+  const steps = [0.7, 1.6, 0.4, 1.3];
+  const irregular = [0];
+  while (irregular[irregular.length - 1]! < 3600)
+    irregular.push(irregular[irregular.length - 1]! + steps[irregular.length % 4]!);
+  const constant = rTss(
+    { sport: 'run', stream: { time: irregular, distance: irregular.map((t) => 3 * t) } },
+    { thresholdSpeedMps: 3 },
+  );
+  expect(constant?.intensityFactor).toBeCloseTo(1, 6);
+});
+
 test('normalised speed weights surges like normalised power', () => {
   const surges = Array.from({ length: 600 }, (_, i) => (Math.floor(i / 60) % 2 === 0 ? 5 : 3));
   expect(normalisedSpeed(surges)).toBeGreaterThan(4);
