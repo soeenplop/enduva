@@ -12,8 +12,8 @@ func everyPaletteColorExistsInLightAndDark(name: String) {
     let (light, dark) = (resolve(Color(name, bundle: .module), .light), resolve(Color(name, bundle: .module), .dark))
     // A name missing from the catalog resolves to clear.
     #expect(light.opacity == 1 && dark.opacity == 1)
-    // `primary` and `onPrimary` stay the same in both appearances; every other token changes.
-    #expect((light == dark) == ["primary", "onPrimary"].contains(name))
+    // The amber `accent` and `onAccent` stay the same in both appearances; every other token changes.
+    #expect((light == dark) == ["accent", "onAccent"].contains(name))
 }
 
 @Test func aMissingColorIsDetected() {
