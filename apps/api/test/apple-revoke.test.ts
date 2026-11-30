@@ -2,6 +2,7 @@
 // failures keep the purge pending.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { RetryBackoff } from '../src/account-deletion/purge.js';
 import { appleConfig } from '../src/apple/apple-config.js';
 import { appleTokenRevoker } from '../src/apple/revoke.js';
 import { encryptToken } from '../src/apple/token-crypto.js';
@@ -53,8 +54,38 @@ describe('appleTokenRevoker', () => {
     });
   });
 
-  it('skips a token that does not decrypt: nothing Apple would accept', async () => {
-    await revoke(USER, { clientId: 'de.enduva.app', ciphertext: 'seed-a' });
+  it('fails, keeping the token for a retry, when it was encrypted with another key', async () => {
+    const otherKey = Buffer.alloc(32, 9);
+    const ciphertext = encryptToken(otherKey, USER, 'de.enduva.app', 'ios-token');
+    await expect(revoke(USER, { clientId: 'de.enduva.app', ciphertext })).rejects.toMatchObject({
+      code: 'token_unreadable',
+    });
     expect(apple.calls).toEqual([]);
+  });
+
+  it("logs only Apple's own error codes", async () => {
+    apple.revokeStatus = 500;
+    // The stub answers `server_error`, which isn't one of the OAuth codes Apple documents for these endpoints.
+    await expect(revoke(USER, stored('de.enduva.app', 't'))).rejects.toMatchObject({ code: 'unexpected_response' });
+  });
+});
+
+describe('RetryBackoff', () => {
+  it('backs a failing user off for 1, 2, 4 … minutes up to an hour, and forgets them on success', () => {
+    let now = 0;
+    const backoff = new RetryBackoff(() => now);
+    backoff.failed('a');
+    expect(backoff.waiting()).toEqual(['a']);
+    now = 60_000;
+    expect(backoff.waiting()).toEqual([]);
+    backoff.failed('a');
+    now = 60_000 + 119_999;
+    expect(backoff.waiting()).toEqual(['a']);
+    for (let i = 0; i < 10; i++) backoff.failed('a');
+    now += 3_600_000;
+    expect(backoff.waiting()).toEqual([]);
+    backoff.failed('b');
+    backoff.succeeded('b');
+    expect(backoff.waiting()).toEqual([]);
   });
 });

@@ -37,12 +37,15 @@ export interface PurgeDeps {
  * Resolves to whether the deletion is complete.
  */
 export async function purgeAccount(deps: PurgeDeps, userId: string): Promise<boolean> {
-  const { rows: appleTokens } = await withWorkerTx(deps.db, userId, (tx) =>
-    tx.execute<{ clientId: string; ciphertext: string }>(
+  // The profile lock waits for a token capture in flight (POST /v1/me/apple/tokens takes it too), so its token is
+  // read here and revoked; a capture after this point finds the deletion and stores nothing.
+  const { rows: appleTokens } = await withWorkerTx(deps.db, userId, async (tx) => {
+    await tx.execute(sql`select from app.profiles where user_id = app.current_user_id() for update`);
+    return tx.execute<{ clientId: string; ciphertext: string }>(
       sql`select client_id as "clientId", refresh_token_ciphertext as ciphertext from app.apple_tokens
           where user_id = app.current_user_id() order by client_id`,
-    ),
-  );
+    );
+  });
   for (const token of appleTokens) await deps.revokeAppleToken(userId, token);
   await withWorkerTx(deps.db, userId, async (tx) => {
     const { rows: jobs } = await tx.execute<{ name: string; id: string }>(
@@ -71,31 +74,73 @@ export async function purgeAccount(deps: PurgeDeps, userId: string): Promise<boo
   return rows.length > 0;
 }
 
-/** The oldest pending deletions, at most `limit`. */
-export async function pendingDeletions(db: Database, limit = 20): Promise<string[]> {
+/** The oldest pending deletions, at most `limit`, leaving out the users in `skip`. */
+export async function pendingDeletions(db: Database, limit = 20, skip: readonly string[] = []): Promise<string[]> {
   const { rows } = await withWorkerScanTx(db, (tx) =>
     tx.execute<{ user_id: string }>(
-      sql`select user_id from app.account_deletions where completed_at is null order by requested_at limit ${limit}`,
+      sql`select user_id from app.account_deletions
+          where completed_at is null and not (user_id = any(${`{${skip.join(',')}}`}::uuid[]))
+          order by requested_at limit ${limit}`,
     ),
   );
   return rows.map((row) => row.user_id);
 }
 
 /**
- * Runs every pending deletion once. A failed purge stays pending and is retried on the next run; the others go on.
- * Returns the users whose purge failed and those whose purge waits for a running job (pending too).
+ * When a failed purge may run again: after 1 minute, doubling per failure up to an hour. In memory, so a worker
+ * restart retries at once. A failing purge (e.g. Apple down for its revocation) therefore leaves the batch to the
+ * deletions behind it instead of taking the same slots on every run.
+ */
+export class RetryBackoff {
+  private readonly failures = new Map<string, { count: number; until: number }>();
+
+  constructor(
+    private readonly now: () => number = Date.now,
+    private readonly baseMs = 60_000,
+    private readonly maxMs = 3_600_000,
+  ) {}
+
+  /** Users whose next attempt isn't due yet. */
+  waiting(): string[] {
+    const now = this.now();
+    return [...this.failures].filter(([, entry]) => entry.until > now).map(([userId]) => userId);
+  }
+
+  failed(userId: string): void {
+    const count = (this.failures.get(userId)?.count ?? 0) + 1;
+    this.failures.set(userId, { count, until: this.now() + Math.min(this.baseMs * 2 ** (count - 1), this.maxMs) });
+  }
+
+  succeeded(userId: string): void {
+    this.failures.delete(userId);
+  }
+}
+
+export interface RunOptions {
+  /** Shared across runs by the worker; a fresh one (no backoff) by default. */
+  readonly backoff?: RetryBackoff;
+  readonly limit?: number;
+}
+
+/**
+ * Runs the pending deletions once, each on its own: a failed purge stays pending, is backed off (`RetryBackoff`) and
+ * retried later; the others go on. Returns the users whose purge failed and those whose purge waits for a running
+ * job (pending too).
  */
 export async function runPendingDeletions(
   deps: PurgeDeps,
   onError: (userId: string, error: unknown) => void,
+  { backoff = new RetryBackoff(), limit }: RunOptions = {},
 ): Promise<{ failed: string[]; waiting: string[] }> {
   const failed: string[] = [];
   const waiting: string[] = [];
-  for (const userId of await pendingDeletions(deps.db)) {
+  for (const userId of await pendingDeletions(deps.db, limit, backoff.waiting())) {
     try {
       if (!(await purgeAccount(deps, userId))) waiting.push(userId);
+      backoff.succeeded(userId);
     } catch (error) {
       failed.push(userId);
+      backoff.failed(userId);
       onError(userId, error);
     }
   }
