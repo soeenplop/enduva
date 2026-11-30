@@ -210,24 +210,22 @@ async function currentStreamKey(tx: Transaction, id: string): Promise<string | u
 
 /**
  * Opens the full stream of a live activity: the object of the revision its row names, so exactly the derived data the
- * detail shows. A replacement can commit and the sweep remove the selected revision before it is opened; then the
- * current revision is read again (a new statement sees the commit) and opened once more. Undefined if the activity
- * has no stream (any more). Storage failures are `503 storage_unavailable`.
+ * detail shows. If the object is missing (a replacement committed and the sweep removed the selected revision, or a
+ * transient Storage miss), the current revision is read again (a new statement sees the commit) and opened once more,
+ * whether it changed or not. Undefined if the activity has no stream (any more) or the object is still missing. Storage failures are `503 storage_unavailable`.
  */
 export async function openCurrentStream(
   tx: Transaction,
   storage: Storage,
   id: string,
 ): Promise<ReadableStream<Uint8Array> | undefined> {
-  let tried: string | undefined;
   for (let attempt = 0; attempt < 2; attempt++) {
     const key = await currentStreamKey(tx, id);
-    if (key === undefined || key === tried) return undefined;
+    if (key === undefined) return undefined;
     const body = await storage.open(STREAM_BUCKET, key).catch(() => {
       throw new ProblemException('storage_unavailable');
     });
     if (body !== undefined) return body;
-    tried = key;
   }
   return undefined;
 }

@@ -508,4 +508,25 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
     expect(left[0]).not.toBe(old);
     expect((await downloaded(user, id)).time).toHaveLength(30);
   });
+
+  it('opens the same revision once more when Storage misses it the first time', async () => {
+    const user = await newUser();
+    const id = await newActivity(user);
+    await put(user, id, gz(runStream(15)));
+    const opened: string[] = [];
+    const flaky = {
+      ...storage,
+      open: async (bucket: string, path: string) => {
+        opened.push(path);
+        return opened.length === 1 ? undefined : storage.open(bucket, path);
+      },
+    };
+    const body = await withUserTx(api, { sub: user.userId, role: 'authenticated' }, async (tx) => {
+      const stream = await openCurrentStream(tx, flaky, id);
+      return stream === undefined ? undefined : Buffer.from(await new Response(stream).arrayBuffer());
+    });
+    expect(opened).toHaveLength(2);
+    expect(opened[1]).toBe(opened[0]);
+    expect(JSON.parse(gunzipSync(body!).toString()).time).toHaveLength(15);
+  });
 });
