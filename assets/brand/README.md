@@ -1,6 +1,9 @@
 # Enduva brand concepts
 Roadmap 0.6 · Owner selection
 
+> **Historical.** The owner chose B "Daybreak" here and later replaced it with the Stitch "Enduva Nordic" mark
+> (2026-11-29). The production assets are in [`final/`](final/README.md).
+
 Open [the standalone specimen](preview.html) locally to compare exact pixel sizes, wordmarks and appearance variants. The three directions use original vector lettering. The suggested open-source typefaces are for product and editorial text.
 
 ## A · Switchback

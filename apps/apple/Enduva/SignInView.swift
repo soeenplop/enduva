@@ -24,9 +24,9 @@ struct SignInView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                BrandMark().frame(width: 96)
-                Text(verbatim: "Enduva").font(.largeTitle.bold())
-                Text("shell.tagline").font(.title3).multilineTextAlignment(.center)
+                BrandMark().frame(width: 64)
+                Text(verbatim: "Enduva").font(.manropeExtraBold(34, relativeTo: .largeTitle))
+                Text("shell.tagline").font(.title3).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                 VStack(spacing: 12) {
                     TextField("signIn.email", text: $email)
                         .textContentType(.username)
@@ -40,7 +40,7 @@ struct SignInView: View {
                         .onSubmit { if canSubmit { signIn() } }
                         .accessibilityIdentifier("signIn.password")
                 }
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.fjord)
                 TurnstileView(config: auth.config, token: $captchaToken)
                     .id(attempt)
                     .frame(height: 80)
