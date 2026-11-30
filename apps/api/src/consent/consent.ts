@@ -49,7 +49,7 @@ export function withHealthDataConsent<T>(
  *
  * `revokedAt` is the replay's: the logged time of the change, so a re-applied withdrawal keeps its original time (and
  * with it the grace period before withdrawn health data is purged). The database keeps it between the grant and now
- * (keep_revocation, 20261130125514_consent_revocation_time.sql). Without it, the database stamps the time itself.
+ * (keep_revocation, 20261130173446_consent_revocation_time.sql). Without it, the database stamps the time itself.
  */
 export async function setConsent(
   tx: Transaction,
