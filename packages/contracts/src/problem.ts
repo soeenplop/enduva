@@ -22,6 +22,8 @@ export const problemStatus = {
   apple_account_mismatch: 409,
   /** A consent grant names a text version that is no longer current: show the current text, then retry. */
   consent_version_outdated: 409,
+  /** The sync cursor may have missed purged deletes: fetch a snapshot (full resync), then pull from its cursor. */
+  sync_cursor_expired: 410,
   /** `If-Match` names an outdated version: reload, then retry. */
   precondition_failed: 412,
   payload_too_large: 413,
