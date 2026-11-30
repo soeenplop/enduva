@@ -82,7 +82,7 @@ const authenticatedErrors = {
   default: problem('Any other error, e.g. `internal_error`'),
 } satisfies Record<string, ZodOpenApiResponseObject>;
 
-/** Irreversible privacy changes are recorded in the privacy event log first (ADR-0003); without it nothing changes. */
+/** Irreversible privacy changes are recorded in the privacy event log first (ADR-0007); without it nothing changes. */
 const privacyLogUnavailable = problem('`database_unavailable`, `auth_unavailable` or `privacy_log_unavailable`');
 
 export const openApiDocument = createDocument(

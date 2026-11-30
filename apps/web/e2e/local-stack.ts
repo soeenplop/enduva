@@ -63,7 +63,7 @@ export async function freePort(): Promise<number> {
 }
 
 /**
- * The privacy event log's local stand-in (ADR-0003): a database of its own on the local Postgres, created if missing.
+ * The privacy event log's local stand-in (ADR-0007): a database of its own on the local Postgres, created if missing.
  * The API sets up its table.
  */
 async function privacyLogUrl(stack: LocalStack): Promise<string> {

@@ -7,7 +7,7 @@ import { type PrivacyEvent, type PrivacyLog, postgresPrivacyLog } from './log.js
 export const PRIVACY_LOG = Symbol('enduva.privacy-log');
 
 /**
- * Writes the event to the privacy event log (ADR-0003) and waits until it is durable. Call it before the change it
+ * Writes the event to the privacy event log (ADR-0007) and waits until it is durable. Call it before the change it
  * records, inside the request: if the log isn't configured or can't be reached, the request fails with `503
  * privacy_log_unavailable` and changes nothing.
  */

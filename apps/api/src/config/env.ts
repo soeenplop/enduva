@@ -188,7 +188,7 @@ export const envSchema = z
     SUPABASE_SECRET_KEY: supabaseSecretKey,
     ...appleFields,
     /**
-     * The privacy event log's Postgres (ADR-0003), outside the Supabase project. Without it account deletions and
+     * The privacy event log's Postgres (ADR-0007), outside the Supabase project. Without it account deletions and
      * consent changes answer `503 privacy_log_unavailable`. Carries a password: never logged.
      */
     PRIVACY_LOG_DATABASE_URL: z
