@@ -14,6 +14,7 @@ export const EXPORTED_TABLES = [
   'devices',
   'data_exports',
   'apple_tokens',
+  'sync_mutations',
 ] as const;
 
 /**
@@ -27,6 +28,7 @@ export const OMITTED_COLUMNS: Readonly<Partial<Record<(typeof EXPORTED_TABLES)[n
 /** Tables with a `user_id` that aren't exported, and why. */
 export const NOT_EXPORTED: Readonly<Record<string, string>> = {
   account_deletions: 'Deletion log: an account that can still export has no row in it.',
+  sync_state: 'Change-feed counters of the sync protocol: two numbers, no data about the user.',
 };
 
 /** Private bucket of the export ZIPs: `<user_id>/<export_id>.zip`. Its objects aren't exported again. */

@@ -2,16 +2,7 @@ import type { MeUpdate } from '@enduva/api-client';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { type FormEvent, useEffect, useState } from 'react';
-import {
-  card,
-  Field,
-  formText,
-  pageTitle,
-  primaryButton,
-  secondaryButton,
-  selectControl,
-  useHydrated,
-} from '../components/form';
+import { card, Field, formText, primaryButton, secondaryButton, selectControl, useHydrated } from '../components/form';
 import { m } from '../paraglide/messages.js';
 import { getLocale, setLocale } from '../paraglide/runtime.js';
 import {
@@ -30,6 +21,8 @@ import { viewerQuery } from '../auth/queries';
 import { ConsentCards } from '../consent/ConsentCard';
 import { consentsQuery } from '../consent/queries';
 import { formGoals, GoalsField } from '../profile/GoalsField';
+import { dataSourcesUrl } from '../components/AppNav';
+import { PageHeader } from '../components/PageHeader';
 
 export const Route = createFileRoute('/profile')({
   beforeLoad: ({ context, location }) => {
@@ -160,101 +153,174 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
     unavailable: m.profile_error_unavailable,
   };
   return (
-    <section aria-labelledby="profile-title" className="flex max-w-2xl flex-col gap-4 lg:gap-6">
+    <>
       {/* The account's email is in the shell (sidebar, phone menu), as in the Stitch design. */}
-      <h1 id="profile-title" className={`${pageTitle}`}>
-        {m.profile_title()}
-      </h1>
-      {me.onboardingCompletedAt === null && (
-        <p className="rounded-lg border border-border bg-surface-muted p-4">
-          {m.profile_onboarding_notice()}{' '}
-          <a href="/onboarding" className="font-semibold underline">
-            {m.profile_onboarding_link()}
-          </a>
-        </p>
-      )}
-      {/* Keyed by version: after a conflict the form shows the latest profile. */}
-      {/* POST, and Save stays disabled until the page runs: personal fields never end up in a URL. */}
-      <form
-        key={profile.etag}
-        method="post"
-        className={`${card} flex flex-col gap-4`}
-        onSubmit={(event) => void save(event)}
-      >
-        <Field
-          label={m.profile_display_name()}
-          name="displayName"
-          defaultValue={me.displayName ?? ''}
-          maxLength={100}
-        />
-        <Field label={m.profile_birth_date()} name="birthDate" type="date" defaultValue={me.birthDate ?? ''} />
-        <Field
-          label={m.profile_sex()}
-          control={(id) => (
-            <select id={id} name="sex" defaultValue={me.sex ?? ''} className={selectControl}>
-              <option value="">{m.profile_sex_unset()}</option>
-              <option value="female">{m.profile_sex_female()}</option>
-              <option value="male">{m.profile_sex_male()}</option>
-            </select>
-          )}
-        />
-        <Field
-          label={m.profile_height()}
-          name="heightCm"
-          type="number"
-          inputMode="decimal"
-          min={50}
-          max={300}
-          step="any"
-          defaultValue={me.heightCm ?? ''}
-        />
-        <GoalsField defaultGoals={me.goals} />
-        <Field
-          label={m.profile_locale()}
-          control={(id) => (
-            <select id={id} name="locale" defaultValue={me.locale} className={selectControl}>
-              <option value="de">{m.language_name({}, { locale: 'de' })}</option>
-              <option value="en">{m.language_name({}, { locale: 'en' })}</option>
-            </select>
-          )}
-        />
-        <Field
-          label={m.profile_time_zone()}
-          control={(id) => (
-            <select id={id} name="timeZone" defaultValue={me.timeZone} className={selectControl} required>
-              {timeZones(me.timeZone, hydrated).map((zone) => (
-                <option key={zone} value={zone}>
-                  {zone.replaceAll('_', ' ')}
-                </option>
-              ))}
-            </select>
-          )}
-        />
-        {status === 'saved' && (
-          <p role="status" className="text-success">
-            {m.profile_saved()}
+      <PageHeader
+        id="profile-title"
+        title={m.profile_title()}
+        actions={
+          <span className="inline-flex items-center gap-1 rounded-pill bg-surface-muted px-2 py-1 text-caption font-semibold text-primary">
+            <span aria-hidden="true" className="size-1.5 rounded-pill bg-primary" />
+            {m.profile_plan_badge()}
+          </span>
+        }
+      />
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 lg:gap-6">
+        {me.onboardingCompletedAt === null && (
+          <p className="rounded-lg border border-border bg-surface-muted p-4">
+            {m.profile_onboarding_notice()}{' '}
+            <a href="/onboarding" className="font-semibold underline">
+              {m.profile_onboarding_link()}
+            </a>
           </p>
         )}
-        {status !== undefined && status !== 'saved' && (
-          <p role="alert" className="text-danger">
-            {message[status]()}
-          </p>
-        )}
-        <button type="submit" className={`${primaryButton} self-start`} disabled={!hydrated || pending}>
-          {m.profile_save()}
-        </button>
-      </form>
-      <section aria-labelledby="consent-title" className={`${card} flex flex-col gap-3`}>
-        <h2 id="consent-title" className="text-lead font-bold">
-          {m.consent_title()}
-        </h2>
-        <p className="text-muted">{m.consent_intro()}</p>
-        <ConsentCards consents={consents} purposes={['health_data', 'ai_nutrition', 'ai_coach']} userId={me.id} />
-      </section>
-      <DataExportSection key={`export-${me.id}`} userId={me.id} />
-      {/* Keyed by account: a refetch that brings another account (another tab signed in) closes an open confirmation,
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">
+          <section aria-labelledby="details-title" className={`${card} flex flex-col gap-4 md:row-span-2`}>
+            <h2 id="details-title" className="text-lead">
+              {m.profile_details_title()}
+            </h2>
+            {/* Keyed by version: after a conflict the form shows the latest profile. */}
+            {/* POST, and Save stays disabled until the page runs: personal fields never end up in a URL. */}
+            <form
+              key={profile.etag}
+              method="post"
+              className="flex flex-col gap-4"
+              onSubmit={(event) => void save(event)}
+            >
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2">
+                <Field
+                  label={m.profile_display_name()}
+                  name="displayName"
+                  defaultValue={me.displayName ?? ''}
+                  maxLength={100}
+                />
+                <Field label={m.profile_birth_date()} name="birthDate" type="date" defaultValue={me.birthDate ?? ''} />
+                <Field
+                  label={m.profile_sex()}
+                  control={(id) => (
+                    <select id={id} name="sex" defaultValue={me.sex ?? ''} className={selectControl}>
+                      <option value="">{m.profile_sex_unset()}</option>
+                      <option value="female">{m.profile_sex_female()}</option>
+                      <option value="male">{m.profile_sex_male()}</option>
+                    </select>
+                  )}
+                />
+                <Field
+                  label={m.profile_height()}
+                  name="heightCm"
+                  type="number"
+                  inputMode="decimal"
+                  min={50}
+                  max={300}
+                  step="any"
+                  defaultValue={me.heightCm ?? ''}
+                />
+              </div>
+              <GoalsField defaultGoals={me.goals} />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2">
+                <Field
+                  label={m.profile_locale()}
+                  control={(id) => (
+                    <select id={id} name="locale" defaultValue={me.locale} className={selectControl}>
+                      <option value="de">{m.language_name({}, { locale: 'de' })}</option>
+                      <option value="en">{m.language_name({}, { locale: 'en' })}</option>
+                    </select>
+                  )}
+                />
+                <Field
+                  label={m.profile_time_zone()}
+                  control={(id) => (
+                    <select id={id} name="timeZone" defaultValue={me.timeZone} className={selectControl} required>
+                      {timeZones(me.timeZone, hydrated).map((zone) => (
+                        <option key={zone} value={zone}>
+                          {zone.replaceAll('_', ' ')}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                />
+              </div>
+              {status === 'saved' && (
+                <p role="status" className="text-success">
+                  {m.profile_saved()}
+                </p>
+              )}
+              {status !== undefined && status !== 'saved' && (
+                <p role="alert" className="text-danger">
+                  {message[status]()}
+                </p>
+              )}
+              <button type="submit" className={`${primaryButton} self-start`} disabled={!hydrated || pending}>
+                {m.profile_save()}
+              </button>
+            </form>
+          </section>
+          <DisplayAndPlan />
+          <Devices />
+        </div>
+        <section aria-labelledby="consent-title" className={`${card} flex flex-col gap-4`}>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h2 id="consent-title" className="text-lead">
+              {m.consent_title()}
+            </h2>
+            <p className="text-small text-muted">{m.consent_note()}</p>
+          </div>
+          <p className="text-small text-muted">{m.consent_intro()}</p>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <ConsentCards consents={consents} purposes={['health_data', 'ai_nutrition', 'ai_coach']} userId={me.id} />
+          </div>
+        </section>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">
+          <DataExportSection key={`export-${me.id}`} userId={me.id} />
+          {/* Keyed by account: a refetch that brings another account (another tab signed in) closes an open confirmation,
           so it can never delete the account that took over. */}
-      <DeleteAccount key={me.id} userId={me.id} onDeleted={onDeleted} />
+          <DeleteAccount key={me.id} userId={me.id} onDeleted={onDeleted} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+const row = 'flex flex-wrap items-center justify-between gap-x-4 gap-y-1';
+
+/** The design's "Profil & Darstellung" rows that aren't form fields: appearance, plan and the in-app About. */
+function DisplayAndPlan() {
+  return (
+    <section aria-labelledby="display-title" className={`${card} flex flex-col gap-4`}>
+      <h2 id="display-title" className="text-lead">
+        {m.profile_display_title()}
+      </h2>
+      <dl className="flex flex-col gap-2">
+        <div className={row}>
+          <dt className="text-label font-semibold">{m.profile_appearance()}</dt>
+          <dd className="text-body-md text-muted">{m.profile_appearance_value()}</dd>
+        </div>
+        <div className={row}>
+          <dt className="text-label font-semibold">{m.profile_plan()}</dt>
+          <dd className="text-body-md text-primary">{m.profile_plan_value()}</dd>
+        </div>
+      </dl>
+      <a href={dataSourcesUrl()} className="self-start text-label font-semibold text-primary underline">
+        {m.nav_about()}
+      </a>
+    </section>
+  );
+}
+
+/** The design's devices and AI quotas: neither exists yet, so the card says so instead of showing sample devices. */
+function Devices() {
+  return (
+    <section aria-labelledby="devices-title" className={`${card} flex flex-col gap-4`}>
+      <h2 id="devices-title" className="text-lead">
+        {m.profile_devices_title()}
+      </h2>
+      <p className="text-body-md text-muted">{m.profile_devices_empty()}</p>
+      <div className={`${row} border-t border-border pt-2`}>
+        <span className="text-caption font-semibold text-muted">{m.profile_ai_quota()}</span>
+        <span className="rounded-pill bg-surface-muted px-2 py-1 text-caption font-semibold text-muted">
+          {m.today_soon()}
+        </span>
+      </div>
     </section>
   );
 }
@@ -314,55 +380,71 @@ function DataExportSection({ userId }: Readonly<{ userId: string }>) {
   const expiresAt = status?.expiresAt == null ? undefined : new Date(status.expiresAt);
   // Also offered when the status can't be loaded: the request answers with the current export either way.
   const canRequest = status === undefined ? isError : status.status !== 'pending' && status.status !== 'ready';
+  const ready = status?.status === 'ready' && expiresAt !== undefined ? expiresAt : undefined;
+  const notice =
+    status?.status === 'pending' ? (
+      <p role="status">{m.profile_export_pending()}</p>
+    ) : ready === undefined ? null : (
+      <p role="status" className="font-semibold text-primary">
+        {m.profile_export_ready()}{' '}
+        <time dateTime={ready.toISOString()}>
+          {new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(ready)}
+        </time>
+      </p>
+    );
   return (
-    <section aria-labelledby="data-export-title" className={`${card} flex flex-col gap-3`}>
-      <h2 id="data-export-title" className="text-lead font-bold">
-        {m.profile_export_title()}
-      </h2>
-      <p className="text-muted">{m.profile_export_text()}</p>
-      {status?.status === 'pending' && <p role="status">{m.profile_export_pending()}</p>}
-      {status?.status === 'ready' && expiresAt !== undefined && (
-        <div className="flex flex-col gap-3">
-          <p role="status">
-            {m.profile_export_ready()}{' '}
-            <time dateTime={expiresAt.toISOString()}>
-              {new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(expiresAt)}
-            </time>
-          </p>
+    <section aria-labelledby="data-export-title" className={`${card} flex flex-col justify-between gap-4`}>
+      <div className="flex flex-col gap-1">
+        <h2 id="data-export-title" className="text-lead">
+          {m.profile_export_title()}
+        </h2>
+        <p className="text-small text-muted">{m.profile_export_text()}</p>
+      </div>
+      {/* Only once there is something to show: while the status loads, the box stays out. */}
+      {(notice !== null ||
+        status?.status === 'failed' ||
+        status?.status === 'expired' ||
+        failed ||
+        isError ||
+        canRequest) && (
+        <div className="flex flex-col gap-3 rounded-md border border-border bg-surface-muted p-3 text-small">
+          {notice}
+          {status?.status === 'failed' && <p className="text-danger">{m.profile_export_failed()}</p>}
+          {status?.status === 'expired' && <p className="text-muted">{m.profile_export_expired()}</p>}
+          {(failed || (isError && status === undefined)) && (
+            <p role="alert" className="text-danger">
+              {m.profile_export_error()}
+            </p>
+          )}
           {/* A document request: the server streams the file with the session cookie. */}
           {/* Bound to the account shown here: a stale tab never downloads another account's export. */}
-          <a
-            href={`/data-export?account=${encodeURIComponent(userId)}`}
-            download
-            className={`${primaryButton} self-start`}
-          >
-            {m.profile_export_download()}
-          </a>
+          {ready !== undefined && (
+            <a
+              href={`/data-export?account=${encodeURIComponent(userId)}`}
+              download
+              className={`${primaryButton} self-start`}
+            >
+              {m.profile_export_download()}
+            </a>
+          )}
+          {canRequest && (
+            <button
+              type="button"
+              className={`${secondaryButton} self-start`}
+              disabled={pending}
+              onClick={() => void request()}
+            >
+              {status === undefined || status.status === 'none' ? m.profile_export_start() : m.profile_export_again()}
+            </button>
+          )}
         </div>
-      )}
-      {status?.status === 'failed' && <p className="text-danger">{m.profile_export_failed()}</p>}
-      {status?.status === 'expired' && <p className="text-muted">{m.profile_export_expired()}</p>}
-      {(failed || (isError && status === undefined)) && (
-        <p role="alert" className="text-danger">
-          {m.profile_export_error()}
-        </p>
-      )}
-      {canRequest && (
-        <button
-          type="button"
-          className={`${secondaryButton} self-start`}
-          disabled={pending}
-          onClick={() => void request()}
-        >
-          {status === undefined || status.status === 'none' ? m.profile_export_start() : m.profile_export_again()}
-        </button>
       )}
     </section>
   );
 }
 
 const dangerButton =
-  'rounded-md bg-danger px-4 py-2 font-semibold text-surface disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex items-center justify-center rounded-md bg-danger px-4 py-2 font-semibold text-surface disabled:cursor-not-allowed disabled:opacity-60';
 
 /** Account deletion with a confirmation step. Afterwards the page only says that the account is gone. */
 function DeleteAccount({ userId, onDeleted }: Readonly<{ userId: string; onDeleted: () => void }>) {
@@ -403,22 +485,25 @@ function DeleteAccount({ userId, onDeleted }: Readonly<{ userId: string; onDelet
   }
 
   return (
-    <section aria-labelledby="delete-account-title" className={`${card} flex flex-col gap-3`}>
-      <h2 id="delete-account-title" className="text-lead font-bold">
-        {m.profile_delete_title()}
-      </h2>
-      <p className="text-muted">{m.profile_delete_text()}</p>
+    <section
+      aria-labelledby="delete-account-title"
+      className={`${card} flex flex-col justify-between gap-4 border-danger`}
+    >
+      <div className="flex flex-col gap-1">
+        <h2 id="delete-account-title" className="text-lead text-danger">
+          {m.profile_delete_title()}
+        </h2>
+        <p className="text-small text-muted">{m.profile_delete_text()}</p>
+      </div>
       {step === 'idle' ? (
-        <button
-          type="button"
-          className={`${secondaryButton} self-start`}
-          disabled={!hydrated}
-          onClick={openConfirmation}
-        >
-          {m.profile_delete_start()}
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+          <span className="text-caption font-semibold text-muted">{m.profile_delete_note()}</span>
+          <button type="button" className={dangerButton} disabled={!hydrated} onClick={openConfirmation}>
+            {m.profile_delete_start()}
+          </button>
+        </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 border-t border-border pt-3 text-small">
           <p role="alert" className="font-semibold">
             {m.profile_delete_confirm_text()}
           </p>

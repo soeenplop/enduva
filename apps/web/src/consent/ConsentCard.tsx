@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { primaryButton, secondaryButton, useHydrated } from '../components/form';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import { type ConsentResult, setConsent } from './functions';
 import { consentsQuery } from './queries';
 
@@ -34,6 +35,13 @@ export function ConsentCard({ consent, userId }: Readonly<{ consent: Consent; us
   const version = consent.currentVersion;
   const wording = Object.hasOwn(text, version) ? text[version as keyof typeof text] : undefined;
   const { queryKey } = consentsQuery(userId);
+  // The day of the record, in UTC: the same on the server and in the browser.
+  const grantedAt =
+    consent.grantedAt === null
+      ? undefined
+      : new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeZone: 'UTC' }).format(
+          new Date(consent.grantedAt),
+        );
 
   async function change(granted: boolean) {
     if (granted && wording === undefined) return;
@@ -62,9 +70,9 @@ export function ConsentCard({ consent, userId }: Readonly<{ consent: Consent; us
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-2 rounded-lg border border-border bg-surface-muted p-4"
+      className="flex flex-col gap-2 rounded-md border border-border bg-surface-muted p-4"
     >
-      <h3 id={titleId} className="text-body">
+      <h3 id={titleId} className="font-body text-label">
         {text.title()}
       </h3>
       {wording === undefined ? (
@@ -72,7 +80,13 @@ export function ConsentCard({ consent, userId }: Readonly<{ consent: Consent; us
       ) : (
         <p className="text-small">{wording()}</p>
       )}
-      <p className="text-small text-muted">{consent.granted ? m.consent_granted() : m.consent_not_granted()}</p>
+      {/* Its own element: "Given" / "Not given" alone, with the date beside it. */}
+      <p className="flex flex-wrap gap-x-2 text-small text-muted">
+        <span>{consent.granted ? m.consent_granted() : m.consent_not_granted()}</span>
+        {consent.granted && grantedAt !== undefined && (
+          <time dateTime={consent.grantedAt ?? undefined}>{m.consent_granted_on({ date: grantedAt })}</time>
+        )}
+      </p>
       {failed !== undefined && (
         <p role="alert" className="text-danger">
           {failed === 'outdated' ? m.consent_outdated() : m.consent_error()}
@@ -80,7 +94,7 @@ export function ConsentCard({ consent, userId }: Readonly<{ consent: Consent; us
       )}
       <button
         type="button"
-        className={`${consent.granted ? secondaryButton : primaryButton} self-start`}
+        className={`${consent.granted ? `${secondaryButton} text-secondary` : primaryButton} mt-auto self-start`}
         disabled={!hydrated || pending || (!consent.granted && wording === undefined)}
         onClick={() => void change(!consent.granted)}
       >
