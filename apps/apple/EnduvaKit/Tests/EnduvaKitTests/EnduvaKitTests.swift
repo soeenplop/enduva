@@ -32,3 +32,9 @@ private func resolve(_ color: Color, _ scheme: ColorScheme) -> Color.Resolved {
     #expect(tile.insetBy(dx: 4, dy: 4).contains(bounds))
     #expect(abs(bounds.midX - 16) < 1)
 }
+
+@Test func theLicenceTextsShipInThePackage() {
+    for name in LicensesList.files {
+        #expect(!LicensesList.text(name).isEmpty)
+    }
+}
