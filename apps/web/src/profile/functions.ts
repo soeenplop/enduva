@@ -1,8 +1,9 @@
-import { deleteMe, getMe, type Me, type MeUpdate as MeUpdateBody, updateMe } from '@enduva/api-client';
+import { deleteMe, getAppleStatus, getMe, type Me, type MeUpdate as MeUpdateBody, updateMe } from '@enduva/api-client';
 import { MeUpdate } from '@enduva/contracts';
 import { createServerFn } from '@tanstack/react-start';
 import * as z from 'zod';
 import { readClaims } from '../auth/claims';
+import { beginAppleReauth } from '../auth/apple.server';
 import { sessionMiddleware } from '../auth/middleware';
 import { dropSession } from '../auth/session.server';
 import { api } from '../api/client.server';
@@ -113,3 +114,26 @@ export const deleteAccount = createServerFn({ method: 'POST' })
     }
     return { ok: false, error: 'unavailable' };
   });
+
+/** Whether the account signs in with Apple, and whether the server can revoke that on deletion (task 0.14). */
+export type AppleDeletionStatus = { linked: boolean; revocable: boolean } | null;
+
+/** Null when it can't be asked: deletion then proceeds as for any account. */
+export const getAppleDeletionStatus = createServerFn({ method: 'GET' })
+  .middleware([sessionMiddleware])
+  .handler(async ({ context }): Promise<AppleDeletionStatus> => {
+    if (context.session === null) return null;
+    try {
+      const res = await getAppleStatus(api(context.session.accessToken));
+      if (res.status === 200) return { linked: res.data.linked, revocable: res.data.revocable };
+      console.error('GET /v1/me/apple failed', res.status);
+    } catch (error) {
+      console.error('GET /v1/me/apple failed', error);
+    }
+    return null;
+  });
+
+/** Starts the Apple re-auth before deletion; the browser goes to the returned Apple URL, `/auth/apple` finishes it. */
+export const startAppleReauth = createServerFn({ method: 'POST' })
+  .middleware([sessionMiddleware])
+  .handler(() => ({ url: beginAppleReauth() }));
