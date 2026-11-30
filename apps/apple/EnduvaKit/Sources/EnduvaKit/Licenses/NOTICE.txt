@@ -1,0 +1,5 @@
+Third-party material in the Enduva apps for iPhone and Apple Watch (EnduvaKit, shared by both)
+
+Material Symbols (the bolt in the Enduva mark and app icon)
+  Copyright Google LLC. Licensed under the Apache License, Version 2.0 (below).
+  Source: https://github.com/google/material-design-icons, via @material-symbols/svg-400 0.49.0

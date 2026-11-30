@@ -136,11 +136,11 @@ The web uses `rem`, so 16 px = 1 rem and 17 px = 1.0625 rem. On iOS, map `body-l
 **Logo: the Stitch mark (owner request, 2026-11-29).** Stitch draws a white Material Symbols "bolt" in a
 32 px fjord-blue square with an 8 px radius, next to the "Enduva" wordmark in Manrope 700. The owner asked to adopt
 it, so the landing header uses it (`apps/landing/src/components/BrandMark.tsx`, in `primary` / `onPrimary`, also
-in dark mode). The Daybreak mark (sun over bowl) is still used by the app icon, favicon, touch icon and OG image
-in `assets/brand/final/` and by the web and Apple apps. Redoing those assets with the new mark (Icon Composer
-layers, dark and tinted variants, watchOS 1088 px, favicon, OG image) is a separate brand task for the lead
-([P6](../plan/00-decisions.md) records Daybreak as the chosen concept and needs updating too). The bolt is a
-stock glyph (Apache-2.0) that other products use too, so that task should consider a custom drawing of it.
+in dark mode). The web and Apple apps use the same mark, and the app icon, favicon, touch icon and OG image in
+[`assets/brand/final/`](../../assets/brand/final/README.md) use its filled bolt (the outer outline of the same
+glyph) on `primary`, which stays legible at 16 px. The bolt is a stock glyph (Apache-2.0) that other products use
+too; its licence notice ships under `/licenses/` on the web and in both Apple apps (iPhone: Profile → Open-source licences; Watch: below the name).
+A custom drawing can replace it later without changing the layout.
 
 **Tokens:** `packages/ui/src/tokens.ts` holds the system (the names in the color table above), as CSS variables
 `--enduva-*` in `@enduva/ui/tokens.css` and as the generated Xcode color sets in `apps/apple`. The type scale uses
@@ -161,7 +161,8 @@ Today: sign-in, sign-up, profile, status and the app header with a language swit
 - **Adopt now:**
   - Done: Fjord colors through `tokens.css`, links and primary buttons in `primary`, Tailwind sizes mapped onto
     the Fjord type scale.
-  - Next: Source Sans 3 for text, and the Stitch mark in the header instead of the Daybreak mark.
+  - Done: the Stitch mark in the header, favicon and touch icon.
+  - Next: Source Sans 3 for text.
   - Restyle the header into the 64 px top bar.
   - Restyle forms to the input and button specs, and the profile page into `surface` cards.
   - Badges and the "dot" for sync status.
@@ -180,7 +181,8 @@ Today: sign-in (Turnstile, Google) and profile.
 
 - **Adopt now:**
   - Done: Fjord color sets (generated from the tokens) and `AccentColor` = `primary`.
-  - Next: bundle Manrope and Source Sans 3 for headings and metrics, and replace the Daybreak `BrandMark`.
+  - Done: the Stitch mark (`BrandMark`) and the app icon.
+  - Next: bundle Manrope and Source Sans 3 for headings and metrics.
   - Restyle sign-in and profile with 12 px cards, 8 px buttons, the large-title header with a date eyebrow, and
     the `.tint` in `primary`.
   - Apple components (List, NavigationStack, TabView) stay native, with Fjord colors and fonts.

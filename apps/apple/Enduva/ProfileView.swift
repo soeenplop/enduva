@@ -31,6 +31,7 @@ struct ProfileView: View {
                 }
                 Section {
                     NavigationLink("consent.title") { ConsentsView(model: consents) }
+                    NavigationLink("licenses.title") { LicensesView() }
                 }
                 Section {
                     Button("signOut", role: .destructive) { Task { await auth.signOut() } }
