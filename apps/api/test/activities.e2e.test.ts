@@ -1,0 +1,188 @@
+// REST activities (task 1.1) against the LOCAL Supabase stack: list with filters and cursor pagination, detail with
+// ETag, edit with If-Match and consent, delete as a tombstone, and cross-tenant denial on every route.
+import { randomUUID } from 'node:crypto';
+
+import {
+  Activity,
+  type ActivityData,
+  ActivityList,
+  consentVersions,
+  Problem,
+  type SyncMutation,
+  SyncPullResponse,
+  SyncPushResponse,
+} from '@enduva/contracts';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { activityData } from './activity-fixtures.js';
+import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import { createTestApp, http, testEnv } from './support.js';
+
+/** Lowercase UUIDs sort as text the way Postgres sorts them as uuid. */
+const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+const auth = localAuth();
+if (auth === undefined)
+  console.warn('[skipped] local Supabase is not running: activities e2e tests need `db:start` + `db:reset`');
+
+describe.skipIf(auth === undefined)('activities REST (e2e, local Supabase)', () => {
+  let app: NestExpressApplication;
+  const created: string[] = [];
+
+  beforeAll(async () => {
+    if (auth === undefined) return;
+    app = await createTestApp(testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth.issuer }));
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
+  });
+
+  const bearer = (user: Session) => `Bearer ${user.accessToken}`;
+  async function setConsent(user: Session, granted: boolean) {
+    const body = granted
+      ? { granted, consentVersion: consentVersions.health_data, source: 'web' }
+      : { granted, source: 'web' };
+    const res = await http(app).put('/v1/me/consents/health_data').set('authorization', bearer(user)).send(body);
+    expect(res.status).toBe(200);
+  }
+  async function newUser(): Promise<Session> {
+    const session = await createUser(auth!);
+    created.push(session.userId);
+    await setConsent(session, true);
+    return session;
+  }
+  /** Creates activities through the sync push, as the devices do. */
+  async function seed(user: Session, ...payloads: ActivityData[]): Promise<string[]> {
+    const mutations: SyncMutation[] = payloads.map((payload) => ({
+      mutationId: randomUUID(),
+      entity: 'activity',
+      entityId: randomUUID(),
+      op: 'upsert',
+      payload,
+    }));
+    const res = await http(app).post('/v1/sync/push').set('authorization', bearer(user)).send({ mutations });
+    expect(SyncPushResponse.parse(res.body).results.every((r) => r.status === 'applied')).toBe(true);
+    return mutations.map((m) => m.entityId);
+  }
+  const get = (user: Session, path: string, query: Record<string, string | number> = {}) =>
+    http(app).get(`/v1/activities${path}`).query(query).set('authorization', bearer(user));
+  const patch = (user: Session, id: string, body: unknown, ifMatch?: string) => {
+    const req = http(app).patch(`/v1/activities/${id}`).set('authorization', bearer(user));
+    return (ifMatch === undefined ? req : req.set('if-match', ifMatch)).send(body as object);
+  };
+  const remove = (user: Session, id: string) =>
+    http(app).delete(`/v1/activities/${id}`).set('authorization', bearer(user));
+
+  it('lists live activities newest first, filtered and paginated', async () => {
+    const user = await newUser();
+    const at = (day: number) => `2026-10-${String(day).padStart(2, '0')}T06:00:00.000Z`;
+    const ids = await seed(
+      user,
+      ...[1, 2, 3, 4, 5].map((day) => activityData({ startedAt: at(day), sport: day % 2 === 0 ? 'ride' : 'run' })),
+    );
+    // Same start time: the id breaks the tie, so no page repeats or skips one.
+    const [twin] = await seed(user, activityData({ startedAt: at(3) }));
+
+    const pages: string[][] = [];
+    let cursor: string | undefined;
+    do {
+      const res = await get(user, '', { limit: 2, ...(cursor && { cursor }) });
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      const body = ActivityList.parse(res.body);
+      pages.push(body.items.map((item) => item.id));
+      cursor = body.nextCursor ?? undefined;
+    } while (cursor !== undefined);
+    const day3 = [ids[2]!, twin!].sort(byText).reverse();
+    expect(pages.flat()).toEqual([ids[4], ids[3], ...day3, ids[1], ids[0]]);
+    expect(pages.map((page) => page.length)).toEqual([2, 2, 2]);
+
+    const rides = ActivityList.parse((await get(user, '', { sport: 'ride' })).body).items;
+    expect(rides.map((item) => item.id)).toEqual([ids[3], ids[1]]);
+    const window = ActivityList.parse((await get(user, '', { from: at(2), to: at(4) })).body).items;
+    expect(window.map((item) => item.id).sort(byText)).toEqual([ids[1]!, ids[2]!, twin!].sort(byText));
+
+    expect((await get(user, '', { sport: 'swim' })).status).toBe(400);
+    expect((await get(user, '', { cursor: 'not-a-cursor' })).status).toBe(400);
+    expect((await get(user, '', { limit: 1000 })).status).toBe(400);
+  });
+
+  it('serves the detail with laps, an ETag and the derived pace', async () => {
+    const user = await newUser();
+    const [run, swim] = await seed(
+      user,
+      activityData({ avgSpeedMps: null, distanceM: 10_000, movingTimeS: 3000 }),
+      activityData({ sport: 'swim_pool', avgSpeedMps: 0.8, laps: [] }),
+    );
+    const res = await get(user, `/${run}`);
+    expect(res.status).toBe(200);
+    const body = Activity.parse(res.body);
+    expect(body).toMatchObject({ id: run, version: 1, title: 'Morning run', pace: { unitM: 1000 } });
+    expect(body.pace!.seconds).toBeCloseTo(300, 6);
+    expect(body.laps).toHaveLength(2);
+    expect(res.headers['etag']).toMatch(/^"1-[\w-]{22}"$/);
+    expect(Activity.parse((await get(user, `/${swim}`)).body).pace).toEqual({ unitM: 100, seconds: 125 });
+    expect((await get(user, `/${randomUUID()}`)).status).toBe(404);
+    expect((await get(user, '/not-a-uuid')).status).toBe(400);
+  });
+
+  it('edits metadata with If-Match and the consent, and bumps the synced version', async () => {
+    const user = await newUser();
+    const [id] = await seed(user, activityData());
+    const tag = (await get(user, `/${id}`)).headers['etag'] as string;
+
+    expect((await patch(user, id!, { title: 'Edited' })).status).toBe(428);
+    expect((await patch(user, id!, { title: 'Edited' }, '"9-AAAAAAAAAAAAAAAAAAAAAA"')).status).toBe(412);
+    expect((await patch(user, id!, { durationS: 1 }, tag)).status).toBe(400);
+
+    const res = await patch(user, id!, { title: 'Edited', rpe: null, sport: 'hike' }, tag);
+    expect(res.status).toBe(200);
+    expect(Activity.parse(res.body)).toMatchObject({ version: 2, title: 'Edited', rpe: null, sport: 'hike' });
+    expect(res.headers['etag']).toMatch(/^"2-/);
+    // The stale tag of version 1 no longer matches.
+    expect((await patch(user, id!, { title: 'Again' }, tag)).status).toBe(412);
+
+    // Devices see the edit through the feed.
+    const pulled = SyncPullResponse.parse(
+      (await http(app).get('/v1/sync/pull').set('authorization', bearer(user))).body,
+    );
+    expect(pulled.changes).toMatchObject([{ id, version: 2, data: { title: 'Edited', sport: 'hike' } }]);
+
+    await setConsent(user, false);
+    const refused = await patch(user, id!, { title: 'No consent' }, res.headers['etag']);
+    expect(refused.status).toBe(403);
+    expect(Problem.parse(refused.body).code).toBe('consent_required');
+  });
+
+  it('deletes into a tombstone, also without consent', async () => {
+    const user = await newUser();
+    const [id] = await seed(user, activityData());
+    await setConsent(user, false);
+    expect((await remove(user, id!)).status).toBe(204);
+    expect((await get(user, `/${id}`)).status).toBe(404);
+    expect(ActivityList.parse((await get(user, '')).body).items).toEqual([]);
+    expect((await remove(user, id!)).status).toBe(404);
+    const pulled = SyncPullResponse.parse(
+      (await http(app).get('/v1/sync/pull').set('authorization', bearer(user))).body,
+    );
+    expect(pulled.changes).toMatchObject([{ id, version: 2, deleted: true }]);
+  });
+
+  it("denies every route on another user's activity", async () => {
+    const owner = await newUser();
+    const other = await newUser();
+    const [id] = await seed(owner, activityData());
+    const tag = (await get(owner, `/${id}`)).headers['etag'] as string;
+
+    expect(ActivityList.parse((await get(other, '')).body).items).toEqual([]);
+    expect((await get(other, `/${id}`)).status).toBe(404);
+    expect((await patch(other, id!, { title: 'Hijacked' }, tag)).status).toBe(404);
+    expect((await remove(other, id!)).status).toBe(404);
+
+    const body = Activity.parse((await get(owner, `/${id}`)).body);
+    expect(body).toMatchObject({ version: 1, title: 'Morning run' });
+  });
+});

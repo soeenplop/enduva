@@ -285,6 +285,98 @@ extension Components {
             case web = "web"
             case ios = "ios"
         }
+        /// - Remark: Generated from `#/components/schemas/ActivitySport`.
+        @frozen public enum ActivitySport: String, Codable, Hashable, Sendable, CaseIterable {
+            case run = "run"
+            case ride = "ride"
+            case hike = "hike"
+            case swim_pool = "swim_pool"
+            case swim_open_water = "swim_open_water"
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityUpdate`.
+        public struct ActivityUpdate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ActivityUpdate/sport`.
+            public var sport: Components.Schemas.ActivitySport?
+            /// Variant of the sport, e.g. `indoor`, `trail`
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityUpdate/subType`.
+            public var subType: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ActivityUpdate/title`.
+            public var title: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ActivityUpdate/description`.
+            public var description: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ActivityUpdate/privateNotes`.
+            public var privateNotes: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ActivityUpdate/rpe`.
+            public var rpe: Swift.Int?
+            /// Creates a new `ActivityUpdate`.
+            ///
+            /// - Parameters:
+            ///   - sport:
+            ///   - subType: Variant of the sport, e.g. `indoor`, `trail`
+            ///   - title:
+            ///   - description:
+            ///   - privateNotes:
+            ///   - rpe:
+            public init(
+                sport: Components.Schemas.ActivitySport? = nil,
+                subType: Swift.String? = nil,
+                title: Swift.String? = nil,
+                description: Swift.String? = nil,
+                privateNotes: Swift.String? = nil,
+                rpe: Swift.Int? = nil
+            ) {
+                self.sport = sport
+                self.subType = subType
+                self.title = title
+                self.description = description
+                self.privateNotes = privateNotes
+                self.rpe = rpe
+            }
+            public enum CodingKeys: String, CodingKey {
+                case sport
+                case subType
+                case title
+                case description
+                case privateNotes
+                case rpe
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.sport = try container.decodeIfPresent(
+                    Components.Schemas.ActivitySport.self,
+                    forKey: .sport
+                )
+                self.subType = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .subType
+                )
+                self.title = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .title
+                )
+                self.description = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .description
+                )
+                self.privateNotes = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .privateNotes
+                )
+                self.rpe = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .rpe
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "sport",
+                    "subType",
+                    "title",
+                    "description",
+                    "privateNotes",
+                    "rpe"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/SyncPushRequest`.
         public struct SyncPushRequest: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/SyncPushRequest/mutations`.
@@ -689,14 +781,6 @@ extension Components {
                 ])
             }
         }
-        /// - Remark: Generated from `#/components/schemas/ActivitySport`.
-        @frozen public enum ActivitySport: String, Codable, Hashable, Sendable, CaseIterable {
-            case run = "run"
-            case ride = "ride"
-            case hike = "hike"
-            case swim_pool = "swim_pool"
-            case swim_open_water = "swim_open_water"
-        }
         /// - Remark: Generated from `#/components/schemas/ActivitySource`.
         @frozen public enum ActivitySource: String, Codable, Hashable, Sendable, CaseIterable {
             case healthkit = "healthkit"
@@ -988,6 +1072,504 @@ extension Components {
                 case status
                 case requestedAt
                 case expiresAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityList`.
+        public struct ActivityList: Codable, Hashable, Sendable {
+            /// Newest first
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityList/items`.
+            public var items: [Components.Schemas.ActivitySummary]
+            /// - Remark: Generated from `#/components/schemas/ActivityList/nextCursor`.
+            public var nextCursor: Swift.String?
+            /// Creates a new `ActivityList`.
+            ///
+            /// - Parameters:
+            ///   - items: Newest first
+            ///   - nextCursor:
+            public init(
+                items: [Components.Schemas.ActivitySummary],
+                nextCursor: Swift.String? = nil
+            ) {
+                self.items = items
+                self.nextCursor = nextCursor
+            }
+            public enum CodingKeys: String, CodingKey {
+                case items
+                case nextCursor
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivitySummary`.
+        public struct ActivitySummary: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/version`.
+            public var version: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/sport`.
+            public var sport: Components.Schemas.ActivitySport
+            /// Variant of the sport, e.g. `indoor`, `trail`
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/subType`.
+            public var subType: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/startedAt`.
+            public var startedAt: Foundation.Date
+            /// IANA time zone the activity took place in
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/timeZone`.
+            public var timeZone: Swift.String
+            /// Elapsed time, pauses included
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/durationS`.
+            public var durationS: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/movingTimeS`.
+            public var movingTimeS: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/distanceM`.
+            public var distanceM: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/elevationGainM`.
+            public var elevationGainM: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/avgHeartRate`.
+            public var avgHeartRate: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/maxHeartRate`.
+            public var maxHeartRate: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/avgSpeedMps`.
+            public var avgSpeedMps: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/maxSpeedMps`.
+            public var maxSpeedMps: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/avgCadence`.
+            public var avgCadence: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/energyKcal`.
+            public var energyKcal: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/rpe`.
+            public var rpe: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/title`.
+            public var title: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/description`.
+            public var description: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/privateNotes`.
+            public var privateNotes: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/source`.
+            public var source: Components.Schemas.ActivitySource
+            /// The source’s own id (HealthKit UUID): one activity per source and id
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/externalId`.
+            public var externalId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/device`.
+            public var device: Swift.String?
+            /// Average pace from the average speed, or distance over moving time. Null for rides
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/pace`.
+            public struct pacePayload: Codable, Hashable, Sendable {
+                /// Distance the pace refers to: 1000 (run, hike) or 100 (swim)
+                ///
+                /// - Remark: Generated from `#/components/schemas/ActivitySummary/pace/unitM`.
+                public var unitM: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/ActivitySummary/pace/seconds`.
+                public var seconds: Swift.Double
+                /// Creates a new `pacePayload`.
+                ///
+                /// - Parameters:
+                ///   - unitM: Distance the pace refers to: 1000 (run, hike) or 100 (swim)
+                ///   - seconds:
+                public init(
+                    unitM: Swift.Double,
+                    seconds: Swift.Double
+                ) {
+                    self.unitM = unitM
+                    self.seconds = seconds
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case unitM
+                    case seconds
+                }
+            }
+            /// Average pace from the average speed, or distance over moving time. Null for rides
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/pace`.
+            public var pace: Components.Schemas.ActivitySummary.pacePayload?
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/createdAt`.
+            public var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/ActivitySummary/updatedAt`.
+            public var updatedAt: Foundation.Date
+            /// Creates a new `ActivitySummary`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - version:
+            ///   - sport:
+            ///   - subType: Variant of the sport, e.g. `indoor`, `trail`
+            ///   - startedAt:
+            ///   - timeZone: IANA time zone the activity took place in
+            ///   - durationS: Elapsed time, pauses included
+            ///   - movingTimeS:
+            ///   - distanceM:
+            ///   - elevationGainM:
+            ///   - avgHeartRate:
+            ///   - maxHeartRate:
+            ///   - avgSpeedMps:
+            ///   - maxSpeedMps:
+            ///   - avgCadence:
+            ///   - energyKcal:
+            ///   - rpe:
+            ///   - title:
+            ///   - description:
+            ///   - privateNotes:
+            ///   - source:
+            ///   - externalId: The source’s own id (HealthKit UUID): one activity per source and id
+            ///   - device:
+            ///   - pace: Average pace from the average speed, or distance over moving time. Null for rides
+            ///   - createdAt:
+            ///   - updatedAt:
+            public init(
+                id: Swift.String,
+                version: Swift.Int,
+                sport: Components.Schemas.ActivitySport,
+                subType: Swift.String? = nil,
+                startedAt: Foundation.Date,
+                timeZone: Swift.String,
+                durationS: Swift.Double,
+                movingTimeS: Swift.Double? = nil,
+                distanceM: Swift.Double? = nil,
+                elevationGainM: Swift.Double? = nil,
+                avgHeartRate: Swift.Double? = nil,
+                maxHeartRate: Swift.Double? = nil,
+                avgSpeedMps: Swift.Double? = nil,
+                maxSpeedMps: Swift.Double? = nil,
+                avgCadence: Swift.Double? = nil,
+                energyKcal: Swift.Double? = nil,
+                rpe: Swift.Int? = nil,
+                title: Swift.String? = nil,
+                description: Swift.String? = nil,
+                privateNotes: Swift.String? = nil,
+                source: Components.Schemas.ActivitySource,
+                externalId: Swift.String? = nil,
+                device: Swift.String? = nil,
+                pace: Components.Schemas.ActivitySummary.pacePayload? = nil,
+                createdAt: Foundation.Date,
+                updatedAt: Foundation.Date
+            ) {
+                self.id = id
+                self.version = version
+                self.sport = sport
+                self.subType = subType
+                self.startedAt = startedAt
+                self.timeZone = timeZone
+                self.durationS = durationS
+                self.movingTimeS = movingTimeS
+                self.distanceM = distanceM
+                self.elevationGainM = elevationGainM
+                self.avgHeartRate = avgHeartRate
+                self.maxHeartRate = maxHeartRate
+                self.avgSpeedMps = avgSpeedMps
+                self.maxSpeedMps = maxSpeedMps
+                self.avgCadence = avgCadence
+                self.energyKcal = energyKcal
+                self.rpe = rpe
+                self.title = title
+                self.description = description
+                self.privateNotes = privateNotes
+                self.source = source
+                self.externalId = externalId
+                self.device = device
+                self.pace = pace
+                self.createdAt = createdAt
+                self.updatedAt = updatedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case version
+                case sport
+                case subType
+                case startedAt
+                case timeZone
+                case durationS
+                case movingTimeS
+                case distanceM
+                case elevationGainM
+                case avgHeartRate
+                case maxHeartRate
+                case avgSpeedMps
+                case maxSpeedMps
+                case avgCadence
+                case energyKcal
+                case rpe
+                case title
+                case description
+                case privateNotes
+                case source
+                case externalId
+                case device
+                case pace
+                case createdAt
+                case updatedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/Activity`.
+        public struct Activity: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Activity/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Activity/version`.
+            public var version: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/Activity/sport`.
+            public var sport: Components.Schemas.ActivitySport
+            /// Variant of the sport, e.g. `indoor`, `trail`
+            ///
+            /// - Remark: Generated from `#/components/schemas/Activity/subType`.
+            public var subType: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Activity/startedAt`.
+            public var startedAt: Foundation.Date
+            /// IANA time zone the activity took place in
+            ///
+            /// - Remark: Generated from `#/components/schemas/Activity/timeZone`.
+            public var timeZone: Swift.String
+            /// Elapsed time, pauses included
+            ///
+            /// - Remark: Generated from `#/components/schemas/Activity/durationS`.
+            public var durationS: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/Activity/movingTimeS`.
+            public var movingTimeS: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/Activity/distanceM`.
+            public var distanceM: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/Activity/elevationGainM`.
+            public var elevationGainM: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/Activity/avgHeartRate`.
+            public var avgHeartRate: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/Activity/maxHeartRate`.
+            public var maxHeartRate: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/Activity/avgSpeedMps`.
+            public var avgSpeedMps: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/Activity/maxSpeedMps`.
+            public var maxSpeedMps: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/Activity/avgCadence`.
+            public var avgCadence: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/Activity/energyKcal`.
+            public var energyKcal: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/Activity/rpe`.
+            public var rpe: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/Activity/title`.
+            public var title: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Activity/description`.
+            public var description: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Activity/privateNotes`.
+            public var privateNotes: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Activity/source`.
+            public var source: Components.Schemas.ActivitySource
+            /// The source’s own id (HealthKit UUID): one activity per source and id
+            ///
+            /// - Remark: Generated from `#/components/schemas/Activity/externalId`.
+            public var externalId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Activity/device`.
+            public var device: Swift.String?
+            /// Average pace from the average speed, or distance over moving time. Null for rides
+            ///
+            /// - Remark: Generated from `#/components/schemas/Activity/pace`.
+            public struct pacePayload: Codable, Hashable, Sendable {
+                /// Distance the pace refers to: 1000 (run, hike) or 100 (swim)
+                ///
+                /// - Remark: Generated from `#/components/schemas/Activity/pace/unitM`.
+                public var unitM: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/Activity/pace/seconds`.
+                public var seconds: Swift.Double
+                /// Creates a new `pacePayload`.
+                ///
+                /// - Parameters:
+                ///   - unitM: Distance the pace refers to: 1000 (run, hike) or 100 (swim)
+                ///   - seconds:
+                public init(
+                    unitM: Swift.Double,
+                    seconds: Swift.Double
+                ) {
+                    self.unitM = unitM
+                    self.seconds = seconds
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case unitM
+                    case seconds
+                }
+            }
+            /// Average pace from the average speed, or distance over moving time. Null for rides
+            ///
+            /// - Remark: Generated from `#/components/schemas/Activity/pace`.
+            public var pace: Components.Schemas.Activity.pacePayload?
+            /// - Remark: Generated from `#/components/schemas/Activity/createdAt`.
+            public var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/Activity/updatedAt`.
+            public var updatedAt: Foundation.Date
+            /// A device lap, an automatic kilometre split or a pool length
+            ///
+            /// - Remark: Generated from `#/components/schemas/Activity/lapsPayload`.
+            public struct lapsPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Activity/lapsPayload/index`.
+                public var index: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/Activity/lapsPayload/kind`.
+                public var kind: Components.Schemas.ActivityLapKind
+                /// Seconds since the activity start
+                ///
+                /// - Remark: Generated from `#/components/schemas/Activity/lapsPayload/startOffsetS`.
+                public var startOffsetS: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/Activity/lapsPayload/durationS`.
+                public var durationS: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/Activity/lapsPayload/distanceM`.
+                public var distanceM: Swift.Double?
+                /// - Remark: Generated from `#/components/schemas/Activity/lapsPayload/avgHeartRate`.
+                public var avgHeartRate: Swift.Double?
+                /// - Remark: Generated from `#/components/schemas/Activity/lapsPayload/avgSpeedMps`.
+                public var avgSpeedMps: Swift.Double?
+                /// Creates a new `lapsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - index:
+                ///   - kind:
+                ///   - startOffsetS: Seconds since the activity start
+                ///   - durationS:
+                ///   - distanceM:
+                ///   - avgHeartRate:
+                ///   - avgSpeedMps:
+                public init(
+                    index: Swift.Int,
+                    kind: Components.Schemas.ActivityLapKind,
+                    startOffsetS: Swift.Double,
+                    durationS: Swift.Double,
+                    distanceM: Swift.Double? = nil,
+                    avgHeartRate: Swift.Double? = nil,
+                    avgSpeedMps: Swift.Double? = nil
+                ) {
+                    self.index = index
+                    self.kind = kind
+                    self.startOffsetS = startOffsetS
+                    self.durationS = durationS
+                    self.distanceM = distanceM
+                    self.avgHeartRate = avgHeartRate
+                    self.avgSpeedMps = avgSpeedMps
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case index
+                    case kind
+                    case startOffsetS
+                    case durationS
+                    case distanceM
+                    case avgHeartRate
+                    case avgSpeedMps
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Activity/laps`.
+            public typealias lapsPayload = [Components.Schemas.Activity.lapsPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/Activity/laps`.
+            public var laps: Components.Schemas.Activity.lapsPayload
+            /// Creates a new `Activity`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - version:
+            ///   - sport:
+            ///   - subType: Variant of the sport, e.g. `indoor`, `trail`
+            ///   - startedAt:
+            ///   - timeZone: IANA time zone the activity took place in
+            ///   - durationS: Elapsed time, pauses included
+            ///   - movingTimeS:
+            ///   - distanceM:
+            ///   - elevationGainM:
+            ///   - avgHeartRate:
+            ///   - maxHeartRate:
+            ///   - avgSpeedMps:
+            ///   - maxSpeedMps:
+            ///   - avgCadence:
+            ///   - energyKcal:
+            ///   - rpe:
+            ///   - title:
+            ///   - description:
+            ///   - privateNotes:
+            ///   - source:
+            ///   - externalId: The source’s own id (HealthKit UUID): one activity per source and id
+            ///   - device:
+            ///   - pace: Average pace from the average speed, or distance over moving time. Null for rides
+            ///   - createdAt:
+            ///   - updatedAt:
+            ///   - laps:
+            public init(
+                id: Swift.String,
+                version: Swift.Int,
+                sport: Components.Schemas.ActivitySport,
+                subType: Swift.String? = nil,
+                startedAt: Foundation.Date,
+                timeZone: Swift.String,
+                durationS: Swift.Double,
+                movingTimeS: Swift.Double? = nil,
+                distanceM: Swift.Double? = nil,
+                elevationGainM: Swift.Double? = nil,
+                avgHeartRate: Swift.Double? = nil,
+                maxHeartRate: Swift.Double? = nil,
+                avgSpeedMps: Swift.Double? = nil,
+                maxSpeedMps: Swift.Double? = nil,
+                avgCadence: Swift.Double? = nil,
+                energyKcal: Swift.Double? = nil,
+                rpe: Swift.Int? = nil,
+                title: Swift.String? = nil,
+                description: Swift.String? = nil,
+                privateNotes: Swift.String? = nil,
+                source: Components.Schemas.ActivitySource,
+                externalId: Swift.String? = nil,
+                device: Swift.String? = nil,
+                pace: Components.Schemas.Activity.pacePayload? = nil,
+                createdAt: Foundation.Date,
+                updatedAt: Foundation.Date,
+                laps: Components.Schemas.Activity.lapsPayload
+            ) {
+                self.id = id
+                self.version = version
+                self.sport = sport
+                self.subType = subType
+                self.startedAt = startedAt
+                self.timeZone = timeZone
+                self.durationS = durationS
+                self.movingTimeS = movingTimeS
+                self.distanceM = distanceM
+                self.elevationGainM = elevationGainM
+                self.avgHeartRate = avgHeartRate
+                self.maxHeartRate = maxHeartRate
+                self.avgSpeedMps = avgSpeedMps
+                self.maxSpeedMps = maxSpeedMps
+                self.avgCadence = avgCadence
+                self.energyKcal = energyKcal
+                self.rpe = rpe
+                self.title = title
+                self.description = description
+                self.privateNotes = privateNotes
+                self.source = source
+                self.externalId = externalId
+                self.device = device
+                self.pace = pace
+                self.createdAt = createdAt
+                self.updatedAt = updatedAt
+                self.laps = laps
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case version
+                case sport
+                case subType
+                case startedAt
+                case timeZone
+                case durationS
+                case movingTimeS
+                case distanceM
+                case elevationGainM
+                case avgHeartRate
+                case maxHeartRate
+                case avgSpeedMps
+                case maxSpeedMps
+                case avgCadence
+                case energyKcal
+                case rpe
+                case title
+                case description
+                case privateNotes
+                case source
+                case externalId
+                case device
+                case pace
+                case createdAt
+                case updatedAt
+                case laps
             }
         }
         /// - Remark: Generated from `#/components/schemas/SyncPushResponse`.

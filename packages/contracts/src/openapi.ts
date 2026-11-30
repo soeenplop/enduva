@@ -1,7 +1,7 @@
 import * as z from 'zod';
 import { createDocument, type ZodOpenApiResponseObject } from 'zod-openapi';
 
-import { ActivityData } from './activity.js';
+import { Activity, ActivityData, ActivityList, ActivityListQuery, ActivityUpdate } from './activity.js';
 import { AppleStatus, AppleTokenGrant } from './apple.js';
 import { Consent, ConsentList, ConsentPurpose, ConsentUpdate } from './consent.js';
 import { DataExport } from './data-export.js';
@@ -90,6 +90,8 @@ const authenticatedErrors = {
   '503': problem('`database_unavailable` or `auth_unavailable`'),
   default: problem('Any other error, e.g. `internal_error`'),
 } satisfies Record<string, ZodOpenApiResponseObject>;
+
+const activityId = z.object({ id: z.uuid() });
 
 export const openApiDocument = createDocument(
   {
@@ -272,6 +274,61 @@ export const openApiDocument = createDocument(
         },
       },
 
+      '/v1/activities': {
+        get: {
+          operationId: 'listActivities',
+          summary: 'The user’s activities, newest first',
+          requestParams: { query: ActivityListQuery },
+          responses: {
+            '200': json('A page of activities', ActivityList, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid filter, cursor or limit'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/activities/{id}': {
+        get: {
+          operationId: 'getActivity',
+          summary: 'One activity with its laps',
+          requestParams: { path: activityId },
+          responses: {
+            '200': json('The activity', Activity, cacheHeaders(strongEtag)),
+            '404': problem('`not_found`: no such live activity of the user'),
+            ...authenticatedErrors,
+          },
+        },
+        patch: {
+          operationId: 'updateActivity',
+          summary: 'Edit the activity’s metadata',
+          description:
+            'A missing field stays, `null` clears it. Needs the current ETag from `GET` in `If-Match` and an active `health_data` consent.',
+          requestParams: {
+            path: activityId,
+            header: z.object({ 'If-Match': z.string().meta({ description: 'The current strong ETag' }) }),
+          },
+          requestBody: { required: true, content: { 'application/json': { schema: ActivityUpdate } } },
+          responses: {
+            '200': json('The edited activity', Activity, cacheHeaders(strongEtag)),
+            '400': problem('`bad_request`: the body is not a valid update. Echoes no input'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            '404': problem('`not_found`'),
+            '412': problem('`precondition_failed`: `If-Match` names another version. Reload, then retry'),
+            '428': problem('`precondition_required`: `If-Match` is missing'),
+            ...authenticatedErrors,
+          },
+        },
+        delete: {
+          operationId: 'deleteActivity',
+          summary: 'Delete the activity',
+          description: 'Leaves a tombstone that devices pull (ADR-0004). Works without consent.',
+          requestParams: { path: activityId },
+          responses: {
+            '204': { description: 'Deleted', headers: z.object({ 'Cache-Control': noStore }) },
+            '404': problem('`not_found`'),
+            ...authenticatedErrors,
+          },
+        },
+      },
       '/v1/sync/push': {
         post: {
           operationId: 'syncPush',

@@ -6,6 +6,7 @@ import { Logger, LoggerModule } from 'nestjs-pino';
 import type { DestinationStream } from 'pino';
 import type { HttpLogger } from 'pino-http';
 
+import { ActivitiesModule } from './activities/activities.module.js';
 import { AppleModule } from './apple/apple.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import type { Env } from './config/env.js';
@@ -50,6 +51,7 @@ export class AppModule {
         AppleModule.register(env),
         DataExportModule.register(env),
         SyncModule.register(options.syncEntities ?? SYNC_ENTITIES),
+        ActivitiesModule,
       ],
       providers: [
         { provide: APP_FILTER, useClass: ProblemFilter },

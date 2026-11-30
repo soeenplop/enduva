@@ -73,3 +73,64 @@ export const ActivityData = z
   })
   .meta({ id: 'ActivityData' });
 export type ActivityData = z.output<typeof ActivityData>;
+
+// REST (`/v1/activities`): the web's view of the same rows. Edits bump the synced version, so a device's queued edit
+// against the old version becomes a conflict (ADR-0004).
+
+const activityFields = ActivityData.omit({ laps: true }).shape;
+
+/** One activity in the list: its own fields without laps, plus server fields and derived values. */
+export const ActivitySummary = z
+  .object({
+    id: z.uuid(),
+    version: z.int().min(1),
+    ...activityFields,
+    pace: z
+      .object({
+        unitM: z.number().meta({ description: 'Distance the pace refers to: 1000 (run, hike) or 100 (swim)' }),
+        seconds: z.number(),
+      })
+      .nullable()
+      .meta({ description: 'Average pace from the average speed, or distance over moving time. Null for rides' }),
+    createdAt: z.iso.datetime({ offset: true }),
+    updatedAt: z.iso.datetime({ offset: true }),
+  })
+  .meta({ id: 'ActivitySummary' });
+export type ActivitySummary = z.output<typeof ActivitySummary>;
+
+/** `GET /v1/activities/{id}`. */
+export const Activity = ActivitySummary.extend({ laps: z.array(ActivityLap) }).meta({ id: 'Activity' });
+export type Activity = z.output<typeof Activity>;
+
+export const ACTIVITY_LIST_DEFAULT_LIMIT = 50;
+export const ACTIVITY_LIST_MAX_LIMIT = 200;
+
+export const ActivityListQuery = z.strictObject({
+  sport: ActivitySport.optional(),
+  from: z.iso.datetime({ offset: true }).optional().meta({ description: 'Started at or after (inclusive)' }),
+  to: z.iso.datetime({ offset: true }).optional().meta({ description: 'Started before (exclusive)' }),
+  cursor: z.string().min(1).max(512).optional().meta({ description: 'Opaque `nextCursor` of the previous page' }),
+  limit: z.coerce.number().int().min(1).max(ACTIVITY_LIST_MAX_LIMIT).optional(),
+});
+export type ActivityListQuery = z.output<typeof ActivityListQuery>;
+
+export const ActivityList = z
+  .object({
+    items: z.array(ActivitySummary).meta({ description: 'Newest first' }),
+    nextCursor: z.string().nullable(),
+  })
+  .meta({ id: 'ActivityList' });
+export type ActivityList = z.output<typeof ActivityList>;
+
+/** `PATCH /v1/activities/{id}`: the user-editable metadata. A missing field stays, `null` clears it. */
+export const ActivityUpdate = ActivityData.pick({
+  sport: true,
+  subType: true,
+  title: true,
+  description: true,
+  privateNotes: true,
+  rpe: true,
+})
+  .partial()
+  .meta({ id: 'ActivityUpdate' });
+export type ActivityUpdate = z.output<typeof ActivityUpdate>;
