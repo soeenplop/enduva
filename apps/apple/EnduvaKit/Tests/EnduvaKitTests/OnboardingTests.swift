@@ -78,7 +78,7 @@ extension APIClientTests {
             "GET": (200, #"{"consents":[\#(list.joined(separator: ","))]}"#),
             "PUT": (200, Self.consent("health_data", granted: true)),
         ]
-        server.getDelay = 0.5
+        server.delays = ["GET": 0.5]
         let consents = ConsentsModel(auth: model)
         // The list is read before the grant and answers after it.
         let load = Task { await consents.load() }
@@ -103,5 +103,40 @@ extension APIClientTests {
         server.answer = (403, #"{"type":"about:blank","title":"Forbidden","status":403,"code":"consent_required"}"#)
         let result = await model.updateProfile(ProfileUpdate(heightCm: 180), etag: "\"1-x\"")
         #expect(result == .consentRequired && server.request?.method == "PATCH")
+    }
+
+    /// Starts a health-data decision that the stub answers after 0.5 s, and waits until it is on its way.
+    private func pendingDecision(_ flow: OnboardingFlow, grant: Bool) async throws -> Task<Void, Never> {
+        server.delays = ["PUT": 0.5]
+        let decision = Task { grant ? await flow.grantHealthData() : await flow.withdrawHealthData() }
+        while !flow.deciding { try await Task.sleep(for: .milliseconds(10)) }
+        return decision
+    }
+
+    @Test func nothingElseHappensWhileTheHealthDataGrantIsPending() async throws {
+        server.answer = (200, Self.consent("health_data", granted: true))
+        let flow = OnboardingFlow(consents: ConsentsModel(auth: model), answers: OnboardingModel())
+        let grant = try await pendingDecision(flow, grant: true)
+        // "Decline", the step bar and "Finish" while the grant runs.
+        flow.next()
+        flow.show(.ai)
+        #expect(flow.step == .healthData && flow.finish == nil)
+        await grant.value
+        #expect(flow.consents.isGranted(.health_data) && flow.step == .body && flow.finish != nil)
+    }
+
+    @Test func finishWaitsForAPendingWithdrawal() async throws {
+        server.answer = (200, Self.consent("health_data", granted: true))
+        let answers = OnboardingModel()
+        answers.heightCm = 180
+        let flow = OnboardingFlow(consents: ConsentsModel(auth: model), answers: answers)
+        await flow.grantHealthData()
+        flow.show(.ai)
+        server.answer = (200, Self.consent("health_data", granted: false))
+        let withdrawal = try await pendingDecision(flow, grant: false)
+        #expect(flow.finish == nil)
+        await withdrawal.value
+        // Height is health data: without the consent it is not sent.
+        #expect(flow.finish?.heightCm == nil && flow.finish?.onboardingCompleted == true)
     }
 }
