@@ -2,19 +2,13 @@ import EnduvaKit
 import SwiftUI
 
 /// The profile the web app shows (read-only here, edited in onboarding and on the web), consents, sign-out and account
-/// deletion. Shows onboarding first while it isn't done.
+/// deletion. `MainView` loads the profile and handles onboarding.
 struct ProfileView: View {
     let auth: AuthModel
     let email: String
-
-    @State private var result: ProfileResult?
-    @State private var consents: ConsentsModel
-
-    init(auth: AuthModel, email: String) {
-        self.auth = auth
-        self.email = email
-        _consents = State(initialValue: ConsentsModel(auth: auth))
-    }
+    let result: ProfileResult?
+    let consents: ConsentsModel
+    let reload: () async -> Void
 
     var body: some View {
         NavigationStack {
@@ -25,7 +19,7 @@ struct ProfileView: View {
                     case .loaded(let profile, _): fields(profile)
                     case .unavailable:
                         Text("profile.unavailable").foregroundStyle(Palette.danger)
-                        Button("profile.retry") { Task { await load() } }
+                        Button("profile.retry") { Task { await reload() } }
                     case .signedOut, nil: ProgressView()
                     }
                 }
@@ -43,22 +37,8 @@ struct ProfileView: View {
             }
             .fjordList()
             .navigationTitle(Text("profile.title"))
-            .refreshable { await load() }
-            .task { await load() }
-            .fullScreenCover(isPresented: .constant(onboarding != nil)) {
-                if let (profile, etag) = onboarding {
-                    OnboardingView(
-                        auth: auth, consents: consents, etag: etag, onDone: { Task { await load() } },
-                        answers: OnboardingModel(profile: profile))
-                }
-            }
+            .refreshable { await reload() }
         }
-    }
-
-    /// The loaded profile while onboarding isn't done.
-    private var onboarding: (Profile, String)? {
-        guard case .loaded(let profile, let etag) = result, profile.onboardingCompletedAt == nil else { return nil }
-        return (profile, etag)
     }
 
     @ViewBuilder
@@ -92,10 +72,6 @@ struct ProfileView: View {
 
     private func optional(_ value: String?) -> Text {
         value.map { Text(verbatim: $0) } ?? Text("profile.unset")
-    }
-
-    private func load() async {
-        result = await auth.loadProfile()
     }
 
     /// `YYYY-MM-DD` as a calendar date in the user's format; no time zone applies to a birth date.

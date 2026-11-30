@@ -178,7 +178,8 @@ Today: sign-in, sign-up, onboarding, profile (with consent, data export and acco
 
 ### iPhone app (`apps/apple/Enduva`)
 
-Today: sign-in (Turnstile, Google), onboarding, profile, consent settings and the licences screen.
+Today: sign-in (Turnstile, Google, Apple), the tab bar with Today, onboarding, profile, consent settings and the
+licences screen.
 
 - **Done:**
   - Fjord color sets (generated from the tokens), `.tint` and `AccentColor` = `primary`, 8 pt button shapes.
@@ -187,11 +188,14 @@ Today: sign-in (Turnstile, Google), onboarding, profile, consent settings and th
     apps carry it) for navigation titles, the sign-in title and consent titles; body text stays in the system font
     for native lists and Dynamic Type.
   - Lists and forms as `surface` cards on `background`, Fjord inputs on sign-in.
-  - No tab bar yet: only the profile has content, so the navigation stays as it is.
+  - The 4-tab bar (Today, Training, Nutrition, Profile). Training and Nutrition say what is coming; no sample data.
+  - Today after the Stitch "iPhone App" screen: the date and ISO week header with the initials avatar (no photos),
+    then the form, endurance, strength and nutrition cards, each with an honest "coming soon" text until its
+    feature exists. Shared pieces (`FjordCard`, `Eyebrow`, `IconTile`, `StatusBadge`, `InitialsAvatar`) are in
+    `FjordComponents.swift`.
 - **Later, with features:**
-  - The 4-tab bar (Today, Training, Nutrition, Profile) once there is more than the profile.
-  - Today: the form card and weekly strip (training load), the next-session card with "Start" (planning plus
-    the Watch hand-off; Enduva doesn't record GPS itself), the strength card and the macro trio.
+  - Today: the form value and weekly strip (training load), the next session with "Start" (planning plus the Watch
+    hand-off; Enduva doesn't record GPS itself), the "+" button, the strength session and the macro trio.
 
 ### Watch app (`apps/apple/EnduvaWatch`)
 
