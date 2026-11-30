@@ -122,6 +122,18 @@ describe.skipIf(!running)('privacy event log (local stand-in)', () => {
     expect(outcomes.every((outcome) => /^42501: (permission denied|must be owner)/.test(outcome))).toBe(true);
   });
 
+  it('lets the runtime role supply neither the log position nor the time', async () => {
+    const outcomes = await attempts(standIn.url, [
+      `insert into privacy_events (id, type, user_id, recorded_at)
+       values (gen_random_uuid(), 'account_deletion', gen_random_uuid(), '2000-01-01')`,
+      `insert into privacy_events (seq, id, type, user_id) overriding system value
+       values (1, gen_random_uuid(), 'account_deletion', gen_random_uuid())`,
+      `insert into privacy_events (id, type, user_id) values (gen_random_uuid(), 'account_deletion', gen_random_uuid())`,
+    ]);
+    expect(outcomes.slice(0, 2).every((outcome) => outcome.startsWith('42501: permission denied'))).toBe(true);
+    expect(outcomes[2]).toBe('allowed');
+  });
+
   it('keeps history append-only for the owner too', async () => {
     const outcomes = await attempts(standIn.ownerUrl, rewrites);
     expect(outcomes.every((outcome) => outcome.includes('append-only'))).toBe(true);

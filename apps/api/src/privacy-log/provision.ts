@@ -1,7 +1,9 @@
 // Provisioning of the privacy event log (ADR-0007), run with the log database's OWNER credentials, never by the API
 // or the worker: the one-shot `privacy-log-migrate` service (`node dist/privacy-log-provision.js`) before they start,
-// and the tests' stand-in. Idempotent. The runtime role it creates gets INSERT and SELECT on the table and nothing
-// else: it can't change or remove history, drop or disable the trigger, or alter the table.
+// and the tests' stand-in. Idempotent. The runtime role it creates gets SELECT on the table and INSERT on the
+// writer's columns only (`id`, `type`, `user_id`, `payload`): `seq` and `recorded_at`, which replay trusts for order
+// and time, are always the server's. It can't change or remove history, drop or disable the trigger, or alter the
+// table.
 import pg from 'pg';
 
 /** The log's table and its append-only trigger. Owned by the provisioning (owner) role. */
@@ -66,7 +68,8 @@ export async function provisionPrivacyLog({ ownerUrl, appRole, appPassword }: Pr
     await client.query(rows[0]!.statement);
     const grants = await client.query<{ statement: string }>(
       `select format('grant connect on database %I to %I', $1::text, $2::text) as statement
-       union all select format('grant select, insert on privacy_events to %I', $2::text)`,
+       union all select format('revoke all on privacy_events from %I', $2::text)
+       union all select format('grant select, insert (id, type, user_id, payload) on privacy_events to %I', $2::text)`,
       [database, appRole],
     );
     for (const { statement } of grants.rows) await client.query(statement);
