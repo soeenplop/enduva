@@ -57,6 +57,14 @@ the worker and the replay command (run with the API image, `node dist/privacy-re
 - **Write path:** `append(event)` is a single `insert … on conflict (id) do nothing` in autocommit, so it returns only
   after Postgres has flushed the commit. The caller does the irreversible step only after it resolves; if the log
   can't be reached, the request fails with `503 privacy_log_unavailable` and nothing irreversible happens.
+- **Order:** the log's `seq` is assigned by the log database. Changes of one user's consent purpose are serialised in
+  the main database by a transaction advisory lock taken before the log write and held until the commit, so for each
+  user and purpose the event with the highest `seq` is the state that took effect, also when no consent row exists
+  yet.
+- **Crash between log write and commit:** an account deletion has one event per user (a name-based ID), so a retry
+  stores no second one. If the request stops after its log write, the worker reads the log's deletions on every run,
+  records any deletion the database is missing (marker and revoked devices, as the request would have) and the purge
+  completes it. A consent change in that window takes effect at the next replay (see below).
 - **Event types:** `account_deletion` (written before `DELETE /v1/me` records the deletion), `consent_change` (per
   purpose, grant with its text version or withdrawal, written before the consent row changes) and
   `health_data_purge` (written by the purge job before it deletes; the job itself is issue #212).
@@ -69,9 +77,10 @@ the worker and the replay command (run with the API image, `node dist/privacy-re
 
 ## Consequences
 
-- **Owner setup before the PR that wires it into production merges:** set `PRIVACY_LOG_DB_PASSWORD` in the
-  production compose's environment in Dokploy (any long random value). A missing value stops the deploy, as for every
-  other required variable. No new account, no new cost.
+- **Owner setup before the PR that wires it into production merges:** set `PRIVACY_LOG_DB_PASSWORD` (owner) and
+  `PRIVACY_LOG_APP_PASSWORD` (runtime role) in the production compose's environment in Dokploy (long random values
+  without URL-reserved characters). A missing value stops the deploy, as for every other required variable. No new
+  account, no new cost.
 - **The log has to be backed up itself**, off the Dokploy host, or losing the host loses the log. A nightly
   encrypted `pg_dump` of `privacy_log` goes with the other backups (06-deployment → Backups, task 5.2); until G1 there
   is no real data. The log is small (a few rows per user).

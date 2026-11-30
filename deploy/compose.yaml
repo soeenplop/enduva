@@ -26,8 +26,8 @@ x-api-env: &api-env
   # Must equal the `iss` of local tokens. The API fetches the JWKS from this loopback URL, which `auth-forward`
   # relays to the host's Supabase.
   AUTH_ISSUER: http://127.0.0.1:54321/auth/v1
-  # The privacy event log's own Postgres below (ADR-0007), with its local password. Not a secret.
-  PRIVACY_LOG_DATABASE_URL: postgresql://privacy_log:enduva-local-privacy-log@privacy-log:5432/privacy_log
+  # The privacy event log's own Postgres below (ADR-0007), as its runtime role with its local password. Not a secret.
+  PRIVACY_LOG_DATABASE_URL: postgresql://privacy_log_app:enduva-local-privacy-log-app@privacy-log:5432/privacy_log
 
 services:
   api:
@@ -37,6 +37,9 @@ services:
     environment: *api-env
     ports:
       - 127.0.0.1:3000:3000
+    depends_on:
+      privacy-log-migrate:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   # Privacy event log (ADR-0007): its own Postgres, outside the Supabase database, as in production.
@@ -51,6 +54,20 @@ services:
       interval: 5s
       retries: 12
     restart: unless-stopped
+
+  # Provisions the log with the owner's credentials before the API and the worker start, as in production.
+  privacy-log-migrate:
+    image: ${API_IMAGE:-enduva-api:local}
+    command: [--enable-source-maps, dist/privacy-log-provision.js]
+    environment:
+      PRIVACY_LOG_OWNER_URL: postgresql://privacy_log:enduva-local-privacy-log@privacy-log:5432/privacy_log
+      PRIVACY_LOG_APP_PASSWORD: enduva-local-privacy-log-app
+    depends_on:
+      privacy-log:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    restart: 'no'
 
   # Relays 127.0.0.1:54321 inside the API's network namespace to the host's Supabase API gateway, so the issuer
   # stays the loopback URL of local tokens. Local only: production's issuer is the hosted https URL.
@@ -87,6 +104,7 @@ services:
       NODE_ENV: production
       # The seeded local password of the worker login (supabase/seed.sql). Not a secret.
       DATABASE_URL: postgresql://enduva_worker_login:enduva-local-worker@host.docker.internal:54322/postgres
+      PRIVACY_LOG_DATABASE_URL: postgresql://privacy_log_app:enduva-local-privacy-log-app@privacy-log:5432/privacy_log
     command: [--enable-source-maps, dist/worker.js]
     healthcheck:
       disable: true
