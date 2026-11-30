@@ -22,6 +22,9 @@ struct ProfileView: View {
                     }
                 }
                 Section {
+                    NavigationLink("licenses.title") { LicensesView() }
+                }
+                Section {
                     Button("signOut", role: .destructive) { Task { await auth.signOut() } }
                 }
             }
