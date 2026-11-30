@@ -4,7 +4,7 @@ import { type FormEvent, useState } from 'react';
 import { type AuthError, sendMagicLink, signIn, startGoogleSignIn } from '../auth/functions';
 import { authOptionsQuery } from '../auth/queries';
 import { safeRedirect } from '../auth/redirect';
-import { Field, FormMessage, formText, primaryButton, secondaryButton, settle } from '../components/form';
+import { Field, FormMessage, formText, pageTitle, primaryButton, secondaryButton, settle } from '../components/form';
 import { Turnstile } from '../components/Turnstile';
 import { m } from '../paraglide/messages.js';
 
@@ -72,8 +72,8 @@ function SignInPage() {
   }
 
   return (
-    <section aria-labelledby="sign-in-title" className="flex max-w-md flex-col gap-6">
-      <h1 id="sign-in-title" className="text-heading font-extrabold">
+    <section aria-labelledby="sign-in-title" className="flex max-w-md flex-col gap-4 lg:gap-6">
+      <h1 id="sign-in-title" className={`${pageTitle}`}>
         {m.sign_in_title()}
       </h1>
       <form method="post" className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>

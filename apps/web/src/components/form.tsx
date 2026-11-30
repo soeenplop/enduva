@@ -7,8 +7,12 @@ export const primaryButton =
 export const secondaryButton =
   'inline-flex items-center justify-center rounded-md border border-border bg-surface px-4 py-2 font-semibold hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60';
 
-/** A Fjord card: `surface`, a 1 px outline and a 12 px radius, no shadow. */
-export const card = 'rounded-lg border border-border bg-surface p-5 sm:p-6';
+/** A Fjord card: `surface`, a 1 px outline and a 12 px radius, no shadow; 16 px padding on phones. */
+export const card = 'rounded-lg border border-border bg-surface p-4 sm:p-6';
+/** A page's `h1`: `headline-lg-mobile` (24/30 bold) below `lg`, `headline-lg` from it. */
+export const pageTitle = 'text-heading font-extrabold max-lg:text-title max-lg:leading-[1.875rem] max-lg:font-bold';
+/** The muted line under a page's `h1`: `body-sm` below `lg`, body text from it. */
+export const pageLead = 'text-muted max-lg:text-small';
 /** A section eyebrow above a card title (`label-sm`, capitals). */
 export const eyebrow = 'text-caption font-semibold tracking-wide uppercase';
 

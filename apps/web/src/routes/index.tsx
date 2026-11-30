@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { viewerQuery } from '../auth/queries';
-import { card, eyebrow, primaryButton, secondaryButton } from '../components/form';
+import { card, eyebrow, pageLead, pageTitle, primaryButton, secondaryButton } from '../components/form';
 import { m } from '../paraglide/messages.js';
 
 export interface HomeSearch {
@@ -34,10 +34,10 @@ function Home() {
 function Welcome() {
   return (
     <section aria-labelledby="home-title" className="max-w-prose">
-      <h1 id="home-title" className="mb-4 text-heading font-extrabold">
+      <h1 id="home-title" className={`mb-4 ${pageTitle}`}>
         {m.home_title()}
       </h1>
-      <p className="mb-6 text-lead font-normal text-muted">{m.home_lead()}</p>
+      <p className="mb-6 text-lead font-normal text-muted max-lg:text-small">{m.home_lead()}</p>
       <Link to="/sign-in" className={primaryButton}>
         {m.nav_sign_in()}
       </Link>
@@ -75,12 +75,12 @@ function Today() {
     },
   ];
   return (
-    <section aria-labelledby="today-title" className="flex flex-col gap-6">
+    <section aria-labelledby="today-title" className="flex flex-col gap-4 lg:gap-6">
       <div className="max-w-prose">
-        <h1 id="today-title" className="mb-2 text-heading font-extrabold">
+        <h1 id="today-title" className={`mb-2 ${pageTitle}`}>
           {m.today_title()}
         </h1>
-        <p className="text-muted">{m.today_lead()}</p>
+        <p className={pageLead}>{m.today_lead()}</p>
       </div>
       <ul className="grid gap-4 md:grid-cols-3">
         {pillars.map((pillar) => (
