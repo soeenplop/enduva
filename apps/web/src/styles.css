@@ -36,7 +36,9 @@
   --text-caption: var(--enduva-type-label-sm);
   --text-small: var(--enduva-type-body-sm);
   --text-label: var(--enduva-type-label-lg);
+  --text-body-md: var(--enduva-type-body-md);
   --text-body: var(--enduva-type-body-lg);
+  --text-metric: var(--enduva-type-metric-lg);
   --text-lead: var(--enduva-type-headline-sm);
   --text-title: var(--enduva-type-headline-md);
   --text-heading: var(--enduva-type-headline-lg);

@@ -7,6 +7,7 @@ import { viewerQuery } from '../auth/queries';
 import { useQuery } from '@tanstack/react-query';
 import { AppHeader } from '../components/AppHeader';
 import { AppSidebar } from '../components/AppSidebar';
+import { useSignOut } from '../auth/useSignOut';
 import { ErrorTracking, errorTrackingQuery } from '../error-tracking/client';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -56,8 +57,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
         >
           {m.skip_to_content()}
         </a>
-        <AppHeader />
-        <Layout>{children}</Layout>
+        <Shell>{children}</Shell>
         <ErrorTracking />
         <Scripts />
       </body>
@@ -65,15 +65,33 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
   );
 }
 
-/** Signed in from `lg`: the sidebar and the page side by side. Otherwise the page alone (the menu sheet has the links). */
-function Layout({ children }: Readonly<{ children: ReactNode }>) {
+/**
+ * Signed in: from `lg` the sidebar beside the page, below it the top bar above it (its menu sheet has the links).
+ * Signed out: the top bar and the page, centred. Both share one element tree, so signing out in place (account
+ * deletion) keeps the page mounted, with its state, instead of remounting it.
+ */
+function Shell({ children }: Readonly<{ children: ReactNode }>) {
   const { data: viewer } = useQuery(viewerQuery);
+  const signOut = useSignOut();
   return (
-    <div className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col lg:flex-row">
-      {viewer && <AppSidebar />}
-      <main id="main" tabIndex={-1} className="w-full min-w-0 flex-1 px-4 py-4 sm:px-6 sm:py-8 lg:py-10">
-        {children}
-      </main>
+    <div className={`flex flex-1 flex-col ${viewer ? 'lg:flex-row' : ''}`}>
+      {viewer && <AppSidebar email={viewer.email} signOut={signOut} />}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <AppHeader viewer={viewer} signOut={signOut} />
+        {/* Outside the header: the sticky header keeps its fixed height, which `scroll-padding-top` reserves. */}
+        {signOut.failed && (
+          <p role="alert" className="px-4 pt-3 text-small text-danger sm:px-6 lg:px-8">
+            {m.sign_out_failed()}
+          </p>
+        )}
+        <main
+          id="main"
+          tabIndex={-1}
+          className={`w-full min-w-0 flex-1 px-4 py-4 sm:px-6 sm:py-8 ${viewer ? 'lg:px-8' : 'mx-auto max-w-[1240px] lg:py-10'}`}
+        >
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

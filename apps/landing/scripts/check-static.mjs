@@ -23,14 +23,24 @@ import { brandFiles } from './static-pages.mjs';
 const { m } = await import('../src/paraglide/messages.js');
 const { baseLocale, locales, localizeHref } = await import('../src/paraglide/runtime.js');
 
-/** The heading each page must show, and the roadmap task its placeholder notice names. */
+/**
+ * The heading each page must show, the roadmap task its placeholder notice names, and text it must
+ * contain (the data-source attributions the licences require).
+ */
 const expectedPages = {
   '/': { heading: (locale) => m.hero_title({}, { locale }) },
   '/imprint/': { heading: (locale) => m.page_imprint({}, { locale }), task: 'G1.1' },
   '/privacy/': { heading: (locale) => m.page_privacy({}, { locale }), task: 'G1.1' },
   '/terms/': { heading: (locale) => m.page_terms({}, { locale }), task: 'G1.1' },
   '/disclaimer/': { heading: (locale) => m.page_disclaimer({}, { locale }), task: 'G1.1' },
-  '/data-sources/': { heading: (locale) => m.page_data_sources({}, { locale }), task: 'G1.2' },
+  '/data-sources/': {
+    heading: (locale) => m.page_data_sources({}, { locale }),
+    texts: [
+      'Bundeslebensmittelschlüssel (BLS) 4.0, Max Rubner-Institut',
+      '© Open Food Facts contributors',
+      '© OpenMapTiles © OpenStreetMap contributors',
+    ],
+  },
 };
 const ogLocales = { de: 'de_DE', en: 'en_US' };
 
@@ -87,6 +97,8 @@ function checkPage(outDir, path, locale, failures) {
   const task = expectedPages[path].task;
   if (task && !text(document).includes(m.placeholder_notice({ task }, { locale })))
     fail(`placeholder notice for ${task} missing`);
+  for (const wanted of expectedPages[path].texts ?? [])
+    if (!text(document).includes(wanted)) fail(`"${wanted}" missing`);
 
   const url = pageUrl(path, locale);
   const links = elements(document, 'link');

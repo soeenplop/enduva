@@ -1,6 +1,6 @@
 # Enduva design system: Nordic Fjord
 
-Based on the owner's Stitch design "Enduva Nordic" (2026-11-29). The exported screens, screenshots and provenance
+Based on the owner's Stitch design "Enduva Nordic" (2026-11-29). The exported screens and provenance
 are in [`stitch/`](stitch/README.md). This file describes the system in our own terms. Stitch uses Material 3 role
 names (`surface-container-low`, `on-surface-variant`, …), and the table below maps them to our token names.
 
@@ -178,7 +178,8 @@ Today: sign-in, sign-up, onboarding, profile (with consent, data export and acco
 
 ### iPhone app (`apps/apple/Enduva`)
 
-Today: sign-in (Turnstile, Google), onboarding, profile, consent settings and the licences screen.
+Today: sign-in (Turnstile, Google, Apple), the tab bar with Today, onboarding, profile, consent settings and the
+licences screen.
 
 - **Done:**
   - Fjord color sets (generated from the tokens), `.tint` and `AccentColor` = `primary`, 8 pt button shapes.
@@ -187,21 +188,26 @@ Today: sign-in (Turnstile, Google), onboarding, profile, consent settings and th
     apps carry it) for navigation titles, the sign-in title and consent titles; body text stays in the system font
     for native lists and Dynamic Type.
   - Lists and forms as `surface` cards on `background`, Fjord inputs on sign-in.
-  - No tab bar yet: only the profile has content, so the navigation stays as it is.
+  - The 4-tab bar (Today, Training, Nutrition, Profile). Training and Nutrition say what is coming; no sample data.
+  - Today after the Stitch "iPhone App" screen: the date and ISO week header with the initials avatar (no photos),
+    then the form, endurance, strength and nutrition cards, each with an honest "coming soon" text until its
+    feature exists. Shared pieces (`FjordCard`, `Eyebrow`, `IconTile`, `StatusBadge`, `InitialsAvatar`) are in
+    `FjordComponents.swift`.
 - **Later, with features:**
-  - The 4-tab bar (Today, Training, Nutrition, Profile) once there is more than the profile.
-  - Today: the form card and weekly strip (training load), the next-session card with "Start" (planning plus
-    the Watch hand-off; Enduva doesn't record GPS itself), the strength card and the macro trio.
+  - Today: the form value and weekly strip (training load), the next session with "Start" (planning plus the Watch
+    hand-off; Enduva doesn't record GPS itself), the "+" button, the strength session and the macro trio.
 
 ### Watch app (`apps/apple/EnduvaWatch`)
 
-Today: a root view only.
+Today: the home glance stack and the licences.
 
 - **Done:** dark-only Fjord palette (`preferredColorScheme(.dark)`, so `Palette` gives `#A1CCED` primary and
   the dark text colors), `AccentColor` = Fjord `primary`, the bolt mark and app icon, and the name in Manrope. The
   OLED black `#0B0F11` is close to the system black, so the Watch keeps the system background.
+  - The glance stack after the Stitch "Apple Watch" screen: the status line, the form and week tile (a dash until
+    there is data) and the next-session card, which says nothing is planned yet.
 - **Later, with features:**
-  - The glance stack: form and week tile, a next-session card with a full-width primary button, and two small
-    tiles (carbs, strength).
+  - The values in the glance stack, the next session's full-width "Start" button and the two small tiles (carbs,
+    strength).
   - Standalone strength logging (Phase 2) is the Watch's main job, so its set-logging screens should follow the
     action-card pattern: eyebrow, big metric, one primary button.
