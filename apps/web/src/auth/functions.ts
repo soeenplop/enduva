@@ -7,7 +7,7 @@ import { readClaims } from './claims';
 import * as gotrue from './gotrue.server';
 import { serverErrors, sessionMiddleware } from './middleware';
 import { beginOAuth } from './oauth.server';
-import { type AuthOutcome, emailFlowOutcome, fail, linkOutcome, ok, signInOutcome } from './outcomes';
+import { type AuthOutcome, emailFlowOutcome, fail, linkOutcome, ok, signInOutcome, signUpOutcome } from './outcomes';
 import { dropSession, endedLocally, endSession, hasLogin, startLogin } from './session.server';
 
 export type { AuthError, AuthOutcome } from './outcomes';
@@ -73,7 +73,7 @@ export const signUp = createServerFn({ method: 'POST' })
   .handler(({ data }) =>
     guarded(
       'signUp',
-      async () => emailFlowOutcome(await gotrue.signUp(data.email, data.password, data.captchaToken, getLocale())),
+      async () => signUpOutcome(await gotrue.signUp(data.email, data.password, data.captchaToken, getLocale())),
       fail('unavailable'),
     ),
   );

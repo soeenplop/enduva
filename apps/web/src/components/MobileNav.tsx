@@ -1,39 +1,19 @@
 import { Link, useRouterState } from '@tanstack/react-router';
 import { type MouseEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
+import type { SignOut } from '../auth/useSignOut';
+import { AccountSummary, AppNavItems, dataSourcesUrl, footerItem, InfoLinks, navActive, navItem } from './AppNav';
 import { BrandMark } from './BrandMark';
-import { Icon, type IconName } from './icons';
+import { Icon } from './icons';
 import { LanguageSwitch } from './LanguageSwitch';
 
 /** The `lg` breakpoint, from which the desktop header and sidebar take over. */
 const DESKTOP = '(width >= 64rem)';
 
-const item =
-  'flex min-h-11 items-center gap-3 rounded-md border border-transparent px-4 py-2 text-label leading-5 font-semibold text-muted hover:bg-surface hover:text-text';
-const active = { className: 'border-border! bg-surface text-primary', 'aria-current': 'page' } as const;
-const row =
-  'flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-caption font-semibold text-muted hover:bg-surface hover:text-text disabled:cursor-not-allowed disabled:opacity-60';
 const iconButton = 'flex size-11 shrink-0 items-center justify-center';
 const iconBox = 'flex size-9 items-center justify-center rounded-md border border-border bg-surface';
 
-/** The user's initial in a `primaryContainer` circle; no profile photos exist. */
-export function Avatar({ email, size }: Readonly<{ email: string; size: 'sm' | 'md' }>) {
-  return (
-    <span
-      aria-hidden="true"
-      className={`flex shrink-0 items-center justify-center rounded-pill bg-primary-container font-headline font-bold text-on-primary-container uppercase ${size === 'sm' ? 'size-8 text-small' : 'size-10 text-body'}`}
-    >
-      {email.charAt(0) || '?'}
-    </span>
-  );
-}
-
-type Props = Readonly<{
-  viewer: { email: string } | null | undefined;
-  signingOut: boolean;
-  signOutFailed: boolean;
-  onSignOut: () => void;
-}>;
+type Props = Readonly<{ viewer: { email: string } | null | undefined; signOut: SignOut }>;
 
 /**
  * The phone navigation of the Stitch "Enduva Nordic — Web App (Mobile Nav)" screen: a menu button in the top bar that
@@ -42,7 +22,7 @@ type Props = Readonly<{
  * the backdrop or a link, any navigation and reaching the desktop breakpoint close it too, and focus goes back to the
  * menu button.
  */
-export function MobileNav({ viewer, signingOut, signOutFailed, onSignOut }: Props) {
+export function MobileNav({ viewer, signOut }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -73,26 +53,6 @@ export function MobileNav({ viewer, signingOut, signOutFailed, onSignOut }: Prop
     if (event.target === event.currentTarget) close();
     else if (!modified && event.target instanceof Element && event.target.closest('a') !== null) close();
   };
-
-  /** A sheet link; `hash` targets a section of the profile, which then counts as active only with that hash. */
-  const link = (to: '/' | '/status' | '/profile', icon: IconName, label: string, hash?: string) => (
-    <li>
-      <Link
-        to={to}
-        {...(hash === undefined ? {} : { hash })}
-        activeOptions={{ exact: to === '/', includeHash: hash !== undefined }}
-        className={item}
-        activeProps={active}
-      >
-        {({ isActive }) => (
-          <>
-            <Icon name={icon} filled={isActive} />
-            {label}
-          </>
-        )}
-      </Link>
-    </li>
-  );
 
   return (
     <>
@@ -137,46 +97,73 @@ export function MobileNav({ viewer, signingOut, signOutFailed, onSignOut }: Prop
                   </span>
                 </button>
               </div>
-              <nav aria-label={m.nav_label()}>
-                <ul className="flex flex-col gap-1">
-                  {link('/', 'home', viewer ? m.nav_today() : m.nav_home())}
-                  {link('/status', 'status', m.nav_status())}
-                  {viewer && (
-                    <>
-                      {link('/profile', 'person', m.nav_profile())}
-                      {link('/profile', 'consent', m.nav_consent(), 'consent-title')}
-                      {link('/profile', 'download', m.nav_data_export(), 'data-export-title')}
-                      {link('/profile', 'delete', m.nav_delete_account(), 'delete-account-title')}
-                    </>
+              {viewer ? (
+                <nav aria-label={m.app_nav_label()}>
+                  <ul className="flex flex-col gap-1">
+                    <AppNavItems />
+                  </ul>
+                </nav>
+              ) : (
+                <nav aria-label={m.nav_label()}>
+                  <ul className="flex flex-col gap-1">
+                    <li>
+                      <Link to="/" activeOptions={{ exact: true }} className={navItem} activeProps={navActive}>
+                        {({ isActive }) => (
+                          <>
+                            <Icon name="home" filled={isActive} />
+                            {m.nav_home()}
+                          </>
+                        )}
+                      </Link>
+                    </li>
+                    <li>
+                      <Link to="/status" className={navItem} activeProps={navActive}>
+                        {({ isActive }) => (
+                          <>
+                            <Icon name="status" filled={isActive} />
+                            {m.nav_status()}
+                          </>
+                        )}
+                      </Link>
+                    </li>
+                  </ul>
+                </nav>
+              )}
+            </div>
+            <div className="flex flex-col gap-3 border-t border-border pt-4">
+              {viewer && <AccountSummary email={viewer.email} />}
+              <div>
+                <ul className="flex flex-col">
+                  {viewer ? (
+                    <InfoLinks />
+                  ) : (
+                    <li>
+                      <a href={dataSourcesUrl()} className={footerItem}>
+                        <Icon name="info" size={18} />
+                        {m.nav_about()}
+                      </a>
+                    </li>
                   )}
                 </ul>
-              </nav>
-            </div>
-            <div className="flex flex-col gap-2 border-t border-border pt-4">
-              {viewer && (
-                <div className="flex items-center gap-3 px-2 pb-2">
-                  <Avatar email={viewer.email} size="md" />
-                  <span className="min-w-0 text-label leading-5 font-semibold break-words">{viewer.email}</span>
-                </div>
-              )}
-              <nav aria-label={m.account_label()}>
-                {viewer ? (
-                  <button type="button" className={row} disabled={signingOut} onClick={onSignOut}>
-                    <Icon name="logout" size={18} />
-                    {m.sign_out()}
-                  </button>
-                ) : (
-                  <Link to="/sign-in" className={row}>
-                    <Icon name="login" size={18} />
-                    {m.nav_sign_in()}
-                  </Link>
-                )}
-                {signOutFailed && (
-                  <p role="alert" className="mt-1 px-2 text-small text-danger">
-                    {m.sign_out_failed()}
-                  </p>
-                )}
-              </nav>
+                <nav aria-label={m.account_label()}>
+                  {viewer ? (
+                    <button type="button" className={footerItem} disabled={signOut.pending} onClick={signOut.start}>
+                      <Icon name="logout" size={18} />
+                      {m.sign_out()}
+                    </button>
+                  ) : (
+                    <Link to="/sign-in" className={footerItem}>
+                      <Icon name="login" size={18} />
+                      {m.nav_sign_in()}
+                    </Link>
+                  )}
+                  {signOut.failed && (
+                    <p role="alert" className="mt-1 px-4 text-small text-danger">
+                      {m.sign_out_failed()}
+                    </p>
+                  )}
+                </nav>
+              </div>
               <div className="px-2">
                 <LanguageSwitch />
               </div>
