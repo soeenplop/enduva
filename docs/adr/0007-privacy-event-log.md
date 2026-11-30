@@ -41,33 +41,52 @@ with its own named volume and its own database `privacy_log`. It is only on the 
 the worker and the replay command (run with the API image, `node dist/privacy-replay.js`) reach it at
 `privacy-log:5432`; nothing else does.
 
-- **Schema** ([`apps/api/src/privacy-log/log.ts`](../../apps/api/src/privacy-log/log.ts)): one table
+- **Schema** ([`apps/api/src/privacy-log/provision.ts`](../../apps/api/src/privacy-log/provision.ts)): one table
   `privacy_events` (`seq` identity for order, `id` uuid as idempotency key, `type`, `user_id`, `payload`,
-  `recorded_at`). A trigger rejects every `update`, `delete` and `truncate`. Applied idempotently before first use by every
-  process that opens the log (`create … if not exists` under an advisory lock).
+  `recorded_at`), owned by the database owner. A trigger rejects every `update`, `delete` and `truncate`, also for the
+  owner.
+- **Two credentials.** The owner (the container's bootstrap user) is used only by provisioning, a one-shot
+  `node dist/privacy-log-provision.js` run before the API and the worker start. It creates the table, the trigger and
+  the runtime role (`privacy_log_app`, `LOGIN NOINHERIT`, no other attributes) and grants that role `CONNECT`,
+  `SELECT` and `INSERT`, nothing else. The API, the worker and the replay use only the runtime role: it can't update,
+  delete or truncate, and as it owns nothing it can't drop or disable the trigger, alter the table or create objects.
+  Provisioning is idempotent and serialised by an advisory lock.
+- **No implicit setup at run time:** the runtime role never creates the log. Reading or writing a database without
+  the table fails with `PrivacyLogUnprovisionedError`, so a replay pointed at an empty or wrong database (e.g. a lost
+  volume) fails instead of reporting success with an empty history.
 - **Write path:** `append(event)` is a single `insert … on conflict (id) do nothing` in autocommit, so it returns only
   after Postgres has flushed the commit. The caller does the irreversible step only after it resolves; if the log
   can't be reached, the request fails with `503 privacy_log_unavailable` and nothing irreversible happens.
+- **Order:** the log's `seq` is assigned by the log database. Changes of one user's consent purpose are serialised in
+  the main database by a transaction advisory lock taken before the log write and held until the commit, so for each
+  user and purpose the event with the highest `seq` is the state that took effect, also when no consent row exists
+  yet.
+- **Crash between log write and commit:** an account deletion has one event per user (a name-based ID), so a retry
+  stores no second one. If the request stops after its log write, the worker reads the log's deletions on every run,
+  records any deletion the database is missing (marker and revoked devices, as the request would have) and the purge
+  completes it. A consent change in that window takes effect at the next replay (see below).
 - **Event types:** `account_deletion` (written before `DELETE /v1/me` records the deletion), `consent_change` (per
   purpose, grant with its text version or withdrawal, written before the consent row changes) and
   `health_data_purge` (written by the purge job before it deletes; the job itself is issue #212).
 - **Replay** reads the entire log in `seq` order and applies it idempotently: every deleted account is marked and
   purged again (resumable, the 0.13b purge), every user's consent per purpose is set to its latest event, and every
   purge is re-run for data recorded before the event. Replaying twice changes nothing.
-- **Locally and in tests** the stand-in is a second database (`enduva_privacy_log`) on the local Supabase Postgres:
-  it is outside the `postgres` database that `supabase db reset` and the tests' "restores" replace, and needs no
-  cloud credentials. The local compose stack runs its own `privacy-log` container like production.
+- **Locally and in tests** the stand-in is a second database on the local Supabase Postgres, provisioned the same way
+  (owner `postgres`, its own runtime role): it is outside the `postgres` database that `supabase db reset` and the
+  tests' "restores" replace, and needs no cloud credentials. The local compose stack runs its own `privacy-log` container like production.
 
 ## Consequences
 
-- **Owner setup before the PR that wires it into production merges:** set `PRIVACY_LOG_DB_PASSWORD` in the
-  production compose's environment in Dokploy (any long random value). A missing value stops the deploy, as for every
-  other required variable. No new account, no new cost.
+- **Owner setup before the PR that wires it into production merges:** set `PRIVACY_LOG_DB_PASSWORD` (owner) and
+  `PRIVACY_LOG_APP_PASSWORD` (runtime role) in the production compose's environment in Dokploy (long random values
+  without URL-reserved characters). A missing value stops the deploy, as for every other required variable. No new
+  account, no new cost.
 - **The log has to be backed up itself**, off the Dokploy host, or losing the host loses the log. A nightly
   encrypted `pg_dump` of `privacy_log` goes with the other backups (06-deployment → Backups, task 5.2); until G1 there
   is no real data. The log is small (a few rows per user).
-- **Weaker immutability than object lock:** the database owner could disable the trigger. The log is not reachable
-  from outside the stack, and nobody but an operator on the host holds the owner password. If this ever needs WORM
+- **Weaker immutability than object lock:** the database owner could still disable the trigger. Only the one-shot
+  provisioning holds the owner password; the API and the worker don't. The log is not reachable from outside the
+  stack. If this ever needs WORM
   guarantees, option B can be added as a second sink without changing the event format.
 - **An event can exist without its effect** (the request failed after the log write). Replay then applies it, which
   matches what the user asked for: a deletion request is honoured, the latest consent choice wins.

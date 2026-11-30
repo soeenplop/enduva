@@ -9,7 +9,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { authUserDeleter } from '../src/account-deletion/auth-admin.js';
 import { type PurgeDeps, RetryBackoff, runPendingDeletions, withActiveUser } from '../src/account-deletion/purge.js';
 import { createFirstProfile } from '../src/auth/account-status.js';
-import { type PrivacyLog, postgresPrivacyLog } from '../src/privacy-log/log.js';
+import { DeletionReconciler } from '../src/account-deletion/reconcile.js';
+import { accountDeletionEventId, type PrivacyLog, postgresPrivacyLog } from '../src/privacy-log/log.js';
 import { deleteUserObjects, supabaseStorage } from '../src/storage/storage.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
 import { privacyLogStandIn, type StandIn } from './privacy-log-standin.js';
@@ -211,6 +212,34 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     expect(await jobsLeft(otherJobs)).toBe(2);
     expect((await getMe(other)).status).toBe(200);
     expect(await withActiveUser(deps.db, other.userId, () => Promise.resolve('ran'))).toBe('ran');
+  });
+
+  it('completes a deletion whose request stopped after the log write, and stores one event per user', async () => {
+    const [stopped, retried] = [await user(), await user()];
+    await fillAccount(stopped);
+    expect((await getMe(retried)).status).toBe(200);
+    // Both requests wrote their event, then the process stopped before the commit: no marker, the accounts work.
+    for (const session of [stopped, retried])
+      await log.append({ type: 'account_deletion', userId: session.userId }, accountDeletionEventId(session.userId));
+    expect((await getMe(stopped)).status).toBe(200);
+
+    // A retry stores no second event.
+    expect((await deleteMe(retried, { confirmation: 'DELETE' })).status).toBe(202);
+    const types: Record<string, number> = {};
+    for await (const event of log.events())
+      if (event.userId === retried.userId) types[event.type] = (types[event.type] ?? 0) + 1;
+    expect(types).toEqual({ account_deletion: 1 });
+
+    // Without a retry, the worker finds the event, records the deletion as the request would have, and purges.
+    expect(await new DeletionReconciler(log, deps.db).run()).toBe(1);
+    expect((await getMe(stopped)).body).toMatchObject({ status: 401, code: 'device_revoked' });
+    await runPendingDeletions(deps, (_userId, error) => expect.fail(String(error)));
+    await runPendingDeletions(deps, (_userId, error) => expect.fail(String(error)));
+    const { rows } = await admin.execute<{ completed: boolean }>(
+      sql`select completed_at is not null as completed from app.account_deletions where user_id = ${stopped.userId}`,
+    );
+    expect(rows).toEqual([{ completed: true }]);
+    expect(await new DeletionReconciler(log, deps.db).run()).toBe(0);
   });
 
   it('records no deletion while the privacy event log is unreachable', async () => {

@@ -4,8 +4,6 @@ import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
-import pg from 'pg';
-
 // The LOCAL Supabase stack only (`pnpm --filter @enduva/db db:start`), never a hosted project, plus the API built
 // from this checkout. Users are synthetic. ENDUVA_SUPABASE_WORKDIR points at another local stack's directory.
 
@@ -62,31 +60,33 @@ export async function freePort(): Promise<number> {
   return port;
 }
 
+/** Local runtime password of the shared privacy-log stand-in (apps/api test/privacy-log-standin.ts). Not a secret. */
+const PRIVACY_LOG_PASSWORD = 'enduva-local-privacy-log-app';
+
 /**
- * The privacy event log's local stand-in (ADR-0007): a database of its own on the local Postgres, created if missing.
- * The API sets up its table.
+ * The privacy event log's local stand-in (ADR-0007): the database `enduva_privacy_log` on the local Postgres,
+ * provisioned by the built API's provisioning command with the local owner, as in production. Returns the runtime
+ * role's URL.
  */
-async function privacyLogUrl(stack: LocalStack): Promise<string> {
-  const client = new pg.Client({ connectionString: stack.dbUrl });
-  await client.connect();
-  try {
-    const { rowCount } = await client.query(`select from pg_database where datname = 'enduva_privacy_log'`);
-    if (rowCount === 0) await client.query('create database enduva_privacy_log');
-  } catch (error) {
-    // Another suite created it meanwhile.
-    if ((error as { code?: string }).code !== '42P04') throw error;
-  } finally {
-    await client.end();
-  }
-  const url = new URL(stack.dbUrl);
-  url.pathname = '/enduva_privacy_log';
-  return url.toString();
+function privacyLogUrl(stack: LocalStack): string {
+  const owner = new URL(stack.dbUrl);
+  owner.pathname = '/enduva_privacy_log';
+  execFileSync('node', ['dist/privacy-log-provision.js'], {
+    cwd: new URL('../../api/', import.meta.url),
+    env: { ...process.env, PRIVACY_LOG_OWNER_URL: owner.toString(), PRIVACY_LOG_APP_PASSWORD: PRIVACY_LOG_PASSWORD },
+    stdio: ['ignore', 'ignore', 'inherit'],
+    timeout: 30_000,
+  });
+  const runtime = new URL(owner);
+  runtime.username = 'privacy_log_app';
+  runtime.password = PRIVACY_LOG_PASSWORD;
+  return runtime.toString();
 }
 
 /** Starts the built API (apps/api/dist) against the local stack and waits until it is ready. */
 export async function startApi(stack: LocalStack) {
   const port = await freePort();
-  const privacyLog = await privacyLogUrl(stack);
+  const privacyLog = privacyLogUrl(stack);
   const child = spawn('node', ['dist/main.js'], {
     cwd: new URL('../../api/', import.meta.url),
     env: {

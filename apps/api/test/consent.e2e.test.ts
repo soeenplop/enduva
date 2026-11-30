@@ -198,6 +198,59 @@ describe.skipIf(auth === undefined)('consent (e2e, local Supabase)', () => {
     ]);
   });
 
+  it('takes effect in log order when two changes of one purpose overlap', async () => {
+    const user = await newUser();
+    // The first request creates the profile; the race below must not wait on that insert instead.
+    expect((await list(user)).status).toBe(200);
+    // The withdrawal is in the log but hasn't committed when the grant arrives.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const appended: string[] = [];
+    const slow: PrivacyLog = {
+      ...log,
+      async append(event, id) {
+        await log.append(event, id);
+        const label = event.type === 'consent_change' && event.granted ? 'grant' : 'withdrawal';
+        appended.push(label);
+        if (label === 'withdrawal') await held;
+      },
+      events: (options) => log.events(options),
+      // The suite closes the real log.
+      close: () => Promise.resolve(),
+    };
+    const racing = await createTestApp(
+      testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth!.issuer, PRIVACY_LOG_DATABASE_URL: standIn.url }),
+      { privacyLog: slow },
+    );
+    try {
+      const send = (body: object) =>
+        http(racing)
+          .put('/v1/me/consents/ai_coach')
+          .set('authorization', bearer(user))
+          .send(body)
+          .then((res) => res);
+      const withdrawal = send({ granted: false, source: 'web' });
+      while (appended.length === 0) await new Promise((resolve) => setTimeout(resolve, 20));
+      const grant = send({ granted: true, consentVersion: consentVersions.ai_coach, source: 'web' });
+      // The grant waits for the withdrawal's commit before it writes its own event.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(appended).toEqual(['withdrawal']);
+      release();
+      expect((await withdrawal).status).toBe(200);
+      expect((await grant).status).toBe(200);
+      expect(appended).toEqual(['withdrawal', 'grant']);
+      // The last event in the log is the state that took effect.
+      const events = (await eventsOf(user.userId)).filter((event) => event.type === 'consent_change');
+      expect(events.at(-1)).toMatchObject({ granted: true });
+      expect(ConsentList.parse((await list(user)).body).consents).toContainEqual(
+        expect.objectContaining({ purpose: 'ai_coach', granted: true }),
+      );
+    } finally {
+      release();
+      await racing.close();
+    }
+  });
+
   it('changes no consent while the privacy event log is unreachable', async () => {
     const down = await createTestApp(
       testEnv({
