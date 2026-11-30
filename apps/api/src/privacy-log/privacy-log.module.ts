@@ -3,8 +3,14 @@ import type { Transaction } from '@enduva/db';
 
 import type { Env } from '../config/env.js';
 import { ProblemException } from '../problem/problem.js';
-import { assertLogBinding, PrivacyLogMismatchError } from './binding.js';
-import { type PrivacyEvent, type PrivacyLog, PrivacyLogUnprovisionedError, postgresPrivacyLog } from './log.js';
+import { PrivacyLogUnboundError, requireBinding } from './binding.js';
+import {
+  type PrivacyEvent,
+  type PrivacyLog,
+  PrivacyLogMismatchError,
+  PrivacyLogUnprovisionedError,
+  postgresPrivacyLog,
+} from './log.js';
 
 export const PRIVACY_LOG = Symbol('enduva.privacy-log');
 
@@ -12,8 +18,9 @@ const logger = new Logger('PrivacyLog');
 
 /**
  * Writes the event to the privacy event log (ADR-0007) and waits until it is durable. Call it inside the request
- * transaction `tx`, before the change it records: if the log isn't configured, can't be reached or isn't the log this
- * database is bound to (a lost and recreated volume), the request fails with `503 privacy_log_unavailable` and
+ * transaction `tx`, before the change it records: if the log isn't configured, can't be reached, the database isn't
+ * bound to a log yet, or the connection reaches another log than the bound one (a lost and recreated volume), the
+ * request fails with `503 privacy_log_unavailable` and
  * changes nothing.
  */
 export async function recordPrivacyEvent(
@@ -24,10 +31,14 @@ export async function recordPrivacyEvent(
 ): Promise<void> {
   if (log === undefined) throw new ProblemException('privacy_log_unavailable');
   try {
-    await assertLogBinding(tx, log);
-    await log.append(event, id);
+    // Only to the log this database is bound to, checked on the connection that writes.
+    await log.append(event, id, await requireBinding(tx));
   } catch (error) {
-    if (error instanceof PrivacyLogMismatchError || error instanceof PrivacyLogUnprovisionedError)
+    if (
+      error instanceof PrivacyLogMismatchError ||
+      error instanceof PrivacyLogUnprovisionedError ||
+      error instanceof PrivacyLogUnboundError
+    )
       logger.error(`${error.name}: ${error.message}`);
     throw new ProblemException('privacy_log_unavailable');
   }

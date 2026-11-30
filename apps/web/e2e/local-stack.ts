@@ -79,6 +79,8 @@ function privacyLogUrl(stack: LocalStack): string {
       PRIVACY_LOG_APP_PASSWORD: PRIVACY_LOG_PASSWORD,
       // The identity every local log shares (apps/api test/privacy-log-standin.ts, ADR-0007).
       PRIVACY_LOG_INSTANCE_ID: '00000000-0000-4000-8000-00000000e2e0',
+      // Binds the local main database to that identity, so the API accepts privacy writes (ADR-0007).
+      WORKER_DATABASE_URL: `postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:${owner.port}/postgres`,
     },
     stdio: ['ignore', 'ignore', 'inherit'],
     timeout: 30_000,

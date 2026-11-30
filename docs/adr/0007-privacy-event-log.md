@@ -63,11 +63,14 @@ the worker and the replay command (run with the API image, `node dist/privacy-re
   user and purpose the event with the highest `seq` is the state that took effect, also when no consent row exists
   yet.
 - **A lost log volume is noticed, not silently replaced:** provisioning gives a new log a random identity
-  (`privacy_log_instance`). The main database keeps the identity of its log in `app.privacy_log_binding`, written by
-  the worker (or the replay) the first time it sees the log. If the volume is lost, the next deploy recreates the log
-  empty under a new identity; the API then answers `503 privacy_log_unavailable` to every deletion and consent change,
-  the worker stops reconciling and the replay fails, all naming the mismatch, instead of treating the empty log as a
-  log without events.
+  (`privacy_log_instance`). The main database keeps the identity of its log in `app.privacy_log_binding`. The binding
+  is only made explicitly: by the provisioning run that has just created the log (the first deploy; it gets the main
+  database as the worker), or by an operator naming the expected identity to the replay after restoring a database
+  that has none. Until it exists, the API answers `503 privacy_log_unavailable` to every deletion and consent change
+  and the worker doesn't reconcile. If the volume is lost, the next deploy recreates the log under a new identity and
+  its provisioning run fails on the binding, so the deploy stops before the API and the worker start. Every write,
+  scan and replay also checks the identity on the connection it uses (read once per new connection), so a process
+  that reconnects to a replaced log at the same address refuses it too.
 - **Crash between log write and commit:** an account deletion has one event per user (a name-based ID), so a retry
   stores no second one. If the request stops after its log write, the worker reads all of the log's deletions on
   every run (a full scan, not a cursor: an event whose `seq` was allocated first can commit last),
@@ -96,7 +99,8 @@ the worker and the replay command (run with the API image, `node dist/privacy-re
 - **Recovery after a lost log volume:** restore the `privacy_log` database from its backup (`pg_dump` restores keep
   `privacy_log_instance`, so the binding matches again), then replay. Only if no backup exists does the owner decide
   to accept the loss; an operator then removes the binding as the migration role (`delete from
-  app.privacy_log_binding`) and the worker binds the new, empty log. Consent changes and deletions since the last
+  app.privacy_log_binding`) and binds the new log by naming its identity to the replay
+  (`PRIVACY_LOG_EXPECTED_INSTANCE`). Consent changes and deletions since the last
   backup of the log are then no longer protected against a restore of the main database.
 - **The log has to be backed up itself**, off the Dokploy host, or losing the host loses the log. A nightly
   encrypted `pg_dump` of `privacy_log` goes with the other backups (06-deployment → Backups, task 5.2); until G1 there
