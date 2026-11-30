@@ -5,4 +5,5 @@ export function metresToKilometres(metres: number): number {
 
 export * from './activity/moving-time.js';
 export * from './activity/pace.js';
+export * from './activity/splits.js';
 export * from './activity/stream.js';
