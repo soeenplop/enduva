@@ -1,0 +1,76 @@
+# ADR-0003: Privacy event log outside the rollback boundary
+
+- **Status:** Proposed (task G1.3, issue [#31](https://github.com/soeenplop/enduva/issues/31)). Becomes Accepted when
+  the PR merges under the normal merge rules ([`AGENTS.md` → Merging](../../AGENTS.md#merging), W12).
+- **Date:** 2026-11-30
+- **Decisions affected:** T13, T13a, T25 ([`00-decisions.md`](../plan/00-decisions.md));
+  [`06-deployment.md` → Backups](../plan/06-deployment.md#observability--operations),
+  [`02-architecture.md` → health-data consent](../plan/02-architecture.md)
+
+## Context
+
+Account deletions, consent changes and health-data purges are irreversible for the user. A restore of the main
+Supabase database (daily backup, later maybe PITR) or of the Storage backup would bring back an account that was
+deleted, a consent that was withdrawn, or health data that was purged after the backup was taken. So each of these
+events must be recorded somewhere a restore of the main database and of Storage doesn't roll back, and a replay must
+apply the record to the restored system before any API or worker serves it (G1.4 restore drill).
+
+Requirements:
+
+1. **Outside the rollback boundary:** not in the Supabase project's database or Storage.
+2. **Durable before the action:** the API and the worker write the event and wait for it to be durable before the
+   irreversible action or state change.
+3. **Append-only and idempotent:** no update or delete through the application; writing the same event twice
+   stores it once.
+4. **Reachable** from the API, the worker and the replay command, and **testable locally** without cloud credentials.
+5. **No new paid service or account** without an owner decision (W12: costs and third-party contracts).
+
+## Options
+
+| Option | Rollback boundary | Cost / accounts | Notes |
+| --- | --- | --- | --- |
+| **A. Separate small Postgres in the Enduva Dokploy stack** | Own volume on the Dokploy host, not part of any Supabase restore | None: runs on the host we already pay for (like GlitchTip's Postgres, 0.12e) | Same driver and tooling as the main DB; append-only by trigger and grants; transactions give "durable before" for free (`commit` returns after the WAL flush) |
+| B. Versioned S3 bucket with object lock | Outside | Needs an S3 provider account (Hetzner Object Storage, R2, …): new account and monthly cost | Strongest immutability (WORM); one object per event, listing for replay; MinIO stand-in locally |
+| C. Second Supabase project | Outside, but its own backups and restores | Second project: Free tier pauses, Pro costs | Pausing makes it unusable as a write-ahead target |
+| D. A table in the main database | **Inside**: rolled back by a restore | None | Fails requirement 1 (that is today's `app.account_deletions`) |
+
+## Decision
+
+**Option A: a dedicated Postgres 18 container `privacy-log` in the Enduva production compose stack on Dokploy**,
+with its own named volume and its own database `privacy_log`. It is only on the stack's internal network: the API,
+the worker and the replay command (run with the API image, `node dist/privacy-replay.js`) reach it at
+`privacy-log:5432`; nothing else does.
+
+- **Schema** ([`apps/api/src/privacy-log/log.ts`](../../apps/api/src/privacy-log/log.ts)): one table
+  `privacy_events` (`seq` identity for order, `id` uuid as idempotency key, `type`, `user_id`, `payload`,
+  `recorded_at`). A trigger rejects every `update`, `delete` and `truncate`. Applied idempotently before first use by every
+  process that opens the log (`create … if not exists` under an advisory lock).
+- **Write path:** `append(event)` is a single `insert … on conflict (id) do nothing` in autocommit, so it returns only
+  after Postgres has flushed the commit. The caller does the irreversible step only after it resolves; if the log
+  can't be reached, the request fails with `503 privacy_log_unavailable` and nothing irreversible happens.
+- **Event types:** `account_deletion` (written before `DELETE /v1/me` records the deletion), `consent_change` (per
+  purpose, grant with its text version or withdrawal, written before the consent row changes) and
+  `health_data_purge` (written by the purge job before it deletes; the job itself is issue #212).
+- **Replay** reads the entire log in `seq` order and applies it idempotently: every deleted account is marked and
+  purged again (resumable, the 0.13b purge), every user's consent per purpose is set to its latest event, and every
+  purge is re-run for data recorded before the event. Replaying twice changes nothing.
+- **Locally and in tests** the stand-in is a second database (`enduva_privacy_log`) on the local Supabase Postgres:
+  it is outside the `postgres` database that `supabase db reset` and the tests' "restores" replace, and needs no
+  cloud credentials. The local compose stack runs its own `privacy-log` container like production.
+
+## Consequences
+
+- **Owner setup before the PR that wires it into production merges:** set `PRIVACY_LOG_DB_PASSWORD` in the
+  production compose's environment in Dokploy (any long random value). A missing value stops the deploy, as for every
+  other required variable. No new account, no new cost.
+- **The log has to be backed up itself**, off the Dokploy host, or losing the host loses the log. A nightly
+  encrypted `pg_dump` of `privacy_log` goes with the other backups (06-deployment → Backups, task 5.2); until G1 there
+  is no real data. The log is small (a few rows per user).
+- **Weaker immutability than object lock:** the database owner could disable the trigger. The log is not reachable
+  from outside the stack, and nobody but an operator on the host holds the owner password. If this ever needs WORM
+  guarantees, option B can be added as a second sink without changing the event format.
+- **An event can exist without its effect** (the request failed after the log write). Replay then applies it, which
+  matches what the user asked for: a deletion request is honoured, the latest consent choice wins.
+- **Log entries are personal data** (user IDs and consent choices). They are kept as long as a backup that could
+  bring the user back exists, plus the legal retention for consent records; the exact period is settled in the legal
+  review (G1.5).
