@@ -4,8 +4,8 @@ import { sql, type SQL } from 'drizzle-orm';
 import type * as z from 'zod';
 
 /**
- * A synced entity (ADR-0004 → Entity registry). Its table follows the synced-table checklist in packages/db/README.md;
- * push, pull and snapshot are generic over these entries.
+ * A synced entity (ADR-0004 → Entity registry). Its table follows the synced-table checklist in packages/db/README.md,
+ * and its migration registers `name` in app.sync_entities; push, pull and snapshot are generic over these entries.
  */
 export interface SyncEntity {
   /** Wire name, e.g. `activity`. Lowercase, unique. */
@@ -16,7 +16,7 @@ export interface SyncEntity {
   /** Payload field → column, for every field the client writes and reads. */
   readonly columns: Readonly<Record<string, string>>;
   /** Refuses a mutation before it is applied, e.g. without a needed consent: the `rejected` reason, or undefined. */
-  readonly admit?: (tx: Transaction) => Promise<string | undefined>;
+  readonly admit?: (tx: Transaction) => Promise<'consent_required' | undefined>;
 }
 
 /** A synced row as `to_jsonb(t)` returns it: column names as keys. */

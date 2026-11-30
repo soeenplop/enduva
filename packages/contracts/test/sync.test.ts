@@ -13,6 +13,7 @@ describe('sync push body', () => {
     { ...base, op: 'upsert', payload: {} },
     { ...base, op: 'upsert', baseVersion: 3, payload: { title: 'x' }, clientTime: '2026-11-30T10:00:00+01:00' },
     { ...base, op: 'delete', baseVersion: 1 },
+    { ...base, op: 'restore', baseVersion: 2, payload: { title: 'x' } },
   ])('accepts %j', (mutation) => {
     expect(SyncMutation.safeParse(mutation).success).toBe(true);
   });
@@ -24,6 +25,9 @@ describe('sync push body', () => {
     { ...base, op: 'upsert', baseVersion: 0, payload: {} },
     { ...base, op: 'upsert', payload: {}, extra: 1 },
     { ...base, entity: 'Note', op: 'upsert', payload: {} },
+    { ...base, op: 'restore', payload: {} },
+    { ...base, op: 'restore', baseVersion: 2 },
+    { ...base, op: 'patch', baseVersion: 2, payload: {} },
   ])('refuses %j', (mutation) => {
     expect(SyncMutation.safeParse(mutation).success).toBe(false);
   });

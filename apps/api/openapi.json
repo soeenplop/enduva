@@ -1842,6 +1842,28 @@
         "additionalProperties": false
       },
       "SyncMutation": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SyncUpsert"
+          },
+          {
+            "$ref": "#/components/schemas/SyncDelete"
+          },
+          {
+            "$ref": "#/components/schemas/SyncRestore"
+          }
+        ],
+        "type": "object",
+        "discriminator": {
+          "propertyName": "op",
+          "mapping": {
+            "upsert": "#/components/schemas/SyncUpsert",
+            "delete": "#/components/schemas/SyncDelete",
+            "restore": "#/components/schemas/SyncRestore"
+          }
+        }
+      },
+      "SyncUpsert": {
         "type": "object",
         "properties": {
           "mutationId": {
@@ -1859,43 +1881,133 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
+          "clientTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
           "op": {
-            "$ref": "#/components/schemas/SyncOp"
+            "type": "string",
+            "const": "upsert"
           },
           "baseVersion": {
-            "description": "The server version the change was made against",
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "The server version the change was made against"
           },
           "payload": {
             "type": "object",
             "propertyNames": {
               "type": "string"
             },
-            "additionalProperties": {}
-          },
-          "clientTime": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            "additionalProperties": {},
+            "description": "The whole entity state, as the entity’s contract describes it"
           }
         },
         "required": [
           "mutationId",
           "entity",
           "entityId",
-          "op"
+          "op",
+          "payload"
         ],
-        "additionalProperties": false,
-        "description": "`upsert` needs `payload`; `delete` needs `baseVersion` and no `payload`"
+        "additionalProperties": false
       },
-      "SyncOp": {
-        "type": "string",
-        "enum": [
-          "upsert",
-          "delete"
-        ]
+      "SyncDelete": {
+        "type": "object",
+        "properties": {
+          "mutationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "entity": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "description": "Wire name of the synced entity"
+          },
+          "entityId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "clientTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "op": {
+            "type": "string",
+            "const": "delete"
+          },
+          "baseVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "The server version the change was made against"
+          }
+        },
+        "required": [
+          "mutationId",
+          "entity",
+          "entityId",
+          "op",
+          "baseVersion"
+        ],
+        "additionalProperties": false
+      },
+      "SyncRestore": {
+        "type": "object",
+        "properties": {
+          "mutationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "entity": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "description": "Wire name of the synced entity"
+          },
+          "entityId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "clientTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "op": {
+            "type": "string",
+            "const": "restore"
+          },
+          "baseVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "The server version the change was made against"
+          },
+          "payload": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {},
+            "description": "The whole entity state, as the entity’s contract describes it"
+          }
+        },
+        "required": [
+          "mutationId",
+          "entity",
+          "entityId",
+          "op",
+          "baseVersion",
+          "payload"
+        ],
+        "additionalProperties": false
       },
       "HealthStatus": {
         "type": "object",
@@ -2178,7 +2290,7 @@
             "$ref": "#/components/schemas/SyncRecord"
           },
           "reason": {
-            "description": "For `rejected`: unknown_entity, invalid_payload, id_conflict, constraint_violation",
+            "description": "For `rejected`: unknown_entity, invalid_payload, id_conflict, constraint_violation, consent_required",
             "type": [
               "string",
               "null"
@@ -2201,7 +2313,7 @@
           "gone",
           "rejected"
         ],
-        "description": "`applied`: done, `record` is the new state. `conflict`: stale base version, a deleted row or an existing id; `record` is the server state. `gone`: the row does not exist (never created or purged). `rejected`: see `reason`"
+        "description": "`applied`: done, `record` is the new state. `conflict`: stale base version, a deleted row (or a restore of a live one) or an existing id; `record` is the server state. `gone`: the row does not exist (never created or purged). `rejected`: see `reason`. A closed set: a new status needs a new API version"
       },
       "SyncRecord": {
         "type": "object",
