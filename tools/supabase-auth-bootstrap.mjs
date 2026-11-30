@@ -11,17 +11,18 @@
 //       RESEND_API_KEY                                     dry run and --apply (sending-only Resend API key)
 //       SMTP_ADMIN_EMAIL                                   optional sender address, default noreply@enduva.de
 //       GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET             optional; without them Google stays disabled
-//       APPLE_SIGNIN_TEAM_ID, APPLE_SIGNIN_KEY_ID,         optional for the bootstrap (without them Apple stays as it
-//       APPLE_SIGNIN_P8 (base64 of the .p8 PEM)            is), required for --rotate-apple
+//       APPLE_SIGNIN_TEAM_ID, APPLE_SIGNIN_KEY_ID,         --rotate-apple only
+//       APPLE_SIGNIN_P8 (base64 of the .p8 PEM)
 //       SUPABASE_PUBLISHABLE_KEY                           --verify
 // Usage: node tools/supabase-auth-bootstrap.mjs [--apply | --verify | --rotate-apple]
 //        node tools/supabase-auth-bootstrap.mjs --self-test
 //
 // Sign in with Apple (task 0.14, 06-deployment → Supabase): Apple's client secret is a JWT signed with the .p8 that
-// lives at most six months, so this tool makes a fresh one (valid 180 days) whenever it sets Apple, and
-// --rotate-apple sets only the Apple fields with a fresh secret, then checks it with Apple (a dummy code must fail
-// with `invalid_grant`, which means the secret was accepted, not `invalid_client`). The scheduled workflow
-// .github/workflows/apple-secret-rotation.yml runs that monthly.
+// lives at most six months. Only --rotate-apple writes Apple's fields: it makes a fresh secret (valid 180 days),
+// checks it with Apple first (a dummy code must fail with `invalid_grant`, which means the secret was accepted, not
+// `invalid_client`) and only then sets it. The plain bootstrap leaves Apple alone. The scheduled workflow
+// .github/workflows/apple-secret-rotation.yml runs --rotate-apple monthly. The secret is never printed, and neither
+// is an error body of the Management API (it could echo what was sent): errors carry method, path, status and a code.
 import { createPrivateKey, generateKeyPairSync, sign, verify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
@@ -61,8 +62,6 @@ export function appleClientSecret(env, clientId = APPLE_CLIENT_IDS[0], now = Dat
   });
   return `${header}.${payload}.${signature.toString('base64url')}`;
 }
-
-const appleConfigured = (env) => Boolean(env.APPLE_SIGNIN_TEAM_ID && env.APPLE_SIGNIN_KEY_ID && env.APPLE_SIGNIN_P8);
 
 /** The Apple fields with a fresh client secret. */
 export function appleConfig(env, now = Date.now()) {
@@ -113,7 +112,6 @@ export function desiredConfig(env, readTemplate = template) {
       external_google_client_id: env.GOOGLE_CLIENT_ID,
       external_google_secret: env.GOOGLE_CLIENT_SECRET,
     }),
-    ...(appleConfigured(env) && appleConfig(env)),
   };
 }
 
@@ -137,13 +135,31 @@ function need(env, ...names) {
   if (missing.length > 0) throw new Error(`Missing env: ${missing.join(', ')}`);
 }
 
+/** A short code from an error body (`error_code`, `code` or `error`) if it looks like one, else nothing. */
+export function errorCode(text) {
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  const code = body?.error_code ?? body?.code ?? body?.error;
+  return typeof code === 'string' && /^[a-z0-9_]{1,64}$/i.test(code) ? code : undefined;
+}
+
+/** A failed Management API call, without its body: it could echo submitted values (secrets). */
+export function managementError(method, path, status, text) {
+  const code = errorCode(text);
+  return new Error(`${method} ${path}: HTTP ${status}${code === undefined ? '' : ` (${code})`}`);
+}
+
 async function call(method, path, body) {
   const res = await fetch(`https://api.supabase.com/v1/projects/${process.env.SUPABASE_PROJECT_REF}${path}`, {
     method,
     headers: { authorization: `Bearer ${process.env.SUPABASE_ACCESS_TOKEN}`, 'content-type': 'application/json' },
     body: body && JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`${method} ${path}: HTTP ${res.status} ${await res.text()}`);
+  if (!res.ok) throw managementError(method, path, res.status, await res.text());
   return res.json();
 }
 
@@ -184,7 +200,7 @@ async function appleAccepts(secret) {
       grant_type: 'authorization_code',
     }),
   });
-  const { error } = await res.json().catch(() => ({}));
+  const error = errorCode(await res.text());
   console.log(`Apple token check -> HTTP ${res.status}, error = ${error}`);
   return error === 'invalid_grant';
 }
@@ -300,11 +316,14 @@ function selfTest() {
         { algorithm: 'ES256', status: 'in_use' },
       ]),
     ],
-    ['Apple stays as it is without a key', !('external_apple_enabled' in desired)],
     [
-      'Apple on with a key, both client IDs, nonce checked',
+      'the plain bootstrap never writes Apple',
+      !Object.keys(desiredConfig({ ...env, ...appleEnv }, () => '')).some((k) => k.startsWith('external_apple')),
+    ],
+    [
+      'the rotation sets Apple with both client IDs and the nonce check',
       (() => {
-        const apple = desiredConfig({ ...env, ...appleEnv }, () => '');
+        const apple = appleConfig(appleEnv);
         return (
           apple.external_apple_enabled === true &&
           apple.external_apple_client_id === 'de.enduva.web,de.enduva.app' &&
@@ -312,6 +331,19 @@ function selfTest() {
           isSecret('external_apple_secret')
         );
       })(),
+    ],
+    [
+      'an error body that echoes a submitted secret is not in the error',
+      (() => {
+        const echo = JSON.stringify({ message: 'bad value eyJhbGciOi.secret', error_code: 'validation_failed' });
+        const { message } = managementError('PATCH', '/config/auth', 400, echo);
+        return message === 'PATCH /config/auth: HTTP 400 (validation_failed)' && !message.includes('secret');
+      })(),
+    ],
+    [
+      'a code that is free text is dropped',
+      managementError('PATCH', '/x', 500, JSON.stringify({ code: 'leaked eyJ.secret' })).message ===
+        'PATCH /x: HTTP 500',
     ],
     ['the Apple client secret is a valid ES256 JWT for the Services ID', appleSecretOk()],
     ['RS256 in use is not ok', !signingKeysOk([{ algorithm: 'RS256', status: 'in_use' }])],
