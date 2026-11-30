@@ -60,7 +60,11 @@ export async function pull(
   const { rows: state } = await tx.execute<{ purged_seq: string }>(
     sql`select coalesce(max(purged_seq), 0) as purged_seq from app.sync_state`,
   );
-  if (cursor.seq < Number(state[0]?.purged_seq ?? 0)) throw new ProblemException('sync_cursor_expired');
+  // An end-of-sequence cursor (the snapshot's) has seen all of its sequence; a row cursor may be partway through it,
+  // and a later-sorting tombstone of that sequence may be among the purged rows, so it expires at the mark too.
+  const purged = Number(state[0]?.purged_seq ?? 0);
+  if (cursor.entity === undefined ? cursor.seq < purged : cursor.seq <= purged)
+    throw new ProblemException('sync_cursor_expired');
 
   const page = rows.slice(0, limit);
   const last = page.at(-1);
