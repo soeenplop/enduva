@@ -12,7 +12,7 @@ import type pg from 'pg';
 import { pino } from 'pino';
 
 import { AuthAdminError, authUserDeleter } from './account-deletion/auth-admin.js';
-import { type PurgeDeps, runPendingDeletions } from './account-deletion/purge.js';
+import { type PurgeDeps, RetryBackoff, runPendingDeletions } from './account-deletion/purge.js';
 import { AppleAuthError } from './apple/apple-auth.js';
 import { appleConfig } from './apple/apple-config.js';
 import { appleTokenRevoker } from './apple/revoke.js';
@@ -102,16 +102,22 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
     // Without the Apple key a deletion with a stored Apple token stays pending (and is logged) until it is set.
     revokeAppleToken: appleTokenRevoker(appleConfig(env)),
   };
+  // A failing purge (e.g. Apple down for its revocation) waits and lets the deletions behind it run.
+  const backoff = new RetryBackoff();
   const deletePendingAccounts = async (): Promise<void> => {
     try {
       // No user id in the log or the error event: it would outlive the deleted account.
-      const { waiting } = await runPendingDeletions(purgeDeps, (_userId, error) => {
-        logger.error(
-          { err: safeError(error), ...statusOf(error) },
-          'account deletion failed, retrying on the next run',
-        );
-        captureError(error);
-      });
+      const { waiting } = await runPendingDeletions(
+        purgeDeps,
+        (_userId, error) => {
+          logger.error(
+            { err: safeError(error), ...statusOf(error) },
+            'account deletion failed, retrying on the next run',
+          );
+          captureError(error);
+        },
+        { backoff },
+      );
       if (waiting.length > 0)
         logger.info({ waiting: waiting.length }, 'account deletions wait for running jobs, retrying on the next run');
     } catch (error) {
