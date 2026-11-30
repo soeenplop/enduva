@@ -42,6 +42,44 @@ import Testing
     }
 }
 
+/// One interleaving of a consent grant with a refresh of the list (`consentStateIsNeverStale`).
+struct Interleaving: Sendable, CustomTestStringConvertible {
+    /// When the refresh is sent and when its (stale, if sent before the grant reached the server) answer lands.
+    enum Refresh: Sendable, CaseIterable {
+        /// Sent before the write, lands while the PUT is in flight.
+        case before
+        /// Sent and landing while the PUT is in flight.
+        case during
+        /// Sent while the PUT is in flight, lands after it, during the recovery read.
+        case duringLate
+        /// Sent after the write (and its recovery) finished.
+        case after
+    }
+
+    let refresh: Refresh
+    /// Whether the PUT's answer arrives; either way the server applies the grant.
+    let writeAnswered: Bool
+    /// Whether the read after a failed write succeeds.
+    let recoveryAnswered: Bool
+    /// Whether the grant is a retry, after a failed write and a failed recovery left the purpose unknown.
+    let retry: Bool
+
+    static let all = Refresh.allCases.flatMap { refresh in
+        [false, true].flatMap { written in
+            [false, true].flatMap { recovered in
+                [false, true].map {
+                    Interleaving(refresh: refresh, writeAnswered: written, recoveryAnswered: recovered, retry: $0)
+                }
+            }
+        }
+    }
+
+    var testDescription: String {
+        "refresh \(refresh), write \(writeAnswered ? "ok" : "lost"), recovery \(recoveryAnswered ? "ok" : "failed")"
+            + (retry ? ", retry" : "")
+    }
+}
+
 /// In the API suite: each test has its own `APIStub.Server`.
 extension APIClientTests {
     private static func consent(_ purpose: String, granted: Bool) -> String {
@@ -124,6 +162,60 @@ extension APIClientTests {
         await refresh.value
         await grant.value
         #expect(!consents.isKnown(.ai_coach) && consents.failure == .unavailable)
+    }
+
+    /// The server says "not given" until the grant arrives and "given" from then on. Whatever the interleaving, the
+    /// purpose is shown as given or unknown afterwards, never as the stale "not given".
+    @Test(arguments: Interleaving.all)
+    func consentStateIsNeverStale(_ run: Interleaving) async throws {
+        let failed = (503, #"{"type":"about:blank","title":"x","status":503,"code":"x"}"#)
+        let stale = (200, #"{"consents":[\#(Self.consent("ai_coach", granted: false))]}"#)
+        let fresh = (200, #"{"consents":[\#(Self.consent("ai_coach", granted: true))]}"#)
+        let consents = ConsentsModel(auth: model)
+        server.answers = ["GET": stale]
+        await consents.load()
+        if run.retry {
+            server.answers = ["GET": failed, "PUT": failed]
+            await consents.set(.ai_coach, granted: true)
+            #expect(!consents.isKnown(.ai_coach))
+        }
+        // The PUT is answered 0.6 s after it is sent; each GET's delay is taken when it is sent.
+        server.answers = [
+            "GET": stale, "PUT": run.writeAnswered ? (200, Self.consent("ai_coach", granted: true)) : failed,
+        ]
+        var refresh: Task<Void, Never>?
+        if run.refresh == .before {
+            server.delays = ["PUT": 0.6, "GET": 0.4]
+            refresh = Task { await consents.load() }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        server.delays = ["PUT": 0.6, "GET": run.refresh == .during ? 0.1 : 0.7]
+        let beforeWrite = consents.consents[.ai_coach]?.granted
+        let grant = Task { await consents.set(.ai_coach, granted: true) }
+        try await Task.sleep(for: .milliseconds(100))
+        if run.refresh == .during || run.refresh == .duringLate {
+            refresh = Task { await consents.load() }
+            if run.refresh == .during {
+                await refresh?.value
+                // Landed while the PUT is in flight: the purpose is left as it was (unknown on a retry).
+                #expect(consents.consents[.ai_coach]?.granted == beforeWrite && consents.pending == [.ai_coach])
+            } else {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+        }
+        // The server has the grant from here on; a refresh sent earlier still answers "not given".
+        server.delays["GET"] = 0.3
+        server.answers["GET"] = run.recoveryAnswered ? fresh : failed
+        await grant.value
+        if run.refresh == .after {
+            server.answers["GET"] = fresh
+            refresh = Task { await consents.load() }
+        }
+        await refresh?.value
+        #expect(consents.consents[.ai_coach]?.granted != false)
+        let confirmed = run.writeAnswered || run.recoveryAnswered || run.refresh == .after
+        #expect(confirmed ? consents.isGranted(.ai_coach) : !consents.isKnown(.ai_coach))
+        #expect(consents.pending.isEmpty)
     }
 
     @Test func givesAndWithdrawsOnePurposeWithTheShownTextAndTheSource() async {

@@ -33,11 +33,17 @@ public final class ConsentsModel {
     public private(set) var pending: Set<ConsentPurpose> = []
 
     private let auth: AuthModel
-    /// Bumped when a change starts and when its request returns; `touched` keeps the value per purpose (its write
-    /// generation). A load applies a purpose only if it started after that purpose's latest write generation, so a
-    /// snapshot taken before or during a grant or withdrawal never overwrites it.
-    @ObservationIgnored private var revision = 0
-    @ObservationIgnored private var touched: [ConsentPurpose: Int] = [:]
+    /// One rule for every read (refresh or recovery): a read may set a purpose only if, when it started, no write of
+    /// that purpose was in flight, no write of it started after the read did, and no newer read or write already set
+    /// it. Otherwise the purpose stays as it is, which after a failed write means unknown. `clock` orders the events.
+    @ObservationIgnored private var clock = 0
+    /// Writes in flight per purpose, so one response can't clear the guard for another.
+    @ObservationIgnored private var writing: [ConsentPurpose: Int] = [:]
+    @ObservationIgnored private var lastWriteStart: [ConsentPurpose: Int] = [:]
+    /// When the purpose's shown state was set (by a read's start or a write's answer).
+    @ObservationIgnored private var setAt: [ConsentPurpose: Int] = [:]
+    /// `set` calls per purpose, so `pending` lasts until the last one (with its recovery read) is done.
+    @ObservationIgnored private var active: [ConsentPurpose: Int] = [:]
 
     public init(auth: AuthModel) {
         self.auth = auth
@@ -46,13 +52,20 @@ public final class ConsentsModel {
     public func isGranted(_ purpose: ConsentPurpose) -> Bool { consents[purpose]?.granted == true }
 
     public func load() async {
-        let start = revision
+        clock += 1
+        let start = clock
+        let blocked = Set(writing.filter { $0.value > 0 }.keys)
         guard let response = try? await auth.client().listConsents() else { return failure = .unavailable }
         switch response {
         case .ok(let ok):
             guard let list = try? ok.body.json.consents else { return failure = .unavailable }
-            for consent in list where touched[consent.purpose, default: -1] <= start {
-                consents[consent.purpose] = consent
+            for consent in list {
+                let purpose = consent.purpose
+                guard !blocked.contains(purpose), lastWriteStart[purpose, default: 0] < start,
+                    setAt[purpose, default: 0] < start
+                else { continue }
+                consents[purpose] = consent
+                setAt[purpose] = start
             }
             loaded = true
             failure = nil
@@ -65,14 +78,18 @@ public final class ConsentsModel {
     /// write may have reached the server) and the list is read again; it stays unknown if that read fails too.
     public func set(_ purpose: ConsentPurpose, granted: Bool) async {
         pending.insert(purpose)
-        touch(purpose)
-        defer { pending.remove(purpose) }
+        active[purpose, default: 0] += 1
+        defer {
+            active[purpose, default: 0] -= 1
+            if active[purpose] == 0 { pending.remove(purpose) }
+        }
+        clock += 1
+        lastWriteStart[purpose] = clock
+        writing[purpose, default: 0] += 1
         let failed = await write(purpose, granted: granted) == .unavailable
-        // The write's generation ends here, before any recovery read: a load that started earlier (during the write)
-        // may predate it and never applies this purpose; only loads from now on do.
-        touch(purpose)
+        writing[purpose, default: 0] -= 1
         guard failed else { return }
-        // The write may have reached the server: the old state is no longer known, until a read returns it.
+        // The write may have reached the server: the state is unknown until an eligible read returns it.
         consents[purpose] = nil
         await load()
         failure = .unavailable
@@ -98,6 +115,8 @@ public final class ConsentsModel {
                 return failure
             }
             consents[purpose] = consent
+            clock += 1
+            setAt[purpose] = clock
             failure = nil
         case .conflict: failure = .outdatedText
         case .unauthorized:
@@ -106,10 +125,5 @@ public final class ConsentsModel {
         default: failure = .unavailable
         }
         return failure
-    }
-
-    private func touch(_ purpose: ConsentPurpose) {
-        revision += 1
-        touched[purpose] = revision
     }
 }
