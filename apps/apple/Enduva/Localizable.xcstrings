@@ -715,6 +715,91 @@
         }
       }
     },
+    "onboarding.ai.note" : {
+      "comment" : "Onboarding: note under the AI consents.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Ausgaben ersetzen keine medizinische Beratung. Du kannst jede KI-Einwilligung jederzeit in deinem Profil widerrufen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI output doesn't replace medical advice. You can withdraw each AI consent at any time in your profile."
+          }
+        }
+      }
+    },
+    "onboarding.ai.text" : {
+      "comment" : "Onboarding: the AI consents are optional and separate from the health-data consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freiwillig: Jede KI-Funktion hat ihre eigene Einwilligung, getrennt von deiner Einwilligung für Gesundheitsdaten. Jede Einwilligung unten sagt, welche Daten sie übermittelt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional: each AI feature has its own consent, separate from your health-data consent. Each consent below says which data it sends."
+          }
+        }
+      }
+    },
+    "onboarding.ai.title" : {
+      "comment" : "Onboarding step title: the AI consents.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Funktionen aktivieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enable AI features"
+          }
+        }
+      }
+    },
+    "onboarding.body.text" : {
+      "comment" : "Onboarding: why body data is asked for.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Damit Enduva deinen Kalorienbedarf und deine Trainingsbelastung realistisch berechnet. Alles ist freiwillig."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So Enduva can estimate your energy needs and training load realistically. Everything is optional."
+          }
+        }
+      }
+    },
+    "onboarding.body.title" : {
+      "comment" : "Onboarding step title: body data and goals.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Körperdaten und Ziele"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your body data and goals"
+          }
+        }
+      }
+    },
     "onboarding.finish" : {
       "comment" : "Button that saves onboarding.",
       "localizations" : {
@@ -732,36 +817,87 @@
         }
       }
     },
-    "onboarding.heightNeedsConsent" : {
-      "comment" : "Why the height field is locked.",
+    "onboarding.health.decline" : {
+      "comment" : "Onboarding: go on without giving the health-data consent.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Größe ist ein Gesundheitsdatum: Erteile oben die Einwilligung, um sie einzugeben."
+            "value" : "Ablehnen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Height is health data: give the consent above to enter it."
+            "value" : "Decline"
           }
         }
       }
     },
-    "onboarding.intro" : {
-      "comment" : "Intro of onboarding.",
+    "onboarding.health.note" : {
+      "comment" : "Onboarding: what happens without the health-data consent.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein paar Fragen zum Start. Alles ist freiwillig, und du kannst es später in deinem Profil ändern."
+            "value" : "Ohne Einwilligung oder nach einem Widerruf kannst du Enduva ohne Auswertungen nutzen. Die Kontolöschung bleibt jederzeit möglich."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A few questions to get started. Everything is optional, and you can change it later in your profile."
+            "value" : "If you decline or withdraw later, you can still use Enduva without analysis, and deleting your account stays possible at any time."
+          }
+        }
+      }
+    },
+    "onboarding.health.title" : {
+      "comment" : "Onboarding step title: the health-data consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesundheitsdaten verarbeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Process your health data"
+          }
+        }
+      }
+    },
+    "onboarding.heightNeedsConsent" : {
+      "comment" : "Onboarding: why the height field is disabled.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Größe ist ein Gesundheitsdatum: Erteile in Schritt 1 die Einwilligung, um sie einzugeben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Height is health data: give the health-data consent in step 1 to enter it."
+          }
+        }
+      }
+    },
+    "onboarding.next" : {
+      "comment" : "Onboarding: go to the next step.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
           }
         }
       }
@@ -783,70 +919,104 @@
         }
       }
     },
-    "onboarding.step.ai" : {
-      "comment" : "Onboarding section: the AI consents.",
+    "onboarding.steps %lld" : {
+      "comment" : "Onboarding header: the number of steps.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "3. KI-Funktionen (freiwillig)"
+            "value" : "Onboarding · %lld Schritte"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "3. AI features (optional)"
+            "value" : "Onboarding · %lld steps"
           }
         }
       }
     },
-    "onboarding.step.body" : {
-      "comment" : "Onboarding section: body data and goals.",
+    "onboarding.tab %lld %@" : {
+      "comment" : "Onboarding step bar: the step's number and short name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "2. Über dich"
+            "value" : "%1$lld. %2$@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "2. About you"
+            "value" : "%1$lld. %2$@"
           }
         }
       }
     },
-    "onboarding.step.health" : {
-      "comment" : "Onboarding section: the health-data consent.",
+    "onboarding.tab.ai" : {
+      "comment" : "Onboarding step bar: the AI consents.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1. Deine Gesundheitsdaten"
+            "value" : "KI"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1. Your health data"
+            "value" : "AI"
           }
         }
       }
     },
-    "onboarding.title" : {
-      "comment" : "Title of onboarding.",
+    "onboarding.tab.body" : {
+      "comment" : "Onboarding step bar: body data and goals.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enduva einrichten"
+            "value" : "Profil"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Set up Enduva"
+            "value" : "Profile"
+          }
+        }
+      }
+    },
+    "onboarding.tab.health" : {
+      "comment" : "Onboarding step bar: the health-data consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesundheit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health data"
+          }
+        }
+      }
+    },
+    "onboarding.tab.healthKit" : {
+      "comment" : "Onboarding step bar: the Apple Health permission.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health"
           }
         }
       }

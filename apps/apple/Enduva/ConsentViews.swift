@@ -32,21 +32,30 @@ extension ProfileGoal {
 }
 
 /// One consent purpose: its text, its state and one button to give or withdraw it. Each purpose is its own decision.
+/// Without `showsButton`, the screen around it offers the decision.
 struct ConsentCard: View {
     let model: ConsentsModel
     let purpose: ConsentPurpose
+    var showsButton = true
 
     var body: some View {
+        let granted = model.isGranted(purpose)
         VStack(alignment: .leading, spacing: 8) {
-            purpose.title.font(.manrope(18, relativeTo: .headline))
-            purpose.text.font(.footnote)
-            let granted = model.isGranted(purpose)
-            Text(granted ? "consent.granted" : "consent.notGranted").font(.footnote).foregroundStyle(Palette.muted)
-            Button(granted ? "consent.withdraw" : "consent.grant") {
-                Task { await model.set(purpose, granted: !granted) }
+            HStack(alignment: .firstTextBaseline) {
+                purpose.title.font(.manrope(18, relativeTo: .headline)).accessibilityAddTraits(.isHeader)
+                Spacer()
+                StatusBadge(
+                    text: granted ? "consent.granted" : "consent.notGranted",
+                    color: granted ? Palette.primary : Palette.muted)
             }
-            .buttonStyle(.bordered)
-            .disabled(model.pending.contains(purpose))
+            purpose.text.font(.footnote).foregroundStyle(Palette.muted)
+            if showsButton {
+                Button(granted ? "consent.withdraw" : "consent.grant") {
+                    Task { await model.set(purpose, granted: !granted) }
+                }
+                .buttonStyle(granted ? .fjordSecondary : .fjordPrimary)
+                .disabled(model.pending.contains(purpose))
+            }
         }
         .padding(.vertical, 4)
     }
