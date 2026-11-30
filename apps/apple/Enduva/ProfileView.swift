@@ -1,64 +1,110 @@
 import EnduvaKit
 import SwiftUI
 
-/// The profile the web app shows (read-only here, edited in onboarding and on the web), consents, sign-out and account
-/// deletion. Shows onboarding first while it isn't done.
+/// Profile and settings after the web settings screen ("Web · Konto · Einstellungen, Export & Löschung"), as cards:
+/// the profile (read-only here, edited in onboarding and on the web), devices, consents, data export (on the web),
+/// about and licences, sign-out and account deletion. `MainView` loads the profile and handles onboarding.
 struct ProfileView: View {
     let auth: AuthModel
     let email: String
-
-    @State private var result: ProfileResult?
-    @State private var consents: ConsentsModel
-
-    init(auth: AuthModel, email: String) {
-        self.auth = auth
-        self.email = email
-        _consents = State(initialValue: ConsentsModel(auth: auth))
-    }
+    let result: ProfileResult?
+    let consents: ConsentsModel
+    let reload: () async -> Void
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    LabeledContent("profile.email") { Text(verbatim: email) }
+            CardPage {
+                PageTitle(text: "profile.title")
+                header
+                FjordCard(spacing: 12) {
+                    CardTitle(text: "settings.profile.title")
                     switch result {
                     case .loaded(let profile, _): fields(profile)
                     case .unavailable:
-                        Text("profile.unavailable").foregroundStyle(Palette.danger)
-                        Button("profile.retry") { Task { await load() } }
-                    case .signedOut, nil: ProgressView()
+                        Text("profile.unavailable").font(.subheadline).foregroundStyle(Palette.danger)
+                        Button("profile.retry") { Task { await reload() } }.buttonStyle(.fjordSecondary)
+                    case .signedOut, nil: ProgressView().frame(maxWidth: .infinity)
                     }
                 }
-                .fjordCard()
-                Section {
-                    NavigationLink("consent.title") { ConsentsView(model: consents) }
-                    NavigationLink("licenses.title") { LicensesView() }
+                .font(.subheadline)
+                devices
+                ConsentSettingsCard(model: consents)
+                FjordCard(spacing: 8) {
+                    CardTitle(text: "settings.export.title")
+                    Text("settings.export.text").font(.footnote).foregroundStyle(Palette.muted)
+                    Link(destination: auth.config.webOrigin.appending(path: "profile")) {
+                        Label("settings.export.open", systemImage: "arrow.up.right.square")
+                    }
+                    .buttonStyle(.fjordSecondary)
                 }
-                .fjordCard()
-                Section {
-                    Button("signOut", role: .destructive) { Task { await auth.signOut() } }
+                FjordCard(spacing: 12) {
+                    CardTitle(text: "settings.about.title")
+                    Link(destination: Self.dataSourcesURL(language: Bundle.main.preferredLocalizations.first)) {
+                        SettingsRow(title: "settings.dataSources", systemImage: "arrow.up.right")
+                    }
+                    Divider().overlay(Palette.border)
+                    NavigationLink {
+                        LicensesView()
+                    } label: {
+                        SettingsRow(title: "licenses.title", systemImage: "chevron.right")
+                    }
                 }
-                .fjordCard()
-                DeleteAccountSection(auth: auth).fjordCard()
+                Button("signOut") { Task { await auth.signOut() } }.buttonStyle(.fjordSecondary)
+                FjordCard(spacing: 8) {
+                    Text("delete.title").font(.manrope(18, relativeTo: .headline)).foregroundStyle(Palette.danger)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("delete.text").font(.footnote).foregroundStyle(Palette.muted)
+                    DeleteAccountButton(auth: auth).buttonStyle(.fjordDanger)
+                }
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.danger))
             }
-            .fjordList()
-            .navigationTitle(Text("profile.title"))
-            .refreshable { await load() }
-            .task { await load() }
-            .fullScreenCover(isPresented: .constant(onboarding != nil)) {
-                if let (profile, etag) = onboarding {
-                    OnboardingView(
-                        auth: auth, consents: consents, etag: etag, onDone: { Task { await load() } },
-                        answers: OnboardingModel(profile: profile))
-                }
+            .refreshable {
+                await reload()
+                await consents.load()
             }
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 
-    /// The loaded profile while onboarding isn't done.
-    private var onboarding: (Profile, String)? {
-        guard case .loaded(let profile, let etag) = result, profile.onboardingCompletedAt == nil else { return nil }
-        return (profile, etag)
+    private var header: some View {
+        HStack(spacing: 16) {
+            let name = profileName
+            InitialsAvatar(name: name, email: email, size: 56)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: name ?? email).font(.manrope(18, relativeTo: .headline))
+                if name != nil { Text(verbatim: email).font(.footnote).foregroundStyle(Palette.muted) }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var profileName: String? {
+        guard case .loaded(let profile, _) = result, let name = profile.displayName, !name.isEmpty else { return nil }
+        return name
+    }
+
+    /// Apple Health import and the Watch app don't exist yet; the card says so instead of showing a connection.
+    private var devices: some View {
+        FjordCard(spacing: 12) {
+            CardTitle(text: "settings.devices.title")
+            LabeledContent {
+                StatusBadge(text: "settings.notConnected", color: Palette.muted)
+            } label: {
+                Text(verbatim: "Apple Health")
+            }
+            LabeledContent {
+                StatusBadge(text: "home.comingSoon", color: Palette.muted)
+            } label: {
+                Text(verbatim: "Apple Watch")
+            }
+            Text("settings.devices.text").font(.footnote).foregroundStyle(Palette.muted)
+        }
+        .font(.subheadline)
+    }
+
+    /// The landing page's data sources and attributions (G1.2) in the app's language: German or else English.
+    static func dataSourcesURL(language: String?) -> URL {
+        URL(string: "https://enduva.de/\(language == "de" ? "de" : "en")/data-sources/")!
     }
 
     @ViewBuilder
@@ -94,10 +140,6 @@ struct ProfileView: View {
         value.map { Text(verbatim: $0) } ?? Text("profile.unset")
     }
 
-    private func load() async {
-        result = await auth.loadProfile()
-    }
-
     /// `YYYY-MM-DD` as a calendar date in the user's format; no time zone applies to a birth date.
     static func formatDate(_ value: String) -> String? {
         let parts = value.split(separator: "-").compactMap { Int($0) }
@@ -106,5 +148,21 @@ struct ProfileView: View {
                 from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
         else { return nil }
         return date.formatted(date: .long, time: .omitted)
+    }
+}
+
+/// A tappable settings row: title and a trailing symbol (chevron for in-app, arrow for the web).
+private struct SettingsRow: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+
+    var body: some View {
+        HStack {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.text)
+            Spacer()
+            Image(systemName: systemImage).font(.footnote.weight(.semibold)).foregroundStyle(Palette.muted)
+                .accessibilityHidden(true)
+        }
+        .contentShape(.rect)
     }
 }

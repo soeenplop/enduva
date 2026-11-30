@@ -18,8 +18,23 @@ export interface LocalAuth {
   readonly secretKey: string;
 }
 
-/** The running stack's Auth URL and keys, or undefined if no stack runs (CI: the e2e suites are skipped). */
-export function localAuth(): LocalAuth | undefined {
+/**
+ * The running stack's Auth URL and keys, or undefined if no stack runs: the e2e suites then skip. With
+ * `E2E_REQUIRE_SUPABASE=1` (CI's Supabase-backed e2e job) a missing stack throws instead, so the suites fail rather
+ * than pass with zero assertions.
+ */
+export function localAuth(env: NodeJS.ProcessEnv = process.env): LocalAuth | undefined {
+  return requireIfAsked(discoverLocalAuth(), env);
+}
+
+/** Turns a failed discovery into an error when the environment asks for a stack. */
+export function requireIfAsked<T>(found: T | undefined, env: NodeJS.ProcessEnv): T | undefined {
+  if (found === undefined && env['E2E_REQUIRE_SUPABASE'] === '1')
+    throw new Error('E2E_REQUIRE_SUPABASE=1, but `supabase status` found no running local stack');
+  return found;
+}
+
+function discoverLocalAuth(): LocalAuth | undefined {
   try {
     const stdout = execFileSync('supabase', ['status', '--output', 'json', '--workdir', repoRoot], {
       encoding: 'utf8',
