@@ -3,7 +3,8 @@ import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import { type AuthError, signUp } from '../auth/functions';
 import { authOptionsQuery } from '../auth/queries';
-import { Field, FormMessage, formText, pageTitle, primaryButton, settle } from '../components/form';
+import { AuthHeading, AuthLayout, AuthState, authControl, fullWidth, outlineAction } from '../components/AuthLayout';
+import { Field, FormMessage, formText, primaryButton, settle } from '../components/form';
 import { Turnstile } from '../components/Turnstile';
 import { m } from '../paraglide/messages.js';
 
@@ -42,38 +43,70 @@ function SignUpPage() {
   }
 
   return (
-    <section aria-labelledby="sign-up-title" className="flex max-w-md flex-col gap-4 lg:gap-6">
-      <h1 id="sign-up-title" className={`${pageTitle}`}>
-        {m.sign_up_title()}
-      </h1>
-      {done ? (
-        <FormMessage notice={m.sign_up_check_inbox()} />
+    <AuthLayout>
+      {error === 'signup_closed' ? (
+        <AuthState
+          icon="lock_clock"
+          tone="closed"
+          title={m.sign_up_closed_title()}
+          focus
+          action={
+            <Link to="/sign-in" className={outlineAction}>
+              {m.auth_back_to_sign_in()}
+            </Link>
+          }
+        >
+          <p role="status" className="text-muted">
+            {m.auth_error_signup_closed()}
+          </p>
+        </AuthState>
+      ) : done ? (
+        <AuthState
+          icon="mark_email_unread"
+          tone="pending"
+          title={m.sign_up_pending_title()}
+          focus
+          action={
+            <Link to="/sign-in" className={outlineAction}>
+              {m.auth_back_to_sign_in()}
+            </Link>
+          }
+        >
+          <p role="status" className="text-muted">
+            {m.sign_up_check_inbox()}
+          </p>
+        </AuthState>
       ) : (
-        <form method="post" className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
-          <Field label={m.field_email()} name="email" type="email" autoComplete="email" required />
-          <Field
-            label={m.field_password()}
-            hint={m.field_password_hint()}
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            minLength={8}
-            maxLength={72}
-            required
-          />
-          <Turnstile siteKey={options.turnstileSiteKey} resetKey={resetKey} onToken={setToken} />
-          {error !== undefined && <FormMessage error={error} />}
-          <button type="submit" className={`${primaryButton} self-start`} disabled={pending || token === null}>
-            {m.sign_up_submit()}
-          </button>
-        </form>
+        <>
+          <AuthHeading title={m.sign_up_title()} lead={m.sign_up_lead()} />
+          <form method="post" className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
+            <Field
+              label={m.field_email()}
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              className={authControl}
+            />
+            <Field
+              label={m.field_password()}
+              hint={m.field_password_hint()}
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              maxLength={72}
+              required
+              className={authControl}
+            />
+            <Turnstile siteKey={options.turnstileSiteKey} resetKey={resetKey} onToken={setToken} />
+            {error !== undefined && <FormMessage error={error} />}
+            <button type="submit" className={`${primaryButton} ${fullWidth}`} disabled={pending || token === null}>
+              {m.sign_up_submit()}
+            </button>
+          </form>
+        </>
       )}
-      <p>
-        {m.sign_up_have_account()}{' '}
-        <Link to="/sign-in" className="font-semibold text-primary underline">
-          {m.sign_up_to_sign_in()}
-        </Link>
-      </p>
-    </section>
+    </AuthLayout>
   );
 }

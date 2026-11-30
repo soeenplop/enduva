@@ -1,0 +1,198 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enduva Nordic — Wochenplan &amp; Plananpassung</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex bg-light-surface">
+
+    <!-- Persistent Left Sidebar -->
+    <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:justify-between min-h-screen bg-light-surface-container-low border-r border-light-outline-variant p-gutter-lg shrink-0">
+      <div class="flex flex-col gap-gutter-xl">
+        <a href="../web-dashboard-nordic/EnduvaWebDashboardNordic.html" class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded bg-light-primary text-light-on-primary">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">bolt</span>
+          </span>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Enduva</span>
+        </a>
+
+        <nav aria-label="App-Navigation" class="flex flex-col gap-gutter-xs">
+          <a href="../web-dashboard-nordic/EnduvaWebDashboardNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">today</span>
+            <span data-design-text-token="label-lg">Heute</span>
+          </a>
+          <a href="../endurance-list-web-nordic/EnduvaEnduranceListWebNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">directions_run</span>
+            <span data-design-text-token="label-lg">Ausdauer</span>
+          </a>
+          <a href="../strength-library-web-nordic/EnduvaStrengthLibraryWebNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">fitness_center</span>
+            <span data-design-text-token="label-lg">Kraft</span>
+          </a>
+          <a href="../nutrition-web-nordic/EnduvaNutritionWebNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">restaurant</span>
+            <span data-design-text-token="label-lg">Ernährung</span>
+          </a>
+          <a href="../plan-web-nordic/EnduvaPlanWebNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary font-label text-label-lg">
+            <span class="material-symbols-outlined text-body-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">calendar_month</span>
+            <span data-design-text-token="label-lg">Wochenplan</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm pt-gutter-md border-t border-light-outline-variant">
+        <img src="images/avatar_lukas.jpg" alt="Lukas Weber" class="w-10 h-10 rounded-full object-cover border border-light-outline-variant" data-stitch-original-src="322de65ca5405ba6===../../images/avatar_lukas.jpg">
+        <div class="flex flex-col">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Lukas Weber</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Hybrid-Block · Woche 4/12</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="bg-light-surface border-b border-light-outline-variant px-gutter-xl h-16 flex items-center justify-between gap-gutter-md">
+        <div class="flex flex-col">
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Wochenplan · KW 48</h1>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">23. – 29. November · Hybrid-Aufbau (Halbmarathon + Kraft)</span>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <a href="../coach-web-nordic/EnduvaCoachWebNordic.html" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">chat</span>
+            <span>KI-Coach</span>
+          </a>
+          <button type="button" onclick="togglePlanModal()" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">add</span>
+            <span>Neuen Plan erstellen</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="p-gutter-xl max-w-6xl w-full mx-auto flex flex-col gap-gutter-lg">
+
+        <!-- Plan Creation Drawer (Collapsible) -->
+        <section id="plan-create-box" class="hidden bg-light-surface-container-lowest border border-light-primary rounded-md p-gutter-lg flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-headline-sm text-light-on-surface">Trainingsplan generieren</h2>
+            <button type="button" onclick="togglePlanModal()" class="font-label text-label-sm text-light-on-surface-variant">Schließen</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-gutter-md">
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant">Schwerpunkt</span>
+              <select class="rounded border border-light-outline-variant px-gutter-md py-gutter-xs font-body text-body-md">
+                <option selected>Hybrid (Ausdauer + Kraft)</option>
+                <option>Ausdauer (Lauf / Rad)</option>
+                <option>Kraft (Hypertrophie / Basis)</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant">Ziel &amp; Datum</span>
+              <input type="text" value="Halbmarathon sub 1:28 · März" class="rounded border border-light-outline-variant px-gutter-md py-gutter-xs font-body text-body-md">
+            </label>
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant">Wochenumfang</span>
+              <input type="text" value="7 h · 5 Einheiten" class="rounded border border-light-outline-variant px-gutter-md py-gutter-xs font-body text-body-md">
+            </label>
+            <div class="flex items-end">
+              <button type="button" onclick="togglePlanModal()" class="w-full py-gutter-xs px-gutter-md rounded bg-light-primary text-light-on-primary font-label text-label-lg">Plan generieren</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Plan Adjustment Diff Card -->
+        <section class="bg-light-surface-container-lowest border border-light-primary rounded-md p-gutter-lg flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-light-primary" aria-hidden="true">auto_awesome</span>
+              <h2 class="font-headline text-headline-sm text-light-on-surface">Vorgeschlagene Plananpassung</h2>
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">Diff KW 48</span>
+            </div>
+            <p class="font-body text-body-md text-light-on-surface-variant">
+              <strong>Begründung:</strong> Da Core &amp; Beine heute Vormittag intensiver war (RPE 7), empfiehlt der Plan für Montag einen lockeren Regenerationslauf statt Fahrtspiel.
+            </p>
+            <div class="flex flex-wrap items-center gap-gutter-md pt-gutter-xs">
+              <span class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low font-body text-body-sm text-light-on-surface-variant line-through">Mo: 10 km Fahrtspiel (Z3–Z4)</span>
+              <span class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container font-label text-label-sm text-light-primary">Mo neu: 6 km Regeneration (Z1–Z2)</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-gutter-sm shrink-0">
+            <button type="button" class="px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-lg">Ablehnen</button>
+            <button type="button" class="px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg">Anpassung annehmen</button>
+          </div>
+        </section>
+
+        <!-- Weekly Calendar Grid with All 4 Session States -->
+        <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+          <!-- Mo: Erledigt + Verknüpft -->
+          <article class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-label text-label-sm text-light-on-surface-variant">Mo, 23. Nov</span>
+                <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">Erledigt</span>
+              </div>
+              <h3 class="font-headline text-headline-sm text-light-on-surface">Grundlagenlauf</h3>
+              <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">8,2 km · Z2 · 44 Min</span>
+            </div>
+            <span class="font-body text-body-sm text-light-primary">Verknüpft: Apple Watch</span>
+          </article>
+
+          <!-- Di -> Mi: Verschoben -->
+          <article class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-label text-label-sm text-light-on-surface-variant">Di, 24. Nov</span>
+                <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Verschoben → Mi</span>
+              </div>
+              <h3 class="font-headline text-headline-sm text-light-on-surface">VO₂max Intervalle</h3>
+              <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">6 × 800 m · Z4–Z5</span>
+            </div>
+            <span class="font-body text-body-sm text-light-on-surface-variant">Oberkörper-Kraft vorgezogen</span>
+          </article>
+
+          <!-- Do: Ausgelassen -->
+          <article class="h-full bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-label text-label-sm text-light-on-surface-variant">Do, 26. Nov</span>
+                <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-sm">Ausgelassen</span>
+              </div>
+              <h3 class="font-headline text-headline-sm text-light-on-surface-variant">Lockeres Ausrollen</h3>
+              <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">5,0 km · Z1</span>
+            </div>
+            <span class="font-body text-body-sm text-light-on-surface-variant">Als Ruhetag markiert</span>
+          </article>
+
+          <!-- So (Heute): Geplant & Umplanen -->
+          <article class="h-full bg-light-surface-container-lowest border border-light-primary rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-label text-label-sm text-light-primary">So, 29. Nov · Heute</span>
+                <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">Geplant</span>
+              </div>
+              <h3 class="font-headline text-headline-sm text-light-on-surface">Tempodauerlauf</h3>
+              <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">14,2 km · 4:38 /km · 16:30</span>
+            </div>
+            <button type="button" class="w-full py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-low font-label text-label-sm text-light-on-surface">Termin verschieben</button>
+          </article>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    function togglePlanModal() {
+      var box = document.getElementById('plan-create-box');
+      box.classList.toggle('hidden');
+      box.classList.toggle('flex');
+    }
+  </script>
+
+
+</body></html>
