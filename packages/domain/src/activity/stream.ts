@@ -89,13 +89,15 @@ export const GPS_MIN_STEP_M = 5;
 /**
  * Cumulative distance in metres for every sample.
  *
- * Prefers the device's `distance` column (devices filter their own GPS and use accelerometer data). Otherwise it is
+ * Prefers the device's `distance` column (devices filter their own GPS and use accelerometer data) when it has at
+ * least one sample. Otherwise it is
  * derived from `lat`/`lng` with an anchor filter: the distance only advances once the position is at least
  * `minStepM` away from the last counted fix, which suppresses jitter while standing still. Missing samples are
- * interpolated over time. Returns `null` when neither source exists.
+ * interpolated over time. Returns `null` when neither source has a sample.
  */
 export function cumulativeDistance(stream: ActivityStream, minStepM = GPS_MIN_STEP_M): number[] | null {
-  if (stream.distance) return fillGaps(stream.time, stream.distance);
+  const device = stream.distance ? fillGaps(stream.time, stream.distance) : null;
+  if (device) return device;
   const { lat, lng } = stream;
   if (!lat || !lng) return null;
   const out: (number | null)[] = [];
