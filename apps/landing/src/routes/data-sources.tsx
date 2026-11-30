@@ -1,7 +1,137 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { placeholderRoute } from '../components/PlaceholderPage';
+import { LegalLayout } from '../components/LegalLayout';
 import { m } from '../paraglide/messages.js';
+import { pageHead } from '../seo';
 
-export const Route = createFileRoute('/data-sources')(
-  placeholderRoute('/data-sources/', () => m.page_data_sources(), 'G1.2'),
-);
+export const Route = createFileRoute('/data-sources')({
+  head: () =>
+    pageHead({
+      path: '/data-sources/',
+      title: `${m.page_data_sources()} | Enduva`,
+      description: m.ds_description(),
+    }),
+  component: DataSources,
+});
+
+interface ExternalLink {
+  href: string;
+  label: () => string;
+}
+
+interface DataSource {
+  id: string;
+  title: () => string;
+  badge: () => string;
+  body: () => string;
+  /** The attribution exactly as the licence asks for it. */
+  attribution: string;
+  licences: readonly ExternalLink[];
+  source: ExternalLink;
+  status: () => string;
+}
+
+/**
+ * Every dataset and third-party asset with its licence (docs/plan/02-architecture.md, "Food data
+ * pipeline"; decision P10 for maps). Add a source here before the feature that uses it ships.
+ */
+const sources: readonly DataSource[] = [
+  {
+    id: 'bls',
+    title: m.ds_bls_title,
+    badge: () => 'CC BY 4.0',
+    body: m.ds_bls_body,
+    attribution: 'Bundeslebensmittelschlüssel (BLS) 4.0, Max Rubner-Institut',
+    licences: [{ href: 'https://creativecommons.org/licenses/by/4.0/', label: () => 'CC BY 4.0' }],
+    source: { href: 'https://blsdb.de/', label: () => 'blsdb.de' },
+    status: m.ds_bls_status,
+  },
+  {
+    id: 'off',
+    title: () => 'Open Food Facts',
+    badge: () => 'ODbL 1.0',
+    body: m.ds_off_body,
+    attribution: '© Open Food Facts contributors',
+    licences: [
+      { href: 'https://opendatacommons.org/licenses/odbl/1-0/', label: m.ds_off_licence_database },
+      { href: 'https://opendatacommons.org/licenses/dbcl/1-0/', label: m.ds_off_licence_contents },
+    ],
+    source: { href: 'https://world.openfoodfacts.org/', label: () => 'openfoodfacts.org' },
+    status: m.ds_off_status,
+  },
+  {
+    id: 'maps',
+    title: m.ds_maps_title,
+    badge: () => 'ODbL 1.0',
+    body: m.ds_maps_body,
+    attribution: '© OpenMapTiles © OpenStreetMap contributors',
+    licences: [{ href: 'https://www.openstreetmap.org/copyright', label: m.ds_maps_licence }],
+    source: { href: 'https://openfreemap.org/', label: () => 'openfreemap.org' },
+    status: m.ds_maps_status,
+  },
+];
+
+function DataSources() {
+  return (
+    <LegalLayout path="/data-sources/" title={m.page_data_sources()} lead={m.ds_lead()}>
+      <div className="legal-grid">
+        {sources.map((source) => (
+          <section key={source.id} className="card legal-card" aria-labelledby={`ds-${source.id}`}>
+            <div className="legal-card-head">
+              <h2 id={`ds-${source.id}`}>{source.title()}</h2>
+              <span className="pill">{source.badge()}</span>
+            </div>
+            <p>{source.body()}</p>
+            <dl className="legal-facts">
+              <div>
+                <dt>{m.ds_attribution_label()}</dt>
+                <dd>{source.attribution}</dd>
+              </div>
+              <div>
+                <dt>{m.ds_licence_label()}</dt>
+                <dd>
+                  {source.licences.map((licence, index) => (
+                    <span key={licence.href}>
+                      {index > 0 ? ', ' : null}
+                      <a href={licence.href}>{licence.label()}</a>
+                    </span>
+                  ))}
+                </dd>
+              </div>
+              <div>
+                <dt>{m.ds_source_label()}</dt>
+                <dd>
+                  <a href={source.source.href}>{source.source.label()}</a>
+                </dd>
+              </div>
+              <div>
+                <dt>{m.ds_status_label()}</dt>
+                <dd>{source.status()}</dd>
+              </div>
+            </dl>
+          </section>
+        ))}
+        <section className="card legal-card" aria-labelledby="ds-site">
+          <div className="legal-card-head">
+            <h2 id="ds-site">{m.ds_site_title()}</h2>
+            <span className="pill">OFL 1.1 · Apache 2.0</span>
+          </div>
+          <p>{m.ds_site_body()}</p>
+          <dl className="legal-facts">
+            <div>
+              <dt>{m.ds_licence_label()}</dt>
+              <dd>
+                {/* Relative, so it stays on this origin: /de/data-sources/ → /licenses/. */}
+                <a href="../../licenses/NOTICE.txt">{m.ds_site_notices()}</a>
+              </dd>
+            </div>
+            <div>
+              <dt>{m.ds_status_label()}</dt>
+              <dd>{m.ds_site_status()}</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+      <p className="legal-footnote">{m.ds_footnote()}</p>
+    </LegalLayout>
+  );
+}
