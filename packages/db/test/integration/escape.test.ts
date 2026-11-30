@@ -54,8 +54,11 @@ describe.each(ACTORS)('$role without a user identity', (actor) => {
         const counts = await rolledBack(rawIdentityTx(db, actor.role, claims), async (tx) =>
           Promise.all(TABLE_CASES.map(({ name }) => rowCount(tx, sql`select 1 from ${tableSql(name)}`))),
         );
-        // The worker's `worker_queue` scan on data_exports matches no seeded row (none is pending or overdue).
-        expect(counts).toEqual(TABLE_CASES.map(() => 0));
+        // The worker's `worker_queue` scan on data_exports matches no seeded row (none is pending or overdue). Its
+        // purge scan on sync_mutations finds the two seeded log rows, which are past the retention window.
+        expect(counts).toEqual(
+          TABLE_CASES.map(({ name }) => (actor.role === 'enduva_worker' && name === 'sync_mutations' ? 2 : 0)),
+        );
       });
 
       const inserts = TABLE_CASES.filter((table) => table.access[actor.role].insert);

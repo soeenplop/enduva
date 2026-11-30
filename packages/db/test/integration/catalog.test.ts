@@ -88,6 +88,8 @@ describe('schema app', () => {
       'devices',
       'entitlements',
       'profiles',
+      'sync_mutations',
+      'sync_state',
       'user_settings',
     ]);
   });
@@ -264,6 +266,8 @@ describe('runtime role grants', () => {
       'enduva_api INSERT data_exports(user_id)',
       'enduva_api INSERT devices(auth_session_id, kind, last_seen_at, name, user_id)',
       'enduva_api INSERT profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, onboarding_completed_at, sex, time_zone, user_id)',
+      'enduva_api INSERT sync_mutations(base_version, entity, entity_id, mutation_id, op, reason, result_version, status, user_id)',
+      'enduva_api INSERT sync_state(last_seq, user_id)',
       'enduva_api INSERT user_settings(health_sync, notification_prefs, theme, user_id, week_start)',
       'enduva_api SELECT account_deletions(*)',
       'enduva_api SELECT apple_tokens(*)',
@@ -272,14 +276,19 @@ describe('runtime role grants', () => {
       'enduva_api SELECT devices(*)',
       'enduva_api SELECT entitlements(*)',
       'enduva_api SELECT profiles(*)',
+      'enduva_api SELECT sync_mutations(*)',
+      'enduva_api SELECT sync_state(*)',
       'enduva_api SELECT user_settings(*)',
       'enduva_api UPDATE apple_tokens(refresh_token_ciphertext)',
       'enduva_api UPDATE consents(revoked_at, revoked_source)',
       'enduva_api UPDATE devices(last_seen_at, name, revoked_at)',
       'enduva_api UPDATE profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, onboarding_completed_at, sex, time_zone)',
+      'enduva_api UPDATE sync_state(last_seq)',
       'enduva_api UPDATE user_settings(health_sync, notification_prefs, theme, week_start)',
       'enduva_worker DELETE profiles(*)',
+      'enduva_worker DELETE sync_mutations(*)',
       'enduva_worker INSERT entitlements(external_id, source, tier, user_id, valid_from, valid_until)',
+      'enduva_worker INSERT sync_state(last_seq, user_id)',
       'enduva_worker SELECT account_deletions(*)',
       'enduva_worker SELECT apple_tokens(*)',
       'enduva_worker SELECT consents(*)',
@@ -287,6 +296,8 @@ describe('runtime role grants', () => {
       'enduva_worker SELECT devices(*)',
       'enduva_worker SELECT entitlements(*)',
       'enduva_worker SELECT profiles(*)',
+      'enduva_worker SELECT sync_mutations(*)',
+      'enduva_worker SELECT sync_state(*)',
       'enduva_worker SELECT user_settings(*)',
       'enduva_worker UPDATE account_deletions(completed_at)',
       'enduva_worker UPDATE consents(revoked_at)',
@@ -294,6 +305,7 @@ describe('runtime role grants', () => {
       'enduva_worker UPDATE devices(last_seen_at, revoked_at)',
       'enduva_worker UPDATE entitlements(tier, valid_from, valid_until)',
       'enduva_worker UPDATE profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, onboarding_completed_at, sex, time_zone)',
+      'enduva_worker UPDATE sync_state(last_seq, purged_seq)',
       'enduva_worker UPDATE user_settings(health_sync, notification_prefs, theme, week_start)',
     ]);
   });
@@ -305,7 +317,7 @@ describe('runtime role grants', () => {
                unnest(array['enduva_api', 'enduva_worker']) r(role), unnest(array['INSERT', 'UPDATE']) p(privilege)
           where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p')
             and has_column_privilege(r.role, c.oid, att.attnum, p.privilege)
-            and (att.attname in ('role', 'id', 'version', 'created_at', 'updated_at', 'granted_at')
+            and (att.attname in ('role', 'id', 'version', 'change_seq', 'created_at', 'updated_at', 'granted_at')
                  or (p.privilege = 'UPDATE' and att.attname = 'user_id')
                  or (p.privilege = 'INSERT' and att.attname = 'revoked_at')
                  or (c.relname = 'entitlements' and r.role = 'enduva_api'))
@@ -314,13 +326,17 @@ describe('runtime role grants', () => {
     expect(rows).toEqual([]);
   });
 
-  it('delete nothing but whole accounts (the worker, through profiles)', async () => {
+  it('delete nothing but whole accounts (the worker, through profiles) and expired sync log rows', async () => {
     const rows = await query(
       sql`select c.relname::text as table, r.role from pg_class c, unnest(array['enduva_api', 'enduva_worker']) r(role)
           where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p')
             and has_table_privilege(r.role, c.oid, 'delete, truncate')`,
     );
-    expect(rows).toEqual([{ table: 'profiles', role: 'enduva_worker' }]);
+    expect(rows).toEqual([
+      { table: 'profiles', role: 'enduva_worker' },
+      // The sync purge, limited to expired rows by a restrictive policy (sync_security migration).
+      { table: 'sync_mutations', role: 'enduva_worker' },
+    ]);
   });
 
   it('keep revocations one-way with a trigger on consents and devices', async () => {

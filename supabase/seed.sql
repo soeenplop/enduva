@@ -87,3 +87,16 @@ insert into app.apple_tokens (user_id, client_id, refresh_token_ciphertext)
 values
   ('0000000a-0000-4000-8000-00000000000a', 'de.enduva.app', 'seed-a'),
   ('0000000b-0000-4000-8000-00000000000b', 'de.enduva.web', 'seed-b');
+
+-- Sync bookkeeping (task 1.0a): a feed position and one logged mutation each, past the 90-day retention window.
+insert into app.sync_state (user_id, last_seq)
+values
+  ('0000000a-0000-4000-8000-00000000000a', 1),
+  ('0000000b-0000-4000-8000-00000000000b', 1);
+
+insert into app.sync_mutations (user_id, mutation_id, entity, entity_id, op, status, result_version, applied_at)
+values
+  ('0000000a-0000-4000-8000-00000000000a', '0000000a-0000-4000-8000-0000000000a2', 'seed',
+    '0000000a-0000-4000-8000-0000000000a3', 'upsert', 'applied', 1, now() - interval '100 days'),
+  ('0000000b-0000-4000-8000-00000000000b', '0000000b-0000-4000-8000-0000000000b2', 'seed',
+    '0000000b-0000-4000-8000-0000000000b3', 'upsert', 'applied', 1, now() - interval '100 days');

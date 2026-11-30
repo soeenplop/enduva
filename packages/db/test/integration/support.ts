@@ -116,7 +116,9 @@ export interface TableCase {
     | 'consents'
     | 'devices'
     | 'data_exports'
-    | 'apple_tokens';
+    | 'apple_tokens'
+    | 'sync_state'
+    | 'sync_mutations';
   /** Column list and VALUES of a new row for `userId` that violates no constraint. */
   readonly newRow: (userId: string) => SQL;
   /**
@@ -193,6 +195,27 @@ export const TABLE_CASES: readonly TableCase[] = [
     access: {
       enduva_api: { insert: true, set: 'refresh_token_ciphertext = refresh_token_ciphertext', delete: false },
       enduva_worker: { insert: false, ...NO_UPDATE_OR_DELETE },
+    },
+  },
+  {
+    // D has a profile and no feed yet. Both roles take sequence numbers; only the worker moves the purge mark.
+    name: 'sync_state',
+    newRow: (userId) => sql`(user_id, last_seq) values (${userId}, 1)`,
+    freshUser: USER_D,
+    access: {
+      enduva_api: { insert: true, set: 'last_seq = last_seq', delete: false },
+      enduva_worker: { insert: true, set: 'purged_seq = purged_seq', delete: false },
+    },
+  },
+  {
+    // The seeded log rows are past the retention window, so the worker's purge may delete them.
+    name: 'sync_mutations',
+    newRow: (userId) =>
+      sql`(user_id, mutation_id, entity, entity_id, op, status) values (${userId}, gen_random_uuid(), 'test', gen_random_uuid(), 'delete', 'gone')`,
+    freshUser: undefined,
+    access: {
+      enduva_api: { insert: true, ...NO_UPDATE_OR_DELETE },
+      enduva_worker: { insert: false, ...NO_UPDATE_OR_DELETE, delete: true },
     },
   },
 ];

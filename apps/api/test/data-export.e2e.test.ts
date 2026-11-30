@@ -73,6 +73,10 @@ describe.skipIf(auth === undefined)('data export (e2e, local Supabase)', () => {
       sql`insert into app.apple_tokens (user_id, client_id, refresh_token_ciphertext)
           values (${userId}, 'de.enduva.web', 'secret-ciphertext')`,
     );
+    await admin.execute(
+      sql`insert into app.sync_mutations (user_id, mutation_id, entity, entity_id, op, status)
+          values (${userId}, gen_random_uuid(), 'test', gen_random_uuid(), 'delete', 'gone')`,
+    );
     const encoder = new TextEncoder();
     await deps.storage.upload(FILES_BUCKET, `${userId}/a.txt`, encoder.encode(`a of ${userId}`), 'text/plain');
     await deps.storage.upload(
