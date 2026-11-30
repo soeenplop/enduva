@@ -1,8 +1,8 @@
 import EnduvaKit
 import SwiftUI
 
-/// The profile the web app shows (read-only here, edited in onboarding and on the web), consents and sign-out. Shows
-/// onboarding first while it isn't done.
+/// The profile the web app shows (read-only here, edited in onboarding and on the web), consents, sign-out and account
+/// deletion. Shows onboarding first while it isn't done.
 struct ProfileView: View {
     let auth: AuthModel
     let email: String
@@ -39,6 +39,7 @@ struct ProfileView: View {
                     Button("signOut", role: .destructive) { Task { await auth.signOut() } }
                 }
                 .fjordCard()
+                DeleteAccountSection(auth: auth).fjordCard()
             }
             .fjordList()
             .navigationTitle(Text("profile.title"))
