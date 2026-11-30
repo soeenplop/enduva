@@ -11,15 +11,67 @@
 //       RESEND_API_KEY                                     dry run and --apply (sending-only Resend API key)
 //       SMTP_ADMIN_EMAIL                                   optional sender address, default noreply@enduva.de
 //       GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET             optional; without them Google stays disabled
+//       APPLE_SIGNIN_TEAM_ID, APPLE_SIGNIN_KEY_ID,         --rotate-apple only
+//       APPLE_SIGNIN_P8 (base64 of the .p8 PEM)
 //       SUPABASE_PUBLISHABLE_KEY                           --verify
-// Usage: node tools/supabase-auth-bootstrap.mjs [--apply | --verify]
+// Usage: node tools/supabase-auth-bootstrap.mjs [--apply | --verify | --rotate-apple]
 //        node tools/supabase-auth-bootstrap.mjs --self-test
+//
+// Sign in with Apple (task 0.14, 06-deployment → Supabase): Apple's client secret is a JWT signed with the .p8 that
+// lives at most six months. Only --rotate-apple writes Apple's fields: it makes a fresh secret (valid 180 days),
+// checks it with Apple first (a dummy code must fail with `invalid_grant`, which means the secret was accepted, not
+// `invalid_client`) and only then sets it. The plain bootstrap leaves Apple alone. The scheduled workflow
+// .github/workflows/apple-secret-rotation.yml runs --rotate-apple monthly. The secret is never printed, and neither
+// is an error body of the Management API (it could echo what was sent): errors carry method, path, status and a code.
+import { createPrivateKey, generateKeyPairSync, sign, verify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const APP = 'https://app.enduva.de';
 // The API verifies ES256 by default (AUTH_JWT_ALGORITHM), so production must sign with ES256.
 const SIGNING_ALGORITHM = 'ES256';
 const template = (name) => readFileSync(new URL(`../supabase/templates/${name}.html`, import.meta.url), 'utf8');
+
+/** Apple client IDs: the web Services ID first (Auth's OAuth flow uses it), then the iOS bundle ID (`id_token`). */
+export const APPLE_CLIENT_IDS = ['de.enduva.web', 'de.enduva.app'];
+const APPLE_SECRET_TTL_S = 180 * 24 * 3600;
+
+const base64url = (value) => Buffer.from(value).toString('base64url');
+
+/** The `.p8` as configured: base64 of the PEM (Dokploy, Actions), or the PEM itself. */
+export function applePrivateKey(value) {
+  const pem = value.includes('-----BEGIN') ? value : Buffer.from(value, 'base64').toString('utf8');
+  return createPrivateKey(pem.replaceAll('\\n', '\n'));
+}
+
+/** Apple's client secret for `clientId`: an ES256 JWT (`iss` team, `sub` client ID, `aud` Apple), valid 180 days. */
+export function appleClientSecret(env, clientId = APPLE_CLIENT_IDS[0], now = Date.now()) {
+  const iat = Math.floor(now / 1000);
+  const header = base64url(JSON.stringify({ alg: 'ES256', kid: env.APPLE_SIGNIN_KEY_ID }));
+  const payload = base64url(
+    JSON.stringify({
+      iss: env.APPLE_SIGNIN_TEAM_ID,
+      iat,
+      exp: iat + APPLE_SECRET_TTL_S,
+      aud: 'https://appleid.apple.com',
+      sub: clientId,
+    }),
+  );
+  const signature = sign('sha256', Buffer.from(`${header}.${payload}`), {
+    key: applePrivateKey(env.APPLE_SIGNIN_P8),
+    dsaEncoding: 'ieee-p1363',
+  });
+  return `${header}.${payload}.${signature.toString('base64url')}`;
+}
+
+/** The Apple fields with a fresh client secret. */
+export function appleConfig(env, now = Date.now()) {
+  return {
+    external_apple_enabled: true,
+    external_apple_client_id: APPLE_CLIENT_IDS.join(','),
+    external_apple_secret: appleClientSecret(env, APPLE_CLIENT_IDS[0], now),
+    external_apple_skip_nonce_check: false,
+  };
+}
 
 /** Desired Auth config, in the Management API's field names. */
 export function desiredConfig(env, readTemplate = template) {
@@ -83,13 +135,50 @@ function need(env, ...names) {
   if (missing.length > 0) throw new Error(`Missing env: ${missing.join(', ')}`);
 }
 
+/**
+ * The only error codes ever printed: Apple's OAuth codes and the generic ones the Management API answers with. An
+ * upstream field could echo a submitted credential, so anything else is `unknown`.
+ */
+export const KNOWN_CODES = new Set([
+  'invalid_request',
+  'invalid_client',
+  'invalid_grant',
+  'unauthorized_client',
+  'unsupported_grant_type',
+  'invalid_scope',
+  'validation_failed',
+  'unauthorized',
+  'forbidden',
+  'not_found',
+  'conflict',
+  'rate_limited',
+  'internal_error',
+]);
+
+/** The code of an error body (`error_code`, `code` or `error`) if it is a known one, else `unknown`. */
+export function errorCode(text) {
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return 'unknown';
+  }
+  const code = body?.error_code ?? body?.code ?? body?.error;
+  return typeof code === 'string' && KNOWN_CODES.has(code) ? code : 'unknown';
+}
+
+/** A failed Management API call, without its body: it could echo submitted values (secrets). */
+export function managementError(method, path, status, text) {
+  return new Error(`${method} ${path}: HTTP ${status} (${errorCode(text)})`);
+}
+
 async function call(method, path, body) {
   const res = await fetch(`https://api.supabase.com/v1/projects/${process.env.SUPABASE_PROJECT_REF}${path}`, {
     method,
     headers: { authorization: `Bearer ${process.env.SUPABASE_ACCESS_TOKEN}`, 'content-type': 'application/json' },
     body: body && JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`${method} ${path}: HTTP ${res.status} ${await res.text()}`);
+  if (!res.ok) throw managementError(method, path, res.status, await res.text());
   return res.json();
 }
 
@@ -118,12 +207,53 @@ async function bootstrap(apply) {
   }
 }
 
+/** Whether Apple accepts `secret` for the Services ID: a dummy code must be refused as `invalid_grant`. */
+async function appleAccepts(secret) {
+  const res = await fetch('https://appleid.apple.com/auth/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: APPLE_CLIENT_IDS[0],
+      client_secret: secret,
+      code: 'enduva-rotation-check',
+      grant_type: 'authorization_code',
+    }),
+  });
+  const error = errorCode(await res.text());
+  console.log(`Apple token check -> HTTP ${res.status}, error = ${error}`);
+  return error === 'invalid_grant';
+}
+
+/** Sets a fresh Apple client secret (and the other Apple fields) after Apple accepted it. */
+async function rotateApple() {
+  need(
+    process.env,
+    'SUPABASE_ACCESS_TOKEN',
+    'SUPABASE_PROJECT_REF',
+    'APPLE_SIGNIN_TEAM_ID',
+    'APPLE_SIGNIN_KEY_ID',
+    'APPLE_SIGNIN_P8',
+  );
+  const apple = appleConfig(process.env);
+  if (!(await appleAccepts(apple.external_apple_secret))) {
+    console.error('FAILED: Apple refused the new client secret (expected invalid_grant). Nothing was changed.');
+    process.exit(1);
+  }
+  await call('PATCH', '/config/auth', apple);
+  const current = await call('GET', '/config/auth');
+  if (current.external_apple_enabled !== true || current.external_apple_client_id !== apple.external_apple_client_id) {
+    console.error('FAILED: the Apple fields did not take.');
+    process.exit(1);
+  }
+  console.log(`Apple client secret rotated for ${APPLE_CLIENT_IDS.join(', ')}; valid for 180 days.`);
+}
+
 /** Auth error codes that prove a sign-up request was refused (captcha runs before the sign-up handler). */
 export const REFUSED = new Set(['signup_disabled', 'captcha_failed']);
 
 // Read-only until the lock is confirmed: the sign-up probe is sent only once /settings reports sign-up off, so
 // Auth refuses it whatever it carries. Only the specific refusal codes count, never a 429 or 5xx.
-async function verify() {
+async function verifyLock() {
   need(process.env, 'SUPABASE_PROJECT_REF', 'SUPABASE_PUBLISHABLE_KEY');
   const auth = `https://${process.env.SUPABASE_PROJECT_REF}.supabase.co/auth/v1`;
   const headers = { apikey: process.env.SUPABASE_PUBLISHABLE_KEY, 'content-type': 'application/json' };
@@ -147,6 +277,38 @@ async function verify() {
   }
   console.log('Sign-up via the Auth API is rejected.');
 }
+
+// A throwaway P-256 key for the self-test, generated each run.
+const testKey = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+const appleEnv = {
+  APPLE_SIGNIN_TEAM_ID: 'TEAM123456',
+  APPLE_SIGNIN_KEY_ID: 'KEY1234567',
+  APPLE_SIGNIN_P8: Buffer.from(testKey.privateKey.export({ type: 'pkcs8', format: 'pem' })).toString('base64'),
+};
+
+function appleSecretOk() {
+  const now = Date.UTC(2026, 10, 30);
+  const [header, payload, signature] = appleClientSecret(appleEnv, 'de.enduva.web', now).split('.');
+  const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+  const signed = verify(
+    'sha256',
+    Buffer.from(`${header}.${payload}`),
+    { key: testKey.publicKey, dsaEncoding: 'ieee-p1363' },
+    Buffer.from(signature, 'base64url'),
+  );
+  return (
+    signed &&
+    JSON.parse(Buffer.from(header, 'base64url').toString('utf8')).kid === 'KEY1234567' &&
+    claims.iss === 'TEAM123456' &&
+    claims.sub === 'de.enduva.web' &&
+    claims.aud === 'https://appleid.apple.com' &&
+    claims.exp - claims.iat === 180 * 24 * 3600 &&
+    claims.exp - claims.iat <= 15_777_000
+  );
+}
+
+// Synthetic, credential-shaped values for the self-test: error output must never echo them.
+const ECHOED_CODES = ['sb_secret_abc123XYZ', 'sbp_0123456789abcdef', 're_SMTPpass_42', 'leaked eyJ.secret']; // gitleaks:allow
 
 function selfTest() {
   const env = { TURNSTILE_SECRET: 't' };
@@ -176,6 +338,40 @@ function selfTest() {
         { algorithm: 'ES256', status: 'in_use' },
       ]),
     ],
+    [
+      'the plain bootstrap never writes Apple',
+      !Object.keys(desiredConfig({ ...env, ...appleEnv }, () => '')).some((k) => k.startsWith('external_apple')),
+    ],
+    [
+      'the rotation sets Apple with both client IDs and the nonce check',
+      (() => {
+        const apple = appleConfig(appleEnv);
+        return (
+          apple.external_apple_enabled === true &&
+          apple.external_apple_client_id === 'de.enduva.web,de.enduva.app' &&
+          apple.external_apple_skip_nonce_check === false &&
+          isSecret('external_apple_secret')
+        );
+      })(),
+    ],
+    [
+      'an error body that echoes a submitted secret is not in the error',
+      (() => {
+        const echo = JSON.stringify({ message: 'bad value eyJhbGciOi.secret', error_code: 'validation_failed' });
+        const { message } = managementError('PATCH', '/config/auth', 400, echo);
+        return message === 'PATCH /config/auth: HTTP 400 (validation_failed)' && !message.includes('secret');
+      })(),
+    ],
+    [
+      'a credential echoed in the code field itself is printed as unknown',
+      ECHOED_CODES.every(
+        (code) =>
+          managementError('PATCH', '/x', 500, JSON.stringify({ code })).message === 'PATCH /x: HTTP 500 (unknown)' &&
+          errorCode(JSON.stringify({ error: code })) === 'unknown',
+      ),
+    ],
+    ['a body that is no JSON gives unknown', errorCode('<html>sb_secret_x</html>') === 'unknown'],
+    ['the Apple client secret is a valid ES256 JWT for the Services ID', appleSecretOk()],
     ['RS256 in use is not ok', !signingKeysOk([{ algorithm: 'RS256', status: 'in_use' }])],
     [
       'HS256 in use is not ok',
@@ -192,5 +388,6 @@ function selfTest() {
 
 const args = process.argv.slice(2);
 if (args.includes('--self-test')) selfTest();
-else if (args.includes('--verify')) await verify();
+else if (args.includes('--verify')) await verifyLock();
+else if (args.includes('--rotate-apple')) await rotateApple();
 else await bootstrap(args.includes('--apply'));

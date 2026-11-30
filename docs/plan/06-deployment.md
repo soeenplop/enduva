@@ -95,8 +95,8 @@ flowchart LR
 | Where | What |
 | --- | --- |
 | 1Password Environments | Local `.env` files (Supabase local keys, OpenAI key, map style URL (OpenFreeMap by default, no key), Google + Apple OAuth) mounted per developer |
-| GitHub Actions secrets and variables (per environment) | `production` (0.12c, [deploy runbook](../runbooks/deploy.md)): secrets `SUPABASE_DB_URL`, `DOKPLOY_API_KEY`; variables `DOKPLOY_URL`, `DOKPLOY_COMPOSE_ID`, `SUPABASE_PROJECT_REF`, `SUPABASE_PUBLISHABLE_KEY`. GHCR via `GITHUB_TOKEN`. `testflight` (0.11b, [TestFlight runbook](../runbooks/testflight.md)): secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (App Store Connect API key, Admin role) |
-| Dokploy environment | Runtime env for `api`, `worker` and `web` (DB URLs, Supabase URL + publishable key, OpenAI key, GlitchTip DSN, …) |
+| GitHub Actions secrets and variables (per environment) | `production` (0.12c, [deploy runbook](../runbooks/deploy.md)): secrets `SUPABASE_DB_URL`, `DOKPLOY_API_KEY`; variables `DOKPLOY_URL`, `DOKPLOY_COMPOSE_ID`, `SUPABASE_PROJECT_REF`, `SUPABASE_PUBLISHABLE_KEY`. GHCR via `GITHUB_TOKEN`. `testflight` (0.11b, [TestFlight runbook](../runbooks/testflight.md)): secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (App Store Connect API key, Admin role). `apple-secret-rotation` (0.14, [bootstrap runbook](../runbooks/supabase-bootstrap.md#sign-in-with-apple-task-014)): secrets `SUPABASE_ACCESS_TOKEN`, `APPLE_SIGNIN_TEAM_ID`, `APPLE_SIGNIN_KEY_ID`, `APPLE_SIGNIN_P8`; variable `SUPABASE_PROJECT_REF` |
+| Dokploy environment | Runtime env for `api`, `worker` and `web` (DB URLs, Supabase URL + publishable key, OpenAI key, GlitchTip DSN, the Sign in with Apple key and token encryption key for `api` and `worker`, …) |
 
 - `.env.example` per app documents every variable. The API validates env at boot with Zod and refuses to start if something is missing.
 - Gitleaks in CI. The repo is public, so **never** commit real values.

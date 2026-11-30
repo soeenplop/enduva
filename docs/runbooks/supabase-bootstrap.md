@@ -19,6 +19,7 @@ mirrors [`supabase/config.toml`](../../supabase/config.toml), but with the produ
 | Captcha | Turnstile, with the production secret |
 | SMTP | Resend: `smtp.resend.com`, port 465, user `resend`, the restricted API key, sender `noreply@enduva.de` (override with `SMTP_ADMIN_EMAIL`) as `Enduva` |
 | Google | on only if `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set, off otherwise |
+| Apple | **not touched** by the plain bootstrap. Only `--rotate-apple` writes it (client IDs `de.enduva.web,de.enduva.app`, nonce checked, a fresh client secret), after Apple accepted the secret. See Sign in with Apple below |
 | Sessions | access tokens 1 h, refresh token rotation, reuse interval 10 s |
 
 Without `--apply` the script only reads: it prints the fields that differ and whether an ES256 key signs
@@ -86,6 +87,36 @@ Below, `run` means `node --env-file="$HOME/enduva-bootstrap.env"`, for example `
    prints or logs it. Running it again leaves existing accounts unchanged.
 7. **Record it.** Comment in #19 with the outputs of steps 3 and 5 (they contain no secrets) and the date. Revoke
    the personal access token and delete `~/enduva-bootstrap.env`.
+
+## Sign in with Apple (task 0.14)
+
+Apple's client secret expires after at most six months, so it is never stored: the tool makes it from the Sign in
+with Apple key whenever it sets Apple.
+
+- **Apple setup** (done by the lead): App ID `de.enduva.app` with Sign in with Apple; Services ID `de.enduva.web`
+  (primary App ID `de.enduva.app`) with the domains `app.enduva.de` and `<project-ref>.supabase.co` and the return
+  URLs `https://<project-ref>.supabase.co/auth/v1/callback` (Supabase OAuth) **and `https://app.enduva.de/auth/apple`**
+  (the web re-auth before account deletion, apps/web README); the key "Enduva Sign in with Apple" (Key ID, Team
+  `4K9Y59Z87Y`).
+- **First time:** add to the env file `APPLE_SIGNIN_TEAM_ID`, `APPLE_SIGNIN_KEY_ID` and `APPLE_SIGNIN_P8` (base64 of
+  the `.p8` PEM: `base64 -i AuthKey_<key id>.p8`), then `run tools/supabase-auth-bootstrap.mjs --rotate-apple`. It
+  checks the new secret with Apple (a dummy code must fail with `invalid_grant`, which proves the secret was
+  accepted; `invalid_client` means it wasn't, and nothing is changed), then enables Apple with both client IDs
+  (the Services ID for the web OAuth flow, the bundle ID for the iOS `id_token` sign-in). The plain bootstrap never
+  writes Apple's fields, so it can't replace a working secret with an unchecked one. Neither prints the secret or
+  a Management API error body.
+- **Monthly rotation:** [`apple-secret-rotation.yml`](../../.github/workflows/apple-secret-rotation.yml) runs
+  `--rotate-apple` on the 1st of each month (and by hand). Create the GitHub environment `apple-secret-rotation`
+  with **Deployment branches and tags → Selected branches → `main` only** (like `production`, so a branch can't run
+  its own code with these secrets; the job also refuses any ref but `main`), then add the secrets `SUPABASE_ACCESS_TOKEN` (a Supabase personal access token that is kept for this job), and
+  `APPLE_SIGNIN_TEAM_ID`, `APPLE_SIGNIN_KEY_ID`, `APPLE_SIGNIN_P8`, and the variable `SUPABASE_PROJECT_REF`. Start it
+  once by hand after creating the environment. A failed run changes nothing and GitHub mails the failure; the
+  secret set before stays valid for months, so there is time to fix it.
+- **Account linking:** Auth links an Apple sign-in to an existing account with the same verified email
+  automatically (Apple's addresses count as verified), so an email account signs in with Apple without a second
+  account. With "Hide My Email" Apple sends a relay address instead, which matches no account: Auth would create a
+  new one, which the sign-up lock refuses on production until G1. Manual linking (`security_manual_linking_enabled`)
+  stays off.
 
 ## Synthetic accounts and cleanup
 
