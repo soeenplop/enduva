@@ -22,7 +22,10 @@ final class AuthStub: @unchecked Sendable {
 
     var requests: [URLRequest] { lock.withLock { sent } }
 
-    var api: AuthAPI {
+    var api: AuthAPI { api(config) }
+
+    /// Auth with `config`, e.g. a test's own `APIStub.Server` configuration.
+    func api(_ config: AppConfig) -> AuthAPI {
         AuthAPI(config: config) { request in
             self.lock.withLock { self.sent.append(request) }
             let (status, body) = self.answer(request)
@@ -205,31 +208,96 @@ func body(_ request: URLRequest) -> [String: Any] {
     }
 }
 
-/// Answers the API client's requests (it uses `URLSession.shared`) with `answer` and records the `Authorization`
-/// header. Shared state, so the tests that use it run one at a time (`APIClientTests`).
+/// What one `APIStub.Server` answers and what it got.
+private struct APIStubState {
+    var answer: (status: Int, body: String) = (200, "")
+    var answers: [String: (status: Int, body: String)] = [:]
+    var getDelay: TimeInterval = 0
+    var request: APIStub.Recorded?
+    var authorization: String?
+}
+
+/// The API stub: each test gets its own `Server` on its own host, so tests never see each other's requests or
+/// answers, whichever suites run at the same time (#230). The protocol is registered once and only takes the
+/// `*.api.example.test` hosts.
 final class APIStub: URLProtocol, @unchecked Sendable {
-    nonisolated(unsafe) static var authorization: String?
-    /// The last request the stub answered.
+    /// The last request a server answered.
     struct Recorded {
         let method: String
         let path: String
         let body: [String: Any]
     }
 
-    nonisolated(unsafe) static var request: Recorded?
-    nonisolated(unsafe) static var answer: (status: Int, body: String) = (200, "")
-    /// Answers for one HTTP method instead of `answer`, and how long a GET answer is held back.
-    nonisolated(unsafe) static var answers: [String: (status: Int, body: String)] = [:]
-    nonisolated(unsafe) static var getDelay: TimeInterval = 0
+    /// One test's API: its answers and what it got.
+    final class Server: @unchecked Sendable {
+        let host = "\(UUID().uuidString.lowercased()).api.example.test"
+        private let lock = NSLock()
+        private var state = APIStubState()
 
-    override static func canInit(with request: URLRequest) -> Bool { request.url?.host == "api.example.test" }
+        /// The answer to every request, unless `answers` has one for its method.
+        var answer: (status: Int, body: String) {
+            get { lock.withLock { state.answer } }
+            set { lock.withLock { state.answer = newValue } }
+        }
+        /// Answers for one HTTP method instead of `answer`.
+        var answers: [String: (status: Int, body: String)] {
+            get { lock.withLock { state.answers } }
+            set { lock.withLock { state.answers = newValue } }
+        }
+        /// How long a GET answer is held back.
+        var getDelay: TimeInterval {
+            get { lock.withLock { state.getDelay } }
+            set { lock.withLock { state.getDelay = newValue } }
+        }
+        var request: Recorded? { lock.withLock { state.request } }
+        var authorization: String? { lock.withLock { state.authorization } }
+
+        /// The app configuration that talks to this server.
+        var config: AppConfig {
+            AppConfig(
+                supabaseURL: EnduvaKitTests.config.supabaseURL, publishableKey: "sb_publishable_test",
+                api: APIEnvironment(baseURL: URL(string: "https://\(host)")!),
+                webOrigin: EnduvaKitTests.config.webOrigin, turnstileSiteKey: "site-key",
+                oauthCallbackURL: EnduvaKitTests.config.oauthCallbackURL)
+        }
+
+        /// Records `request` and returns its answer and how long to hold it back.
+        fileprivate func receive(_ request: URLRequest) -> (answer: (status: Int, body: String), delay: TimeInterval) {
+            let method = request.httpMethod ?? ""
+            return lock.withLock {
+                state.authorization = request.value(forHTTPHeaderField: "Authorization")
+                state.request = Recorded(method: method, path: request.url?.path ?? "", body: APIStub.json(request))
+                return (state.answers[method] ?? state.answer, method == "GET" ? state.getDelay : 0)
+            }
+        }
+    }
+
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var servers: [String: Server] = [:]
+    private static let registered: Void = { URLProtocol.registerClass(APIStub.self) }()
+
+    /// A new server for one test.
+    static func server() -> Server {
+        _ = registered
+        let server = Server()
+        lock.withLock { servers[server.host] = server }
+        return server
+    }
+
+    private static func server(for request: URLRequest) -> Server? {
+        guard let host = request.url?.host else { return nil }
+        return lock.withLock { servers[host] }
+    }
+
+    override static func canInit(with request: URLRequest) -> Bool {
+        request.url?.host?.hasSuffix(".api.example.test") == true
+    }
     override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
-        Self.authorization = request.value(forHTTPHeaderField: "Authorization")
-        let method = request.httpMethod ?? ""
-        Self.request = Recorded(method: method, path: request.url?.path ?? "", body: Self.json(request))
-        let (status, body) = Self.answers[method] ?? Self.answer
-        let delay = method == "GET" ? Self.getDelay : 0
+        guard let server = Self.server(for: request) else {
+            return client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost)) ?? ()
+        }
+        let ((status, body), delay) = server.receive(request)
         if delay > 0 {
             DispatchQueue.global().asyncAfter(deadline: .now() + delay) { self.answer(status, body) }
         } else {
@@ -248,34 +316,37 @@ final class APIStub: URLProtocol, @unchecked Sendable {
     }
     override func stopLoading() {}
 
-    /// The JSON body, which reaches a URLProtocol as a stream.
-    private static func json(_ request: URLRequest) -> [String: Any] {
+    /// The JSON body, which reaches a URLProtocol as a stream. Read until the stream ends: `hasBytesAvailable` can be
+    /// false before a streamed body's first bytes arrive, which made the body look empty now and then (#230).
+    fileprivate static func json(_ request: URLRequest) -> [String: Any] {
+        if let body = request.httpBody { return object(body) }
         guard let stream = request.httpBodyStream else { return [:] }
         stream.open()
         defer { stream.close() }
         var data = Data()
         var buffer = [UInt8](repeating: 0, count: 4096)
-        while stream.hasBytesAvailable {
+        while true {
             let read = stream.read(&buffer, maxLength: buffer.count)
             if read <= 0 { break }
             data.append(buffer, count: read)
         }
-        return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+        return object(data)
+    }
+
+    private static func object(_ data: Data) -> [String: Any] {
+        (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
     }
 }
 
-@MainActor @Suite(.serialized) struct APIClientTests {
+/// Each test has its own `APIStub.Server`, so the suite needs no serializing.
+@MainActor @Suite struct APIClientTests {
     let store = InMemoryTokenStore(
         AuthTokens(accessToken: "access", refreshToken: "r", expiresAt: .distantFuture, email: "a@b.test"))
-    var model: AuthModel { AuthModel(auth: AuthStub { _ in (200, "") }.api, store: store) }
-
-    init() {
-        URLProtocol.registerClass(APIStub.self)
-    }
+    let server = APIStub.server()
+    var model: AuthModel { AuthModel(auth: AuthStub { _ in (200, "") }.api(server.config), store: store) }
 
     @Test func loadsTheProfileWithTheSessionsAccessToken() async throws {
-        defer { URLProtocol.unregisterClass(APIStub.self) }
-        APIStub.answer = (
+        server.answer = (
             200,
             #"{"id":"0b5f8f6e-6c1e-4b7a-9d6a-3d1f1f3b2c4a","displayName":"Synthetic Sam","birthDate":"1990-04-01","sex":null,"heightCm":181,"goals":[],"locale":"de","timeZone":"Europe/Berlin","role":"user","onboardingCompletedAt":null,"version":1}"#
         )
@@ -283,14 +354,13 @@ final class APIStub: URLProtocol, @unchecked Sendable {
             Issue.record("expected the profile")
             return
         }
-        #expect(APIStub.authorization == "Bearer access")
+        #expect(server.authorization == "Bearer access")
         #expect(profile.displayName == "Synthetic Sam" && profile.heightCm == 181)
         #expect(etag == "\"1-x\"")
     }
 
     @Test func aRevokedSessionSignsOut() async throws {
-        defer { URLProtocol.unregisterClass(APIStub.self) }
-        APIStub.answer = (
+        server.answer = (
             401,
             #"{"type":"about:blank","title":"Unauthorized","status":401,"code":"device_revoked"}"#
         )
@@ -303,8 +373,7 @@ final class APIStub: URLProtocol, @unchecked Sendable {
     }
 
     @Test func aServerErrorKeepsTheSession() async throws {
-        defer { URLProtocol.unregisterClass(APIStub.self) }
-        APIStub.answer = (
+        server.answer = (
             503, #"{"type":"about:blank","title":"x","status":503,"code":"x"}"#
         )
         let model = model
