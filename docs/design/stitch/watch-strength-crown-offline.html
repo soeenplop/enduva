@@ -1,0 +1,121 @@
+<!DOCTYPE html><html lang="de" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enduva Nordic — Apple Watch Krafttraining</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-transparent font-body antialiased flex flex-col items-center justify-center gap-gutter-sm p-gutter-sm">
+
+  <!-- State Switcher for Watch Preview -->
+  <div class="w-60 grid grid-cols-4 gap-gutter-xs">
+    <button type="button" onclick="setWatchState(&#39;select&#39;, this)" class="w-btn py-gutter-xs rounded bg-dark-primary text-dark-on-primary font-label text-label-sm">Start</button>
+    <button type="button" onclick="setWatchState(&#39;crown&#39;, this)" class="w-btn py-gutter-xs rounded bg-dark-surface-container text-dark-on-surface-variant font-label text-label-sm">Crown</button>
+    <button type="button" onclick="setWatchState(&#39;rest&#39;, this)" class="w-btn py-gutter-xs rounded bg-dark-surface-container text-dark-on-surface-variant font-label text-label-sm">Pause</button>
+    <button type="button" onclick="setWatchState(&#39;offline&#39;, this)" class="w-btn py-gutter-xs rounded bg-dark-surface-container text-dark-on-surface-variant font-label text-label-sm">Offline</button>
+  </div>
+
+  <!-- Apple Watch OLED Bezel Container -->
+  <div class="w-60 bg-dark-surface-container-lowest border-2 border-dark-outline-variant rounded-xl p-gutter-md flex flex-col gap-gutter-sm text-dark-on-surface">
+
+    <!-- Watch Status Bar -->
+    <header class="flex items-center justify-between">
+      <div class="flex items-center gap-gutter-xs">
+        <span class="w-2 h-2 rounded-full bg-dark-primary"></span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-primary">Kraft</span>
+      </div>
+      <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-dark-on-surface tabular-nums">10:42</span>
+    </header>
+
+    <!-- State 1: Pairing & Routine Selection -->
+    <section id="w-select" class="flex flex-col gap-gutter-sm">
+      <div class="bg-dark-surface-container-low border border-dark-outline-variant rounded-md p-gutter-sm flex items-center justify-between">
+        <span class="font-body text-body-sm text-dark-on-surface-variant">iPhone gekoppelt</span>
+        <span class="w-2 h-2 rounded-full bg-dark-primary"></span>
+      </div>
+      <button type="button" onclick="setWatchState(&#39;crown&#39;, document.querySelectorAll(&#39;.w-btn&#39;)[1])" class="text-left bg-dark-surface-container border border-dark-outline-variant rounded-md p-gutter-sm flex flex-col gap-gutter-xs">
+        <span class="font-headline text-headline-sm text-dark-on-surface">Core &amp; Beine</span>
+        <span class="font-body text-body-sm text-dark-secondary">12 Sätze · ~45 Min</span>
+      </button>
+      <button type="button" onclick="setWatchState(&#39;crown&#39;, document.querySelectorAll(&#39;.w-btn&#39;)[1])" class="w-full py-gutter-xs rounded bg-dark-primary text-dark-on-primary font-label text-label-lg">
+        Leeres Training
+      </button>
+    </section>
+
+    <!-- State 2: Live HR, Set Logging & Digital Crown -->
+    <section id="w-crown" class="hidden flex-col gap-gutter-sm">
+      <div class="flex items-center justify-between">
+        <span class="font-label text-label-sm text-dark-secondary">Satz 3 / 4</span>
+        <span class="font-metric text-metric-sm text-dark-primary tabular-nums">134 bpm</span>
+      </div>
+      <span class="font-headline text-headline-sm text-dark-on-surface">Rum. Kreuzheben</span>
+
+      <div class="grid grid-cols-2 gap-gutter-xs tabular-nums">
+        <div class="bg-dark-surface-container border border-dark-primary rounded-md p-gutter-xs flex flex-col items-center">
+          <span class="font-label text-label-sm text-dark-primary">Crown · kg</span>
+          <span class="font-metric text-metric-md text-dark-on-surface">95,0</span>
+        </div>
+        <div class="bg-dark-surface-container-low border border-dark-outline-variant rounded-md p-gutter-xs flex flex-col items-center">
+          <span class="font-label text-label-sm text-dark-on-surface-variant">Wdh</span>
+          <span class="font-metric text-metric-md text-dark-on-surface">8</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-gutter-xs">
+        <button type="button" class="py-gutter-xs rounded bg-dark-surface-container text-dark-on-surface font-label text-label-sm">Korrektur</button>
+        <button type="button" onclick="setWatchState(&#39;rest&#39;, document.querySelectorAll(&#39;.w-btn&#39;)[2])" class="py-gutter-xs rounded bg-dark-primary text-dark-on-primary font-label text-label-sm">Abhaken</button>
+      </div>
+    </section>
+
+    <!-- State 3: Haptic Rest Timer & Summary -->
+    <section id="w-rest" class="hidden flex-col gap-gutter-sm">
+      <div class="bg-dark-surface-container border border-dark-primary rounded-md p-gutter-sm flex flex-col items-center gap-gutter-xs">
+        <span class="font-label text-label-sm text-dark-primary">Haptik-Pause</span>
+        <span class="font-metric text-metric-lg text-dark-on-surface tabular-nums">01:15</span>
+      </div>
+      <div class="bg-dark-surface-container-low border border-dark-outline-variant rounded-md p-gutter-sm flex items-center justify-between tabular-nums">
+        <span class="font-body text-body-sm text-dark-on-surface-variant">Volumen bisher</span>
+        <span class="font-metric text-metric-sm text-dark-secondary">3.440 kg</span>
+      </div>
+      <button type="button" class="w-full py-gutter-xs rounded bg-dark-surface-container text-dark-on-surface font-label text-label-sm">Training beenden</button>
+    </section>
+
+    <!-- State 4: Offline & Mirrored Connection Loss -->
+    <section id="w-offline" class="hidden flex-col gap-gutter-sm">
+      <div class="bg-dark-surface-container border border-dark-secondary rounded-md p-gutter-sm flex flex-col gap-gutter-xs">
+        <span class="font-label text-label-sm text-dark-secondary">iPhone getrennt</span>
+        <p class="font-body text-body-sm text-dark-on-surface-variant">
+          Training läuft lokal auf der Watch weiter. Sätze werden später synchronisiert.
+        </p>
+      </div>
+      <div class="bg-dark-surface-container-low border border-dark-outline-variant rounded-md p-gutter-sm flex items-center justify-between tabular-nums">
+        <span class="font-body text-body-sm text-dark-on-surface-variant">Lokal gespeichert</span>
+        <span class="font-metric text-metric-sm text-dark-primary">6 Sätze</span>
+      </div>
+      <button type="button" onclick="setWatchState(&#39;crown&#39;, document.querySelectorAll(&#39;.w-btn&#39;)[1])" class="w-full py-gutter-xs rounded bg-dark-primary text-dark-on-primary font-label text-label-sm">Weiter trainieren</button>
+    </section>
+
+  </div>
+
+  <script>
+    function setWatchState(state, btn) {
+      ['select', 'crown', 'rest', 'offline'].forEach(function(s) {
+        var el = document.getElementById('w-' + s);
+        el.classList.toggle('hidden', s !== state);
+        el.classList.toggle('flex', s === state);
+      });
+      document.querySelectorAll('.w-btn').forEach(function(b) {
+        var active = b === btn;
+        b.classList.toggle('bg-dark-primary', active);
+        b.classList.toggle('text-dark-on-primary', active);
+        b.classList.toggle('bg-dark-surface-container', !active);
+        b.classList.toggle('text-dark-on-surface-variant', !active);
+      });
+    }
+  </script>
+
+
+</body></html>
