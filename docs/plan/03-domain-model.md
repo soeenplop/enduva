@@ -18,7 +18,6 @@ erDiagram
   PROFILE ||--|| NUTRITION_GOAL : has
   PROFILE ||--o{ ENTITLEMENT : has
 
-  ACTIVITY ||--o{ ACTIVITY_LAP : has
   ACTIVITY ||--o| ACTIVITY_STREAMS : has
 
   ROUTINE ||--o{ ROUTINE_EXERCISE : contains
@@ -53,16 +52,15 @@ erDiagram
 
 | Entity | Key fields |
 | --- | --- |
-| `activities` | sport (`run`/`ride`/`hike`/`swim_pool`/`swim_open_water`), sub_type (indoor/trail/…), started_at, time_zone, duration_s, moving_time_s, distance_m, elevation_gain_m, avg/max HR, avg pace/speed, avg cadence, energy_kcal, rpe, title, description, private_notes, source (`healthkit`/`fit`/`gpx`/`tcx`/`manual`), external_id, device, visibility (`private`/`link`) |
+| `activities` | sport (`run`/`ride`/`hike`/`swim_pool`/`swim_open_water`), sub_type (indoor/trail/…), started_at, time_zone, duration_s, moving_time_s, distance_m, elevation_gain_m, avg/max HR, avg pace/speed, avg cadence, energy_kcal, rpe, title, description, private_notes, source (`healthkit`/`fit`/`gpx`/`tcx`/`manual`), external_id, device, visibility (`private`/`link`, with 1.10), `laps` (jsonb: index, kind `auto_km`/`device_lap`/`pool_length`, start offset, duration, distance, avg HR, avg speed; ADR-0003) |
 | `activity_load` | activity_id, load_value, method (`hrtss`/`rtss`/`stss`/`srpe_if`), all on the TSS-equivalent scale, thresholds_version, is_estimate |
 | `user_thresholds` | hr_max, hr_rest, lthr, threshold_pace, css (swim), source (`auto`/`user`/`healthkit`), valid_from |
 | `daily_training_load` | user_id, date (local), load, ctl, atl, tsb (derived, recomputed by job) |
-| `activity_laps` | index, kind (`auto_km`/`device_lap`/`pool_length`), start offset, duration, distance, avg HR, avg pace |
-| `activity_streams` | activity_id, compressed columns (time, lat, lng, altitude, HR, cadence, speed, power), downsampled preview (for charts and maps), `route_polyline` (encoded) |
+| `activity_streams` | activity_id, sample_count, duration_s, channels, downsampled `preview` (charts), `route_polyline` (encoded), `splits`. The full stream is a gzip JSON object `activity-streams/<user_id>/<activity_id>.json.gz` (ADR-0003) |
 | `activity_files` | original upload (Storage path), parse status |
 | `share_links` | target type/id, token, created_at, revoked_at |
 
-Streams are stored as compressed arrays (e.g. `bytea` with columnar delta encoding, or Storage objects with a pointer) to keep row counts small. This is decided in ADR during Phase 1.
+Full streams live in Storage, one object per activity; the database keeps only what the list and detail need fast ([ADR-0003](../adr/0003-activity-streams.md)).
 
 ## Strength
 
