@@ -42,7 +42,17 @@ public final class AuthModel {
         start(try await auth.exchangeCode(code, verifier: verifier))
     }
 
+    /// Finishes a native Sign in with Apple (task 0.14): signs in with the ID token, then hands Apple's
+    /// authorization code to the API, which keeps the refresh token to revoke the authorization on account deletion.
+    /// A failed hand-over doesn't fail the sign-in: deletion re-authenticates with Apple then.
+    public func signInWithApple(idToken: String, nonce: String, authorizationCode: String?) async throws(AuthError) {
+        start(try await auth.signIn(provider: "apple", idToken: idToken, nonce: nonce))
+        if let authorizationCode { _ = await storeAppleCode(authorizationCode) }
+    }
+
     public func googleEnabled() async -> Bool { await auth.googleEnabled() }
+
+    public func appleEnabled() async -> Bool { await auth.appleEnabled() }
 
     public func authorizeURL(provider: String, pkce: PKCE) -> URL {
         auth.authorizeURL(provider: provider, codeChallenge: pkce.challenge)
