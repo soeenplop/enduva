@@ -1,0 +1,418 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enduva Nordic — Aktivitätsdetail &amp; Belastung</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex bg-light-surface">
+
+    <!-- Persistent Left Sidebar -->
+    <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:justify-between min-h-screen bg-light-surface-container-low border-r border-light-outline-variant p-gutter-lg shrink-0">
+      <div class="flex flex-col gap-gutter-xl">
+        <a href="../web-dashboard-nordic/EnduvaWebDashboardNordic.html" class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded bg-light-primary text-light-on-primary">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">bolt</span>
+          </span>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Enduva</span>
+        </a>
+
+        <nav aria-label="App-Navigation" class="flex flex-col gap-gutter-xs">
+          <a href="../web-dashboard-nordic/EnduvaWebDashboardNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">today</span>
+            <span data-design-text-token="label-lg">Heute</span>
+          </a>
+          <a href="../endurance-list-web-nordic/EnduvaEnduranceListWebNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary font-label text-label-lg">
+            <span class="material-symbols-outlined text-body-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">directions_run</span>
+            <span data-design-text-token="label-lg">Ausdauer</span>
+          </a>
+          <a href="#kraft" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">fitness_center</span>
+            <span data-design-text-token="label-lg">Kraft</span>
+          </a>
+          <a href="#ernaehrung" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">restaurant</span>
+            <span data-design-text-token="label-lg">Ernährung</span>
+          </a>
+          <a href="#kalender" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">calendar_month</span>
+            <span data-design-text-token="label-lg">Wochenplan</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm pt-gutter-md border-t border-light-outline-variant">
+        <img src="images/avatar_lukas.jpg" alt="Lukas Weber" class="w-10 h-10 rounded-full object-cover border border-light-outline-variant" data-stitch-original-src="322de65ca5405ba6===../../images/avatar_lukas.jpg">
+        <div class="flex flex-col">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Lukas Weber</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Watch Ultra 2 aktiv</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Contextual Detail Header -->
+      <header class="bg-light-surface border-b border-light-outline-variant px-gutter-xl h-16 flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <a href="../endurance-list-web-nordic/EnduvaEnduranceListWebNordic.html" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-label text-label-sm">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_back</span>
+            <span data-design-text-token="label-sm">Zurück zu Ausdauer</span>
+          </a>
+          <div class="flex flex-col">
+            <h1 id="activity-title" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Tempodauerlauf am See</h1>
+            <span id="activity-subtitle" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Sonntag, 29. November · 16:30 Uhr · Apple Watch Ultra 2</span>
+          </div>
+        </div>
+
+        <button type="button" onclick="toggleEditPanel()" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded border border-light-primary bg-light-surface-container-lowest text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-label-lg transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-body-lg" aria-hidden="true">edit</span>
+          <span data-design-text-token="label-lg">Aktivität bearbeiten</span>
+        </button>
+      </header>
+
+      <main class="p-gutter-xl max-w-6xl w-full mx-auto flex flex-col gap-gutter-lg">
+
+        <div class="flex items-center justify-between gap-gutter-md">
+          <span class="font-body text-body-md text-light-on-surface-variant">Gleichmäßiger Tempodauerlauf entlang des Fjord-Ufers bei 6 °C und leichtem Gegenwind.</span>
+          <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm shrink-0">
+            <span class="w-1.5 h-1.5 rounded-full bg-light-primary" aria-hidden="true"></span>
+            <span data-design-text-token="label-sm">Planziel erfüllt · RPE 7</span>
+          </span>
+        </div>
+
+        <!-- Edit Panel (Collapsible) -->
+        <section id="edit-panel" class="hidden bg-light-surface-container-lowest border border-light-primary rounded-md p-gutter-lg flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Aktivität bearbeiten</h2>
+            <button type="button" onclick="toggleEditPanel()" class="text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm">Schließen</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant">Titel</span>
+              <input type="text" value="Tempodauerlauf am See" class="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface">
+            </label>
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant">Sportart</span>
+              <select class="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface">
+                <option selected>Laufen</option>
+                <option>Radfahren</option>
+                <option>Wandern</option>
+                <option>Schwimmen</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant">Empfundene Belastung (RPE 1–10)</span>
+              <select class="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface">
+                <option>6 — Moderat</option>
+                <option selected>7 — Kontrolliert hart</option>
+                <option>8 — Sehr fordernd</option>
+              </select>
+            </label>
+            <label class="md:col-span-2 flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant">Beschreibung</span>
+              <input type="text" value="Gleichmäßiger Tempodauerlauf entlang des Fjord-Ufers bei 6 °C und leichtem Gegenwind." class="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface">
+            </label>
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant">Private Notiz (nur für dich)</span>
+              <input type="text" value="Linke Wade ab km 11 leicht fest, morgen locker ausrollen." class="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface">
+            </label>
+          </div>
+          <div class="flex justify-end gap-gutter-sm">
+            <button type="button" onclick="toggleEditPanel()" class="px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-lg">Abbrechen</button>
+            <button type="button" onclick="toggleEditPanel()" class="px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg">Änderungen speichern</button>
+          </div>
+        </section>
+
+        <!-- Key Metrics Grid -->
+        <section class="grid grid-cols-2 md:grid-cols-5 gap-gutter-md">
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-xs">
+            <span class="font-body text-body-sm text-light-on-surface-variant">Distanz</span>
+            <span id="m-dist" data-design-text-token="metric-lg" class="font-metric text-metric-lg text-light-primary tabular-nums">14,2 km</span>
+          </article>
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-xs">
+            <span class="font-body text-body-sm text-light-on-surface-variant">Bewegungszeit</span>
+            <span id="m-time" data-design-text-token="metric-lg" class="font-metric text-metric-lg text-light-on-surface tabular-nums">1:05:48</span>
+          </article>
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-xs">
+            <span id="m-pace-label" class="font-body text-body-sm text-light-on-surface-variant">Ø Pace</span>
+            <span id="m-pace" data-design-text-token="metric-lg" class="font-metric text-metric-lg text-light-on-surface tabular-nums">4:38 /km</span>
+          </article>
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-xs">
+            <span class="font-body text-body-sm text-light-on-surface-variant">Ø Herzfrequenz</span>
+            <span id="m-hr" data-design-text-token="metric-lg" class="font-metric text-metric-lg text-light-on-surface tabular-nums">162 bpm</span>
+          </article>
+          <article class="col-span-2 md:col-span-1 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-xs">
+            <span id="m-extra-label" class="font-body text-body-sm text-light-on-surface-variant">Höhenmeter &amp; Kadenz</span>
+            <span id="m-extra" data-design-text-token="metric-md" class="font-metric text-metric-md text-light-on-surface tabular-nums">+145 hm · 178 spm</span>
+          </article>
+        </section>
+
+        <!-- Route Map & Elevation Profile -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+          <article class="lg:col-span-7 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Streckenverlauf &amp; Höhenprofil</h2>
+              <span class="font-body text-body-sm text-light-on-surface-variant">GPS-Track · 1 s Intervall</span>
+            </div>
+
+            <!-- Route Map SVG -->
+            <div class="rounded bg-light-surface-container-low border border-light-outline-variant p-gutter-md">
+              <svg viewBox="0 0 600 220" class="w-full h-48" role="img" aria-label="Streckenkarte mit Start und Ziel">
+                <rect x="0" y="0" width="600" height="220" rx="8" fill="#F1F4F7"></rect>
+                <path d="M0 155 Q 150 130 300 165 T 600 140 L 600 220 L 0 220 Z" fill="#EBEEF1"></path>
+                <path d="M70 160 C 120 70, 210 60, 280 95 C 350 130, 420 50, 520 85 C 550 96, 535 160, 440 165 C 340 170, 210 175, 70 160 Z" fill="none" stroke="#00324B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path>
+                <circle cx="70" cy="160" r="7" fill="#1B4965"></circle>
+                <circle cx="520" cy="85" r="7" fill="#E07A2F"></circle>
+                <text x="84" y="164" font-family="Source Sans 3, sans-serif" font-size="12" font-weight="600" fill="#181C1E">Start</text>
+                <text x="480" y="70" font-family="Source Sans 3, sans-serif" font-size="12" font-weight="600" fill="#984800">Wende km 7,1</text>
+              </svg>
+            </div>
+
+            <!-- Elevation Profile SVG -->
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-label text-label-sm text-light-on-surface-variant">Höhenprofil (m ü. NN) &amp; Herzfrequenz</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Min 12 m · Max 94 m</span>
+              </div>
+              <svg viewBox="0 0 600 90" class="w-full h-20" role="img" aria-label="Höhenprofil">
+                <path d="M0 75 L 80 68 L 160 50 L 240 58 L 320 26 L 420 42 L 500 55 L 600 72 L 600 90 L 0 90 Z" fill="#EBEEF1"></path>
+                <path d="M0 75 L 80 68 L 160 50 L 240 58 L 320 26 L 420 42 L 500 55 L 600 72" fill="none" stroke="#1B4965" stroke-width="2.5"></path>
+                <path d="M0 62 L 100 56 L 200 44 L 300 38 L 400 34 L 500 30 L 600 28" fill="none" stroke="#E07A2F" stroke-width="2" stroke-dasharray="4 3"></path>
+              </svg>
+            </div>
+          </article>
+
+          <!-- AI Activity Analysis Card -->
+          <article class="lg:col-span-5 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-xs">
+                  <span class="material-symbols-outlined text-light-primary" aria-hidden="true">auto_awesome</span>
+                  <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">KI-Analyse</h2>
+                </div>
+                <div class="inline-flex rounded bg-light-surface-container-low p-gutter-xs border border-light-outline-variant">
+                  <button type="button" onclick="setAiState(&#39;ready&#39;, this)" class="ai-state-btn px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant font-label text-label-sm">Bereit</button>
+                  <button type="button" onclick="setAiState(&#39;wait&#39;, this)" class="ai-state-btn px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant font-label text-label-sm">Warten</button>
+                  <button type="button" onclick="setAiState(&#39;result&#39;, this)" class="ai-state-btn px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest text-light-primary border border-light-outline-variant font-label text-label-sm">Ergebnis</button>
+                </div>
+              </div>
+
+              <div id="ai-ready" class="hidden flex-col gap-gutter-md py-gutter-lg">
+                <p class="font-body text-body-md text-light-on-surface-variant text-pretty">
+                  Lass Pace-Verlauf, Herzfrequenz-Drift und Erholungsbedarf auf Basis deiner aktuellen Schwellenwerte auswerten.
+                </p>
+                <button type="button" onclick="setAiState(&#39;result&#39;, document.querySelectorAll(&#39;.ai-state-btn&#39;)[2])" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg">
+                  <span class="material-symbols-outlined text-body-lg" aria-hidden="true">auto_awesome</span>
+                  <span>Analyse starten (1 Kontingent)</span>
+                </button>
+              </div>
+
+              <div id="ai-wait" class="hidden flex-col gap-gutter-md py-gutter-lg">
+                <div class="flex items-center gap-gutter-sm text-light-primary">
+                  <span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span>
+                  <span class="font-label text-label-lg">Splits &amp; Herzfrequenz-Drift werden analysiert…</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-light-surface-container-high overflow-hidden">
+                  <div class="h-full bg-light-primary rounded-full" style="width: 65%;"></div>
+                </div>
+                <p class="font-body text-body-sm text-light-on-surface-variant">Abgleich mit LTHR 172 bpm und vorherigen Tempoläufen der letzten 4 Wochen.</p>
+              </div>
+
+              <div id="ai-result" class="flex flex-col gap-gutter-md">
+                <div class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
+                  <span class="font-label text-label-lg text-light-primary">Sauberes Negativ-Splitting</span>
+                  <p class="font-body text-body-md text-light-on-surface-variant text-pretty">
+                    Deine zweite Hälfte war 4 s/km schneller bei nur +3 % Herzfrequenz-Drift. Deine aerobe Ökonomie im Bereich 4:35–4:40 /km ist stabil.
+                  </p>
+                </div>
+                <div class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
+                  <span class="font-label text-label-lg text-light-secondary">Empfehlung für Montag</span>
+                  <p class="font-body text-body-md text-light-on-surface-variant text-pretty">
+                    Da heute Morgen bereits Core &amp; Beine absolviert wurden (TSB -7), morgen maximal 35 Min lockeres Ausrollen in Z1–Z2.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+              <span class="font-body text-body-sm text-light-on-surface-variant">Hinweis: Keine medizinische Bewertung.</span>
+              <button type="button" onclick="setAiState(&#39;wait&#39;, document.querySelectorAll(&#39;.ai-state-btn&#39;)[1])" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">refresh</span>
+                <span>Neu generieren</span>
+              </button>
+            </div>
+          </article>
+        </section>
+
+        <!-- Splits / Laps Table & HR Zones / CTL-ATL-TSB / VO2max -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+          <!-- Splits -->
+          <article class="lg:col-span-5 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Zwischenzeiten (Splits)</h2>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-light-outline-variant">
+                    <th class="py-gutter-xs font-label text-label-sm text-light-on-surface-variant">km</th>
+                    <th class="py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Pace</th>
+                    <th class="py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Ø HF</th>
+                    <th class="py-gutter-xs font-label text-label-sm text-light-on-surface-variant text-right">Höhe</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-light-outline-variant tabular-nums font-body text-body-md">
+                  <tr><td class="py-gutter-xs">1–3</td><td class="py-gutter-xs">4:44 /km</td><td class="py-gutter-xs">154 bpm</td><td class="py-gutter-xs text-right">+18 m</td></tr>
+                  <tr><td class="py-gutter-xs">4–6</td><td class="py-gutter-xs">4:40 /km</td><td class="py-gutter-xs">160 bpm</td><td class="py-gutter-xs text-right">+42 m</td></tr>
+                  <tr><td class="py-gutter-xs">7–9</td><td class="py-gutter-xs">4:37 /km</td><td class="py-gutter-xs">164 bpm</td><td class="py-gutter-xs text-right">+36 m</td></tr>
+                  <tr><td class="py-gutter-xs">10–12</td><td class="py-gutter-xs">4:35 /km</td><td class="py-gutter-xs">166 bpm</td><td class="py-gutter-xs text-right">+29 m</td></tr>
+                  <tr><td class="py-gutter-xs">13–14,2</td><td class="py-gutter-xs font-semibold text-light-primary">4:31 /km</td><td class="py-gutter-xs">168 bpm</td><td class="py-gutter-xs text-right">+20 m</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+
+          <!-- HR Zones, Thresholds, Load & VO2max -->
+          <article class="lg:col-span-7 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-lg">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Herzfrequenzzonen &amp; Leistungsdaten</h2>
+              <button type="button" onclick="toggleThresholds()" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">tune</span>
+                <span>Schwellenwerte anpassen</span>
+              </button>
+            </div>
+
+            <!-- Editable Thresholds Drawer -->
+            <div id="thresholds-box" class="hidden grid-cols-2 sm:grid-cols-4 gap-gutter-sm p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant">
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-light-on-surface-variant">LTHR (bpm)</span>
+                <input type="number" value="172" class="rounded border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-body-md tabular-nums">
+              </label>
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-light-on-surface-variant">Max HF (bpm)</span>
+                <input type="number" value="191" class="rounded border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-body-md tabular-nums">
+              </label>
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-light-on-surface-variant">Schwelle (/km)</span>
+                <input type="text" value="4:15" class="rounded border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-body-md tabular-nums">
+              </label>
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-light-on-surface-variant">Rad FTP (W)</span>
+                <input type="number" value="265" class="rounded border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-body-md tabular-nums">
+              </label>
+            </div>
+
+            <!-- Zone Bars -->
+            <div class="flex flex-col gap-gutter-sm tabular-nums">
+              <div class="grid grid-cols-12 items-center gap-gutter-sm">
+                <span class="col-span-3 font-label text-label-sm text-light-on-surface-variant">Z1 · Regeneration</span>
+                <div class="col-span-7 h-2.5 rounded-full bg-light-surface-container-high overflow-hidden"><div class="h-full bg-light-outline rounded-full" style="width: 6%;"></div></div>
+                <span class="col-span-2 text-right font-body text-body-sm">4 Min</span>
+              </div>
+              <div class="grid grid-cols-12 items-center gap-gutter-sm">
+                <span class="col-span-3 font-label text-label-sm text-light-on-surface-variant">Z2 · Grundlage</span>
+                <div class="col-span-7 h-2.5 rounded-full bg-light-surface-container-high overflow-hidden"><div class="h-full bg-light-primary-container rounded-full" style="width: 24%;"></div></div>
+                <span class="col-span-2 text-right font-body text-body-sm">16 Min</span>
+              </div>
+              <div class="grid grid-cols-12 items-center gap-gutter-sm">
+                <span class="col-span-3 font-label text-label-sm text-light-primary">Z3 · Tempo</span>
+                <div class="col-span-7 h-2.5 rounded-full bg-light-surface-container-high overflow-hidden"><div class="h-full bg-light-primary rounded-full" style="width: 58%;"></div></div>
+                <span class="col-span-2 text-right font-body text-body-sm font-semibold text-light-primary">38 Min</span>
+              </div>
+              <div class="grid grid-cols-12 items-center gap-gutter-sm">
+                <span class="col-span-3 font-label text-label-sm text-light-on-surface-variant">Z4 · Schwelle</span>
+                <div class="col-span-7 h-2.5 rounded-full bg-light-surface-container-high overflow-hidden"><div class="h-full bg-light-secondary rounded-full" style="width: 12%;"></div></div>
+                <span class="col-span-2 text-right font-body text-body-sm">8 Min</span>
+              </div>
+            </div>
+
+            <!-- CTL/ATL/TSB + VO2max + PBs -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md pt-gutter-md border-t border-light-outline-variant">
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-light-on-surface-variant">Belastung (Banister-TRIMP)</span>
+                <span class="font-metric text-metric-md text-light-on-surface tabular-nums">CTL 64 · ATL 71 · TSB -7</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant">42d Fitness / 7d Ermüdung</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-light-on-surface-variant">VO₂max-Trend</span>
+                <span class="font-metric text-metric-md text-light-primary tabular-nums">56 ml/kg/min (+2)</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant">Quelle: Apple Watch Ultra 2</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-light-on-surface-variant">Bestleistungen (Laufen)</span>
+                <span class="font-body text-body-sm text-light-on-surface tabular-nums">5 km: 19:42 · 10 km: 41:18</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Halbmarathon: 1:31:05</span>
+              </div>
+            </div>
+          </article>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    var sportData = {
+      run: { title: 'Tempodauerlauf am See', sub: 'Sonntag, 29. November · 16:30 Uhr · Apple Watch Ultra 2', dist: '14,2 km', time: '1:05:48', paceLabel: 'Ø Pace', pace: '4:38 /km', hr: '162 bpm', extraLabel: 'Höhenmeter & Kadenz', extra: '+145 hm · 178 spm' },
+      bike: { title: 'Fjord-Runde Grundlagentour', sub: 'Samstag, 28. November · 09:45 Uhr · FIT-Upload', dist: '54,8 km', time: '1:48:20', paceLabel: 'Ø Tempo', pace: '30,4 km/h', hr: '144 bpm', extraLabel: 'Leistung & Höhe', extra: '218 W · +520 hm' },
+      hike: { title: 'Gipfelanstieg Nordgrat', sub: 'Sonntag, 22. November · 10:15 Uhr · GPX-Import', dist: '11,6 km', time: '3:14:00', paceLabel: 'Ø Tempo', pace: '16:43 /km', hr: '126 bpm', extraLabel: 'Höhenmeter', extra: '+780 hm · -780 hm' },
+      swim: { title: 'Bahnen-Technik & GA1', sub: 'Freitag, 27. November · 07:10 Uhr · Apple Watch Ultra 2', dist: '2.200 m', time: '42:10', paceLabel: 'Ø Pace', pace: '1:55 /100m', hr: '138 bpm', extraLabel: 'Becken & SWOLF', extra: '25 m · SWOLF 34' }
+    };
+
+    function selectSport(key, btn) {
+      var d = sportData[key];
+      document.getElementById('activity-title').textContent = d.title;
+      document.getElementById('activity-subtitle').textContent = d.sub;
+      document.getElementById('m-dist').textContent = d.dist;
+      document.getElementById('m-time').textContent = d.time;
+      document.getElementById('m-pace-label').textContent = d.paceLabel;
+      document.getElementById('m-pace').textContent = d.pace;
+      document.getElementById('m-hr').textContent = d.hr;
+      document.getElementById('m-extra-label').textContent = d.extraLabel;
+      document.getElementById('m-extra').textContent = d.extra;
+
+      document.querySelectorAll('.detail-sport-tab').forEach(function(b) {
+        var active = b === btn;
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+        b.classList.toggle('bg-light-surface-container-lowest', active);
+        b.classList.toggle('text-light-primary', active);
+        b.classList.toggle('border', active);
+        b.classList.toggle('border-light-outline-variant', active);
+        b.classList.toggle('text-light-on-surface-variant', !active);
+      });
+    }
+
+    function toggleEditPanel() {
+      var p = document.getElementById('edit-panel');
+      p.classList.toggle('hidden');
+      p.classList.toggle('flex');
+    }
+
+    function toggleThresholds() {
+      var t = document.getElementById('thresholds-box');
+      t.classList.toggle('hidden');
+      t.classList.toggle('grid');
+    }
+
+    function setAiState(state, btn) {
+      ['ready', 'wait', 'result'].forEach(function(s) {
+        var el = document.getElementById('ai-' + s);
+        el.classList.toggle('hidden', s !== state);
+        el.classList.toggle('flex', s === state);
+      });
+      document.querySelectorAll('.ai-state-btn').forEach(function(b) {
+        var active = b === btn;
+        b.classList.toggle('bg-light-surface-container-lowest', active);
+        b.classList.toggle('text-light-primary', active);
+        b.classList.toggle('border', active);
+        b.classList.toggle('border-light-outline-variant', active);
+        b.classList.toggle('text-light-on-surface-variant', !active);
+      });
+    }
+  </script>
+
+
+</body></html>
