@@ -47,6 +47,8 @@ function httpContext(request: Partial<IdentifiedRequest>): ExecutionContext {
   return {
     getType: () => 'http',
     switchToHttp: () => ({ getRequest: () => request }),
+    getHandler: () => () => undefined,
+    getClass: () => class {},
   } as unknown as ExecutionContext;
 }
 

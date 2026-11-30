@@ -74,6 +74,7 @@ describe.skipIf(auth === undefined)('Sign in with Apple tokens (e2e, local Supab
     if (apple === undefined) return;
     apple.calls.length = 0;
     apple.revokeStatus = 200;
+    apple.hold = Promise.resolve();
   });
 
   /**
@@ -166,6 +167,25 @@ describe.skipIf(auth === undefined)('Sign in with Apple tokens (e2e, local Supab
       status: 503,
       code: 'apple_unavailable',
     });
+  });
+
+  it('stores nothing from a capture still waiting on Apple when the account is deleted and purged', async () => {
+    const session = await user(true);
+    let release!: () => void;
+    apple.hold = new Promise((resolve) => (release = resolve));
+    const capture = store(session, { client: 'ios', authorizationCode: 'slow-code' }).then((res) => res);
+    // Apple has the request; no database connection is held meanwhile.
+    while (!apple.calls.some((call) => call.fields['code'] === 'slow-code'))
+      await new Promise((r) => setTimeout(r, 10));
+    const deletion = await http(app)
+      .delete('/v1/me')
+      .set('authorization', `Bearer ${session.accessToken}`)
+      .send({ confirmation: 'DELETE' });
+    expect(deletion.status).toBe(202);
+    expect((await runPendingDeletions(deps, (_userId, error) => expect.fail(String(error)))).failed).toEqual([]);
+    release();
+    expect((await capture).body).toMatchObject({ status: 401, code: 'device_revoked' });
+    expect(await storedTokens(session.userId)).toEqual([]);
   });
 
   it('revokes every token with its own client ID when the account is purged, and retries if Apple fails', async () => {

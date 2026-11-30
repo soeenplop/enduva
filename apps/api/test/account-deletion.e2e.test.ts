@@ -7,7 +7,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { authUserDeleter } from '../src/account-deletion/auth-admin.js';
-import { type PurgeDeps, runPendingDeletions, withActiveUser } from '../src/account-deletion/purge.js';
+import { type PurgeDeps, RetryBackoff, runPendingDeletions, withActiveUser } from '../src/account-deletion/purge.js';
 import { createFirstProfile } from '../src/auth/account-status.js';
 import { deleteUserObjects, supabaseStorage } from '../src/storage/storage.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
@@ -198,6 +198,40 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     expect(await jobsLeft(otherJobs)).toBe(2);
     expect((await getMe(other)).status).toBe(200);
     expect(await withActiveUser(deps.db, other.userId, () => Promise.resolve('ran'))).toBe('ran');
+  });
+
+  it("doesn't let a purge that keeps failing hold up the deletions behind it", async () => {
+    const [failing, plain] = [await user(), await user()];
+    for (const session of [failing, plain]) expect((await getMe(session)).status).toBe(200);
+    await admin.execute(
+      sql`insert into app.apple_tokens (user_id, client_id, refresh_token_ciphertext)
+          values (${failing.userId}, 'de.enduva.app', 'ciphertext')`,
+    );
+    expect((await deleteMe(failing, { confirmation: 'DELETE' })).status).toBe(202);
+    expect((await deleteMe(plain, { confirmation: 'DELETE' })).status).toBe(202);
+    // Apple is down for the first user's revocation; one deletion per run, so the failing one fills the batch.
+    const appleDown: PurgeDeps = {
+      ...deps,
+      revokeAppleToken: (userId) =>
+        userId === failing.userId ? Promise.reject(new Error('Apple down')) : Promise.resolve(),
+    };
+    const backoff = new RetryBackoff();
+    const failed: string[] = [];
+    for (let run = 0; run < 5; run++)
+      await runPendingDeletions(appleDown, (userId) => failed.push(userId), { backoff, limit: 1 });
+    const completed = async (userId: string) =>
+      (
+        await admin.execute<{ done: boolean }>(
+          sql`select completed_at is not null as done from app.account_deletions where user_id = ${userId}`,
+        )
+      ).rows[0]?.done;
+    expect(await completed(plain.userId)).toBe(true);
+    expect(await completed(failing.userId)).toBe(false);
+    // Tried once, then backed off; its token is still there for the retry.
+    expect(failed.filter((userId) => userId === failing.userId)).toHaveLength(1);
+    expect((await rowsOf(failing.userId))['apple_tokens']).toBe(1);
+    await runPendingDeletions(deps, (_userId, error) => expect.fail(String(error)));
+    expect(await completed(failing.userId)).toBe(true);
   });
 
   it('keeps the purge pending on a 404 that is no `user_not_found`', async () => {

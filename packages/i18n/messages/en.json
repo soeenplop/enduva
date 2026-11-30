@@ -122,5 +122,6 @@
   "sign_in_apple": "Continue with Apple",
   "profile_delete_apple_text": "You sign in with Apple. Confirm with Apple first, so that deleting your account also removes Enduva from your Apple ID.",
   "profile_delete_apple_button": "Confirm with Apple",
-  "profile_delete_apple_manual": "If that doesn't work, delete your account anyway and then remove Enduva yourself: on your iPhone under Settings → your name → Sign-In & Security → Sign in with Apple, or at account.apple.com."
+  "profile_delete_apple_manual": "If that doesn't work, delete your account anyway and then remove Enduva yourself: on your iPhone under Settings → your name → Sign-In & Security → Sign in with Apple, or at account.apple.com.",
+  "profile_delete_apple_unknown": "We couldn't check whether you sign in with Apple. If you do, remove Enduva yourself after deleting your account: on your iPhone under Settings → your name → Sign-In & Security → Sign in with Apple, or at account.apple.com."
 }

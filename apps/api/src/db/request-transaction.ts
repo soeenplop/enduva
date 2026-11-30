@@ -5,7 +5,9 @@ import {
   Inject,
   Injectable,
   type NestInterceptor,
+  SetMetadata,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { type Database, type Transaction, type VerifiedClaims, withUserTx } from '@enduva/db';
 import type { Request } from 'express';
 import { defer, lastValueFrom, type Observable } from 'rxjs';
@@ -14,6 +16,25 @@ import { assertActiveAccount } from '../auth/account-status.js';
 import { DATABASE } from './database.js';
 
 const TRANSACTION = Symbol('enduva.request-transaction');
+const OWN_TRANSACTIONS = Symbol('enduva.own-transactions');
+
+/**
+ * A handler that calls a slow third party (Apple) gets no request transaction, so it never holds a pooled
+ * connection while it waits. It opens its own short ones with `withRequestUser`, each with the same account check.
+ */
+export const OwnTransactions = () => SetMetadata(OWN_TRANSACTIONS, true);
+
+/** One transaction for the verified user, with the request's session and account check first. */
+export function withRequestUser<T>(
+  db: Database,
+  claims: VerifiedClaims,
+  fn: (tx: Transaction) => Promise<T>,
+): Promise<T> {
+  return withUserTx(db, claims, async (tx) => {
+    await assertActiveAccount(tx, claims);
+    return fn(tx);
+  });
+}
 
 /**
  * The request as the database layer sees it. The auth guard sets `claims` once it has verified the access token
@@ -33,10 +54,15 @@ export interface IdentifiedRequest extends Request {
  */
 @Injectable()
 export class TransactionInterceptor implements NestInterceptor {
-  constructor(@Inject(DATABASE) private readonly db: Database) {}
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    private readonly reflector: Reflector = new Reflector(),
+  ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     if (context.getType() !== 'http') return next.handle();
+    const own = this.reflector.getAllAndOverride<boolean>(OWN_TRANSACTIONS, [context.getHandler(), context.getClass()]);
+    if (own === true) return next.handle();
     const request = context.switchToHttp().getRequest<IdentifiedRequest>();
     const { claims } = request;
     if (claims === undefined) return next.handle();

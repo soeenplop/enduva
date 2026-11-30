@@ -362,6 +362,10 @@ function DeleteAccount({ userId, onDeleted }: Readonly<{ userId: string; onDelet
     staleTime: 0,
   });
   const appleReauth = apple.data?.linked === true && !apple.data.revocable;
+  // The final step waits for the answer, so an Apple account always sees the re-auth or the manual instructions.
+  // Unknown (the lookup failed): deletion stays possible, with the instructions in case the account uses Apple.
+  const appleLoading = apple.isPending;
+  const appleUnknown = !apple.isPending && (apple.isError || apple.data === null);
 
   async function confirm() {
     setStep('pending');
@@ -398,9 +402,15 @@ function DeleteAccount({ userId, onDeleted }: Readonly<{ userId: string; onDelet
             {m.profile_delete_confirm_text()}
           </p>
           {appleReauth && <AppleReauth />}
+          {appleUnknown && <p className="text-muted">{m.profile_delete_apple_unknown()}</p>}
           {step === 'failed' && <p className="text-danger">{m.profile_delete_error()}</p>}
           <div className="flex flex-wrap gap-3">
-            <button type="button" className={dangerButton} disabled={step === 'pending'} onClick={() => void confirm()}>
+            <button
+              type="button"
+              className={dangerButton}
+              disabled={step === 'pending' || appleLoading}
+              onClick={() => void confirm()}
+            >
               {m.profile_delete_confirm()}
             </button>
             <button

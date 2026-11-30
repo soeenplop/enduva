@@ -30,6 +30,16 @@ export class AppleAuthError extends Error {
   }
 }
 
+/** Apple's OAuth error codes; anything else is logged as `unexpected_response`, so no upstream text reaches a log. */
+const APPLE_ERRORS = new Set([
+  'invalid_request',
+  'invalid_client',
+  'invalid_grant',
+  'unauthorized_client',
+  'unsupported_grant_type',
+  'invalid_scope',
+]);
+
 const SECRET_TTL_S = 300;
 const TIMEOUT_MS = 10_000;
 
@@ -120,7 +130,10 @@ export class AppleAuth {
     }
     if (!response.ok) {
       const code = body['error'];
-      throw new AppleAuthError(response.status, typeof code === 'string' ? code : 'unexpected_response');
+      throw new AppleAuthError(
+        response.status,
+        typeof code === 'string' && APPLE_ERRORS.has(code) ? code : 'unexpected_response',
+      );
     }
     return body;
   }

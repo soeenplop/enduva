@@ -10,8 +10,9 @@ export interface StoredAppleToken {
 
 /**
  * Revokes one stored Apple token with its own client ID (TN3194), for the account purge. Resolves when the
- * authorization is revoked or can't be anymore: Apple calls the token invalid, or it doesn't decrypt (another key,
- * nothing Apple would accept). Throws, so the purge stays pending and retries, if Apple isn't configured or fails.
+ * authorization is revoked or can't be anymore (Apple calls the token invalid). Throws, so the purge stays pending,
+ * keeps the token and retries, if Apple isn't configured or fails, or if the token doesn't decrypt: a wrong
+ * `APPLE_TOKEN_ENCRYPTION_KEY` must not cost the only copy of the token; with the right key the retry succeeds.
  */
 export function appleTokenRevoker(
   config: AppleConfig | undefined,
@@ -19,7 +20,7 @@ export function appleTokenRevoker(
   return async (userId, { clientId, ciphertext }) => {
     if (config === undefined) throw new AppleAuthError(503, 'not_configured');
     const refreshToken = decryptToken(config.encryptionKey, userId, clientId, ciphertext);
-    if (refreshToken === undefined) return;
+    if (refreshToken === undefined) throw new AppleAuthError(500, 'token_unreadable');
     try {
       await config.auth.revoke(clientId, refreshToken);
     } catch (error) {
