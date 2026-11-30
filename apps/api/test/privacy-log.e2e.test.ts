@@ -1,11 +1,18 @@
 // Privacy event log (task G1.3, ADR-0007) against its local stand-in: a database of its own on the local Supabase
-// Postgres. Appends are idempotent and durable, events come back in log order, and nothing can change or remove one.
+// Postgres, provisioned with an owner and a runtime role. Appends are idempotent and durable, events come back in log
+// order, the runtime role can neither change history nor the schema, and an unprovisioned log fails loudly.
 import { randomUUID } from 'node:crypto';
 
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { type LoggedEvent, type PrivacyLog, postgresPrivacyLog } from '../src/privacy-log/log.js';
+import {
+  type LoggedEvent,
+  type PrivacyLog,
+  PrivacyLogUnprovisionedError,
+  postgresPrivacyLog,
+} from '../src/privacy-log/log.js';
+import { provisionPrivacyLog } from '../src/privacy-log/provision.js';
 import { localAuth } from './local-supabase.js';
 import { privacyLogStandIn, type StandIn } from './privacy-log-standin.js';
 
@@ -35,7 +42,7 @@ describe.skipIf(!running)('privacy event log (local stand-in)', () => {
   it('stores each event once, in log order, and reads it back', async () => {
     const userId = randomUUID();
     const id = randomUUID();
-    // Two processes opening a fresh log at once both set up the schema.
+    // Two processes writing the same event at once store it once.
     const other = postgresPrivacyLog(standIn.url);
     await Promise.all([
       log.append({ type: 'account_deletion', userId }, id),
@@ -78,18 +85,68 @@ describe.skipIf(!running)('privacy event log (local stand-in)', () => {
     await expect(log.append({ type: 'account_deletion', userId: 'not-a-uuid' })).rejects.toThrow();
   });
 
-  it('is append-only: no update, delete or truncate', async () => {
-    const client = new pg.Client({ connectionString: standIn.url });
+  async function attempts(url: string, statements: readonly string[]): Promise<string[]> {
+    const client = new pg.Client({ connectionString: url });
     await client.connect();
     try {
-      for (const statement of [
-        `update privacy_events set user_id = gen_random_uuid()`,
-        `delete from privacy_events`,
-        `truncate privacy_events`,
-      ])
-        await expect(client.query(statement)).rejects.toThrow(/append-only/);
+      const outcomes: string[] = [];
+      for (const statement of statements)
+        outcomes.push(
+          await client.query(statement).then(
+            () => 'allowed',
+            (error: { code?: string; message: string }) => `${error.code}: ${error.message}`,
+          ),
+        );
+      return outcomes;
     } finally {
       await client.end();
+    }
+  }
+
+  const rewrites = [
+    `update privacy_events set user_id = gen_random_uuid()`,
+    `delete from privacy_events`,
+    `truncate privacy_events`,
+  ];
+
+  it('gives the runtime role no way to change history or the schema', async () => {
+    const outcomes = await attempts(standIn.url, [
+      ...rewrites,
+      `alter table privacy_events disable trigger privacy_events_no_update`,
+      `drop trigger privacy_events_no_update on privacy_events`,
+      `alter table privacy_events drop constraint privacy_events_id_key`,
+      `drop table privacy_events`,
+      `create table privacy_events_copy (id int)`,
+      `create or replace function privacy_events_append_only() returns trigger language plpgsql as $$ begin return new; end $$`,
+    ]);
+    expect(outcomes.every((outcome) => /^42501: (permission denied|must be owner)/.test(outcome))).toBe(true);
+  });
+
+  it('keeps history append-only for the owner too', async () => {
+    const outcomes = await attempts(standIn.ownerUrl, rewrites);
+    expect(outcomes.every((outcome) => outcome.includes('append-only'))).toBe(true);
+  });
+
+  it('provisions idempotently, also twice at once, and keeps the events', async () => {
+    const before = (await all(log)).length;
+    const role = new URL(standIn.url).username;
+    const password = decodeURIComponent(new URL(standIn.url).password);
+    const again = () => provisionPrivacyLog({ ownerUrl: standIn.ownerUrl, appRole: role, appPassword: password });
+    await Promise.all([again(), again()]);
+    expect(await all(log)).toHaveLength(before);
+  });
+
+  it('fails loudly on an unprovisioned database instead of returning an empty history', async () => {
+    const empty = await privacyLogStandIn({ provisioned: false });
+    const unprovisioned = postgresPrivacyLog(empty.url);
+    try {
+      await expect(all(unprovisioned)).rejects.toBeInstanceOf(PrivacyLogUnprovisionedError);
+      await expect(unprovisioned.append({ type: 'account_deletion', userId: randomUUID() })).rejects.toBeInstanceOf(
+        PrivacyLogUnprovisionedError,
+      );
+    } finally {
+      await unprovisioned.close();
+      await empty.drop();
     }
   });
 

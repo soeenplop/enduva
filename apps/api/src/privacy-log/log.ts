@@ -42,34 +42,29 @@ export interface PrivacyLog {
   close(): Promise<void>;
 }
 
-/** The log's schema, applied idempotently before first use (see the trigger: append-only). */
-export const SCHEMA = `
-create table if not exists privacy_events (
-  seq bigint generated always as identity primary key,
-  id uuid not null unique,
-  type text not null check (type in ('account_deletion', 'consent_change', 'health_data_purge')),
-  user_id uuid not null,
-  payload jsonb not null default '{}'::jsonb,
-  recorded_at timestamptz not null default now()
-);
-create index if not exists privacy_events_user_idx on privacy_events (user_id, seq);
-create or replace function privacy_events_append_only() returns trigger language plpgsql as $$
-begin
-  raise exception 'privacy_events is append-only' using errcode = 'insufficient_privilege';
-end
-$$;
-create or replace trigger privacy_events_no_update before update or delete on privacy_events
-  for each row execute function privacy_events_append_only();
-create or replace trigger privacy_events_no_truncate before truncate on privacy_events
-  for each statement execute function privacy_events_append_only();
-`;
-
-/** Serialises concurrent schema setup (two processes starting at once). */
-const SCHEMA_LOCK = 7_301_013;
 const PAGE = 1000;
 const TIMEOUT_MS = 5_000;
 
-/** The log in the Postgres database at `connectionString` (the `privacy-log` service, ADR-0007). */
+/** The log's table doesn't exist: the database was never provisioned (./provision.ts) or is the wrong one. */
+export class PrivacyLogUnprovisionedError extends Error {
+  override readonly name = 'PrivacyLogUnprovisionedError';
+
+  constructor() {
+    super('The privacy event log is not provisioned in this database');
+  }
+}
+
+/** `undefined_table`: the runtime role never creates the log, so a missing table means a missing log. */
+function unprovisioned(error: unknown): never {
+  if ((error as { code?: unknown }).code === '42P01') throw new PrivacyLogUnprovisionedError();
+  throw error;
+}
+
+/**
+ * The log in the Postgres database at `connectionString` (the `privacy-log` service, ADR-0007), as the runtime role:
+ * INSERT and SELECT on the provisioned table, nothing else. It never creates the log; reading or writing an
+ * unprovisioned database rejects with `PrivacyLogUnprovisionedError` instead of returning an empty history.
+ */
 export function postgresPrivacyLog(connectionString: string, max = 2): PrivacyLog {
   const pool = new pg.Pool({
     connectionString,
@@ -81,50 +76,33 @@ export function postgresPrivacyLog(connectionString: string, max = 2): PrivacyLo
   // An idle client that fails is dropped by the pool; the next call reconnects.
   pool.on('error', () => undefined);
 
-  let ready: Promise<void> | undefined;
-  const ensureSchema = (): Promise<void> =>
-    (ready ??= (async () => {
-      const client = await pool.connect();
-      try {
-        await client.query('begin');
-        await client.query('select pg_advisory_xact_lock($1)', [SCHEMA_LOCK]);
-        await client.query(SCHEMA);
-        await client.query('commit');
-        client.release();
-      } catch (error) {
-        client.release(true);
-        throw error;
-      }
-    })().catch((error: unknown) => {
-      ready = undefined;
-      throw error;
-    }));
-
   return {
     async append(event, id = randomUUID()) {
       const { type, userId, ...payload } = PrivacyEvent.parse(event);
-      await ensureSchema();
       // Autocommit: the query resolves after the commit is flushed.
-      await pool.query(
-        `insert into privacy_events (id, type, user_id, payload) values ($1, $2, $3, $4) on conflict (id) do nothing`,
-        [id, type, userId, JSON.stringify(payload)],
-      );
+      await pool
+        .query(
+          `insert into privacy_events (id, type, user_id, payload) values ($1, $2, $3, $4) on conflict (id) do nothing`,
+          [id, type, userId, JSON.stringify(payload)],
+        )
+        .catch(unprovisioned);
     },
     async *events() {
-      await ensureSchema();
       for (let after = '0'; ;) {
-        const { rows } = await pool.query<{
-          seq: string;
-          id: string;
-          type: string;
-          user_id: string;
-          payload: Record<string, unknown>;
-          recorded_at: Date;
-        }>(
-          `select seq::text, id, type, user_id, payload, recorded_at from privacy_events
+        const { rows } = await pool
+          .query<{
+            seq: string;
+            id: string;
+            type: string;
+            user_id: string;
+            payload: Record<string, unknown>;
+            recorded_at: Date;
+          }>(
+            `select seq::text, id, type, user_id, payload, recorded_at from privacy_events
            where seq > $1 order by privacy_events.seq limit ${PAGE}`,
-          [after],
-        );
+            [after],
+          )
+          .catch(unprovisioned);
         for (const row of rows) {
           const event = PrivacyEvent.parse({ ...row.payload, type: row.type, userId: row.user_id });
           yield { ...event, seq: BigInt(row.seq), id: row.id, recordedAt: row.recorded_at };
