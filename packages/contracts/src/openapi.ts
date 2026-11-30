@@ -7,6 +7,14 @@ import { DataExport } from './data-export.js';
 import { HealthStatus } from './health.js';
 import { AccountDeletion, Me, MeUpdate } from './me.js';
 import { Problem, PROBLEM_CONTENT_TYPE } from './problem.js';
+import {
+  SyncPullQuery,
+  SyncPullResponse,
+  SyncPushRequest,
+  SyncPushResponse,
+  SyncSnapshotQuery,
+  SyncSnapshotResponse,
+} from './sync.js';
 
 /** An error answered as problem details; `headers` adds the ones that status always carries. */
 const problem = (description: string, headers?: ZodOpenApiResponseObject['headers']): ZodOpenApiResponseObject => ({
@@ -259,6 +267,51 @@ export const openApiDocument = createDocument(
             '404': problem('`not_found`: no export is ready (none requested, still pending, failed or expired)'),
             ...authenticatedErrors,
             '503': problem('`database_unavailable`, `auth_unavailable` or `storage_unavailable`'),
+          },
+        },
+      },
+
+      '/v1/sync/push': {
+        post: {
+          operationId: 'syncPush',
+          summary: 'Apply a batch of outbox mutations',
+          description:
+            'Applied in order, in one transaction. Each mutation gets a result; a mutation id applied before returns its stored result with `duplicate: true` and is never applied twice. See ADR-0004.',
+          requestBody: { required: true, content: { 'application/json': { schema: SyncPushRequest } } },
+          responses: {
+            '200': json('One result per mutation', SyncPushResponse, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: the body is not a valid batch. Echoes no input'),
+            '413': problem('`payload_too_large`'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/sync/pull': {
+        get: {
+          operationId: 'syncPull',
+          summary: 'Changes after a cursor',
+          description:
+            'Rows and tombstones after `cursor`, in commit order, each once in its current state. Repeat with the returned cursor while `hasMore`.',
+          requestParams: { query: SyncPullQuery },
+          responses: {
+            '200': json('A page of changes', SyncPullResponse, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid cursor or limit'),
+            '410': problem('`sync_cursor_expired`: deletes after the cursor were purged. Fetch a snapshot'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/sync/snapshot': {
+        get: {
+          operationId: 'syncSnapshot',
+          summary: 'Every live row, for a full resync',
+          description:
+            'Page through with `nextPage`, then pull from the last page’s `cursor`. Rows written meanwhile arrive through that pull.',
+          requestParams: { query: SyncSnapshotQuery },
+          responses: {
+            '200': json('A page of the snapshot', SyncSnapshotResponse, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid page token or limit'),
+            ...authenticatedErrors,
           },
         },
       },
