@@ -137,6 +137,23 @@
         }
       }
     },
+    "consent.grantedOn %@" : {
+      "comment" : "Settings: when a consent was given; the argument is a date.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erteilt am %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Given on %@"
+          }
+        }
+      }
+    },
     "consent.health_data.text.2026-11-draft" : {
       "comment" : "DRAFT pending owner approval: health-data consent text, version 2026-11-draft.",
       "localizations" : {
@@ -222,6 +239,40 @@
         }
       }
     },
+    "consent.review" : {
+      "comment" : "Settings: open a consent's text to give it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ansehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review"
+          }
+        }
+      }
+    },
+    "consent.texts" : {
+      "comment" : "Settings: open all consent texts.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einwilligungstexte lesen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read the consent texts"
+          }
+        }
+      }
+    },
     "consent.title" : {
       "comment" : "Title of the consent settings.",
       "localizations" : {
@@ -252,6 +303,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Withdraw consent"
+          }
+        }
+      }
+    },
+    "consent.withdrawShort" : {
+      "comment" : "Settings: withdraw one consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widerrufen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdraw"
           }
         }
       }
@@ -405,6 +473,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deletes your account and all of your data for good. This can't be undone."
+          }
+        }
+      }
+    },
+    "delete.title" : {
+      "comment" : "Settings: the account deletion card's title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto endgültig löschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete your account permanently"
           }
         }
       }
@@ -1055,23 +1140,6 @@
         }
       }
     },
-    "profile.email" : {
-      "comment" : "Label of the account's email address on the profile screen.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "E-Mail"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Email"
-          }
-        }
-      }
-    },
     "profile.error.consent" : {
       "comment" : "Saving body data needs the health-data consent.",
       "localizations" : {
@@ -1289,6 +1357,176 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not specified"
+          }
+        }
+      }
+    },
+    "settings.about.title" : {
+      "comment" : "Settings card title: about the app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über Enduva"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About Enduva"
+          }
+        }
+      }
+    },
+    "settings.consents.note" : {
+      "comment" : "Settings: consents card note.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenexport und Kontolöschung bleiben auch nach einem Widerruf möglich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data export and account deletion stay available after a withdrawal."
+          }
+        }
+      }
+    },
+    "settings.dataSources" : {
+      "comment" : "Settings: link to the website's data sources and attributions.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenquellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data sources"
+          }
+        }
+      }
+    },
+    "settings.devices.text" : {
+      "comment" : "Settings: why no device is connected yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Import aus Apple Health und die Apple-Watch-App kommen noch."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importing from Apple Health and the Apple Watch app are coming."
+          }
+        }
+      }
+    },
+    "settings.devices.title" : {
+      "comment" : "Settings card title: connected devices.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geräte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devices"
+          }
+        }
+      }
+    },
+    "settings.export.open" : {
+      "comment" : "Settings: open the web app's profile for the export.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web-App öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the web app"
+          }
+        }
+      }
+    },
+    "settings.export.text" : {
+      "comment" : "Settings: where the data export is.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lade alle deine Daten als ZIP-Datei in der Web-App herunter."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download all of your data as a ZIP file in the web app."
+          }
+        }
+      }
+    },
+    "settings.export.title" : {
+      "comment" : "Settings card title: data export.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenexport"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data export"
+          }
+        }
+      }
+    },
+    "settings.notConnected" : {
+      "comment" : "Settings: a device or service that isn't connected.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht verbunden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not connected"
+          }
+        }
+      }
+    },
+    "settings.profile.title" : {
+      "comment" : "Profile card title in settings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Profil"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your profile"
           }
         }
       }

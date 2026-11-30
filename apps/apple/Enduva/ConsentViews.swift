@@ -95,3 +95,53 @@ struct ConsentsView: View {
         .refreshable { await model.load() }
     }
 }
+
+/// Settings: each consent with its state and date. Withdrawing takes one tap; giving one opens its text first.
+struct ConsentSettingsCard: View {
+    let model: ConsentsModel
+
+    var body: some View {
+        FjordCard(spacing: 12) {
+            CardTitle(text: "consent.title")
+            Text("settings.consents.note").font(.footnote).foregroundStyle(Palette.muted)
+            ConsentFailure(model: model).font(.footnote)
+            ForEach(ConsentPurpose.allCases, id: \.self) { purpose in
+                row(purpose)
+            }
+            NavigationLink("consent.texts") { ConsentsView(model: model) }.font(.subheadline.weight(.semibold))
+                .foregroundStyle(Palette.primary)
+        }
+        .task { await model.load() }
+    }
+
+    private func row(_ purpose: ConsentPurpose) -> some View {
+        let consent = model.consents[purpose]
+        let granted = consent?.granted == true
+        return HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                purpose.title.font(.subheadline.weight(.semibold))
+                Group {
+                    if granted, let date = consent?.grantedAt {
+                        Text("consent.grantedOn \(date.formatted(date: .numeric, time: .omitted))")
+                    } else {
+                        Text(granted ? "consent.granted" : "consent.notGranted")
+                    }
+                }
+                .font(.footnote).foregroundStyle(Palette.muted)
+            }
+            Spacer()
+            if granted {
+                Button("consent.withdrawShort") { Task { await model.set(purpose, granted: false) } }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.secondary)
+                    .disabled(model.pending.contains(purpose))
+            } else {
+                NavigationLink("consent.review") { ConsentsView(model: model) }.font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.primary)
+            }
+        }
+        .padding(12)
+        .background(Palette.surfaceMuted, in: .rect(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.border))
+    }
+}
