@@ -66,7 +66,7 @@ async function apply(tx: Transaction, entity: SyncEntity | undefined, m: SyncMut
     if (!parsed.success) return rejected('invalid_payload');
     values = parsed.data;
   }
-  const refused = await entity.admit?.(tx);
+  const refused = await entity.admit?.(tx, m.op);
   if (refused !== undefined) return rejected(refused);
 
   const t = tableOf(entity);

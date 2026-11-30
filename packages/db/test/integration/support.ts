@@ -111,6 +111,8 @@ export interface Access {
 
 export interface TableCase {
   readonly name:
+    | 'activities'
+    | 'activity_streams'
     | 'profiles'
     | 'user_settings'
     | 'entitlements'
@@ -127,10 +129,18 @@ export interface TableCase {
    * profile, D has no settings. Other tables take any user with a profile.
    */
   readonly freshUser: string | undefined;
+  /** How many rows each of A and B has in the seed; 1 unless set. */
+  readonly seeded?: number;
   readonly access: Readonly<Record<RuntimeRole, Access>>;
 }
 
 const NO_UPDATE_OR_DELETE = { set: undefined, delete: false } as const;
+
+/** A seeded activity of each full user that has no stream row yet (supabase/seed.sql). */
+const STREAMLESS_ACTIVITY: Readonly<Record<string, string>> = {
+  [USER_A]: '0000000a-0000-4000-8000-0000000000a5',
+  [USER_B]: '0000000b-0000-4000-8000-0000000000b5',
+};
 
 export const TABLE_CASES: readonly TableCase[] = [
   {
@@ -217,6 +227,28 @@ export const TABLE_CASES: readonly TableCase[] = [
     access: {
       enduva_api: { insert: true, ...NO_UPDATE_OR_DELETE },
       enduva_worker: { insert: false, set: undefined, delete: 'expired' },
+    },
+  },
+  {
+    // A synced table (ADR-0004): the stamp trigger refuses another user's row before row-level security does.
+    name: 'activities',
+    newRow: (userId) =>
+      sql`(id, user_id, sport, started_at, time_zone, duration_s, source) values (gen_random_uuid(), ${userId}, 'run', now(), 'Europe/Berlin', 60, 'manual')`,
+    freshUser: undefined,
+    seeded: 2,
+    access: {
+      enduva_api: { insert: true, set: 'title = title', delete: false },
+      enduva_worker: { insert: false, set: undefined, delete: 'expired' },
+    },
+  },
+  {
+    name: 'activity_streams',
+    newRow: (userId) =>
+      sql`(activity_id, user_id, sample_count, duration_s, channels, preview) values (${STREAMLESS_ACTIVITY[userId] ?? null}, ${userId}, 1, 0, '{}', '{}')`,
+    freshUser: undefined,
+    access: {
+      enduva_api: { insert: true, set: 'preview = preview', delete: false },
+      enduva_worker: { insert: false, ...NO_UPDATE_OR_DELETE },
     },
   },
 ];
