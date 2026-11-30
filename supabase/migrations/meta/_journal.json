@@ -120,6 +120,20 @@
       "when": 1796040169955,
       "tag": "20261130120249_sync_security",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796062526953,
+      "tag": "20261130181526_activities",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796062528374,
+      "tag": "20261130181528_activities_security",
+      "breakpoints": true
     }
   ]
 }

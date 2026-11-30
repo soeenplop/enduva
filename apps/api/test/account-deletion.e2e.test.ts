@@ -10,6 +10,7 @@ import { authUserDeleter } from '../src/account-deletion/auth-admin.js';
 import { type PurgeDeps, RetryBackoff, runPendingDeletions, withActiveUser } from '../src/account-deletion/purge.js';
 import { createFirstProfile } from '../src/auth/account-status.js';
 import { deleteUserObjects, supabaseStorage } from '../src/storage/storage.js';
+import { seedActivity } from './activity-fixtures.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
@@ -91,6 +92,7 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
       sql`insert into app.sync_mutations (user_id, mutation_id, entity_id, op, status, reason)
           values (${session.userId}, gen_random_uuid(), gen_random_uuid(), 'delete', 'rejected', 'unknown_entity')`,
     );
+    await seedActivity(admin, session.userId);
     const data = JSON.stringify({ userId: session.userId });
     const { rows } = await admin.execute<{ id: string }>(
       sql`insert into pgboss.job (name, data, state, start_after, output)
