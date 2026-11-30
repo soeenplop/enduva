@@ -1,21 +1,17 @@
 /**
- * The Daybreak mark (sun over bowl, `assets/brand/final`). Decorative: the link around it carries
- * the label. Colors follow the theme tokens, so it also works in dark mode.
+ * The Stitch "Enduva Nordic" mark: a bolt in a rounded fjord-blue square (docs/design/stitch/landing.html).
+ * The bolt is Material Symbols Outlined `bolt` (`@material-symbols/svg-400` 0.49.0, Apache License 2.0;
+ * full text and notice in public/licenses/, served at /licenses/; same as apps/landing).
+ * Decorative: the link around it carries the label. Colors follow the Fjord tokens, also in dark mode.
  */
 export function BrandMark({ size = 32 }: Readonly<{ size?: number }>) {
   return (
-    <svg
-      className="brand-mark"
-      width={size}
-      height={size}
-      viewBox="160 190 704 640"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <circle className="brand-mark-sun" cx="512" cy="351" r="150" />
+    <svg className="brand-mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <rect className="brand-mark-tile" width="32" height="32" rx="8" />
       <path
-        className="brand-mark-bowl"
-        d="M177 521H310C340 634 416 682 512 682S684 634 714 521H847C818 707 686 817 512 817S206 707 177 521Z"
+        className="brand-mark-bolt"
+        transform="translate(7 25) scale(0.01875)"
+        d="m393-165 279-335H492l36-286-253 366h154l-36 255Zm-73 85 40-280H160l360-520h80l-40 320h240L400-80h-80Zm154-396Z"
       />
     </svg>
   );
