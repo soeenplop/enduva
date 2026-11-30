@@ -60,7 +60,7 @@ export interface LegalDocPageProps {
 
 /**
  * A legal page from its texts (src/legal): the draft notice while the owner hasn't approved the text, a table of
- * contents and the sections.
+ * contents (a plain list: the headings carry their own numbers) and the sections.
  */
 export function LegalDocPage({ path, title, texts }: Readonly<LegalDocPageProps>) {
   const doc = texts[getLocale()];
@@ -75,13 +75,13 @@ export function LegalDocPage({ path, title, texts }: Readonly<LegalDocPageProps>
         ) : null}
         <p className="legal-asof">{doc.asOf}</p>
         <nav className="legal-toc" aria-label={m.legal_toc_label()}>
-          <ol>
+          <ul>
             {doc.sections.map((section) => (
               <li key={section.id}>
                 <a href={`#${section.id}`}>{section.title}</a>
               </li>
             ))}
-          </ol>
+          </ul>
         </nav>
         {doc.sections.map((section) => (
           <section key={section.id} aria-labelledby={section.id}>

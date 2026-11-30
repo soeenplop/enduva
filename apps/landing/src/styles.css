@@ -830,6 +830,11 @@ section[id] {
   margin-top: 0;
 }
 
+.legal-doc .legal-toc ul {
+  padding-left: 0;
+  list-style: none;
+}
+
 .legal-asof {
   color: var(--enduva-color-muted);
 }
