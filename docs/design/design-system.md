@@ -1,6 +1,6 @@
 # Enduva design system: Nordic Fjord
 
-Based on the owner's Stitch design "Enduva Nordic" (2026-11-29). The exported screens, screenshots and provenance
+Based on the owner's Stitch design "Enduva Nordic" (2026-11-29). The exported screens and provenance
 are in [`stitch/`](stitch/README.md). This file describes the system in our own terms. Stitch uses Material 3 role
 names (`surface-container-low`, `on-surface-variant`, …), and the table below maps them to our token names.
 
@@ -207,13 +207,15 @@ licences screen.
 
 ### Watch app (`apps/apple/EnduvaWatch`)
 
-Today: a root view only.
+Today: the home glance stack and the licences.
 
 - **Done:** dark-only Fjord palette (`preferredColorScheme(.dark)`, so `Palette` gives `#A1CCED` primary and
   the dark text colors), `AccentColor` = Fjord `primary`, the bolt mark and app icon, and the name in Manrope. The
   OLED black `#0B0F11` is close to the system black, so the Watch keeps the system background.
+  - The glance stack after the Stitch "Apple Watch" screen: the status line, the form and week tile (a dash until
+    there is data) and the next-session card, which says nothing is planned yet.
 - **Later, with features:**
-  - The glance stack: form and week tile, a next-session card with a full-width primary button, and two small
-    tiles (carbs, strength).
+  - The values in the glance stack, the next session's full-width "Start" button and the two small tiles (carbs,
+    strength).
   - Standalone strength logging (Phase 2) is the Watch's main job, so its set-logging screens should follow the
     action-card pattern: eyebrow, big metric, one primary button.

@@ -1,0 +1,130 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enduva Nordic — iPhone Wochenplan &amp; KI-Coach</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col bg-light-surface pb-20">
+
+    <!-- Sticky Header matching iPhone Shell -->
+    <header class="sticky top-0 z-20 bg-light-surface border-b border-light-outline-variant px-gutter-md py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex flex-col">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">KW 48 · Hybrid-Aufbau</span>
+        <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface">Plan &amp; Coach</h1>
+      </div>
+      <img src="images/avatar_lukas.jpg" alt="Lukas Weber" class="w-9 h-9 rounded-full object-cover border border-light-outline-variant" data-stitch-original-src="322de65ca5405ba6===../../images/avatar_lukas.jpg">
+    </header>
+
+    <main class="p-gutter-md flex flex-col gap-gutter-md">
+      <!-- Segmented Switcher -->
+      <div class="grid grid-cols-2 rounded bg-light-surface-container-low p-gutter-xs border border-light-outline-variant" role="tablist">
+        <button type="button" role="tab" aria-selected="true" onclick="setPlanTab(&#39;plan&#39;, this)" class="pc-tab py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary font-label text-label-sm">Wochenplan</button>
+        <button type="button" role="tab" aria-selected="false" onclick="setPlanTab(&#39;coach&#39;, this)" class="pc-tab py-gutter-xs rounded text-light-on-surface-variant font-label text-label-sm">KI-Coach</button>
+      </div>
+
+      <!-- Tab 1: Plan -->
+      <section id="pc-plan" class="flex flex-col gap-gutter-md">
+        <article class="bg-light-surface-container-lowest border border-light-primary rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-light-primary">Plananpassung (Diff)</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">Mo, 30. Nov</span>
+          </div>
+          <p class="font-body text-body-sm text-light-on-surface-variant">
+            Fahrtspiel (10 km) → Regeneration (6 km, Z1–Z2) wegen Vorermüdung (TSB -7).
+          </p>
+          <div class="grid grid-cols-2 gap-gutter-xs">
+            <button type="button" class="py-gutter-xs rounded border border-light-outline-variant font-label text-label-sm">Ablehnen</button>
+            <button type="button" class="py-gutter-xs rounded bg-light-primary text-light-on-primary font-label text-label-sm">Annehmen</button>
+          </div>
+        </article>
+
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center justify-between">
+          <div class="flex flex-col">
+            <span class="font-headline text-headline-sm text-light-on-surface">So · Tempodauerlauf</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">14,2 km · 16:30 Uhr</span>
+          </div>
+          <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">Geplant</span>
+        </article>
+
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center justify-between">
+          <div class="flex flex-col">
+            <span class="font-headline text-headline-sm text-light-on-surface">Mi · VO₂max Intervalle</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">10,4 km · 6 × 800 m</span>
+          </div>
+          <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Verschoben</span>
+        </article>
+      </section>
+
+      <!-- Tab 2: Coach -->
+      <section id="pc-coach" class="hidden flex-col gap-gutter-md">
+        <div class="flex flex-wrap gap-gutter-xs">
+          <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">Tagesform 86 %</span>
+          <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-on-surface font-label text-label-sm">TSB -7</span>
+        </div>
+
+        <div class="self-end bg-light-primary text-light-on-primary rounded-md p-gutter-md">
+          <p class="font-body text-body-sm">Soll ich heute Nachmittag trotz schwerer Beine Tempo laufen?</p>
+        </div>
+
+        <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-light-primary">Enduva Coach</span>
+          <p class="font-body text-body-sm text-light-on-surface">
+            Starte die ersten 3 km locker in Zone 2 (5:05 /km) und gehe erst bei gutem Gefühl auf 4:40 /km. Keine medizinische Beratung.
+          </p>
+        </div>
+
+        <div class="flex gap-gutter-xs">
+          <input type="text" placeholder="Nachricht an Coach…" class="flex-1 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-md">
+          <button type="button" class="px-gutter-md py-gutter-xs rounded bg-light-primary text-light-on-primary font-label text-label-sm">Senden</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Fixed Bottom Navigation matching iPhone Shell -->
+    <nav aria-label="Mobile Navigation" class="fixed bottom-0 left-0 right-0 z-30 bg-light-surface-container-lowest border-t border-light-outline-variant px-gutter-md py-gutter-sm grid grid-cols-4 gap-gutter-xs">
+      <a href="../iphone-dashboard-nordic/EnduvaIphoneAppNordic.html" class="flex flex-col items-center gap-gutter-xs text-light-primary">
+        <span class="material-symbols-outlined text-headline-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">today</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Heute</span>
+      </a>
+      <a href="../endurance-iphone-nordic/EnduvaEnduranceIphoneNordic.html" class="flex flex-col items-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">directions_run</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Training</span>
+      </a>
+      <a href="../nutrition-iphone-nordic/EnduvaNutritionIphoneNordic.html" class="flex flex-col items-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">restaurant</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Ernährung</span>
+      </a>
+      <a href="../body-metrics-iphone-nordic/EnduvaBodyMetricsIphoneNordic.html" class="flex flex-col items-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">person</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Profil</span>
+      </a>
+    </nav>
+
+  </div>
+
+  <script>
+    function setPlanTab(tab, btn) {
+      ['plan', 'coach'].forEach(function(t) {
+        var el = document.getElementById('pc-' + t);
+        el.classList.toggle('hidden', t !== tab);
+        el.classList.toggle('flex', t === tab);
+      });
+      document.querySelectorAll('.pc-tab').forEach(function(b) {
+        var active = b === btn;
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+        b.classList.toggle('bg-light-surface-container-lowest', active);
+        b.classList.toggle('border', active);
+        b.classList.toggle('border-light-outline-variant', active);
+        b.classList.toggle('text-light-primary', active);
+        b.classList.toggle('text-light-on-surface-variant', !active);
+      });
+    }
+  </script>
+
+
+</body></html>

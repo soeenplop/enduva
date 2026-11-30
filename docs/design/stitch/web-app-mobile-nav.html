@@ -1,0 +1,138 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enduva Nordic — Web App (Mobile Navigation)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen relative flex flex-col bg-light-surface">
+
+    <!-- Backdrop Scrim -->
+    <div class="fixed inset-0 z-40 bg-light-on-surface/15" aria-hidden="true"></div>
+
+    <!-- Open Mobile Navigation Drawer -->
+    <aside role="dialog" aria-modal="true" aria-label="Mobile Navigation" class="fixed top-0 left-0 z-50 w-72 min-h-screen bg-light-surface-container-low border-r border-light-outline-variant p-gutter-lg flex flex-col justify-between">
+      <div class="flex flex-col gap-gutter-xl">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <a href="#heute" class="flex items-center gap-gutter-sm">
+            <span class="inline-flex items-center justify-center w-8 h-8 rounded bg-light-primary text-light-on-primary">
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">bolt</span>
+            </span>
+            <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Enduva</span>
+          </a>
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Menü schließen" class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <nav aria-label="App-Navigation" class="flex flex-col gap-gutter-xs">
+          <a href="#heute" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary font-label text-label-lg">
+            <span class="material-symbols-outlined text-body-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">today</span>
+            <span data-design-text-token="label-lg">Heute</span>
+          </a>
+          <a href="#ausdauer" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">directions_run</span>
+            <span data-design-text-token="label-lg">Ausdauer</span>
+          </a>
+          <a href="#kraft" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">fitness_center</span>
+            <span data-design-text-token="label-lg">Kraft</span>
+          </a>
+          <a href="#ernaehrung" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">restaurant</span>
+            <span data-design-text-token="label-lg">Ernährung</span>
+          </a>
+          <a href="#kalender" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">calendar_month</span>
+            <span data-design-text-token="label-lg">Wochenplan</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col gap-gutter-md pt-gutter-md border-t border-light-outline-variant">
+        <div class="flex items-center gap-gutter-sm">
+          <img src="images/avatar_lukas.jpg" alt="Lukas Weber" class="w-10 h-10 rounded-full object-cover border border-light-outline-variant" data-stitch-original-src="322de65ca5405ba6===../../images/avatar_lukas.jpg">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Lukas Weber</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Watch Ultra 2 aktiv</span>
+          </div>
+        </div>
+        <a href="#einstellungen" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded text-light-on-surface-variant hover:bg-light-surface-container font-label text-label-sm">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">settings</span>
+          <span data-design-text-token="label-sm">Einstellungen &amp; Sync</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Underlying Mobile Web Top Bar (Dimmed) -->
+    <header class="sticky top-0 z-30 bg-light-surface border-b border-light-outline-variant px-gutter-md h-14 flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <button type="button" aria-label="Menü öffnen" class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">menu</span>
+        </button>
+        <span class="font-headline text-headline-sm text-light-on-surface">Enduva</span>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md h-9 bg-light-primary text-light-on-primary rounded border border-light-primary font-label text-label-lg shrink-0">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">add</span>
+          <span data-design-text-token="label-lg">Erfassen</span>
+        </button>
+        <img src="images/avatar_lukas.jpg" alt="Lukas Weber" class="w-8 h-8 rounded-full object-cover border border-light-outline-variant" data-stitch-original-src="322de65ca5405ba6===../../images/avatar_lukas.jpg">
+      </div>
+    </header>
+
+    <!-- Underlying Content Preview -->
+    <main class="p-gutter-md flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div class="flex flex-col">
+          <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface">Tagesübersicht</h1>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">So, 29. Nov · KW 48</span>
+        </div>
+        <div class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container shrink-0">
+          <span class="inline-block w-2 h-2 rounded-full bg-light-primary"></span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Sync 4 Min</span>
+        </div>
+      </div>
+
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+        <div class="flex items-start justify-between gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">TAGESFORM &amp; WOCHENZIEL</span>
+            <div class="flex items-center gap-gutter-sm">
+              <span data-design-text-token="metric-lg" class="font-metric text-metric-lg text-light-primary tabular-nums">86 %</span>
+              <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">
+                <span class="w-1.5 h-1.5 rounded-full bg-light-primary" aria-hidden="true"></span>
+                <span data-design-text-token="label-sm">Belastbar</span>
+              </span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-headline-md text-light-primary" aria-hidden="true">ecg_heart</span>
+        </div>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+          Ruhepuls bei 47 bpm und 7 h 42 min Schlaf. Du bist bereit für den geplanten Tempodauerlauf am Nachmittag.
+        </p>
+      </article>
+
+      <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary">AUSDAUER · HEUTE</span>
+            <span class="material-symbols-outlined text-light-primary" aria-hidden="true">directions_run</span>
+          </div>
+          <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Tempodauerlauf</h2>
+          <div class="flex items-baseline gap-gutter-sm">
+            <span data-design-text-token="metric-lg" class="font-metric text-metric-lg text-light-on-surface tabular-nums">14,2 km</span>
+            <span data-design-text-token="metric-sm" class="font-metric text-metric-sm text-light-on-surface-variant tabular-nums">4:38 /km · Z3</span>
+          </div>
+        </div>
+      </article>
+    </main>
+
+  </div>
+
+
+</body></html>

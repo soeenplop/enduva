@@ -1,0 +1,74 @@
+import type { SyncRecord } from '@enduva/contracts';
+import type { Transaction } from '@enduva/db';
+import { sql, type SQL } from 'drizzle-orm';
+import type * as z from 'zod';
+
+/**
+ * A synced entity (ADR-0004 → Entity registry). Its table follows the synced-table checklist in packages/db/README.md,
+ * and its migration registers `name` in app.sync_entities; push, pull and snapshot are generic over these entries.
+ */
+export interface SyncEntity {
+  /** Wire name, e.g. `activity`. Lowercase, unique. */
+  readonly name: string;
+  readonly table: { readonly schema: string; readonly name: string };
+  /** The whole `upsert` payload. Make it strict, so unknown fields are refused rather than dropped. */
+  readonly payload: z.ZodType<Record<string, unknown>>;
+  /** Payload field → column, for every field the client writes and reads. */
+  readonly columns: Readonly<Record<string, string>>;
+  /** Refuses a mutation before it is applied, e.g. without a needed consent: the `rejected` reason, or undefined. */
+  readonly admit?: (tx: Transaction) => Promise<'consent_required' | undefined>;
+}
+
+/** A synced row as `to_jsonb(t)` returns it: column names as keys. */
+export type SyncRow = Readonly<Record<string, unknown>> & {
+  readonly id: string;
+  readonly version: number;
+  readonly deleted_at: string | null;
+};
+
+export const tableOf = (entity: SyncEntity): SQL =>
+  sql`${sql.identifier(entity.table.schema)}.${sql.identifier(entity.table.name)}`;
+
+export function toRecord(entity: SyncEntity, row: SyncRow): SyncRecord {
+  const deleted = row.deleted_at !== null;
+  return {
+    entity: entity.name,
+    id: row.id,
+    version: row.version,
+    deleted,
+    data: deleted
+      ? null
+      : Object.fromEntries(Object.entries(entity.columns).map(([field, column]) => [field, row[column] ?? null])),
+  };
+}
+
+const entityName = /^[a-z][a-z0-9_]{0,62}$/;
+
+/** The registered entities by wire name. */
+export class SyncRegistry {
+  private readonly byName: ReadonlyMap<string, SyncEntity>;
+
+  constructor(entities: readonly SyncEntity[]) {
+    const byName = new Map<string, SyncEntity>();
+    for (const entity of entities) {
+      if (!entityName.test(entity.name) || byName.has(entity.name))
+        throw new Error(`Invalid or duplicate sync entity name: ${entity.name}`);
+      byName.set(entity.name, entity);
+    }
+    this.byName = byName;
+  }
+
+  get(name: string): SyncEntity | undefined {
+    return this.byName.get(name);
+  }
+
+  all(): readonly SyncEntity[] {
+    return [...this.byName.values()];
+  }
+}
+
+/**
+ * The entities the API syncs in production. Entity tasks (1.1 activities, 2.2 workouts, …) add theirs here; tests
+ * register their own through `AppOptions.syncEntities`.
+ */
+export const SYNC_ENTITIES: readonly SyncEntity[] = [];

@@ -42,7 +42,7 @@ import Testing
     }
 }
 
-/// In the serialized API suite: they share `APIStub`.
+/// In the API suite: each test has its own `APIStub.Server`.
 extension APIClientTests {
     private static func consent(_ purpose: String, granted: Bool) -> String {
         let version = granted ? #""2026-11-draft""# : "null"
@@ -52,40 +52,33 @@ extension APIClientTests {
     }
 
     @Test func loadsEveryConsent() async {
-        defer { URLProtocol.unregisterClass(APIStub.self) }
         let list = [Self.consent("health_data", granted: true), Self.consent("ai_coach", granted: false)]
-        APIStub.answer = (200, #"{"consents":[\#(list.joined(separator: ","))]}"#)
+        server.answer = (200, #"{"consents":[\#(list.joined(separator: ","))]}"#)
         let consents = ConsentsModel(auth: model)
         await consents.load()
         #expect(consents.isGranted(.health_data) && !consents.isGranted(.ai_coach) && consents.failure == nil)
     }
 
     @Test func givesAndWithdrawsOnePurposeWithTheShownTextAndTheSource() async {
-        defer { URLProtocol.unregisterClass(APIStub.self) }
         let consents = ConsentsModel(auth: model)
-        APIStub.answer = (200, Self.consent("ai_nutrition", granted: true))
+        server.answer = (200, Self.consent("ai_nutrition", granted: true))
         await consents.set(.ai_nutrition, granted: true)
-        #expect(APIStub.request?.method == "PUT" && APIStub.request?.path == "/v1/me/consents/ai_nutrition")
-        #expect(APIStub.request?.body["consentVersion"] as? String == "2026-11-draft")
-        #expect(APIStub.request?.body["source"] as? String == "ios" && consents.isGranted(.ai_nutrition))
-        APIStub.answer = (200, Self.consent("ai_nutrition", granted: false))
+        #expect(server.request?.method == "PUT" && server.request?.path == "/v1/me/consents/ai_nutrition")
+        #expect(server.request?.body["consentVersion"] as? String == "2026-11-draft")
+        #expect(server.request?.body["source"] as? String == "ios" && consents.isGranted(.ai_nutrition))
+        server.answer = (200, Self.consent("ai_nutrition", granted: false))
         await consents.set(.ai_nutrition, granted: false)
-        #expect(APIStub.request?.body["granted"] as? Bool == false && APIStub.request?.body["consentVersion"] == nil)
+        #expect(server.request?.body["granted"] as? Bool == false && server.request?.body["consentVersion"] == nil)
         #expect(!consents.isGranted(.ai_nutrition) && consents.pending.isEmpty)
     }
 
     @Test func aLoadThatOverlapsAChangeDoesNotUndoIt() async throws {
-        defer {
-            URLProtocol.unregisterClass(APIStub.self)
-            APIStub.answers = [:]
-            APIStub.getDelay = 0
-        }
         let list = [Self.consent("health_data", granted: false), Self.consent("ai_coach", granted: false)]
-        APIStub.answers = [
+        server.answers = [
             "GET": (200, #"{"consents":[\#(list.joined(separator: ","))]}"#),
             "PUT": (200, Self.consent("health_data", granted: true)),
         ]
-        APIStub.getDelay = 0.5
+        server.delays = ["GET": 0.5]
         let consents = ConsentsModel(auth: model)
         // The list is read before the grant and answers after it.
         let load = Task { await consents.load() }
@@ -98,8 +91,7 @@ extension APIClientTests {
     }
 
     @Test func anOutdatedTextAsksForAnAppUpdate() async {
-        defer { URLProtocol.unregisterClass(APIStub.self) }
-        APIStub.answer = (
+        server.answer = (
             409, #"{"type":"about:blank","title":"Conflict","status":409,"code":"consent_version_outdated"}"#
         )
         let consents = ConsentsModel(auth: model)
@@ -108,9 +100,43 @@ extension APIClientTests {
     }
 
     @Test func savingBodyDataWithoutConsentIsReported() async {
-        defer { URLProtocol.unregisterClass(APIStub.self) }
-        APIStub.answer = (403, #"{"type":"about:blank","title":"Forbidden","status":403,"code":"consent_required"}"#)
+        server.answer = (403, #"{"type":"about:blank","title":"Forbidden","status":403,"code":"consent_required"}"#)
         let result = await model.updateProfile(ProfileUpdate(heightCm: 180), etag: "\"1-x\"")
-        #expect(result == .consentRequired && APIStub.request?.method == "PATCH")
+        #expect(result == .consentRequired && server.request?.method == "PATCH")
+    }
+
+    /// Starts a health-data decision that the stub answers after 0.5 s, and waits until it is on its way.
+    private func pendingDecision(_ flow: OnboardingFlow, grant: Bool) async throws -> Task<Void, Never> {
+        server.delays = ["PUT": 0.5]
+        let decision = Task { grant ? await flow.grantHealthData() : await flow.withdrawHealthData() }
+        while !flow.deciding { try await Task.sleep(for: .milliseconds(10)) }
+        return decision
+    }
+
+    @Test func nothingElseHappensWhileTheHealthDataGrantIsPending() async throws {
+        server.answer = (200, Self.consent("health_data", granted: true))
+        let flow = OnboardingFlow(consents: ConsentsModel(auth: model), answers: OnboardingModel())
+        let grant = try await pendingDecision(flow, grant: true)
+        // "Decline", the step bar and "Finish" while the grant runs.
+        flow.next()
+        flow.show(.ai)
+        #expect(flow.step == .healthData && flow.finish == nil)
+        await grant.value
+        #expect(flow.consents.isGranted(.health_data) && flow.step == .body && flow.finish != nil)
+    }
+
+    @Test func finishWaitsForAPendingWithdrawal() async throws {
+        server.answer = (200, Self.consent("health_data", granted: true))
+        let answers = OnboardingModel()
+        answers.heightCm = 180
+        let flow = OnboardingFlow(consents: ConsentsModel(auth: model), answers: answers)
+        await flow.grantHealthData()
+        flow.show(.ai)
+        server.answer = (200, Self.consent("health_data", granted: false))
+        let withdrawal = try await pendingDecision(flow, grant: false)
+        #expect(flow.finish == nil)
+        await withdrawal.value
+        // Height is health data: without the consent it is not sent.
+        #expect(flow.finish?.heightCm == nil && flow.finish?.onboardingCompleted == true)
     }
 }

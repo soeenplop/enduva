@@ -285,6 +285,410 @@ extension Components {
             case web = "web"
             case ios = "ios"
         }
+        /// - Remark: Generated from `#/components/schemas/SyncPushRequest`.
+        public struct SyncPushRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SyncPushRequest/mutations`.
+            public var mutations: [Components.Schemas.SyncMutation]
+            /// Creates a new `SyncPushRequest`.
+            ///
+            /// - Parameters:
+            ///   - mutations:
+            public init(mutations: [Components.Schemas.SyncMutation]) {
+                self.mutations = mutations
+            }
+            public enum CodingKeys: String, CodingKey {
+                case mutations
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.mutations = try container.decode(
+                    [Components.Schemas.SyncMutation].self,
+                    forKey: .mutations
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "mutations"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/SyncMutation`.
+        @frozen public enum SyncMutation: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SyncMutation/SyncDelete`.
+            case delete(Components.Schemas.SyncDelete)
+            /// - Remark: Generated from `#/components/schemas/SyncMutation/SyncRestore`.
+            case restore(Components.Schemas.SyncRestore)
+            /// - Remark: Generated from `#/components/schemas/SyncMutation/SyncUpsert`.
+            case upsert(Components.Schemas.SyncUpsert)
+            public enum CodingKeys: String, CodingKey {
+                case op
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                let discriminator = try container.decode(
+                    Swift.String.self,
+                    forKey: .op
+                )
+                switch discriminator {
+                case "delete":
+                    self = .delete(try .init(from: decoder))
+                case "restore":
+                    self = .restore(try .init(from: decoder))
+                case "upsert":
+                    self = .upsert(try .init(from: decoder))
+                default:
+                    throw Swift.DecodingError.unknownOneOfDiscriminator(
+                        discriminatorKey: CodingKeys.op,
+                        discriminatorValue: discriminator,
+                        codingPath: decoder.codingPath
+                    )
+                }
+            }
+            public func encode(to encoder: any Swift.Encoder) throws {
+                switch self {
+                case let .delete(value):
+                    try value.encode(to: encoder)
+                case let .restore(value):
+                    try value.encode(to: encoder)
+                case let .upsert(value):
+                    try value.encode(to: encoder)
+                }
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/SyncUpsert`.
+        public struct SyncUpsert: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SyncUpsert/mutationId`.
+            public var mutationId: Swift.String
+            /// Wire name of the synced entity
+            ///
+            /// - Remark: Generated from `#/components/schemas/SyncUpsert/entity`.
+            public var entity: Swift.String
+            /// - Remark: Generated from `#/components/schemas/SyncUpsert/entityId`.
+            public var entityId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/SyncUpsert/clientTime`.
+            public var clientTime: Foundation.Date?
+            /// - Remark: Generated from `#/components/schemas/SyncUpsert/op`.
+            @frozen public enum opPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case upsert = "upsert"
+            }
+            /// - Remark: Generated from `#/components/schemas/SyncUpsert/op`.
+            public var op: Components.Schemas.SyncUpsert.opPayload
+            /// The server version the change was made against
+            ///
+            /// - Remark: Generated from `#/components/schemas/SyncUpsert/baseVersion`.
+            public var baseVersion: Swift.Int?
+            /// The whole entity state, as the entity’s contract describes it
+            ///
+            /// - Remark: Generated from `#/components/schemas/SyncUpsert/payload`.
+            public struct payloadPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                /// Creates a new `payloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// The whole entity state, as the entity’s contract describes it
+            ///
+            /// - Remark: Generated from `#/components/schemas/SyncUpsert/payload`.
+            public var payload: Components.Schemas.SyncUpsert.payloadPayload
+            /// Creates a new `SyncUpsert`.
+            ///
+            /// - Parameters:
+            ///   - mutationId:
+            ///   - entity: Wire name of the synced entity
+            ///   - entityId:
+            ///   - clientTime:
+            ///   - op:
+            ///   - baseVersion: The server version the change was made against
+            ///   - payload: The whole entity state, as the entity’s contract describes it
+            public init(
+                mutationId: Swift.String,
+                entity: Swift.String,
+                entityId: Swift.String,
+                clientTime: Foundation.Date? = nil,
+                op: Components.Schemas.SyncUpsert.opPayload,
+                baseVersion: Swift.Int? = nil,
+                payload: Components.Schemas.SyncUpsert.payloadPayload
+            ) {
+                self.mutationId = mutationId
+                self.entity = entity
+                self.entityId = entityId
+                self.clientTime = clientTime
+                self.op = op
+                self.baseVersion = baseVersion
+                self.payload = payload
+            }
+            public enum CodingKeys: String, CodingKey {
+                case mutationId
+                case entity
+                case entityId
+                case clientTime
+                case op
+                case baseVersion
+                case payload
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.mutationId = try container.decode(
+                    Swift.String.self,
+                    forKey: .mutationId
+                )
+                self.entity = try container.decode(
+                    Swift.String.self,
+                    forKey: .entity
+                )
+                self.entityId = try container.decode(
+                    Swift.String.self,
+                    forKey: .entityId
+                )
+                self.clientTime = try container.decodeIfPresent(
+                    Foundation.Date.self,
+                    forKey: .clientTime
+                )
+                self.op = try container.decode(
+                    Components.Schemas.SyncUpsert.opPayload.self,
+                    forKey: .op
+                )
+                self.baseVersion = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .baseVersion
+                )
+                self.payload = try container.decode(
+                    Components.Schemas.SyncUpsert.payloadPayload.self,
+                    forKey: .payload
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "mutationId",
+                    "entity",
+                    "entityId",
+                    "clientTime",
+                    "op",
+                    "baseVersion",
+                    "payload"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/SyncDelete`.
+        public struct SyncDelete: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SyncDelete/mutationId`.
+            public var mutationId: Swift.String
+            /// Wire name of the synced entity
+            ///
+            /// - Remark: Generated from `#/components/schemas/SyncDelete/entity`.
+            public var entity: Swift.String
+            /// - Remark: Generated from `#/components/schemas/SyncDelete/entityId`.
+            public var entityId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/SyncDelete/clientTime`.
+            public var clientTime: Foundation.Date?
+            /// - Remark: Generated from `#/components/schemas/SyncDelete/op`.
+            @frozen public enum opPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case delete = "delete"
+            }
+            /// - Remark: Generated from `#/components/schemas/SyncDelete/op`.
+            public var op: Components.Schemas.SyncDelete.opPayload
+            /// The server version the change was made against
+            ///
+            /// - Remark: Generated from `#/components/schemas/SyncDelete/baseVersion`.
+            public var baseVersion: Swift.Int
+            /// Creates a new `SyncDelete`.
+            ///
+            /// - Parameters:
+            ///   - mutationId:
+            ///   - entity: Wire name of the synced entity
+            ///   - entityId:
+            ///   - clientTime:
+            ///   - op:
+            ///   - baseVersion: The server version the change was made against
+            public init(
+                mutationId: Swift.String,
+                entity: Swift.String,
+                entityId: Swift.String,
+                clientTime: Foundation.Date? = nil,
+                op: Components.Schemas.SyncDelete.opPayload,
+                baseVersion: Swift.Int
+            ) {
+                self.mutationId = mutationId
+                self.entity = entity
+                self.entityId = entityId
+                self.clientTime = clientTime
+                self.op = op
+                self.baseVersion = baseVersion
+            }
+            public enum CodingKeys: String, CodingKey {
+                case mutationId
+                case entity
+                case entityId
+                case clientTime
+                case op
+                case baseVersion
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.mutationId = try container.decode(
+                    Swift.String.self,
+                    forKey: .mutationId
+                )
+                self.entity = try container.decode(
+                    Swift.String.self,
+                    forKey: .entity
+                )
+                self.entityId = try container.decode(
+                    Swift.String.self,
+                    forKey: .entityId
+                )
+                self.clientTime = try container.decodeIfPresent(
+                    Foundation.Date.self,
+                    forKey: .clientTime
+                )
+                self.op = try container.decode(
+                    Components.Schemas.SyncDelete.opPayload.self,
+                    forKey: .op
+                )
+                self.baseVersion = try container.decode(
+                    Swift.Int.self,
+                    forKey: .baseVersion
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "mutationId",
+                    "entity",
+                    "entityId",
+                    "clientTime",
+                    "op",
+                    "baseVersion"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/SyncRestore`.
+        public struct SyncRestore: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SyncRestore/mutationId`.
+            public var mutationId: Swift.String
+            /// Wire name of the synced entity
+            ///
+            /// - Remark: Generated from `#/components/schemas/SyncRestore/entity`.
+            public var entity: Swift.String
+            /// - Remark: Generated from `#/components/schemas/SyncRestore/entityId`.
+            public var entityId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/SyncRestore/clientTime`.
+            public var clientTime: Foundation.Date?
+            /// - Remark: Generated from `#/components/schemas/SyncRestore/op`.
+            @frozen public enum opPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case restore = "restore"
+            }
+            /// - Remark: Generated from `#/components/schemas/SyncRestore/op`.
+            public var op: Components.Schemas.SyncRestore.opPayload
+            /// The server version the change was made against
+            ///
+            /// - Remark: Generated from `#/components/schemas/SyncRestore/baseVersion`.
+            public var baseVersion: Swift.Int
+            /// The whole entity state, as the entity’s contract describes it
+            ///
+            /// - Remark: Generated from `#/components/schemas/SyncRestore/payload`.
+            public struct payloadPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                /// Creates a new `payloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// The whole entity state, as the entity’s contract describes it
+            ///
+            /// - Remark: Generated from `#/components/schemas/SyncRestore/payload`.
+            public var payload: Components.Schemas.SyncRestore.payloadPayload
+            /// Creates a new `SyncRestore`.
+            ///
+            /// - Parameters:
+            ///   - mutationId:
+            ///   - entity: Wire name of the synced entity
+            ///   - entityId:
+            ///   - clientTime:
+            ///   - op:
+            ///   - baseVersion: The server version the change was made against
+            ///   - payload: The whole entity state, as the entity’s contract describes it
+            public init(
+                mutationId: Swift.String,
+                entity: Swift.String,
+                entityId: Swift.String,
+                clientTime: Foundation.Date? = nil,
+                op: Components.Schemas.SyncRestore.opPayload,
+                baseVersion: Swift.Int,
+                payload: Components.Schemas.SyncRestore.payloadPayload
+            ) {
+                self.mutationId = mutationId
+                self.entity = entity
+                self.entityId = entityId
+                self.clientTime = clientTime
+                self.op = op
+                self.baseVersion = baseVersion
+                self.payload = payload
+            }
+            public enum CodingKeys: String, CodingKey {
+                case mutationId
+                case entity
+                case entityId
+                case clientTime
+                case op
+                case baseVersion
+                case payload
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.mutationId = try container.decode(
+                    Swift.String.self,
+                    forKey: .mutationId
+                )
+                self.entity = try container.decode(
+                    Swift.String.self,
+                    forKey: .entity
+                )
+                self.entityId = try container.decode(
+                    Swift.String.self,
+                    forKey: .entityId
+                )
+                self.clientTime = try container.decodeIfPresent(
+                    Foundation.Date.self,
+                    forKey: .clientTime
+                )
+                self.op = try container.decode(
+                    Components.Schemas.SyncRestore.opPayload.self,
+                    forKey: .op
+                )
+                self.baseVersion = try container.decode(
+                    Swift.Int.self,
+                    forKey: .baseVersion
+                )
+                self.payload = try container.decode(
+                    Components.Schemas.SyncRestore.payloadPayload.self,
+                    forKey: .payload
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "mutationId",
+                    "entity",
+                    "entityId",
+                    "clientTime",
+                    "op",
+                    "baseVersion",
+                    "payload"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/HealthStatus`.
         public struct HealthStatus: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/HealthStatus/status`.
@@ -314,7 +718,7 @@ extension Components {
             public var title: Swift.String
             /// - Remark: Generated from `#/components/schemas/Problem/status`.
             public var status: Swift.Int
-            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, forbidden, consent_required, not_found, method_not_allowed, apple_not_linked, apple_account_mismatch, consent_version_outdated, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable
+            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, forbidden, consent_required, not_found, method_not_allowed, apple_not_linked, apple_account_mismatch, consent_version_outdated, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable
             ///
             /// - Remark: Generated from `#/components/schemas/Problem/code`.
             public var code: Swift.String
@@ -326,7 +730,7 @@ extension Components {
             ///   - _type: `about:blank`: `title` is the status phrase and `code` tells errors apart
             ///   - title:
             ///   - status:
-            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, forbidden, consent_required, not_found, method_not_allowed, apple_not_linked, apple_account_mismatch, consent_version_outdated, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable
+            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, forbidden, consent_required, not_found, method_not_allowed, apple_not_linked, apple_account_mismatch, consent_version_outdated, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable
             ///   - detail:
             public init(
                 _type: Swift.String,
@@ -562,6 +966,204 @@ extension Components {
                 case status
                 case requestedAt
                 case expiresAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/SyncPushResponse`.
+        public struct SyncPushResponse: Codable, Hashable, Sendable {
+            /// One per mutation, in request order
+            ///
+            /// - Remark: Generated from `#/components/schemas/SyncPushResponse/results`.
+            public var results: [Components.Schemas.SyncMutationResult]
+            /// Creates a new `SyncPushResponse`.
+            ///
+            /// - Parameters:
+            ///   - results: One per mutation, in request order
+            public init(results: [Components.Schemas.SyncMutationResult]) {
+                self.results = results
+            }
+            public enum CodingKeys: String, CodingKey {
+                case results
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/SyncMutationResult`.
+        public struct SyncMutationResult: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SyncMutationResult/mutationId`.
+            public var mutationId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/SyncMutationResult/status`.
+            public var status: Components.Schemas.SyncStatus
+            /// - Remark: Generated from `#/components/schemas/SyncMutationResult/duplicate`.
+            public var duplicate: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/SyncMutationResult/version`.
+            public var version: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/SyncMutationResult/record`.
+            public var record: Components.Schemas.SyncRecord?
+            /// For `rejected`: unknown_entity, invalid_payload, id_conflict, constraint_violation, consent_required
+            ///
+            /// - Remark: Generated from `#/components/schemas/SyncMutationResult/reason`.
+            public var reason: Swift.String?
+            /// Creates a new `SyncMutationResult`.
+            ///
+            /// - Parameters:
+            ///   - mutationId:
+            ///   - status:
+            ///   - duplicate:
+            ///   - version:
+            ///   - record:
+            ///   - reason: For `rejected`: unknown_entity, invalid_payload, id_conflict, constraint_violation, consent_required
+            public init(
+                mutationId: Swift.String,
+                status: Components.Schemas.SyncStatus,
+                duplicate: Swift.Bool,
+                version: Swift.Int? = nil,
+                record: Components.Schemas.SyncRecord? = nil,
+                reason: Swift.String? = nil
+            ) {
+                self.mutationId = mutationId
+                self.status = status
+                self.duplicate = duplicate
+                self.version = version
+                self.record = record
+                self.reason = reason
+            }
+            public enum CodingKeys: String, CodingKey {
+                case mutationId
+                case status
+                case duplicate
+                case version
+                case record
+                case reason
+            }
+        }
+        /// `applied`: done, `record` is the new state. `conflict`: stale base version, a deleted row (or a restore of a live one) or an existing id; `record` is the server state. `gone`: the row does not exist (never created or purged). `rejected`: see `reason`. A closed set: a new status needs a new API version
+        ///
+        /// - Remark: Generated from `#/components/schemas/SyncStatus`.
+        @frozen public enum SyncStatus: String, Codable, Hashable, Sendable, CaseIterable {
+            case applied = "applied"
+            case conflict = "conflict"
+            case gone = "gone"
+            case rejected = "rejected"
+        }
+        /// - Remark: Generated from `#/components/schemas/SyncRecord`.
+        public struct SyncRecord: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SyncRecord/entity`.
+            public var entity: Swift.String
+            /// - Remark: Generated from `#/components/schemas/SyncRecord/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/SyncRecord/version`.
+            public var version: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/SyncRecord/deleted`.
+            public var deleted: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/SyncRecord/data`.
+            public struct dataPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                /// Creates a new `dataPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/SyncRecord/data`.
+            public var data: Components.Schemas.SyncRecord.dataPayload?
+            /// Creates a new `SyncRecord`.
+            ///
+            /// - Parameters:
+            ///   - entity:
+            ///   - id:
+            ///   - version:
+            ///   - deleted:
+            ///   - data:
+            public init(
+                entity: Swift.String,
+                id: Swift.String,
+                version: Swift.Int,
+                deleted: Swift.Bool,
+                data: Components.Schemas.SyncRecord.dataPayload? = nil
+            ) {
+                self.entity = entity
+                self.id = id
+                self.version = version
+                self.deleted = deleted
+                self.data = data
+            }
+            public enum CodingKeys: String, CodingKey {
+                case entity
+                case id
+                case version
+                case deleted
+                case data
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/SyncPullResponse`.
+        public struct SyncPullResponse: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SyncPullResponse/changes`.
+            public var changes: [Components.Schemas.SyncRecord]
+            /// Opaque. Pass it to the next pull
+            ///
+            /// - Remark: Generated from `#/components/schemas/SyncPullResponse/cursor`.
+            public var cursor: Swift.String
+            /// - Remark: Generated from `#/components/schemas/SyncPullResponse/hasMore`.
+            public var hasMore: Swift.Bool
+            /// Creates a new `SyncPullResponse`.
+            ///
+            /// - Parameters:
+            ///   - changes:
+            ///   - cursor: Opaque. Pass it to the next pull
+            ///   - hasMore:
+            public init(
+                changes: [Components.Schemas.SyncRecord],
+                cursor: Swift.String,
+                hasMore: Swift.Bool
+            ) {
+                self.changes = changes
+                self.cursor = cursor
+                self.hasMore = hasMore
+            }
+            public enum CodingKeys: String, CodingKey {
+                case changes
+                case cursor
+                case hasMore
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/SyncSnapshotResponse`.
+        public struct SyncSnapshotResponse: Codable, Hashable, Sendable {
+            /// Live rows only
+            ///
+            /// - Remark: Generated from `#/components/schemas/SyncSnapshotResponse/records`.
+            public var records: [Components.Schemas.SyncRecord]
+            /// - Remark: Generated from `#/components/schemas/SyncSnapshotResponse/nextPage`.
+            public var nextPage: Swift.String?
+            /// On the last page (`nextPage` null): where to continue pulling
+            ///
+            /// - Remark: Generated from `#/components/schemas/SyncSnapshotResponse/cursor`.
+            public var cursor: Swift.String?
+            /// Creates a new `SyncSnapshotResponse`.
+            ///
+            /// - Parameters:
+            ///   - records: Live rows only
+            ///   - nextPage:
+            ///   - cursor: On the last page (`nextPage` null): where to continue pulling
+            public init(
+                records: [Components.Schemas.SyncRecord],
+                nextPage: Swift.String? = nil,
+                cursor: Swift.String? = nil
+            ) {
+                self.records = records
+                self.nextPage = nextPage
+                self.cursor = cursor
+            }
+            public enum CodingKeys: String, CodingKey {
+                case records
+                case nextPage
+                case cursor
             }
         }
     }
