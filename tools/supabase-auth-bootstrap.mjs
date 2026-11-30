@@ -135,22 +135,41 @@ function need(env, ...names) {
   if (missing.length > 0) throw new Error(`Missing env: ${missing.join(', ')}`);
 }
 
-/** A short code from an error body (`error_code`, `code` or `error`) if it looks like one, else nothing. */
+/**
+ * The only error codes ever printed: Apple's OAuth codes and the generic ones the Management API answers with. An
+ * upstream field could echo a submitted credential, so anything else is `unknown`.
+ */
+export const KNOWN_CODES = new Set([
+  'invalid_request',
+  'invalid_client',
+  'invalid_grant',
+  'unauthorized_client',
+  'unsupported_grant_type',
+  'invalid_scope',
+  'validation_failed',
+  'unauthorized',
+  'forbidden',
+  'not_found',
+  'conflict',
+  'rate_limited',
+  'internal_error',
+]);
+
+/** The code of an error body (`error_code`, `code` or `error`) if it is a known one, else `unknown`. */
 export function errorCode(text) {
   let body;
   try {
     body = JSON.parse(text);
   } catch {
-    return undefined;
+    return 'unknown';
   }
   const code = body?.error_code ?? body?.code ?? body?.error;
-  return typeof code === 'string' && /^[a-z0-9_]{1,64}$/i.test(code) ? code : undefined;
+  return typeof code === 'string' && KNOWN_CODES.has(code) ? code : 'unknown';
 }
 
 /** A failed Management API call, without its body: it could echo submitted values (secrets). */
 export function managementError(method, path, status, text) {
-  const code = errorCode(text);
-  return new Error(`${method} ${path}: HTTP ${status}${code === undefined ? '' : ` (${code})`}`);
+  return new Error(`${method} ${path}: HTTP ${status} (${errorCode(text)})`);
 }
 
 async function call(method, path, body) {
@@ -341,10 +360,14 @@ function selfTest() {
       })(),
     ],
     [
-      'a code that is free text is dropped',
-      managementError('PATCH', '/x', 500, JSON.stringify({ code: 'leaked eyJ.secret' })).message ===
-        'PATCH /x: HTTP 500',
+      'a credential echoed in the code field itself is printed as unknown',
+      ['sb_secret_abc123XYZ', 'sbp_0123456789abcdef', 're_SMTPpass_42', 'leaked eyJ.secret'].every(
+        (code) =>
+          managementError('PATCH', '/x', 500, JSON.stringify({ code })).message === 'PATCH /x: HTTP 500 (unknown)' &&
+          errorCode(JSON.stringify({ error: code })) === 'unknown',
+      ),
     ],
+    ['a body that is no JSON gives unknown', errorCode('<html>sb_secret_x</html>') === 'unknown'],
     ['the Apple client secret is a valid ES256 JWT for the Services ID', appleSecretOk()],
     ['RS256 in use is not ok', !signingKeysOk([{ algorithm: 'RS256', status: 'in_use' }])],
     [
