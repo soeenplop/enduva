@@ -7,7 +7,13 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { authUserDeleter } from '../src/account-deletion/auth-admin.js';
-import { type PurgeDeps, RetryBackoff, runPendingDeletions, withActiveUser } from '../src/account-deletion/purge.js';
+import {
+  purgeAccount,
+  type PurgeDeps,
+  RetryBackoff,
+  runPendingDeletions,
+  withActiveUser,
+} from '../src/account-deletion/purge.js';
 import { createFirstProfile } from '../src/auth/account-status.js';
 import { DeletionReconciler } from '../src/account-deletion/reconcile.js';
 import { randomUUID } from 'node:crypto';
@@ -243,8 +249,9 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     // Without a retry, the worker finds the event, records the deletion as the request would have, and purges.
     expect(await new DeletionReconciler(log, deps.db).run()).toBe(1);
     expect((await getMe(stopped)).body).toMatchObject({ status: 401, code: 'device_revoked' });
-    await runPendingDeletions(deps, (_userId, error) => expect.fail(String(error)));
-    await runPendingDeletions(deps, (_userId, error) => expect.fail(String(error)));
+    // Only these users: other suites' pending deletions are theirs to purge.
+    await purgeAccount(deps, stopped.userId);
+    await purgeAccount(deps, retried.userId);
     const { rows } = await admin.execute<{ completed: boolean }>(
       sql`select completed_at is not null as completed from app.account_deletions where user_id = ${stopped.userId}`,
     );
@@ -275,7 +282,7 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     }
     expect(await reconciler.run()).toBe(1);
     expect((await getMe(late)).body).toMatchObject({ status: 401, code: 'device_revoked' });
-    await runPendingDeletions(deps, (_userId, error) => expect.fail(String(error)));
+    expect(await purgeAccount(deps, late.userId)).toBe(true);
   });
 
   it('answers 202 when the worker recorded the deletion while the request was still open', async () => {
@@ -304,7 +311,7 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     } finally {
       await raced.close();
     }
-    await runPendingDeletions(deps, (_userId, error) => expect.fail(String(error)));
+    expect(await purgeAccount(deps, racing.userId)).toBe(true);
   });
 
   it('refuses a privacy event log that replaced the one this database is bound to', async () => {

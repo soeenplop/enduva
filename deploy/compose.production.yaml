@@ -90,6 +90,9 @@ services:
     environment:
       PRIVACY_LOG_OWNER_URL: postgresql://privacy_log:${PRIVACY_LOG_DB_PASSWORD:?}@privacy-log:5432/privacy_log
       PRIVACY_LOG_APP_PASSWORD: ${PRIVACY_LOG_APP_PASSWORD:?}
+      # The main database as the worker: binds a log this run created, and fails (stopping the deploy) if the
+      # database is bound to another log, e.g. after the log volume was lost (ADR-0007).
+      WORKER_DATABASE_URL: ${WORKER_DATABASE_URL:?}
     depends_on:
       privacy-log:
         condition: service_healthy

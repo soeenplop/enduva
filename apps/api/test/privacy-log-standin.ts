@@ -34,8 +34,11 @@ export async function privacyLogStandIn({
   const role = `privacy_log_app_${suffix}`;
   const password = randomUUID();
   const ownerUrl = `postgresql://postgres:postgres@127.0.0.1:54322/${name}`;
-  if (provisioned) await provisionPrivacyLog({ ownerUrl, appRole: role, appPassword: password, instanceId });
-  else await admin(`create database ${name}`);
+  if (provisioned) {
+    await provisionPrivacyLog({ ownerUrl, appRole: role, appPassword: password, instanceId });
+    // The local main database is bound to the shared local identity (as the first provisioning run binds production).
+    if (instanceId === LOCAL_PRIVACY_LOG_INSTANCE) await bindLocalDatabase();
+  } else await admin(`create database ${name}`);
   return {
     url: provisioned ? `postgresql://${role}:${password}@127.0.0.1:54322/${name}` : ownerUrl,
     ownerUrl,
@@ -67,5 +70,13 @@ export async function sharedPrivacyLogUrl(): Promise<string> {
     appPassword: SHARED_PASSWORD,
     instanceId: LOCAL_PRIVACY_LOG_INSTANCE,
   });
+  await bindLocalDatabase();
   return `postgresql://privacy_log_app:${SHARED_PASSWORD}@127.0.0.1:54322/enduva_privacy_log`;
+}
+
+/** Binds the local main database to the shared local log identity if it isn't bound yet. */
+export async function bindLocalDatabase(): Promise<void> {
+  await admin(
+    `insert into app.privacy_log_binding (log_instance) values ('${LOCAL_PRIVACY_LOG_INSTANCE}') on conflict do nothing`,
+  );
 }

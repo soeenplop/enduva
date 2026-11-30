@@ -65,6 +65,9 @@ services:
       # The local Supabase database is shared with the e2e suites' stand-in logs, so every local log gets the same
       # identity (app.privacy_log_binding, ADR-0007). Production logs get a random one.
       PRIVACY_LOG_INSTANCE_ID: 00000000-0000-4000-8000-00000000e2e0
+      # Binds the local main database to that identity (ADR-0007).
+      WORKER_DATABASE_URL: postgresql://enduva_worker_login:enduva-local-worker@host.docker.internal:54322/postgres
+    <<: *host-gateway
     depends_on:
       privacy-log:
         condition: service_healthy
