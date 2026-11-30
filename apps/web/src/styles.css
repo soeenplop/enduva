@@ -66,9 +66,13 @@
     outline: none;
   }
 
-  /* Anchored sections (the sidebar's profile links) stay clear of the sticky header. */
-  [id] {
-    scroll-margin-top: 6rem;
+  /* The header is sticky only from `lg`, where it fits on one 64 px row. Scrolling to a focused control or an
+     anchor (the sidebar's profile links) keeps that row clear, so it never covers a focus ring. Below `lg` it
+     can wrap, so it scrolls away with the page instead. */
+  @media (width >= 64rem) {
+    html {
+      scroll-padding-top: 5rem;
+    }
   }
 
   .brand-mark-tile {
