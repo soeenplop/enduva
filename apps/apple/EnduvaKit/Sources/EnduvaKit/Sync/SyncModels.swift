@@ -84,11 +84,14 @@ import SwiftData
 
 /// The engine's own state; one row.
 @Model final class SyncCheckpoint {
+    /// The account the store belongs to.
+    var account: UUID
     /// Where the next pull continues. Nil: from the start of the feed.
     var cursor: String?
     var nextSequence: Int
 
-    init() {
+    init(account: UUID) {
+        self.account = account
         cursor = nil
         nextSequence = 0
     }

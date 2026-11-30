@@ -20,12 +20,18 @@ struct OfflineTransport: SyncTransport {
 
 func note(_ text: String) -> Note.Payload { Note.Payload(text: text) }
 
+/// The signed-in account of the tests' engines.
+let account = UUID(uuidString: "0193A1B2-0000-7000-8000-00000000A11C")!
+
+struct InjectedFault: Error {}
+
 /// Local changes: the store and the outbox they write, before anything is sent.
 @Suite struct SyncStoreTests {
     let engine: SyncEngine
 
     init() throws {
-        engine = SyncEngine(container: try SyncEngine.container(inMemory: true), transport: OfflineTransport())
+        engine = try SyncEngine(
+            container: SyncEngine.inMemoryContainer(), account: account, transport: OfflineTransport())
     }
 
     @Test func chainsCreateEditDeleteWithPredictedVersions() async throws {
@@ -74,11 +80,59 @@ func note(_ text: String) -> Note.Payload { Note.Payload(text: text) }
     }
 
     @Test func keepsTheOutboxAcrossLaunches() async throws {
-        let container = try SyncEngine.container(inMemory: true)
-        let id = try await SyncEngine(container: container, transport: OfflineTransport()).create(Note.self, note("a"))
-        let relaunched = SyncEngine(container: container, transport: OfflineTransport())
+        let container = try SyncEngine.inMemoryContainer()
+        let id = try await SyncEngine(container: container, account: account, transport: OfflineTransport())
+            .create(Note.self, note("a"))
+        let relaunched = try SyncEngine(container: container, account: account, transport: OfflineTransport())
         #expect(try await relaunched.queuedMutations().map(\.entityId) == [id])
         try await relaunched.update(Note.self, id: id, note("b"))
         #expect(try await relaunched.queuedMutations().map(\.baseVersion) == [nil, 1])
+    }
+
+    @Test func aFailedWriteLeavesNeitherTheRowChangeNorItsOutboxEntry() async throws {
+        let container = try SyncEngine.inMemoryContainer()
+        let engine = try SyncEngine(container: container, account: account, transport: OfflineTransport())
+        let id = try await engine.create(Note.self, note("a"))
+        await engine.setFaultBeforeSave { throw InjectedFault() }
+        await #expect(throws: InjectedFault.self) { try await engine.update(Note.self, id: id, note("b")) }
+        await #expect(throws: InjectedFault.self) { try await engine.delete(Note.self, id: id) }
+        await engine.setFaultBeforeSave(nil)
+        // A later successful write must not carry the failed ones along.
+        let other = try await engine.create(Note.self, note("c"))
+
+        let relaunched = try SyncEngine(container: container, account: account, transport: OfflineTransport())
+        let item = try #require(try await relaunched.item(Note.self, id: id))
+        #expect(item.payload == note("a") && item.version == 1)
+        #expect(try await relaunched.queuedMutations().map(\.entityId) == [id, other])
+    }
+
+    @Test func aStoreBelongsToOneAccount() async throws {
+        let container = try SyncEngine.inMemoryContainer()
+        _ = try SyncEngine(container: container, account: account, transport: OfflineTransport())
+        #expect(throws: SyncStoreError.otherAccount) {
+            try SyncEngine(container: container, account: UUID(), transport: OfflineTransport())
+        }
+    }
+
+    @Test func eachAccountHasItsOwnStoreFile() async throws {
+        let (first, second) = (UUID(), UUID())
+        defer {
+            try? SyncEngine.deleteStore(account: first)
+            try? SyncEngine.deleteStore(account: second)
+        }
+        let id = try await SyncEngine(
+            container: SyncEngine.container(account: first), account: first, transport: OfflineTransport()
+        ).create(Note.self, note("first's"))
+        let other = try SyncEngine(
+            container: SyncEngine.container(account: second), account: second, transport: OfflineTransport())
+        #expect(try await other.items(Note.self).isEmpty)
+        #expect(try await other.pendingCount() == 0)
+        #expect(try SyncEngine.storeURL(first) != SyncEngine.storeURL(second))
+
+        let reopened = try SyncEngine(
+            container: SyncEngine.container(account: first), account: first, transport: OfflineTransport())
+        #expect(try await reopened.item(Note.self, id: id)?.payload == note("first's"))
+        try SyncEngine.deleteStore(account: first)
+        #expect(!FileManager.default.fileExists(atPath: try SyncEngine.storeURL(first).path))
     }
 }

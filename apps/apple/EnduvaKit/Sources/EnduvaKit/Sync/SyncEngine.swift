@@ -46,6 +46,8 @@ public enum SyncStoreError: Error, Equatable {
     /// Changed only through `restore` while deleted.
     case deleted
     case notDeleted
+    /// The store belongs to another account.
+    case otherAccount
 }
 
 /// The offline-first sync engine (ADR-0004): a SwiftData store of synced rows, an outbox of mutations, and push, pull
@@ -58,26 +60,65 @@ public actor SyncEngine: ModelActor {
     nonisolated public let modelExecutor: any ModelExecutor
     let transport: any SyncTransport
     let now: @Sendable () -> Date
+    private var faultBeforeSave: (@Sendable () throws -> Void)?
 
     var context: ModelContext { modelExecutor.modelContext }
 
-    /// The models the engine stores, for a container shared with other models.
+    /// The models the engine stores.
     public static let models: [any PersistentModel.Type] = [
         SyncedRow.self, OutboxEntry.self, SyncCheckpoint.self,
     ]
 
-    /// A container with only the engine's models: on disk by default, in memory for previews and tests.
-    public static func container(inMemory: Bool = false) throws -> ModelContainer {
-        let name = inMemory ? "Sync-\(UUID().uuidString)" : "Sync"
-        return try ModelContainer(
-            for: Schema(models), configurations: ModelConfiguration(name, isStoredInMemoryOnly: inMemory))
+    /// The on-disk store of one account (the signed-in user's id), in a file of its own: another account never sees
+    /// its rows or sends its outbox.
+    public static func container(account: UUID) throws -> ModelContainer {
+        let url = try storeURL(account)
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let schema = Schema(models)
+        return try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
     }
 
+    /// A store that lives as long as the container, for previews and tests.
+    public static func inMemoryContainer() throws -> ModelContainer {
+        try ModelContainer(
+            for: Schema(models),
+            configurations: ModelConfiguration("Sync-\(UUID().uuidString)", isStoredInMemoryOnly: true))
+    }
+
+    /// Deletes one account's store, e.g. on sign-out or a revoked device. Release its engine and container first.
+    public static func deleteStore(account: UUID) throws {
+        let url = try storeURL(account)
+        for suffix in ["", "-shm", "-wal"] {
+            let file = URL(filePath: url.path + suffix)
+            if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+        }
+    }
+
+    static func storeURL(_ account: UUID) throws -> URL {
+        try FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+        )
+        .appending(path: "Sync/\(account.uuidString.lowercased()).store")
+    }
+
+    /// `account` is the signed-in user's id. A store belongs to the first account that opens it and refuses any other
+    /// (`SyncStoreError.otherAccount`), so a container handed to the wrong session can't show or send its data.
     public init(
-        container: ModelContainer, transport: any SyncTransport, now: @escaping @Sendable () -> Date = Date.init
-    ) {
+        container: ModelContainer, account: UUID, transport: any SyncTransport,
+        now: @escaping @Sendable () -> Date = Date.init
+    ) throws {
+        let context = ModelContext(container)
+        // Only `write` and the sync steps save, so nothing half-staged is ever saved behind their back.
+        context.autosaveEnabled = false
+        if let checkpoint = try context.fetch(FetchDescriptor<SyncCheckpoint>()).first {
+            guard checkpoint.account == account else { throw SyncStoreError.otherAccount }
+        } else {
+            context.insert(SyncCheckpoint(account: account))
+            try context.save()
+        }
         modelContainer = container
-        modelExecutor = DefaultSerialModelExecutor(modelContext: ModelContext(container))
+        modelExecutor = DefaultSerialModelExecutor(modelContext: context)
         self.transport = transport
         self.now = now
     }
@@ -87,51 +128,79 @@ public actor SyncEngine: ModelActor {
     /// Creates an entity offline. Its id is a client-generated UUIDv7; the create is version 1.
     @discardableResult
     public func create<E: SyncEntity>(_: E.Type, id: UUID = .v7(), _ payload: E.Payload) throws -> UUID {
-        try create(E.key, id: id, E.encode(payload))
+        try write { try stageCreate(E.key, id: id, E.encode(payload)) }
+        return id
     }
 
     /// Replaces the whole payload, against the local head's version.
     public func update<E: SyncEntity>(_: E.Type, id: UUID, _ payload: E.Payload) throws {
-        try update(E.key, id: id, E.encode(payload))
+        try write { try stageUpdate(E.key, id: id, E.encode(payload)) }
     }
 
     public func delete<E: SyncEntity>(_: E.Type, id: UUID) throws {
-        try delete(E.key, id: id)
-    }
-
-    @discardableResult
-    func create(_ entity: String, id: UUID, _ data: Data) throws -> UUID {
-        guard try row(entity, id) == nil else { throw SyncStoreError.exists }
-        let row = SyncedRow(entity: entity, entityId: id, version: 1, data: data)
-        context.insert(row)
-        try commit(row, .upsert, base: nil, payload: data)
-        return id
-    }
-
-    func update(_ entity: String, id: UUID, _ data: Data) throws {
-        let row = try live(entity, id)
-        let base = row.version
-        row.version += 1
-        row.data = data
-        try commit(row, .upsert, base: base, payload: data)
-    }
-
-    func delete(_ entity: String, id: UUID) throws {
-        let row = try live(entity, id)
-        let base = row.version
-        row.version += 1
-        row.deleted = true
-        try commit(row, .delete, base: base, payload: nil)
+        try write { try stageDelete(E.key, id: id) }
     }
 
     /// Undoes a delete with the payload the entity had: the user's explicit undo, never automatic.
     public func restore<E: SyncEntity>(_: E.Type, id: UUID) throws {
-        guard let row = try self.row(E.key, id), let data = row.data else { throw SyncStoreError.notFound }
+        try write { try stageRestore(E.key, id: id, nil) }
+    }
+
+    /// Runs one local change. What it stages (row and outbox entry) is saved together, or, on any error, not at all.
+    func write(_ stage: () throws -> Void) throws {
+        do {
+            try stage()
+            try faultBeforeSave?()
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
+    /// Test seam: fails the next writes after their changes are staged.
+    func setFaultBeforeSave(_ fault: (@Sendable () throws -> Void)?) { faultBeforeSave = fault }
+
+    // Each stage step does every fetch that can fail (checkpoint, row) before it changes anything.
+
+    func stageCreate(_ entity: String, id: UUID, _ data: Data) throws {
+        let checkpoint = try checkpoint()
+        guard try row(entity, id) == nil else { throw SyncStoreError.exists }
+        let row = SyncedRow(entity: entity, entityId: id, version: 1, data: data)
+        context.insert(row)
+        enqueue(row, .upsert, base: nil, payload: data, checkpoint)
+    }
+
+    func stageUpdate(_ entity: String, id: UUID, _ data: Data) throws {
+        let checkpoint = try checkpoint()
+        let row = try live(entity, id)
+        let base = row.version
+        row.version += 1
+        row.data = data
+        enqueue(row, .upsert, base: base, payload: data, checkpoint)
+    }
+
+    func stageDelete(_ entity: String, id: UUID) throws {
+        let checkpoint = try checkpoint()
+        let row = try live(entity, id)
+        let base = row.version
+        row.version += 1
+        row.deleted = true
+        enqueue(row, .delete, base: base, payload: nil, checkpoint)
+    }
+
+    /// Restores with `data`, or with the payload the row had before its delete.
+    func stageRestore(_ entity: String, id: UUID, _ data: Data?) throws {
+        let checkpoint = try checkpoint()
+        guard let row = try self.row(entity, id), let payload = data ?? row.data else {
+            throw SyncStoreError.notFound
+        }
         guard row.deleted else { throw SyncStoreError.notDeleted }
         let base = row.version
         row.version += 1
         row.deleted = false
-        try commit(row, .restore, base: base, payload: data)
+        row.data = payload
+        enqueue(row, .restore, base: base, payload: payload, checkpoint)
     }
 
     // MARK: Reading
@@ -140,8 +209,8 @@ public actor SyncEngine: ModelActor {
     public func items<E: SyncEntity>(_: E.Type) throws -> [SyncItem<E.Payload>] {
         let key = E.key
         let rows = try context.fetch(FetchDescriptor<SyncedRow>(predicate: #Predicate { $0.entityKey == key }))
-        let pending = Set(try context.fetch(FetchDescriptor<OutboxEntry>()).map(\.entityId))
-        return rows.compactMap { item(E.self, $0, pending: pending.contains($0.entityId)) }
+        let pending = Set(try outbox().map { Self.rowKey($0.entityKey, $0.entityId) })
+        return rows.compactMap { item(E.self, $0, pending: pending.contains(Self.rowKey($0.entityKey, $0.entityId))) }
             .sorted { $0.id.uuidString < $1.id.uuidString }
     }
 
@@ -185,11 +254,14 @@ public actor SyncEngine: ModelActor {
     func queuedMutations() throws -> [SyncMutation] { try outbox().compactMap(\.mutation) }
 
     func checkpoint() throws -> SyncCheckpoint {
-        if let checkpoint = try context.fetch(FetchDescriptor<SyncCheckpoint>()).first { return checkpoint }
-        let checkpoint = SyncCheckpoint()
-        context.insert(checkpoint)
+        guard let checkpoint = try context.fetch(FetchDescriptor<SyncCheckpoint>()).first else {
+            throw SyncStoreError.notFound  // created by init, so only a damaged store gets here
+        }
         return checkpoint
     }
+
+    /// A row's identity: entity key and id together.
+    static func rowKey(_ entity: String, _ id: UUID) -> String { "\(entity)/\(id.uuidString)" }
 
     /// Saves, or drops every unsaved change so a failed save leaves the store as it was.
     func save() throws {
@@ -205,15 +277,13 @@ public actor SyncEngine: ModelActor {
         return row
     }
 
-    /// Queues the mutation for `row`'s change and saves both together.
-    private func commit(_ row: SyncedRow, _ op: SyncOp, base: Int?, payload: Data?) throws {
-        let checkpoint = try checkpoint()
+    /// Stages the outbox entry for `row`'s change; cannot fail.
+    private func enqueue(_ row: SyncedRow, _ op: SyncOp, base: Int?, payload: Data?, _ checkpoint: SyncCheckpoint) {
         let mutation = SyncMutation(
             mutationId: UUID(), entity: row.entityKey, entityId: row.entityId, op: op, baseVersion: base,
             payload: payload, clientTime: now())
         context.insert(OutboxEntry(mutation, sequence: checkpoint.nextSequence))
         checkpoint.nextSequence += 1
-        try save()
     }
 
     private func item<E: SyncEntity>(_: E.Type, _ row: SyncedRow, pending: Bool) -> SyncItem<E.Payload>? {
