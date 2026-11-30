@@ -1,0 +1,272 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enduva Nordic — Ernährung &amp; Tagesjournal</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex bg-light-surface">
+
+    <!-- Persistent Left Sidebar -->
+    <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:justify-between min-h-screen bg-light-surface-container-low border-r border-light-outline-variant p-gutter-lg shrink-0">
+      <div class="flex flex-col gap-gutter-xl">
+        <a href="../web-dashboard-nordic/EnduvaWebDashboardNordic.html" class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded bg-light-primary text-light-on-primary">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">bolt</span>
+          </span>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Enduva</span>
+        </a>
+
+        <nav aria-label="App-Navigation" class="flex flex-col gap-gutter-xs">
+          <a href="../web-dashboard-nordic/EnduvaWebDashboardNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">today</span>
+            <span data-design-text-token="label-lg">Heute</span>
+          </a>
+          <a href="../endurance-list-web-nordic/EnduvaEnduranceListWebNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">directions_run</span>
+            <span data-design-text-token="label-lg">Ausdauer</span>
+          </a>
+          <a href="../strength-library-web-nordic/EnduvaStrengthLibraryWebNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">fitness_center</span>
+            <span data-design-text-token="label-lg">Kraft</span>
+          </a>
+          <a href="../nutrition-web-nordic/EnduvaNutritionWebNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary font-label text-label-lg">
+            <span class="material-symbols-outlined text-body-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">restaurant</span>
+            <span data-design-text-token="label-lg">Ernährung</span>
+          </a>
+          <a href="#kalender" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">calendar_month</span>
+            <span data-design-text-token="label-lg">Wochenplan</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm pt-gutter-md border-t border-light-outline-variant">
+        <img src="images/avatar_lukas.jpg" alt="Lukas Weber" class="w-10 h-10 rounded-full object-cover border border-light-outline-variant" data-stitch-original-src="322de65ca5405ba6===../../images/avatar_lukas.jpg">
+        <div class="flex flex-col">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Lukas Weber</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">74,2 kg · 13,8 % KFA</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="bg-light-surface border-b border-light-outline-variant px-gutter-xl h-16 flex items-center justify-between gap-gutter-md">
+        <div class="flex flex-col">
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Ernährung &amp; Tagesjournal</h1>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Sonntag, 29. November · Ziel inkl. +550 kcal Trainingsenergie</span>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">qr_code_scanner</span>
+            <span>Barcode scannen</span>
+          </button>
+          <button type="button" onclick="toggleFoodAdd(&#39;ai&#39;)" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">auto_awesome</span>
+            <span>KI-Foto / Freitext</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="p-gutter-xl max-w-6xl w-full mx-auto flex flex-col gap-gutter-lg">
+
+        <!-- Energy, Macros & Water Summary -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+          <article class="lg:col-span-8 h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-wrap items-baseline justify-between gap-gutter-sm">
+              <div class="flex items-baseline gap-gutter-sm tabular-nums">
+                <span class="font-metric text-metric-lg text-light-primary">2.480</span>
+                <span class="font-body text-body-md text-light-on-surface-variant">/ 2.850 kcal (370 kcal offen)</span>
+              </div>
+              <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Grundziel 2.300 + Training 550 kcal</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-gutter-md tabular-nums">
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="flex justify-between font-label text-label-sm">
+                  <span>Kohlenhydrate</span>
+                  <span class="text-light-primary">310 / 340 g</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-light-surface-container-high overflow-hidden"><div class="h-full bg-light-primary rounded-full" style="width: 91%;"></div></div>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="flex justify-between font-label text-label-sm">
+                  <span>Protein</span>
+                  <span class="text-light-secondary">152 / 160 g</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-light-surface-container-high overflow-hidden"><div class="h-full bg-light-secondary rounded-full" style="width: 95%;"></div></div>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="flex justify-between font-label text-label-sm">
+                  <span>Fett</span>
+                  <span>68 / 80 g</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-light-surface-container-high overflow-hidden"><div class="h-full bg-light-outline rounded-full" style="width: 85%;"></div></div>
+              </div>
+            </div>
+          </article>
+
+          <article class="lg:col-span-4 h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <h2 class="font-headline text-headline-sm text-light-on-surface">Wasser</h2>
+              <span class="font-metric text-metric-md text-light-primary tabular-nums">2,2 / 2,8 L</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-light-surface-container-high overflow-hidden"><div class="h-full bg-light-primary rounded-full" style="width: 78%;"></div></div>
+            <div class="flex gap-gutter-xs">
+              <button type="button" class="flex-1 py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-low font-label text-label-sm tabular-nums">+250 ml</button>
+              <button type="button" class="flex-1 py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-low font-label text-label-sm tabular-nums">+500 ml</button>
+            </div>
+          </article>
+        </section>
+
+        <!-- Journal & Search/AI Split -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+          <!-- Meals Journal -->
+          <div class="lg:col-span-7 flex flex-col gap-gutter-md">
+            <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <h2 class="font-headline text-headline-sm text-light-on-surface">Frühstück</h2>
+                <span class="font-metric text-metric-sm text-light-on-surface tabular-nums">680 kcal</span>
+              </div>
+              <div class="divide-y divide-light-outline-variant">
+                <div class="py-gutter-xs flex items-center justify-between gap-gutter-sm">
+                  <div class="flex flex-col">
+                    <span class="font-body text-body-md text-light-on-surface">Haferflocken mit Skyr &amp; Blaubeeren</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">80 g Hafer, 200 g Skyr, 100 g Beeren · BLS</span>
+                  </div>
+                  <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">520 kcal</span>
+                </div>
+                <div class="py-gutter-xs flex items-center justify-between gap-gutter-sm">
+                  <div class="flex flex-col">
+                    <span class="font-body text-body-md text-light-on-surface">Banane (mittel)</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">120 g · Favorit</span>
+                  </div>
+                  <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">160 kcal</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <h2 class="font-headline text-headline-sm text-light-on-surface">Mittagessen</h2>
+                <span class="font-metric text-metric-sm text-light-on-surface tabular-nums">1.140 kcal</span>
+              </div>
+              <div class="py-gutter-xs flex items-center justify-between gap-gutter-sm">
+                <div class="flex flex-col">
+                  <span class="font-body text-body-md text-light-on-surface">Wildlachs mit Basmatireis &amp; Brokkoli</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">200 g Lachs, 140 g Reis (roh) · BLS</span>
+                </div>
+                <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">920 kcal</span>
+              </div>
+              <div class="py-gutter-xs flex items-center justify-between gap-gutter-sm">
+                <div class="flex flex-col">
+                  <span class="font-body text-body-md text-light-on-surface">Olivenöl (1 EL) · Schätzung</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">15 g · KI-Foto bestätigt</span>
+                </div>
+                <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">132 kcal</span>
+              </div>
+            </article>
+
+            <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <h2 class="font-headline text-headline-sm text-light-on-surface">Snack &amp; Recovery</h2>
+                <span class="font-metric text-metric-sm text-light-on-surface tabular-nums">660 kcal</span>
+              </div>
+              <div class="py-gutter-xs flex items-center justify-between gap-gutter-sm">
+                <div class="flex flex-col">
+                  <span class="font-body text-body-md text-light-on-surface">Whey Isolat + Reiscracker</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">35 g Pulver, 4 Stück · Open Food Facts</span>
+                </div>
+                <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">660 kcal</span>
+              </div>
+            </article>
+          </div>
+
+          <!-- Right Panel: Search (BLS/OFF) & AI Photo/Freeform -->
+          <div class="lg:col-span-5 flex flex-col gap-gutter-md">
+            <div class="grid grid-cols-2 rounded bg-light-surface-container-low p-gutter-xs border border-light-outline-variant">
+              <button type="button" onclick="toggleFoodAdd(&#39;search&#39;)" id="btn-search" class="py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary font-label text-label-sm">Suche (BLS &amp; OFF)</button>
+              <button type="button" onclick="toggleFoodAdd(&#39;ai&#39;)" id="btn-ai" class="py-gutter-xs rounded text-light-on-surface-variant font-label text-label-sm">KI-Foto / Freitext</button>
+            </div>
+
+            <!-- Search Box -->
+            <article id="panel-search" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+              <input type="search" value="Hähnchenbrust" placeholder="Lebensmittel suchen (BLS, OFF, Eigene)…" class="w-full rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-xs font-body text-body-md">
+              <div class="flex flex-wrap gap-gutter-xs">
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">Favoriten</span>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-sm">Zuletzt</span>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-sm">Eigene</span>
+              </div>
+              <div class="divide-y divide-light-outline-variant">
+                <div class="py-gutter-sm flex items-center justify-between gap-gutter-sm">
+                  <div class="flex flex-col">
+                    <span class="font-label text-label-lg text-light-on-surface">Hähnchenbrustfilet, gegart</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">100 g · 165 kcal · 31 g Protein · BLS</span>
+                  </div>
+                  <button type="button" class="px-gutter-sm py-gutter-xs rounded bg-light-primary text-light-on-primary font-label text-label-sm">+ 150 g</button>
+                </div>
+                <div class="py-gutter-sm flex items-center justify-between gap-gutter-sm">
+                  <div class="flex flex-col">
+                    <span class="font-label text-label-lg text-light-on-surface">Magerquark 0,2 % (Ja!)</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">250 g · 168 kcal · 30 g Protein · OFF</span>
+                  </div>
+                  <button type="button" class="px-gutter-sm py-gutter-xs rounded border border-light-primary text-light-primary font-label text-label-sm">+ 250 g</button>
+                </div>
+              </div>
+            </article>
+
+            <!-- AI Photo / Freeform Confirmation Flow -->
+            <article id="panel-ai" class="hidden bg-light-surface-container-lowest border border-light-primary rounded-md p-gutter-lg flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <h3 class="font-headline text-headline-sm text-light-on-surface">KI-Erkennung prüfen</h3>
+                <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Vor Speichern bestätigen</span>
+              </div>
+              <p class="font-body text-body-sm text-light-on-surface-variant">
+                Rückfrage: War der Reis gekocht oder trocken abgewogen? Passe die geschätzten Grammwerte bei Bedarf an.
+              </p>
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+                  <span class="font-body text-body-md">Basmatireis, gekocht</span>
+                  <input type="number" value="280" class="w-20 rounded border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-body-sm tabular-nums">
+                </div>
+                <div class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+                  <span class="font-body text-body-md">Wildlachs gebraten</span>
+                  <input type="number" value="180" class="w-20 rounded border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-body-sm tabular-nums">
+                </div>
+              </div>
+              <label class="flex items-center gap-gutter-xs font-body text-body-sm text-light-on-surface-variant">
+                <input type="checkbox" checked class="rounded border-light-outline-variant text-light-primary">
+                <span>Als Schätzung im Journal markieren</span>
+              </label>
+              <button type="button" class="w-full py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg">Zum Abendessen hinzufügen</button>
+            </article>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    function toggleFoodAdd(mode) {
+      var isSearch = mode === 'search';
+      document.getElementById('panel-search').classList.toggle('hidden', !isSearch);
+      document.getElementById('panel-ai').classList.toggle('hidden', isSearch);
+      document.getElementById('panel-ai').classList.toggle('flex', !isSearch);
+      document.getElementById('btn-search').className = isSearch
+        ? 'py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary font-label text-label-sm'
+        : 'py-gutter-xs rounded text-light-on-surface-variant font-label text-label-sm';
+      document.getElementById('btn-ai').className = !isSearch
+        ? 'py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary font-label text-label-sm'
+        : 'py-gutter-xs rounded text-light-on-surface-variant font-label text-label-sm';
+    }
+  </script>
+
+
+</body></html>

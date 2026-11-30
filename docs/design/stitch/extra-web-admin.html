@@ -1,0 +1,86 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enduva Admin — Nutzer, Kontingente &amp; Feature-Flags</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col bg-light-surface">
+
+    <header class="bg-dark-surface-container-lowest text-dark-on-surface border-b border-dark-outline-variant px-gutter-xl h-16 flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md">
+        <span class="font-headline text-headline-sm text-dark-primary">Enduva Admin</span>
+        <span class="px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container text-dark-secondary font-label text-label-sm">Interner Bereich · Ergänzend</span>
+      </div>
+      <a href="../web-dashboard-nordic/EnduvaWebDashboardNordic.html" class="font-label text-label-sm text-dark-on-surface-variant hover:text-dark-on-surface">Zur Athleten-App</a>
+    </header>
+
+    <main class="p-gutter-xl max-w-6xl w-full mx-auto flex flex-col gap-gutter-lg">
+      <!-- Users & Quotas -->
+      <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+          <h1 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Nutzer, Berechtigungsstufen &amp; KI-Kontingente</h1>
+          <input type="search" placeholder="Nutzer oder E-Mail suchen…" class="w-64 rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-xs font-body text-body-sm">
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-light-outline-variant">
+                <th class="py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Nutzer</th>
+                <th class="py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Stufe</th>
+                <th class="py-gutter-xs font-label text-label-sm text-light-on-surface-variant">KI-Kontingent (Nov)</th>
+                <th class="py-gutter-xs font-label text-label-sm text-light-on-surface-variant text-right">Aktion</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-light-outline-variant font-body text-body-md tabular-nums">
+              <tr>
+                <td class="py-gutter-sm">Lukas Weber (lukas.weber@enduva.de)</td>
+                <td class="py-gutter-sm"><span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">Beta-Tester</span></td>
+                <td class="py-gutter-sm">14 / 20</td>
+                <td class="py-gutter-sm text-right"><button type="button" class="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant font-label text-label-sm">Kontingent anpassen</button></td>
+              </tr>
+              <tr>
+                <td class="py-gutter-sm">Clara Bergmann (clara@enduva.de)</td>
+                <td class="py-gutter-sm"><span class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Admin</span></td>
+                <td class="py-gutter-sm">8 / 100</td>
+                <td class="py-gutter-sm text-right"><button type="button" class="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant font-label text-label-sm">Kontingent anpassen</button></td>
+              </tr>
+              <tr>
+                <td class="py-gutter-sm">Jonas Keller (jonas.k@enduva.de)</td>
+                <td class="py-gutter-sm"><span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-sm">Free / Beta</span></td>
+                <td class="py-gutter-sm text-light-error font-semibold">20 / 20 (Limit)</td>
+                <td class="py-gutter-sm text-right"><button type="button" class="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant font-label text-label-sm">Zurücksetzen</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Feature Flags -->
+      <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+        <h2 class="font-headline text-headline-sm text-light-on-surface">Feature-Flags (v1-Steuerung)</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+          <label class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+            <span class="font-label text-label-lg text-light-on-surface">KI-Foto-Erkennung</span>
+            <input type="checkbox" checked class="rounded border-light-outline-variant text-light-primary">
+          </label>
+          <label class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+            <span class="font-label text-label-lg text-light-on-surface">WorkoutKit-Export</span>
+            <input type="checkbox" checked class="rounded border-light-outline-variant text-light-primary">
+          </label>
+          <label class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+            <span class="font-label text-label-lg text-light-on-surface">Öffentliche Freigabe</span>
+            <input type="checkbox" class="rounded border-light-outline-variant text-light-primary">
+          </label>
+        </div>
+      </section>
+    </main>
+  </div>
+
+
+</body></html>
