@@ -196,7 +196,10 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   /v1/me/apple` says whether the account has an Apple identity (`linked`) and a stored token (`revocable`): linked but
   not revocable means re-authenticate with Apple before `DELETE /v1/me`. Every call to Apple carries a client secret
   made on the spot: an ES256 JWT signed with the `.p8`, valid for five minutes, so the API stores no secret that
-  expires. The data export lists the rows without the ciphertext.
+  expires. The endpoint holds no database connection while Apple answers (`OwnTransactions`): a short transaction
+  reads the Apple subject, Apple is called, and a second one locks the profile row, runs the account check and stores
+  the token. The purge locks the same row before it reads the tokens to revoke, so a capture racing a deletion is
+  either revoked or refused (`401 device_revoked`). The data export lists the rows without the ciphertext.
 
 ## Error tracking
 
