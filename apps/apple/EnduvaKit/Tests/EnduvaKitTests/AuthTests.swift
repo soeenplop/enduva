@@ -248,19 +248,25 @@ final class APIStub: URLProtocol, @unchecked Sendable {
     }
     override func stopLoading() {}
 
-    /// The JSON body, which reaches a URLProtocol as a stream.
+    /// The JSON body, which reaches a URLProtocol as a stream. Read until the stream ends: `hasBytesAvailable` can be
+    /// false before a streamed body's first bytes arrive, which made the body look empty now and then (#230).
     private static func json(_ request: URLRequest) -> [String: Any] {
+        if let body = request.httpBody { return object(body) }
         guard let stream = request.httpBodyStream else { return [:] }
         stream.open()
         defer { stream.close() }
         var data = Data()
         var buffer = [UInt8](repeating: 0, count: 4096)
-        while stream.hasBytesAvailable {
+        while true {
             let read = stream.read(&buffer, maxLength: buffer.count)
             if read <= 0 { break }
             data.append(buffer, count: read)
         }
-        return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+        return object(data)
+    }
+
+    private static func object(_ data: Data) -> [String: Any] {
+        (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
     }
 }
 
