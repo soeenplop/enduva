@@ -1,0 +1,99 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enduva Nordic — Körperwerte &amp; iOS-Widgets</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col bg-light-surface pb-20">
+
+    <!-- Sticky Header matching iPhone Shell -->
+    <header class="sticky top-0 z-20 bg-light-surface border-b border-light-outline-variant px-gutter-md py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex flex-col">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Apple Health Sync aktiv</span>
+        <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface">Körperwerte</h1>
+      </div>
+      <img src="images/avatar_lukas.jpg" alt="Lukas Weber" class="w-9 h-9 rounded-full object-cover border border-light-outline-variant" data-stitch-original-src="322de65ca5405ba6===../../images/avatar_lukas.jpg">
+    </header>
+
+    <main class="p-gutter-md flex flex-col gap-gutter-md">
+      <!-- Current Body Metrics -->
+      <div class="grid grid-cols-2 gap-gutter-sm tabular-nums">
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-xs">
+          <span class="font-body text-body-sm text-light-on-surface-variant">Gewicht (7d Ø)</span>
+          <span class="font-metric text-metric-lg text-light-primary">74,2 kg</span>
+          <span class="font-body text-body-sm text-light-on-surface-variant">-0,3 kg zur Vorwoche</span>
+        </article>
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-xs">
+          <span class="font-body text-body-sm text-light-on-surface-variant">Körperfett &amp; Taille</span>
+          <span class="font-metric text-metric-lg text-light-on-surface">13,8 %</span>
+          <span class="font-body text-body-sm text-light-on-surface-variant">Taillenumfang: 79 cm</span>
+        </article>
+      </div>
+
+      <!-- Manual Entry -->
+      <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+        <h2 class="font-headline text-headline-sm text-light-on-surface">Wert manuell erfassen</h2>
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm text-light-on-surface-variant">Gewicht (kg)</span>
+            <input type="number" step="0.1" value="74.2" class="rounded border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-body-md tabular-nums">
+          </label>
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm text-light-on-surface-variant">Körperfett (%)</span>
+            <input type="number" step="0.1" value="13.8" class="rounded border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-body-md tabular-nums">
+          </label>
+        </div>
+        <button type="button" class="w-full py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg">Speichern &amp; mit Health abgleichen</button>
+      </article>
+
+      <!-- iOS Home Screen Widgets Preview -->
+      <section class="flex flex-col gap-gutter-sm">
+        <h2 class="font-headline text-headline-sm text-light-on-surface">iOS-Widgets (Home-Bildschirm)</h2>
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-md flex flex-col justify-between gap-gutter-sm">
+            <span class="font-label text-label-sm text-light-primary">Enduva · Kalorien</span>
+            <div class="flex flex-col tabular-nums">
+              <span class="font-metric text-metric-md text-light-on-surface">2.480</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant">von 2.850 kcal</span>
+            </div>
+          </div>
+          <div class="bg-dark-surface-container-lowest text-dark-on-surface border border-dark-outline-variant rounded-lg p-gutter-md flex flex-col justify-between gap-gutter-sm">
+            <span class="font-label text-label-sm text-dark-primary">Enduva · Tagesform</span>
+            <div class="flex flex-col tabular-nums">
+              <span class="font-metric text-metric-md text-dark-primary">86 %</span>
+              <span class="font-body text-body-sm text-dark-on-surface-variant">14,2 km geplant</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Fixed Bottom Navigation matching iPhone Shell -->
+    <nav aria-label="Mobile Navigation" class="fixed bottom-0 left-0 right-0 z-30 bg-light-surface-container-lowest border-t border-light-outline-variant px-gutter-md py-gutter-sm grid grid-cols-4 gap-gutter-xs">
+      <a href="../iphone-dashboard-nordic/EnduvaIphoneAppNordic.html" class="flex flex-col items-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">today</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Heute</span>
+      </a>
+      <a href="../strength-iphone-nordic/EnduvaStrengthIphoneNordic.html" class="flex flex-col items-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">directions_run</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Training</span>
+      </a>
+      <a href="../nutrition-iphone-nordic/EnduvaNutritionIphoneNordic.html" class="flex flex-col items-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">restaurant</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Ernährung</span>
+      </a>
+      <a href="../body-metrics-iphone-nordic/EnduvaBodyMetricsIphoneNordic.html" class="flex flex-col items-center gap-gutter-xs text-light-primary">
+        <span class="material-symbols-outlined text-headline-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">person</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Profil</span>
+      </a>
+    </nav>
+
+  </div>
+
+
+</body></html>

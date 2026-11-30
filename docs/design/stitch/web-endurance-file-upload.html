@@ -1,0 +1,205 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enduva Nordic — FIT / GPX / TCX hochladen</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex bg-light-surface">
+
+    <!-- Persistent Left Sidebar -->
+    <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:justify-between min-h-screen bg-light-surface-container-low border-r border-light-outline-variant p-gutter-lg shrink-0">
+      <div class="flex flex-col gap-gutter-xl">
+        <a href="../web-dashboard-nordic/EnduvaWebDashboardNordic.html" class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded bg-light-primary text-light-on-primary">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">bolt</span>
+          </span>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Enduva</span>
+        </a>
+
+        <nav aria-label="App-Navigation" class="flex flex-col gap-gutter-xs">
+          <a href="../web-dashboard-nordic/EnduvaWebDashboardNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">today</span>
+            <span data-design-text-token="label-lg">Heute</span>
+          </a>
+          <a href="../endurance-list-web-nordic/EnduvaEnduranceListWebNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary font-label text-label-lg">
+            <span class="material-symbols-outlined text-body-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">directions_run</span>
+            <span data-design-text-token="label-lg">Ausdauer</span>
+          </a>
+          <a href="#kraft" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">fitness_center</span>
+            <span data-design-text-token="label-lg">Kraft</span>
+          </a>
+          <a href="#ernaehrung" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">restaurant</span>
+            <span data-design-text-token="label-lg">Ernährung</span>
+          </a>
+          <a href="#kalender" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">calendar_month</span>
+            <span data-design-text-token="label-lg">Wochenplan</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm pt-gutter-md border-t border-light-outline-variant">
+        <img src="images/avatar_lukas.jpg" alt="Lukas Weber" class="w-10 h-10 rounded-full object-cover border border-light-outline-variant" data-stitch-original-src="322de65ca5405ba6===../../images/avatar_lukas.jpg">
+        <div class="flex flex-col">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Lukas Weber</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Watch Ultra 2 aktiv</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="bg-light-surface border-b border-light-outline-variant px-gutter-xl h-16 flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <a href="../endurance-list-web-nordic/EnduvaEnduranceListWebNordic.html" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-label text-label-sm">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_back</span>
+            <span data-design-text-token="label-sm">Zurück zu Ausdauer</span>
+          </a>
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Trainingsdatei importieren</h1>
+        </div>
+      </header>
+
+      <main class="p-gutter-xl max-w-3xl w-full mx-auto flex flex-col gap-gutter-lg">
+        <!-- State Preview Switcher -->
+        <div class="flex flex-wrap items-center justify-between gap-gutter-sm bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-sm">
+          <span class="font-label text-label-sm text-light-on-surface-variant px-gutter-xs">Upload-Zustand testen:</span>
+          <div class="flex flex-wrap gap-gutter-xs">
+            <button type="button" onclick="setUploadState(&#39;ready&#39;, this)" class="up-btn px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary font-label text-label-sm">Bereit</button>
+            <button type="button" onclick="setUploadState(&#39;progress&#39;, this)" class="up-btn px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant font-label text-label-sm">Fortschritt</button>
+            <button type="button" onclick="setUploadState(&#39;processing&#39;, this)" class="up-btn px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant font-label text-label-sm">Verarbeitung</button>
+            <button type="button" onclick="setUploadState(&#39;success&#39;, this)" class="up-btn px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant font-label text-label-sm">Erfolg</button>
+            <button type="button" onclick="setUploadState(&#39;error&#39;, this)" class="up-btn px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant font-label text-label-sm">Fehler</button>
+          </div>
+        </div>
+
+        <!-- State 1: Ready -->
+        <section id="up-ready" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-xl flex flex-col gap-gutter-lg">
+          <div class="border-2 border-dashed border-light-outline-variant rounded-md bg-light-surface-container-low p-gutter-xl flex flex-col items-center text-center gap-gutter-md">
+            <span class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-light-surface-container text-light-primary">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">upload_file</span>
+            </span>
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">FIT-, GPX- oder TCX-Datei hierher ziehen</h2>
+              <p class="font-body text-body-md text-light-on-surface-variant">Maximale Dateigröße 25 MB · Duplikate werden automatisch erkannt.</p>
+            </div>
+            <button type="button" onclick="setUploadState(&#39;progress&#39;, document.querySelectorAll(&#39;.up-btn&#39;)[1])" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg">
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">folder_open</span>
+              <span>Datei auswählen</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant">Sportart (falls nicht in Datei)</span>
+              <select class="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md">
+                <option>Automatisch erkennen</option>
+                <option>Laufen</option>
+                <option>Radfahren</option>
+                <option>Wandern</option>
+                <option>Schwimmen</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant">Optionaler Titel</span>
+              <input type="text" placeholder="z. B. Fjord-Runde Grundlagentour" class="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md">
+            </label>
+          </div>
+        </section>
+
+        <!-- State 2: Progress -->
+        <section id="up-progress" class="hidden bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-xl flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-light-primary" aria-hidden="true">description</span>
+              <span class="font-headline text-headline-sm text-light-on-surface">fjord_runde_2026_11_28.fit</span>
+            </div>
+            <span class="font-metric text-metric-sm text-light-primary tabular-nums">64 % · 2,4 / 3,8 MB</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-light-surface-container-high overflow-hidden">
+            <div class="h-full bg-light-primary rounded-full" style="width: 64%;"></div>
+          </div>
+          <p class="font-body text-body-sm text-light-on-surface-variant">Datei wird verschlüsselt übertragen…</p>
+        </section>
+
+        <!-- State 3: Processing -->
+        <section id="up-processing" class="hidden bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-xl flex-col gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm text-light-primary">
+            <span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span>
+            <h2 class="font-headline text-headline-sm text-light-on-surface">Strecke &amp; Zonen werden verarbeitet…</h2>
+          </div>
+          <p class="font-body text-body-md text-light-on-surface-variant">
+            GPS-Koordinaten, Höhenmeter, Herzfrequenzzonen und Trainingsbelastung (TRIMP) werden berechnet.
+          </p>
+        </section>
+
+        <!-- State 4: Success -->
+        <section id="up-success" class="hidden bg-light-surface-container-lowest border border-light-primary rounded-md p-gutter-xl flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-light-primary" aria-hidden="true">check_circle</span>
+              <h2 class="font-headline text-headline-sm text-light-on-surface">Import erfolgreich</h2>
+            </div>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">
+              <span class="w-1.5 h-1.5 rounded-full bg-light-primary" aria-hidden="true"></span>
+              <span>Radfahren erkannt</span>
+            </span>
+          </div>
+          <div class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-gutter-md">
+            <div class="flex flex-col">
+              <span class="font-headline text-headline-sm text-light-on-surface">Fjord-Runde Grundlagentour</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">54,8 km · 1:48:20 · 218 W · +520 hm</span>
+            </div>
+            <a href="../endurance-detail-web-nordic/EnduvaEnduranceDetailWebNordic.html" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg">
+              <span>Zur Aktivität</span>
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">arrow_forward</span>
+            </a>
+          </div>
+        </section>
+
+        <!-- State 5: Error -->
+        <section id="up-error" class="hidden bg-light-surface-container-lowest border border-light-error rounded-md p-gutter-xl flex-col gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm text-light-error">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <h2 class="font-headline text-headline-sm">Datei konnte nicht gelesen werden</h2>
+          </div>
+          <p class="font-body text-body-md text-light-on-surface-variant">
+            Die Datei „export_defekt.gpx“ enthält keine gültigen Zeitstempel oder ist beschädigt. Bitte exportiere die Aktivität erneut oder wähle eine andere FIT-/GPX-/TCX-Datei.
+          </p>
+          <div class="flex gap-gutter-sm">
+            <button type="button" onclick="setUploadState(&#39;ready&#39;, document.querySelectorAll(&#39;.up-btn&#39;)[0])" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg">
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">refresh</span>
+              <span>Erneut versuchen</span>
+            </button>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    function setUploadState(state, btn) {
+      ['ready', 'progress', 'processing', 'success', 'error'].forEach(function(s) {
+        var el = document.getElementById('up-' + s);
+        el.classList.toggle('hidden', s !== state);
+        el.classList.toggle('flex', s === state);
+      });
+      document.querySelectorAll('.up-btn').forEach(function(b) {
+        var active = b === btn;
+        b.classList.toggle('bg-light-surface-container-lowest', active);
+        b.classList.toggle('border', active);
+        b.classList.toggle('border-light-outline-variant', active);
+        b.classList.toggle('text-light-primary', active);
+        b.classList.toggle('text-light-on-surface-variant', !active);
+      });
+    }
+  </script>
+
+
+</body></html>

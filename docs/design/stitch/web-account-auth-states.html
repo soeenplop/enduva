@@ -1,0 +1,83 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Web · Konto · Auth-Zustände — Enduva</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col justify-between p-gutter-xl gap-gutter-xl">
+
+    <header class="max-w-6xl w-full mx-auto flex items-center justify-between gap-gutter-md">
+      <a href="../auth-web-nordic/EnduvaAuthWebNordic.html" class="flex items-center gap-gutter-sm">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded bg-light-primary text-light-on-primary">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">bolt</span>
+        </span>
+        <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Enduva</span>
+      </a>
+      <a href="../auth-web-nordic/EnduvaAuthWebNordic.html" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm">
+        <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_back</span>
+        <span>Zur Anmeldung</span>
+      </a>
+    </header>
+
+    <main class="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg items-stretch">
+      <!-- State 1: Bestätigung ausstehend -->
+      <section class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-md">
+          <span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container text-light-primary">
+            <span class="material-symbols-outlined" aria-hidden="true">mark_email_unread</span>
+          </span>
+          <h1 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">E-Mail-Bestätigung ausstehend</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+            Wir haben einen Bestätigungslink an <strong>lukas.weber@enduva.de</strong> gesendet. Öffne den Link innerhalb von 30 Minuten.
+          </p>
+        </div>
+        <button type="button" class="w-full inline-flex items-center justify-center py-gutter-sm px-gutter-md bg-light-surface-container-lowest border border-light-primary text-light-primary rounded font-label text-label-lg">
+          E-Mail erneut senden
+        </button>
+      </section>
+
+      <!-- State 2: Link abgelaufen -->
+      <section class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-md">
+          <span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-secondary-container text-light-on-secondary-container">
+            <span class="material-symbols-outlined" aria-hidden="true">link_off</span>
+          </span>
+          <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Dieser Link ist abgelaufen</h2>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+            Aus Sicherheitsgründen sind Magic Links und Bestätigungslinks nur 30 Minuten gültig. Fordere einfach einen neuen Link an.
+          </p>
+        </div>
+        <button type="button" class="w-full inline-flex items-center justify-center py-gutter-sm px-gutter-md bg-light-primary text-light-on-primary rounded font-label text-label-lg">
+          Neuen Link anfordern
+        </button>
+      </section>
+
+      <!-- State 3: Registrierung vor Freigabe geschlossen -->
+      <section class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-md">
+          <span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container text-light-on-surface-variant">
+            <span class="material-symbols-outlined" aria-hidden="true">lock_clock</span>
+          </span>
+          <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Registrierung geschlossen</h2>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+            Enduva v1 befindet sich aktuell in der geschlossenen TestFlight-Phase. Bestehende Konten können sich regulär anmelden.
+          </p>
+        </div>
+        <a href="../landing-page-nordic/EnduvaLandingNordic.html" class="w-full inline-flex items-center justify-center py-gutter-sm px-gutter-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface rounded font-label text-label-lg">
+          Zur Warteliste
+        </a>
+      </section>
+    </main>
+
+    <footer class="max-w-6xl w-full mx-auto text-center">
+      <a href="../public-legal-nordic/EnduvaPublicLegalNordic.html" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant hover:underline">Datenschutz · Impressum · KI-Hinweis</a>
+    </footer>
+  </div>
+
+
+</body></html>
