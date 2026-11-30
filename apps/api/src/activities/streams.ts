@@ -21,9 +21,12 @@ import {
   splitsByDistance,
 } from '@enduva/domain';
 
+import { type Database, withWorkerTx } from '@enduva/db';
+import { sql } from 'drizzle-orm';
+
 import { ProblemException } from '../problem/problem.js';
 import type { Storage } from '../storage/storage.js';
-import type { BeforePurge } from '../sync/purge.js';
+import type { AfterPurge } from '../sync/purge.js';
 import { activityEntity } from './activity-entity.js';
 
 export const STREAM_BUCKET = 'activity-streams';
@@ -196,17 +199,56 @@ export function summarizeStream(stream: ActivityStreamFile, sport: ActivitySport
 }
 
 /**
- * The sync purge's hook (ADR-0003 → Delete): removes every object of the activity tombstones it is about to purge,
- * current and orphaned revisions alike. Without Storage it refuses, so tombstones aren't purged while their objects
- * can't be removed.
+ * The sync purge's hook (ADR-0003 → Delete): after the tombstones' deletion committed, removes every object of the
+ * purged activities, current and leftover revisions alike. A failure leaves objects without a row, which the stream
+ * sweep removes.
  */
 export const removePurgedStreams =
-  (storage: Storage | undefined): BeforePurge =>
+  (storage: Storage): AfterPurge =>
   async (entity, userId, ids) => {
     if (entity.name !== activityEntity.name) return;
-    if (storage === undefined) throw new Error('Storage is not configured: activity tombstones are kept');
     for (const id of ids) {
       const paths = await storage.listObjects(STREAM_BUCKET, streamFolder(userId, id));
       if (paths.length > 0) await storage.remove(STREAM_BUCKET, paths);
     }
   };
+
+/**
+ * How long an object that no stream row names is kept (ADR-0003 → Stream sweep): longer than any upload transaction
+ * (body timeout plus the Storage call) and any download takes to open its object.
+ */
+export const STREAM_SWEEP_GRACE_MS = 10 * 60 * 1000;
+
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const STREAM_PATH = new RegExp(`^(${UUID})/(${UUID})/(${UUID})\\.json\\.gz$`);
+
+/**
+ * The stream sweep: removes every object in the bucket older than the grace period that isn't the revision a stream
+ * row names: superseded revisions, objects of failed uploads and what a purge left behind. Each user's objects are
+ * checked in a worker transaction for that user, so the rows are read through `own_rows`; a path that isn't
+ * `<user_id>/<activity_id>/<revision>.json.gz` belongs to nothing. Returns the number of objects removed. `now` is for
+ * tests.
+ */
+export async function sweepStreams(db: Database, storage: Storage, now = Date.now()): Promise<number> {
+  const byUser = new Map<string, { path: string; activityId: string; revision: string }[]>();
+  const unknown: string[] = [];
+  for (const { path, updatedAt } of await storage.listAll(STREAM_BUCKET)) {
+    if (now - updatedAt.getTime() < STREAM_SWEEP_GRACE_MS) continue;
+    const [, userId, activityId, revision] = STREAM_PATH.exec(path) ?? [];
+    if (userId === undefined || activityId === undefined || revision === undefined) unknown.push(path);
+    else byUser.set(userId, [...(byUser.get(userId) ?? []), { path, activityId, revision }]);
+  }
+  const stale = [...unknown];
+  for (const [userId, objects] of byUser) {
+    const current = await withWorkerTx(db, userId, async (tx) => {
+      const { rows } = await tx.execute<{ key: string }>(
+        sql`select activity_id || '/' || revision as key from app.activity_streams
+            where activity_id = any(${`{${[...new Set(objects.map((o) => o.activityId))].join(',')}}`}::uuid[])`,
+      );
+      return new Set(rows.map((row) => row.key));
+    });
+    for (const object of objects) if (!current.has(`${object.activityId}/${object.revision}`)) stale.push(object.path);
+  }
+  if (stale.length > 0) await storage.remove(STREAM_BUCKET, stale);
+  return stale.length;
+}

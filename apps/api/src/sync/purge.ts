@@ -4,11 +4,12 @@ import { sql } from 'drizzle-orm';
 import { type SyncEntity, type SyncRegistry, tableOf } from './entity.js';
 
 /**
- * Runs before expired tombstones of `entity` are deleted, with exactly their ids, e.g. to remove their Storage objects
- * (ADR-0003). It runs while the purge holds the user's feed lock, so no restore can bring one of them back meanwhile.
- * If it throws, nothing of that user is purged and the next run retries.
+ * Runs after the purge of a user committed, with the ids of the tombstones of `entity` it deleted, e.g. to remove
+ * their Storage objects (ADR-0003 → Delete). Those rows are gone for good, so nothing can restore them any more. If
+ * it throws, the failure is reported like a failed purge; what it left behind must be cleaned up elsewhere (the
+ * stream sweep).
  */
-export type BeforePurge = (entity: SyncEntity, userId: string, ids: readonly string[]) => Promise<void>;
+export type AfterPurge = (entity: SyncEntity, userId: string, ids: readonly string[]) => Promise<void>;
 
 // Tombstone retention (ADR-0004 → Tombstones): the worker removes tombstones and delivery-log rows older than
 // app.sync_retention_cutoff() (90 days) and raises the user's purge mark, which expires pull cursors below it.
@@ -22,7 +23,7 @@ export interface PurgeCounts {
 }
 
 export interface PurgeOptions {
-  readonly beforePurge?: BeforePurge;
+  readonly afterPurge?: AfterPurge;
   /** A user's purge failed; the others go on. Without it, the first failure is thrown after the others ran. */
   readonly onError?: (error: unknown) => void;
 }
@@ -50,7 +51,7 @@ export async function purgeSync(
   const errors: unknown[] = [];
   for (const userId of users) {
     try {
-      const counts = await purgeUser(db, registry, userId, options.beforePurge);
+      const counts = await purgeUser(db, registry, userId, options.afterPurge);
       tombstones += counts.tombstones;
       mutations += counts.mutations;
     } catch (error) {
@@ -64,16 +65,18 @@ export async function purgeSync(
 
 /**
  * Purges one user in one transaction that takes the feed lock first, like every writer, and holds it while it selects
- * the expired tombstones, runs `beforePurge` and deletes exactly those rows. A restore takes the same lock, so it comes
- * either before the purge (the row is live and stays) or after it (`gone`), never in between (ADR-0003 → Delete).
+ * the expired tombstones and deletes exactly those rows. A restore takes the same lock, so it comes either before the
+ * purge (the row is live and stays) or after it (`gone`). `afterPurge` runs only once that has committed, so a
+ * tombstone whose objects may be gone can never be restored (ADR-0003 → Delete).
  */
-export function purgeUser(
+export async function purgeUser(
   db: Database,
   registry: SyncRegistry,
   userId: string,
-  beforePurge?: BeforePurge,
+  afterPurge?: AfterPurge,
 ): Promise<Omit<PurgeCounts, 'users' | 'failed'>> {
-  return withWorkerTx(db, userId, async (tx) => {
+  const purged = new Map<SyncEntity, string[]>();
+  const counts = await withWorkerTx(db, userId, async (tx) => {
     await tx.execute(sql`select 1 from app.sync_state for update`);
     let tombstones = 0;
     let highest = 0;
@@ -83,7 +86,7 @@ export function purgeUser(
       );
       if (expired.length === 0) continue;
       const ids = expired.map((row) => row.id);
-      await beforePurge?.(entity, userId, ids);
+      purged.set(entity, ids);
       const { rows } = await tx.execute<{ change_seq: string }>(
         sql`delete from ${tableOf(entity)} where id = any(${`{${ids.join(',')}}`}::uuid[]) returning change_seq`,
       );
@@ -96,4 +99,6 @@ export function purgeUser(
     );
     return { tombstones, mutations: removed.rowCount ?? 0 };
   });
+  if (afterPurge !== undefined) for (const [entity, ids] of purged) await afterPurge(entity, userId, ids);
+  return counts;
 }

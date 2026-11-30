@@ -229,7 +229,7 @@ export class ActivitiesController {
     const { storage } = this;
     if (storage === undefined) throw new ProblemException('storage_unavailable');
 
-    const { streams, replaced } = await withRequestUser(this.db, claims, async (tx) => {
+    const { streams } = await withRequestUser(this.db, claims, async (tx) => {
       await assertHealthDataConsent(tx);
       // Locked, so a delete waits until the stream row is written. The id is the stored one: canonical lower case,
       // whatever spelling the route had, so every key of the activity lives under one folder.
@@ -242,7 +242,8 @@ export class ActivitiesController {
       // One upload per activity at a time, the first one included: the row and the object it names always come from
       // the same upload. Taken after the ownership check, so nobody waits on another user's activity.
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`activity_streams:${activity.id}`}, 0))`);
-      const previous = await streamRow(tx, activity.id);
+      // A new revision; the previous one's object stays for the grace period, so a download that read it just
+      // before this commit still finds it, and the stream sweep removes it later (ADR-0003 → Stream sweep).
       const revision = randomUUID();
       await storage
         .upload(
@@ -267,12 +268,8 @@ export class ActivitiesController {
       );
       return {
         streams: streamsOf(written[0]!.row),
-        replaced:
-          previous === undefined ? undefined : streamObjectPath(activity.user_id, activity.id, previous.revision),
       };
     });
-    // After the commit, best effort: a leftover old object is never served and goes with the activity's purge.
-    if (replaced !== undefined) await storage.remove(STREAM_BUCKET, [replaced]).catch(() => undefined);
     return streams;
   }
 

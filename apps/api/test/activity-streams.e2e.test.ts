@@ -20,7 +20,13 @@ import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { purgeAccount } from '../src/account-deletion/purge.js';
-import { removePurgedStreams, STREAM_BUCKET, streamFolder } from '../src/activities/streams.js';
+import {
+  removePurgedStreams,
+  STREAM_BUCKET,
+  STREAM_SWEEP_GRACE_MS,
+  streamFolder,
+  sweepStreams,
+} from '../src/activities/streams.js';
 import { buildExport } from '../src/data-export/build.js';
 import { EXPORT_BUCKET, exportObjectPath } from '../src/data-export/inventory.js';
 import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
@@ -123,6 +129,8 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
       await tx.execute(sql`update app.activities set deleted_at = now() - interval '91 days' where id = ${id}`);
     });
   const registry = new SyncRegistry(SYNC_ENTITIES);
+  /** Runs the stream sweep as if the grace period had passed for every object written so far. */
+  const sweepAfterGrace = () => sweepStreams(worker, storage, Date.now() + STREAM_SWEEP_GRACE_MS + 60_000);
 
   it('stores an uploaded stream, serves it back and shows its derived data in the detail', async () => {
     const user = await newUser();
@@ -145,14 +153,20 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
     expect(got.headers['cache-control']).toBe('no-store');
     expect(JSON.parse((got.body as Buffer).toString())).toEqual(stream);
 
-    // A re-import writes a new revision and removes the old object after the commit.
+    // A re-import writes a new revision. The old object stays for the grace period: a download that read the old
+    // revision just before the replacement committed still opens it. The sweep removes it afterwards.
     const [first] = await objectsOf(user, id);
     const shorter = runStream(60);
     expect(ActivityStreams.parse((await put(user, id, gz(shorter))).body).sampleCount).toBe(60);
     expect(await downloaded(user, id)).toEqual(shorter);
+    expect(JSON.parse(gunzipSync((await storage.download(STREAM_BUCKET, first!))!).toString())).toEqual(stream);
+    await sweepStreams(worker, storage);
+    expect(await objectsOf(user, id)).toHaveLength(2);
+    await sweepAfterGrace();
     const objects = await objectsOf(user, id);
     expect(objects).toHaveLength(1);
     expect(objects[0]).not.toBe(first);
+    expect(await downloaded(user, id)).toEqual(shorter);
   });
 
   it('keeps the derived data and the full stream of concurrent replacements from the same upload', async () => {
@@ -163,7 +177,10 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
     expect(results.map((r) => r.status)).toEqual([200, 200, 200, 200]);
     const detail = Activity.parse((await detailOf(user, id)).body);
     expect((await downloaded(user, id)).time).toHaveLength(detail.streams!.sampleCount);
+    expect(await objectsOf(user, id)).toHaveLength(4);
+    await sweepAfterGrace();
     expect(await objectsOf(user, id)).toHaveLength(1);
+    expect((await downloaded(user, id)).time).toHaveLength(detail.streams!.sampleCount);
   });
 
   it('keys objects by the canonical id, whatever spelling the route had', async () => {
@@ -171,6 +188,9 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
     const id = await newActivity(user);
     expect((await put(user, id.toUpperCase(), gz(runStream(20)))).status).toBe(200);
     expect((await put(user, id.toUpperCase(), gz(runStream(25)))).status).toBe(200);
+    // Both revisions under the one lower-case folder; the sweep leaves the current one.
+    expect(await objectsOf(user, id)).toHaveLength(2);
+    await sweepAfterGrace();
     expect(await objectsOf(user, id)).toHaveLength(1);
     expect((await downloaded(user, id)).time).toHaveLength(25);
     expect((await downloaded(user, id.toUpperCase())).time).toHaveLength(25);
@@ -305,54 +325,26 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
     expect(left).toEqual([]);
   });
 
-  it('removes every object of purged tombstones, and keeps the tombstones without Storage', async () => {
+  it('removes the objects of purged tombstones after the commit, and sweeps what a failed removal left', async () => {
     const user = await newUser();
     const id = await newActivity(user);
     await put(user, id, gz(runStream(10)));
-    // A leftover object of a failed request goes too.
-    await storage.upload(
-      STREAM_BUCKET,
-      `${streamFolder(user.userId, id)}/${randomUUID()}.json.gz`,
-      gz({}),
-      'application/gzip',
-    );
-    await http(app).delete(`/v1/activities/${id}`).set('authorization', bearer(user));
-    await age(user, id);
-
-    await expect(purgeUser(worker, registry, user.userId, removePurgedStreams(undefined))).rejects.toThrow();
-    const kept = await admin.execute(sql`select 1 from app.activities where id = ${id}`);
-    expect(kept.rows).toHaveLength(1);
-
-    expect(await purgeUser(worker, registry, user.userId, removePurgedStreams(storage))).toMatchObject({
-      tombstones: 1,
-    });
-    expect(await objectsOf(user, id)).toEqual([]);
-    const gone = await admin.execute(sql`select 1 from app.activity_streams where activity_id = ${id}`);
-    expect(gone.rows).toEqual([]);
-  });
-
-  it('lets a restore wait for a running purge, which keeps the stream objects consistent', async () => {
-    const user = await newUser();
-    const id = await newActivity(user);
-    await put(user, id, gz(runStream(10)));
+    await put(user, id, gz(runStream(12)));
     await http(app).delete(`/v1/activities/${id}`).set('authorization', bearer(user));
     await age(user, id);
     const { rows } = await admin.execute<{ version: string }>(sql`select version from app.activities where id = ${id}`);
     const version = Number(rows[0]!.version);
 
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => (release = resolve));
-    let entered!: () => void;
-    const inHook = new Promise<void>((resolve) => (entered = resolve));
-    const purging = purgeUser(worker, registry, user.userId, async (entity, userId, ids) => {
-      entered();
-      await gate;
-      await removePurgedStreams(storage)(entity, userId, ids);
-    });
-    await inHook;
-
-    let settled = false;
-    const restoring = http(app)
+    // The removal fails after its first object: the tombstone is already gone for good, never restorable.
+    const counts = await purgeUser(worker, registry, user.userId, async (_entity, userId, ids) => {
+      const [firstPath] = await storage.listObjects(STREAM_BUCKET, streamFolder(userId, ids[0]!));
+      await storage.remove(STREAM_BUCKET, [firstPath!]);
+      throw new Error('Storage failed half way');
+    }).catch((error: unknown) => error);
+    expect(counts).toBeInstanceOf(Error);
+    expect((await admin.execute(sql`select 1 from app.activities where id = ${id}`)).rows).toEqual([]);
+    expect((await admin.execute(sql`select 1 from app.activity_streams where activity_id = ${id}`)).rows).toEqual([]);
+    const restored = await http(app)
       .post('/v1/sync/push')
       .set('authorization', bearer(user))
       .send({
@@ -366,19 +358,39 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
             payload: activityData(),
           },
         ],
-      })
-      .then((res) => {
-        settled = true;
-        return res;
       });
-    // The restore waits for the purge's feed lock instead of slipping in between object removal and row delete.
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    expect(settled).toBe(false);
-    release();
-    expect(await purging).toMatchObject({ tombstones: 1 });
-    expect(SyncPushResponse.parse((await restoring).body).results).toMatchObject([{ status: 'gone' }]);
-    expect(await objectsOf(user, id)).toEqual([]);
+    expect(SyncPushResponse.parse(restored.body).results).toMatchObject([{ status: 'gone' }]);
     expect((await detailOf(user, id)).status).toBe(404);
+
+    // What is left has no row, and the sweep removes it once the grace period has passed.
+    expect(await objectsOf(user, id)).toHaveLength(1);
+    await sweepStreams(worker, storage);
+    expect(await objectsOf(user, id)).toHaveLength(1);
+    await sweepAfterGrace();
+    expect(await objectsOf(user, id)).toEqual([]);
+  });
+
+  it('purges with Storage and removes every object of the purged tombstone', async () => {
+    const user = await newUser();
+    const id = await newActivity(user);
+    await put(user, id, gz(runStream(10)));
+    await http(app).delete(`/v1/activities/${id}`).set('authorization', bearer(user));
+    await age(user, id);
+    expect(await purgeUser(worker, registry, user.userId, removePurgedStreams(storage))).toMatchObject({
+      tombstones: 1,
+    });
+    expect(await objectsOf(user, id)).toEqual([]);
+  });
+
+  it('keeps the current object of a tombstone and of a live activity through the sweep', async () => {
+    const user = await newUser();
+    const [live, deleted] = [await newActivity(user), await newActivity(user)];
+    await put(user, live, gz(runStream(10)));
+    await put(user, deleted, gz(runStream(10)));
+    await http(app).delete(`/v1/activities/${deleted}`).set('authorization', bearer(user));
+    await sweepAfterGrace();
+    expect(await objectsOf(user, live)).toHaveLength(1);
+    expect(await objectsOf(user, deleted)).toHaveLength(1);
   });
 
   it("purges the other users when one user's object removal fails", async () => {
@@ -394,7 +406,7 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
     }
     const errors: unknown[] = [];
     const counts = await purgeSync(worker, registry, {
-      beforePurge: async (entity, userId, purged) => {
+      afterPurge: async (entity, userId, purged) => {
         if (userId === failing.userId) throw new Error('Storage down for this user');
         await removePurgedStreams(storage)(entity, userId, purged);
       },
@@ -402,9 +414,7 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
     });
     expect(counts.failed).toBe(1);
     expect(errors).toHaveLength(1);
-    const left = await admin.execute<{ id: string }>(
-      sql`select id from app.activities where id in (${ids[0]!}, ${ids[1]!})`,
-    );
-    expect(left.rows.map((row) => row.id)).toEqual([ids[0]]);
+    const left = await admin.execute(sql`select id from app.activities where id in (${ids[0]!}, ${ids[1]!})`);
+    expect(left.rows).toEqual([]);
   });
 });
