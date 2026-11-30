@@ -7,7 +7,7 @@ const read = (path) => readFileSync(new URL(path, brand), 'utf8');
 const write = (path, data) => writeFileSync(new URL(path, brand), data);
 
 function artwork(mode) {
-  return ['background', 'sun', 'bowl']
+  return ['background', 'bolt']
     .map((name) => {
       const layer = read(`ios/${mode}/${name}.svg`);
       return layer.slice(layer.indexOf('>') + 1, layer.lastIndexOf('</svg>')).trim();

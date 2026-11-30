@@ -18,7 +18,7 @@ assets() {
   scripts/check-strings.sh --self-test
 
   status=0
-  for layer in sun bowl; do
+  for layer in bolt; do
     for pair in "Enduva ios/light" "EnduvaWatch watchos"; do
       set -- $pair
       if ! cmp -s "$1/AppIcon.icon/Assets/$layer.svg" "../../assets/brand/final/$2/$layer.svg"; then
