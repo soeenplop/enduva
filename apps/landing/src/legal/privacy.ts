@@ -1,7 +1,10 @@
 // Privacy policy (Art. 13/14 GDPR). DRAFT for owner review (G1.1): legal texts are owner-only decisions, and the
-// wording is checked in the legal review (G1.5) before G1. Based on what the system does: docs/plan (02-architecture,
-// 06-deployment, 00-decisions), docs/privacy/consent-texts.md, the web session cookies (apps/web/src/auth), the data
-// export (apps/api/src/data-export) and the account deletion (apps/api/src/account-deletion).
+// wording is checked in the legal review (G1.5) before G1. It describes only what the system does today; planned
+// behaviour is an owner TODO until its task ships. Sources: the web session cookies (apps/web/src/auth,
+// apps/web/paraglide.options.mjs), Turnstile on web and iOS sign-in, the profile and consent endpoints
+// (apps/api/src/me, apps/api/src/consent), the data export (apps/api/src/data-export), the account deletion
+// (apps/api/src/account-deletion), the API logger (apps/api/src/logging), the error scrubber
+// (packages/error-tracking), deploy/landing.nginx.conf and docs/runbooks (GlitchTip, Supabase bootstrap).
 import type { LegalTexts } from './types';
 
 const contact = { text: 'hello@binda.one', href: 'mailto:hello@binda.one' };
@@ -13,7 +16,7 @@ export const privacy: LegalTexts = {
     asOf: 'Stand: Entwurf vom 30. November 2026',
     lead: 'Welche Daten Enduva verarbeitet, wozu, auf welcher Rechtsgrundlage, wie lange und welche Rechte du hast.',
     description:
-      'Datenschutzerklärung von Enduva: Verantwortlicher, Zwecke und Rechtsgrundlagen, Gesundheitsdaten, KI, Empfänger, Speicherdauer und deine Rechte.',
+      'Datenschutzerklärung von Enduva: Verantwortlicher, Zwecke und Rechtsgrundlagen, Gesundheitsdaten, Einwilligungen, Empfänger, Speicherdauer und deine Rechte.',
     sections: [
       {
         id: 'controller',
@@ -25,17 +28,9 @@ export const privacy: LegalTexts = {
               ['Anbieter', 'binda UG (haftungsbeschränkt), vertreten durch den Geschäftsführer Sören Prilop'],
               ['Anschrift', 'Niedersachsenring 23, 48147 Münster, Deutschland'],
               ['E-Mail', contact],
-              [
-                'Datenschutzkontakt',
-                {
-                  todo: 'Eigene Adresse für Datenschutzanfragen festlegen (z. B. privacy@enduva.de) und hier eintragen.',
-                },
-              ],
             ],
           },
-          {
-            todo: 'Prüfen, ob ein Datenschutzbeauftragter benannt werden muss (Art. 37 Abs. 1 lit. c DSGVO bei umfangreicher Verarbeitung von Gesundheitsdaten, § 38 BDSG). Falls ja, Kontaktdaten hier ergänzen.',
-          },
+          'Für Fragen zum Datenschutz erreichst du uns unter derselben Adresse. Einen Datenschutzbeauftragten haben wir nicht benannt.',
         ],
       },
       {
@@ -43,9 +38,9 @@ export const privacy: LegalTexts = {
         title: '2. Geltungsbereich und aktueller Stand',
         blocks: [
           'Diese Erklärung gilt für die Website enduva.de, die Web-App unter app.enduva.de, die Schnittstelle api.enduva.de sowie die Enduva-Apps für iPhone und Apple Watch.',
-          'Enduva ist in Entwicklung. Eine öffentliche Registrierung ist noch nicht möglich, und bis zur Freigabe für echte Daten nutzen wir ausschließlich Testkonten mit erfundenen Daten. Einige der beschriebenen Funktionen (zum Beispiel Ernährungstagebuch, Karten und KI-Funktionen) sind geplant und noch nicht verfügbar. Wir beschreiben sie hier schon, damit du vorab weißt, was mit deinen Daten geschieht.',
+          'Enduva ist in Entwicklung. Eine öffentliche Registrierung ist noch nicht möglich, und bis zur Freigabe für echte Daten nutzen wir ausschließlich Testkonten mit erfundenen Daten. Diese Erklärung beschreibt, was Enduva heute tut. Die Apple-Watch-App verarbeitet derzeit noch keine Nutzerdaten.',
           {
-            todo: 'Vor dem Start mit echten Nutzern (Gate G1) abgleichen, welche Funktionen tatsächlich live sind, und nicht verfügbare Funktionen kennzeichnen oder streichen.',
+            todo: 'Geplante Funktionen beschreiben, sobald sie verfügbar sind: Trainings und Import aus Apple Health (1.3a), FIT/GPX-Import, Synchronisation mit Geräteliste und Offline-Speicher, Ernährungstagebuch (1.7), KI-Funktionen (1.8), Karten, öffentliche Freigabe-Links (1.10), Profilbild.',
           },
         ],
       },
@@ -55,11 +50,11 @@ export const privacy: LegalTexts = {
         blocks: [
           {
             list: [
-              'Kontodaten: E-Mail-Adresse, Passwort (nur als Hash bei unserem Auth-Dienst), Anmeldemethode und bei Anmeldung mit Google oder Apple die Kennung und E-Mail-Adresse, die der Anbieter übermittelt.',
-              'Profildaten: Anzeigename, Profilbild, Geburtsdatum, Geschlecht, Körpergröße, Sprache und Zeitzone.',
-              'Gesundheits- und Aktivitätsdaten: Trainingseinheiten (Ausdauer und Kraft), Herzfrequenz, GPS-Strecken, Körpergewicht und weitere Körperwerte, Ernährungstagebuch sowie daraus berechnete Werte wie Trainingsbelastung. Dazu gehören Daten, die du aus Apple Health importierst oder als FIT/GPX-Datei hochlädst.',
+              'Kontodaten: E-Mail-Adresse, Passwort (nur als Hash bei unserem Anmeldedienst), Anmeldemethode und bei Anmeldung mit Google oder Apple die Kennung und E-Mail-Adresse, die der Anbieter übermittelt.',
+              'Profildaten: Anzeigename, Geburtsdatum, Geschlecht, Körpergröße, Trainingsziele (z. B. Ausdauer, Kraft, Abnehmen), Sprache, Zeitzone und ob du das Onboarding abgeschlossen hast.',
+              'Gesundheitsdaten: derzeit nur die Körpergröße, die du im Profil angibst.',
               'Einwilligungen: welcher Einwilligung du wann, in welcher Textversion und über welche App zugestimmt hast und wann du sie widerrufen hast.',
-              'Geräte- und Nutzungsdaten: Geräteart (iPhone, Apple Watch, Web), Gerätename, Sitzungskennung, Zeitpunkt der letzten Nutzung, Synchronisationsdaten sowie technische Daten wie gekürzte IP-Adressen und Fehlerberichte.',
+              'Technische Daten: Anmeldesitzungen, Fehlerberichte und Server-Protokolle (Abschnitt 4.8).',
               'Inhalte von Anfragen, die du uns per E-Mail schickst.',
             ],
           },
@@ -70,42 +65,50 @@ export const privacy: LegalTexts = {
         title: '4. Zwecke und Rechtsgrundlagen',
         blocks: [
           { h3: '4.1 Besuch der Website enduva.de' },
-          'Die Website ist eine statische Seite. Sie setzt keine Cookies, nutzt keinen lokalen Speicher, bindet keine Inhalte Dritter ein und lädt Schriften und Bilder von unserem eigenen Server. Beim Aufruf verarbeitet unser Server technisch notwendige Daten (gekürzte IP-Adresse, Zeitpunkt, aufgerufene Seite, Browserangaben), um die Seite auszuliefern und vor Missbrauch zu schützen. Rechtsgrundlage ist unser berechtigtes Interesse an einem sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGVO).',
-          { todo: 'Speicherdauer der Server-Logs (Dokploy/Traefik) festlegen und hier angeben.' },
+          'Die Website ist eine statische Seite. Sie setzt keine Cookies, nutzt keinen lokalen Speicher, bindet keine Inhalte Dritter ein und lädt Schriften und Bilder von unserem eigenen Server. Der Webserver der Website führt kein Zugriffsprotokoll. Damit die Seite ausgeliefert werden kann, verarbeitet unser Server technisch notwendige Daten wie deine IP-Adresse. Server-Protokolle werden nach 7 Tagen gelöscht. Rechtsgrundlage ist unser berechtigtes Interesse an einem sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGVO).',
+          {
+            todo: 'Prüfen und angeben, welche Felder der vorgeschaltete Reverse Proxy (Traefik in Dokploy) protokolliert und ob IP-Adressen gekürzt werden.',
+          },
           { h3: '4.2 Konto und Anmeldung' },
-          'Für dein Konto verarbeiten wir deine Kontodaten, um dir den Dienst bereitzustellen (Art. 6 Abs. 1 lit. b DSGVO). Du kannst dich mit E-Mail und Passwort, per Anmeldelink, mit Google oder mit „Mit Apple anmelden“ anmelden. Bei Google und Apple erhalten wir die Daten, die der Anbieter mit deiner Zustimmung übermittelt. Bei „Mit Apple anmelden“ speichern wir zusätzlich ein verschlüsseltes Token, mit dem wir die Verknüpfung bei der Löschung deines Kontos bei Apple widerrufen. Bestätigungs-, Anmelde- und Passwort-E-Mails versenden wir über einen E-Mail-Dienstleister (siehe Abschnitt 6).',
-          { h3: '4.3 Schutz vor Missbrauch bei Registrierung und Anmeldung' },
-          'Auf den Seiten zur Registrierung und Anmeldung der Web-App nutzen wir Cloudflare Turnstile, um automatisierte Anmeldeversuche (Bots) abzuwehren. Dabei lädt dein Browser ein Skript von Cloudflare, und Cloudflare verarbeitet deine IP-Adresse und technische Merkmale deines Browsers. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit des Dienstes (Art. 6 Abs. 1 lit. f DSGVO).',
-          {
-            todo: 'Prüfen, ob Turnstile Daten auf dem Endgerät speichert oder ausliest (§ 25 TDDDG), und die Übermittlung an Cloudflare in die USA (Datenschutzrahmen EU–USA) bestätigen.',
-          },
+          'Für dein Konto verarbeiten wir deine Kontodaten, um dir den Dienst bereitzustellen (Art. 6 Abs. 1 lit. b DSGVO). Du kannst dich mit E-Mail und Passwort anmelden, in der Web-App auch per Anmeldelink. Je nach Freischaltung bieten Web-App und iPhone-App außerdem die Anmeldung mit Google und „Mit Apple anmelden“ an. Dabei erhalten wir die Daten, die der Anbieter mit deiner Zustimmung übermittelt.',
+          'Per E-Mail schicken wir dir die Bestätigung deiner Registrierung und Anmeldelinks. Den Versand übernimmt ein E-Mail-Dienstleister (Abschnitt 6).',
+          'Wenn wir bei „Mit Apple anmelden“ ein Token von Apple erhalten, speichern wir es verschlüsselt, um die Verknüpfung mit Apple bei der Löschung deines Kontos zu widerrufen. Liegt kein solches Token vor, bitten wir dich vor der Löschung, dich noch einmal mit Apple anzumelden.',
+          { h3: '4.3 Schutz vor Missbrauch bei der Anmeldung' },
+          'Bei Registrierung und Anmeldung in der Web-App und bei der Anmeldung mit Passwort in der iPhone-App nutzen wir Cloudflare Turnstile, um automatisierte Anmeldeversuche (Bots) abzuwehren. Dafür wird ein Skript von Cloudflare geladen, in der iPhone-App in einer Ansicht, die nichts dauerhaft speichert. Turnstile liest dabei technische Signale aus, etwa deine IP-Adresse, den TLS-Fingerabdruck, die Browserkennung (User-Agent) und Merkmale des Browsers, und kann dafür auch Informationen auf deinem Gerät speichern oder auslesen. Eingaben in Formularfelder liest Turnstile nach Angaben von Cloudflare nicht. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit des Dienstes (Art. 6 Abs. 1 lit. f DSGVO). Da diese Signale nach Angaben von Cloudflare für die Erkennung von Bots unbedingt erforderlich sind, ist für einen Zugriff auf dein Gerät keine Einwilligung nötig (§ 25 Abs. 2 Nr. 2 TDDDG).',
+          'Für die Bot-Abwehr ist Cloudflare unser Auftragsverarbeiter. Cloudflare nutzt die Signale nach eigenen Angaben außerdem in eigener Verantwortung, um die Bot-Erkennung zu verbessern, gestützt auf sein berechtigtes Interesse, nicht aber, um Personen zu identifizieren, Profile zu bilden oder Werbung auszuspielen. Einzelheiten: Turnstile-Datenschutzzusatz von Cloudflare (cloudflare.com/turnstile-privacy-policy).',
           { h3: '4.4 Profil' },
-          'Deine Profildaten nutzen wir, um den Dienst anzupassen, zum Beispiel für Herzfrequenzzonen und Kalorienziele (Art. 6 Abs. 1 lit. b DSGVO). Soweit Profilwerte Rückschlüsse auf deine Gesundheit zulassen, verarbeiten wir sie wie Gesundheitsdaten nur mit deiner Einwilligung (Abschnitt 4.5).',
+          'Deine Profildaten nutzen wir, um den Dienst an dich anzupassen (Art. 6 Abs. 1 lit. b DSGVO). Die Körpergröße nehmen wir nur an, solange deine Einwilligung für Gesundheitsdaten aktiv ist (Abschnitt 4.5).',
           {
-            todo: 'In der Rechtsprüfung (G1.5) festlegen, welche Profilfelder (z. B. Geburtsdatum, Geschlecht, Größe, Gewicht) als Gesundheitsdaten gelten.',
+            todo: 'In der Rechtsprüfung (G1.5) festlegen, ob weitere Profilfelder (z. B. Geburtsdatum, Geschlecht, Ziel „Abnehmen“) als Gesundheitsdaten gelten.',
           },
-          { h3: '4.5 Gesundheits- und Aktivitätsdaten' },
-          'Gesundheitsdaten verarbeiten wir nur mit deiner ausdrücklichen Einwilligung (Art. 9 Abs. 2 lit. a DSGVO in Verbindung mit Art. 6 Abs. 1 lit. a DSGVO). Wir fragen sie im Onboarding und in den Einstellungen getrennt von allen anderen Entscheidungen ab. Ohne diese Einwilligung kannst du dein Konto nutzen, aber keine Gesundheitsdaten erfassen oder importieren.',
-          'Den Import aus Apple Health erlaubst du zusätzlich im Systemdialog von iOS. Daten aus Apple Health nutzen wir nur für die Funktionen von Enduva, nie für Werbung, und geben sie nicht für andere Zwecke weiter.',
-          'Du kannst die Einwilligung jederzeit in den Einstellungen widerrufen. Ab dem Widerruf erfassen, importieren und verarbeiten wir keine Gesundheitsdaten mehr, und KI-Funktionen sind gesperrt. Datenexport und Kontolöschung bleiben verfügbar. Deine gespeicherten Gesundheitsdaten löschen wir nach einer Frist von 30 Tagen, damit du sie vorher exportieren kannst, es sei denn, du willigst in dieser Zeit erneut ein. Die Rechtmäßigkeit der Verarbeitung bis zum Widerruf bleibt unberührt.',
+          { h3: '4.5 Gesundheitsdaten' },
+          'Gesundheitsdaten verarbeiten wir nur mit deiner ausdrücklichen Einwilligung (Art. 9 Abs. 2 lit. a DSGVO in Verbindung mit Art. 6 Abs. 1 lit. a DSGVO). Wir fragen sie im Onboarding und im Profil getrennt von allen anderen Entscheidungen ab. Ohne diese Einwilligung kannst du dein Konto nutzen, aber keine Gesundheitsdaten eingeben.',
+          'Du kannst die Einwilligung jederzeit im Profil widerrufen. Ab dem Widerruf nehmen wir keine neuen Gesundheitsdaten mehr an. Bereits gespeicherte Daten bleiben vorerst gespeichert, bis du sie änderst oder dein Konto löschst. Datenexport und Kontolöschung bleiben verfügbar. Die Rechtmäßigkeit der Verarbeitung bis zum Widerruf bleibt unberührt.',
+          {
+            todo: 'Beschreiben, sobald umgesetzt (#212): Sperre jeder weiteren Verarbeitung nach dem Widerruf und Löschung der Gesundheitsdaten nach einer Frist von 30 Tagen, sofern keine erneute Einwilligung erfolgt.',
+          },
           { h3: '4.6 KI-Funktionen' },
-          'KI-Funktionen sind optional. Für jede Funktion fragen wir eine eigene Einwilligung ab: KI für Ernährung (zum Beispiel Erfassung per Foto oder Freitext) und KI für Training (Trainingspläne, Analysen und Chat-Coach). Rechtsgrundlage ist deine ausdrückliche Einwilligung (Art. 9 Abs. 2 lit. a und Art. 6 Abs. 1 lit. a DSGVO). Daten gehen nur an einen KI-Anbieter, wenn sowohl die KI-Einwilligung für diese Funktion als auch die Einwilligung für Gesundheitsdaten aktiv ist. Wir senden nur die Daten, die die jeweilige Funktion braucht, und prüfen deine Einwilligung unmittelbar vor jedem Aufruf erneut.',
-          'Derzeit nutzt Enduva keinen KI-Anbieter, und die KI-Funktionen sind noch nicht verfügbar.',
+          'KI-Funktionen sind optional. Für jede Funktion fragen wir eine eigene Einwilligung ab: KI für Ernährung und KI für Training. Du kannst diese Einwilligungen schon heute erteilen und widerrufen. Die KI-Funktionen selbst sind noch nicht verfügbar, und Enduva gibt derzeit keine Daten an einen KI-Anbieter weiter.',
+          'Sobald es KI-Funktionen gibt, werden Daten nur dann an einen KI-Anbieter gehen, wenn sowohl die KI-Einwilligung für die jeweilige Funktion als auch die Einwilligung für Gesundheitsdaten aktiv ist. Rechtsgrundlage wird deine ausdrückliche Einwilligung sein (Art. 9 Abs. 2 lit. a und Art. 6 Abs. 1 lit. a DSGVO).',
           {
-            todo: 'Vor dem Start der KI-Funktionen (Aufgabe 1.8): Anbieter (geplant: OpenAI), Auftragsverarbeitungsvertrag, Speicherdauer beim Anbieter, Verarbeitungsregion, Übermittlungsgrundlage (Datenschutzrahmen EU–USA oder Standardvertragsklauseln) und den Verzicht auf Training mit deinen Daten hier ergänzen. Ebenso die Löschfrist für Mahlzeitenfotos nach der Erkennung.',
+            todo: 'Vor dem Start der KI-Funktionen (1.8) ergänzen: Anbieter (geplant: OpenAI), übermittelte Daten je Funktion, Auftragsverarbeitungsvertrag, Speicherdauer beim Anbieter, Verarbeitungsregion, Übermittlungsgrundlage, Verzicht auf Training mit deinen Daten und Löschfrist für Mahlzeitenfotos.',
           },
-          { h3: '4.7 Einwilligungen und Datenschutzprotokoll' },
-          'Jede Einwilligung speichern wir mit Zweck, Textversion, Zeitpunkt und App, ebenso einen Widerruf. So können wir nachweisen, dass du eingewilligt hast (Art. 6 Abs. 1 lit. c in Verbindung mit Art. 7 Abs. 1 DSGVO). Kontolöschungen, Änderungen deiner Einwilligungen und abgeschlossene Löschungen von Gesundheitsdaten halten wir zusätzlich in einem Datenschutzprotokoll außerhalb unserer Hauptdatenbank fest. Es stellt sicher, dass eine Wiederherstellung aus einer Sicherung keine widerrufene Einwilligung reaktiviert und keine gelöschten Daten zurückbringt (Art. 6 Abs. 1 lit. c und f DSGVO).',
+          { h3: '4.7 Einwilligungen und Löschvermerke' },
+          'Jede Einwilligung speichern wir mit Zweck, Textversion, Zeitpunkt und App, ebenso einen Widerruf. So können wir nachweisen, dass du eingewilligt hast (Art. 6 Abs. 1 lit. c in Verbindung mit Art. 7 Abs. 1 DSGVO). Wenn du dein Konto löschst, behalten wir einen Löschvermerk (deine interne Kennung und den Zeitpunkt), damit die Löschung vollständig ausgeführt und nachgewiesen werden kann (Art. 6 Abs. 1 lit. c und f DSGVO).',
           {
-            todo: 'Speicherdauer der Einwilligungsnachweise und des Datenschutzprotokolls festlegen (der Plan nennt keine).',
+            todo: 'Beschreiben, sobald umgesetzt (G1.3, G1.4): Datenschutzprotokoll außerhalb der Hauptdatenbank und dessen erneute Anwendung nach einer Wiederherstellung aus Sicherungen.',
           },
-          { h3: '4.8 Geräte und Synchronisation' },
-          'Damit iPhone, Apple Watch und Web-App denselben Stand haben, speichern wir die angemeldeten Geräte und die Änderungen, die sie übertragen. In der Geräteliste kannst du einzelne Geräte abmelden. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
-          { h3: '4.9 Fehlerberichte und Protokolle' },
-          'Um Fehler zu finden und den Dienst sicher zu betreiben, erfassen wir Fehlerberichte mit GlitchTip, das wir selbst auf unserem Server betreiben (Art. 6 Abs. 1 lit. f DSGVO). Bevor ein Bericht gesendet wird, entfernen wir personenbezogene Inhalte wie E-Mail-Adressen, Tokens und Gesundheitsdaten. IP-Adressen werden auf die ersten drei Blöcke gekürzt. Fehler aus deinem Browser laufen über unseren eigenen Server, nicht direkt an Dritte. Unsere Server-Protokolle enthalten keine Gesundheitsdaten und keine Tokens, und IP-Adressen werden auch dort gekürzt.',
-          { h3: '4.10 Karten' },
-          'Aktivitätskarten in der Web-App (geplant) laden wir über einen eigenen Kachel-Server von OpenFreeMap. Dein Browser kontaktiert OpenFreeMap nicht, und wir speichern nicht, wer welchen Kartenausschnitt ansieht. In der iPhone-App zeigt Apple Karten (MapKit) an; dafür gelten die Datenschutzbestimmungen von Apple.',
-          { h3: '4.11 Kontakt per E-Mail' },
+          { h3: '4.8 Fehlerberichte und Protokolle' },
+          'Um Fehler zu finden und den Dienst sicher zu betreiben, verarbeiten wir technische Daten (Art. 6 Abs. 1 lit. f DSGVO):',
+          {
+            list: [
+              'Fehlerberichte erfassen wir mit GlitchTip, das wir selbst auf unserem Server betreiben. Bevor Schnittstelle und Web-App einen Bericht senden, entfernen sie alles außer technischen Angaben: Fehlertyp, Programmstelle, Anfragemethode und -pfad, eine Anfrage-Kennung und deine interne Nutzerkennung (nie deine E-Mail-Adresse). Fehlermeldungstexte, Anfrageinhalte und deine IP-Adresse werden nicht mitgeschickt. Fehler aus deinem Browser laufen über unseren eigenen Server. Beim Empfang kann GlitchTip die IP-Adresse aus der Verbindung übernehmen; es speichert sie dann nur gekürzt (letzter Block auf 0 gesetzt). Fehlerberichte werden nach 30 Tagen gelöscht.',
+              'Die Schnittstelle protokolliert je Anfrage nur Anfrage-Kennung, Methode, Routenmuster und Statuscode, ohne IP-Adresse, Header oder Inhalte.',
+              'Der Webserver der Website führt kein Zugriffsprotokoll.',
+              'Server-Protokolle werden nach 7 Tagen gelöscht.',
+            ],
+          },
+          { h3: '4.9 Kontakt per E-Mail' },
           'Wenn du uns schreibst, verarbeiten wir deine Angaben, um deine Anfrage zu beantworten (Art. 6 Abs. 1 lit. b DSGVO bei Fragen zu deinem Konto, sonst Art. 6 Abs. 1 lit. f DSGVO).',
         ],
       },
@@ -113,57 +116,47 @@ export const privacy: LegalTexts = {
         id: 'cookies',
         title: '5. Cookies und Speicherung auf deinem Gerät',
         blocks: [
-          'Die Website enduva.de setzt keine Cookies. Die Web-App setzt nur Cookies, die für den Dienst technisch erforderlich sind (§ 25 Abs. 2 Nr. 2 TDDDG). Wir nutzen keine Analyse-, Tracking- oder Werbe-Cookies.',
+          'Die Website enduva.de setzt keine Cookies und nutzt keinen lokalen Speicher. Die Web-App setzt nur Cookies, die für den Dienst technisch erforderlich sind (§ 25 Abs. 2 Nr. 2 TDDDG). Wir nutzen keine Analyse-, Tracking- oder Werbe-Cookies. Die Anmelde-Cookies sind nur für unseren Server lesbar (HttpOnly) und tragen das Präfix „__Host-“.',
           {
             facts: [
+              ['__Host-enduva-session-a, __Host-enduva-session-b', 'Deine Anmeldesitzung (bis zu 30 Tage).'],
+              ['__Host-enduva-login', 'Welche Anmeldesitzung gerade aktiv ist (bis zu 30 Tage).'],
+              ['__Host-enduva-ended-a, __Host-enduva-ended-b', 'Vermerkt eine Abmeldung (bis zu 30 Tage).'],
+              ['__Host-enduva-oauth', 'Sichert die Anmeldung mit Google oder Apple ab (10 Minuten).'],
               [
-                'enduva-session-a, enduva-session-b, enduva-login, enduva-ended-a, enduva-ended-b',
-                'Hält dich angemeldet (bis zu 30 Tage). Nur für unseren Server lesbar (HttpOnly).',
+                '__Host-enduva-apple',
+                'Sichert die erneute Anmeldung mit Apple vor einer Kontolöschung ab (10 Minuten).',
               ],
-              [
-                'enduva-oauth und der Status von „Mit Apple anmelden“',
-                'Sichert die Anmeldung mit Google oder Apple ab (10 Minuten).',
-              ],
-              ['enduva-locale', 'Merkt sich die gewählte Sprache.'],
+              ['enduva-locale', 'Merkt sich die gewählte Sprache (400 Tage).'],
             ],
           },
-          'Die iPhone- und Apple-Watch-Apps speichern deine Anmeldung im Schlüsselbund des Geräts und deine Daten in einer lokalen Datenbank, damit sie auch offline funktionieren. Beim Abmelden werden sie vom Gerät entfernt.',
-          { todo: 'Speicherdauer des Sprach-Cookies (enduva-locale) festlegen und angeben.' },
+          'Die iPhone-App speichert deine Anmeldung im Schlüsselbund des Geräts und entfernt sie beim Abmelden.',
         ],
       },
       {
         id: 'recipients',
-        title: '6. Empfänger und Auftragsverarbeiter',
+        title: '6. Empfänger und Dienstleister',
         blocks: [
-          'Wir verkaufen deine Daten nicht und geben sie nicht für Werbung weiter. Für den Betrieb nutzen wir die folgenden Dienstleister. Soweit sie in unserem Auftrag tätig sind, haben wir mit ihnen einen Vertrag zur Auftragsverarbeitung nach Art. 28 DSGVO geschlossen.',
+          'Wir verkaufen deine Daten nicht und geben sie nicht für Werbung weiter. Für den Betrieb nutzen wir die folgenden Dienstleister. Mit allen, die in unserem Auftrag tätig sind, haben wir Verträge zur Auftragsverarbeitung nach Art. 28 DSGVO geschlossen.',
           {
             facts: [
               [
                 'Supabase (Datenbank, Anmeldung, Dateispeicher)',
-                'Supabase, Inc., USA; deine Daten liegen in einem Rechenzentrum in der EU.',
+                'Supabase, Inc., USA; unser Projekt liegt in der Region eu-west-1 (AWS, Irland).',
               ],
               [
-                'Server für Web-App, Schnittstelle, Fehlerberichte und Kachel-Server',
-                { todo: 'Hosting-Anbieter und Standort des Dokploy-Servers eintragen.' },
+                'Server für Website, Web-App, Schnittstelle und Fehlerberichte',
+                'Hetzner Online GmbH, Deutschland; Rechenzentrum in Frankfurt am Main.',
               ],
               ['Resend (E-Mail-Versand)', 'Resend (Plus Five Five, Inc.), USA; Versand über die Region Irland (EU).'],
               ['Cloudflare Turnstile (Schutz vor Bots)', 'Cloudflare, Inc., USA.'],
               ['Google (nur bei Anmeldung mit Google)', 'Google Ireland Limited, Irland.'],
-              [
-                'Apple (nur bei „Mit Apple anmelden“, Apple Health und Apple-Karten)',
-                'Apple Distribution International Ltd., Irland.',
-              ],
-              [
-                'Sicherungen der Datenbank und Dateien',
-                {
-                  todo: 'Anbieter und Standort des verschlüsselten Sicherungsspeichers eintragen (S3-kompatibel, geplant).',
-                },
-              ],
-              ['KI-Anbieter', { todo: 'Noch nicht im Einsatz; vor Aufgabe 1.8 eintragen (geplant: OpenAI).' }],
+              ['Apple (nur bei „Mit Apple anmelden“)', 'Apple Distribution International Ltd., Irland.'],
             ],
           },
+          'Bei der Anmeldung über Google oder Apple verarbeitet der jeweilige Anbieter deine Daten auch in eigener Verantwortung nach seinen Datenschutzbestimmungen.',
           {
-            todo: 'Für jeden Anbieter bestätigen, dass ein Auftragsverarbeitungsvertrag besteht, und die Rolle von Google und Apple bei der Anmeldung (eigene Verantwortliche) prüfen.',
+            todo: 'Ergänzen, sobald im Einsatz: Sicherungsspeicher bei Hetzner (Frankfurt am Main) und KI-Anbieter (1.8). Standort Frankfurt bitte gegen den Hetzner-Vertrag prüfen: Hetzner nennt als deutsche Standorte üblicherweise Nürnberg und Falkenstein.',
           },
         ],
       },
@@ -171,9 +164,9 @@ export const privacy: LegalTexts = {
         id: 'transfers',
         title: '7. Übermittlung in Drittländer',
         blocks: [
-          'Einige Dienstleister haben ihren Sitz in den USA. Wo Daten dorthin übermittelt werden oder ein Zugriff von dort möglich ist, stützen wir uns auf einen Angemessenheitsbeschluss der EU-Kommission (Datenschutzrahmen EU–USA) oder auf Standardvertragsklauseln (Art. 45 und 46 DSGVO).',
+          'Supabase, Resend und Cloudflare haben ihren Sitz in den USA. Cloudflare stützt Übermittlungen in die USA nach eigenen Angaben auf seine Zertifizierung nach dem Datenschutzrahmen EU–USA (Art. 45 DSGVO) und hilfsweise auf Standardvertragsklauseln (Art. 46 DSGVO).',
           {
-            todo: 'Für Supabase, Resend und Cloudflare (und später den KI-Anbieter) prüfen und eintragen: Zertifizierung nach dem Datenschutzrahmen EU–USA oder Standardvertragsklauseln, und ob Zugriffe aus den USA möglich sind.',
+            todo: 'Für Supabase und Resend prüfen und angeben, ob Daten in die USA übermittelt werden oder von dort zugreifbar sind und auf welcher Grundlage (Datenschutzrahmen EU–USA, Art. 45 DSGVO, oder Standardvertragsklauseln, Art. 46 DSGVO).',
           },
         ],
       },
@@ -186,24 +179,29 @@ export const privacy: LegalTexts = {
             facts: [
               [
                 'Kontolöschung',
-                'Du kannst dein Konto jederzeit in den Einstellungen löschen. Ab diesem Zeitpunkt ist es gesperrt. Wir löschen dann deine Daten, deine Dateien und offene Aufträge und widerrufen eine Verknüpfung mit „Mit Apple anmelden“.',
+                'Du kannst dein Konto in der Web-App und in der iPhone-App löschen. Ab diesem Zeitpunkt ist es gesperrt. Danach löschen wir automatisch dein Anmeldekonto, deine Profil- und Einwilligungsdaten, deine Dateien und offene Aufträge und widerrufen eine gespeicherte Verknüpfung mit „Mit Apple anmelden“. Nur der Löschvermerk (Abschnitt 4.7) bleibt.',
               ],
+              ['Gesundheitsdaten nach Widerruf', 'Derzeit bis zur Änderung im Profil oder zur Kontolöschung.'],
               [
-                'Gesundheitsdaten nach Widerruf',
-                '30 Tage, damit du sie exportieren kannst; danach werden sie gelöscht.',
-              ],
-              ['Datenexport', 'Die Exportdatei steht 24 Stunden zum Herunterladen bereit und wird dann gelöscht.'],
-              [
-                'Gelöschte Einträge (Synchronisation)',
-                'Löschvermerke bleiben 90 Tage gespeichert, damit alle Geräte die Löschung übernehmen.',
+                'Datenexport',
+                'Die Exportdatei steht nach ihrer Erstellung 24 Stunden zum Herunterladen bereit. Danach wird sie gesperrt und von einer automatischen Bereinigung gelöscht.',
               ],
               ['Fehlerberichte', '30 Tage.'],
               [
                 'Sicherungen',
-                'Datenbank- und Dateisicherungen bis zu 30 Tage. Nach einer Wiederherstellung übernehmen wir alle Löschungen und Widerrufe aus dem Datenschutzprotokoll erneut, bevor der Dienst wieder startet.',
+                {
+                  todo: 'Angeben, sobald eingerichtet (Supabase-Sicherungen ab G1, eigene verschlüsselte Sicherungen bei Hetzner geplant), mit Frist und Umgang mit Löschungen bei einer Wiederherstellung.',
+                },
               ],
-              ['Einwilligungsnachweise und Datenschutzprotokoll', { todo: 'Frist festlegen.' }],
-              ['Server-Protokolle', { todo: 'Frist festlegen.' }],
+              [
+                'Einwilligungsnachweise',
+                'Solange dein Konto besteht und danach 3 Jahre (regelmäßige Verjährungsfrist).',
+              ],
+              [
+                'Löschvermerke',
+                'Solange Sicherungen existieren, aus denen deine Daten wiederhergestellt werden könnten (siehe Sicherungen).',
+              ],
+              ['Server-Protokolle', '7 Tage.'],
             ],
           },
           'Gesetzliche Aufbewahrungspflichten, etwa aus dem Handels- und Steuerrecht, bleiben unberührt. Solche Daten sperren wir für jede andere Nutzung.',
@@ -218,11 +216,11 @@ export const privacy: LegalTexts = {
             list: [
               'Auskunft über deine Daten (Art. 15 DSGVO),',
               'Berichtigung unrichtiger Daten (Art. 16 DSGVO),',
-              'Löschung (Art. 17 DSGVO), direkt über „Konto löschen“ in den Einstellungen,',
+              'Löschung (Art. 17 DSGVO), direkt über „Konto löschen“ in der Web-App oder der iPhone-App,',
               'Einschränkung der Verarbeitung (Art. 18 DSGVO),',
-              'Datenübertragbarkeit (Art. 20 DSGVO), direkt über den Datenexport in den Einstellungen (ZIP-Datei mit deinen Daten im JSON-Format und deinen Dateien),',
+              'Datenübertragbarkeit (Art. 20 DSGVO), direkt über den Datenexport in der Web-App (ZIP-Datei mit deinen Daten im JSON-Format und deinen Dateien),',
               'Widerspruch gegen Verarbeitungen auf Grundlage berechtigter Interessen (Art. 21 DSGVO),',
-              'Widerruf erteilter Einwilligungen mit Wirkung für die Zukunft (Art. 7 Abs. 3 DSGVO), jederzeit in den Einstellungen.',
+              'Widerruf erteilter Einwilligungen mit Wirkung für die Zukunft (Art. 7 Abs. 3 DSGVO), jederzeit im Profil.',
             ],
           },
           'Für alle anderen Anliegen genügt eine E-Mail an uns (Abschnitt 1).',
@@ -240,7 +238,7 @@ export const privacy: LegalTexts = {
         id: 'automated',
         title: '10. Keine automatisierten Entscheidungen',
         blocks: [
-          'Wir treffen keine automatisierten Entscheidungen, die dir gegenüber rechtliche Wirkung entfalten oder dich in ähnlicher Weise erheblich beeinträchtigen (Art. 22 DSGVO). Trainingspläne, Kalorienziele und KI-Antworten sind Vorschläge, über die du selbst entscheidest. Wir erstellen keine Profile für Werbezwecke.',
+          'Wir treffen keine automatisierten Entscheidungen, die dir gegenüber rechtliche Wirkung entfalten oder dich in ähnlicher Weise erheblich beeinträchtigen (Art. 22 DSGVO), und wir erstellen keine Profile für Werbezwecke.',
         ],
       },
       {
@@ -254,16 +252,14 @@ export const privacy: LegalTexts = {
         id: 'security',
         title: '12. Sicherheit',
         blocks: [
-          'Wir übertragen Daten nur verschlüsselt (TLS), speichern Dateien in privaten Speicherbereichen, die nur unsere Schnittstelle nach einer Berechtigungsprüfung ausliefert, verschlüsseln Sicherungen und trennen die Daten verschiedener Nutzer in der Datenbank auch technisch.',
+          'Wir übertragen Daten nur verschlüsselt (TLS), speichern Dateien in privaten Speicherbereichen, die nur unsere Schnittstelle nach einer Berechtigungsprüfung ausliefert, und trennen die Daten verschiedener Nutzer in der Datenbank auch technisch.',
         ],
       },
       {
         id: 'age',
         title: '13. Mindestalter',
         blocks: [
-          {
-            todo: 'Mindestalter festlegen (z. B. 16 Jahre, vgl. Art. 8 DSGVO) und mit den Nutzungsbedingungen abstimmen.',
-          },
+          'Enduva richtet sich an Personen ab 16 Jahren. Wer jünger ist, darf kein Konto anlegen und keine Einwilligung erteilen (Art. 8 DSGVO).',
         ],
       },
       {
@@ -271,9 +267,6 @@ export const privacy: LegalTexts = {
         title: '14. Änderungen',
         blocks: [
           'Wir passen diese Erklärung an, wenn sich der Dienst oder die Rechtslage ändert. Ändert sich der Inhalt einer Einwilligung wesentlich, fragen wir dich erneut.',
-          {
-            todo: 'Die erneute Abfrage nach einer wesentlichen Änderung einer Einwilligung ist noch nicht umgesetzt (Folgeaufgabe aus 0.13a); vor G1 umsetzen oder den Satz anpassen.',
-          },
         ],
       },
     ],
@@ -283,7 +276,7 @@ export const privacy: LegalTexts = {
     asOf: 'As of: draft of 30 November 2026. The German version is authoritative.',
     lead: 'What data Enduva processes, why, on which legal basis, for how long, and what your rights are.',
     description:
-      'Privacy policy of Enduva: controller, purposes and legal bases, health data, AI, recipients, retention and your rights.',
+      'Privacy policy of Enduva: controller, purposes and legal bases, health data, consents, recipients, retention and your rights.',
     sections: [
       {
         id: 'controller',
@@ -295,15 +288,9 @@ export const privacy: LegalTexts = {
               ['Provider', 'binda UG (haftungsbeschränkt), represented by its managing director Sören Prilop'],
               ['Address', 'Niedersachsenring 23, 48147 Münster, Germany'],
               ['Email', contact],
-              [
-                'Privacy contact',
-                { todo: 'Decide on an address for privacy requests (e.g. privacy@enduva.de) and add it here.' },
-              ],
             ],
           },
-          {
-            todo: 'Check whether a data protection officer must be appointed (Art. 37(1)(c) GDPR for large-scale processing of health data, § 38 BDSG). If so, add the contact details here.',
-          },
+          'You can reach us at the same address with privacy questions. We have not appointed a data protection officer.',
         ],
       },
       {
@@ -311,9 +298,9 @@ export const privacy: LegalTexts = {
         title: '2. Scope and current status',
         blocks: [
           'This policy covers the enduva.de website, the web app at app.enduva.de, the API at api.enduva.de and the Enduva apps for iPhone and Apple Watch.',
-          'Enduva is in development. Public sign-up is not open yet, and until we are cleared for real data we only use test accounts with made-up data. Some of the features described here (for example the food diary, maps and the AI features) are planned and not available yet. We describe them already so that you know in advance what happens to your data.',
+          'Enduva is in development. Public sign-up is not open yet, and until we are cleared for real data we only use test accounts with made-up data. This policy describes what Enduva does today. The Apple Watch app does not process any user data yet.',
           {
-            todo: 'Before opening to real users (gate G1), check which features are actually live and mark or remove the ones that are not.',
+            todo: 'Describe planned features once they are available: workouts and the Apple Health import (1.3a), FIT/GPX import, sync with a device list and offline storage, food diary (1.7), AI features (1.8), maps, public share links (1.10), profile picture.',
           },
         ],
       },
@@ -323,11 +310,11 @@ export const privacy: LegalTexts = {
         blocks: [
           {
             list: [
-              'Account data: email address, password (only as a hash at our auth service), sign-in method and, for Google or Apple sign-in, the identifier and email address the provider passes on.',
-              'Profile data: display name, profile picture, date of birth, sex, height, language and time zone.',
-              'Health and activity data: workouts (endurance and strength), heart rate, GPS routes, body weight and other body measurements, food diary and values derived from them such as training load. This includes data you import from Apple Health or upload as a FIT/GPX file.',
+              'Account data: email address, password (only as a hash at our sign-in service), sign-in method and, for Google or Apple sign-in, the identifier and email address the provider passes on.',
+              'Profile data: display name, date of birth, sex, height, training goals (e.g. endurance, strength, weight loss), language, time zone and whether you completed onboarding.',
+              'Health data: currently only the height you enter in your profile.',
               'Consents: which consent you gave when, in which text version and through which app, and when you withdrew it.',
-              'Device and usage data: device kind (iPhone, Apple Watch, web), device name, session identifier, time of last use, sync data and technical data such as truncated IP addresses and error reports.',
+              'Technical data: sign-in sessions, error reports and server logs (section 4.8).',
               'The content of requests you send us by email.',
             ],
           },
@@ -338,42 +325,50 @@ export const privacy: LegalTexts = {
         title: '4. Purposes and legal bases',
         blocks: [
           { h3: '4.1 Visiting the enduva.de website' },
-          'The website is a static site. It sets no cookies, uses no local storage, embeds no third-party content and loads fonts and images from our own server. When you open it, our server processes technically necessary data (truncated IP address, time, page requested, browser information) to deliver the page and protect it from abuse. The legal basis is our legitimate interest in secure operation (Art. 6(1)(f) GDPR).',
-          { todo: 'Decide on the retention period of the server logs (Dokploy/Traefik) and state it here.' },
+          "The website is a static site. It sets no cookies, uses no local storage, embeds no third-party content and loads fonts and images from our own server. The website's web server keeps no access log. To deliver the page, our server processes technically necessary data such as your IP address. Server logs are deleted after 7 days. The legal basis is our legitimate interest in secure operation (Art. 6(1)(f) GDPR).",
+          {
+            todo: 'Check and state which fields the reverse proxy in front (Traefik in Dokploy) logs and whether IP addresses are truncated.',
+          },
           { h3: '4.2 Account and sign-in' },
-          'We process your account data to provide the service to you (Art. 6(1)(b) GDPR). You can sign in with email and password, with a sign-in link, with Google or with Sign in with Apple. For Google and Apple, we receive the data the provider passes on with your agreement. For Sign in with Apple, we also store an encrypted token that we use to revoke the link with Apple when you delete your account. We send confirmation, sign-in and password emails through an email service provider (see section 6).',
-          { h3: '4.3 Protection against abuse at sign-up and sign-in' },
-          "On the web app's sign-up and sign-in pages we use Cloudflare Turnstile to fend off automated sign-in attempts (bots). Your browser loads a script from Cloudflare, and Cloudflare processes your IP address and technical characteristics of your browser. The legal basis is our legitimate interest in the security of the service (Art. 6(1)(f) GDPR).",
-          {
-            todo: 'Check whether Turnstile stores or reads data on the device (§ 25 TDDDG), and confirm the transfer to Cloudflare in the USA (EU–US Data Privacy Framework).',
-          },
+          'We process your account data to provide the service to you (Art. 6(1)(b) GDPR). You can sign in with email and password, and in the web app also with a sign-in link. Depending on what is enabled, the web app and the iPhone app also offer sign-in with Google and Sign in with Apple. We then receive the data the provider passes on with your agreement.',
+          'By email we send you the confirmation of your sign-up and sign-in links. An email service provider handles the delivery (section 6).',
+          'If we receive a token from Apple with Sign in with Apple, we store it encrypted to revoke the link with Apple when you delete your account. If there is no such token, we ask you to sign in with Apple once more before the deletion.',
+          { h3: '4.3 Protection against abuse at sign-in' },
+          'At sign-up and sign-in in the web app and at password sign-in in the iPhone app, we use Cloudflare Turnstile to fend off automated sign-in attempts (bots). This loads a script from Cloudflare; in the iPhone app it runs in a view that stores nothing permanently. Turnstile reads technical signals such as your IP address, the TLS fingerprint, the browser identifier (user agent) and browser characteristics, and may store or read information on your device for this. According to Cloudflare, Turnstile does not read what you type into form fields. The legal basis is our legitimate interest in the security of the service (Art. 6(1)(f) GDPR). As these signals are, according to Cloudflare, strictly necessary to detect bots, accessing your device needs no consent (§ 25(2) no. 2 TDDDG).',
+          "For bot protection, Cloudflare is our processor. According to Cloudflare, it also uses the signals under its own responsibility to improve its bot detection, based on its legitimate interest, but not to identify individuals, build profiles or show advertising. Details: Cloudflare's Turnstile Privacy Addendum (cloudflare.com/turnstile-privacy-policy).",
           { h3: '4.4 Profile' },
-          'We use your profile data to tailor the service, for example for heart rate zones and calorie targets (Art. 6(1)(b) GDPR). Where profile values allow conclusions about your health, we process them like health data, only with your consent (section 4.5).',
+          'We use your profile data to tailor the service to you (Art. 6(1)(b) GDPR). We accept your height only while your health-data consent is active (section 4.5).',
           {
-            todo: 'In the legal review (G1.5), decide which profile fields (e.g. date of birth, sex, height, weight) count as health data.',
+            todo: 'In the legal review (G1.5), decide whether more profile fields (e.g. date of birth, sex, the "weight loss" goal) count as health data.',
           },
-          { h3: '4.5 Health and activity data' },
-          'We process health data only with your explicit consent (Art. 9(2)(a) GDPR together with Art. 6(1)(a) GDPR). We ask for it in onboarding and in the settings, separately from every other decision. Without this consent you can use your account, but you cannot record or import health data.',
-          "You also allow the import from Apple Health in the iOS system dialog. We use data from Apple Health only for Enduva's features, never for advertising, and do not pass it on for other purposes.",
-          'You can withdraw your consent at any time in the settings. From then on we no longer record, import or process health data, and the AI features are blocked. Data export and account deletion stay available. We delete your stored health data after a period of 30 days, so that you can export it first, unless you consent again within that time. Withdrawal does not affect the lawfulness of processing before it.',
+          { h3: '4.5 Health data' },
+          'We process health data only with your explicit consent (Art. 9(2)(a) GDPR together with Art. 6(1)(a) GDPR). We ask for it in onboarding and in your profile, separately from every other decision. Without this consent you can use your account, but you cannot enter health data.',
+          'You can withdraw your consent at any time in your profile. From then on we accept no new health data. Data already stored stays stored for now, until you change it or delete your account. Data export and account deletion stay available. Withdrawal does not affect the lawfulness of processing before it.',
+          {
+            todo: 'Describe once built (#212): blocking any further processing after withdrawal and deleting the health data after a 30-day period unless you consent again.',
+          },
           { h3: '4.6 AI features' },
-          'The AI features are optional. We ask for a separate consent for each feature: AI for nutrition (for example logging by photo or free text) and AI for training (training plans, analyses and the chat coach). The legal basis is your explicit consent (Art. 9(2)(a) and Art. 6(1)(a) GDPR). Data goes to an AI provider only while both the AI consent for that feature and the health-data consent are active. We send only the data the feature needs and check your consent again right before every call.',
-          'Enduva currently uses no AI provider, and the AI features are not available yet.',
+          'The AI features are optional. We ask for a separate consent for each feature: AI for nutrition and AI for training. You can already give and withdraw these consents today. The AI features themselves are not available yet, and Enduva currently passes no data to an AI provider.',
+          'Once there are AI features, data will go to an AI provider only while both the AI consent for that feature and the health-data consent are active. The legal basis will be your explicit consent (Art. 9(2)(a) and Art. 6(1)(a) GDPR).',
           {
-            todo: "Before the AI features launch (task 1.8): add the provider (planned: OpenAI), the data processing agreement, the provider's retention, the processing region, the transfer basis (EU–US Data Privacy Framework or standard contractual clauses) and that your data is not used for training. Also the deletion period for meal photos after recognition.",
+            todo: "Before the AI features launch (1.8), add: the provider (planned: OpenAI), the data sent per feature, the data processing agreement, the provider's retention, the processing region, the transfer basis, that your data is not used for training, and the deletion period for meal photos.",
           },
-          { h3: '4.7 Consents and privacy event log' },
-          'We store every consent with its purpose, text version, time and app, and likewise every withdrawal. This lets us prove that you consented (Art. 6(1)(c) together with Art. 7(1) GDPR). We also record account deletions, changes to your consents and completed deletions of health data in a privacy event log outside our main database. It ensures that restoring a backup cannot reactivate a withdrawn consent or bring back deleted data (Art. 6(1)(c) and (f) GDPR).',
+          { h3: '4.7 Consents and deletion records' },
+          'We store every consent with its purpose, text version, time and app, and likewise every withdrawal. This lets us prove that you consented (Art. 6(1)(c) together with Art. 7(1) GDPR). When you delete your account, we keep a deletion record (your internal identifier and the time) so that the deletion can be carried out completely and proven (Art. 6(1)(c) and (f) GDPR).',
           {
-            todo: 'Decide on the retention period of the consent records and the privacy event log (the plan has none).',
+            todo: 'Describe once built (G1.3, G1.4): the privacy event log outside the main database and re-applying it after a restore from backups.',
           },
-          { h3: '4.8 Devices and sync' },
-          'So that your iPhone, Apple Watch and the web app share the same state, we store your signed-in devices and the changes they send. You can sign out single devices in the device list. The legal basis is Art. 6(1)(b) GDPR.',
-          { h3: '4.9 Error reports and logs' },
-          'To find errors and run the service securely, we collect error reports with GlitchTip, which we run ourselves on our server (Art. 6(1)(f) GDPR). Before a report is sent, we remove personal content such as email addresses, tokens and health data. IP addresses are truncated to their first three blocks. Errors from your browser go through our own server, not directly to third parties. Our server logs contain no health data and no tokens, and IP addresses are truncated there as well.',
-          { h3: '4.10 Maps' },
-          "Activity maps in the web app (planned) load tiles from OpenFreeMap through our own tile server. Your browser does not contact OpenFreeMap, and we do not store who views which map area. In the iPhone app, Apple shows the maps (MapKit); Apple's privacy terms apply to that.",
-          { h3: '4.11 Contact by email' },
+          { h3: '4.8 Error reports and logs' },
+          'To find errors and run the service securely, we process technical data (Art. 6(1)(f) GDPR):',
+          {
+            list: [
+              'We collect error reports with GlitchTip, which we run ourselves on our server. Before the API and the web app send a report, they remove everything except technical details: the error type, the code location, the request method and path, a request ID and your internal user ID (never your email address). Error message texts, request content and your IP address are not sent. Errors from your browser go through our own server. On receipt, GlitchTip may take the IP address from the connection; it then stores it only truncated (last block set to 0). Error reports are deleted after 30 days.',
+              'The API logs only the request ID, method, route pattern and status code of each request, without IP address, headers or content.',
+              "The website's web server keeps no access log.",
+              'Server logs are deleted after 7 days.',
+            ],
+          },
+          { h3: '4.9 Contact by email' },
           'When you write to us, we process your details to answer your request (Art. 6(1)(b) GDPR for questions about your account, otherwise Art. 6(1)(f) GDPR).',
         ],
       },
@@ -381,38 +376,34 @@ export const privacy: LegalTexts = {
         id: 'cookies',
         title: '5. Cookies and storage on your device',
         blocks: [
-          'The enduva.de website sets no cookies. The web app sets only cookies that are technically necessary for the service (§ 25(2) no. 2 TDDDG). We use no analytics, tracking or advertising cookies.',
+          'The enduva.de website sets no cookies and uses no local storage. The web app sets only cookies that are technically necessary for the service (§ 25(2) no. 2 TDDDG). We use no analytics, tracking or advertising cookies. The sign-in cookies are readable only by our server (HttpOnly) and carry the "__Host-" prefix.',
           {
             facts: [
-              [
-                'enduva-session-a, enduva-session-b, enduva-login, enduva-ended-a, enduva-ended-b',
-                'Keep you signed in (up to 30 days). Readable only by our server (HttpOnly).',
-              ],
-              [
-                'enduva-oauth and the Sign in with Apple state',
-                'Secure the sign-in with Google or Apple (10 minutes).',
-              ],
-              ['enduva-locale', 'Remembers the language you chose.'],
+              ['__Host-enduva-session-a, __Host-enduva-session-b', 'Your sign-in session (up to 30 days).'],
+              ['__Host-enduva-login', 'Which sign-in session is active (up to 30 days).'],
+              ['__Host-enduva-ended-a, __Host-enduva-ended-b', 'Records a sign-out (up to 30 days).'],
+              ['__Host-enduva-oauth', 'Secures the sign-in with Google or Apple (10 minutes).'],
+              ['__Host-enduva-apple', 'Secures signing in with Apple again before an account deletion (10 minutes).'],
+              ['enduva-locale', 'Remembers the language you chose (400 days).'],
             ],
           },
-          'The iPhone and Apple Watch apps store your sign-in in the device keychain and your data in a local database, so that they also work offline. Signing out removes them from the device.',
-          { todo: 'Decide on the lifetime of the language cookie (enduva-locale) and state it.' },
+          'The iPhone app stores your sign-in in the device keychain and removes it when you sign out.',
         ],
       },
       {
         id: 'recipients',
-        title: '6. Recipients and processors',
+        title: '6. Recipients and service providers',
         blocks: [
-          'We do not sell your data or pass it on for advertising. We use the following service providers to run Enduva. Where they act on our behalf, we have concluded a data processing agreement with them under Art. 28 GDPR.',
+          'We do not sell your data or pass it on for advertising. We use the following service providers to run Enduva. With all of them that act on our behalf, we have concluded data processing agreements under Art. 28 GDPR.',
           {
             facts: [
               [
                 'Supabase (database, sign-in, file storage)',
-                'Supabase, Inc., USA; your data is stored in a data centre in the EU.',
+                'Supabase, Inc., USA; our project is in the eu-west-1 region (AWS, Ireland).',
               ],
               [
-                'Server for the web app, API, error reports and tile server',
-                { todo: 'Add the hosting provider and location of the Dokploy server.' },
+                'Server for the website, web app, API and error reports',
+                'Hetzner Online GmbH, Germany; data centre in Frankfurt am Main.',
               ],
               [
                 'Resend (email delivery)',
@@ -420,19 +411,12 @@ export const privacy: LegalTexts = {
               ],
               ['Cloudflare Turnstile (bot protection)', 'Cloudflare, Inc., USA.'],
               ['Google (only for sign-in with Google)', 'Google Ireland Limited, Ireland.'],
-              [
-                'Apple (only for Sign in with Apple, Apple Health and Apple Maps)',
-                'Apple Distribution International Ltd., Ireland.',
-              ],
-              [
-                'Backups of the database and files',
-                { todo: 'Add the provider and location of the encrypted backup storage (S3-compatible, planned).' },
-              ],
-              ['AI provider', { todo: 'Not in use yet; add before task 1.8 (planned: OpenAI).' }],
+              ['Apple (only for Sign in with Apple)', 'Apple Distribution International Ltd., Ireland.'],
             ],
           },
+          'For sign-in through Google or Apple, the provider also processes your data under its own responsibility and privacy terms.',
           {
-            todo: 'Confirm a data processing agreement with every provider, and check the role of Google and Apple at sign-in (separate controllers).',
+            todo: 'Add once in use: the backup storage at Hetzner (Frankfurt am Main) and the AI provider (1.8). Please check the Frankfurt location against the Hetzner contract: Hetzner usually names Nuremberg and Falkenstein as its German locations.',
           },
         ],
       },
@@ -440,9 +424,9 @@ export const privacy: LegalTexts = {
         id: 'transfers',
         title: '7. Transfers to third countries',
         blocks: [
-          'Some service providers are based in the USA. Where data is transferred there or can be accessed from there, we rely on an adequacy decision of the European Commission (EU–US Data Privacy Framework) or on standard contractual clauses (Art. 45 and 46 GDPR).',
+          'Supabase, Resend and Cloudflare are based in the USA. According to Cloudflare, it bases transfers to the USA on its certification under the EU–US Data Privacy Framework (Art. 45 GDPR) and, as a fallback, on standard contractual clauses (Art. 46 GDPR).',
           {
-            todo: 'For Supabase, Resend and Cloudflare (and later the AI provider), check and add: certification under the EU–US Data Privacy Framework or standard contractual clauses, and whether access from the USA is possible.',
+            todo: 'For Supabase and Resend, check and state whether data is transferred to the USA or can be accessed from there, and on which basis (EU–US Data Privacy Framework, Art. 45 GDPR, or standard contractual clauses, Art. 46 GDPR).',
           },
         ],
       },
@@ -455,21 +439,23 @@ export const privacy: LegalTexts = {
             facts: [
               [
                 'Account deletion',
-                'You can delete your account at any time in the settings. From that moment it is locked. We then delete your data, your files and pending jobs, and revoke a Sign in with Apple link.',
+                'You can delete your account in the web app and in the iPhone app. From that moment it is locked. We then automatically delete your sign-in account, your profile and consent data, your files and pending jobs, and revoke a stored Sign in with Apple link. Only the deletion record (section 4.7) remains.',
               ],
-              ['Health data after withdrawal', '30 days, so that you can export it; then it is deleted.'],
-              ['Data export', 'The export file is available for download for 24 hours and is deleted after that.'],
+              ['Health data after withdrawal', 'Currently until you change it in your profile or delete your account.'],
               [
-                'Deleted entries (sync)',
-                'Deletion markers are kept for 90 days so that every device picks up the deletion.',
+                'Data export',
+                'The export file is available for download for 24 hours after it is created. After that it is locked and deleted by an automatic cleanup.',
               ],
               ['Error reports', '30 days.'],
               [
                 'Backups',
-                'Database and file backups for up to 30 days. After a restore, we re-apply every deletion and withdrawal from the privacy event log before the service starts again.',
+                {
+                  todo: 'State once set up (Supabase backups from G1, own encrypted backups at Hetzner planned), with the period and how deletions are handled on a restore.',
+                },
               ],
-              ['Consent records and privacy event log', { todo: 'Decide on the period.' }],
-              ['Server logs', { todo: 'Decide on the period.' }],
+              ['Consent records', 'As long as your account exists and 3 years after that (regular limitation period).'],
+              ['Deletion records', 'As long as backups exist from which your data could be restored (see backups).'],
+              ['Server logs', '7 days.'],
             ],
           },
           'Statutory retention obligations, for example under commercial and tax law, remain unaffected. We block such data for any other use.',
@@ -484,11 +470,11 @@ export const privacy: LegalTexts = {
             list: [
               'access your data (Art. 15 GDPR),',
               'have incorrect data corrected (Art. 16 GDPR),',
-              'erasure (Art. 17 GDPR), directly through "Delete account" in the settings,',
+              'erasure (Art. 17 GDPR), directly through "Delete account" in the web app or the iPhone app,',
               'restriction of processing (Art. 18 GDPR),',
-              'data portability (Art. 20 GDPR), directly through the data export in the settings (a ZIP file with your data as JSON and your files),',
+              'data portability (Art. 20 GDPR), directly through the data export in the web app (a ZIP file with your data as JSON and your files),',
               'object to processing based on legitimate interests (Art. 21 GDPR),',
-              'withdraw consents with effect for the future (Art. 7(3) GDPR), at any time in the settings.',
+              'withdraw consents with effect for the future (Art. 7(3) GDPR), at any time in your profile.',
             ],
           },
           'For anything else, an email to us is enough (section 1).',
@@ -506,7 +492,7 @@ export const privacy: LegalTexts = {
         id: 'automated',
         title: '10. No automated decisions',
         blocks: [
-          'We make no automated decisions that produce legal effects concerning you or similarly significantly affect you (Art. 22 GDPR). Training plans, calorie targets and AI answers are suggestions that you decide on yourself. We do not build profiles for advertising.',
+          'We make no automated decisions that produce legal effects concerning you or similarly significantly affect you (Art. 22 GDPR), and we do not build profiles for advertising.',
         ],
       },
       {
@@ -520,22 +506,21 @@ export const privacy: LegalTexts = {
         id: 'security',
         title: '12. Security',
         blocks: [
-          "We transfer data only encrypted (TLS), keep files in private storage that only our API serves after an authorisation check, encrypt backups and also separate different users' data technically in the database.",
+          "We transfer data only encrypted (TLS), keep files in private storage that only our API serves after an authorisation check, and also separate different users' data technically in the database.",
         ],
       },
       {
         id: 'age',
         title: '13. Minimum age',
-        blocks: [{ todo: 'Decide on a minimum age (e.g. 16, cf. Art. 8 GDPR) and align it with the terms of use.' }],
+        blocks: [
+          'Enduva is meant for people aged 16 and over. Anyone younger may not create an account or give consent (Art. 8 GDPR).',
+        ],
       },
       {
         id: 'changes',
         title: '14. Changes',
         blocks: [
           'We update this policy when the service or the law changes. If the content of a consent changes materially, we ask you again.',
-          {
-            todo: 'Asking again after a material change of a consent is not built yet (follow-up from 0.13a); build it before G1 or change this sentence.',
-          },
         ],
       },
     ],

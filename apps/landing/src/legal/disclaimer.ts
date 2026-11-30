@@ -14,15 +14,15 @@ export const disclaimer: LegalTexts = {
         title: 'Keine medizinische Beratung',
         blocks: [
           'Enduva hilft dir, Training und Ernährung zu planen und festzuhalten. Enduva ist kein Medizinprodukt, stellt keine Diagnosen, empfiehlt keine Behandlungen und ersetzt keine Ärztin und keinen Arzt.',
-          'Werte wie Trainingsbelastung, Herzfrequenzzonen, Kalorienziele und Nährwerte sind Schätzungen. Sie beruhen auf allgemeinen Formeln, auf den Daten deiner Geräte und auf Lebensmitteldatenbanken und können ungenau sein.',
+          'Werte, die Enduva berechnet oder anzeigt, künftig etwa Trainingsbelastung, Herzfrequenzzonen, Kalorienziele und Nährwerte, sind Schätzungen. Sie beruhen auf allgemeinen Formeln, auf den Daten deiner Geräte und auf Lebensmitteldatenbanken und können ungenau sein.',
         ],
       },
       {
         id: 'ai',
         title: 'KI-Ausgaben können falsch sein',
         blocks: [
-          'Die optionalen KI-Funktionen (Trainingspläne, Analysen, Chat-Coach, Erfassung von Mahlzeiten per Foto oder Freitext) erzeugen ihre Antworten automatisch mit einem Sprachmodell. Diese Antworten können unvollständig, veraltet oder schlicht falsch sein, auch wenn sie überzeugend klingen. Prüfe sie, bevor du dich danach richtest, und übernimm geschätzte Nährwerte nur, wenn sie plausibel sind.',
-          'Die KI kennt nur die Daten, die du ihr freigibst. Sie kennt weder deine Krankengeschichte noch deine aktuelle Verfassung.',
+          'Die geplanten, optionalen KI-Funktionen (Trainingspläne, Analysen, Chat-Coach, Erfassung von Mahlzeiten per Foto oder Freitext) werden ihre Antworten automatisch mit einem Sprachmodell erzeugen. Solche Antworten können unvollständig, veraltet oder schlicht falsch sein, auch wenn sie überzeugend klingen. Prüfe sie, bevor du dich danach richtest, und übernimm geschätzte Nährwerte nur, wenn sie plausibel sind.',
+          'Die KI wird nur die Daten kennen, die du ihr freigibst. Sie kennt weder deine Krankengeschichte noch deine aktuelle Verfassung.',
           {
             todo: 'Die KI-Funktionen sind noch nicht verfügbar; diesen Abschnitt vor ihrem Start (Aufgabe 1.8) mit den tatsächlichen Funktionen abgleichen.',
           },
@@ -48,9 +48,6 @@ export const disclaimer: LegalTexts = {
         title: 'Deine Verantwortung',
         blocks: [
           'Du entscheidest selbst, ob und wie du Vorschläge von Enduva umsetzt. Hör auf deinen Körper, und richte dich nicht allein nach einer App. Die Haftung regeln die Nutzungsbedingungen.',
-          {
-            todo: 'Bitte prüfen, ob der Hinweis so ausreicht oder eine rechtliche Prüfung (z. B. zur Abgrenzung von Medizinprodukten) nötig ist.',
-          },
         ],
       },
     ],
@@ -67,15 +64,15 @@ export const disclaimer: LegalTexts = {
         title: 'No medical advice',
         blocks: [
           'Enduva helps you plan and log your training and nutrition. Enduva is not a medical device, makes no diagnoses, recommends no treatments and does not replace a doctor.',
-          "Values such as training load, heart rate zones, calorie targets and nutritional values are estimates. They are based on general formulas, on your devices' data and on food databases, and can be inaccurate.",
+          "Values that Enduva calculates or shows, in future for example training load, heart rate zones, calorie targets and nutritional values, are estimates. They are based on general formulas, on your devices' data and on food databases, and can be inaccurate.",
         ],
       },
       {
         id: 'ai',
         title: 'AI output can be wrong',
         blocks: [
-          'The optional AI features (training plans, analyses, the chat coach, logging meals by photo or free text) generate their answers automatically with a language model. These answers can be incomplete, outdated or simply wrong, even when they sound convincing. Check them before you act on them, and accept estimated nutritional values only if they are plausible.',
-          'The AI only knows the data you share with it. It knows neither your medical history nor how you are feeling right now.',
+          'The planned, optional AI features (training plans, analyses, the chat coach, logging meals by photo or free text) will generate their answers automatically with a language model. Such answers can be incomplete, outdated or simply wrong, even when they sound convincing. Check them before you act on them, and accept estimated nutritional values only if they are plausible.',
+          'The AI will only know the data you share with it. It knows neither your medical history nor how you are feeling right now.',
           {
             todo: 'The AI features are not available yet; align this section with the actual features before they launch (task 1.8).',
           },
@@ -101,9 +98,6 @@ export const disclaimer: LegalTexts = {
         title: 'Your responsibility',
         blocks: [
           "You decide yourself whether and how you follow Enduva's suggestions. Listen to your body, and do not rely on an app alone. Liability is governed by the terms of use.",
-          {
-            todo: 'Please check whether this disclaimer is enough or needs a legal review (e.g. on the line to medical devices).',
-          },
         ],
       },
     ],

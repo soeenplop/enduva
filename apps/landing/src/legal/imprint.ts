@@ -2,6 +2,11 @@
 import type { LegalTexts } from './types';
 
 const email = { text: 'hello@binda.one', href: 'mailto:hello@binda.one' };
+/** Placeholder until the contact form exists (owner decision: the second contact channel is a contact form). */
+const contactForm = {
+  de: { text: 'Kontaktformular (folgt)', href: '#contact' },
+  en: { text: 'Contact form (coming)', href: '#contact' },
+};
 const address = 'Niedersachsenring 23, 48147 Münster, Deutschland';
 const addressEn = 'Niedersachsenring 23, 48147 Münster, Germany';
 
@@ -33,24 +38,10 @@ export const imprint: LegalTexts = {
           {
             facts: [
               ['E-Mail', email],
-              [
-                'Telefon oder zweiter schneller Kontaktweg',
-                {
-                  todo: 'Das DDG verlangt neben der E-Mail einen weiteren Weg zur schnellen, unmittelbaren Kontaktaufnahme (z. B. Telefonnummer oder Kontaktformular). Bitte ergänzen.',
-                },
-              ],
+              ['Kontaktformular', contactForm.de],
             ],
           },
-          { todo: 'Soll Enduva eine eigene Kontaktadresse bekommen (z. B. hello@enduva.de)? Dann hier ersetzen.' },
-        ],
-      },
-      {
-        id: 'vat',
-        title: 'Umsatzsteuer-ID',
-        blocks: [
-          {
-            todo: 'Umsatzsteuer-Identifikationsnummer nach § 27a UStG nicht bekannt. Angeben, falls vorhanden, sonst diesen Abschnitt streichen.',
-          },
+          { todo: 'Das Kontaktformular (#281) muss vor G1 live sein; dann den Platzhalter-Link ersetzen.' },
         ],
       },
       {
@@ -63,9 +54,6 @@ export const imprint: LegalTexts = {
         title: 'Verbraucherstreitbeilegung',
         blocks: [
           'Wir sind nicht bereit und nicht verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.',
-          {
-            todo: 'Bitte bestätigen. Hinweis auf die EU-Plattform zur Online-Streitbeilegung entfällt, da die Plattform eingestellt ist; prüfen, ob für kostenpflichtige Angebote später weitere Pflichtangaben nötig werden.',
-          },
         ],
       },
       {
@@ -111,24 +99,10 @@ export const imprint: LegalTexts = {
           {
             facts: [
               ['Email', email],
-              [
-                'Phone or a second quick way to reach us',
-                {
-                  todo: 'Besides email, the DDG requires a second way of quick, direct contact (e.g. a phone number or a contact form). Please add one.',
-                },
-              ],
+              ['Contact form', contactForm.en],
             ],
           },
-          { todo: 'Should Enduva get its own contact address (e.g. hello@enduva.de)? If so, replace it here.' },
-        ],
-      },
-      {
-        id: 'vat',
-        title: 'VAT ID',
-        blocks: [
-          {
-            todo: 'VAT identification number under § 27a UStG not known. Add it if there is one, otherwise remove this section.',
-          },
+          { todo: 'The contact form (#281) must be live before G1; then replace the placeholder link.' },
         ],
       },
       {
@@ -141,9 +115,6 @@ export const imprint: LegalTexts = {
         title: 'Consumer dispute resolution',
         blocks: [
           'We are neither willing nor obliged to take part in dispute resolution proceedings before a consumer arbitration board.',
-          {
-            todo: 'Please confirm. The notice about the EU online dispute resolution platform is left out because the platform has been shut down; check whether paid plans later need further mandatory information.',
-          },
         ],
       },
       {
