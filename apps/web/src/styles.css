@@ -45,12 +45,12 @@
     overflow-wrap: anywhere;
   }
 
-  .brand-mark-sun {
-    fill: var(--enduva-color-accent);
+  .brand-mark-tile {
+    fill: var(--enduva-color-primary);
   }
 
-  .brand-mark-bowl {
-    fill: var(--enduva-color-text);
+  .brand-mark-bolt {
+    fill: var(--enduva-color-on-primary);
   }
 
   /* Chevron for selects with `appearance-none` (components/form.tsx). A mid-tone that reads on both themes. */
