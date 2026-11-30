@@ -64,8 +64,8 @@ export interface HeartRateInput {
 /**
  * hrTSS: each heart-rate sample gives `IF = (HR − HRrest) / (LTHR − HRrest)` (heart-rate reserve relative to LTHR),
  * and the load is `100 × Σ Δt × IF² / 3600`. Samples are held until the next one, and recording gaps count nothing.
- * Without a stream, the average HR over `durationS` is used and the value is an estimate. Returns `null` without an
- * LTHR or without heart rate.
+ * Only without any heart-rate sample in the stream is the average HR over `durationS` used, as an estimate; a stream
+ * whose samples are all separated by recording gaps scores 0. Returns `null` without an LTHR or without heart rate.
  */
 export function hrTss(input: HeartRateInput, thresholds: Thresholds): SessionLoad | null {
   const { lthr } = thresholds;
@@ -74,12 +74,13 @@ export function hrTss(input: HeartRateInput, thresholds: Thresholds): SessionLoa
   const intensity = (bpm: number) => clampIntensity((bpm - rest) / (lthr - rest));
   let isEstimate = thresholds.hrRest === undefined || usesEstimate(thresholds, ['lthr', 'hrRest']);
 
-  const spans = input.stream?.heartRate ? heldValues(input.stream.time, input.stream.heartRate, RECORDING_GAP_S) : [];
+  const { stream } = input;
+  const recorded = stream?.heartRate;
   // Seconds and IF²-weighted seconds, summed before scaling so one hour at LTHR is exactly 100.
   let durationS = 0;
   let weightedS = 0;
-  if (spans.length > 0) {
-    for (const span of spans) {
+  if (stream && recorded?.some((bpm) => bpm !== null)) {
+    for (const span of heldValues(stream.time, recorded, RECORDING_GAP_S)) {
       const dt = span.endS - span.startS;
       durationS += dt;
       weightedS += dt * intensity(span.value) ** 2;

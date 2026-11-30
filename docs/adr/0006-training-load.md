@@ -87,8 +87,10 @@ A value is an estimate when any input it used is:
 
 - an **auto-estimated threshold** (see below), as opposed to one set by the user;
 - the **default resting HR** of 60 bpm, used when no resting HR is known;
-- a **summary instead of a stream**: hrTSS from average HR (underestimates, because the mean of squares is at least
-  the square of the mean) or rTSS from average speed without grade.
+- a **summary instead of a stream**: rTSS from average speed without grade, or hrTSS from average HR. The latter
+  underestimates (the mean of squares is at least the square of the mean) and is used only when the stream has no HR
+  sample at all; a stream whose samples are all split by recording gaps scores 0, so the gaps are never counted
+  through the average.
 
 A method whose threshold is missing entirely (no LTHR for hrTSS, no threshold pace for rTSS, no CSS for sTSS, no RPE
 for sRPE) yields **no value**, and the next method is tried. If none applies, the session has no load. It is not
@@ -116,8 +118,8 @@ ATL_d = ATL_{d−1} + λ_7  × (load_d − ATL_{d−1})     (fatigue, τ = 7 day
 TSB_d = CTL_{d−1} − ATL_{d−1}                        (form going into day d)
 ```
 
-The exponential form is Banister's impulse-response decay and what GoldenCheetah uses; TrainingPeaks' `1/τ` differs by
-under 2 %. TSB uses the previous day's values (as TrainingPeaks and GoldenCheetah do), so a hard session lowers form
+The exponential form is Banister's impulse-response decay and what GoldenCheetah uses; TrainingPeaks' `1/τ` gives a factor
+about 1 % higher for CTL and 7 % higher for ATL. TSB uses the previous day's values (as TrainingPeaks and GoldenCheetah do), so a hard session lowers form
 from the next day. A day without sessions has load 0. Series start at 0 on the day of the first session unless seeded.
 Breakdowns by method and sport, plus the share that is estimated, are plain sums over a date range.
 

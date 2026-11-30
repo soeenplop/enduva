@@ -54,6 +54,15 @@ test('hrTSS: average heart rate without a stream is an estimate', () => {
   expect(load?.isEstimate).toBe(true);
 });
 
+test('hrTSS: a stream with only recording gaps scores 0 instead of falling back to the average', () => {
+  const stream = { time: [0, 60], heartRate: [170, 170] };
+  const load = hrTss({ stream, avgHeartRate: 170, durationS: 60 }, { hrRest: 60, lthr: 170 });
+  expect(load).toMatchObject({ load: 0, intensityFactor: 0 });
+  // Without any sample the summary is used.
+  const empty = { time: [0, 60], heartRate: [null, null] };
+  expect(hrTss({ stream: empty, avgHeartRate: 170, durationS: 60 }, { hrRest: 60, lthr: 170 })?.isEstimate).toBe(true);
+});
+
 test('hrTSS: default resting HR and auto-estimated thresholds are labelled', () => {
   const stream = steadyHeartRate(3600, 170);
   expect(hrTss({ stream }, { lthr: 170 })).toMatchObject({ load: 100, isEstimate: true });
