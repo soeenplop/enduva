@@ -1,4 +1,4 @@
-// Privacy-log replay (task G1.3, ADR-0003): applies the ENTIRE privacy event log to a restored system (Supabase
+// Privacy-log replay (task G1.3, ADR-0007): applies the ENTIRE privacy event log to a restored system (Supabase
 // database + Storage) before any API or worker serves it. Not only the events after the backup: a deletion marker
 // can predate the backup while its purge landed after it. Every step is idempotent, so replaying twice changes
 // nothing, and a replay that fails anywhere (crash, Storage or Auth down) completes when it is run again.
