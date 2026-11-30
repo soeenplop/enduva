@@ -81,6 +81,16 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   the event is durable before it records the change, so a restore of the Supabase database or Storage can't undo
   them. The log is append-only (a trigger rejects updates, deletes and truncates) and sets up its table itself. The
   e2e tests use a database of its own on the local Supabase Postgres as the stand-in.
+- **Privacy-log replay** ([`src/privacy-replay.ts`](src/privacy-replay.ts), [`src/privacy-log/replay.ts`](src/privacy-log/replay.ts)):
+  after any restore of the Supabase database or Storage, run `node dist/privacy-replay.js` (same image) **before**
+  the API and the worker start. It applies the **entire** log, idempotently: every deleted account gets its marker
+  and is purged again (also if the restored marker says complete, since Storage may be older), each user's consent
+  per purpose is set to its latest event (users without a profile in the restored database are skipped), and each
+  health-data purge is re-run up to its time. It refuses a log with purge events until the purge job (issue #212) is
+  plugged in. Needs `API_DATABASE_URL` (API login), `WORKER_DATABASE_URL` (worker login, session pooler),
+  `PRIVACY_LOG_DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and the Apple variables (revocation). It logs
+  counts only, exits non-zero on a failure, and a second run resumes. Deletions that wait for a restored running job
+  are completed by the worker.
 - **Sign in with Apple** (0.14, [`src/apple`](src/apple)): before deleting the rows, the purge revokes every stored
   Apple refresh token with Apple (`/auth/revoke`, TN3194) under the client ID it was issued to. A failed revocation
   keeps the deletion pending and the token stored, and retries; so do a missing Apple configuration and a token that

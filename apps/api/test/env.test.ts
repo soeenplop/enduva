@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { InvalidEnvError, loadEnv, loadWorkerEnv } from '../src/config/env.js';
+import { InvalidEnvError, loadEnv, loadReplayEnv, loadWorkerEnv } from '../src/config/env.js';
 
 const url = 'postgresql://enduva_api_login.pooler-dev:s3cret-pw@127.0.0.1:54329/postgres';
 const issuer = 'http://127.0.0.1:54321/auth/v1';
@@ -219,5 +219,27 @@ describe('loadWorkerEnv', () => {
     // The issuer is no project URL: the Admin API path would be appended to it twice.
     const issuer = { ...auth, SUPABASE_URL: 'https://abc.supabase.co/auth/v1' };
     expect(() => loadWorkerEnv({ DATABASE_URL: workerUrl, ...issuer })).toThrow('SUPABASE_URL: must be');
+  });
+});
+
+describe('loadReplayEnv', () => {
+  const env = {
+    API_DATABASE_URL: url,
+    WORKER_DATABASE_URL: 'postgresql://enduva_worker_login:s3cret-pw@127.0.0.1:54322/postgres',
+    PRIVACY_LOG_DATABASE_URL: 'postgresql://privacy_log:s3cret-log@privacy-log:5432/privacy_log',
+    SUPABASE_URL: 'https://abc.supabase.co',
+    SUPABASE_SECRET_KEY: 'sb_secret_s3cret-key',
+  };
+
+  it('needs both logins, the log and Supabase, without echoing a value', () => {
+    expect(loadReplayEnv(env)).toMatchObject(env);
+    for (const name of Object.keys(env)) {
+      const { [name as keyof typeof env]: _missing, ...rest } = env;
+      expect(() => loadReplayEnv(rest)).toThrow(`${name}: is required`);
+    }
+    const swapped = { ...env, API_DATABASE_URL: env.WORKER_DATABASE_URL, PRIVACY_LOG_DATABASE_URL: 'https://x' };
+    expect(() => loadReplayEnv(swapped)).toThrow('API_DATABASE_URL: must connect as enduva_api_login');
+    expect(() => loadReplayEnv(swapped)).toThrow('PRIVACY_LOG_DATABASE_URL: must be a postgres');
+    expect(() => loadReplayEnv(swapped)).not.toThrow(/s3cret/);
   });
 });

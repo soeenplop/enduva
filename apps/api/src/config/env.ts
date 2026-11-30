@@ -111,6 +111,9 @@ const supabaseTogether = (env: { SUPABASE_URL?: string | undefined; SUPABASE_SEC
   (env.SUPABASE_URL === undefined) === (env.SUPABASE_SECRET_KEY === undefined);
 const supabaseTogetherError = { error: 'must be set together with SUPABASE_URL', path: ['SUPABASE_SECRET_KEY'] };
 
+/** The privacy event log's own Postgres (ADR-0003), outside the Supabase project. */
+const privacyLogUrl = z.url({ protocol: /^postgres(ql)?$/, error: 'must be a postgres:// or postgresql:// URL' });
+
 /** A 10-character Apple Team or Key ID. */
 const appleId = z
   .string()
@@ -191,10 +194,7 @@ export const envSchema = z
      * The privacy event log's Postgres (ADR-0003), outside the Supabase project. Without it account deletions and
      * consent changes answer `503 privacy_log_unavailable`. Carries a password: never logged.
      */
-    PRIVACY_LOG_DATABASE_URL: z
-      .string()
-      .regex(/^postgres(ql)?:\/\/[^\s]+$/, 'must be a postgresql:// URL')
-      .optional(),
+    PRIVACY_LOG_DATABASE_URL: privacyLogUrl.optional(),
     /** Apple client IDs: the iOS bundle ID and the web Services ID. A token is revoked with the one it came from. */
     APPLE_IOS_CLIENT_ID: z.string().min(1).default('de.enduva.app'),
     APPLE_WEB_CLIENT_ID: z.string().min(1).default('de.enduva.web'),
@@ -229,6 +229,32 @@ export const workerEnvSchema = z
   .refine(appleTogether, appleTogetherError);
 
 export type WorkerEnv = z.output<typeof workerEnvSchema>;
+
+/**
+ * Environment of the privacy-log replay (`dist/privacy-replay.js`, ADR-0003), run against a restored system before
+ * the API and the worker start. It records deletions and consents as the API login and purges as the worker login.
+ */
+export const replayEnvSchema = z
+  .object({
+    NODE_ENV: nodeEnv,
+    LOG_LEVEL: logLevel,
+    API_DATABASE_URL: databaseUrl(API_LOGIN),
+    WORKER_DATABASE_URL: databaseUrl(WORKER_LOGIN),
+    /** Never logged. */
+    PRIVACY_LOG_DATABASE_URL: privacyLogUrl,
+    SUPABASE_URL: supabaseUrl.unwrap(),
+    /** Never logged. */
+    SUPABASE_SECRET_KEY: supabaseSecretKey.unwrap(),
+    ...appleFields,
+  })
+  .refine(appleTogether, appleTogetherError);
+
+export type ReplayEnv = z.output<typeof replayEnvSchema>;
+
+/** Parses the replay's environment, with the same error rules as `loadEnv`. */
+export function loadReplayEnv(source: Readonly<Record<string, string | undefined>>): ReplayEnv {
+  return parseEnv(replayEnvSchema, source);
+}
 
 export class InvalidEnvError extends Error {
   override readonly name = 'InvalidEnvError';
