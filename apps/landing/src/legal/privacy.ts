@@ -146,7 +146,7 @@ export const privacy: LegalTexts = {
               ],
               [
                 'Server für Website, Web-App, Schnittstelle und Fehlerberichte',
-                'Hetzner Online GmbH, Deutschland; Rechenzentrum in Frankfurt am Main.',
+                'Hetzner Online GmbH, Deutschland; Rechenzentren in Nürnberg und Falkenstein.',
               ],
               ['Resend (E-Mail-Versand)', 'Resend (Plus Five Five, Inc.), USA; Versand über die Region Irland (EU).'],
               ['Cloudflare Turnstile (Schutz vor Bots)', 'Cloudflare, Inc., USA.'],
@@ -156,7 +156,7 @@ export const privacy: LegalTexts = {
           },
           'Bei der Anmeldung über Google oder Apple verarbeitet der jeweilige Anbieter deine Daten auch in eigener Verantwortung nach seinen Datenschutzbestimmungen.',
           {
-            todo: 'Ergänzen, sobald im Einsatz: Sicherungsspeicher bei Hetzner (Frankfurt am Main) und KI-Anbieter (1.8). Standort Frankfurt bitte gegen den Hetzner-Vertrag prüfen: Hetzner nennt als deutsche Standorte üblicherweise Nürnberg und Falkenstein.',
+            todo: 'Ergänzen, sobald im Einsatz: Sicherungsspeicher bei Hetzner (Nürnberg und Falkenstein) und KI-Anbieter (1.8).',
           },
         ],
       },
@@ -403,7 +403,7 @@ export const privacy: LegalTexts = {
               ],
               [
                 'Server for the website, web app, API and error reports',
-                'Hetzner Online GmbH, Germany; data centre in Frankfurt am Main.',
+                'Hetzner Online GmbH, Germany; data centres in Nuremberg and Falkenstein.',
               ],
               [
                 'Resend (email delivery)',
@@ -416,7 +416,7 @@ export const privacy: LegalTexts = {
           },
           'For sign-in through Google or Apple, the provider also processes your data under its own responsibility and privacy terms.',
           {
-            todo: 'Add once in use: the backup storage at Hetzner (Frankfurt am Main) and the AI provider (1.8). Please check the Frankfurt location against the Hetzner contract: Hetzner usually names Nuremberg and Falkenstein as its German locations.',
+            todo: 'Add once in use: the backup storage at Hetzner (Nuremberg and Falkenstein) and the AI provider (1.8).',
           },
         ],
       },
