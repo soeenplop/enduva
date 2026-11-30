@@ -256,6 +256,23 @@
         }
       }
     },
+    "consent.reviewFor %@" : {
+      "comment" : "VoiceOver: open the named consent's text.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ansehen: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review: %@"
+          }
+        }
+      }
+    },
     "consent.texts" : {
       "comment" : "Settings: open all consent texts.",
       "localizations" : {
@@ -290,6 +307,40 @@
         }
       }
     },
+    "consent.unknown" : {
+      "comment" : "Settings: the consents couldn't be loaded, so their state is unknown.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Einwilligungen konnten nicht geladen werden, ihr Stand ist gerade unbekannt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your consents couldn't be loaded, so their state is unknown right now."
+          }
+        }
+      }
+    },
+    "consent.unknownShort" : {
+      "comment" : "Badge: a consent's state isn't known yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unbekannt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown"
+          }
+        }
+      }
+    },
     "consent.withdraw" : {
       "comment" : "Button that withdraws one consent.",
       "localizations" : {
@@ -303,6 +354,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Withdraw consent"
+          }
+        }
+      }
+    },
+    "consent.withdrawFor %@" : {
+      "comment" : "VoiceOver: withdraw the named consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widerrufen: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdraw: %@"
           }
         }
       }

@@ -27,6 +27,8 @@ public final class ConsentsModel {
     }
 
     public private(set) var consents: [ConsentPurpose: Consent] = [:]
+    /// Whether the server's list has arrived. Until then a purpose's state is unknown, not "not given".
+    public private(set) var loaded = false
     public private(set) var failure: Failure?
     public private(set) var pending: Set<ConsentPurpose> = []
 
@@ -51,6 +53,7 @@ public final class ConsentsModel {
             for consent in list where touched[consent.purpose, default: -1] <= start {
                 consents[consent.purpose] = consent
             }
+            loaded = true
             failure = nil
         case .unauthorized: auth.sessionRejected()
         default: failure = .unavailable

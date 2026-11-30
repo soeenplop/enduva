@@ -45,7 +45,7 @@ struct ConsentCard: View {
                 purpose.title.font(.manrope(18, relativeTo: .headline)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 StatusBadge(
-                    text: granted ? "consent.granted" : "consent.notGranted",
+                    text: model.loaded ? (granted ? "consent.granted" : "consent.notGranted") : "consent.unknownShort",
                     color: granted ? Palette.primary : Palette.muted)
             }
             purpose.text.font(.footnote).foregroundStyle(Palette.muted)
@@ -104,9 +104,17 @@ struct ConsentSettingsCard: View {
         FjordCard(spacing: 12) {
             CardTitle(text: "consent.title")
             Text("settings.consents.note").font(.footnote).foregroundStyle(Palette.muted)
-            ConsentFailure(model: model).font(.footnote)
-            ForEach(ConsentPurpose.allCases, id: \.self) { purpose in
-                row(purpose)
+            if model.loaded {
+                ConsentFailure(model: model).font(.footnote)
+                ForEach(ConsentPurpose.allCases, id: \.self) { purpose in
+                    row(purpose)
+                }
+            } else if model.failure == nil {
+                ProgressView().frame(maxWidth: .infinity)
+            } else {
+                // Unknown is never shown as "not given": without the list, no state and no action.
+                Text("consent.unknown").font(.footnote).foregroundStyle(Palette.muted)
+                Button("profile.retry") { Task { await model.load() } }.buttonStyle(.fjordSecondary)
             }
             NavigationLink("consent.texts") { ConsentsView(model: model) }.font(.subheadline.weight(.semibold))
                 .foregroundStyle(Palette.primary)
@@ -132,11 +140,13 @@ struct ConsentSettingsCard: View {
             Spacer()
             if granted {
                 Button("consent.withdrawShort") { Task { await model.set(purpose, granted: false) } }
+                    .accessibilityLabel(Text("consent.withdrawFor \(purpose.title)"))
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Palette.secondary)
                     .disabled(model.pending.contains(purpose))
             } else {
                 NavigationLink("consent.review") { ConsentsView(model: model) }.font(.footnote.weight(.semibold))
+                    .accessibilityLabel(Text("consent.reviewFor \(purpose.title)"))
                     .foregroundStyle(Palette.primary)
             }
         }
