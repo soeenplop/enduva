@@ -37,6 +37,8 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
       deleteAuthUser: authUserDeleter(auth.issuer.replace(/\/auth\/v1$/, ''), auth.secretKey),
       deleteObjects: (userId) =>
         deleteUserObjects(supabaseStorage(auth.issuer.replace(/\/auth\/v1$/, ''), auth.secretKey), userId),
+      // Apple's side is covered by apple.e2e.test.ts; here the stored token only has to go with the account.
+      revokeAppleToken: () => Promise.resolve(),
     };
   });
 

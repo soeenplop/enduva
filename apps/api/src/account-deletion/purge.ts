@@ -5,17 +5,23 @@
 import { type Database, type Transaction, withWorkerScanTx, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
+import type { StoredAppleToken } from '../apple/revoke.js';
+
 export interface PurgeDeps {
   readonly db: Database;
   /** Hard-deletes the Supabase Auth user; resolves when it is gone (also if it was already). */
   readonly deleteAuthUser: (userId: string) => Promise<void>;
   /** Deletes the user's Storage objects in every bucket (`deleteUserObjects`, src/storage), exports included. */
   readonly deleteObjects: (userId: string) => Promise<void>;
+  /** Revokes one Sign in with Apple token with its client ID (`appleTokenRevoker`, src/apple). */
+  readonly revokeAppleToken: (userId: string, token: StoredAppleToken) => Promise<void>;
 }
 
 /**
  * Purges one account whose deletion was requested:
  *
+ * 0. Revokes every stored Sign in with Apple token with its own client ID (task 0.14), before step 2 deletes the
+ *    tokens. Revoking twice does no harm, so a purge that fails later simply revokes again on its retry.
  * 1. Clears every job of the user on every queue (user jobs carry the user in `data.userId`), whatever its state,
  *    down to `{userId}` with no output, then deletes those that aren't running: queued ones never run, finished ones
  *    are gone. A running job can't be deleted under its worker; its row stays, still findable by `data.userId`, and
@@ -31,6 +37,13 @@ export interface PurgeDeps {
  * Resolves to whether the deletion is complete.
  */
 export async function purgeAccount(deps: PurgeDeps, userId: string): Promise<boolean> {
+  const { rows: appleTokens } = await withWorkerTx(deps.db, userId, (tx) =>
+    tx.execute<{ clientId: string; ciphertext: string }>(
+      sql`select client_id as "clientId", refresh_token_ciphertext as ciphertext from app.apple_tokens
+          where user_id = app.current_user_id() order by client_id`,
+    ),
+  );
+  for (const token of appleTokens) await deps.revokeAppleToken(userId, token);
   await withWorkerTx(deps.db, userId, async (tx) => {
     const { rows: jobs } = await tx.execute<{ name: string; id: string }>(
       sql`update pgboss.job set data = jsonb_build_object('userId', ${userId}::text), output = null

@@ -20,6 +20,10 @@ describe('loadEnv', () => {
       TRUST_PROXY: [],
       THROTTLE_LIMIT: 100,
       THROTTLE_TTL_SECONDS: 60,
+      APPLE_AUTH_URL: 'https://appleid.apple.com',
+      APPLE_IOS_CLIENT_ID: 'de.enduva.app',
+      APPLE_WEB_CLIENT_ID: 'de.enduva.web',
+      APPLE_WEB_REDIRECT_URI: 'https://app.enduva.de/auth/apple',
     });
   });
 
@@ -170,8 +174,31 @@ describe('loadWorkerEnv', () => {
       LOG_LEVEL: 'info',
       DATABASE_URL: workerUrl,
       DATABASE_POOL_MAX: 5,
+      APPLE_AUTH_URL: 'https://appleid.apple.com',
       ...auth,
     });
+  });
+
+  it('takes the Apple key, its IDs and the token key together or not at all, without echoing them', () => {
+    const apple = {
+      APPLE_SIGNIN_TEAM_ID: 'TEAM123456',
+      APPLE_SIGNIN_KEY_ID: 'KEY1234567',
+      APPLE_SIGNIN_P8: 's3cret-p8',
+      APPLE_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
+    };
+    const env = loadWorkerEnv({ DATABASE_URL: workerUrl, ...apple });
+    expect(env.APPLE_TOKEN_ENCRYPTION_KEY).toEqual(Buffer.alloc(32, 1));
+    const { APPLE_TOKEN_ENCRYPTION_KEY: _key, ...partial } = apple;
+    expect(() => loadWorkerEnv({ DATABASE_URL: workerUrl, ...partial })).toThrow(
+      'APPLE_SIGNIN_P8: must be set together',
+    );
+    expect(() => loadWorkerEnv({ DATABASE_URL: workerUrl, ...partial })).not.toThrow(/s3cret-p8/);
+    expect(() => loadWorkerEnv({ DATABASE_URL: workerUrl, ...apple, APPLE_TOKEN_ENCRYPTION_KEY: 'c2hvcnQ=' })).toThrow(
+      'APPLE_TOKEN_ENCRYPTION_KEY: must be 32 bytes',
+    );
+    expect(() => loadWorkerEnv({ DATABASE_URL: workerUrl, ...apple, APPLE_SIGNIN_TEAM_ID: 'x' })).toThrow(
+      'APPLE_SIGNIN_TEAM_ID: must be a 10-character Apple ID',
+    );
   });
 
   it('refuses any login but the worker login, without echoing the value', () => {
