@@ -2,7 +2,7 @@
 // database, so a restore of that database or of Storage can't roll it back. Every event is written, and durable,
 // before the irreversible action or state change it records; replay (./replay.ts) applies the whole log to a restored
 // system.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import { ConsentPurpose, ConsentSource } from '@enduva/contracts';
 import pg from 'pg';
@@ -37,9 +37,19 @@ export interface PrivacyLog {
    * ID is stored once. Rejects if the log can't be reached; the caller then must not do the action.
    */
   append(event: PrivacyEvent, id?: string): Promise<void>;
-  /** Every event in log order, in pages. */
-  events(): AsyncIterable<LoggedEvent>;
+  /** Every event in log order (after `after`, a `seq`, if given), in pages. */
+  events(options?: { readonly after?: bigint }): AsyncIterable<LoggedEvent>;
   close(): Promise<void>;
+}
+
+/**
+ * The idempotency key of a user's account deletion: there is only one per Auth user, so a retried or resumed request
+ * stores one event. A name-based UUID (version 8, SHA-256 of a fixed prefix and the user ID).
+ */
+export function accountDeletionEventId(userId: string): string {
+  const hex = createHash('sha256').update(`enduva:privacy-log:account_deletion:${userId}`).digest('hex').slice(0, 32);
+  const variant = ((Number.parseInt(hex[16]!, 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
 const PAGE = 1000;
@@ -87,8 +97,8 @@ export function postgresPrivacyLog(connectionString: string, max = 2): PrivacyLo
         )
         .catch(unprovisioned);
     },
-    async *events() {
-      for (let after = '0'; ;) {
+    async *events({ after: start = 0n } = {}) {
+      for (let after = start.toString(); ;) {
         const { rows } = await pool
           .query<{
             seq: string;

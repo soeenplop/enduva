@@ -279,6 +279,7 @@ describe('runtime role grants', () => {
       'enduva_api UPDATE profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, onboarding_completed_at, sex, time_zone)',
       'enduva_api UPDATE user_settings(health_sync, notification_prefs, theme, week_start)',
       'enduva_worker DELETE profiles(*)',
+      'enduva_worker INSERT account_deletions(user_id)',
       'enduva_worker INSERT entitlements(external_id, source, tier, user_id, valid_from, valid_until)',
       'enduva_worker SELECT account_deletions(*)',
       'enduva_worker SELECT apple_tokens(*)',
