@@ -3,8 +3,10 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  ACTIVITY_MAX_LAPS,
   type ActivityData,
   consentVersions,
+  Problem,
   type SyncMutation,
   SyncPullResponse,
   SyncPushResponse,
@@ -165,5 +167,40 @@ describe.skipIf(auth === undefined)('activity sync (e2e, local Supabase)', () =>
     expect(await push(other, remove(id, 1))).toMatchObject([{ status: 'gone' }]);
     expect(await pull(other)).toEqual([]);
     expect(await pull(owner)).toMatchObject([{ id, version: 1, data: { title: 'Morning run' } }]);
+  });
+
+  it('accepts left-out nullable fields as null, as the Swift client encodes them', async () => {
+    const user = await newUser();
+    const id = randomUUID();
+    const { title: _t, movingTimeS: _m, rpe: _r, device: _d, laps, ...rest } = activityData();
+    const sparse = { ...rest, laps: laps.map(({ avgHeartRate: _hr, ...lap }) => lap) };
+    expect(await push(user, create(id, sparse))).toMatchObject([{ status: 'applied' }]);
+    const [record] = await pull(user);
+    expect(record!.data).toMatchObject({ title: null, movingTimeS: null, rpe: null, device: null });
+    expect((record!.data as ActivityData).laps.map((lap) => lap.avgHeartRate)).toEqual([null, null]);
+  });
+
+  it('takes an activity with the most laps in one push, and refuses a body over the push limit', async () => {
+    const user = await newUser();
+    const laps = Array.from({ length: ACTIVITY_MAX_LAPS }, (_, index) => ({
+      index,
+      kind: 'pool_length' as const,
+      startOffsetS: 1_234_567.891_234 + index,
+      durationS: 12_345.678_912,
+      distanceM: 25.000_000_001,
+      avgHeartRate: 145.123_456_789,
+      avgSpeedMps: 0.812_345_678_9,
+    }));
+    const id = randomUUID();
+    expect(await push(user, create(id, activityData({ sport: 'swim_pool', laps })))).toMatchObject([
+      { status: 'applied' },
+    ]);
+    const [record] = await pull(user);
+    expect((record!.data as ActivityData).laps).toHaveLength(ACTIVITY_MAX_LAPS);
+
+    const tooLarge = Array.from({ length: 8 }, () => create(randomUUID(), activityData({ laps })));
+    const res = await http(app).post('/v1/sync/push').set('authorization', bearer(user)).send({ mutations: tooLarge });
+    expect(res.status).toBe(413);
+    expect(Problem.parse(res.body).code).toBe('payload_too_large');
   });
 });

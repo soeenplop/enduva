@@ -13,14 +13,19 @@ export type ActivitySource = z.output<typeof ActivitySource>;
 
 export const ActivityLapKind = z.enum(['device_lap', 'auto_km', 'pool_length']).meta({ id: 'ActivityLapKind' });
 
-/** Most laps per activity: a 50 km swim in a 25 m pool (ADR-0003 → Laps). */
-export const ACTIVITY_MAX_LAPS = 2000;
+/** Most laps per activity: a 25 km swim in a 25 m pool, so the largest activity fits a push (ADR-0003 → Limits). */
+export const ACTIVITY_MAX_LAPS = 1000;
 
 const seconds = z.number().min(0).max(1e7);
 const metres = z.number().min(0).max(1e8);
 const speed = z.number().min(0).max(1000);
 const heartRate = z.number().min(0).max(300);
 const text = (max: number) => z.string().min(1).max(max);
+/**
+ * A nullable field that may also be left out: absent means `null` (ADR-0003 → The activity payload on the wire). The
+ * generated Swift client omits `nil` properties (#127). Responses always carry the key.
+ */
+const orNull = <T extends z.ZodType>(schema: T) => schema.nullable().default(null);
 
 export const ActivityLap = z
   .strictObject({
@@ -28,9 +33,9 @@ export const ActivityLap = z
     kind: ActivityLapKind,
     startOffsetS: seconds.meta({ description: 'Seconds since the activity start' }),
     durationS: seconds,
-    distanceM: metres.nullable(),
-    avgHeartRate: heartRate.nullable(),
-    avgSpeedMps: speed.nullable(),
+    distanceM: orNull(metres),
+    avgHeartRate: orNull(heartRate),
+    avgSpeedMps: orNull(speed),
   })
   // No component id: as one, it would be rendered twice (request and response form) for the Swift generator.
   .meta({ description: 'A device lap, an automatic kilometre split or a pool length' });
@@ -41,34 +46,35 @@ export type ActivityLap = z.output<typeof ActivityLap>;
  * returns them. Streams are not part of it (ADR-0003). Unknown fields are refused.
  */
 export const ActivityData = z
+  // An absent nullable field is `null`, so the payload stays the whole state (ADR-0004). A field added in a later
+  // version must instead keep its stored value when absent, so older clients' queued edits don't clear it
+  // (ADR-0003 → Evolving the payload). Unknown fields are refused: the server learns a field before clients send it.
   .strictObject({
     sport: ActivitySport,
-    subType: z
-      .string()
-      .regex(/^[a-z][a-z0-9_]{0,31}$/)
-      .nullable()
-      .meta({ description: 'Variant of the sport, e.g. `indoor`, `trail`' }),
+    subType: orNull(z.string().regex(/^[a-z][a-z0-9_]{0,31}$/)).meta({
+      description: 'Variant of the sport, e.g. `indoor`, `trail`',
+    }),
     startedAt: z.iso.datetime({ offset: true }),
     timeZone: text(64).meta({ description: 'IANA time zone the activity took place in', example: 'Europe/Berlin' }),
     durationS: seconds.meta({ description: 'Elapsed time, pauses included' }),
-    movingTimeS: seconds.nullable(),
-    distanceM: metres.nullable(),
-    elevationGainM: metres.nullable(),
-    avgHeartRate: heartRate.nullable(),
-    maxHeartRate: heartRate.nullable(),
-    avgSpeedMps: speed.nullable(),
-    maxSpeedMps: speed.nullable(),
-    avgCadence: z.number().min(0).max(1000).nullable(),
-    energyKcal: z.number().min(0).max(1e5).nullable(),
-    rpe: z.int().min(1).max(10).nullable(),
-    title: text(200).nullable(),
-    description: text(4000).nullable(),
-    privateNotes: text(4000).nullable(),
+    movingTimeS: orNull(seconds),
+    distanceM: orNull(metres),
+    elevationGainM: orNull(metres),
+    avgHeartRate: orNull(heartRate),
+    maxHeartRate: orNull(heartRate),
+    avgSpeedMps: orNull(speed),
+    maxSpeedMps: orNull(speed),
+    avgCadence: orNull(z.number().min(0).max(1000)),
+    energyKcal: orNull(z.number().min(0).max(1e5)),
+    rpe: orNull(z.int().min(1).max(10)),
+    title: orNull(text(200)),
+    description: orNull(text(4000)),
+    privateNotes: orNull(text(4000)),
     source: ActivitySource,
-    externalId: text(200)
-      .nullable()
-      .meta({ description: 'The source’s own id (HealthKit UUID): one activity per source and id' }),
-    device: text(200).nullable(),
+    externalId: orNull(text(200)).meta({
+      description: 'The source’s own id (HealthKit UUID): one activity per source and id',
+    }),
+    device: orNull(text(200)),
     laps: z.array(ActivityLap).max(ACTIVITY_MAX_LAPS),
   })
   .meta({ id: 'ActivityData' });

@@ -2441,6 +2441,7 @@
             "$ref": "#/components/schemas/ActivitySport"
           },
           "subType": {
+            "default": null,
             "description": "Variant of the sport, e.g. `indoor`, `trail`",
             "type": [
               "string",
@@ -2467,6 +2468,7 @@
             "description": "Elapsed time, pauses included"
           },
           "movingTimeS": {
+            "default": null,
             "type": [
               "number",
               "null"
@@ -2475,6 +2477,7 @@
             "maximum": 10000000
           },
           "distanceM": {
+            "default": null,
             "type": [
               "number",
               "null"
@@ -2483,6 +2486,7 @@
             "maximum": 100000000
           },
           "elevationGainM": {
+            "default": null,
             "type": [
               "number",
               "null"
@@ -2491,6 +2495,7 @@
             "maximum": 100000000
           },
           "avgHeartRate": {
+            "default": null,
             "type": [
               "number",
               "null"
@@ -2499,6 +2504,7 @@
             "maximum": 300
           },
           "maxHeartRate": {
+            "default": null,
             "type": [
               "number",
               "null"
@@ -2507,6 +2513,7 @@
             "maximum": 300
           },
           "avgSpeedMps": {
+            "default": null,
             "type": [
               "number",
               "null"
@@ -2515,6 +2522,7 @@
             "maximum": 1000
           },
           "maxSpeedMps": {
+            "default": null,
             "type": [
               "number",
               "null"
@@ -2523,6 +2531,7 @@
             "maximum": 1000
           },
           "avgCadence": {
+            "default": null,
             "type": [
               "number",
               "null"
@@ -2531,6 +2540,7 @@
             "maximum": 1000
           },
           "energyKcal": {
+            "default": null,
             "type": [
               "number",
               "null"
@@ -2539,6 +2549,7 @@
             "maximum": 100000
           },
           "rpe": {
+            "default": null,
             "type": [
               "integer",
               "null"
@@ -2547,6 +2558,7 @@
             "maximum": 10
           },
           "title": {
+            "default": null,
             "type": [
               "string",
               "null"
@@ -2555,6 +2567,7 @@
             "maxLength": 200
           },
           "description": {
+            "default": null,
             "type": [
               "string",
               "null"
@@ -2563,6 +2576,7 @@
             "maxLength": 4000
           },
           "privateNotes": {
+            "default": null,
             "type": [
               "string",
               "null"
@@ -2574,6 +2588,7 @@
             "$ref": "#/components/schemas/ActivitySource"
           },
           "externalId": {
+            "default": null,
             "description": "The source’s own id (HealthKit UUID): one activity per source and id",
             "type": [
               "string",
@@ -2583,6 +2598,7 @@
             "maxLength": 200
           },
           "device": {
+            "default": null,
             "type": [
               "string",
               "null"
@@ -2591,7 +2607,7 @@
             "maxLength": 200
           },
           "laps": {
-            "maxItems": 2000,
+            "maxItems": 1000,
             "type": "array",
             "items": {
               "type": "object",
@@ -2599,7 +2615,7 @@
                 "index": {
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 2000
+                  "maximum": 1000
                 },
                 "kind": {
                   "$ref": "#/components/schemas/ActivityLapKind"
@@ -2616,6 +2632,7 @@
                   "maximum": 10000000
                 },
                 "distanceM": {
+                  "default": null,
                   "type": [
                     "number",
                     "null"
@@ -2624,6 +2641,7 @@
                   "maximum": 100000000
                 },
                 "avgHeartRate": {
+                  "default": null,
                   "type": [
                     "number",
                     "null"
@@ -2632,6 +2650,7 @@
                   "maximum": 300
                 },
                 "avgSpeedMps": {
+                  "default": null,
                   "type": [
                     "number",
                     "null"
