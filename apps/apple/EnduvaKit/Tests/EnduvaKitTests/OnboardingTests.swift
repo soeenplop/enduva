@@ -105,6 +105,27 @@ extension APIClientTests {
         #expect(consents.loaded && !consents.isKnown(.ai_coach) && consents.failure == .unavailable)
     }
 
+    /// A refresh that starts during a write, which then fails, may predate the write: when it lands it must not restore
+    /// the old state, so the purpose stays unknown when the recovery read fails too.
+    @Test func aRefreshFromDuringAFailedWriteDoesNotRestoreTheOldState() async throws {
+        let failed = (503, #"{"type":"about:blank","title":"x","status":503,"code":"x"}"#)
+        let stale = (200, #"{"consents":[\#(Self.consent("ai_coach", granted: false))]}"#)
+        server.answers = ["GET": stale]
+        let consents = ConsentsModel(auth: model)
+        await consents.load()
+        server.answers = ["GET": stale, "PUT": failed]
+        server.delays = ["PUT": 0.3, "GET": 0.6]
+        let grant = Task { await consents.set(.ai_coach, granted: true) }
+        try await Task.sleep(for: .milliseconds(100))
+        // Asked during the write, answered with the old state after the write has failed.
+        let refresh = Task { await consents.load() }
+        try await Task.sleep(for: .milliseconds(100))
+        server.answers = ["GET": failed, "PUT": failed]
+        await refresh.value
+        await grant.value
+        #expect(!consents.isKnown(.ai_coach) && consents.failure == .unavailable)
+    }
+
     @Test func givesAndWithdrawsOnePurposeWithTheShownTextAndTheSource() async {
         let consents = ConsentsModel(auth: model)
         server.answer = (200, Self.consent("ai_nutrition", granted: true))

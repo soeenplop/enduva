@@ -33,8 +33,9 @@ public final class ConsentsModel {
     public private(set) var pending: Set<ConsentPurpose> = []
 
     private let auth: AuthModel
-    /// Bumped when a change starts and when it ends; `touched` keeps the value per purpose. A load applies a purpose only
-    /// if no change of it overlapped the load, so a snapshot taken before a grant or withdrawal never overwrites it.
+    /// Bumped when a change starts and when its request returns; `touched` keeps the value per purpose (its write
+    /// generation). A load applies a purpose only if it started after that purpose's latest write generation, so a
+    /// snapshot taken before or during a grant or withdrawal never overwrites it.
     @ObservationIgnored private var revision = 0
     @ObservationIgnored private var touched: [ConsentPurpose: Int] = [:]
 
@@ -65,11 +66,12 @@ public final class ConsentsModel {
     public func set(_ purpose: ConsentPurpose, granted: Bool) async {
         pending.insert(purpose)
         touch(purpose)
-        defer {
-            touch(purpose)
-            pending.remove(purpose)
-        }
-        guard await write(purpose, granted: granted) == .unavailable else { return }
+        defer { pending.remove(purpose) }
+        let failed = await write(purpose, granted: granted) == .unavailable
+        // The write's generation ends here, before any recovery read: a load that started earlier (during the write)
+        // may predate it and never applies this purpose; only loads from now on do.
+        touch(purpose)
+        guard failed else { return }
         // The write may have reached the server: the old state is no longer known, until a read returns it.
         consents[purpose] = nil
         await load()
