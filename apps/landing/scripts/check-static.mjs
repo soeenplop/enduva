@@ -24,15 +24,15 @@ const { m } = await import('../src/paraglide/messages.js');
 const { baseLocale, locales, localizeHref } = await import('../src/paraglide/runtime.js');
 
 /**
- * The heading each page must show, the roadmap task its placeholder notice names, and text it must
- * contain (the data-source attributions the licences require).
+ * The heading each page must show, whether it must show the draft notice (legal texts the owner hasn't approved
+ * yet, src/legal), and text it must contain (the data-source attributions the licences require).
  */
 const expectedPages = {
   '/': { heading: (locale) => m.hero_title({}, { locale }) },
-  '/imprint/': { heading: (locale) => m.page_imprint({}, { locale }), task: 'G1.1' },
-  '/privacy/': { heading: (locale) => m.page_privacy({}, { locale }), task: 'G1.1' },
-  '/terms/': { heading: (locale) => m.page_terms({}, { locale }), task: 'G1.1' },
-  '/disclaimer/': { heading: (locale) => m.page_disclaimer({}, { locale }), task: 'G1.1' },
+  '/imprint/': { heading: (locale) => m.page_imprint({}, { locale }), draft: true },
+  '/privacy/': { heading: (locale) => m.page_privacy({}, { locale }), draft: true },
+  '/terms/': { heading: (locale) => m.page_terms({}, { locale }), draft: true },
+  '/disclaimer/': { heading: (locale) => m.page_disclaimer({}, { locale }), draft: true },
   '/data-sources/': {
     heading: (locale) => m.page_data_sources({}, { locale }),
     texts: [
@@ -94,9 +94,8 @@ function checkPage(outDir, path, locale, failures) {
   const heading = expectedPages[path].heading(locale);
   const h1 = elements(document, 'h1').map(text);
   if (h1.length !== 1 || h1[0] !== heading) fail(`expected one <h1> "${heading}", got ${JSON.stringify(h1)}`);
-  const task = expectedPages[path].task;
-  if (task && !text(document).includes(m.placeholder_notice({ task }, { locale })))
-    fail(`placeholder notice for ${task} missing`);
+  if (expectedPages[path].draft && !text(document).includes(m.legal_draft_notice({}, { locale })))
+    fail('draft notice missing');
   for (const wanted of expectedPages[path].texts ?? [])
     if (!text(document).includes(wanted)) fail(`"${wanted}" missing`);
 

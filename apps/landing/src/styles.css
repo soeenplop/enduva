@@ -778,12 +778,78 @@ section[id] {
   font-size: var(--enduva-type-body-sm);
 }
 
-.legal-placeholder {
-  max-width: 44rem;
+/* A legal text (src/legal): one card with a readable measure. Long German compounds must wrap at 320 CSS px. */
+.legal-doc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--enduva-space-6);
+  min-width: 0;
+  max-width: 48rem;
+  padding: var(--enduva-space-6);
+  hyphens: auto;
+  overflow-wrap: anywhere;
 }
 
-.legal-placeholder p:last-child {
+.legal-doc section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--enduva-space-3);
+  padding-top: var(--enduva-space-6);
+  border-top: 1px solid var(--enduva-color-border);
+}
+
+.legal-doc h2 {
   margin: 0;
+  font-size: var(--enduva-type-headline-sm);
+  line-height: 1.5rem;
+  letter-spacing: -0.01em;
+}
+
+.legal-doc h3 {
+  margin: var(--enduva-space-2) 0 0;
+  font-size: var(--enduva-type-body-lg);
+  line-height: 1.5rem;
+}
+
+.legal-doc p,
+.legal-doc ul,
+.legal-doc ol {
+  margin: 0;
+  font-size: var(--enduva-type-body-md);
+  text-wrap: pretty;
+}
+
+.legal-doc ul,
+.legal-doc ol {
+  display: grid;
+  gap: var(--enduva-space-1);
+  padding-left: var(--enduva-space-6);
+}
+
+.legal-doc .legal-facts {
+  margin-top: 0;
+}
+
+.legal-asof {
+  color: var(--enduva-color-muted);
+}
+
+.legal-doc .notice p + p {
+  margin-top: var(--enduva-space-2);
+}
+
+.notice-body {
+  font-weight: 400;
+}
+
+/* An open point for the owner in a draft (`TODO (owner): …`): visible in the text, also without color. */
+.todo {
+  padding: 0 var(--enduva-space-1);
+  border-radius: var(--enduva-radii-sm);
+  background: var(--enduva-color-surface-muted);
+  outline: 1px dashed var(--enduva-color-warning);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
 .notice {
