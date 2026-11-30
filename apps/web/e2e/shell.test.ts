@@ -101,6 +101,65 @@ describe('web app shell', () => {
     await close();
   });
 
+  it('opens the phone menu, closes it on Escape, backdrop and navigation and returns focus', async () => {
+    const { page, errors, close } = await open({ viewport: { width: 390, height: 844 } });
+    await page.goto(origin);
+    await page.waitForLoadState('networkidle');
+    const menu = page.getByRole('button', { name: 'Open menu' });
+    // Below `lg` the desktop navigation is hidden: the menu is the only way in.
+    expect(await page.getByRole('navigation', { name: 'Main' }).count()).toBe(0);
+    const sheet = page.locator(`dialog[id="${(await menu.getAttribute('aria-controls')) ?? ''}"]`);
+
+    const focusedInSheet = () => sheet.evaluate((el) => el.contains(document.activeElement));
+    const focusedOnMenu = () => menu.evaluate((el) => el === document.activeElement);
+
+    await menu.click();
+    await page.getByRole('dialog', { name: 'Menu' }).waitFor();
+    expect(await menu.getAttribute('aria-expanded')).toBe('true');
+    expect(await focusedInSheet()).toBe(true);
+    await page.keyboard.press('Escape');
+    await sheet.waitFor({ state: 'hidden' });
+    await expect.poll(() => menu.getAttribute('aria-expanded')).toBe('false');
+    expect(await focusedOnMenu()).toBe(true);
+
+    // A click beside the sheet lands on the backdrop.
+    await menu.click();
+    await sheet.waitFor();
+    await page.mouse.click(370, 400);
+    await sheet.waitFor({ state: 'hidden' });
+    expect(await focusedOnMenu()).toBe(true);
+
+    await menu.click();
+    await sheet.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Status' }).click();
+    await page.getByRole('heading', { name: 'Service status' }).waitFor();
+    await sheet.waitFor({ state: 'hidden' });
+    expect(page.url()).toBe(`${origin}/status`);
+
+    // A link to the page already shown changes no URL, but still closes the sheet.
+    await menu.click();
+    const current = sheet.getByRole('link', { name: 'Status' });
+    expect(await current.getAttribute('aria-current')).toBe('page');
+    await current.click();
+    await sheet.waitFor({ state: 'hidden' });
+    expect(errors).toEqual([]);
+    await close();
+  });
+
+  it('closes the phone menu when the window widens to the desktop layout', async () => {
+    const { page, errors, close } = await open({ viewport: { width: 390, height: 844 } });
+    await page.goto(origin);
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await page.getByRole('dialog', { name: 'Menu' }).waitFor();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.getByRole('dialog', { name: 'Menu' }).waitFor({ state: 'hidden' });
+    // The desktop shell is no longer inert: its navigation takes a click.
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Status' }).click();
+    await page.getByRole('heading', { name: 'Service status' }).waitFor();
+    expect(errors).toEqual([]);
+    await close();
+  });
+
   // WCAG 1.4.10 Reflow: no horizontal scrolling at 320 CSS px.
   it.each(['light', 'dark'] as const)('reflows at 320 CSS px (%s)', async (colorScheme) => {
     const { page, close } = await open({ locale: 'de-DE', colorScheme, viewport: { width: 320, height: 640 } });
@@ -109,6 +168,14 @@ describe('web app shell', () => {
       const width = await page.evaluate(() => document.documentElement.scrollWidth);
       expect(width, path).toBeLessThanOrEqual(320);
     }
+    // The open menu fits as well: nothing in the sheet scrolls sideways.
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: 'Menü öffnen' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Menü' });
+    await sheet.waitFor();
+    expect(
+      await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= 320),
+    ).toBe(true);
     await close();
   });
 });

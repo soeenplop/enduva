@@ -6,8 +6,8 @@ const item =
 const active = { className: 'border-border! bg-surface text-primary', 'aria-current': 'page' } as const;
 
 /**
- * The signed-in navigation, after the Stitch web dashboard: a `surfaceMuted` column on wide screens and a band above
- * the page on narrow ones. It lists only what exists: Today, the profile and its account sections (consent, data
+ * The signed-in navigation, after the Stitch web dashboard: a `surfaceMuted` column from `lg`. Below it, the same
+ * links are in the menu sheet (MobileNav). It lists only what exists: Today, the profile and its account sections (consent, data
  * export, account deletion). Endurance, strength, nutrition and the week join it with their features.
  */
 export function AppSidebar() {
@@ -21,9 +21,9 @@ export function AppSidebar() {
   return (
     <nav
       aria-label={m.app_nav_label()}
-      className="border-b border-border bg-surface-muted px-4 py-3 sm:px-6 lg:w-64 lg:shrink-0 lg:border-r lg:border-b-0 lg:py-6"
+      className="hidden border-border bg-surface-muted px-6 py-6 lg:block lg:w-64 lg:shrink-0 lg:border-r"
     >
-      <ul className="flex flex-wrap gap-1 lg:sticky lg:top-24 lg:flex-col">
+      <ul className="sticky top-24 flex flex-col gap-1">
         <li>
           <Link to="/" activeOptions={{ exact: true }} className={item} activeProps={active}>
             {m.nav_today()}
@@ -34,7 +34,7 @@ export function AppSidebar() {
             {m.nav_profile()}
           </Link>
         </li>
-        <li className="hidden lg:block">
+        <li>
           <ul className="ml-3 flex flex-col gap-1 border-l border-border pl-2">
             {section('consent-title', m.nav_consent())}
             {section('data-export-title', m.nav_data_export())}
