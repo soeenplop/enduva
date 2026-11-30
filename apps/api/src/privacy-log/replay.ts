@@ -3,15 +3,16 @@
 // can predate the backup while its purge landed after it. Every step is idempotent, so replaying twice changes
 // nothing, and a replay that fails anywhere (crash, Storage or Auth down) completes when it is run again.
 import type { ConsentPurpose } from '@enduva/contracts';
-import { type Database, withUserTx, withWorkerTx } from '@enduva/db';
+import { type Database, type Transaction, withUserTx, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
 import { purgeAccount, type PurgeDeps } from '../account-deletion/purge.js';
+import { ensureDeletionMarker } from '../account-deletion/reconcile.js';
 import { setConsent } from '../consent/consent.js';
 import type { LoggedEvent, PrivacyLog } from './log.js';
 
 export interface ReplayDeps {
-  /** As the API login: records deletion markers and sets consents, under RLS like a request of that user. */
+  /** As the API login: sets consents (and creates a missing profile), under RLS like a request of that user. */
   readonly api: Database;
   /** The account purge (src/account-deletion), as the worker login. */
   readonly purge: PurgeDeps;
@@ -64,17 +65,13 @@ async function fold(log: PrivacyLog): Promise<Folded> {
 const claimsOf = (userId: string) => ({ sub: userId, role: 'authenticated' as const });
 
 /**
- * Re-runs one account deletion: the marker (which disables every session, ADR-0002), the revoked devices, then the
- * whole 0.13b purge (jobs, rows, Storage objects, Auth user), also if the restored marker says it was complete,
- * because the Storage backup can be older than the database. Resolves to whether the deletion is complete.
+ * Re-runs one account deletion: the marker (which disables every session, ADR-0002) and revoked devices, as the
+ * worker records a deletion it finds only in the log, then the whole 0.13b purge (jobs, rows, Storage objects, Auth
+ * user), also if the restored marker says it was complete, because the Storage backup can be older than the database.
+ * Resolves to whether the deletion is complete.
  */
 async function replayDeletion(deps: ReplayDeps, userId: string): Promise<boolean> {
-  await withUserTx(deps.api, claimsOf(userId), async (tx) => {
-    await tx.execute(
-      sql`insert into app.account_deletions (user_id) values (app.current_user_id()) on conflict do nothing`,
-    );
-    await tx.execute(sql`update app.devices set revoked_at = now() where revoked_at is null`);
-  });
+  await ensureDeletionMarker(deps.purge.db, userId);
   if (await purgeAccount(deps.purge, userId)) return true;
   const { rows } = await withWorkerTx(deps.purge.db, userId, (tx) =>
     tx.execute<{ done: boolean }>(
@@ -84,14 +81,42 @@ async function replayDeletion(deps: ReplayDeps, userId: string): Promise<boolean
   return rows[0]?.done === true;
 }
 
-/** Sets each purpose to its latest event. A user without a profile in the restored database has no consent rows. */
+/**
+ * Makes sure the user has a profile and settings, as their first request would. The API creates them on a user's
+ * first request, so a backup can hold an Auth user without a profile whose later consent is in the log. Resolves to
+ * false if the restored Auth has no such user (the profile's foreign key): then there is nothing to hold a consent.
+ */
+async function ensureProfile(tx: Transaction): Promise<boolean> {
+  try {
+    await tx.transaction(async (savepoint) => {
+      await savepoint.execute(
+        sql`insert into app.profiles (user_id) values (app.current_user_id()) on conflict do nothing`,
+      );
+      await savepoint.execute(
+        sql`insert into app.user_settings (user_id) values (app.current_user_id()) on conflict do nothing`,
+      );
+    });
+    return true;
+  } catch (error) {
+    // foreign_key_violation: no Auth user (Drizzle wraps the driver's error in `cause`).
+    const code =
+      (error as { code?: unknown; cause?: { code?: unknown } }).code ??
+      (error as { cause?: { code?: unknown } }).cause?.code;
+    if (code === '23503') return false;
+    throw error;
+  }
+}
+
+/**
+ * Sets each purpose to its latest event, a withdrawal at its logged time. Skips users the restored Auth doesn't
+ * have; creates the profile of one that has no profile yet.
+ */
 async function replayConsents(deps: ReplayDeps, userId: string, events: Iterable<ConsentEvent>): Promise<number> {
   return withUserTx(deps.api, claimsOf(userId), async (tx) => {
-    const { rows } = await tx.execute(sql`select from app.profiles where user_id = app.current_user_id()`);
-    if (rows.length === 0) return 0;
+    if (!(await ensureProfile(tx))) return 0;
     let applied = 0;
     for (const event of events) {
-      await setConsent(tx, event.purpose, event.granted ? event.consentVersion : null, event.source);
+      await setConsent(tx, event.purpose, event.granted ? event.consentVersion : null, event.source, event.recordedAt);
       applied += 1;
     }
     return applied;
