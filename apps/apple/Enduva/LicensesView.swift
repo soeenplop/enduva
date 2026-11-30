@@ -1,22 +1,10 @@
+import EnduvaKit
 import SwiftUI
 
-/// The notices and licence texts of third-party material the app ships (`Licenses/`), as the web apps serve them
-/// under `/licenses/`.
+/// Profile → Open-source licences: the shared notices and licence texts (`EnduvaKit.LicensesList`).
 struct LicensesView: View {
-    private static let files = ["NOTICE", "Apache-2.0"]
-
     var body: some View {
-        List(Self.files, id: \.self) { name in
-            Section {
-                Text(verbatim: Self.text(name)).font(.footnote.monospaced()).textSelection(.enabled)
-            }
-        }
-        .navigationTitle(Text("licenses.title"))
-    }
-
-    private static func text(_ name: String) -> String {
-        guard let url = Bundle.main.url(forResource: name, withExtension: "txt") else { return "" }
-        return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        LicensesList().navigationTitle(Text("licenses.title"))
     }
 }
 

@@ -139,7 +139,7 @@ it, so the landing header uses it (`apps/landing/src/components/BrandMark.tsx`, 
 in dark mode). The web and Apple apps use the same mark, and the app icon, favicon, touch icon and OG image in
 [`assets/brand/final/`](../../assets/brand/final/README.md) use its filled bolt (the outer outline of the same
 glyph) on `primary`, which stays legible at 16 px. The bolt is a stock glyph (Apache-2.0) that other products use
-too; its licence notice ships under `/licenses/` on the web and in the iPhone app (Profile → Open-source licences).
+too; its licence notice ships under `/licenses/` on the web and in both Apple apps (iPhone: Profile → Open-source licences; Watch: below the name).
 A custom drawing can replace it later without changing the layout.
 
 **Tokens:** `packages/ui/src/tokens.ts` holds the system (the names in the color table above), as CSS variables

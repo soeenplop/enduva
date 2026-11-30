@@ -5,7 +5,7 @@
 The Stitch "Enduva Nordic" mark ([design system](../../../docs/design/design-system.md)): a bolt on fjord blue. The
 icons use the filled Material Symbols `bolt` (the outer outline of the outlined glyph that the in-app `BrandMark`
 draws), because it stays legible at 16 px. Material Symbols is © Google LLC under the Apache License 2.0. The web
-apps serve the notice under `/licenses/`, and the iPhone app shows it under Profile → Open-source licences.
+apps serve the notice under `/licenses/`, and the iPhone and Watch apps ship it in EnduvaKit (`Licenses/`) and show it under Open-source licences.
 
 The bolt sits on the 1024 grid at `M400 792 428 596H288L540 232H596L568 456H736L456 792Z`: 448 × 560, centred.
 
