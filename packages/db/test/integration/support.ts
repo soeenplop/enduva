@@ -105,7 +105,8 @@ export interface Access {
   readonly insert: boolean;
   /** A no-op SET over columns the role may update, or undefined if it may update none. */
   readonly set: string | undefined;
-  readonly delete: boolean;
+  /** `'expired'`: allowed, but a restrictive policy limits it to rows past the retention window (none seeded). */
+  readonly delete: boolean | 'expired';
 }
 
 export interface TableCase {
@@ -198,24 +199,24 @@ export const TABLE_CASES: readonly TableCase[] = [
     },
   },
   {
-    // D has a profile and no feed yet. Both roles take sequence numbers; only the worker moves the purge mark.
+    // Only app.sync_begin() writes the sequence; the worker raises the purge mark. D has a profile and no feed yet.
     name: 'sync_state',
     newRow: (userId) => sql`(user_id, last_seq) values (${userId}, 1)`,
     freshUser: USER_D,
     access: {
-      enduva_api: { insert: true, set: 'last_seq = last_seq', delete: false },
-      enduva_worker: { insert: true, set: 'purged_seq = purged_seq', delete: false },
+      enduva_api: { insert: false, ...NO_UPDATE_OR_DELETE },
+      enduva_worker: { insert: false, set: 'purged_seq = purged_seq', delete: false },
     },
   },
   {
-    // The seeded log rows are past the retention window, so the worker's purge may delete them.
+    // The worker may delete expired log rows only; the seeded ones are recent, so its own delete touches none.
     name: 'sync_mutations',
     newRow: (userId) =>
-      sql`(user_id, mutation_id, entity, entity_id, op, status) values (${userId}, gen_random_uuid(), 'test', gen_random_uuid(), 'delete', 'gone')`,
+      sql`(user_id, mutation_id, entity_id, op, status, reason) values (${userId}, gen_random_uuid(), gen_random_uuid(), 'delete', 'rejected', 'unknown_entity')`,
     freshUser: undefined,
     access: {
       enduva_api: { insert: true, ...NO_UPDATE_OR_DELETE },
-      enduva_worker: { insert: false, ...NO_UPDATE_OR_DELETE, delete: true },
+      enduva_worker: { insert: false, set: undefined, delete: 'expired' },
     },
   },
 ];

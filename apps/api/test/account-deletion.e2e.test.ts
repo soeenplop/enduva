@@ -88,8 +88,8 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     );
     await admin.execute(sql`insert into app.sync_state (user_id, last_seq) values (${session.userId}, 1)`);
     await admin.execute(
-      sql`insert into app.sync_mutations (user_id, mutation_id, entity, entity_id, op, status)
-          values (${session.userId}, gen_random_uuid(), 'test', gen_random_uuid(), 'delete', 'gone')`,
+      sql`insert into app.sync_mutations (user_id, mutation_id, entity_id, op, status, reason)
+          values (${session.userId}, gen_random_uuid(), gen_random_uuid(), 'delete', 'rejected', 'unknown_entity')`,
     );
     const data = JSON.stringify({ userId: session.userId });
     const { rows } = await admin.execute<{ id: string }>(

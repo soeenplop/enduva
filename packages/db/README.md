@@ -80,8 +80,9 @@ rules above:
 - The purge policies: `worker_purge_scan` (select for `enduva_worker` with no identity, `deleted_at <
   app.sync_retention_cutoff()`) and the **restrictive** `delete_expired_only` (delete for `enduva_worker`, same
   condition), plus `grant select, delete … to enduva_worker`. The API never deletes: a delete sets `deleted_at`.
-- Writers other than the push endpoint call `select app.sync_begin(app.current_user_id())` before their first write,
-  so all writers of a user lock in the same order.
+- Register the entity key: `insert into app.sync_entities (name) values ('<entity>')`, so the delivery log may name it.
+- Writers other than the push endpoint call `select app.sync_begin()` before their first write, so all writers of a
+  user lock in the same order. It is the only writer of the sequence; nothing else may touch `app.sync_state`.
 
 The sync suite ([`test/integration/sync.test.ts`](test/integration/sync.test.ts)) checks this for every table with a
 `change_seq` column. [`test/fixtures/sync-test-entity.sql`](test/fixtures/sync-test-entity.sql) is a complete
