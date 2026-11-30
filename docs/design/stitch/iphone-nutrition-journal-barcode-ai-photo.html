@@ -1,0 +1,141 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enduva Nordic — iPhone Ernährung, Barcode &amp; KI-Foto</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col bg-light-surface pb-20">
+
+    <!-- Sticky Header matching iPhone Shell -->
+    <header class="sticky top-0 z-20 bg-light-surface border-b border-light-outline-variant px-gutter-md py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex flex-col">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">2.480 / 2.850 kcal</span>
+        <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface">Ernährung</h1>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <button type="button" onclick="setNutriTab(&#39;scan&#39;, document.querySelectorAll(&#39;.n-tab&#39;)[1])" class="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary" aria-label="Barcode scannen">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">qr_code_scanner</span>
+        </button>
+        <img src="images/avatar_lukas.jpg" alt="Lukas Weber" class="w-9 h-9 rounded-full object-cover border border-light-outline-variant" data-stitch-original-src="322de65ca5405ba6===../../images/avatar_lukas.jpg">
+      </div>
+    </header>
+
+    <main class="p-gutter-md flex flex-col gap-gutter-md">
+      <!-- Segmented Switcher -->
+      <div class="grid grid-cols-3 rounded bg-light-surface-container-low p-gutter-xs border border-light-outline-variant" role="tablist">
+        <button type="button" role="tab" aria-selected="true" onclick="setNutriTab(&#39;journal&#39;, this)" class="n-tab py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary font-label text-label-sm">Journal</button>
+        <button type="button" role="tab" aria-selected="false" onclick="setNutriTab(&#39;scan&#39;, this)" class="n-tab py-gutter-xs rounded text-light-on-surface-variant font-label text-label-sm">Suche &amp; Scan</button>
+        <button type="button" role="tab" aria-selected="false" onclick="setNutriTab(&#39;ai&#39;, this)" class="n-tab py-gutter-xs rounded text-light-on-surface-variant font-label text-label-sm">KI-Foto</button>
+      </div>
+
+      <!-- Tab 1: Journal -->
+      <section id="n-journal" class="flex flex-col gap-gutter-md">
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-baseline justify-between tabular-nums">
+            <span class="font-metric text-metric-lg text-light-primary">370 kcal offen</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">inkl. +550 kcal Training</span>
+          </div>
+          <div class="grid grid-cols-3 gap-gutter-sm tabular-nums">
+            <div><span class="font-label text-label-sm text-light-on-surface-variant block">Carbs</span><span class="font-metric text-metric-sm">310 / 340 g</span></div>
+            <div><span class="font-label text-label-sm text-light-on-surface-variant block">Protein</span><span class="font-metric text-metric-sm text-light-secondary">152 / 160 g</span></div>
+            <div><span class="font-label text-label-sm text-light-on-surface-variant block">Fett</span><span class="font-metric text-metric-sm">68 / 80 g</span></div>
+          </div>
+        </article>
+
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-headline-sm text-light-on-surface">Frühstück</h2>
+            <span class="font-metric text-metric-sm tabular-nums">680 kcal</span>
+          </div>
+          <span class="font-body text-body-sm text-light-on-surface-variant">Haferflocken mit Skyr &amp; Blaubeeren · Banane</span>
+        </article>
+
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-headline-sm text-light-on-surface">Mittagessen</h2>
+            <span class="font-metric text-metric-sm tabular-nums">1.140 kcal</span>
+          </div>
+          <span class="font-body text-body-sm text-light-on-surface-variant">Wildlachs mit Basmatireis &amp; Brokkoli · Olivenöl</span>
+        </article>
+      </section>
+
+      <!-- Tab 2: Search, Barcode & Offline Fallback -->
+      <section id="n-scan" class="hidden flex-col gap-gutter-md">
+        <div class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant flex items-center gap-gutter-xs">
+          <span class="material-symbols-outlined text-light-on-surface-variant text-body-lg" aria-hidden="true">cloud_off</span>
+          <span class="font-body text-body-sm text-light-on-surface-variant">Offline-Modus: Favoriten &amp; Zuletzt verfügbar; KI-Anfragen werden vorgemerkt.</span>
+        </div>
+        <div class="bg-dark-surface-container-lowest text-dark-on-surface rounded-md p-gutter-lg flex flex-col items-center text-center gap-gutter-sm border border-dark-outline-variant">
+          <span class="material-symbols-outlined text-headline-lg text-dark-primary" aria-hidden="true">qr_code_scanner</span>
+          <span class="font-headline text-headline-sm">Barcode vor die Kamera halten</span>
+          <span class="font-body text-body-sm text-dark-on-surface-variant">Abgleich mit Open Food Facts &amp; BLS</span>
+        </div>
+        <input type="search" placeholder="Manuell suchen oder EAN eingeben…" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md">
+      </section>
+
+      <!-- Tab 3: AI Photo / Freeform -->
+      <section id="n-ai" class="hidden flex-col gap-gutter-md">
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+          <h2 class="font-headline text-headline-sm text-light-on-surface">KI-Foto &amp; Freitext</h2>
+          <textarea rows="2" class="w-full rounded border border-light-outline-variant bg-light-surface-container-low p-gutter-sm font-body text-body-md">2 Scheiben Vollkornbrot mit Hummus und 2 Rühreier</textarea>
+          <div class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between">
+            <span class="font-body text-body-md">Vollkornbrot (2 Scheiben)</span>
+            <span class="font-metric text-metric-sm tabular-nums">110 g · 242 kcal</span>
+          </div>
+          <div class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between">
+            <span class="font-body text-body-md">Rührei (2 Stück) · Schätzung</span>
+            <span class="font-metric text-metric-sm tabular-nums">120 g · 188 kcal</span>
+          </div>
+          <button type="button" class="w-full py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg">Bestätigen &amp; speichern</button>
+        </article>
+      </section>
+    </main>
+
+    <!-- Fixed Bottom Navigation matching iPhone Shell -->
+    <nav aria-label="Mobile Navigation" class="fixed bottom-0 left-0 right-0 z-30 bg-light-surface-container-lowest border-t border-light-outline-variant px-gutter-md py-gutter-sm grid grid-cols-4 gap-gutter-xs">
+      <a href="../iphone-dashboard-nordic/EnduvaIphoneAppNordic.html" class="flex flex-col items-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">today</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Heute</span>
+      </a>
+      <a href="../strength-iphone-nordic/EnduvaStrengthIphoneNordic.html" class="flex flex-col items-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">directions_run</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Training</span>
+      </a>
+      <a href="../nutrition-iphone-nordic/EnduvaNutritionIphoneNordic.html" class="flex flex-col items-center gap-gutter-xs text-light-primary">
+        <span class="material-symbols-outlined text-headline-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">restaurant</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Ernährung</span>
+      </a>
+      <a href="../body-metrics-iphone-nordic/EnduvaBodyMetricsIphoneNordic.html" class="flex flex-col items-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">person</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Profil</span>
+      </a>
+    </nav>
+
+  </div>
+
+  <script>
+    function setNutriTab(tab, btn) {
+      ['journal', 'scan', 'ai'].forEach(function(t) {
+        var el = document.getElementById('n-' + t);
+        el.classList.toggle('hidden', t !== tab);
+        el.classList.toggle('flex', t === tab);
+      });
+      document.querySelectorAll('.n-tab').forEach(function(b) {
+        var active = b === btn;
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+        b.classList.toggle('bg-light-surface-container-lowest', active);
+        b.classList.toggle('border', active);
+        b.classList.toggle('border-light-outline-variant', active);
+        b.classList.toggle('text-light-primary', active);
+        b.classList.toggle('text-light-on-surface-variant', !active);
+      });
+    }
+  </script>
+
+
+</body></html>

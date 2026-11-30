@@ -1,12 +1,13 @@
 import { Link } from '@tanstack/react-router';
+import { repositoryUrl } from '../../site.mjs';
 import { m } from '../paraglide/messages.js';
 import { BrandMark } from './BrandMark';
 import { LanguageSwitch } from './LanguageSwitch';
 
 const sections = [
-  { hash: 'pillars', label: m.nav_pillars },
+  { hash: 'tour', label: m.nav_tour },
   { hash: 'platforms', label: m.nav_platforms },
-  { hash: 'ai', label: m.nav_ai },
+  { hash: 'faq', label: m.nav_faq },
 ] as const;
 
 export function SiteHeader() {
@@ -28,9 +29,17 @@ export function SiteHeader() {
                 </Link>
               </li>
             ))}
+            <li>
+              <Link to="/data-sources/">{m.nav_help()}</Link>
+            </li>
           </ul>
         </nav>
-        <LanguageSwitch />
+        <div className="site-header-actions">
+          <LanguageSwitch />
+          <a className="button button-primary button-compact header-cta" href={repositoryUrl}>
+            {m.header_cta()}
+          </a>
+        </div>
       </div>
     </header>
   );
