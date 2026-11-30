@@ -60,7 +60,8 @@ public final class ConsentsModel {
         }
     }
 
-    /// Gives (for the text this app shows) or withdraws one purpose.
+    /// Gives (for the text this app shows) or withdraws one purpose. After a failed write the list is read again: the
+    /// write may have reached the server, and a load that overlapped it skipped this purpose, so its state is unknown.
     public func set(_ purpose: ConsentPurpose, granted: Bool) async {
         pending.insert(purpose)
         touch(purpose)
@@ -68,21 +69,39 @@ public final class ConsentsModel {
             touch(purpose)
             pending.remove(purpose)
         }
+        guard await write(purpose, granted: granted) == .unavailable else { return }
+        await load()
+        failure = .unavailable
+    }
+
+    /// Whether the server sent this purpose's state. Unknown is never "not given".
+    public func isKnown(_ purpose: ConsentPurpose) -> Bool { consents[purpose] != nil }
+
+    private func write(_ purpose: ConsentPurpose, granted: Bool) async -> Failure? {
         let update = Components.Schemas.ConsentUpdate(
             granted: granted, consentVersion: granted ? purpose.textVersion : nil, source: .ios)
         guard
             let response = try? await auth.client().updateConsent(
                 path: .init(purpose: purpose), body: .json(update))
-        else { return failure = .unavailable }
+        else {
+            failure = .unavailable
+            return failure
+        }
         switch response {
         case .ok(let ok):
-            guard let consent = try? ok.body.json else { return failure = .unavailable }
+            guard let consent = try? ok.body.json else {
+                failure = .unavailable
+                return failure
+            }
             consents[purpose] = consent
             failure = nil
         case .conflict: failure = .outdatedText
-        case .unauthorized: auth.sessionRejected()
+        case .unauthorized:
+            auth.sessionRejected()
+            return nil
         default: failure = .unavailable
         }
+        return failure
     }
 
     private func touch(_ purpose: ConsentPurpose) {

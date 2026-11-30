@@ -45,7 +45,8 @@ struct ConsentCard: View {
                 purpose.title.font(.manrope(18, relativeTo: .headline)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 StatusBadge(
-                    text: model.loaded ? (granted ? "consent.granted" : "consent.notGranted") : "consent.unknownShort",
+                    text: model.isKnown(purpose)
+                        ? (granted ? "consent.granted" : "consent.notGranted") : "consent.unknownShort",
                     color: granted ? Palette.primary : Palette.muted)
             }
             purpose.text.font(.footnote).foregroundStyle(Palette.muted)
@@ -129,7 +130,9 @@ struct ConsentSettingsCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 purpose.title.font(.subheadline.weight(.semibold))
                 Group {
-                    if granted, let date = consent?.grantedAt {
+                    if consent == nil {
+                        Text("consent.unknownShort")
+                    } else if granted, let date = consent?.grantedAt {
                         Text("consent.grantedOn \(date.formatted(date: .numeric, time: .omitted))")
                     } else {
                         Text(granted ? "consent.granted" : "consent.notGranted")
@@ -138,7 +141,13 @@ struct ConsentSettingsCard: View {
                 .font(.footnote).foregroundStyle(Palette.muted)
             }
             Spacer()
-            if granted {
+            if consent == nil {
+                // Unknown (e.g. a failed write overlapped the load): no guessed state and no guessed action.
+                Button("profile.retry") { Task { await model.load() } }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.primary)
+                    .disabled(model.pending.contains(purpose))
+            } else if granted {
                 Button("consent.withdrawShort") { Task { await model.set(purpose, granted: false) } }
                     .accessibilityLabel(Text("consent.withdrawFor \(purpose.title)"))
                     .font(.footnote.weight(.semibold))

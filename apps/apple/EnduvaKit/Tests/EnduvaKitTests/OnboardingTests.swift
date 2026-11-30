@@ -71,6 +71,27 @@ extension APIClientTests {
         #expect(consents.loaded && consents.failure == nil && consents.isGranted(.health_data))
     }
 
+    /// A write that fails while the first load runs: the load skips that purpose, so it stays unknown (never "not
+    /// given") until the list is read again after the failure, which then shows the server's state.
+    @Test func aFailedWriteDuringTheFirstLoadReadsTheListAgain() async throws {
+        let list = [Self.consent("health_data", granted: true), Self.consent("ai_coach", granted: false)]
+        server.answers = [
+            "GET": (200, #"{"consents":[\#(list.joined(separator: ","))]}"#),
+            "PUT": (503, #"{"type":"about:blank","title":"x","status":503,"code":"x"}"#),
+        ]
+        server.delays = ["GET": 0.5]
+        let consents = ConsentsModel(auth: model)
+        let load = Task { await consents.load() }
+        try await Task.sleep(for: .milliseconds(100))
+        let withdrawal = Task { await consents.set(.health_data, granted: false) }
+        await load.value
+        // The overlapping load skipped the purpose being written: unknown, not "not given".
+        #expect(consents.loaded && !consents.isKnown(.health_data) && consents.isKnown(.ai_coach))
+        await withdrawal.value
+        #expect(consents.isKnown(.health_data) && consents.isGranted(.health_data))
+        #expect(consents.failure == .unavailable && consents.pending.isEmpty)
+    }
+
     @Test func givesAndWithdrawsOnePurposeWithTheShownTextAndTheSource() async {
         let consents = ConsentsModel(auth: model)
         server.answer = (200, Self.consent("ai_nutrition", granted: true))
