@@ -156,7 +156,7 @@ func texts(_ engine: SyncEngine) async throws -> [UUID: String] {
     }
 }
 
-/// Pull and the sync run.
+/// Pull, cursor expiry and the full resync.
 @Suite struct SyncPullTests {
     let server = FakeSyncServer()
 
@@ -179,6 +179,52 @@ func texts(_ engine: SyncEngine) async throws -> [UUID: String] {
         #expect(await phone.sync() == .synced)
         #expect(try await texts(phone) == [kept: "a2", removed: "b"])
         #expect(try await server.row(removed)?.version == 3)
+    }
+
+    @Test func anEditOfAPurgedRowIsGoneAndTheExpiredCursorResyncs() async throws {
+        let (phone, watch) = (try device(server), try device(server))
+        let id = try await phone.create(Note.self, note("a"))
+        let other = try await phone.create(Note.self, note("b"))
+        #expect(await phone.sync() == .synced)
+        #expect(await watch.sync() == .synced)
+        try await phone.delete(Note.self, id: id)
+        #expect(await phone.sync() == .synced)
+        await server.purge()
+
+        try await watch.update(Note.self, id: id, note("offline edit"))
+        #expect(await watch.sync() == .synced)
+        #expect(try await watch.notices().map(\.kind) == [.gone])
+        #expect(try await texts(watch) == [other: "b"])
+        #expect(try await server.texts() == [other: "b"])
+    }
+
+    @Test func aResyncReplacesTheStoreAndKeepsThePendingOutbox() async throws {
+        let (phone, watch) = (try device(server), try device(server))
+        let edited = try await phone.create(Note.self, note("a"))
+        let deleted = try await phone.create(Note.self, note("b"))
+        #expect(await phone.sync() == .synced)
+        #expect(await watch.sync() == .synced)
+        // Meanwhile: more rows than one snapshot page, a delete, and the purge that expires the watch's cursor.
+        let added = try await phone.create(Note.self, note("c"))
+        let more = try await phone.create(Note.self, note("d"))
+        try await phone.delete(Note.self, id: deleted)
+        #expect(await phone.sync() == .synced)
+        await server.purge()
+
+        try await watch.update(Note.self, id: edited, note("a watch"))
+        let created = try await watch.create(Note.self, note("e"))
+        let queued = try await watch.queuedMutations()
+        try await watch.pull()
+        #expect(try await watch.queuedMutations() == queued)
+        #expect(try await texts(watch) == [edited: "a watch", added: "c", more: "d", created: "e"])
+
+        #expect(await watch.sync() == .synced)
+        #expect(await phone.sync() == .synced)
+        let expected = [edited: "a watch", added: "c", more: "d", created: "e"]
+        #expect(await server.texts() == expected)
+        #expect(try await texts(watch) == expected)
+        #expect(try await texts(phone) == expected)
+        #expect(try await watch.notices().isEmpty)
     }
 
     @Test func parallelSyncCallsShareOneRun() async throws {

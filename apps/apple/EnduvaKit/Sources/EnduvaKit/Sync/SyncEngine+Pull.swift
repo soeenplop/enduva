@@ -17,7 +17,8 @@ public enum SyncOutcome: Sendable, Equatable {
 private let log = Logger(subsystem: "de.enduva", category: "sync")
 
 extension SyncEngine {
-    /// Pushes the outbox, then pulls the changes since the last sync. Calls made while a sync runs wait for it instead of starting another.
+    /// Pushes the outbox, then pulls the changes since the last sync; a `410` replaces the store with a snapshot
+    /// first. Calls made while a sync runs wait for it instead of starting another.
     public func sync() async -> SyncOutcome {
         if let running { return await running.value }
         let task = Task { await self.run() }
@@ -47,7 +48,14 @@ extension SyncEngine {
     }
 
     func pull() async throws {
-        try await pullPages()
+        do {
+            try await pullPages()
+        } catch SyncTransportError.cursorExpired {
+            log.notice("cursor expired, full resync")
+            try await resync()
+            // A second 410 right after a snapshot fails the sync instead of looping.
+            try await pullPages()
+        }
     }
 
     private func pullPages() async throws {
@@ -78,6 +86,44 @@ extension SyncEngine {
         }
         target.setServer(record)
         if !pending.contains(Self.key(target.entityKey, target.entityId)) { target.resetToServer() }
+    }
+
+    /// Full resync after `410`: fetches every snapshot page, then replaces the server state of the whole store in one
+    /// save and continues pulling from the snapshot's cursor. The outbox stays as it is, each mutation with its op and
+    /// base version: an update stays an update, and one whose row is gone now is answered `gone` by the push.
+    private func resync() async throws {
+        var records: [SyncRecord] = []
+        var page: String?
+        var cursor: String?
+        repeat {
+            let next = try await transport.snapshot(page: page)
+            records += next.records
+            (page, cursor) = (next.nextPage, next.cursor)
+        } while page != nil
+        guard let cursor else { throw SyncTransportError.unavailable }
+
+        var server = Dictionary(records.map { (Self.key($0.entity, $0.id), $0) }) { _, last in last }
+        let pending = try pendingRows()
+        for row in try context.fetch(FetchDescriptor<SyncedRow>()) {
+            let key = Self.key(row.entityKey, row.entityId)
+            if let record = server.removeValue(forKey: key) {
+                row.setServer(record)
+            } else {
+                // Not live up to the watermark: deleted, purged or never there. A newer write arrives by pull.
+                row.serverVersion = nil
+                row.serverDeleted = false
+            }
+            guard !pending.contains(key) else { continue }
+            if row.serverVersion == nil { context.delete(row) } else { row.resetToServer() }
+        }
+        for record in server.values {
+            let row = SyncedRow(entity: record.entity, entityId: record.id, version: record.version, data: record.data)
+            row.setServer(record)
+            context.insert(row)
+        }
+        try checkpoint().cursor = cursor
+        try save()
+        log.info("resync replaced the store with \(records.count) rows")
     }
 
     private func pendingRows() throws -> Set<String> {
