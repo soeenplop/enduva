@@ -11,6 +11,7 @@ import { appleConfig } from './apple/apple-config.js';
 import { appleTokenRevoker } from './apple/revoke.js';
 import { InvalidEnvError, loadReplayEnv, type ReplayEnv } from './config/env.js';
 import { safeError } from './logging/safe-error.js';
+import { PrivacyLogMismatchError } from './privacy-log/binding.js';
 import { PrivacyLogUnprovisionedError, postgresPrivacyLog } from './privacy-log/log.js';
 import { replayExitCode, replayPrivacyLog } from './privacy-log/replay.js';
 import { deleteUserObjects, supabaseStorage } from './storage/storage.js';
@@ -59,7 +60,9 @@ try {
     { err: safeError(error) },
     error instanceof PrivacyLogUnprovisionedError
       ? 'privacy event log replay failed: the log database is not provisioned (wrong database or lost volume?)'
-      : 'privacy event log replay failed; run it again',
+      : error instanceof PrivacyLogMismatchError
+        ? 'privacy event log replay failed: this is not the log the database is bound to (restore it from its backup, ADR-0007)'
+        : 'privacy event log replay failed; run it again',
   );
   exitCode = 1;
 } finally {
