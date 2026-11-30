@@ -54,11 +54,9 @@ describe.each(ACTORS)('$role without a user identity', (actor) => {
         const counts = await rolledBack(rawIdentityTx(db, actor.role, claims), async (tx) =>
           Promise.all(TABLE_CASES.map(({ name }) => rowCount(tx, sql`select 1 from ${tableSql(name)}`))),
         );
-        // The worker's `worker_queue` scan on data_exports matches no seeded row (none is pending or overdue). Its
-        // purge scan on sync_mutations finds the two seeded log rows, which are past the retention window.
-        expect(counts).toEqual(
-          TABLE_CASES.map(({ name }) => (actor.role === 'enduva_worker' && name === 'sync_mutations' ? 2 : 0)),
-        );
+        // The worker's `worker_queue` scan on data_exports and its purge scan on sync_mutations match no seeded row
+        // (none is pending, overdue or expired).
+        expect(counts).toEqual(TABLE_CASES.map(() => 0));
       });
 
       const inserts = TABLE_CASES.filter((table) => table.access[actor.role].insert);
@@ -77,7 +75,8 @@ describe.each(ACTORS)('$role without a user identity', (actor) => {
         expect(await asOwner(USER_A, update)).toEqual({ rows: 1 });
       });
 
-      const deletes = TABLE_CASES.filter((table) => table.access[actor.role].delete);
+      // Deletes limited to expired rows have nothing seeded to delete; the cross-tenant suite covers them.
+      const deletes = TABLE_CASES.filter((table) => table.access[actor.role].delete === true);
       it.each(deletes)("can't delete from $name", async (table) => {
         const remove = sql`delete from ${tableSql(table.name)}`;
         expect(await anonymous(remove)).toEqual({ rows: 0 });

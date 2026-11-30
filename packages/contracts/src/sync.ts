@@ -11,29 +11,44 @@ export const SYNC_PULL_MAX_LIMIT = 1000;
 const version = z.int().min(1).max(Number.MAX_SAFE_INTEGER);
 const payload = z.record(z.string(), z.unknown());
 
-export const SyncOp = z.enum(['upsert', 'delete']).meta({ id: 'SyncOp' });
+export const SyncOp = z.enum(['upsert', 'delete', 'restore']).meta({ id: 'SyncOp' });
 export type SyncOp = z.output<typeof SyncOp>;
 
-/** One outbox entry. `upsert` without `baseVersion` creates, with it updates; `delete` always names its base. */
-export const SyncMutation = z
+const mutationBase = {
+  mutationId: z.uuid(),
+  entity: z
+    .string()
+    .regex(/^[a-z][a-z0-9_]{0,62}$/)
+    .meta({ description: 'Wire name of the synced entity' }),
+  entityId: z.uuid(),
+  clientTime: z.iso.datetime({ offset: true }).optional(),
+};
+const baseVersion = version.meta({ description: 'The server version the change was made against' });
+/** The whole entity state, as the entity's contract describes it. */
+const statePayload = payload.meta({ description: 'The whole entity state, as the entity’s contract describes it' });
+
+/** Creates (no `baseVersion`) or updates (with it). Never restores a deleted row. */
+export const SyncUpsert = z
   .strictObject({
-    mutationId: z.uuid(),
-    entity: z
-      .string()
-      .regex(/^[a-z][a-z0-9_]{0,62}$/)
-      .meta({ description: 'Wire name of the synced entity' }),
-    entityId: z.uuid(),
-    op: SyncOp,
-    baseVersion: version.optional().meta({ description: 'The server version the change was made against' }),
-    /** The whole entity state for `upsert`, as the entity's contract describes it. Absent for `delete`. */
-    payload: payload.optional(),
-    clientTime: z.iso.datetime({ offset: true }).optional(),
+    ...mutationBase,
+    op: z.literal('upsert'),
+    baseVersion: baseVersion.optional(),
+    payload: statePayload,
   })
-  .refine((m) => (m.op === 'upsert' ? m.payload !== undefined : m.payload === undefined && m.baseVersion !== undefined))
-  .meta({
-    id: 'SyncMutation',
-    description: '`upsert` needs `payload`; `delete` needs `baseVersion` and no `payload`',
-  });
+  .meta({ id: 'SyncUpsert' });
+/** Leaves a tombstone. */
+export const SyncDelete = z
+  .strictObject({ ...mutationBase, op: z.literal('delete'), baseVersion })
+  .meta({ id: 'SyncDelete' });
+/** Brings a tombstone back: an explicit user action, with the tombstone's exact version. */
+export const SyncRestore = z
+  .strictObject({ ...mutationBase, op: z.literal('restore'), baseVersion, payload: statePayload })
+  .meta({ id: 'SyncRestore' });
+
+/** One outbox entry, by `op`. Each variant states which of `baseVersion` and `payload` it needs. */
+export const SyncMutation = z
+  .discriminatedUnion('op', [SyncUpsert, SyncDelete, SyncRestore])
+  .meta({ id: 'SyncMutation' });
 export type SyncMutation = z.output<typeof SyncMutation>;
 
 export const SyncPushRequest = z
@@ -57,12 +72,18 @@ export const syncStatuses = ['applied', 'conflict', 'gone', 'rejected'] as const
 export const SyncStatus = z.enum(syncStatuses).meta({
   id: 'SyncStatus',
   description:
-    '`applied`: done, `record` is the new state. `conflict`: stale base version, a deleted row or an existing id; `record` is the server state. `gone`: the row does not exist (never created or purged). `rejected`: see `reason`',
+    '`applied`: done, `record` is the new state. `conflict`: stale base version, a deleted row (or a restore of a live one) or an existing id; `record` is the server state. `gone`: the row does not exist (never created or purged). `rejected`: see `reason`. A closed set: a new status needs a new API version',
 });
 export type SyncStatus = z.output<typeof SyncStatus>;
 
 /** Why a mutation was rejected. A plain string on the wire, so a later reason doesn't break older clients. */
-export const syncRejectReasons = ['unknown_entity', 'invalid_payload', 'id_conflict', 'constraint_violation'] as const;
+export const syncRejectReasons = [
+  'unknown_entity',
+  'invalid_payload',
+  'id_conflict',
+  'constraint_violation',
+  'consent_required',
+] as const;
 export type SyncRejectReason = (typeof syncRejectReasons)[number] | (string & {});
 
 export const SyncMutationResult = z

@@ -47,3 +47,6 @@ begin
   grant select, delete on sync_test.notes to enduva_worker;
 end
 $fixture$;
+
+-- Registered like an entity task's migration does, so the delivery log may name it.
+insert into app.sync_entities (name) values ('note') on conflict do nothing;

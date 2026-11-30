@@ -38,8 +38,12 @@ afterAll(async () => {
 });
 
 const asUser = <T>(userId: string, fn: (tx: Transaction) => Promise<T>) => withUserTx(api, claimsFor(userId), fn);
-const begin = async (tx: Transaction, userId: string) =>
-  Number((await tx.execute<{ seq: string }>(sql`select app.sync_begin(${userId}) as seq`)).rows[0]!.seq);
+/** The transaction's sequence number (for the user the transaction acts for). */
+const begin = async (tx: Transaction) =>
+  Number((await tx.execute<{ seq: string }>(sql`select app.sync_begin() as seq`)).rows[0]!.seq);
+/** The persisted `last_seq`, as the transaction sees it. */
+const lastSeq = async (tx: Transaction) =>
+  Number((await tx.execute<{ seq: string }>(sql`select last_seq as seq from app.sync_state`)).rows[0]!.seq);
 const insertNote = (tx: Transaction, userId: string, id = randomUUID()) =>
   tx.execute(sql`insert into sync_test.notes (id, user_id, title) values (${id}, ${userId}, 'note')`).then(() => id);
 
@@ -56,7 +60,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 describe('sequence numbers', () => {
   it('stamps every row of a transaction with one number and versions them in the database', async () => {
     const [first, second, seq] = await asUser(USER_A, async (tx) => {
-      const s = await begin(tx, USER_A);
+      const s = await begin(tx);
       return [await insertNote(tx, USER_A), await insertNote(tx, USER_A), s] as const;
     });
     const rows = await asUser(USER_A, async (tx) => [await note(tx, first), await note(tx, second)]);
@@ -75,21 +79,34 @@ describe('sequence numbers', () => {
     expect(updated[1]!.change_seq).toBe(updated[0]!.change_seq);
   });
 
-  it('gives a rolled-back savepoint’s number to the next writer', async () => {
-    await rolledBack(
-      (fn) => asUser(USER_A, fn),
-      async (tx) => {
-        const inner = await tx
-          .transaction(async (sp) => {
-            const seq = await begin(sp, USER_A);
-            throw Object.assign(new Error('roll back'), { seq });
-          })
-          .catch((error: { seq: number }) => error.seq);
-        // The savepoint's sync_state update and its cached number went together, so the number is taken again.
-        expect(await begin(tx, USER_A)).toBe(inner);
-        expect(await begin(tx, USER_A)).toBe(inner);
-      },
-    );
+  it('takes a rolled-back savepoint’s allocation back and allocates afresh', async () => {
+    const before = await asUser(USER_A, lastSeq);
+    const stamped = await asUser(USER_A, async (tx) => {
+      const inner = await tx
+        .transaction(async (sp) => {
+          const seq = await begin(sp);
+          expect(await lastSeq(sp)).toBe(seq);
+          throw Object.assign(new Error('roll back'), { seq });
+        })
+        .catch((error: { seq: number }) => error.seq);
+      expect(inner).toBe(before + 1);
+      // The counter went back with the savepoint. A surviving cache would answer `inner` without touching it, so
+      // the persisted counter (not just the returned number) must show a fresh allocation.
+      expect(await lastSeq(tx)).toBe(before);
+      const id = await insertNote(tx, USER_A);
+      expect(await lastSeq(tx)).toBe(before + 1);
+      return Number((await note(tx, id)).change_seq);
+    });
+    expect(stamped).toBe(before + 1);
+    // The next writer gets a higher number than the committed one.
+    expect(await asUser(USER_A, begin)).toBe(before + 2);
+  });
+
+  it('reuses the number only within the allocating transaction', async () => {
+    const [first, again] = await asUser(USER_A, async (tx) => [await begin(tx), await begin(tx)]);
+    expect(again).toBe(first);
+    // A new transaction can't see the old transaction as its own.
+    expect(await asUser(USER_A, begin)).toBe(first + 1);
   });
 
   it('refuses to set versions, sequence numbers or timestamps, and to rewind the feed', async () => {
@@ -108,7 +125,10 @@ describe('sequence numbers', () => {
     expect(await denied(sql`update sync_test.notes set version = 9 where id = ${id}`)).toBe('42501');
     expect(await denied(sql`update sync_test.notes set change_seq = 9 where id = ${id}`)).toBe('42501');
     expect(await denied(sql`update sync_test.notes set updated_at = now() where id = ${id}`)).toBe('42501');
-    expect(await denied(sql`update app.sync_state set last_seq = last_seq - 1`)).toBe('23514');
+    // Only app.sync_begin() writes the sequence.
+    expect(await denied(sql`update app.sync_state set last_seq = last_seq + 1`)).toBe('42501');
+    expect(await denied(sql`update app.sync_state set seq_xact = 1`)).toBe('42501');
+    expect(await denied(sql`insert into app.sync_state (user_id) values (${USER_A})`)).toBe('42501');
     expect(await denied(sql`update app.sync_state set purged_seq = 1`)).toBe('42501');
     const workerRewind = await rolledBack(
       (fn) => withWorkerTx(worker, USER_A, fn),
@@ -126,23 +146,30 @@ describe('commit order', () => {
   it('makes a second writer wait for the first one’s commit', async () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
+    let holding!: () => void;
+    const locked = new Promise<void>((resolve) => (holding = resolve));
     let firstSeq = 0;
+    let secondSeq: number | undefined;
     const first = asUser(USER_A, async (tx) => {
-      firstSeq = await begin(tx, USER_A);
+      firstSeq = await begin(tx);
       await insertNote(tx, USER_A);
+      holding();
       await held;
     });
-    await sleep(100);
-    let secondSeq: number | undefined;
-    const second = asUser(USER_A, async (tx) => {
-      secondSeq = await begin(tx, USER_A);
-    });
-    await sleep(300);
-    expect(secondSeq).toBeUndefined();
-    // Another user's writer doesn't wait.
-    expect(await asUser(USER_B, (tx) => begin(tx, USER_B))).toBeGreaterThan(0);
-    release();
-    await Promise.all([first, second]);
+    let second: Promise<void> | undefined;
+    try {
+      await locked;
+      second = asUser(USER_A, async (tx) => {
+        secondSeq = await begin(tx);
+      });
+      // Another user's writer doesn't wait, and by then the second writer has had time to finish if it could.
+      expect(await asUser(USER_B, begin)).toBeGreaterThan(0);
+      await sleep(200);
+      expect(secondSeq).toBeUndefined();
+    } finally {
+      release();
+      await Promise.allSettled([first, second]);
+    }
     expect(secondSeq).toBe(firstSeq + 1);
   });
 
@@ -177,7 +204,7 @@ describe('commit order', () => {
       Array.from({ length: 40 }, async (_, i) => {
         await sleep(Math.random() * 50);
         await asUser(USER_A, async (tx) => {
-          await begin(tx, USER_A);
+          await begin(tx);
           await sleep(Math.random() * 30);
           const ids = [await insertNote(tx, USER_A), await insertNote(tx, USER_A)];
           if (i % 5 === 0) throw new Error('roll back');
@@ -231,31 +258,66 @@ describe('purge', () => {
     expect(deleted).not.toContain(recent);
     expect(deleted).not.toContain(live);
     // Not another user's, even expired.
-    const others = await withWorkerTx(
-      worker,
-      USER_B,
-      async (tx) => (await tx.execute(sql`delete from sync_test.notes where id = ${recent}`)).rowCount,
-    );
-    expect(others).toBe(0);
+    const othersExpired = await asUser(USER_B, (tx) => insertNote(tx, USER_B));
+    await backdate(othersExpired, 91);
+    const deleteAs = (userId: string) =>
+      withWorkerTx(
+        worker,
+        userId,
+        async (tx) => (await tx.execute(sql`delete from sync_test.notes where id = ${othersExpired}`)).rowCount,
+      );
+    expect(await deleteAs(USER_A)).toBe(0);
+    expect(await deleteAs(USER_B)).toBe(1);
   });
 
   it('lets the worker delete only expired log rows', async () => {
-    const fresh = randomUUID();
-    await asUser(USER_A, (tx) =>
+    const logRow = (tx: Transaction, id: string) =>
       tx.execute(
-        sql`insert into app.sync_mutations (user_id, mutation_id, entity, entity_id, op, status)
-            values (${USER_A}, ${fresh}, 'test', gen_random_uuid(), 'delete', 'gone')`,
-      ),
+        sql`insert into app.sync_mutations (user_id, mutation_id, entity_id, op, status, reason)
+            values (${USER_A}, ${id}, gen_random_uuid(), 'delete', 'rejected', 'unknown_entity')`,
+      );
+    const [fresh, expired] = [randomUUID(), randomUUID()];
+    await asUser(USER_A, async (tx) => {
+      await logRow(tx, fresh);
+      await logRow(tx, expired);
+    });
+    await admin.execute(
+      sql`update app.sync_mutations set applied_at = now() - interval '91 days' where mutation_id = ${expired}`,
     );
-    const deleted = await rolledBack(
-      (fn) => withWorkerTx(worker, USER_A, fn),
-      async (tx) =>
-        (await tx.execute<{ mutation_id: string }>(sql`delete from app.sync_mutations returning mutation_id`)).rows.map(
-          (row) => row.mutation_id,
-        ),
-    );
-    expect(deleted).toEqual(['0000000a-0000-4000-8000-0000000000a2']);
-    await admin.execute(sql`delete from app.sync_mutations where mutation_id = ${fresh}`);
+    try {
+      const deleted = await rolledBack(
+        (fn) => withWorkerTx(worker, USER_A, fn),
+        async (tx) =>
+          (
+            await tx.execute<{ mutation_id: string }>(sql`delete from app.sync_mutations returning mutation_id`)
+          ).rows.map((row) => row.mutation_id),
+      );
+      expect(deleted).toEqual([expired]);
+    } finally {
+      await admin.execute(sql`delete from app.sync_mutations where mutation_id in (${fresh}, ${expired})`);
+    }
+  });
+
+  it('keeps client text out of the delivery log', async () => {
+    const insert = (entity: string | null, reason: string) =>
+      rolledBack(
+        (fn) => asUser(USER_A, fn),
+        (tx) =>
+          tx
+            .execute(
+              sql`insert into app.sync_mutations (user_id, mutation_id, entity, entity_id, op, status, reason)
+                  values (${USER_A}, gen_random_uuid(), ${entity}, gen_random_uuid(), 'delete', 'rejected', ${reason})`,
+            )
+            .then(
+              () => 'ok',
+              (error: unknown) => pgCode(error),
+            ),
+      );
+    expect(await insert(null, 'unknown_entity')).toBe('ok');
+    expect(await insert('my_private_note', 'unknown_entity')).toBe('23514');
+    expect(await insert('note', 'invalid_payload')).toBe('ok');
+    expect(await insert('not_registered', 'invalid_payload')).toBe('23503');
+    expect(await insert('note', 'some free text')).toBe('23514');
   });
 });
 
