@@ -55,6 +55,7 @@ const authErrors: Record<AuthError | 'oauth', () => string> = {
   weak_password: () => m.auth_error_weak_password(),
   rate_limited: () => m.auth_error_rate_limited(),
   link_invalid: () => m.auth_error_link_invalid(),
+  signup_closed: () => m.auth_error_signup_closed(),
   unavailable: () => m.auth_error_unavailable(),
   oauth: () => m.auth_error_oauth(),
 };

@@ -1,4 +1,8 @@
 {
+  "$comment": "resolveJsonModule: tests import the synthetic stream fixtures (test/fixtures/*.json).",
   "extends": "@enduva/config/tsconfig/base.json",
+  "compilerOptions": {
+    "resolveJsonModule": true
+  },
   "include": ["src", "test"]
 }

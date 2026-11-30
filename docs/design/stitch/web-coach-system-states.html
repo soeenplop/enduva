@@ -1,0 +1,80 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enduva Nordic — KI-Coach Systemzustände</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col justify-between p-gutter-xl gap-gutter-xl">
+
+    <header class="max-w-6xl w-full mx-auto flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md">
+        <a href="../coach-web-nordic/EnduvaCoachWebNordic.html" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_back</span>
+          <span>Zurück zum KI-Coach</span>
+        </a>
+        <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">KI-Coach · Systemzustände</h1>
+      </div>
+    </header>
+
+    <main class="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg items-stretch">
+      <!-- State 1: Consent Missing -->
+      <section class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-md">
+          <span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container text-light-primary">
+            <span class="material-symbols-outlined" aria-hidden="true">verified_user</span>
+          </span>
+          <h2 class="font-headline text-headline-sm text-light-on-surface">KI-Einwilligung fehlt</h2>
+          <p class="font-body text-body-md text-light-on-surface-variant text-pretty">
+            Um Trainings- und Ernährungsdaten mit dem KI-Coach auszuwerten, ist deine freiwillige KI-Einwilligung erforderlich.
+          </p>
+        </div>
+        <a href="../settings-web-nordic/EnduvaSettingsWebNordic.html" class="w-full inline-flex items-center justify-center py-gutter-sm px-gutter-md bg-light-primary text-light-on-primary rounded font-label text-label-lg">
+          Zu den Einstellungen
+        </a>
+      </section>
+
+      <!-- State 2: Quota Reached -->
+      <section class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-md">
+          <span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-secondary-container text-light-on-secondary-container">
+            <span class="material-symbols-outlined" aria-hidden="true">hourglass_disabled</span>
+          </span>
+          <h2 class="font-headline text-headline-sm text-light-on-surface">Monatskontingent erreicht</h2>
+          <p class="font-body text-body-md text-light-on-surface-variant text-pretty">
+            Du hast alle 20 KI-Anfragen im November genutzt. Dein Kontingent wird am 1. Dezember automatisch zurückgesetzt.
+          </p>
+        </div>
+        <a href="../plan-web-nordic/EnduvaPlanWebNordic.html" class="w-full inline-flex items-center justify-center py-gutter-sm px-gutter-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface rounded font-label text-label-lg">
+          Zurück zum Wochenplan
+        </a>
+      </section>
+
+      <!-- State 3: Error -->
+      <section class="h-full bg-light-surface-container-lowest border border-light-error rounded-md p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-md">
+          <span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container text-light-error">
+            <span class="material-symbols-outlined" aria-hidden="true">cloud_off</span>
+          </span>
+          <h2 class="font-headline text-headline-sm text-light-on-surface">Antwort nicht verfügbar</h2>
+          <p class="font-body text-body-md text-light-on-surface-variant text-pretty">
+            Der KI-Dienst konnte deine Anfrage gerade nicht verarbeiten. Deine Trainingsdaten bleiben unverändert gespeichert.
+          </p>
+        </div>
+        <button type="button" class="w-full inline-flex items-center justify-center py-gutter-sm px-gutter-md bg-light-primary text-light-on-primary rounded font-label text-label-lg">
+          Erneut versuchen
+        </button>
+      </section>
+    </main>
+
+    <footer class="max-w-6xl w-full mx-auto text-center">
+      <span class="font-body text-body-sm text-light-on-surface-variant">Keine medizinische Beratung oder Diagnose.</span>
+    </footer>
+  </div>
+
+
+</body></html>

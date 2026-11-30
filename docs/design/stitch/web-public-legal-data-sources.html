@@ -1,0 +1,140 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Web · Öffentlich · Rechtliches &amp; Datenquellen — Enduva</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Public Header -->
+    <header class="sticky top-0 z-30 bg-light-surface border-b border-light-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-lg h-16 flex items-center justify-between gap-gutter-md">
+        <a href="../landing-page-nordic/EnduvaLandingNordic.html" class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded bg-light-primary text-light-on-primary">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">bolt</span>
+          </span>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Enduva</span>
+        </a>
+        <div class="flex items-center gap-gutter-md">
+          <div class="inline-flex items-center rounded border border-light-outline-variant bg-light-surface-container-low p-gutter-xs">
+            <button type="button" class="px-gutter-sm py-gutter-xs rounded-sm bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm">DE</button>
+            <button type="button" class="px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface-variant font-label text-label-sm">EN</button>
+          </div>
+          <a href="../landing-page-nordic/EnduvaLandingNordic.html" data-design-text-token="label-lg" class="font-label text-label-lg text-light-primary hover:underline">Zur Startseite</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl w-full mx-auto px-gutter-lg py-section flex flex-col gap-gutter-xl flex-1">
+      <div class="flex flex-col gap-gutter-sm">
+        <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface">Hilfe, Rechtliches &amp; Datenquellen</h1>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant max-w-prose">
+          Alle öffentlichen Informationen zu Datenherkunft, KI-Nutzung und rechtlichen Rahmenbedingungen von Enduva v1.
+        </p>
+      </div>
+
+      <!-- Interactive Section Tabs -->
+      <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" class="flex flex-col gap-gutter-lg">
+        <div role="tablist" aria-label="Öffentliche Bereiche" class="flex flex-wrap p-gutter-xs bg-light-surface-container rounded border border-light-outline-variant gap-gutter-xs self-start">
+          <button role="tab" aria-selected="true" data-target="panel-datenquellen" class="tab-btn px-gutter-md py-gutter-xs rounded-sm bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg">Datenquellen (BLS &amp; OFF)</button>
+          <button role="tab" aria-selected="false" data-target="panel-ki" class="tab-btn px-gutter-md py-gutter-xs rounded-sm text-light-on-surface-variant font-label text-label-lg hover:text-light-on-surface">KI- &amp; Gesundheitshinweis</button>
+          <button role="tab" aria-selected="false" data-target="panel-recht" class="tab-btn px-gutter-md py-gutter-xs rounded-sm text-light-on-surface-variant font-label text-label-lg hover:text-light-on-surface">Impressum, Datenschutz &amp; AGB</button>
+          <button role="tab" aria-selected="false" data-target="panel-hilfe" class="tab-btn px-gutter-md py-gutter-xs rounded-sm text-light-on-surface-variant font-label text-label-lg hover:text-light-on-surface">Hilfe-Center</button>
+        </div>
+
+        <!-- Panel 1: Datenquellen -->
+        <section id="panel-datenquellen" role="tabpanel" class="tab-panel grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Bundeslebensmittelschlüssel (BLS)</h2>
+              <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">Basisdaten</span>
+            </div>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+              Standardisierte Nährwertangaben für unverarbeitete Grundnahrungsmittel und klassische Rezepturen. Quelle: Max Rubner-Institut (MRI), Bundeslebensmittelschlüssel.
+            </p>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Open Food Facts</h2>
+              <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">ODbL-Lizenz</span>
+            </div>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+              Offene Produkt- und Barcode-Datenbank für verpackte Lebensmittel. Bereitgestellt durch die Open Food Facts Community unter der Open Database License (ODbL).
+            </p>
+          </article>
+        </section>
+
+        <!-- Panel 2: KI & Gesundheitshinweis -->
+        <section id="panel-ki" role="tabpanel" class="tab-panel hidden bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-xl flex flex-col gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-light-secondary" aria-hidden="true">health_and_safety</span>
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">KI- und Gesundheitshinweis</h2>
+          </div>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty max-w-prose">
+            Enduva berechnet Trainingsbelastung (CTL/ATL/TSB), geschätzte 1RM-Werte, Kalorienziele und KI-Coach-Empfehlungen auf Basis mathematischer Modelle und deiner Eingaben. Diese Ausgaben ersetzen keine ärztliche, sportmedizinische oder ernährungstherapeutische Beratung.
+          </p>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">
+            Geschätzte Werte (z. B. Foto-Mahlzeiten oder VO₂max-Trends) werden in der Oberfläche stets als Schätzung oder mit Datenquelle gekennzeichnet.
+          </p>
+        </section>
+
+        <!-- Panel 3: Impressum, Datenschutz & AGB (Marked Placeholders) -->
+        <section id="panel-recht" role="tabpanel" class="tab-panel hidden grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Impressum</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">
+              [PLATZHALTER RECHTSTEXT: Enduva GmbH, Musterstraße 12, 80331 München · Handelsregister, USt-IdNr. und Vertretungsberechtigung vor Live-Gang ergänzen.]
+            </p>
+          </article>
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Datenschutzerklärung</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">
+              [PLATZHALTER RECHTSTEXT: DSGVO Art. 9 Einwilligung für Gesundheitsdaten, getrennte KI-Verarbeitung, Serverstandort EU, Export- und Löschrechte.]
+            </p>
+          </article>
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Nutzungsbedingungen</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">
+              [PLATZHALTER RECHTSTEXT: Leistungsbeschreibung Enduva v1, Kontingente, Haftungsbeschränkung und Kündigung durch Kontolöschung.]
+            </p>
+          </article>
+        </section>
+
+        <!-- Panel 4: Hilfe-Center -->
+        <section id="panel-hilfe" role="tabpanel" class="tab-panel hidden grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-xs">
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Apple Health &amp; Watch einrichten</h2>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Schritt-für-Schritt-Anleitung für Strecken-Import, Herzfrequenz-Zonen und Offline-Training auf der Apple Watch.</p>
+          </article>
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-xs">
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">FIT-, GPX- &amp; TCX-Dateien hochladen</h2>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Welche Dateiformate unterstützt werden und wie Duplikate beim Import automatisch erkannt werden.</p>
+          </article>
+        </section>
+      </div>
+    </main>
+
+    <script>
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach((b) => {
+            b.setAttribute('aria-selected', 'false');
+            b.className = 'tab-btn px-gutter-md py-gutter-xs rounded-sm text-light-on-surface-variant font-label text-label-lg hover:text-light-on-surface';
+          });
+          btn.setAttribute('aria-selected', 'true');
+          btn.className = 'tab-btn px-gutter-md py-gutter-xs rounded-sm bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg';
+          document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+          document.getElementById(btn.dataset.target).classList.remove('hidden');
+        });
+      });
+    </script>
+  </div>
+
+
+</body></html>

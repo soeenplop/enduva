@@ -87,3 +87,17 @@ insert into app.apple_tokens (user_id, client_id, refresh_token_ciphertext)
 values
   ('0000000a-0000-4000-8000-00000000000a', 'de.enduva.app', 'seed-a'),
   ('0000000b-0000-4000-8000-00000000000b', 'de.enduva.web', 'seed-b');
+
+-- Sync bookkeeping (task 1.0a): a feed position and one logged mutation each (an unknown entity, so the log needs
+-- no registered key). Within the retention window, so the worker's purge may not delete them.
+insert into app.sync_state (user_id, last_seq)
+values
+  ('0000000a-0000-4000-8000-00000000000a', 1),
+  ('0000000b-0000-4000-8000-00000000000b', 1);
+
+insert into app.sync_mutations (user_id, mutation_id, entity_id, op, status, reason)
+values
+  ('0000000a-0000-4000-8000-00000000000a', '0000000a-0000-4000-8000-0000000000a2',
+    '0000000a-0000-4000-8000-0000000000a3', 'upsert', 'rejected', 'unknown_entity'),
+  ('0000000b-0000-4000-8000-00000000000b', '0000000b-0000-4000-8000-0000000000b2',
+    '0000000b-0000-4000-8000-0000000000b3', 'upsert', 'rejected', 'unknown_entity');

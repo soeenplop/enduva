@@ -117,6 +117,10 @@ describe('web app shell', () => {
     await page.getByRole('dialog', { name: 'Menu' }).waitFor();
     expect(await menu.getAttribute('aria-expanded')).toBe('true');
     expect(await focusedInSheet()).toBe(true);
+    // The in-app "About" (G1.2): the data-sources page of the public site, in the page's language.
+    expect(await sheet.getByRole('link', { name: 'About & data sources' }).getAttribute('href')).toBe(
+      'https://enduva.de/en/data-sources/',
+    );
     await page.keyboard.press('Escape');
     await sheet.waitFor({ state: 'hidden' });
     await expect.poll(() => menu.getAttribute('aria-expanded')).toBe('false');
