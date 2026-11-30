@@ -1840,6 +1840,279 @@
         }
       }
     },
+    "/v1/activities/{id}/streams": {
+      "get": {
+        "operationId": "getActivityStreams",
+        "summary": "The full stream of an activity",
+        "description": "The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The stream",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such live activity, or it has no stream",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable`, `auth_unavailable` or `storage_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putActivityStreams",
+        "summary": "Upload or replace the full stream",
+        "description": "Body: gzip of an `enduva-stream-1` JSON file, at most 8 MiB compressed and 32 MiB decompressed, at most 100,000 samples. Every column is as long as `time`, which strictly increases. Needs an active `health_data` consent. Returns the derived data the detail shows.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/gzip": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The derived stream data",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityStreams"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: not gzip, not a valid stream file",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such live activity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`payload_too_large`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`unsupported_media_type`: the body is not `application/gzip`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable`, `auth_unavailable` or `storage_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/sync/push": {
       "post": {
         "operationId": "syncPush",
@@ -3374,6 +3647,9 @@
               ],
               "description": "A device lap, an automatic kilometre split or a pool length"
             }
+          },
+          "streams": {
+            "$ref": "#/components/schemas/ActivityStreams"
           }
         },
         "required": [
@@ -3404,6 +3680,134 @@
           "createdAt",
           "updatedAt",
           "laps"
+        ]
+      },
+      "ActivityStreams": {
+        "type": "object",
+        "properties": {
+          "sampleCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "durationS": {
+            "type": "number"
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "lat",
+                "lng",
+                "altitude",
+                "distance",
+                "heartRate",
+                "speed",
+                "cadence",
+                "power"
+              ]
+            }
+          },
+          "preview": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "time": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              },
+              "required": [
+                "time",
+                "values"
+              ]
+            },
+            "description": "Per channel, downsampled (LTTB) to at most 500 points, with its own time axis"
+          },
+          "routePolyline": {
+            "description": "Encoded polyline (precision 5) of at most 2,500 route points",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "splits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "startS": {
+                  "type": "number"
+                },
+                "endS": {
+                  "type": "number"
+                },
+                "elapsedS": {
+                  "type": "number"
+                },
+                "movingS": {
+                  "type": "number"
+                },
+                "distanceM": {
+                  "type": "number"
+                },
+                "avgHeartRate": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "maxHeartRate": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "index",
+                "startS",
+                "endS",
+                "elapsedS",
+                "movingS",
+                "distanceM",
+                "avgHeartRate",
+                "maxHeartRate"
+              ]
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "sampleCount",
+          "durationS",
+          "channels",
+          "preview",
+          "routePolyline",
+          "splits",
+          "updatedAt"
         ]
       },
       "SyncPushResponse": {

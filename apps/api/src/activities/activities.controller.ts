@@ -1,3 +1,5 @@
+import { Readable } from 'node:stream';
+
 import {
   Body,
   Controller,
@@ -6,11 +8,15 @@ import {
   Header,
   Headers,
   HttpCode,
+  Inject,
   Param,
   ParseUUIDPipe,
   Patch,
+  Put,
   Query,
+  Req,
   Res,
+  StreamableFile,
 } from '@nestjs/common';
 import {
   type Activity,
@@ -18,20 +24,25 @@ import {
   type ActivityList,
   ActivityListQuery,
   type ActivitySport,
+  type ActivityStreams,
   type ActivitySummary,
   ActivityUpdate,
+  STREAM_MAX_UPLOAD_BYTES,
 } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
 import { HUNDRED_METRES_M, KILOMETRE_M, speedMps, speedToPace } from '@enduva/domain';
 import { type SQL, sql } from 'drizzle-orm';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import * as z from 'zod';
 
 import { assertHealthDataConsent } from '../consent/consent.js';
-import { RequestTx } from '../db/request-transaction.js';
+import { STORAGE } from '../data-export/data-export.controller.js';
+import { type IdentifiedRequest, RequestTx } from '../db/request-transaction.js';
 import { ifMatchVersion, resourceEtag } from '../me/etag.js';
 import { ProblemException } from '../problem/problem.js';
+import type { Storage } from '../storage/storage.js';
 import { ACTIVITY_COLUMNS } from './activity-entity.js';
+import { parseStream, serializeStream, STREAM_BUCKET, streamObjectPath, summarizeStream } from './streams.js';
 
 // REST view of the synced activities (task 1.1). Reads and deletes work without consent; edits need the health-data
 // consent like a sync upsert. Writers outside the push lock the user's feed first (`app.sync_begin()`, ADR-0004), and
@@ -76,7 +87,51 @@ function summary(row: Row): ActivitySummary {
   };
 }
 
-const detail = (row: Row): Activity => ({ ...summary(row), laps: row['laps'] as Activity['laps'] });
+/** An `app.activity_streams` row as `to_jsonb` renders it. */
+type StreamRow = {
+  readonly sample_count: number;
+  readonly duration_s: number;
+  readonly channels: ActivityStreams['channels'];
+  readonly preview: ActivityStreams['preview'];
+  readonly route_polyline: string | null;
+  readonly splits: ActivityStreams['splits'];
+  readonly updated_at: string;
+};
+
+const streamsOf = (row: StreamRow): ActivityStreams => ({
+  sampleCount: row.sample_count,
+  durationS: row.duration_s,
+  channels: row.channels,
+  preview: row.preview,
+  routePolyline: row.route_polyline,
+  splits: row.splits,
+  updatedAt: row.updated_at,
+});
+
+const detail = (row: Row, streams?: StreamRow | null): Activity => ({
+  ...summary(row),
+  laps: row['laps'] as Activity['laps'],
+  ...(streams ? { streams: streamsOf(streams) } : {}),
+});
+
+async function streamRow(tx: Transaction, id: string): Promise<StreamRow | undefined> {
+  const { rows } = await tx.execute<{ row: StreamRow }>(
+    sql`select to_jsonb(s) as row from app.activity_streams s where s.activity_id = ${id}`,
+  );
+  return rows[0]?.row;
+}
+
+/** The request body, at most `max` bytes: `413 payload_too_large` beyond. */
+async function readBody(request: Request, max: number): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request as AsyncIterable<Buffer>) {
+    size += chunk.length;
+    if (size > max) throw new ProblemException('payload_too_large');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
 
 const CursorWire = z.strictObject({ s: z.iso.datetime({ offset: true }), i: z.uuid() });
 
@@ -100,6 +155,8 @@ async function liveRow(tx: Transaction, id: string, lock = false): Promise<Row |
 
 @Controller('activities')
 export class ActivitiesController {
+  constructor(@Inject(STORAGE) private readonly storage: Storage | undefined) {}
+
   /** Live activities, newest first, with optional sport and start-time filters; cursor-paginated. */
   @Get()
   @Header('Cache-Control', 'no-store')
@@ -133,7 +190,83 @@ export class ActivitiesController {
     const row = await liveRow(tx, id);
     if (row === undefined) throw new ProblemException('not_found');
     response.setHeader('ETag', resourceEtag(ETAG_KIND, row.id, row.version));
-    return detail(row);
+    return detail(row, await streamRow(tx, id));
+  }
+
+  /**
+   * Uploads the full stream as gzip JSON (`Content-Type: application/gzip`, ADR-0003): validated, stored as a private
+   * object and summarised into the preview, route and splits. Replaces an earlier stream. Needs a live activity and
+   * the health-data consent. Doesn't change the activity's version.
+   */
+  @Put(':id/streams')
+  @Header('Cache-Control', 'no-store')
+  async putStreams(
+    @RequestTx() tx: Transaction,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() request: IdentifiedRequest,
+  ): Promise<ActivityStreams> {
+    if (request.headers['content-type']?.split(';')[0]?.trim().toLowerCase() !== 'application/gzip')
+      throw new ProblemException('unsupported_media_type');
+    const stream = parseStream(await readBody(request, STREAM_MAX_UPLOAD_BYTES));
+    await assertHealthDataConsent(tx);
+    // Locked, so a delete or purge of the activity waits until the stream row is written.
+    const { rows } = await tx.execute<{ user_id: string; sport: Activity['sport'] }>(
+      sql`select user_id, sport from app.activities where id = ${id} and deleted_at is null for share`,
+    );
+    const activity = rows[0];
+    if (activity === undefined) throw new ProblemException('not_found');
+    if (this.storage === undefined) throw new ProblemException('storage_unavailable');
+    const derived = summarizeStream(stream, activity.sport);
+    await this.storage
+      .upload(STREAM_BUCKET, streamObjectPath(activity.user_id, id), serializeStream(stream), 'application/gzip')
+      .catch(() => {
+        throw new ProblemException('storage_unavailable');
+      });
+    const values = {
+      sampleCount: derived.sampleCount,
+      durationS: derived.durationS,
+      channels: `{${derived.channels.join(',')}}`,
+      preview: JSON.stringify(derived.preview),
+      routePolyline: derived.routePolyline,
+      splits: JSON.stringify(derived.splits),
+    };
+    const { rows: written } = await tx.execute<{ row: StreamRow }>(
+      sql`insert into app.activity_streams as s
+            (activity_id, user_id, sample_count, duration_s, channels, preview, route_polyline, splits)
+          values (${id}, app.current_user_id(), ${values.sampleCount}, ${values.durationS}, ${values.channels},
+                  ${values.preview}, ${values.routePolyline}, ${values.splits})
+          on conflict (activity_id) do update set sample_count = excluded.sample_count,
+            duration_s = excluded.duration_s, channels = excluded.channels, preview = excluded.preview,
+            route_polyline = excluded.route_polyline, splits = excluded.splits
+          returning to_jsonb(s) as row`,
+    );
+    return streamsOf(written[0]!.row);
+  }
+
+  /**
+   * The full stream, streamed from Storage as gzip JSON (`Content-Encoding: gzip`), authorised on this request and
+   * never as a signed URL (02-architecture → Authorisation).
+   */
+  @Get(':id/streams')
+  @Header('Cache-Control', 'no-store')
+  async getStreams(
+    @RequestTx() tx: Transaction,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<StreamableFile> {
+    const { rows } = await tx.execute<{ user_id: string }>(
+      sql`select a.user_id from app.activities a join app.activity_streams s on s.activity_id = a.id
+          where a.id = ${id} and a.deleted_at is null`,
+    );
+    const owner = rows[0]?.user_id;
+    if (owner === undefined) throw new ProblemException('not_found');
+    if (this.storage === undefined) throw new ProblemException('storage_unavailable');
+    const body = await this.storage.open(STREAM_BUCKET, streamObjectPath(owner, id)).catch(() => {
+      throw new ProblemException('storage_unavailable');
+    });
+    if (body === undefined) throw new ProblemException('not_found');
+    response.setHeader('Content-Encoding', 'gzip');
+    return new StreamableFile(Readable.fromWeb(body), { type: 'application/json' });
   }
 
   /**

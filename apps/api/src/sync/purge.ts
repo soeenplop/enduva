@@ -1,7 +1,13 @@
 import { type Database, withWorkerScanTx, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
-import { type SyncRegistry, tableOf } from './entity.js';
+import { type SyncEntity, type SyncRegistry, tableOf } from './entity.js';
+
+/**
+ * Runs before expired tombstones of `entity` are deleted, with their ids, e.g. to remove their Storage objects
+ * (ADR-0003). If it throws, nothing of that user is purged and the next run retries.
+ */
+export type BeforePurge = (entity: SyncEntity, userId: string, ids: readonly string[]) => Promise<void>;
 
 // Tombstone retention (ADR-0004 → Tombstones): the worker removes tombstones and delivery-log rows older than
 // app.sync_retention_cutoff() (90 days) and raises the user's purge mark, which expires pull cursors below it.
@@ -13,7 +19,7 @@ export interface PurgeCounts {
 }
 
 /** Purges every user with expired rows, one worker transaction per user. */
-export async function purgeSync(db: Database, registry: SyncRegistry): Promise<PurgeCounts> {
+export async function purgeSync(db: Database, registry: SyncRegistry, beforePurge?: BeforePurge): Promise<PurgeCounts> {
   // Acting for no user, the `worker_purge_scan` policies show exactly the expired rows.
   const users = await withWorkerScanTx(db, async (tx) => {
     const parts = [
@@ -29,22 +35,46 @@ export async function purgeSync(db: Database, registry: SyncRegistry): Promise<P
   let tombstones = 0;
   let mutations = 0;
   for (const userId of users) {
-    const counts = await purgeUser(db, registry, userId);
+    const counts = await purgeUser(db, registry, userId, beforePurge);
     tombstones += counts.tombstones;
     mutations += counts.mutations;
   }
   return { users: users.length, tombstones, mutations };
 }
 
-export function purgeUser(db: Database, registry: SyncRegistry, userId: string): Promise<Omit<PurgeCounts, 'users'>> {
+export async function purgeUser(
+  db: Database,
+  registry: SyncRegistry,
+  userId: string,
+  beforePurge?: BeforePurge,
+): Promise<Omit<PurgeCounts, 'users'>> {
+  // The ids first, so the hook sees exactly the rows deleted below: a row that expires in between waits for the next run.
+  const expired = await withWorkerTx(db, userId, async (tx) => {
+    const ids = new Map<SyncEntity, string[]>();
+    for (const entity of registry.all()) {
+      const { rows } = await tx.execute<{ id: string }>(
+        sql`select id from ${tableOf(entity)} where deleted_at < app.sync_retention_cutoff()`,
+      );
+      if (rows.length > 0)
+        ids.set(
+          entity,
+          rows.map((row) => row.id),
+        );
+    }
+    return ids;
+  });
+  if (beforePurge !== undefined) for (const [entity, ids] of expired) await beforePurge(entity, userId, ids);
+
   return withWorkerTx(db, userId, async (tx) => {
     // The feed lock first, like every writer: a push holds it while it locks entity rows.
     await tx.execute(sql`select 1 from app.sync_state for update`);
     let tombstones = 0;
     let highest = 0;
-    for (const entity of registry.all()) {
+    for (const [entity, ids] of expired) {
       const { rows } = await tx.execute<{ change_seq: string }>(
-        sql`delete from ${tableOf(entity)} where deleted_at < app.sync_retention_cutoff() returning change_seq`,
+        sql`delete from ${tableOf(entity)} where deleted_at < app.sync_retention_cutoff()
+              and id = any(${`{${ids.join(',')}}`}::uuid[])
+            returning change_seq`,
       );
       tombstones += rows.length;
       for (const row of rows) highest = Math.max(highest, Number(row.change_seq));

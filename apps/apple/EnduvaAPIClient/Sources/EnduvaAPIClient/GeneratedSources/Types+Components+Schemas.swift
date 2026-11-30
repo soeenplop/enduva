@@ -1455,6 +1455,8 @@ extension Components {
             public typealias lapsPayload = [Components.Schemas.Activity.lapsPayloadPayload]
             /// - Remark: Generated from `#/components/schemas/Activity/laps`.
             public var laps: Components.Schemas.Activity.lapsPayload
+            /// - Remark: Generated from `#/components/schemas/Activity/streams`.
+            public var streams: Components.Schemas.ActivityStreams?
             /// Creates a new `Activity`.
             ///
             /// - Parameters:
@@ -1485,6 +1487,7 @@ extension Components {
             ///   - createdAt:
             ///   - updatedAt:
             ///   - laps:
+            ///   - streams:
             public init(
                 id: Swift.String,
                 version: Swift.Int,
@@ -1512,7 +1515,8 @@ extension Components {
                 pace: Components.Schemas.Activity.pacePayload? = nil,
                 createdAt: Foundation.Date,
                 updatedAt: Foundation.Date,
-                laps: Components.Schemas.Activity.lapsPayload
+                laps: Components.Schemas.Activity.lapsPayload,
+                streams: Components.Schemas.ActivityStreams? = nil
             ) {
                 self.id = id
                 self.version = version
@@ -1541,6 +1545,7 @@ extension Components {
                 self.createdAt = createdAt
                 self.updatedAt = updatedAt
                 self.laps = laps
+                self.streams = streams
             }
             public enum CodingKeys: String, CodingKey {
                 case id
@@ -1570,6 +1575,181 @@ extension Components {
                 case createdAt
                 case updatedAt
                 case laps
+                case streams
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityStreams`.
+        public struct ActivityStreams: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ActivityStreams/sampleCount`.
+            public var sampleCount: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/ActivityStreams/durationS`.
+            public var durationS: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/ActivityStreams/channelsPayload`.
+            @frozen public enum channelsPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case lat = "lat"
+                case lng = "lng"
+                case altitude = "altitude"
+                case distance = "distance"
+                case heartRate = "heartRate"
+                case speed = "speed"
+                case cadence = "cadence"
+                case power = "power"
+            }
+            /// - Remark: Generated from `#/components/schemas/ActivityStreams/channels`.
+            public typealias channelsPayload = [Components.Schemas.ActivityStreams.channelsPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/ActivityStreams/channels`.
+            public var channels: Components.Schemas.ActivityStreams.channelsPayload
+            /// Per channel, downsampled (LTTB) to at most 500 points, with its own time axis
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityStreams/preview`.
+            public struct previewPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ActivityStreams/preview/additionalProperties`.
+                public struct additionalPropertiesPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/ActivityStreams/preview/additionalProperties/time`.
+                    public var time: [Swift.Double]
+                    /// - Remark: Generated from `#/components/schemas/ActivityStreams/preview/additionalProperties/values`.
+                    public var values: [Swift.Double]
+                    /// Creates a new `additionalPropertiesPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - time:
+                    ///   - values:
+                    public init(
+                        time: [Swift.Double],
+                        values: [Swift.Double]
+                    ) {
+                        self.time = time
+                        self.values = values
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case time
+                        case values
+                    }
+                }
+                /// A container of undocumented properties.
+                public var additionalProperties: [String: Components.Schemas.ActivityStreams.previewPayload.additionalPropertiesPayload]
+                /// Creates a new `previewPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: [String: Components.Schemas.ActivityStreams.previewPayload.additionalPropertiesPayload] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// Per channel, downsampled (LTTB) to at most 500 points, with its own time axis
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityStreams/preview`.
+            public var preview: Components.Schemas.ActivityStreams.previewPayload
+            /// Encoded polyline (precision 5) of at most 2,500 route points
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityStreams/routePolyline`.
+            public var routePolyline: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ActivityStreams/splitsPayload`.
+            public struct splitsPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ActivityStreams/splitsPayload/index`.
+                public var index: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/ActivityStreams/splitsPayload/startS`.
+                public var startS: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/ActivityStreams/splitsPayload/endS`.
+                public var endS: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/ActivityStreams/splitsPayload/elapsedS`.
+                public var elapsedS: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/ActivityStreams/splitsPayload/movingS`.
+                public var movingS: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/ActivityStreams/splitsPayload/distanceM`.
+                public var distanceM: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/ActivityStreams/splitsPayload/avgHeartRate`.
+                public var avgHeartRate: Swift.Double?
+                /// - Remark: Generated from `#/components/schemas/ActivityStreams/splitsPayload/maxHeartRate`.
+                public var maxHeartRate: Swift.Double?
+                /// Creates a new `splitsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - index:
+                ///   - startS:
+                ///   - endS:
+                ///   - elapsedS:
+                ///   - movingS:
+                ///   - distanceM:
+                ///   - avgHeartRate:
+                ///   - maxHeartRate:
+                public init(
+                    index: Swift.Int,
+                    startS: Swift.Double,
+                    endS: Swift.Double,
+                    elapsedS: Swift.Double,
+                    movingS: Swift.Double,
+                    distanceM: Swift.Double,
+                    avgHeartRate: Swift.Double? = nil,
+                    maxHeartRate: Swift.Double? = nil
+                ) {
+                    self.index = index
+                    self.startS = startS
+                    self.endS = endS
+                    self.elapsedS = elapsedS
+                    self.movingS = movingS
+                    self.distanceM = distanceM
+                    self.avgHeartRate = avgHeartRate
+                    self.maxHeartRate = maxHeartRate
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case index
+                    case startS
+                    case endS
+                    case elapsedS
+                    case movingS
+                    case distanceM
+                    case avgHeartRate
+                    case maxHeartRate
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/ActivityStreams/splits`.
+            public typealias splitsPayload = [Components.Schemas.ActivityStreams.splitsPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/ActivityStreams/splits`.
+            public var splits: Components.Schemas.ActivityStreams.splitsPayload
+            /// - Remark: Generated from `#/components/schemas/ActivityStreams/updatedAt`.
+            public var updatedAt: Foundation.Date
+            /// Creates a new `ActivityStreams`.
+            ///
+            /// - Parameters:
+            ///   - sampleCount:
+            ///   - durationS:
+            ///   - channels:
+            ///   - preview: Per channel, downsampled (LTTB) to at most 500 points, with its own time axis
+            ///   - routePolyline: Encoded polyline (precision 5) of at most 2,500 route points
+            ///   - splits:
+            ///   - updatedAt:
+            public init(
+                sampleCount: Swift.Int,
+                durationS: Swift.Double,
+                channels: Components.Schemas.ActivityStreams.channelsPayload,
+                preview: Components.Schemas.ActivityStreams.previewPayload,
+                routePolyline: Swift.String? = nil,
+                splits: Components.Schemas.ActivityStreams.splitsPayload,
+                updatedAt: Foundation.Date
+            ) {
+                self.sampleCount = sampleCount
+                self.durationS = durationS
+                self.channels = channels
+                self.preview = preview
+                self.routePolyline = routePolyline
+                self.splits = splits
+                self.updatedAt = updatedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case sampleCount
+                case durationS
+                case channels
+                case preview
+                case routePolyline
+                case splits
+                case updatedAt
             }
         }
         /// - Remark: Generated from `#/components/schemas/SyncPushResponse`.

@@ -12,6 +12,7 @@ import type pg from 'pg';
 import { pino } from 'pino';
 
 import { AuthAdminError, authUserDeleter } from './account-deletion/auth-admin.js';
+import { removePurgedStreams } from './activities/streams.js';
 import { type PurgeDeps, RetryBackoff, runPendingDeletions } from './account-deletion/purge.js';
 import { AppleAuthError } from './apple/apple-auth.js';
 import { appleConfig } from './apple/apple-config.js';
@@ -92,9 +93,15 @@ logger.info({ jobId: await boss.send(SMOKE_QUEUE, {}) }, 'smoke job enqueued');
 // Sync retention (ADR-0004): tombstones and delivery-log rows older than 90 days. Counts only in the log.
 const SYNC_PURGE_INTERVAL_MS = 60 * 60 * 1000;
 const syncRegistry = new SyncRegistry(SYNC_ENTITIES);
+// Purged activity tombstones take their stream objects along; without Storage they are kept (ADR-0003).
+const streamPurge = removePurgedStreams(
+  env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined
+    ? undefined
+    : supabaseStorage(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY),
+);
 const purgeSyncData = async (): Promise<void> => {
   try {
-    const counts = await purgeSync(db, syncRegistry);
+    const counts = await purgeSync(db, syncRegistry, streamPurge);
     if (counts.users > 0) logger.info(counts, 'expired sync data purged');
   } catch (error) {
     logger.error({ err: safeError(error) }, 'sync purge failed, retrying on the next run');

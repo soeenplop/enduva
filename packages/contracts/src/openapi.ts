@@ -1,7 +1,14 @@
 import * as z from 'zod';
 import { createDocument, type ZodOpenApiResponseObject } from 'zod-openapi';
 
-import { Activity, ActivityData, ActivityList, ActivityListQuery, ActivityUpdate } from './activity.js';
+import {
+  Activity,
+  ActivityData,
+  ActivityList,
+  ActivityListQuery,
+  ActivityStreams,
+  ActivityUpdate,
+} from './activity.js';
 import { AppleStatus, AppleTokenGrant } from './apple.js';
 import { Consent, ConsentList, ConsentPurpose, ConsentUpdate } from './consent.js';
 import { DataExport } from './data-export.js';
@@ -326,6 +333,46 @@ export const openApiDocument = createDocument(
             '204': { description: 'Deleted', headers: z.object({ 'Cache-Control': noStore }) },
             '404': problem('`not_found`'),
             ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/activities/{id}/streams': {
+        get: {
+          operationId: 'getActivityStreams',
+          summary: 'The full stream of an activity',
+          description:
+            'The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`.',
+          requestParams: { path: activityId },
+          responses: {
+            '200': {
+              description: 'The stream',
+              headers: z.object({ 'Cache-Control': noStore }),
+              content: { 'application/json': { schema: z.record(z.string(), z.unknown()) } },
+            },
+            '404': problem('`not_found`: no such live activity, or it has no stream'),
+            ...authenticatedErrors,
+            '503': problem('`database_unavailable`, `auth_unavailable` or `storage_unavailable`'),
+          },
+        },
+        put: {
+          operationId: 'putActivityStreams',
+          summary: 'Upload or replace the full stream',
+          description:
+            'Body: gzip of an `enduva-stream-1` JSON file, at most 8 MiB compressed and 32 MiB decompressed, at most 100,000 samples. Every column is as long as `time`, which strictly increases. Needs an active `health_data` consent. Returns the derived data the detail shows.',
+          requestParams: { path: activityId },
+          requestBody: {
+            required: true,
+            content: { 'application/gzip': { schema: z.string().meta({ format: 'binary' }) } },
+          },
+          responses: {
+            '200': json('The derived stream data', ActivityStreams, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: not gzip, not a valid stream file'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            '404': problem('`not_found`: no such live activity'),
+            '413': problem('`payload_too_large`'),
+            '415': problem('`unsupported_media_type`: the body is not `application/gzip`'),
+            ...authenticatedErrors,
+            '503': problem('`database_unavailable`, `auth_unavailable` or `storage_unavailable`'),
           },
         },
       },

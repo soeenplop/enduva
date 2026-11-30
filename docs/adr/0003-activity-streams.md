@@ -55,7 +55,7 @@ The full stream of an activity is one object in the private bucket **`activity-s
   the validated columns and stores that. What is stored is therefore always well-formed and in the current format.
   The path depends only on user and activity, so a retry or a re-import (a late-arriving route, 1.3a) replaces the
   object instead of leaving another one behind.
-- **Downloads go through the API** (`GET /v1/activities/{id}/streams/full`): authorised per request, streamed from
+- **Downloads go through the API** (`GET /v1/activities/{id}/streams`): authorised per request, streamed from
   Storage with `Content-Encoding: gzip` and `Cache-Control: no-store`, never a signed URL.
 
 ### Limits

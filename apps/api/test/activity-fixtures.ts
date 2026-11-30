@@ -1,7 +1,7 @@
 // Fixtures for the activity suites (task 1.1).
 import { randomUUID } from 'node:crypto';
 
-import type { ActivityData } from '@enduva/contracts';
+import { type ActivityData, STREAM_FORMAT } from '@enduva/contracts';
 import type { Database } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
@@ -70,3 +70,16 @@ export const activityData = (overrides: Partial<ActivityData> = {}): ActivityDat
   ],
   ...overrides,
 });
+
+/** A 1 Hz run heading north at 3 m/s, with a heart-rate dropout. */
+export function runStream(samples: number) {
+  const time = Array.from({ length: samples }, (_, i) => i);
+  return {
+    format: STREAM_FORMAT,
+    time,
+    lat: time.map((t) => 52.5 + (t * 3) / 111_195),
+    lng: time.map(() => 13.4),
+    distance: time.map((t) => t * 3),
+    heartRate: time.map((t) => (t % 100 === 7 ? null : 120 + (t % 30))),
+  };
+}

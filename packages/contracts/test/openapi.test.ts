@@ -40,6 +40,7 @@ describe('OpenAPI document', () => {
       'DELETE /v1/me',
       'GET /v1/activities',
       'GET /v1/activities/{id}',
+      'GET /v1/activities/{id}/streams',
       'GET /v1/health',
       'GET /v1/health/ready',
       'GET /v1/me',
@@ -54,6 +55,7 @@ describe('OpenAPI document', () => {
       'POST /v1/me/apple/tokens',
       'POST /v1/me/export',
       'POST /v1/sync/push',
+      'PUT /v1/activities/{id}/streams',
       'PUT /v1/me/consents/{purpose}',
     ]);
     const ids = operations.map((o) => o.op.operationId);
