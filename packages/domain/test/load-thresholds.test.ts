@@ -32,6 +32,8 @@ test('bestMean: time-weighted best window, broken by recording gaps', () => {
   // A window may end inside a span: 15 s from t = 0 is 10 × 200 + 5 × 100.
   expect(bestMean([0, 10, 20], [200, 100, 100], 15)).toBeCloseTo(2500 / 15, 10);
   expect(bestMean(time, hr, 40)).toBeNull();
+  // A late peak: the best 5 s window ends at the last sample, [3, 8] at 180 rather than [0, 5] at 120.
+  expect(bestMean([0, 4, 8], [100, 200, 200], 5)).toBeCloseTo(180, 10);
 });
 
 test('HRmax: highest 5 s mean, spikes ignored; Tanaka as fallback', () => {
@@ -48,13 +50,21 @@ test('resting HR is the median of the samples', () => {
   expect(restingHrFromSamples([])).toBeNull();
 });
 
-test('LTHR: 95 % of the best 20 minutes if hard enough, else 89 % of HRmax', () => {
+test('LTHR: 95 % of the best 20 minutes if hard against the reference HRmax, else 89 % of it', () => {
   const tempo = stream(1800, () => 170);
   expect(estimateLthr([tempo], 190)).toBeCloseTo(161.5, 10);
-  expect(estimateLthr([tempo])).toBeCloseTo(161.5, 10);
   const easy = stream(3600, () => 130);
   expect(estimateLthr([easy], 190)).toBeCloseTo(169.1, 10);
-  expect(estimateLthr([stream(600, () => 175)])).toBeNull();
+  expect(estimateLthr([], 190)).toBeCloseTo(169.1, 10);
+  expect(estimateLthr([tempo], undefined)).toBeNull();
+});
+
+test('an easy-only history cannot pass its own LTHR gate', () => {
+  const easy = [{ sport: 'run', stream: stream(1200, () => 130) }] as const;
+  // Observed HRmax 130 alone would let 130 pass the 80 % gate; the age reference (180) does not.
+  expect(estimateThresholds({ ageYears: 40, sessions: easy }).lthr).toBeCloseTo(0.89 * 180, 10);
+  expect(estimateThresholds({ sessions: easy }).lthr).toBeUndefined();
+  expect(estimateThresholds({ sessions: easy }, { hrMax: 150 }).lthr).toBeCloseTo(0.95 * 130, 10);
 });
 
 test('threshold pace: Riegel scales best efforts to one hour', () => {

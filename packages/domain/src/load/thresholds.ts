@@ -1,4 +1,4 @@
-import { heldValues, RECORDING_GAP_S, type ActivityStream, type Column } from '../activity/stream.js';
+import { heldValues, RECORDING_GAP_S, valueAt, type ActivityStream, type Column } from '../activity/stream.js';
 import type { ThresholdKey, Thresholds } from './methods.js';
 import { gradedSpeed } from './rtss.js';
 import type { LoadSport } from './session.js';
@@ -19,29 +19,31 @@ export const THRESHOLD_PACE_EFFORTS_S: readonly number[] = [1200, 1800, 3600];
 
 /**
  * Highest time-weighted mean of a column over any `windowS` seconds of continuous recording (samples held until the
- * next one, recording gaps break a window). Windows start at a sample. `null` if no stretch is that long.
+ * next one, recording gaps break a window). The held values are a step function, so the best window starts or ends
+ * at a step; every such window is checked. `null` if no stretch is that long.
  */
 export function bestMean(time: readonly number[], column: Column, windowS: number, maxGapS = RECORDING_GAP_S) {
   const spans = heldValues(time, column, maxGapS);
   let best: number | null = null;
-  let j = 0;
-  let duration = 0;
-  let sum = 0;
-  for (let i = 0; i < spans.length; i++) {
-    if (j < i) [j, duration, sum] = [i, 0, 0];
-    // Extend over contiguous spans until the window is full.
-    while (j < spans.length && duration < windowS && (j === i || spans[j]!.startS === spans[j - 1]!.endS)) {
-      const span = spans[j++]!;
-      duration += span.endS - span.startS;
-      sum += (span.endS - span.startS) * span.value;
+  let k = 0;
+  while (k < spans.length) {
+    // One contiguous stretch: its step times and the integral of the value up to each step.
+    const steps = [spans[k]!.startS];
+    const integral = [0];
+    while (k < spans.length && spans[k]!.startS === steps[steps.length - 1]) {
+      const span = spans[k++]!;
+      integral.push(integral[integral.length - 1]! + (span.endS - span.startS) * span.value);
+      steps.push(span.endS);
     }
-    if (duration >= windowS) {
-      const mean = (sum - (duration - windowS) * spans[j - 1]!.value) / windowS;
-      best = best === null ? mean : Math.max(best, mean);
+    const first = steps[0]!;
+    const last = steps[steps.length - 1]!;
+    for (const step of steps) {
+      for (const from of [step, step - windowS]) {
+        if (from < first || from + windowS > last) continue;
+        const mean = (valueAt(steps, integral, from + windowS) - valueAt(steps, integral, from)) / windowS;
+        best = best === null ? mean : Math.max(best, mean);
+      }
     }
-    const first = spans[i]!;
-    duration -= first.endS - first.startS;
-    sum -= (first.endS - first.startS) * first.value;
   }
   return best;
 }
@@ -69,13 +71,18 @@ export function restingHrFromSamples(samples: readonly number[]): number | null 
   return sorted.length % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
 }
 
-/** LTHR: 95 % of the best 20-minute mean HR if that was a hard effort, else 89 % of HRmax. */
-export function estimateLthr(streams: readonly ActivityStream[], hrMax?: number): number | null {
+/**
+ * LTHR from a reference HRmax that the same sessions cannot lower: the user's HRmax, or the higher of the observed
+ * and the age-predicted HRmax. 95 % of the best 20-minute mean HR if it reached 80 % of that reference (a hard
+ * effort), else 89 % of the reference. Without a reference (no user HRmax, no age) there is no estimate, because an
+ * easy-only history would pass a gate it sets itself.
+ */
+export function estimateLthr(streams: readonly ActivityStream[], referenceHrMax: number | undefined): number | null {
+  if (referenceHrMax === undefined) return null;
   const best20 = maxOf(streams.map((s) => (s.heartRate ? bestMean(s.time, s.heartRate, 1200) : null)));
-  if (best20 !== null && (hrMax === undefined || best20 >= HARD_EFFORT_OF_HR_MAX * hrMax)) {
-    return LTHR_OF_BEST_20_MIN * best20;
-  }
-  return hrMax === undefined ? null : LTHR_OF_HR_MAX * hrMax;
+  return best20 !== null && best20 >= HARD_EFFORT_OF_HR_MAX * referenceHrMax
+    ? LTHR_OF_BEST_20_MIN * best20
+    : LTHR_OF_HR_MAX * referenceHrMax;
 }
 
 /** Speed sustainable for one hour, from a best effort over `durationS` with Riegel's formula. */
@@ -136,14 +143,14 @@ export function estimateThresholds(history: ThresholdHistory, user: Thresholds =
     estimated.push(key);
     return value;
   };
-  const hrMax = pick('hrMax', () => {
-    const observed = observedHrMax(sessions.map((s) => s.stream));
-    return observed ?? (history.ageYears === undefined ? null : tanakaHrMax(history.ageYears));
-  });
+  const observed = observedHrMax(sessions.map((s) => s.stream));
+  const predicted = history.ageYears === undefined ? null : tanakaHrMax(history.ageYears);
+  const hrMax = pick('hrMax', () => observed ?? predicted);
+  const reference = user.hrMax ?? (predicted === null ? undefined : Math.max(observed ?? 0, predicted));
   const result: Record<ThresholdKey, number | undefined> = {
     hrMax,
     hrRest: pick('hrRest', () => restingHrFromSamples(history.restingHrSamples ?? [])),
-    lthr: pick('lthr', () => estimateLthr(streamsOf('run', 'ride'), hrMax)),
+    lthr: pick('lthr', () => estimateLthr(streamsOf('run', 'ride'), reference)),
     thresholdSpeedMps: pick('thresholdSpeedMps', () => estimateThresholdSpeed(streamsOf('run'))),
     cssMps: user.cssMps,
   };
