@@ -15,6 +15,7 @@ import {
   updateProfile,
 } from '../profile/functions';
 import { type DataExportResult, getExportStatus, startExport } from '../profile/data-export';
+import { appleDeletionGate } from '../profile/apple-gate';
 import { profileQuery } from '../profile/queries';
 import { viewerQuery } from '../auth/queries';
 import { ConsentCards } from '../consent/ConsentCard';
@@ -355,17 +356,23 @@ function DeleteAccount({ userId, onDeleted }: Readonly<{ userId: string; onDelet
   const hydrated = useHydrated();
   const [step, setStep] = useState<'idle' | 'confirm' | 'pending' | 'failed'>('idle');
   // Apple accounts (task 0.14): the server must hold an Apple token to revoke the authorization on deletion.
+  const appleKey = ['apple-deletion-status', userId];
   const apple = useQuery({
-    queryKey: ['apple-deletion-status', userId],
+    queryKey: appleKey,
     queryFn: () => getAppleDeletionStatus(),
     enabled: step !== 'idle',
     staleTime: 0,
+    gcTime: 0,
   });
-  const appleReauth = apple.data?.linked === true && !apple.data.revocable;
-  // The final step waits for the answer, so an Apple account always sees the re-auth or the manual instructions.
-  // Unknown (the lookup failed): deletion stays possible, with the instructions in case the account uses Apple.
-  const appleLoading = apple.isPending;
-  const appleUnknown = !apple.isPending && (apple.isError || apple.data === null);
+  // The final step waits for this attempt's answer, so an Apple account always sees the re-auth or the manual
+  // instructions (appleDeletionGate).
+  const { loading: appleLoading, reauth: appleReauth, unknown: appleUnknown } = appleDeletionGate(apple);
+
+  /** Each confirmation asks again: an earlier answer is dropped, so it can't enable Delete while the new one runs. */
+  function openConfirmation() {
+    queryClient.removeQueries({ queryKey: appleKey });
+    setStep('confirm');
+  }
 
   async function confirm() {
     setStep('pending');
@@ -392,7 +399,7 @@ function DeleteAccount({ userId, onDeleted }: Readonly<{ userId: string; onDelet
           type="button"
           className={`${secondaryButton} self-start`}
           disabled={!hydrated}
-          onClick={() => setStep('confirm')}
+          onClick={openConfirmation}
         >
           {m.profile_delete_start()}
         </button>
