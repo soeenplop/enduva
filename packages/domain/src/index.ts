@@ -12,3 +12,5 @@ export * from './activity/polyline.js';
 export * from './activity/splits.js';
 export * from './activity/stream.js';
 export * from './load/methods.js';
+export * from './load/rtss.js';
+export * from './load/session.js';
