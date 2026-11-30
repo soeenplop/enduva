@@ -1,0 +1,192 @@
+import Foundation
+import Testing
+
+@testable import EnduvaKit
+
+/// A clock tests can move.
+final class TestClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var date = Date(timeIntervalSince1970: 1_800_000_000)
+    var now: Date { lock.withLock { date } }
+    func advance(days: Double) { lock.withLock { date += days * 24 * 60 * 60 } }
+}
+
+func device(_ server: FakeSyncServer, clock: TestClock = TestClock()) throws -> SyncEngine {
+    SyncEngine(container: try SyncEngine.container(inMemory: true), transport: server, now: { clock.now })
+}
+
+/// The local items' texts, to compare with the server's.
+func texts(_ engine: SyncEngine) async throws -> [UUID: String] {
+    Dictionary(uniqueKeysWithValues: try await engine.items(Note.self).map { ($0.id, $0.payload.text) })
+}
+
+/// Push and its results: idempotent delivery, chained versions and the conflict policy.
+@Suite struct SyncPushTests {
+    let server = FakeSyncServer()
+
+    @Test func offlineChangesReachTheServerOnReconnect() async throws {
+        let phone = try device(server)
+        await server.setOffline(true)
+        let kept = try await phone.create(Note.self, note("a"))
+        let removed = try await phone.create(Note.self, note("x"))
+        try await phone.update(Note.self, id: kept, note("b"))
+        try await phone.delete(Note.self, id: removed)
+        #expect(await phone.sync() == .offline)
+        #expect(try await phone.pendingCount() == 4)
+
+        await server.setOffline(false)
+        #expect(await phone.sync() == .synced)
+        #expect(await server.texts() == [kept: "b"])
+        #expect(try await texts(phone) == [kept: "b"])
+        #expect(await server.row(removed)?.deleted == true)
+        #expect(await server.row(removed)?.version == 2)
+        let item = try #require(try await phone.item(Note.self, id: kept))
+        #expect(item.version == 2)
+        #expect(!item.pending)
+        #expect(try await phone.pendingCount() == 0)
+        #expect(try await phone.notices().isEmpty)
+    }
+
+    @Test func createEditDeleteBeforeTheFirstSyncEndsAsATombstone() async throws {
+        let phone = try device(server)
+        let id = try await phone.create(Note.self, note("a"))
+        try await phone.update(Note.self, id: id, note("b"))
+        try await phone.delete(Note.self, id: id)
+        #expect(await phone.sync() == .synced)
+        #expect(await server.row(id)?.deleted == true)
+        #expect(await server.row(id)?.version == 3)
+        #expect(try await phone.items(Note.self).isEmpty)
+        #expect(try await phone.notices().isEmpty)
+    }
+
+    @Test func aLostReplyIsResentAndAppliedOnce() async throws {
+        let phone = try device(server)
+        let id = try await phone.create(Note.self, note("a"))
+        try await phone.update(Note.self, id: id, note("b"))
+        await server.loseNextPushReply()
+        #expect(await phone.sync() == .offline)
+        #expect(await phone.sync() == .synced)
+        let pushes = await server.pushes
+        #expect(pushes.count == 3 && pushes[1].allSatisfy { $0.duplicate && $0.status == .applied })
+        #expect(await server.row(id)?.version == 2)
+        #expect(await server.texts() == [id: "b"])
+        #expect(try await phone.item(Note.self, id: id)?.version == 2)
+        #expect(try await phone.notices().isEmpty)
+    }
+
+    @Test func aStaleEditKeepsTheServerStateAndTellsTheUser() async throws {
+        let (phone, watch) = (try device(server), try device(server))
+        let id = try await phone.create(Note.self, note("a"))
+        #expect(await phone.sync() == .synced)
+        #expect(await watch.sync() == .synced)
+        try await phone.update(Note.self, id: id, note("phone"))
+        #expect(await phone.sync() == .synced)
+        try await watch.update(Note.self, id: id, note("watch"))
+        try await watch.update(Note.self, id: id, note("watch 2"))
+        #expect(await watch.sync() == .synced)
+
+        #expect(try await texts(watch) == [id: "phone"])
+        #expect(try await server.texts() == [id: "phone"])
+        let notice = try #require(try await watch.notices().first)
+        #expect(notice.kind == .conflict && notice.entityId == id && notice.payload(as: Note.self) == note("watch 2"))
+        #expect(try await watch.notices().count == 1)
+        #expect(try await watch.pendingCount() == 0)
+
+        // The user applies their version again, on top of the other device's.
+        #expect(try await watch.reapply(notice) == id)
+        #expect(await watch.sync() == .synced)
+        #expect(await phone.sync() == .synced)
+        #expect(await server.texts() == [id: "watch 2"])
+        #expect(await server.row(id)?.version == 3)
+        #expect(try await texts(phone) == [id: "watch 2"])
+        #expect(try await watch.notices().isEmpty)
+    }
+
+    @Test func aDeleteWinsOverAnEditElsewhere() async throws {
+        let (phone, watch) = (try device(server), try device(server))
+        let id = try await phone.create(Note.self, note("a"))
+        #expect(await phone.sync() == .synced)
+        #expect(await watch.sync() == .synced)
+        try await phone.delete(Note.self, id: id)
+        try await watch.update(Note.self, id: id, note("late edit"))
+        #expect(await phone.sync() == .synced)
+        #expect(await watch.sync() == .synced)
+        #expect(await server.row(id)?.deleted == true)
+        #expect(try await watch.items(Note.self).isEmpty)
+        #expect(try await watch.notices().map(\.kind) == [.conflict])
+    }
+
+    @Test func deletingWhatIsAlreadyDeletedNeedsNoNotice() async throws {
+        let (phone, watch) = (try device(server), try device(server))
+        let id = try await phone.create(Note.self, note("a"))
+        #expect(await phone.sync() == .synced)
+        #expect(await watch.sync() == .synced)
+        try await phone.delete(Note.self, id: id)
+        try await watch.delete(Note.self, id: id)
+        #expect(await phone.sync() == .synced)
+        #expect(await watch.sync() == .synced)
+        #expect(try await watch.notices().isEmpty)
+        #expect(try await phone.notices().isEmpty)
+    }
+
+    @Test func aRejectedCreateIsRemovedWithANotice() async throws {
+        let phone = try device(server)
+        let id = try await phone.create(Note.self, note("invalid"))
+        try await phone.update(Note.self, id: id, note("invalid"))
+        #expect(await phone.sync() == .synced)
+        #expect(try await phone.item(Note.self, id: id) == nil)
+        #expect(try await phone.pendingCount() == 0)
+        #expect(try await phone.notices().map(\.kind) == [.rejected(reason: "invalid_payload")])
+        #expect(await server.rows.isEmpty)
+    }
+
+    @Test func changesOlderThanTheRetentionWindowAreDroppedUnsent() async throws {
+        let clock = TestClock()
+        let phone = try device(server, clock: clock)
+        let id = try await phone.create(Note.self, note("a"))
+        clock.advance(days: 91)
+        #expect(await phone.sync() == .synced)
+        #expect(await server.pushes.isEmpty)
+        #expect(await server.rows.isEmpty)
+        #expect(try await phone.item(Note.self, id: id) == nil)
+        let notice = try #require(try await phone.notices().first)
+        #expect(notice.kind == .expired && notice.payload(as: Note.self) == note("a"))
+        try await phone.dismiss(notice)
+        #expect(try await phone.notices().isEmpty)
+    }
+}
+
+/// Pull and the sync run.
+@Suite struct SyncPullTests {
+    let server = FakeSyncServer()
+
+    @Test func pullsTheOtherDevicesChangesIncludingDeletes() async throws {
+        let (phone, watch) = (try device(server), try device(server))
+        let kept = try await phone.create(Note.self, note("a"))
+        let removed = try await phone.create(Note.self, note("b"))
+        #expect(await phone.sync() == .synced)
+        #expect(await watch.sync() == .synced)
+        #expect(try await texts(watch) == [kept: "a", removed: "b"])
+        try await phone.update(Note.self, id: kept, note("a2"))
+        try await phone.delete(Note.self, id: removed)
+        #expect(await phone.sync() == .synced)
+        #expect(await watch.sync() == .synced)
+        #expect(try await texts(watch) == [kept: "a2"])
+        #expect(try await watch.item(Note.self, id: kept)?.version == 2)
+        // The tombstone keeps the last payload locally, so an undo can restore it.
+        try await watch.restore(Note.self, id: removed)
+        #expect(await watch.sync() == .synced)
+        #expect(await phone.sync() == .synced)
+        #expect(try await texts(phone) == [kept: "a2", removed: "b"])
+        #expect(try await server.row(removed)?.version == 3)
+    }
+
+    @Test func parallelSyncCallsShareOneRun() async throws {
+        let phone = try device(server)
+        try await phone.create(Note.self, note("a"))
+        async let first = phone.sync()
+        async let second = phone.sync()
+        #expect(await [first, second] == [.synced, .synced])
+        #expect(await server.pushes.count == 1)
+    }
+}

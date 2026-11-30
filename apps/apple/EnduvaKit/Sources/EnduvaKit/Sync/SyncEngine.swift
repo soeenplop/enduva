@@ -58,12 +58,14 @@ public actor SyncEngine: ModelActor {
     nonisolated public let modelExecutor: any ModelExecutor
     let transport: any SyncTransport
     let now: @Sendable () -> Date
+    /// The sync in flight, which a second `sync()` call joins.
+    var running: Task<SyncOutcome, Never>?
 
     var context: ModelContext { modelExecutor.modelContext }
 
     /// The models the engine stores, for a container shared with other models.
     public static let models: [any PersistentModel.Type] = [
-        SyncedRow.self, OutboxEntry.self, SyncCheckpoint.self,
+        SyncedRow.self, OutboxEntry.self, SyncCheckpoint.self, StoredNotice.self,
     ]
 
     /// A container with only the engine's models: on disk by default, in memory for previews and tests.
