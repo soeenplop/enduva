@@ -50,6 +50,8 @@ import {
   serializeStream,
   STREAM_BUCKET,
   STREAM_UPLOAD_TIMEOUT_MS,
+  STREAM_UPLOAD_TX_TIMEOUT_MS,
+  openCurrentStream,
   streamObjectPath,
   summarizeStream,
 } from './streams.js';
@@ -230,6 +232,8 @@ export class ActivitiesController {
     if (storage === undefined) throw new ProblemException('storage_unavailable');
 
     const { streams } = await withRequestUser(this.db, claims, async (tx) => {
+      // Bounded, so the stream sweep's grace period always outlasts an upload that hasn't committed yet.
+      await tx.execute(sql`select set_config('transaction_timeout', ${`${STREAM_UPLOAD_TX_TIMEOUT_MS}ms`}, true)`);
       await assertHealthDataConsent(tx);
       // Locked, so a delete waits until the stream row is written. The id is the stored one: canonical lower case,
       // whatever spelling the route had, so every key of the activity lives under one folder.
@@ -284,18 +288,8 @@ export class ActivitiesController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile> {
-    // The key from the stored ids and the row's revision: the object of exactly the derived data the detail shows.
-    const { rows } = await tx.execute<{ id: string; user_id: string; revision: string }>(
-      sql`select a.id, a.user_id, s.revision from app.activities a join app.activity_streams s on s.activity_id = a.id
-          where a.id = ${id} and a.deleted_at is null`,
-    );
-    const found = rows[0];
-    if (found === undefined) throw new ProblemException('not_found');
     if (this.storage === undefined) throw new ProblemException('storage_unavailable');
-    const path = streamObjectPath(found.user_id, found.id, found.revision);
-    const body = await this.storage.open(STREAM_BUCKET, path).catch(() => {
-      throw new ProblemException('storage_unavailable');
-    });
+    const body = await openCurrentStream(tx, this.storage, id);
     if (body === undefined) throw new ProblemException('not_found');
     response.setHeader('Content-Encoding', 'gzip');
     return new StreamableFile(Readable.fromWeb(body), { type: 'application/json' });

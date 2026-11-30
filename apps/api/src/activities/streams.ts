@@ -21,12 +21,12 @@ import {
   splitsByDistance,
 } from '@enduva/domain';
 
-import { type Database, withWorkerTx } from '@enduva/db';
+import { type Database, type Transaction, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
 import { ProblemException } from '../problem/problem.js';
 import type { Storage } from '../storage/storage.js';
-import type { AfterPurge } from '../sync/purge.js';
+import type { PurgeObjects } from '../sync/purge.js';
 import { activityEntity } from './activity-entity.js';
 
 export const STREAM_BUCKET = 'activity-streams';
@@ -198,26 +198,68 @@ export function summarizeStream(stream: ActivityStreamFile, sport: ActivitySport
   };
 }
 
-/**
- * The sync purge's hook (ADR-0003 → Delete): after the tombstones' deletion committed, removes every object of the
- * purged activities, current and leftover revisions alike. A failure leaves objects without a row, which the stream
- * sweep removes.
- */
-export const removePurgedStreams =
-  (storage: Storage): AfterPurge =>
-  async (entity, userId, ids) => {
-    if (entity.name !== activityEntity.name) return;
-    for (const id of ids) {
-      const paths = await storage.listObjects(STREAM_BUCKET, streamFolder(userId, id));
-      if (paths.length > 0) await storage.remove(STREAM_BUCKET, paths);
-    }
-  };
+/** The current revision's key of a live activity's stream, or undefined. */
+async function currentStreamKey(tx: Transaction, id: string): Promise<string | undefined> {
+  const { rows } = await tx.execute<{ id: string; user_id: string; revision: string }>(
+    sql`select a.id, a.user_id, s.revision from app.activities a join app.activity_streams s on s.activity_id = a.id
+        where a.id = ${id} and a.deleted_at is null`,
+  );
+  const found = rows[0];
+  return found === undefined ? undefined : streamObjectPath(found.user_id, found.id, found.revision);
+}
 
 /**
- * How long an object that no stream row names is kept (ADR-0003 → Stream sweep): longer than any upload transaction
- * (body timeout plus the Storage call) and any download takes to open its object.
+ * Opens the full stream of a live activity: the object of the revision its row names, so exactly the derived data the
+ * detail shows. A replacement can commit and the sweep remove the selected revision before it is opened; then the
+ * current revision is read again (a new statement sees the commit) and opened once more. Undefined if the activity
+ * has no stream (any more). Storage failures are `503 storage_unavailable`.
  */
-export const STREAM_SWEEP_GRACE_MS = 10 * 60 * 1000;
+export async function openCurrentStream(
+  tx: Transaction,
+  storage: Storage,
+  id: string,
+): Promise<ReadableStream<Uint8Array> | undefined> {
+  let tried: string | undefined;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const key = await currentStreamKey(tx, id);
+    if (key === undefined || key === tried) return undefined;
+    const body = await storage.open(STREAM_BUCKET, key).catch(() => {
+      throw new ProblemException('storage_unavailable');
+    });
+    if (body !== undefined) return body;
+    tried = key;
+  }
+  return undefined;
+}
+
+/**
+ * The stream objects of purged activity tombstones (ADR-0003 → Delete): the current revision's key of each, read in
+ * the purge transaction and removed after its commit. Superseded revisions have no row; the stream sweep removes them.
+ */
+export const purgedStreamObjects = (storage: Storage): PurgeObjects => ({
+  async collect(tx, entity, ids) {
+    if (entity.name !== activityEntity.name) return [];
+    const { rows } = await tx.execute<{ user_id: string; activity_id: string; revision: string }>(
+      sql`select user_id, activity_id, revision from app.activity_streams
+          where activity_id = any(${`{${ids.join(',')}}`}::uuid[])`,
+    );
+    return rows.map((row) => streamObjectPath(row.user_id, row.activity_id, row.revision));
+  },
+  remove: (keys) => storage.remove(STREAM_BUCKET, keys),
+});
+
+/**
+ * Longest an upload transaction may run (`transaction_timeout`): from the ownership check over the object upload to
+ * the commit of the row that names it.
+ */
+export const STREAM_UPLOAD_TX_TIMEOUT_MS = 5 * 60 * 1000;
+
+/**
+ * How long an object that no stream row names is kept (ADR-0003 → Stream sweep). Far longer than an upload
+ * transaction can run, so the sweep never removes an object whose row is still about to commit, with an ample margin
+ * for clock differences between Storage and the worker.
+ */
+export const STREAM_SWEEP_GRACE_MS = 60 * 60 * 1000;
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const STREAM_PATH = new RegExp(`^(${UUID})/(${UUID})/(${UUID})\\.json\\.gz$`);

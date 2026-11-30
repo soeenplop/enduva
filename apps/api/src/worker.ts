@@ -12,7 +12,7 @@ import type pg from 'pg';
 import { pino } from 'pino';
 
 import { AuthAdminError, authUserDeleter } from './account-deletion/auth-admin.js';
-import { removePurgedStreams, sweepStreams } from './activities/streams.js';
+import { purgedStreamObjects, sweepStreams } from './activities/streams.js';
 import { type PurgeDeps, RetryBackoff, runPendingDeletions } from './account-deletion/purge.js';
 import { AppleAuthError } from './apple/apple-auth.js';
 import { appleConfig } from './apple/apple-config.js';
@@ -103,7 +103,7 @@ const purgeSyncData = async (): Promise<void> => {
   try {
     // A failing user keeps their tombstones; the others are purged.
     const counts = await purgeSync(db, syncRegistry, {
-      ...(streamStorage === undefined ? {} : { afterPurge: removePurgedStreams(streamStorage) }),
+      ...(streamStorage === undefined ? {} : { objects: purgedStreamObjects(streamStorage) }),
       onError: (error) => {
         logger.error({ err: safeError(error) }, "a user's sync purge failed, retrying on the next run");
         captureError(error);

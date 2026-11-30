@@ -13,7 +13,7 @@ import {
   STREAM_MAX_UPLOAD_BYTES,
   SyncPushResponse,
 } from '@enduva/contracts';
-import { createDatabase, type Database } from '@enduva/db';
+import { createDatabase, type Database, withUserTx } from '@enduva/db';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { sql } from 'drizzle-orm';
 import { strFromU8, unzipSync } from 'fflate';
@@ -21,9 +21,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { purgeAccount } from '../src/account-deletion/purge.js';
 import {
-  removePurgedStreams,
+  openCurrentStream,
+  purgedStreamObjects,
+  streamObjectPath,
   STREAM_BUCKET,
   STREAM_SWEEP_GRACE_MS,
+  STREAM_UPLOAD_TX_TIMEOUT_MS,
   streamFolder,
   sweepStreams,
 } from '../src/activities/streams.js';
@@ -47,6 +50,7 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
   let app: NestExpressApplication;
   let admin: Database;
   let worker: Database;
+  let api: Database;
   let storage: Storage;
   const created: string[] = [];
 
@@ -63,6 +67,7 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
     );
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
     worker = createDatabase({ connectionString: WORKER_URL, max: 2 });
+    api = createDatabase({ connectionString: LOCAL_POOLER_URL, max: 2 });
     storage = supabaseStorage(supabaseUrl, auth.secretKey);
   });
 
@@ -70,7 +75,7 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
     await app?.close();
     for (const userId of created) await deleteUserObjects(storage, userId).catch(() => undefined);
     await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
-    await Promise.all([admin?.$client.end(), worker?.$client.end()]);
+    await Promise.all([admin?.$client.end(), worker?.$client.end(), api?.$client.end()]);
   });
 
   const bearer = (user: Session) => `Bearer ${user.accessToken}`;
@@ -336,10 +341,12 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
     const version = Number(rows[0]!.version);
 
     // The removal fails after its first object: the tombstone is already gone for good, never restorable.
-    const counts = await purgeUser(worker, registry, user.userId, async (_entity, userId, ids) => {
-      const [firstPath] = await storage.listObjects(STREAM_BUCKET, streamFolder(userId, ids[0]!));
-      await storage.remove(STREAM_BUCKET, [firstPath!]);
-      throw new Error('Storage failed half way');
+    const counts = await purgeUser(worker, registry, user.userId, {
+      collect: purgedStreamObjects(storage).collect,
+      remove: async (keys) => {
+        await storage.remove(STREAM_BUCKET, [keys[0]!]);
+        throw new Error('Storage failed half way');
+      },
     }).catch((error: unknown) => error);
     expect(counts).toBeInstanceOf(Error);
     expect((await admin.execute(sql`select 1 from app.activities where id = ${id}`)).rows).toEqual([]);
@@ -370,13 +377,13 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
     expect(await objectsOf(user, id)).toEqual([]);
   });
 
-  it('purges with Storage and removes every object of the purged tombstone', async () => {
+  it('purges with Storage and removes the current object of the purged tombstone', async () => {
     const user = await newUser();
     const id = await newActivity(user);
     await put(user, id, gz(runStream(10)));
     await http(app).delete(`/v1/activities/${id}`).set('authorization', bearer(user));
     await age(user, id);
-    expect(await purgeUser(worker, registry, user.userId, removePurgedStreams(storage))).toMatchObject({
+    expect(await purgeUser(worker, registry, user.userId, purgedStreamObjects(storage))).toMatchObject({
       tombstones: 1,
     });
     expect(await objectsOf(user, id)).toEqual([]);
@@ -406,9 +413,15 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
     }
     const errors: unknown[] = [];
     const counts = await purgeSync(worker, registry, {
-      afterPurge: async (entity, userId, purged) => {
-        if (userId === failing.userId) throw new Error('Storage down for this user');
-        await removePurgedStreams(storage)(entity, userId, purged);
+      objects: {
+        collect: async (tx, entity, purged) => {
+          const keys = await purgedStreamObjects(storage).collect(tx, entity, purged);
+          return purged.includes(ids[0]!) ? ['fail', ...keys] : keys;
+        },
+        remove: async (keys) => {
+          if (keys[0] === 'fail') throw new Error('Storage down for this user');
+          await storage.remove(STREAM_BUCKET, keys);
+        },
       },
       onError: (error) => errors.push(error),
     });
@@ -416,5 +429,83 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
     expect(errors).toHaveLength(1);
     const left = await admin.execute(sql`select id from app.activities where id in (${ids[0]!}, ${ids[1]!})`);
     expect(left.rows).toEqual([]);
+  });
+
+  it('re-reads the current revision when the selected one is swept before the download opens it', async () => {
+    const user = await newUser();
+    const id = await newActivity(user);
+    await put(user, id, gz(runStream(10)));
+    const [old] = await objectsOf(user, id);
+    // Storage that, on the first open, lets a replacement commit and the sweep remove the revision just selected.
+    let raced = false;
+    const racing = {
+      ...storage,
+      open: async (bucket: string, path: string) => {
+        if (!raced) {
+          raced = true;
+          expect(path).toBe(old);
+          expect((await put(user, id, gz(runStream(20)))).status).toBe(200);
+          await storage.remove(STREAM_BUCKET, [old!]);
+        }
+        return storage.open(bucket, path);
+      },
+    };
+    const body = await withUserTx(api, { sub: user.userId, role: 'authenticated' }, async (tx) => {
+      const opened = await openCurrentStream(tx, racing, id);
+      return opened === undefined ? undefined : Buffer.from(await new Response(opened).arrayBuffer());
+    });
+    expect(raced).toBe(true);
+    expect(JSON.parse(gunzipSync(body!).toString()).time).toHaveLength(20);
+  });
+
+  it('keeps an object whose row may still commit for the whole grace period, which outlasts any upload', async () => {
+    expect(STREAM_UPLOAD_TX_TIMEOUT_MS * 10).toBeLessThanOrEqual(STREAM_SWEEP_GRACE_MS);
+    const user = await newUser();
+    const id = await newActivity(user);
+    // An upload whose transaction hasn't committed: the object exists, no row names it yet.
+    const pending = streamObjectPath(user.userId, id, randomUUID());
+    await storage.upload(STREAM_BUCKET, pending, gz(runStream(5)), 'application/gzip');
+    await sweepStreams(worker, storage, Date.now() + STREAM_UPLOAD_TX_TIMEOUT_MS + 60_000);
+    expect(await objectsOf(user, id)).toEqual([pending]);
+    await sweepAfterGrace();
+    expect(await objectsOf(user, id)).toEqual([]);
+  });
+
+  it("removes only the purged row's own objects, never those of a new activity with the same id", async () => {
+    const user = await newUser();
+    const id = await newActivity(user);
+    await put(user, id, gz(runStream(10)));
+    const [old] = await objectsOf(user, id);
+    await http(app).delete(`/v1/activities/${id}`).set('authorization', bearer(user));
+    await age(user, id);
+
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let entered!: () => void;
+    const inRemove = new Promise<void>((resolve) => (entered = resolve));
+    const objects = purgedStreamObjects(storage);
+    const purging = purgeUser(worker, registry, user.userId, {
+      collect: objects.collect,
+      remove: async (keys) => {
+        entered();
+        await gate;
+        await objects.remove(keys);
+      },
+    });
+    await inRemove;
+    // The purge has committed; the same id is created again and gets a stream before the old objects are removed.
+    const mutations = [
+      { mutationId: randomUUID(), entity: 'activity', entityId: id, op: 'upsert', payload: activityData() },
+    ];
+    const created = await http(app).post('/v1/sync/push').set('authorization', bearer(user)).send({ mutations });
+    expect(SyncPushResponse.parse(created.body).results).toMatchObject([{ status: 'applied', version: 1 }]);
+    expect((await put(user, id, gz(runStream(30)))).status).toBe(200);
+    release();
+    await purging;
+
+    const left = await objectsOf(user, id);
+    expect(left).toHaveLength(1);
+    expect(left[0]).not.toBe(old);
+    expect((await downloaded(user, id)).time).toHaveLength(30);
   });
 });
