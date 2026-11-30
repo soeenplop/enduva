@@ -195,8 +195,9 @@ Today: sign-in (Turnstile, Google), onboarding, profile, consent settings and th
 
 Today: a root view only.
 
-- **Adopt now:** dark-only palette (`#0B0F11` OLED black, `#A1CCED` primary, `#FFB689` strength) and SF Rounded
-  or Manrope numbers. Done: the `AccentColor` is Fjord `primary`.
+- **Done:** dark-only Fjord palette (`preferredColorScheme(.dark)`, so `Palette` gives `#A1CCED` primary and
+  the dark text colors), `AccentColor` = Fjord `primary`, the bolt mark and app icon, and the name in Manrope. The
+  OLED black `#0B0F11` is close to the system black, so the Watch keeps the system background.
 - **Later, with features:**
   - The glance stack: form and week tile, a next-session card with a full-width primary button, and two small
     tiles (carbs, strength).
