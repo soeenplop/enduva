@@ -34,3 +34,19 @@ export async function privacyLogStandIn(): Promise<StandIn> {
     },
   };
 }
+
+/** The shared stand-in `enduva_privacy_log` (also used by the web e2e suite), created if missing. */
+export async function sharedPrivacyLogUrl(): Promise<string> {
+  const admin = new pg.Client({ connectionString: ADMIN_URL });
+  await admin.connect();
+  try {
+    const { rowCount } = await admin.query(`select from pg_database where datname = 'enduva_privacy_log'`);
+    if (rowCount === 0) await admin.query('create database enduva_privacy_log');
+  } catch (error) {
+    // Another suite created it meanwhile.
+    if ((error as { code?: string }).code !== '42P04') throw error;
+  } finally {
+    await admin.end();
+  }
+  return 'postgresql://postgres:postgres@127.0.0.1:54322/enduva_privacy_log';
+}

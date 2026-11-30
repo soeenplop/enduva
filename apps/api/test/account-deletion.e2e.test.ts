@@ -9,9 +9,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { authUserDeleter } from '../src/account-deletion/auth-admin.js';
 import { type PurgeDeps, RetryBackoff, runPendingDeletions, withActiveUser } from '../src/account-deletion/purge.js';
 import { createFirstProfile } from '../src/auth/account-status.js';
+import { type PrivacyLog, postgresPrivacyLog } from '../src/privacy-log/log.js';
 import { deleteUserObjects, supabaseStorage } from '../src/storage/storage.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
-import { createTestApp, http, testEnv } from './support.js';
+import { privacyLogStandIn, type StandIn } from './privacy-log-standin.js';
+import { createTestApp, http, testEnv, UNREACHABLE_DATABASE_URL } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
@@ -25,11 +27,17 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
   let admin: Database;
   let api: Database;
   let deps: PurgeDeps;
+  let standIn: StandIn;
+  let log: PrivacyLog;
   const users: string[] = [];
 
   beforeAll(async () => {
     if (auth === undefined) return;
-    app = await createTestApp(testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth.issuer }));
+    standIn = await privacyLogStandIn();
+    log = postgresPrivacyLog(standIn.url);
+    app = await createTestApp(
+      testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth.issuer, PRIVACY_LOG_DATABASE_URL: standIn.url }),
+    );
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
     api = createDatabase({ connectionString: LOCAL_POOLER_URL, max: 2 });
     deps = {
@@ -53,7 +61,8 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
       await admin.execute(sql`delete from app.account_deletions where user_id in (${ids})`);
       await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
     }
-    await Promise.all([admin?.$client.end(), api?.$client.end(), deps?.db.$client.end()]);
+    await Promise.all([admin?.$client.end(), api?.$client.end(), deps?.db.$client.end(), log?.close()]);
+    await standIn?.drop();
   });
 
   async function user(): Promise<Session> {
@@ -147,6 +156,10 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     const accepted = await deleteMe(doomed, { confirmation: 'DELETE' });
     expect(accepted.status).toBe(202);
     expect(accepted.text).toBe('');
+    // Recorded outside the main database first, so a restore can't bring the account back (G1.3).
+    const logged: string[] = [];
+    for await (const event of log.events()) if (event.userId === doomed.userId) logged.push(event.type);
+    expect(logged).toEqual(['account_deletion']);
     // Refused at once: its device is revoked, and the account is disabled before any data is gone.
     expect((await getMe(doomed)).body).toMatchObject({ status: 401, code: 'device_revoked' });
 
@@ -198,6 +211,29 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     expect(await jobsLeft(otherJobs)).toBe(2);
     expect((await getMe(other)).status).toBe(200);
     expect(await withActiveUser(deps.db, other.userId, () => Promise.resolve('ran'))).toBe('ran');
+  });
+
+  it('records no deletion while the privacy event log is unreachable', async () => {
+    const down = await createTestApp(
+      testEnv({
+        DATABASE_URL: LOCAL_POOLER_URL,
+        AUTH_ISSUER: auth!.issuer,
+        PRIVACY_LOG_DATABASE_URL: UNREACHABLE_DATABASE_URL,
+      }),
+    );
+    try {
+      const kept = await user();
+      const res = await http(down)
+        .delete('/v1/me')
+        .set('authorization', `Bearer ${kept.accessToken}`)
+        .send({ confirmation: 'DELETE' });
+      expect(res.body).toMatchObject({ status: 503, code: 'privacy_log_unavailable' });
+      const { rows } = await admin.execute(sql`select from app.account_deletions where user_id = ${kept.userId}`);
+      expect(rows).toEqual([]);
+      expect((await getMe(kept)).status).toBe(200);
+    } finally {
+      await down.close();
+    }
   });
 
   it("doesn't let a purge that keeps failing hold up the deletions behind it", async () => {

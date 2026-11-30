@@ -4,6 +4,8 @@ import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
+import pg from 'pg';
+
 // The LOCAL Supabase stack only (`pnpm --filter @enduva/db db:start`), never a hosted project, plus the API built
 // from this checkout. Users are synthetic. ENDUVA_SUPABASE_WORKDIR points at another local stack's directory.
 
@@ -15,6 +17,8 @@ export interface LocalStack {
   readonly secretKey: string;
   readonly mailUrl: string;
   readonly poolerUrl: string;
+  /** The local Postgres as `postgres`, for the privacy event log's stand-in database. */
+  readonly dbUrl: string;
 }
 
 /** Cloudflare's documented test token, accepted by the test secret in supabase/config.toml. */
@@ -42,6 +46,7 @@ export function localStack(): LocalStack | undefined {
       secretKey: SECRET_KEY,
       mailUrl: MAILPIT_URL,
       poolerUrl,
+      dbUrl: DB_URL,
     };
   } catch {
     return undefined;
@@ -57,9 +62,31 @@ export async function freePort(): Promise<number> {
   return port;
 }
 
+/**
+ * The privacy event log's local stand-in (ADR-0003): a database of its own on the local Postgres, created if missing.
+ * The API sets up its table.
+ */
+async function privacyLogUrl(stack: LocalStack): Promise<string> {
+  const client = new pg.Client({ connectionString: stack.dbUrl });
+  await client.connect();
+  try {
+    const { rowCount } = await client.query(`select from pg_database where datname = 'enduva_privacy_log'`);
+    if (rowCount === 0) await client.query('create database enduva_privacy_log');
+  } catch (error) {
+    // Another suite created it meanwhile.
+    if ((error as { code?: string }).code !== '42P04') throw error;
+  } finally {
+    await client.end();
+  }
+  const url = new URL(stack.dbUrl);
+  url.pathname = '/enduva_privacy_log';
+  return url.toString();
+}
+
 /** Starts the built API (apps/api/dist) against the local stack and waits until it is ready. */
 export async function startApi(stack: LocalStack) {
   const port = await freePort();
+  const privacyLog = await privacyLogUrl(stack);
   const child = spawn('node', ['dist/main.js'], {
     cwd: new URL('../../api/', import.meta.url),
     env: {
@@ -70,6 +97,7 @@ export async function startApi(stack: LocalStack) {
       LOG_LEVEL: 'warn',
       DATABASE_URL: stack.poolerUrl,
       AUTH_ISSUER: `${stack.authUrl}/auth/v1`,
+      PRIVACY_LOG_DATABASE_URL: privacyLog,
       // The tests sign in and save more often than a person would.
       THROTTLE_LIMIT: '10000',
     },

@@ -39,6 +39,7 @@ process with exit code 1 and a list of the offending variable names (never their
 | `AUTH_ISSUER` | required | Supabase Auth issuer, compared exactly with a token's `iss`: `https://<project-ref>.supabase.co/auth/v1`, locally `http://127.0.0.1:54321/auth/v1`. https only, except on a loopback host; no trailing slash. The JWKS comes from `<issuer>/.well-known/jwks.json` |
 | `GLITCHTIP_DSN` | empty | DSN of the GlitchTip `api` project. Empty or unset turns error tracking off (see Error tracking) |
 | `SUPABASE_URL` + `SUPABASE_SECRET_KEY` | unset | Supabase project URL and secret key, set together, for Storage: the API streams data exports to their owner (see Data export). Unset: downloads answer `503 storage_unavailable`. The key is never logged |
+| `PRIVACY_LOG_DATABASE_URL` | unset | The privacy event log's own Postgres (see Privacy event log). Unset or unreachable: `DELETE /v1/me` and `PUT /v1/me/consents/{purpose}` answer `503 privacy_log_unavailable` and change nothing. Never logged |
 | `APPLE_SIGNIN_TEAM_ID`, `APPLE_SIGNIN_KEY_ID`, `APPLE_SIGNIN_P8`, `APPLE_TOKEN_ENCRYPTION_KEY` | unset | Sign in with Apple, set together (see Sign in with Apple). The `.p8` is base64 of the PEM; the token key is 32 bytes, base64. Unset: `POST /v1/me/apple/tokens` answers `503 apple_unavailable`. Never logged |
 | `APPLE_IOS_CLIENT_ID` / `APPLE_WEB_CLIENT_ID` | `de.enduva.app` / `de.enduva.web` | Apple client IDs: the bundle ID and the web Services ID |
 | `APPLE_WEB_REDIRECT_URI` | `https://app.enduva.de/auth/apple` | Return URL of the web re-auth, registered on the Services ID |
@@ -74,6 +75,12 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   retried on the next run. It needs `SUPABASE_URL` (`https://<project-ref>.supabase.co`) and `SUPABASE_SECRET_KEY`
   (never logged), set together; without them the worker runs no deletions and says so at start. Locally:
   `SUPABASE_URL=http://127.0.0.1:54321` and the `SECRET_KEY` from `supabase status`.
+- **Privacy event log** (G1.3, [ADR-0003](../../docs/adr/0003-privacy-event-log.md),
+  [`src/privacy-log`](src/privacy-log)): account deletions and consent changes (and, once the purge job exists,
+  health-data purges) are appended to a Postgres of their own, outside the Supabase project, and the API waits until
+  the event is durable before it records the change, so a restore of the Supabase database or Storage can't undo
+  them. The log is append-only (a trigger rejects updates, deletes and truncates) and sets up its table itself. The
+  e2e tests use a database of its own on the local Supabase Postgres as the stand-in.
 - **Sign in with Apple** (0.14, [`src/apple`](src/apple)): before deleting the rows, the purge revokes every stored
   Apple refresh token with Apple (`/auth/revoke`, TN3194) under the client ID it was issued to. A failed revocation
   keeps the deletion pending and the token stored, and retries; so do a missing Apple configuration and a token that
