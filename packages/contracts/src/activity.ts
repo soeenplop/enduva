@@ -129,14 +129,16 @@ export const ActivityList = z
 export type ActivityList = z.output<typeof ActivityList>;
 
 /** `PATCH /v1/activities/{id}`: the user-editable metadata. A missing field stays, `null` clears it. */
-export const ActivityUpdate = ActivityData.pick({
-  sport: true,
-  subType: true,
-  title: true,
-  description: true,
-  privateNotes: true,
-  rpe: true,
-})
-  .partial()
+// Spelled out instead of `ActivityData.pick(…).partial()`: the payload's absent-means-null defaults would turn a
+// missing field into a cleared one, while a PATCH keeps what it leaves out.
+export const ActivityUpdate = z
+  .strictObject({
+    sport: ActivitySport.optional(),
+    subType: ActivityData.shape.subType.unwrap().optional(),
+    title: ActivityData.shape.title.unwrap().optional(),
+    description: ActivityData.shape.description.unwrap().optional(),
+    privateNotes: ActivityData.shape.privateNotes.unwrap().optional(),
+    rpe: ActivityData.shape.rpe.unwrap().optional(),
+  })
   .meta({ id: 'ActivityUpdate' });
 export type ActivityUpdate = z.output<typeof ActivityUpdate>;

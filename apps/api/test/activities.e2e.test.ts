@@ -141,6 +141,12 @@ describe.skipIf(auth === undefined)('activities REST (e2e, local Supabase)', () 
     const res = await patch(user, id!, { title: 'Edited', rpe: null, sport: 'hike' }, tag);
     expect(res.status).toBe(200);
     expect(Activity.parse(res.body)).toMatchObject({ version: 2, title: 'Edited', rpe: null, sport: 'hike' });
+    // Fields the edit leaves out stay as they were.
+    expect(Activity.parse(res.body)).toMatchObject({
+      privateNotes: 'Felt good',
+      subType: 'trail',
+      device: 'Apple Watch',
+    });
     expect(res.headers['etag']).toMatch(/^"2-/);
     // The stale tag of version 1 no longer matches.
     expect((await patch(user, id!, { title: 'Again' }, tag)).status).toBe(412);
