@@ -1,0 +1,126 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>iPhone · Onboarding · Einwilligungen &amp; Health — Enduva</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col justify-between bg-light-surface">
+
+    <!-- Step Progress Header -->
+    <header class="px-gutter-md pt-gutter-lg pb-gutter-sm border-b border-light-outline-variant flex flex-col gap-gutter-sm">
+      <div class="flex items-center justify-between">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Onboarding · 4 Schritte</span>
+        <a href="../iphone-dashboard-nordic/EnduvaIphoneAppNordic.html" data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary">Zur App</a>
+      </div>
+      <div class="grid grid-cols-4 gap-gutter-xs" role="tablist" aria-label="Onboarding-Schritte">
+        <button type="button" data-step="1" class="step-tab py-gutter-xs rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm">1. Profil</button>
+        <button type="button" data-step="2" class="step-tab py-gutter-xs rounded-sm bg-light-surface-container text-light-on-surface-variant font-label text-label-sm">2. Gesundheit</button>
+        <button type="button" data-step="3" class="step-tab py-gutter-xs rounded-sm bg-light-surface-container text-light-on-surface-variant font-label text-label-sm">3. KI</button>
+        <button type="button" data-step="4" class="step-tab py-gutter-xs rounded-sm bg-light-surface-container text-light-on-surface-variant font-label text-label-sm">4. Health</button>
+      </div>
+    </header>
+
+    <main class="p-gutter-md flex-1 flex flex-col gap-gutter-md">
+      <!-- Step 1: Körperdaten & Ziele -->
+      <section id="step-1" class="step-panel flex flex-col gap-gutter-md">
+        <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface">Deine Körperdaten &amp; Ziele</h1>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Damit Enduva deinen Kalorienbedarf und deine Trainingsbelastung realistisch berechnet.</p>
+
+        <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md grid grid-cols-2 gap-gutter-md">
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Größe (cm)</span>
+            <input type="text" value="181" class="rounded border border-light-outline-variant bg-light-surface px-gutter-sm py-gutter-xs font-body text-body-md tabular-nums">
+          </label>
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Gewicht (kg)</span>
+            <input type="text" value="76,4" class="rounded border border-light-outline-variant bg-light-surface px-gutter-sm py-gutter-xs font-body text-body-md tabular-nums">
+          </label>
+        </div>
+
+        <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Hauptziel</span>
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="p-gutter-sm rounded border border-light-primary bg-light-surface-container-low font-label text-label-lg text-light-primary">Hybrid: Ausdauer &amp; Kraft balancieren</div>
+            <div class="p-gutter-sm rounded border border-light-outline-variant font-label text-label-lg text-light-on-surface-variant">Halbmarathon / Marathon aufbauen</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 2: Entscheidung 1 — Einwilligung Gesundheitsdaten -->
+      <section id="step-2" class="step-panel hidden flex flex-col gap-gutter-md">
+        <span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container text-light-primary">
+          <span class="material-symbols-outlined" aria-hidden="true">verified_user</span>
+        </span>
+        <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface">Gesundheitsdaten verarbeiten</h1>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">
+          Für Trainingsbelastung, Herzfrequenzzonen, Gewicht und Ernährung benötigt Enduva deine ausdrückliche Einwilligung nach Art. 9 DSGVO.
+        </p>
+        <div class="bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Bei Ablehnung oder späterem Widerruf</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Du kannst Enduva ohne Auswertung nutzen. Datenexport (ZIP) und Kontolöschung bleiben jederzeit verfügbar.</span>
+        </div>
+        <div class="flex flex-col gap-gutter-sm">
+          <button type="button" class="w-full py-gutter-sm px-gutter-md bg-light-primary text-light-on-primary rounded font-label text-label-lg">Einwilligung erteilen</button>
+          <button type="button" class="w-full py-gutter-sm px-gutter-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface rounded font-label text-label-lg">Ablehnen</button>
+        </div>
+      </section>
+
+      <!-- Step 3: Entscheidung 2 — Einwilligung KI-Funktionen -->
+      <section id="step-3" class="step-panel hidden flex flex-col gap-gutter-md">
+        <span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container text-light-primary">
+          <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+        </span>
+        <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface">KI-Funktionen aktivieren</h1>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">
+          Optional: Erlaube KI-Aktivitätsanalysen, Foto-/Freitext-Mahlzeiten und den KI-Coach. Diese Entscheidung ist komplett getrennt von deinen Gesundheitsdaten.
+        </p>
+        <div class="bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-md">
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">KI-Ausgaben ersetzen keine medizinische Beratung. Du kannst die KI-Einwilligung jederzeit in den Einstellungen widerrufen.</span>
+        </div>
+        <div class="flex flex-col gap-gutter-sm">
+          <button type="button" class="w-full py-gutter-sm px-gutter-md bg-light-primary text-light-on-primary rounded font-label text-label-lg">KI-Funktionen erlauben</button>
+          <button type="button" class="w-full py-gutter-sm px-gutter-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface rounded font-label text-label-lg">Ohne KI fortfahren</button>
+        </div>
+      </section>
+
+      <!-- Step 4: Entscheidung 3 — Apple Health Pre-Prompt Erklärung -->
+      <section id="step-4" class="step-panel hidden flex flex-col gap-gutter-md">
+        <span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-secondary-container text-light-on-secondary-container">
+          <span class="material-symbols-outlined" aria-hidden="true">favorite</span>
+        </span>
+        <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface">Apple Health verbinden</h1>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">
+          Im nächsten Schritt öffnet iOS den Systemdialog. Enduva liest nur Trainings, Herzfrequenz, Strecken und Gewicht – du kannst jede Kategorie einzeln abwählen.
+        </p>
+        <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Vorschau Systemdialog</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface">„Enduva“ möchte auf deine Apple Health-Daten zugreifen (Trainings, Herzfrequenz, Körpermasse).</span>
+        </div>
+        <div class="flex flex-col gap-gutter-sm">
+          <a href="../iphone-dashboard-nordic/EnduvaIphoneAppNordic.html" class="w-full inline-flex items-center justify-center py-gutter-sm px-gutter-md bg-light-primary text-light-on-primary rounded font-label text-label-lg">Apple Health Dialog öffnen</a>
+          <a href="../iphone-dashboard-nordic/EnduvaIphoneAppNordic.html" class="w-full inline-flex items-center justify-center py-gutter-sm px-gutter-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface rounded font-label text-label-lg">Später in Einstellungen verbinden</a>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      document.querySelectorAll('.step-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.step-tab').forEach((b) => {
+            b.className = 'step-tab py-gutter-xs rounded-sm bg-light-surface-container text-light-on-surface-variant font-label text-label-sm';
+          });
+          btn.className = 'step-tab py-gutter-xs rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm';
+          document.querySelectorAll('.step-panel').forEach((p) => p.classList.add('hidden'));
+          document.getElementById('step-' + btn.dataset.step).classList.remove('hidden');
+        });
+      });
+    </script>
+  </div>
+
+
+</body></html>

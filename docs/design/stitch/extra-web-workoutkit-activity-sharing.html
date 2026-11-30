@@ -1,0 +1,94 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enduva Nordic — Ergänzend: WorkoutKit &amp; Aktivitätsfreigabe</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col bg-light-surface p-gutter-xl gap-gutter-xl">
+
+    <header class="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md">
+        <a href="../endurance-detail-web-nordic/EnduvaEnduranceDetailWebNordic.html" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_back</span>
+          <span>Zur Aktivität</span>
+        </a>
+        <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">WorkoutKit &amp; Einzelaktivität teilen</h1>
+        <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Ergänzender v1-Umfang</span>
+      </div>
+    </header>
+
+    <main class="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+      <!-- Left: Privacy Controls & WorkoutKit Handoff -->
+      <section class="lg:col-span-6 flex flex-col gap-gutter-lg">
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-headline-sm text-light-on-surface">WorkoutKit-Übergabe (Apple Watch)</h2>
+            <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">Watch Ultra 2</span>
+          </div>
+          <p class="font-body text-body-md text-light-on-surface-variant">
+            Übertrage strukturierte Intervalle direkt in die Apple-Workout-App (Aufwärmen 15 Min · 6 × 800 m in Z4 · Auslaufen 10 Min).
+          </p>
+          <button type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">watch</span>
+            <span>An Apple WorkoutKit senden</span>
+          </button>
+        </article>
+
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+          <h2 class="font-headline text-headline-sm text-light-on-surface">Freigabe-Einstellungen &amp; Privatzonen</h2>
+          <label class="flex items-center justify-between gap-gutter-md py-gutter-xs border-b border-light-outline-variant">
+            <div class="flex flex-col">
+              <span class="font-label text-label-lg text-light-on-surface">GPS-Route anzeigen</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant">Standardmäßig verborgen zum Schutz deiner Standorte.</span>
+            </div>
+            <input type="checkbox" class="rounded border-light-outline-variant text-light-primary">
+          </label>
+          <label class="flex items-center justify-between gap-gutter-md py-gutter-xs border-b border-light-outline-variant">
+            <div class="flex flex-col">
+              <span class="font-label text-label-lg text-light-on-surface">Herzfrequenz separat freigeben</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant">Ø HF und Zonen werden sonst ausgeblendet.</span>
+            </div>
+            <input type="checkbox" class="rounded border-light-outline-variant text-light-primary">
+          </label>
+          <div class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between">
+            <span class="font-body text-body-sm text-light-on-surface-variant">Aktive Privatzone: Zuhause (300 m Radius)</span>
+            <span class="font-label text-label-sm text-light-primary">Geschützt</span>
+          </div>
+          <button type="button" class="w-full py-gutter-sm rounded border border-light-primary bg-light-surface-container-lowest text-light-primary font-label text-label-lg">Freigabe-Link kopieren</button>
+        </article>
+      </section>
+
+      <!-- Right: Public Share Preview (Route Hidden by Default, HR Off) -->
+      <section class="lg:col-span-6 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-light-on-surface-variant">Öffentliche Vorschau (ohne Konto sichtbar)</span>
+            <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">Route verborgen</span>
+          </div>
+          <h2 class="font-headline text-headline-md text-light-on-surface">Tempodauerlauf am See</h2>
+          <span class="font-body text-body-sm text-light-on-surface-variant">Lukas Weber · Sonntag, 29. November</span>
+
+          <div class="rounded bg-light-surface-container-low border border-light-outline-variant p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-headline-md text-light-on-surface-variant" aria-hidden="true">visibility_off</span>
+            <span class="font-label text-label-lg text-light-on-surface">Streckenkarte standardmäßig verborgen</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">Privatzonen und GPS-Track werden nicht geteilt.</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-gutter-sm tabular-nums">
+            <div class="p-gutter-md rounded bg-light-surface-container-low"><span class="font-body text-body-sm text-light-on-surface-variant block">Distanz</span><span class="font-metric text-metric-md text-light-primary">14,2 km</span></div>
+            <div class="p-gutter-md rounded bg-light-surface-container-low"><span class="font-body text-body-sm text-light-on-surface-variant block">Dauer</span><span class="font-metric text-metric-md">1:05:48</span></div>
+            <div class="p-gutter-md rounded bg-light-surface-container-low"><span class="font-body text-body-sm text-light-on-surface-variant block">Ø Pace</span><span class="font-metric text-metric-md">4:38 /km</span></div>
+          </div>
+        </div>
+        <span class="font-body text-body-sm text-light-on-surface-variant">Herzfrequenzdaten sind in dieser Freigabe deaktiviert.</span>
+      </section>
+    </main>
+  </div>
+
+
+</body></html>
