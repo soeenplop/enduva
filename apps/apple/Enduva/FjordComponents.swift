@@ -111,3 +111,62 @@ struct CardPage<Content: View>: View {
         .background(Palette.background)
     }
 }
+
+/// The Stitch buttons: full-width `primary` fill, `surface` with a `border` outline, or `danger` fill. 8-point radius.
+struct FjordButtonStyle: ButtonStyle {
+    enum Kind { case primary, secondary, danger }
+
+    let kind: Kind
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .padding(.horizontal, 16)
+            .foregroundStyle(foreground)
+            .background(background, in: .rect(cornerRadius: 8))
+            .overlay {
+                if kind == .secondary { RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.border) }
+            }
+            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.5)
+    }
+
+    private var foreground: Color {
+        switch kind {
+        case .primary: Palette.onPrimary
+        case .secondary: Palette.text
+        case .danger: Palette.surface
+        }
+    }
+
+    private var background: Color {
+        switch kind {
+        case .primary: Palette.primary
+        case .secondary: Palette.surface
+        case .danger: Palette.danger
+        }
+    }
+}
+
+extension ButtonStyle where Self == FjordButtonStyle {
+    static var fjordPrimary: FjordButtonStyle { FjordButtonStyle(kind: .primary) }
+    static var fjordSecondary: FjordButtonStyle { FjordButtonStyle(kind: .secondary) }
+    static var fjordDanger: FjordButtonStyle { FjordButtonStyle(kind: .danger) }
+}
+
+/// A side note on `surfaceMuted`, e.g. what happens when a consent is declined.
+struct NoteBox: View {
+    let text: LocalizedStringKey
+
+    var body: some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(Palette.muted)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.surfaceMuted, in: .rect(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.border))
+    }
+}
