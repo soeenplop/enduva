@@ -1,9 +1,10 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute, Link, redirect } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import { type AuthError, signUp } from '../auth/functions';
 import { authOptionsQuery } from '../auth/queries';
-import { Field, FormMessage, formText, pageTitle, primaryButton, settle } from '../components/form';
+import { AuthHeading, AuthLayout, authControl, fullWidth } from '../components/AuthLayout';
+import { Field, FormMessage, formText, primaryButton, settle } from '../components/form';
 import { Turnstile } from '../components/Turnstile';
 import { m } from '../paraglide/messages.js';
 
@@ -42,15 +43,20 @@ function SignUpPage() {
   }
 
   return (
-    <section aria-labelledby="sign-up-title" className="flex max-w-md flex-col gap-4 lg:gap-6">
-      <h1 id="sign-up-title" className={`${pageTitle}`}>
-        {m.sign_up_title()}
-      </h1>
+    <AuthLayout>
+      <AuthHeading title={m.sign_up_title()} lead={m.sign_up_lead()} />
       {done ? (
         <FormMessage notice={m.sign_up_check_inbox()} />
       ) : (
         <form method="post" className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
-          <Field label={m.field_email()} name="email" type="email" autoComplete="email" required />
+          <Field
+            label={m.field_email()}
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            className={authControl}
+          />
           <Field
             label={m.field_password()}
             hint={m.field_password_hint()}
@@ -60,20 +66,15 @@ function SignUpPage() {
             minLength={8}
             maxLength={72}
             required
+            className={authControl}
           />
           <Turnstile siteKey={options.turnstileSiteKey} resetKey={resetKey} onToken={setToken} />
           {error !== undefined && <FormMessage error={error} />}
-          <button type="submit" className={`${primaryButton} self-start`} disabled={pending || token === null}>
+          <button type="submit" className={`${primaryButton} ${fullWidth}`} disabled={pending || token === null}>
             {m.sign_up_submit()}
           </button>
         </form>
       )}
-      <p>
-        {m.sign_up_have_account()}{' '}
-        <Link to="/sign-in" className="font-semibold text-primary underline">
-          {m.sign_up_to_sign_in()}
-        </Link>
-      </p>
-    </section>
+    </AuthLayout>
   );
 }
