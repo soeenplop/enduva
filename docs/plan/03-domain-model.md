@@ -56,7 +56,7 @@ erDiagram
 | `activity_load` | activity_id, load_value, method (`hrtss`/`rtss`/`stss`/`srpe_if`), all on the TSS-equivalent scale, thresholds_version, is_estimate |
 | `user_thresholds` | hr_max, hr_rest, lthr, threshold_pace, css (swim), source (`auto`/`user`/`healthkit`), valid_from |
 | `daily_training_load` | user_id, date (local), load, ctl, atl, tsb (derived, recomputed by job) |
-| `activity_streams` | activity_id, sample_count, duration_s, channels, downsampled `preview` (charts), `route_polyline` (encoded), `splits`. The full stream is a gzip JSON object `activity-streams/<user_id>/<activity_id>.json.gz` (ADR-0003) |
+| `activity_streams` | activity_id, sample_count, duration_s, channels, downsampled `preview` (charts), `route_polyline` (encoded), `splits`, `revision`. The full stream is a gzip JSON object `activity-streams/<user_id>/<activity_id>/<revision>.json.gz` (ADR-0003) |
 | `activity_files` | original upload (Storage path), parse status |
 | `share_links` | target type/id, token, created_at, revoked_at |
 
