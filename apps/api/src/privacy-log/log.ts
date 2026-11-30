@@ -39,6 +39,10 @@ export interface PrivacyLog {
   append(event: PrivacyEvent, id?: string): Promise<void>;
   /** Every event in log order (after `after`, a `seq`, if given), in pages. */
   events(options?: { readonly after?: bigint }): AsyncIterable<LoggedEvent>;
+  /** Every user with an `account_deletion` event, from a full scan: a late-committing event is never skipped. */
+  deletedUserIds(): Promise<string[]>;
+  /** The log's identity, created once when the log was first provisioned (see ./binding.ts). */
+  instanceId(): Promise<string>;
   close(): Promise<void>;
 }
 
@@ -86,6 +90,7 @@ export function postgresPrivacyLog(connectionString: string, max = 2): PrivacyLo
   // An idle client that fails is dropped by the pool; the next call reconnects.
   pool.on('error', () => undefined);
 
+  let instance: string | undefined;
   return {
     async append(event, id = randomUUID()) {
       const { type, userId, ...payload } = PrivacyEvent.parse(event);
@@ -120,6 +125,21 @@ export function postgresPrivacyLog(connectionString: string, max = 2): PrivacyLo
         if (rows.length < PAGE) return;
         after = rows.at(-1)!.seq;
       }
+    },
+    async deletedUserIds() {
+      const { rows } = await pool
+        .query<{ user_id: string }>(`select distinct user_id from privacy_events where type = 'account_deletion'`)
+        .catch(unprovisioned);
+      return rows.map((row) => row.user_id);
+    },
+    async instanceId() {
+      // It never changes for a log.
+      if (instance === undefined) {
+        const { rows } = await pool.query<{ id: string }>('select id from privacy_log_instance').catch(unprovisioned);
+        if (rows[0] === undefined) throw new PrivacyLogUnprovisionedError();
+        instance = rows[0].id;
+      }
+      return instance;
     },
     close: () => pool.end(),
   };

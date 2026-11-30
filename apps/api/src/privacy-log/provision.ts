@@ -26,6 +26,15 @@ create or replace trigger privacy_events_no_update before update or delete on pr
   for each row execute function privacy_events_append_only();
 create or replace trigger privacy_events_no_truncate before truncate on privacy_events
   for each statement execute function privacy_events_append_only();
+create index if not exists privacy_events_type_idx on privacy_events (type, user_id);
+-- The log's identity, created once with the log. The main database remembers it (app.privacy_log_binding), so a log
+-- recreated empty after a lost volume is noticed instead of passing as a log without events (./binding.ts).
+create table if not exists privacy_log_instance (
+  singleton boolean primary key default true check (singleton),
+  id uuid not null,
+  created_at timestamptz not null default now()
+);
+revoke all on privacy_log_instance from public;
 revoke all on privacy_events from public;
 revoke all on function privacy_events_append_only() from public;
 `;
@@ -39,12 +48,22 @@ export interface ProvisionOptions {
   /** The runtime login the API, the worker and the replay use. */
   readonly appRole: string;
   readonly appPassword: string;
+  /**
+   * The identity a newly created log gets; random by default. Only for local stand-ins that several test suites and
+   * local stacks share with one main database. An existing log keeps its identity.
+   */
+  readonly instanceId?: string;
 }
 
 const ROLE_NAME = /^[a-z_][a-z0-9_]{0,62}$/;
 
 /** Creates the database (if missing), the table, the trigger and the runtime role with its grants. */
-export async function provisionPrivacyLog({ ownerUrl, appRole, appPassword }: ProvisionOptions): Promise<void> {
+export async function provisionPrivacyLog({
+  ownerUrl,
+  appRole,
+  appPassword,
+  instanceId,
+}: ProvisionOptions): Promise<void> {
   if (!ROLE_NAME.test(appRole)) throw new TypeError('The runtime role must be a plain lower-case identifier');
   if (appPassword.length < 16) throw new TypeError('The runtime role password must be at least 16 characters');
   const url = new URL(ownerUrl);
@@ -57,6 +76,10 @@ export async function provisionPrivacyLog({ ownerUrl, appRole, appPassword }: Pr
     await client.query('begin');
     await client.query('select pg_advisory_xact_lock($1)', [PROVISION_LOCK]);
     await client.query(SCHEMA);
+    await client.query(
+      `insert into privacy_log_instance (id) values (coalesce($1::uuid, gen_random_uuid())) on conflict do nothing`,
+      [instanceId ?? null],
+    );
     const { rowCount } = await client.query('select from pg_roles where rolname = $1', [appRole]);
     const verb = rowCount === 0 ? 'create' : 'alter';
     // DDL takes no parameters: format() quotes the name and the password.
@@ -69,7 +92,9 @@ export async function provisionPrivacyLog({ ownerUrl, appRole, appPassword }: Pr
     const grants = await client.query<{ statement: string }>(
       `select format('grant connect on database %I to %I', $1::text, $2::text) as statement
        union all select format('revoke all on privacy_events from %I', $2::text)
-       union all select format('grant select, insert (id, type, user_id, payload) on privacy_events to %I', $2::text)`,
+       union all select format('grant select, insert (id, type, user_id, payload) on privacy_events to %I', $2::text)
+       union all select format('revoke all on privacy_log_instance from %I', $2::text)
+       union all select format('grant select on privacy_log_instance to %I', $2::text)`,
       [database, appRole],
     );
     for (const { statement } of grants.rows) await client.query(statement);

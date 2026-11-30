@@ -10,6 +10,11 @@ import { authUserDeleter } from '../src/account-deletion/auth-admin.js';
 import { type PurgeDeps, RetryBackoff, runPendingDeletions, withActiveUser } from '../src/account-deletion/purge.js';
 import { createFirstProfile } from '../src/auth/account-status.js';
 import { DeletionReconciler } from '../src/account-deletion/reconcile.js';
+import { randomUUID } from 'node:crypto';
+
+import pg from 'pg';
+
+import { PrivacyLogMismatchError } from '../src/privacy-log/binding.js';
 import { accountDeletionEventId, type PrivacyLog, postgresPrivacyLog } from '../src/privacy-log/log.js';
 import { deleteUserObjects, supabaseStorage } from '../src/storage/storage.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
@@ -245,6 +250,91 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     );
     expect(rows).toEqual([{ completed: true }]);
     expect(await new DeletionReconciler(log, deps.db).run()).toBe(0);
+  });
+
+  it('finds a deletion event that committed after a later one', async () => {
+    const late = await user();
+    expect((await getMe(late)).status).toBe(200);
+    const reconciler = new DeletionReconciler(log, deps.db);
+    await reconciler.run();
+    // The deletion's insert takes its seq first but commits last, after a later event and a reconciler run.
+    const writer = new pg.Client({ connectionString: standIn.ownerUrl });
+    await writer.connect();
+    try {
+      await writer.query('begin');
+      await writer.query(`insert into privacy_events (id, type, user_id) values ($1, 'account_deletion', $2)`, [
+        accountDeletionEventId(late.userId),
+        late.userId,
+      ]);
+      await log.append({ type: 'account_deletion', userId: randomUUID() });
+      await reconciler.run();
+      expect((await getMe(late)).status).toBe(200);
+      await writer.query('commit');
+    } finally {
+      await writer.end();
+    }
+    expect(await reconciler.run()).toBe(1);
+    expect((await getMe(late)).body).toMatchObject({ status: 401, code: 'device_revoked' });
+    await runPendingDeletions(deps, (_userId, error) => expect.fail(String(error)));
+  });
+
+  it('answers 202 when the worker recorded the deletion while the request was still open', async () => {
+    const racing = await user();
+    expect((await getMe(racing)).status).toBe(200);
+    const reconcilingLog: PrivacyLog = {
+      ...log,
+      async append(event, id) {
+        await log.append(event, id);
+        // The worker runs between the request's log write and its marker insert.
+        await new DeletionReconciler(log, deps.db).run();
+      },
+      events: (options) => log.events(options),
+      close: () => Promise.resolve(),
+    };
+    const raced = await createTestApp(
+      testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth!.issuer, PRIVACY_LOG_DATABASE_URL: standIn.url }),
+      { privacyLog: reconcilingLog },
+    );
+    try {
+      const res = await http(raced)
+        .delete('/v1/me')
+        .set('authorization', `Bearer ${racing.accessToken}`)
+        .send({ confirmation: 'DELETE' });
+      expect(res.status).toBe(202);
+    } finally {
+      await raced.close();
+    }
+    await runPendingDeletions(deps, (_userId, error) => expect.fail(String(error)));
+  });
+
+  it('refuses a privacy event log that replaced the one this database is bound to', async () => {
+    // Bound to the stand-in's identity (the worker binds on its first run).
+    await new DeletionReconciler(log, deps.db).run();
+    // The log volume was lost: a deploy recreates and provisions an empty log, with a new identity.
+    const replaced = await privacyLogStandIn({ instanceId: randomUUID() });
+    const replacedLog = postgresPrivacyLog(replaced.url);
+    const kept = await user();
+    const app2 = await createTestApp(
+      testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth!.issuer, PRIVACY_LOG_DATABASE_URL: replaced.url }),
+    );
+    try {
+      const res = await http(app2)
+        .delete('/v1/me')
+        .set('authorization', `Bearer ${kept.accessToken}`)
+        .send({ confirmation: 'DELETE' });
+      expect(res.body).toMatchObject({ status: 503, code: 'privacy_log_unavailable' });
+      const consent = await http(app2)
+        .put('/v1/me/consents/ai_coach')
+        .set('authorization', `Bearer ${kept.accessToken}`)
+        .send({ granted: false, source: 'web' });
+      expect(consent.body).toMatchObject({ status: 503, code: 'privacy_log_unavailable' });
+      expect(await replacedLog.deletedUserIds()).toEqual([]);
+      await expect(new DeletionReconciler(replacedLog, deps.db).run()).rejects.toBeInstanceOf(PrivacyLogMismatchError);
+    } finally {
+      await app2.close();
+      await replacedLog.close();
+      await replaced.drop();
+    }
   });
 
   it('records no deletion while the privacy event log is unreachable', async () => {

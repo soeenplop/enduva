@@ -7,6 +7,7 @@ export {
   dataExports,
   devices,
   entitlements,
+  privacyLogBinding,
   profileGoals,
   profiles,
   userSettings,

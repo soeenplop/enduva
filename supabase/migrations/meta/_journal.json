@@ -127,6 +127,20 @@
       "when": 1796060060687,
       "tag": "20261130173420_account_deletion_worker_marker",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796064713703,
+      "tag": "20261130185153_privacy_log_binding",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796064714370,
+      "tag": "20261130185154_privacy_log_binding_security",
+      "breakpoints": true
     }
   ]
 }
