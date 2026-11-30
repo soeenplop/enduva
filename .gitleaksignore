@@ -1,0 +1,6 @@
+# Known gitleaks findings that are not secrets. One fingerprint per line (commit:file:rule:line),
+# each with a reason. Add an entry only after checking that the value is synthetic.
+
+# tools/supabase-auth-bootstrap.mjs self-test (#229): synthetic credential-shaped strings that check
+# error messages never echo them.
+3a2a7466f78e7b18447913aa8b4754250c4651e2:tools/supabase-auth-bootstrap.mjs:generic-api-key:364
