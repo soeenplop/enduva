@@ -100,7 +100,7 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   refuses a log with purge events until the purge job (issue #212) is plugged in. Needs `API_DATABASE_URL` (API
   login), `WORKER_DATABASE_URL` (worker login, session pooler), `PRIVACY_LOG_DATABASE_URL` (runtime role),
   `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and the Apple variables (revocation). It logs counts only. Exit code 0: all
-  applied, the API and the worker may start. 1: it failed (an unprovisioned or replaced log, Auth or Storage down, …); fix the
+  applied, the API and the worker may start. 1: it failed (an unprovisioned or replaced log, a restored database not bound to a log: name the verified log's identity in `PRIVACY_LOG_EXPECTED_INSTANCE`, Auth or Storage down, …); fix the
   cause and run it again, it resumes. 2: deletions are still pending; keep the system in maintenance mode, make sure
   no worker runs, and run it again.
 - **Sign in with Apple** (0.14, [`src/apple`](src/apple)): before deleting the rows, the purge revokes every stored

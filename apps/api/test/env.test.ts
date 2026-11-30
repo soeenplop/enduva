@@ -242,4 +242,14 @@ describe('loadReplayEnv', () => {
     expect(() => loadReplayEnv(swapped)).toThrow('PRIVACY_LOG_DATABASE_URL: must be a postgres');
     expect(() => loadReplayEnv(swapped)).not.toThrow(/s3cret/);
   });
+
+  it('takes an expected log identity only as a UUID', () => {
+    const expected = '00000000-0000-4000-8000-00000000e2e0';
+    expect(loadReplayEnv({ ...env, PRIVACY_LOG_EXPECTED_INSTANCE: expected }).PRIVACY_LOG_EXPECTED_INSTANCE).toBe(
+      expected,
+    );
+    expect(() => loadReplayEnv({ ...env, PRIVACY_LOG_EXPECTED_INSTANCE: 'yes' })).toThrow(
+      'PRIVACY_LOG_EXPECTED_INSTANCE',
+    );
+  });
 });

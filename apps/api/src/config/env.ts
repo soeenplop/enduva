@@ -250,6 +250,11 @@ export const replayEnvSchema = z
     WORKER_DATABASE_URL: databaseUrl(WORKER_LOGIN),
     /** Never logged. */
     PRIVACY_LOG_DATABASE_URL: privacyLogUrl,
+    /**
+     * For a restored database that isn't bound to a log yet only (ADR-0007): the identity of the log to replay, which
+     * the operator read from that log and verified. Replay binds the database to it, and only if the log matches.
+     */
+    PRIVACY_LOG_EXPECTED_INSTANCE: z.uuid().optional(),
     SUPABASE_URL: supabaseUrl.unwrap(),
     /** Never logged. */
     SUPABASE_SECRET_KEY: supabaseSecretKey.unwrap(),

@@ -11,7 +11,7 @@ import { appleConfig } from './apple/apple-config.js';
 import { appleTokenRevoker } from './apple/revoke.js';
 import { InvalidEnvError, loadReplayEnv, type ReplayEnv } from './config/env.js';
 import { safeError } from './logging/safe-error.js';
-import { PrivacyLogMismatchError } from './privacy-log/binding.js';
+import { PrivacyLogMismatchError, PrivacyLogUnboundError } from './privacy-log/binding.js';
 import { PrivacyLogUnprovisionedError, postgresPrivacyLog } from './privacy-log/log.js';
 import { replayExitCode, replayPrivacyLog } from './privacy-log/replay.js';
 import { deleteUserObjects, supabaseStorage } from './storage/storage.js';
@@ -47,6 +47,7 @@ try {
     // The health-data purge (issue #212) plugs in here once it exists.
     // The restore procedure runs this with the API and the worker stopped.
     workersStopped: true,
+    ...(env.PRIVACY_LOG_EXPECTED_INSTANCE === undefined ? {} : { expectedInstance: env.PRIVACY_LOG_EXPECTED_INSTANCE }),
   });
   exitCode = replayExitCode(summary);
   if (exitCode === 0) logger.info(summary, 'privacy event log replayed; the API and the worker may start');
@@ -61,8 +62,10 @@ try {
     error instanceof PrivacyLogUnprovisionedError
       ? 'privacy event log replay failed: the log database is not provisioned (wrong database or lost volume?)'
       : error instanceof PrivacyLogMismatchError
-        ? 'privacy event log replay failed: this is not the log the database is bound to (restore it from its backup, ADR-0007)'
-        : 'privacy event log replay failed; run it again',
+        ? 'privacy event log replay failed: this is not the log the database is bound to, or not the expected one (restore it from its backup, ADR-0007)'
+        : error instanceof PrivacyLogUnboundError
+          ? 'privacy event log replay failed: the restored database is not bound to a log; verify the log and name its identity in PRIVACY_LOG_EXPECTED_INSTANCE (ADR-0007)'
+          : 'privacy event log replay failed; run it again',
   );
   exitCode = 1;
 } finally {
