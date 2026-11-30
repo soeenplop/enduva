@@ -3,9 +3,18 @@ import type { AuthError, AuthOutcome } from '../auth/functions';
 import { m } from '../paraglide/messages.js';
 
 export const primaryButton =
-  'rounded-md bg-primary px-4 py-2 font-semibold text-on-primary disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 font-semibold text-on-primary hover:bg-primary-container hover:text-on-primary-container disabled:cursor-not-allowed disabled:opacity-60';
 export const secondaryButton =
-  'rounded-md border border-border px-4 py-2 font-semibold hover:bg-background disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex items-center justify-center rounded-md border border-border bg-surface px-4 py-2 font-semibold hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60';
+
+/** A Fjord card: `surface`, a 1 px outline and a 12 px radius, no shadow; 16 px padding on phones. */
+export const card = 'rounded-lg border border-border bg-surface p-4 sm:p-6';
+/** A page's `h1`: `headline-lg-mobile` (24/30 bold) below `lg`, `headline-lg` from it. */
+export const pageTitle = 'text-heading font-extrabold max-lg:text-title max-lg:leading-[1.875rem] max-lg:font-bold';
+/** The muted line under a page's `h1`: `body-sm` below `lg`, body text from it. */
+export const pageLead = 'text-muted max-lg:text-small';
+/** A section eyebrow above a card title (`label-sm`, capitals). */
+export const eyebrow = 'text-caption font-semibold tracking-wide uppercase';
 
 /** Shared look of inputs and selects: one fixed height, so Safari's native select doesn't come out shorter. */
 export const controlClass = 'h-11 min-w-0 rounded-md border border-border bg-surface px-3';
@@ -20,7 +29,7 @@ export function Field({ label, hint, control, ...input }: FieldProps) {
   const id = useId();
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="font-semibold">
+      <label htmlFor={id} className="text-small font-semibold">
         {label}
       </label>
       {control?.(id) ?? (

@@ -2,7 +2,17 @@ import type { MeUpdate } from '@enduva/api-client';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
-import { Field, formText, primaryButton, secondaryButton, selectControl, useHydrated } from '../components/form';
+import {
+  card,
+  Field,
+  formText,
+  pageLead,
+  pageTitle,
+  primaryButton,
+  secondaryButton,
+  selectControl,
+  useHydrated,
+} from '../components/form';
 import { ConsentCards } from '../consent/ConsentCard';
 import { consentsQuery } from '../consent/queries';
 import { m } from '../paraglide/messages.js';
@@ -73,17 +83,17 @@ function OnboardingPage() {
 
   const { me } = profile;
   return (
-    <section aria-labelledby="onboarding-title" className="flex max-w-xl flex-col gap-6">
-      <h1 id="onboarding-title" className="text-heading font-extrabold">
+    <section aria-labelledby="onboarding-title" className="flex max-w-xl flex-col gap-4 lg:gap-6">
+      <h1 id="onboarding-title" className={`${pageTitle}`}>
         {m.onboarding_title()}
       </h1>
-      <p className="text-muted">{m.onboarding_intro()}</p>
+      <p className={pageLead}>{m.onboarding_intro()}</p>
 
       <h2 className="text-lead font-bold">{m.onboarding_step_health()}</h2>
       <ConsentCards consents={consents} purposes={['health_data']} userId={me.id} />
 
       <h2 className="text-lead font-bold">{m.onboarding_step_body()}</h2>
-      <form id="onboarding-form" method="post" className="flex flex-col gap-4" onSubmit={finish}>
+      <form id="onboarding-form" method="post" className={`${card} flex flex-col gap-4`} onSubmit={finish}>
         <Field label={m.profile_birth_date()} name="birthDate" type="date" defaultValue={me.birthDate ?? ''} />
         <Field
           label={m.profile_sex()}

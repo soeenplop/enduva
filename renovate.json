@@ -13,7 +13,7 @@
   "semanticCommitScope": "deps",
   "minimumReleaseAge": "3 days",
   "prConcurrentLimit": 5,
-  "ignorePaths": ["**/node_modules/**", "spikes/**"],
+  "ignorePaths": ["**/node_modules/**"],
   "lockFileMaintenance": {
     "enabled": true,
     "schedule": ["* 0-5 1 * *"],
