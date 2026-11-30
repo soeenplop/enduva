@@ -63,13 +63,10 @@ export const getViewer = createServerFn({ method: 'GET' })
     return claims === null ? null : { id: claims.sub, email: claims.email };
   });
 
-/** What the sign-in forms need: the Turnstile site key and whether Google sign-in is enabled. */
+/** What the sign-in forms need: the Turnstile site key and which OAuth sign-ins are enabled. */
 export const getAuthOptions = createServerFn({ method: 'GET' })
   .middleware([serverErrors])
-  .handler(async () => ({
-    turnstileSiteKey: turnstileSiteKey(),
-    google: await gotrue.googleEnabled(),
-  }));
+  .handler(async () => ({ turnstileSiteKey: turnstileSiteKey(), ...(await gotrue.oauthProviders()) }));
 
 export const signUp = createServerFn({ method: 'POST' })
   .validator(credentials)
@@ -134,11 +131,11 @@ export const confirmEmail = createServerFn({ method: 'POST' })
     ),
   );
 
-/** Starts Google sign-in; the browser goes to the returned Auth URL, and `/auth/callback` finishes it. */
-export const startGoogleSignIn = createServerFn({ method: 'POST' })
+/** Starts Google or Apple sign-in; the browser goes to the returned Auth URL, and `/auth/callback` finishes it. */
+export const startOAuthSignIn = createServerFn({ method: 'POST' })
   .middleware([serverErrors])
-  .validator(z.object({ redirect: z.string().max(2048) }))
-  .handler(({ data }) => ({ url: beginOAuth('google', data.redirect) }));
+  .validator(z.object({ provider: z.enum(['google', 'apple']), redirect: z.string().max(2048) }))
+  .handler(({ data }) => ({ url: beginOAuth(data.provider, data.redirect) }));
 
 /**
  * Signs out. The cookies go in every case; `revoked` says whether Auth confirmed it ended the session. If it didn't

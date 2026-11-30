@@ -39,6 +39,7 @@ holds user data) at module scope. Loaders fill the cache with `context.queryClie
 | `ENDUVA_WEB_ORIGIN` | the server | This app's public origin (`https://app.enduva.de`): https makes the auth cookies `Secure` and `__Host-`, and it builds the OAuth callback URL. `server.mjs` serves every request at this origin, whatever the socket or `X-Forwarded-*` say, so server-function calls pass the `Origin` check behind TLS termination. Required in a production build, `pnpm dev` uses the request's origin |
 | `ENDUVA_TURNSTILE_SITE_KEY` | the server, sent to the sign-in pages | Turnstile site key (public). Required in a production build, `pnpm dev` defaults to Cloudflare's always-passing test key |
 | `ENDUVA_GLITCHTIP_DSN` | the server, sent to the browser | DSN of the GlitchTip `web` project (public). Unset or empty turns error tracking off (see Error tracking) |
+| `ENDUVA_APPLE_CLIENT_ID` | the server | Apple web Services ID for the re-auth before deletion. Default `de.enduva.web` |
 | `ENDUVA_MAP_STYLE_URL` | the server, for the map (task 1.6) | MapLibre style URL on the first-party tile proxy (`https://tiles.enduva.de/styles/liberty`, deploy README → Tile proxy), never OpenFreeMap directly. Required in a production build, `pnpm dev` defaults to the local proxy on port 3003 |
 
 Nothing is baked in at build time, so one image serves every environment. The browser never calls the API or Auth:
@@ -80,14 +81,24 @@ server functions ([`src/auth/functions.ts`](src/auth/functions.ts)), so no token
 - **Sign-out** ends the session at Auth and clears the cookies. If Auth can't confirm it (outage, or a session that
   could no longer be refreshed), the cookies still go, `signOut` answers `revoked: false` and the home page (`/?signedOut=local`, which never redirects) says that
   tokens already issued stay valid until they expire (at most an hour).
-- **Google** (PKCE): `startGoogleSignIn` keeps the verifier and the page to return to in an `HttpOnly` cookie for ten
+- **Google and Apple** (PKCE): `startOAuthSignIn` keeps the verifier and the page to return to in an `HttpOnly` cookie for ten
   minutes and sends the browser to Auth; [`/auth/callback`](src/routes/auth/callback.ts) redeems the code with it.
   Only a verified exchange spends that state, so a callback anyone can trigger leaves a pending sign-in alone.
   The sign-in page shows Google only when Auth reports the provider as enabled. Locally it is off: enabling it needs
-  your own OAuth client (`supabase/config.toml`).
+  your own OAuth client (`supabase/config.toml`). Apple works the same (Services ID `de.enduva.web`); it can't run
+  locally, since Apple returns only to registered https URLs.
+- **Apple tokens for account deletion** (task 0.14, [`src/auth/apple.server.ts`](src/auth/apple.server.ts)):
+  deleting an Apple account must revoke the Apple authorization, which needs an Apple refresh token at the API. After
+  an Apple sign-in the callback hands the provider refresh token Auth returned to `POST /v1/me/apple/tokens`, server
+  to server; the browser never sees it. If the API still has none (`GET /v1/me/apple`: linked, not revocable), the
+  delete step offers **Confirm with Apple**: an Apple authorization-code flow with the Services ID (state in an
+  `HttpOnly` cookie for ten minutes) that returns to [`/auth/apple`](src/routes/auth/apple.ts), where the web
+  server hands the code to the API, which redeems it with Apple. `/auth/apple` must be a return URL of the Services
+  ID and equal the API's `APPLE_WEB_REDIRECT_URI`. Deleting without it still works, and the page says how to remove
+  Enduva under Apple ID → Sign in with Apple.
 - **Return path:** `safeRedirect` ([`src/auth/redirect.ts`](src/auth/redirect.ts)) keeps only paths on this app and
   never the auth pages, checked after URL normalisation (dot segments can turn `/a/..//x` into `//x`).
-- **Pages:** `/sign-up`, `/sign-in` (password, magic link, Google), `/auth/confirm` and `/profile` (`GET`/`PATCH
+- **Pages:** `/sign-up`, `/sign-in` (password, magic link, Apple, Google), `/auth/confirm` and `/profile` (`GET`/`PATCH
   /v1/me` with `If-Match`; a conflict reloads the form with the current profile). Signing in or out reloads the page,
   so the query cache starts empty. A session the API refuses (`401`) is dropped, the cached viewer with it, and the
   page goes to sign-in. `/profile` re-reads the profile on every visit and shows the email of the session it read it

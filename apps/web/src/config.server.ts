@@ -62,3 +62,8 @@ export function turnstileSiteKey(): string {
 export function glitchtipDsn(): string | undefined {
   return env('ENDUVA_GLITCHTIP_DSN');
 }
+
+/** The web Services ID of Sign in with Apple, for the re-auth before account deletion (task 0.14). */
+export function appleWebClientId(): string {
+  return env('ENDUVA_APPLE_CLIENT_ID') ?? 'de.enduva.web';
+}

@@ -71,15 +71,29 @@ export async function verifyEmailLink(tokenHash: string): Promise<AuthResult<{ s
 export const refreshSession = async (refreshToken: string) =>
   toSession(await post('token?grant_type=refresh_token', { refresh_token: refreshToken }));
 
-/** Exchanges an OAuth authorization code for a session, with the PKCE verifier this browser holds. */
-export const exchangeCode = async (authCode: string, codeVerifier: string) =>
-  toSession(await post('token?grant_type=pkce', { auth_code: authCode, code_verifier: codeVerifier }));
+/**
+ * Exchanges an OAuth authorization code for a session, with the PKCE verifier this browser holds. Also returns the
+ * provider's refresh token if Auth passed one on (Apple: the API keeps it to revoke the authorization on account
+ * deletion). It stays on the server.
+ */
+export async function exchangeCode(
+  authCode: string,
+  codeVerifier: string,
+): Promise<AuthResult<AuthSession & { providerRefreshToken?: string }>> {
+  const result = await post('token?grant_type=pkce', { auth_code: authCode, code_verifier: codeVerifier });
+  const session = toSession(result);
+  if (!session.ok || !result.ok) return session;
+  const provider = (result.value as { provider_refresh_token?: unknown }).provider_refresh_token;
+  return typeof provider === 'string' && provider !== ''
+    ? { ok: true, value: { ...session.value, providerRefreshToken: provider } }
+    : session;
+}
 
 /** Ends this session at Auth (`scope=local`: the user's other devices stay signed in). */
 export const signOut = (accessToken: string) => post('logout?scope=local', {}, accessToken);
 
 /** The URL that starts an OAuth sign-in at Auth, which redirects back to `redirectTo` with `?code=`. */
-export function authorizeUrl(provider: 'google', redirectTo: string, codeChallenge: string): string {
+export function authorizeUrl(provider: OAuthProvider, redirectTo: string, codeChallenge: string): string {
   const url = new URL('auth/v1/authorize', authBaseUrl());
   url.search = new URLSearchParams({
     provider,
@@ -90,16 +104,18 @@ export function authorizeUrl(provider: 'google', redirectTo: string, codeChallen
   return url.href;
 }
 
-/** Whether Google sign-in is enabled for the project (Auth's public settings). False if Auth can't be asked. */
-export async function googleEnabled(): Promise<boolean> {
+export type OAuthProvider = 'google' | 'apple';
+
+/** Which OAuth sign-ins the project enables (Auth's public settings). None if Auth can't be asked. */
+export async function oauthProviders(): Promise<Record<OAuthProvider, boolean>> {
   try {
     const res = await fetch(new URL('auth/v1/settings', authBaseUrl()), {
       headers: { apikey: authPublishableKey() },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    const body = (await res.json()) as { external?: { google?: unknown } };
-    return res.ok && body.external?.google === true;
+    const body = (await res.json()) as { external?: { google?: unknown; apple?: unknown } };
+    return { google: res.ok && body.external?.google === true, apple: res.ok && body.external?.apple === true };
   } catch {
-    return false;
+    return { google: false, apple: false };
   }
 }

@@ -38,16 +38,25 @@ const signedIn = (id: string, tokens: [string, string, number], slot: 'a' | 'b' 
 
 /** Refresh calls wait for this before Auth answers, so a test can act while one is in flight. */
 let refreshGate: Promise<void> = Promise.resolve();
-const calls: { path: string; body: Record<string, unknown> }[] = [];
+const calls: { path: string; body: Record<string, unknown>; authorization?: string | undefined }[] = [];
 
 const stub = createServer((req, res) => {
   let raw = '';
   req.on('data', (chunk: Buffer) => (raw += chunk.toString()));
   req.on('end', () => {
     const body = raw === '' ? {} : (JSON.parse(raw) as Record<string, unknown>);
-    calls.push({ path: req.url ?? '', body });
+    calls.push({ path: req.url ?? '', body, authorization: req.headers.authorization });
     const json = (status: number, value: object) =>
       res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(value));
+    // Sign in with Apple (task 0.14): Auth passes Apple's refresh token on, and the API takes it.
+    if (req.url === '/auth/v1/token?grant_type=pkce' && body['auth_code'] === 'apple-code')
+      return json(200, {
+        access_token: 'apple.access.token',
+        refresh_token: 'refresh-1',
+        expires_at: 4_102_444_800,
+        provider_refresh_token: 'apple-refresh',
+      });
+    if (req.url === '/v1/me/apple/tokens') return void res.writeHead(204).end();
     if (req.url === '/auth/v1/token?grant_type=pkce' && body['auth_code'] === 'good-code')
       return body['code_verifier'] === VERIFIER
         ? json(200, { access_token: 'a.b.c', refresh_token: 'refresh-1', expires_at: 4_102_444_800 })
@@ -80,9 +89,10 @@ let server: Server;
 beforeAll(async () => {
   stub.listen(0, '127.0.0.1');
   await once(stub, 'listening');
+  const stubUrl = `http://127.0.0.1:${(stub.address() as AddressInfo).port}`;
   Object.assign(process.env, {
-    ENDUVA_API_URL: 'http://127.0.0.1:9',
-    ENDUVA_AUTH_URL: `http://127.0.0.1:${(stub.address() as AddressInfo).port}`,
+    ENDUVA_API_URL: stubUrl,
+    ENDUVA_AUTH_URL: stubUrl,
     ENDUVA_AUTH_PUBLISHABLE_KEY: 'sb_publishable_test',
     ENDUVA_WEB_ORIGIN: 'https://app.example',
   });
@@ -95,8 +105,8 @@ afterAll(() => {
   stub.close();
 });
 
-const oauthState = (redirect: string) =>
-  `__Host-enduva-oauth=${Buffer.from(JSON.stringify([VERIFIER, redirect])).toString('base64url')}`;
+const oauthState = (redirect: string, provider = 'google') =>
+  `__Host-enduva-oauth=${Buffer.from(JSON.stringify([VERIFIER, redirect, provider])).toString('base64url')}`;
 
 const callback = (query: string, cookie?: string) =>
   server.fetch(
@@ -164,6 +174,44 @@ describe('OAuth callback', () => {
     expect(res.headers.getSetCookie().some((c) => c.startsWith('__Host-enduva-login='))).toBe(false);
     // An unverified callback leaves a pending sign-in's state alone.
     expect(res.headers.getSetCookie().some((c) => c.startsWith('__Host-enduva-oauth='))).toBe(false);
+  });
+});
+
+describe('Sign in with Apple', () => {
+  const tokenCalls = () => calls.filter((call) => call.path === '/v1/me/apple/tokens');
+
+  it("hands Apple's refresh token from the callback to the API, never to the browser", async () => {
+    calls.length = 0;
+    const res = await callback('?code=apple-code', oauthState('/', 'apple'));
+    expect(res.headers.get('location')).toBe('https://app.example/');
+    expect(tokenCalls()).toEqual([
+      {
+        path: '/v1/me/apple/tokens',
+        body: { client: 'web', refreshToken: 'apple-refresh' },
+        authorization: 'Bearer apple.access.token',
+      },
+    ]);
+    expect(JSON.stringify([...res.headers])).not.toContain('apple-refresh');
+  });
+
+  it("doesn't hand over a provider token of another sign-in", async () => {
+    calls.length = 0;
+    await callback('?code=apple-code', oauthState('/', 'google'));
+    expect(tokenCalls()).toEqual([]);
+  });
+
+  const reauth = (query: string, cookie: string) =>
+    server.fetch(new Request(`http://internal:3000/auth/apple${query}`, { headers: { cookie } }));
+  const session = () => signedIn(LOGIN_A, [jwt('a@example.com'), 'refresh-a', 4_102_444_800]).header();
+
+  it('redeems the re-auth code through the API only with this browser state, then returns to the profile', async () => {
+    calls.length = 0;
+    const foreign = await reauth('?code=c1&state=other', `${session()}; __Host-enduva-apple=mine`);
+    expect(foreign.headers.get('location')).toBe('https://app.example/profile');
+    expect(tokenCalls()).toEqual([]);
+    const res = await reauth('?code=c1&state=mine', `${session()}; __Host-enduva-apple=mine`);
+    expect(res.headers.get('location')).toBe('https://app.example/profile');
+    expect(tokenCalls().map((call) => call.body)).toEqual([{ client: 'web', authorizationCode: 'c1' }]);
   });
 });
 

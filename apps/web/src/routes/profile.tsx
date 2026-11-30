@@ -8,7 +8,9 @@ import { getLocale, setLocale } from '../paraglide/runtime.js';
 import {
   type AccountDeletionResult,
   deleteAccount,
+  getAppleDeletionStatus,
   type Profile,
+  startAppleReauth,
   type ProfileSave,
   updateProfile,
 } from '../profile/functions';
@@ -352,6 +354,14 @@ function DeleteAccount({ userId, onDeleted }: Readonly<{ userId: string; onDelet
   const queryClient = useQueryClient();
   const hydrated = useHydrated();
   const [step, setStep] = useState<'idle' | 'confirm' | 'pending' | 'failed'>('idle');
+  // Apple accounts (task 0.14): the server must hold an Apple token to revoke the authorization on deletion.
+  const apple = useQuery({
+    queryKey: ['apple-deletion-status', userId],
+    queryFn: () => getAppleDeletionStatus(),
+    enabled: step !== 'idle',
+    staleTime: 0,
+  });
+  const appleReauth = apple.data?.linked === true && !apple.data.revocable;
 
   async function confirm() {
     setStep('pending');
@@ -387,6 +397,7 @@ function DeleteAccount({ userId, onDeleted }: Readonly<{ userId: string; onDelet
           <p role="alert" className="font-semibold">
             {m.profile_delete_confirm_text()}
           </p>
+          {appleReauth && <AppleReauth />}
           {step === 'failed' && <p className="text-danger">{m.profile_delete_error()}</p>}
           <div className="flex flex-wrap gap-3">
             <button type="button" className={dangerButton} disabled={step === 'pending'} onClick={() => void confirm()}>
@@ -404,5 +415,32 @@ function DeleteAccount({ userId, onDeleted }: Readonly<{ userId: string; onDelet
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * The account signs in with Apple but the server has no Apple token to revoke: confirm with Apple first, which
+ * hands the server one and comes back here. Deleting without it still works; then the user removes Enduva from
+ * their Apple ID themselves, as the second paragraph says.
+ */
+function AppleReauth() {
+  const [pending, setPending] = useState(false);
+  async function start() {
+    setPending(true);
+    try {
+      const { url } = await startAppleReauth();
+      window.location.assign(url);
+    } catch {
+      setPending(false);
+    }
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <p>{m.profile_delete_apple_text()}</p>
+      <button type="button" className={`${secondaryButton} self-start`} disabled={pending} onClick={() => void start()}>
+        {m.profile_delete_apple_button()}
+      </button>
+      <p className="text-muted">{m.profile_delete_apple_manual()}</p>
+    </div>
   );
 }
