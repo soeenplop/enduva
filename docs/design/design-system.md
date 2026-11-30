@@ -1,6 +1,6 @@
 # Enduva design system: Nordic Fjord
 
-Based on the owner's Stitch design "Enduva Nordic" (2026-11-29). The exported screens, screenshots and provenance
+Based on the owner's Stitch design "Enduva Nordic" (2026-11-29). The exported screens and provenance
 are in [`stitch/`](stitch/README.md). This file describes the system in our own terms. Stitch uses Material 3 role
 names (`surface-container-low`, `on-surface-variant`, …), and the table below maps them to our token names.
 

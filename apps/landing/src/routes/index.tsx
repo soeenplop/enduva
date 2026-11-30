@@ -15,7 +15,7 @@ export const Route = createFileRoute('/')({
 const facts = [
   { id: 'pillars', value: m.hero_fact_pillars_value, label: m.hero_fact_pillars_label },
   { id: 'health', value: m.hero_fact_health_value, label: m.hero_fact_health_label },
-  { id: 'food', value: m.hero_fact_food_value, label: m.hero_fact_food_label },
+  { id: 'consent', value: m.hero_fact_consent_value, label: m.hero_fact_consent_label },
 ] as const;
 
 const example = [
@@ -24,37 +24,27 @@ const example = [
   { id: 'carbs', label: m.example_carbs_label, value: m.example_carbs_value },
 ] as const;
 
-const imagePillars = [
+const imageCards = [
   {
     id: 'endurance',
     icon: 'bike',
     image: enduranceImage,
-    alt: m.pillar_endurance_image_alt,
-    title: m.pillar_endurance_title,
-    body: m.pillar_endurance_body,
+    alt: m.tour_endurance_image_alt,
+    title: m.tour_endurance_title,
+    body: m.tour_endurance_body,
   },
   {
     id: 'strength',
     icon: 'strength',
     image: strengthImage,
-    alt: m.pillar_strength_image_alt,
-    title: m.pillar_strength_title,
-    body: m.pillar_strength_body,
+    alt: m.tour_strength_image_alt,
+    title: m.tour_strength_title,
+    body: m.tour_strength_body,
   },
 ] as const;
 
-const platformPoints = [m.platforms_watch_point, m.platforms_iphone_point, m.platforms_web_point];
-
 const platforms: readonly { id: string; icon: IconName; title: () => string; body: () => string; os: () => string }[] =
   [
-    {
-      id: 'watch',
-      icon: 'watch',
-      title: m.platform_watch_title,
-      body: m.platform_watch_body,
-      os: () => 'watchOS 27',
-    },
-    { id: 'iphone', icon: 'phone', title: m.platform_iphone_title, body: m.platform_iphone_body, os: () => 'iOS 27' },
     {
       id: 'web',
       icon: 'laptop',
@@ -62,7 +52,31 @@ const platforms: readonly { id: string; icon: IconName; title: () => string; bod
       body: m.platform_web_body,
       os: m.platform_web_requirement,
     },
+    { id: 'iphone', icon: 'phone', title: m.platform_iphone_title, body: m.platform_iphone_body, os: () => 'iOS 27' },
+    {
+      id: 'watch',
+      icon: 'watch',
+      title: m.platform_watch_title,
+      body: m.platform_watch_body,
+      os: m.platform_watch_requirement,
+    },
   ];
+
+const faqs = [
+  { id: 'feed', question: m.faq_feed_question, answer: m.faq_feed_answer },
+  { id: 'food', question: m.faq_food_question, answer: m.faq_food_answer },
+  { id: 'consent', question: m.faq_consent_question, answer: m.faq_consent_answer },
+  { id: 'status', question: m.faq_status_question, answer: m.faq_status_answer },
+] as const;
+
+function TourCardTitle({ title, icon }: Readonly<{ title: string; icon: IconName }>) {
+  return (
+    <div className="tour-title">
+      <h3>{title}</h3>
+      <Icon name={icon} />
+    </div>
+  );
+}
 
 function Home() {
   return (
@@ -73,7 +87,7 @@ function Home() {
           <h1 id="hero-title">{m.hero_title()}</h1>
           <p className="lead">{m.hero_lead()}</p>
           <div className="actions">
-            <a className="button button-primary" href="#pillars">
+            <a className="button button-primary" href="#tour">
               {m.hero_cta()}
               <Icon name="arrow" size={18} />
             </a>
@@ -103,34 +117,28 @@ function Home() {
         </figure>
       </section>
 
-      <section id="pillars" className="band" aria-labelledby="pillars-title">
+      <section id="tour" className="band" aria-labelledby="tour-title">
         <div className="container">
           <div className="section-head">
-            <h2 id="pillars-title">{m.pillars_title()}</h2>
-            <p>{m.pillars_lead()}</p>
+            <h2 id="tour-title">{m.tour_title()}</h2>
+            <p>{m.tour_lead()}</p>
           </div>
-          <ul className="pillars">
-            {imagePillars.map((pillar) => (
-              <li key={pillar.id} className={`card pillar pillar-${pillar.id}`}>
-                <img src={pillar.image} alt={pillar.alt()} width={512} height={382} loading="lazy" decoding="async" />
-                <div className="pillar-body">
-                  <div className="pillar-title">
-                    <h3>{pillar.title()}</h3>
-                    <Icon name={pillar.icon} />
-                  </div>
-                  <p>{pillar.body()}</p>
+          <ul className="tour">
+            {imageCards.map((card) => (
+              <li key={card.id} className={`card tour-card tour-${card.id}`}>
+                <img src={card.image} alt={card.alt()} width={512} height={382} loading="lazy" decoding="async" />
+                <div className="tour-body">
+                  <TourCardTitle title={card.title()} icon={card.icon} />
+                  <p>{card.body()}</p>
                 </div>
               </li>
             ))}
-            <li className="card pillar pillar-nutrition">
-              <div className="pillar-body">
-                <div className="pillar-title">
-                  <h3>{m.pillar_nutrition_title()}</h3>
-                  <Icon name="restaurant" />
-                </div>
-                <p>{m.pillar_nutrition_body()}</p>
+            <li className="card tour-card tour-nutrition">
+              <div className="tour-body">
+                <TourCardTitle title={m.tour_nutrition_title()} icon="restaurant" />
+                <p>{m.tour_nutrition_body()}</p>
               </div>
-              <div className="macro-example">
+              <div className="tour-example">
                 <p className="macro-head">
                   <span>{m.macro_example_label()}</span>
                   <strong>{m.macro_example_total()}</strong>
@@ -145,6 +153,16 @@ function Home() {
                 </p>
               </div>
             </li>
+            <li className="card tour-card tour-coach">
+              <div className="tour-body">
+                <TourCardTitle title={m.tour_coach_title()} icon="sparkle" />
+                <p>{m.tour_coach_body()}</p>
+              </div>
+              <div className="tour-example">
+                <p className="coach-label">{m.coach_example_label()}</p>
+                <p className="coach-hint">{m.coach_example_body()}</p>
+              </div>
+            </li>
           </ul>
         </div>
       </section>
@@ -153,19 +171,11 @@ function Home() {
         <div className="platforms-copy">
           <h2 id="platforms-title">{m.platforms_title()}</h2>
           <p>{m.platforms_lead()}</p>
-          <ul className="checklist">
-            {platformPoints.map((point) => (
-              <li key={point()}>
-                <Icon name="check" />
-                <span>{point()}</span>
-              </li>
-            ))}
-          </ul>
         </div>
         <ul className="platform-tiles">
           {platforms.map((platform) => (
             <li key={platform.id} className="card platform">
-              <Icon name={platform.icon} size={28} />
+              <Icon name={platform.icon} size={24} />
               <div>
                 <h3>{platform.title()}</h3>
                 <p>{platform.body()}</p>
@@ -176,22 +186,17 @@ function Home() {
         </ul>
       </section>
 
-      <section id="ai" className="container section section-ai" aria-labelledby="ai-title">
-        <div className="card ai">
-          <h2 id="ai-title">{m.ai_title()}</h2>
-          <p>{m.ai_body()}</p>
-        </div>
-      </section>
-
-      <section className="container section-cta" aria-labelledby="cta-title">
-        <div className="cta">
-          <div>
-            <h2 id="cta-title">{m.cta_title()}</h2>
-            <p>{m.cta_body()}</p>
+      <section id="faq" className="band faq-band" aria-labelledby="faq-title">
+        <div className="container faq">
+          <h2 id="faq-title">{m.faq_title()}</h2>
+          <div className="faq-list">
+            {faqs.map((faq, index) => (
+              <details key={faq.id} className="card faq-item" open={index === 0}>
+                <summary>{faq.question()}</summary>
+                <p>{faq.answer()}</p>
+              </details>
+            ))}
           </div>
-          <a className="button button-on-primary" href={repositoryUrl}>
-            {m.cta_link()}
-          </a>
         </div>
       </section>
     </>

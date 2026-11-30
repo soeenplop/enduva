@@ -1,0 +1,127 @@
+<!DOCTYPE html><html lang="de"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enduva Nordic — KI-Coach Chat</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex bg-light-surface">
+
+    <!-- Persistent Left Sidebar -->
+    <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:justify-between min-h-screen bg-light-surface-container-low border-r border-light-outline-variant p-gutter-lg shrink-0">
+      <div class="flex flex-col gap-gutter-xl">
+        <a href="../web-dashboard-nordic/EnduvaWebDashboardNordic.html" class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded bg-light-primary text-light-on-primary">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">bolt</span>
+          </span>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Enduva</span>
+        </a>
+
+        <nav aria-label="App-Navigation" class="flex flex-col gap-gutter-xs">
+          <a href="../web-dashboard-nordic/EnduvaWebDashboardNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">today</span>
+            <span data-design-text-token="label-lg">Heute</span>
+          </a>
+          <a href="../endurance-list-web-nordic/EnduvaEnduranceListWebNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">directions_run</span>
+            <span data-design-text-token="label-lg">Ausdauer</span>
+          </a>
+          <a href="../strength-library-web-nordic/EnduvaStrengthLibraryWebNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">fitness_center</span>
+            <span data-design-text-token="label-lg">Kraft</span>
+          </a>
+          <a href="../nutrition-web-nordic/EnduvaNutritionWebNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">restaurant</span>
+            <span data-design-text-token="label-lg">Ernährung</span>
+          </a>
+          <a href="../plan-web-nordic/EnduvaPlanWebNordic.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary font-label text-label-lg">
+            <span class="material-symbols-outlined text-body-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">calendar_month</span>
+            <span data-design-text-token="label-lg">Wochenplan</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm pt-gutter-md border-t border-light-outline-variant">
+        <img src="images/avatar_lukas.jpg" alt="Lukas Weber" class="w-10 h-10 rounded-full object-cover border border-light-outline-variant" data-stitch-original-src="322de65ca5405ba6===../../images/avatar_lukas.jpg">
+        <div class="flex flex-col">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Lukas Weber</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">KI-Kontingent: 14 / 20</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="bg-light-surface border-b border-light-outline-variant px-gutter-xl h-16 flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <a href="../plan-web-nordic/EnduvaPlanWebNordic.html" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_back</span>
+            <span>Zurück zum Wochenplan</span>
+          </a>
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">KI-Coach</h1>
+        </div>
+
+        <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">delete_sweep</span>
+          <span>Verlauf löschen</span>
+        </button>
+      </header>
+
+      <main class="p-gutter-xl max-w-4xl w-full mx-auto flex-1 flex flex-col justify-between gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-md">
+          <!-- Read-only Data References -->
+          <div class="p-gutter-md rounded-md bg-light-surface-container-low border border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+            <span class="font-label text-label-sm text-light-on-surface-variant">Aktiver Datenbezug (nur lesend):</span>
+            <div class="flex flex-wrap gap-gutter-xs tabular-nums">
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant font-label text-label-sm text-light-primary">Tagesform 86 %</span>
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant font-label text-label-sm text-light-on-surface">CTL 64 · TSB -7</span>
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant font-label text-label-sm text-light-secondary">Core &amp; Beine 45 Min</span>
+            </div>
+          </div>
+
+          <!-- Chat Thread -->
+          <div class="flex flex-col gap-gutter-md">
+            <div class="self-end max-w-xl bg-light-primary text-light-on-primary rounded-md p-gutter-md">
+              <p class="font-body text-body-md">
+                Meine Beine fühlen sich nach dem Krafttraining heute Morgen etwas schwer an. Soll ich den Tempodauerlauf (14,2 km) um 16:30 Uhr trotzdem wie geplant laufen?
+              </p>
+            </div>
+
+            <div class="self-start max-w-2xl bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="flex items-center gap-gutter-xs text-light-primary">
+                <span class="material-symbols-outlined text-body-lg" aria-hidden="true">auto_awesome</span>
+                <span class="font-label text-label-lg">Enduva Coach</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface text-pretty">
+                Deine Tagesform liegt bei soliden 86 % (Ruhepuls 47 bpm), aber dein aktueller TSB von -7 zeigt eine leichte Vorermüdung durch 4.820 kg Bein-Volumen am Vormittag.
+              </p>
+              <p class="font-body text-body-md text-light-on-surface text-pretty">
+                <strong>Empfehlung:</strong> Laufe die 14,2 km, aber starte die ersten 3 km bewusst in Zone 2 (ca. 5:05 /km) und gehe nur bei lockerem Muskelgefühl auf 4:40 /km. Denke an 30–40 g schnelle Kohlenhydrate vor dem Start.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Input & Medical Disclaimer -->
+        <div class="flex flex-col gap-gutter-sm">
+          <form class="flex items-center gap-gutter-sm">
+            <input type="text" placeholder="Frage zu Training, Regeneration oder Ernährung stellen…" class="flex-1 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md">
+            <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg shrink-0">
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">send</span>
+              <span>Senden</span>
+            </button>
+          </form>
+          <p class="font-body text-body-sm text-light-on-surface-variant text-center">
+            Hinweis: KI-Antworten dienen der Trainingsorientierung und ersetzen keine ärztliche oder sportmedizinische Beratung.
+          </p>
+        </div>
+      </main>
+    </div>
+  </div>
+
+
+</body></html>
