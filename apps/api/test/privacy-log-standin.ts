@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import pg from 'pg';
 
-// The local stand-in for the `privacy-log` Postgres (ADR-0003): a database of its own on the LOCAL Supabase Postgres,
+// The local stand-in for the `privacy-log` Postgres (ADR-0007): a database of its own on the LOCAL Supabase Postgres,
 // outside the `postgres` database that a "restore" replaces. One fresh database per suite; dropped afterwards.
 
 const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
