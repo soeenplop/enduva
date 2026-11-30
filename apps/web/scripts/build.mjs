@@ -6,7 +6,7 @@
 // ship. Same check as apps/landing/scripts/build.mjs.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const app = join(import.meta.dirname, '..');
@@ -57,3 +57,9 @@ if (drift.length > 0) {
 }
 assertCheckoutIndependent();
 console.log(`ok   route tree and Paraglide output identical after vite build (${after.size} files)`);
+
+// The favicon and touch icon from assets/brand/final/web, served from the root like public/ (licenses/).
+const brand = join(app, '..', '..', 'assets', 'brand', 'final', 'web');
+for (const name of ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png']) {
+  copyFileSync(join(brand, name), join(app, 'dist', 'client', name));
+}
