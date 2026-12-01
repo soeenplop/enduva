@@ -19,7 +19,16 @@ export const baseLocale = settings.baseLocale;
  * /de/… and /en/…; nothing is prerendered without a prefix. `/` itself is the static language
  * picker written by scripts/build.mjs.
  */
-export const pagePaths = ['/', '/imprint/', '/privacy/', '/terms/', '/disclaimer/', '/data-sources/'];
+export const pagePaths = ['/', '/imprint/', '/privacy/', '/terms/', '/disclaimer/', '/data-sources/', '/contact/'];
+
+/** The contact form's endpoint in the API (#281). The API allows this site's origin through CORS. */
+export const contactEndpoint = 'https://api.enduva.de/v1/contact';
+
+/**
+ * Public Turnstile site key of the contact form: the production widget the web app's sign-in uses too. Its secret is
+ * the API's `TURNSTILE_SECRET`; the widget must list the site's host name in Cloudflare.
+ */
+export const turnstileSiteKey = '0x4AAAAAAGXBOONCBWDjvHnR';
 
 /** `/imprint/` → `/de/imprint/`. */
 export const localizedPath = (locale, path) => `/${locale}${path}`;

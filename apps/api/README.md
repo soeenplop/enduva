@@ -45,6 +45,9 @@ process with exit code 1 and a list of the offending variable names (never their
 | `APPLE_IOS_CLIENT_ID` / `APPLE_WEB_CLIENT_ID` | `de.enduva.app` / `de.enduva.web` | Apple client IDs: the bundle ID and the web Services ID |
 | `APPLE_WEB_REDIRECT_URI` | `https://app.enduva.de/auth/apple` | Return URL of the web re-auth, registered on the Services ID |
 | `APPLE_AUTH_URL` | `https://appleid.apple.com` | Apple's auth server (a stub in tests) |
+| `TURNSTILE_SECRET` + `RESEND_API_KEY` | unset | Contact form (`POST /v1/contact`, #281), set together: Turnstile widget secret and sending-only Resend API key. Unset: answers `503 contact_unavailable`. Never logged |
+| `CONTACT_TO` / `CONTACT_FROM` | `hello@binda.one` / `Enduva <noreply@enduva.de>` | Recipient inbox and verified Resend sender for `POST /v1/contact`; the user's address goes into `Reply-To` |
+| `CONTACT_ORIGINS` | `https://enduva.de` | Comma-separated exact origins allowed by CORS on `/v1/contact` (scheme, host and optional port; no path or trailing slash) |
 | `AUTH_JWT_ALGORITHM` | `ES256` | The one asymmetric algorithm the project signs access tokens with: `ES256` or `RS256`. HS256 and `none` are never accepted |
 
 Locally, start the database with `pnpm --filter @enduva/db db:start` and `db:reset` ([`packages/db`](../db/README.md)).
@@ -156,7 +159,7 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   Postgres' message, detail, hint or where. This holds for every database log path (request errors, readiness,
   idle client errors).
 - **Authentication:** a global guard ([`src/auth`](src/auth)) requires `Authorization: Bearer <access token>` on every
-  route not marked `@Public()` (only health is). The token must verify against Supabase's JWKS with exactly
+  route not marked `@Public()` (only health and `POST /v1/contact` are). The token must verify against Supabase's JWKS with exactly
   `AUTH_JWT_ALGORITHM`, carry the exact `AUTH_ISSUER` as `iss`, `aud` and `role` `authenticated`, a valid `exp` and an
   `iat` not in the future (10 s clock skew), a UUID `sub` and `session_id`, and not be an anonymous user's. The JWKS
   is cached for 10 minutes and refetched when a token names an unknown key ID (rotation); every fetch attempt, a

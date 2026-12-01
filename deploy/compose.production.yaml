@@ -23,8 +23,9 @@ services:
       # Transaction pooler as enduva_api_login (apps/api README, Environment).
       DATABASE_URL: ${API_DATABASE_URL:?}
       AUTH_ISSUER: ${AUTH_ISSUER:?}
-      # Traefik's own address(es) only, never the dokploy-network subnet (apps/api README, Client IPs).
-      TRUST_PROXY: ${TRUST_PROXY:-}
+      # Traefik's own address(es) only, never the dokploy-network subnet (apps/api README, Client IPs). Required so
+      # public per-IP rate limits (e.g. POST /v1/contact) bucket each visitor separately instead of Traefik's peer IP.
+      TRUST_PROXY: ${TRUST_PROXY:?}
       # GlitchTip DSN of the `api` project; empty turns error tracking off (apps/api README, Error tracking).
       GLITCHTIP_DSN: ${API_GLITCHTIP_DSN:-}
       # Storage, server side only: the API streams private files (data exports) to their owner (apps/api README,
@@ -41,6 +42,10 @@ services:
       # consent changes are recorded there first.
       PRIVACY_LOG_ENABLED: ${PRIVACY_LOG_ENABLED:-true}
       PRIVACY_LOG_DATABASE_URL: postgresql://privacy_log_app:${PRIVACY_LOG_APP_PASSWORD:-}@privacy-log:5432/privacy_log
+      # Contact form on the landing page (#281, apps/api README, Environment): Turnstile secret of the shared widget
+      # and the sending-only Resend key. Never sent to a client.
+      TURNSTILE_SECRET: ${TURNSTILE_SECRET:?}
+      RESEND_API_KEY: ${RESEND_API_KEY:?}
     depends_on:
       # Only with the `privacy-log` profile (see the top of this file).
       privacy-log-migrate:

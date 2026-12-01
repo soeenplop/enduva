@@ -25,7 +25,28 @@ describe('loadEnv', () => {
       APPLE_IOS_CLIENT_ID: 'de.enduva.app',
       APPLE_WEB_CLIENT_ID: 'de.enduva.web',
       APPLE_WEB_REDIRECT_URI: 'https://app.enduva.de/auth/apple',
+      CONTACT_TO: 'hello@binda.one',
+      CONTACT_FROM: 'Enduva <noreply@enduva.de>',
+      CONTACT_ORIGINS: ['https://enduva.de'],
     });
+  });
+
+  it('takes the contact form secrets together and exact origins only, without echoing the secrets', () => {
+    const base = { AUTH_ISSUER: issuer, DATABASE_URL: url };
+    expect(() => loadEnv({ ...base, TURNSTILE_SECRET: 's3cret-turnstile' })).toThrow(
+      'RESEND_API_KEY: must be set together with TURNSTILE_SECRET',
+    );
+    expect(() => loadEnv({ ...base, TURNSTILE_SECRET: 's3cret-turnstile' })).not.toThrow(/s3cret-turnstile/);
+    expect(loadEnv({ ...base, TURNSTILE_SECRET: 't', RESEND_API_KEY: 'r' })).toMatchObject({
+      TURNSTILE_SECRET: 't',
+      RESEND_API_KEY: 'r',
+    });
+    expect(loadEnv({ ...base, CONTACT_ORIGINS: 'https://enduva.de, http://127.0.0.1:3002' }).CONTACT_ORIGINS).toEqual([
+      'https://enduva.de',
+      'http://127.0.0.1:3002',
+    ]);
+    expect(() => loadEnv({ ...base, CONTACT_ORIGINS: 'https://enduva.de/' })).toThrow('CONTACT_ORIGINS: must be');
+    expect(() => loadEnv({ ...base, CONTACT_TO: 'nobody' })).toThrow('CONTACT_TO');
   });
 
   it('coerces numbers', () => {

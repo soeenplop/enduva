@@ -4,6 +4,7 @@ import { m } from '../paraglide/messages.js';
 
 /** The public pages that share this layout, in the order of the section switcher (as in Stitch). */
 const legalPages = [
+  { to: '/contact/', label: m.page_contact },
   { to: '/data-sources/', label: m.page_data_sources },
   { to: '/disclaimer/', label: m.page_disclaimer },
   { to: '/imprint/', label: m.page_imprint },

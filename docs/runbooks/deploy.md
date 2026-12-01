@@ -91,7 +91,7 @@ its environment and its domains, with DNS already resolving. To set it up from s
    | `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
    | `SUPABASE_PUBLISHABLE_KEY` | Production publishable key |
    | `SUPABASE_SECRET_KEY` | Production secret key (`sb_secret_…`), server side only: the worker (account deletion, data export) and the API (streaming data exports). Create a dedicated one in the dashboard (API Keys → Secret keys) |
-   | `TRUST_PROXY` | Traefik's address on `dokploy-network` (see below), or empty |
+   | `TRUST_PROXY` | **Required:** Traefik's exact address on `dokploy-network` (see below). Without it, Express sees Traefik's IP for every visitor and public rate limits like `POST /v1/contact` (5 / 10 min) collapse into one shared bucket |
    | `APPLE_SIGNIN_TEAM_ID`, `APPLE_SIGNIN_KEY_ID` | Apple Team ID (`4K9Y59Z87Y`) and the Key ID of the "Enduva Sign in with Apple" key. API and worker |
    | `APPLE_SIGNIN_P8` | That key's `.p8` PEM, **base64-encoded** (`base64 -i AuthKey_<key id>.p8`). API (redeems Apple codes) and worker (revokes Apple tokens on account deletion). The owner owns the key |
    | `APPLE_TOKEN_ENCRYPTION_KEY` | 32 random bytes, base64 (`openssl rand -base64 32`): encrypts the stored Apple refresh tokens. API and worker. Losing it only means stored tokens can't be revoked any more (users re-authenticate on deletion); never rotate it without re-encrypting |
@@ -99,11 +99,13 @@ its environment and its domains, with DNS already resolving. To set it up from s
    | `PRIVACY_LOG_APP_PASSWORD` | Password of the log's runtime role `privacy_log_app` (INSERT and SELECT only), used by the API and the worker. Same format (`openssl rand -hex 32`), different from the owner password. `privacy-log-migrate` sets it on every deploy, so rotating it is a redeploy |
    | `COMPOSE_PROFILES` | `privacy-log`: starts the privacy event log's Postgres and its one-shot `privacy-log-migrate` ([ADR-0007 → Modes](../adr/0007-privacy-event-log.md#modes)). Leave it out only together with `PRIVACY_LOG_ENABLED=false`: an enabled API without its log refuses to start (missing password) or isn't ready (`503 privacy_log_unavailable`), which fails the deploy's smoke test |
    | `PRIVACY_LOG_ENABLED` | Optional, default `true`. `false` runs the stack without the privacy event log (no profile, no log passwords needed): deletions and consent changes are not logged, readiness reports `"privacyLog": "disabled"` and the restore replay refuses to run, so a restore can bring deleted accounts and withdrawn consents back. An owner decision; see ADR-0007 → Modes |
+   | `TURNSTILE_SECRET` | Secret of the production Cloudflare Turnstile widget (`0x4AAAAAAGXBOONCBWDjvHnR`, the same one Supabase Auth uses). API only (`POST /v1/contact`). The widget in Cloudflare must list both `app.enduva.de` and `enduva.de` |
+   | `RESEND_API_KEY` | Sending-only Resend API key (the same one Supabase Auth and GlitchTip send with). API only (`POST /v1/contact`) |
    | `API_GLITCHTIP_DSN`, `WORKER_GLITCHTIP_DSN`, `WEB_GLITCHTIP_DSN` | DSNs of the GlitchTip `api`, `worker` and `web` projects, or empty (error tracking off) |
 
    Fixed in `deploy/compose.production.yaml`, not in Dokploy: `ENDUVA_WEB_ORIGIN=https://app.enduva.de` and the
    production Turnstile site key `ENDUVA_TURNSTILE_SITE_KEY=0x4AAAAAAGXBOONCBWDjvHnR` (public; its secret is set in
-   Supabase Auth by the bootstrap).
+   Supabase Auth by the bootstrap and in Dokploy as `TURNSTILE_SECRET` for the contact form).
 
    Generate both login passwords (32+ random characters) in your password manager now. You set them in the
    database after the first deploy.

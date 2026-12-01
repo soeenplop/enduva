@@ -10,6 +10,77 @@ public import Foundation
 extension Components {
     /// Types generated from the `#/components/schemas` section of the OpenAPI document.
     public enum Schemas {
+        /// - Remark: Generated from `#/components/schemas/ContactMessage`.
+        public struct ContactMessage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ContactMessage/name`.
+            public var name: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ContactMessage/email`.
+            public var email: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ContactMessage/message`.
+            public var message: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ContactMessage/turnstileToken`.
+            public var turnstileToken: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ContactMessage/website`.
+            public var website: Swift.String?
+            /// Creates a new `ContactMessage`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - email:
+            ///   - message:
+            ///   - turnstileToken:
+            ///   - website:
+            public init(
+                name: Swift.String? = nil,
+                email: Swift.String,
+                message: Swift.String,
+                turnstileToken: Swift.String,
+                website: Swift.String? = nil
+            ) {
+                self.name = name
+                self.email = email
+                self.message = message
+                self.turnstileToken = turnstileToken
+                self.website = website
+            }
+            public enum CodingKeys: String, CodingKey {
+                case name
+                case email
+                case message
+                case turnstileToken
+                case website
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.name = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self.email = try container.decode(
+                    Swift.String.self,
+                    forKey: .email
+                )
+                self.message = try container.decode(
+                    Swift.String.self,
+                    forKey: .message
+                )
+                self.turnstileToken = try container.decode(
+                    Swift.String.self,
+                    forKey: .turnstileToken
+                )
+                self.website = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .website
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "name",
+                    "email",
+                    "message",
+                    "turnstileToken",
+                    "website"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/MeUpdate`.
         public struct MeUpdate: Codable, Hashable, Sendable {
             /// Trimmed first (leading and trailing white space); then 1 to 100 characters, no control characters
@@ -863,7 +934,7 @@ extension Components {
             public var title: Swift.String
             /// - Remark: Generated from `#/components/schemas/Problem/status`.
             public var status: Swift.Int
-            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, forbidden, consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable
+            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, forbidden, consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable
             ///
             /// - Remark: Generated from `#/components/schemas/Problem/code`.
             public var code: Swift.String
@@ -875,7 +946,7 @@ extension Components {
             ///   - _type: `about:blank`: `title` is the status phrase and `code` tells errors apart
             ///   - title:
             ///   - status:
-            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, forbidden, consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable
+            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, forbidden, consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable
             ///   - detail:
             public init(
                 _type: Swift.String,
