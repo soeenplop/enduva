@@ -105,6 +105,8 @@ export async function startApi(stack: LocalStack) {
       LOG_LEVEL: 'warn',
       DATABASE_URL: stack.poolerUrl,
       AUTH_ISSUER: `${stack.authUrl}/auth/v1`,
+      SUPABASE_URL: stack.authUrl,
+      SUPABASE_SECRET_KEY: stack.secretKey,
       PRIVACY_LOG_DATABASE_URL: privacyLog,
       // The tests sign in and save more often than a person would.
       THROTTLE_LIMIT: '10000',
