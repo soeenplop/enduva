@@ -340,7 +340,7 @@ public enum Operations {
             }
         }
     }
-    /// Readiness: the database is reachable
+    /// Readiness: the database is reachable and the privacy event log, if enabled, is usable
     ///
     /// - Remark: HTTP `GET /v1/health/ready`.
     /// - Remark: Generated from `#/paths//v1/health/ready/get(getReadiness)`.
@@ -615,7 +615,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `database_unavailable`
+            /// `database_unavailable` or `privacy_log_unavailable` (enabled but unusable, ADR-0007)
             ///
             /// - Remark: Generated from `#/paths//v1/health/ready/get(getReadiness)/responses/503`.
             ///

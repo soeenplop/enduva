@@ -177,7 +177,7 @@ public struct Client: APIProtocol {
             }
         )
     }
-    /// Readiness: the database is reachable
+    /// Readiness: the database is reachable and the privacy event log, if enabled, is usable
     ///
     /// - Remark: HTTP `GET /v1/health/ready`.
     /// - Remark: Generated from `#/paths//v1/health/ready/get(getReadiness)`.

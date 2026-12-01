@@ -111,6 +111,43 @@ const supabaseTogether = (env: { SUPABASE_URL?: string | undefined; SUPABASE_SEC
   (env.SUPABASE_URL === undefined) === (env.SUPABASE_SECRET_KEY === undefined);
 const supabaseTogetherError = { error: 'must be set together with SUPABASE_URL', path: ['SUPABASE_SECRET_KEY'] };
 
+/**
+ * Whether the privacy event log is in use (ADR-0007 → Modes). `false`: no connection to it is made, deletions and
+ * consent changes proceed without being logged, nothing is bound or reconciled, and the replay refuses to run.
+ */
+const privacyLogEnabled = z
+  .enum(['true', 'false'], { error: 'must be true or false' })
+  .default('true')
+  .transform((value) => value === 'true');
+
+/** Parses a `PRIVACY_LOG_ENABLED` value with the same rule as the env schemas (the replay checks it on its own). */
+export function parsePrivacyLogEnabled(value: string | undefined): boolean {
+  const result = privacyLogEnabled.safeParse(value);
+  if (!result.success) throw new InvalidEnvError('Invalid environment:\n  PRIVACY_LOG_ENABLED: must be true or false');
+  return result.data;
+}
+
+/**
+ * Enabled mode fails closed (ADR-0007 → Modes), whatever the deployment around it does: a log URL without a password
+ * can never work, and in production an enabled log must be configured.
+ */
+const privacyLogUsable = (env: {
+  NODE_ENV: string;
+  PRIVACY_LOG_ENABLED: boolean;
+  PRIVACY_LOG_DATABASE_URL?: string | undefined;
+}) =>
+  !env.PRIVACY_LOG_ENABLED ||
+  (env.PRIVACY_LOG_DATABASE_URL === undefined
+    ? env.NODE_ENV !== 'production'
+    : (URL.parse(env.PRIVACY_LOG_DATABASE_URL)?.password ?? '') !== '');
+const privacyLogUsableError = {
+  error: 'must be set, with a password, while PRIVACY_LOG_ENABLED is true (required in production; ADR-0007 → Modes)',
+  path: ['PRIVACY_LOG_DATABASE_URL'],
+};
+
+/** The privacy event log's own Postgres (ADR-0007), outside the Supabase project. */
+const privacyLogUrl = z.url({ protocol: /^postgres(ql)?$/, error: 'must be a postgres:// or postgresql:// URL' });
+
 /** A 10-character Apple Team or Key ID. */
 const appleId = z
   .string()
@@ -191,10 +228,8 @@ export const envSchema = z
      * The privacy event log's Postgres (ADR-0007), outside the Supabase project. Without it account deletions and
      * consent changes answer `503 privacy_log_unavailable`. Carries a password: never logged.
      */
-    PRIVACY_LOG_DATABASE_URL: z
-      .string()
-      .regex(/^postgres(ql)?:\/\/[^\s]+$/, 'must be a postgresql:// URL')
-      .optional(),
+    PRIVACY_LOG_ENABLED: privacyLogEnabled,
+    PRIVACY_LOG_DATABASE_URL: privacyLogUrl.optional(),
     /** Apple client IDs: the iOS bundle ID and the web Services ID. A token is revoked with the one it came from. */
     APPLE_IOS_CLIENT_ID: z.string().min(1).default('de.enduva.app'),
     APPLE_WEB_CLIENT_ID: z.string().min(1).default('de.enduva.web'),
@@ -202,7 +237,8 @@ export const envSchema = z
     APPLE_WEB_REDIRECT_URI: z.url({ protocol: /^https?$/ }).default('https://app.enduva.de/auth/apple'),
   })
   .refine(supabaseTogether, supabaseTogetherError)
-  .refine(appleTogether, appleTogetherError);
+  .refine(appleTogether, appleTogetherError)
+  .refine(privacyLogUsable, privacyLogUsableError);
 
 export type Env = z.output<typeof envSchema>;
 
@@ -227,6 +263,7 @@ export const workerEnvSchema = z
      * The privacy event log (ADR-0007), as its runtime role: the worker records deletions that are in the log but not
      * in the database. Unset: it doesn't. Carries a password: never logged.
      */
+    PRIVACY_LOG_ENABLED: privacyLogEnabled,
     PRIVACY_LOG_DATABASE_URL: z
       .string()
       .regex(/^postgres(ql)?:\/\/[^\s]+$/, 'must be a postgresql:// URL')
@@ -234,9 +271,41 @@ export const workerEnvSchema = z
     ...appleFields,
   })
   .refine(supabaseTogether, supabaseTogetherError)
-  .refine(appleTogether, appleTogetherError);
+  .refine(appleTogether, appleTogetherError)
+  .refine(privacyLogUsable, privacyLogUsableError);
 
 export type WorkerEnv = z.output<typeof workerEnvSchema>;
+
+/**
+ * Environment of the privacy-log replay (`dist/privacy-replay.js`, ADR-0007), run against a restored system before
+ * the API and the worker start. It records deletions and consents as the API login and purges as the worker login.
+ */
+export const replayEnvSchema = z
+  .object({
+    NODE_ENV: nodeEnv,
+    LOG_LEVEL: logLevel,
+    API_DATABASE_URL: databaseUrl(API_LOGIN),
+    WORKER_DATABASE_URL: databaseUrl(WORKER_LOGIN),
+    /** Never logged. */
+    PRIVACY_LOG_DATABASE_URL: privacyLogUrl,
+    /**
+     * For a restored database that isn't bound to a log yet only (ADR-0007): the identity of the log to replay, which
+     * the operator read from that log and verified. Replay binds the database to it, and only if the log matches.
+     */
+    PRIVACY_LOG_EXPECTED_INSTANCE: z.uuid().optional(),
+    SUPABASE_URL: supabaseUrl.unwrap(),
+    /** Never logged. */
+    SUPABASE_SECRET_KEY: supabaseSecretKey.unwrap(),
+    ...appleFields,
+  })
+  .refine(appleTogether, appleTogetherError);
+
+export type ReplayEnv = z.output<typeof replayEnvSchema>;
+
+/** Parses the replay's environment, with the same error rules as `loadEnv`. */
+export function loadReplayEnv(source: Readonly<Record<string, string | undefined>>): ReplayEnv {
+  return parseEnv(replayEnvSchema, source);
+}
 
 export class InvalidEnvError extends Error {
   override readonly name = 'InvalidEnvError';
