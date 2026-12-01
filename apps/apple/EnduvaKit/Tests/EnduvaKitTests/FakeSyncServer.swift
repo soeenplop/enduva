@@ -70,15 +70,27 @@ actor FakeSyncServer: SyncTransport {
             changes: changes.map(record), cursor: String(changes.last?.value.seq ?? after), hasMore: false)
     }
 
+    /// A write another device makes while the next snapshot is being paged, after its first page.
+    private var writeDuringSnapshot: SyncMutation?
+    func writeDuringNextSnapshot(_ mutation: SyncMutation) { writeDuringSnapshot = mutation }
+
+    /// Pages by offset; the page token carries the watermark `W` read with the first page, and every page holds only
+    /// live rows with `seq <= W`, like the API. A row written later arrives by the pull from `W`.
     func snapshot(page: String?) async throws(SyncTransportError) -> SyncSnapshotPage {
         guard !offline else { throw .unavailable }
-        let live = rows.filter { !$0.value.deleted }.sorted { $0.key < $1.key }
-        let start = page.flatMap(Int.init) ?? 0
+        let token = page?.split(separator: ":").compactMap { Int($0) }
+        let (start, watermark) = (token?.first ?? 0, token?.last ?? seq)
+        let live = rows.filter { !$0.value.deleted && $0.value.seq <= watermark }.sorted { $0.key < $1.key }
         let end = min(start + snapshotPage, live.count)
         let last = end == live.count
+        if let mutation = writeDuringSnapshot {
+            writeDuringSnapshot = nil
+            seq += 1
+            pushes.append([apply(mutation)])
+        }
         return SyncSnapshotPage(
-            records: live[start..<end].map(record), nextPage: last ? nil : String(end), cursor: last ? String(seq) : nil
-        )
+            records: live[start..<end].map(record), nextPage: last ? nil : "\(end):\(watermark)",
+            cursor: last ? String(watermark) : nil)
     }
 
     private func apply(_ mutation: SyncMutation) -> SyncResult {

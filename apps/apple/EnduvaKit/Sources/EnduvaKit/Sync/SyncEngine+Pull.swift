@@ -108,6 +108,10 @@ extension SyncEngine {
             let key = Self.rowKey(row.entityKey, row.entityId)
             if let record = server.removeValue(forKey: key) {
                 row.setServer(record)
+            } else if row.deleted && !pending.contains(key) {
+                // A local tombstone. The snapshot has live rows only, but the server may still hold it, and its
+                // payload is the user's undo: kept as it is. A restore after its purge is answered `gone`.
+                continue
             } else {
                 // Not live up to the watermark: deleted, purged or never there. A newer write arrives by pull.
                 row.serverVersion = nil

@@ -329,6 +329,51 @@ func texts(_ engine: SyncEngine) async throws -> [UUID: String] {
         #expect(try await watch.notices().isEmpty)
     }
 
+    @Test func aResyncKeepsTheUndoOfAFreshDelete() async throws {
+        let (phone, watch) = (try device(server), try device(server))
+        let fresh = try await phone.create(Note.self, note("a"))
+        let unrelated = try await phone.create(Note.self, note("u"))
+        #expect(await phone.sync() == .synced)
+        #expect(await watch.sync() == .synced)
+        try await watch.delete(Note.self, id: unrelated)
+        #expect(await watch.sync() == .synced)
+        await server.purge()
+
+        // The push applies the delete, then the pull hits the purge mark (410) and resyncs.
+        try await phone.delete(Note.self, id: fresh)
+        #expect(await phone.sync() == .synced)
+        #expect(await server.row(fresh)?.deleted == true)
+        try await phone.restore(Note.self, id: fresh)
+        #expect(await phone.sync() == .synced)
+        #expect(await server.texts() == [fresh: "a"])
+        #expect(await server.row(fresh)?.version == 3)
+        #expect(try await phone.notices().isEmpty)
+    }
+
+    @Test func aRowWrittenDuringTheSnapshotArrivesByTheFollowingPull() async throws {
+        let (phone, watch) = (try device(server), try device(server))
+        let ids = [
+            try await phone.create(Note.self, note("1")), try await phone.create(Note.self, note("2")),
+            try await phone.create(Note.self, note("3")),
+        ]
+        let gone = try await phone.create(Note.self, note("x"))
+        #expect(await phone.sync() == .synced)
+        #expect(await watch.sync() == .synced)
+        try await phone.delete(Note.self, id: gone)
+        #expect(await phone.sync() == .synced)
+        await server.purge()
+
+        // Another device edits a row after the snapshot's first page: past the watermark, so not in the snapshot.
+        let edited = try #require(ids.max { $0.uuidString < $1.uuidString })
+        await server.writeDuringNextSnapshot(
+            SyncMutation(
+                mutationId: UUID(), entity: Note.key, entityId: edited, op: .upsert, baseVersion: 1,
+                payload: try Note.encode(note("late")), clientTime: Date()))
+        #expect(await watch.sync() == .synced)
+        #expect(try await watch.item(Note.self, id: edited)?.payload == note("late"))
+        #expect(try await texts(watch) == server.texts())
+    }
+
     @Test func parallelSyncCallsShareOneRun() async throws {
         let phone = try device(server)
         try await phone.create(Note.self, note("a"))
