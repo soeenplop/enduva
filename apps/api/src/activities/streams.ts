@@ -28,6 +28,7 @@ import { ProblemException } from '../problem/problem.js';
 import type { Storage } from '../storage/storage.js';
 import type { PurgeObjects } from '../sync/purge.js';
 import { activityEntity } from './activity-entity.js';
+import { isValidStream } from './stream-validation.js';
 
 export const STREAM_BUCKET = 'activity-streams';
 /** The folder of one activity's objects. UUIDs in their canonical lower-case form, whatever spelling a client sent. */
@@ -119,23 +120,8 @@ export function parseStream(body: Buffer): ActivityStreamFile {
   } catch {
     throw new ProblemException('bad_request');
   }
-  if (!parsed.success) throw new ProblemException('bad_request');
-  const stream = parsed.data;
-  const { time } = stream;
-  for (let i = 1; i < time.length; i++) if (time[i]! <= time[i - 1]!) throw new ProblemException('bad_request');
-  for (const channel of streamChannels) {
-    const values = stream[channel];
-    if (values !== undefined && values.length !== time.length) throw new ProblemException('bad_request');
-  }
-  if ((stream.lat === undefined) !== (stream.lng === undefined)) throw new ProblemException('bad_request');
-  // Cumulative distance never decreases over its present samples (packages/domain → ActivityStream).
-  let last = -Infinity;
-  for (const value of stream.distance ?? []) {
-    if (value === null) continue;
-    if (value < last) throw new ProblemException('bad_request');
-    last = value;
-  }
-  return stream;
+  if (!parsed.success || !isValidStream(parsed.data)) throw new ProblemException('bad_request');
+  return parsed.data;
 }
 
 /** The stored object: the validated columns only, in a fixed order, gzip-compressed. */
