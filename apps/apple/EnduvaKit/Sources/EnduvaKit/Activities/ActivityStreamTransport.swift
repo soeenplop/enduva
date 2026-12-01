@@ -52,7 +52,9 @@ public struct APIActivityStreamTransport: ActivityStreamTransport {
                 gzipData: gzipData
             )
         } catch {
-            if unwrapAPIClientError(error) is AuthSessionError { throw .signedOut }
+            let underlying = unwrapAPIClientError(error)
+            if underlying is AuthSessionError { throw .signedOut }
+            if underlying is HealthDataSendGate.Refused { throw .consentRequired }
             throw .unavailable
         }
         switch response {

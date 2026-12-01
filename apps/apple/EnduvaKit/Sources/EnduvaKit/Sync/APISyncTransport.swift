@@ -17,7 +17,9 @@ public struct APISyncTransport: SyncTransport {
         let body = Schemas.SyncPushRequest(mutations: try mutations.map(Self.wire))
         let response: Operations.syncPush.Output
         do { response = try await client.syncPush(body: .json(body)) } catch {
-            if unwrapAPIClientError(error) is AuthSessionError { throw .signedOut }
+            let underlying = unwrapAPIClientError(error)
+            if underlying is AuthSessionError { throw .signedOut }
+            if underlying is HealthDataSendGate.Refused { throw .consentRequired }
             throw .unavailable
         }
         switch response {

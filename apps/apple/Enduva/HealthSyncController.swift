@@ -145,7 +145,6 @@ final class HealthSyncController {
         auth: AuthModel,
         consents: ConsentsModel
     ) throws -> HealthKitImporter {
-        let client = auth.sessionClient(forSession: session)
         let isActive: @Sendable () async -> Bool = { await MainActor.run { auth.isSessionActive(session) } }
         let hasConsent: @Sendable () async -> Bool = {
             await MainActor.run { auth.isSessionActive(session) && consents.allowsUse(.health_data) }
@@ -160,9 +159,12 @@ final class HealthSyncController {
         }
         let canPush: @Sendable ([SyncMutation]) async -> Bool = { batch in
             guard await isActive() else { return false }
-            let needsHealthConsent = batch.contains { $0.entity == ActivityEntity.key && $0.op != .delete }
-            return needsHealthConsent ? await hasConsent() : true
+            return HealthDataSendGate.carriesHealthData(batch) ? await hasConsent() : true
         }
+        // Checked again inside the client after the token is acquired, right before each request is sent.
+        let client = auth.sessionClient(
+            forSession: session,
+            admit: HealthDataSendGate.admission(isSessionActive: isActive, hasConsent: hasConsent))
         let container = try SyncEngine.container(account: accountId)
         let engine = try SyncEngine(
             container: container, account: accountId, transport: APISyncTransport(client: client), canPush: canPush)

@@ -48,6 +48,7 @@ extension SyncEngine {
             switch error {
             case .signedOut: return .signedOut
             case .unavailable: return .offline
+            case .consentRequired: return .consentRequired
             case .badRequest, .cursorExpired: return .failed
             }
         } catch {

@@ -76,6 +76,41 @@ private func makeSampleRun(start: Date) -> HealthKitWorkoutRecord {
         #expect(server.request == nil && server.authorization == nil)
     }
 
+    /// A withdrawal that lands while the client awaits a token refresh: the gates before the send already passed, so
+    /// the client's own check after the token stops the request.
+    @Test @MainActor func withdrawalDuringTokenRefreshStopsTheSend() async throws {
+        let server = APIStub.server()
+        let consent = AtomicFlag(true)
+        let expiring = AuthTokens(
+            accessToken: "old", refreshToken: "ref", expiresAt: Date().addingTimeInterval(10), email: "a@example.com")
+        let authStub = AuthStub { _ in
+            consent.set(false)
+            return (200, session("fresh", refresh: "ref-2", email: "a@example.com"))
+        }
+        let auth = AuthModel(auth: authStub.api(server.config), store: InMemoryTokenStore(expiring))
+        let sessionId = auth.sessionId
+        let admit = HealthDataSendGate.admission(
+            isSessionActive: { await MainActor.run { auth.isSessionActive(sessionId) } },
+            hasConsent: { consent.value })
+        let client = auth.sessionClient(forSession: sessionId, admit: admit)
+        let engine = try SyncEngine(
+            container: SyncEngine.inMemoryContainer(), account: account, transport: APISyncTransport(client: client),
+            now: { baseNow }, canPush: { _ in consent.value })
+        let run = makeSampleRun(start: baseNow.addingTimeInterval(-1800))
+        try await engine.create(
+            ActivityEntity.self, try #require(HealthKitWorkoutMapper.map(record: run, samples: .empty)?.activity))
+
+        #expect(await engine.sync() == .consentRequired)
+        #expect(authStub.requests.count == 1 && !consent.value)
+        #expect(try await engine.pendingCount() == 1)
+        let gzip = try ActivityStreamPayload(time: [0, 1], heartRate: [140, 145]).encodedGzip()
+        await #expect(throws: ActivityStreamUploadError.consentRequired) {
+            try await APIActivityStreamTransport(client: client).upload(activityId: UUID(), gzipData: gzip)
+        }
+        // Nothing reached the API.
+        #expect(server.request == nil)
+    }
+
     @Test func accountSwitchDuringSuspendedCatchUpNeverStagesOrTransmitsData() async throws {
         let server = FakeSyncServer()
         let engine = try SyncEngine(

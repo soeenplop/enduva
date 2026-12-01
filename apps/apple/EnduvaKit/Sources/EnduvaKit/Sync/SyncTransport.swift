@@ -117,6 +117,8 @@ public enum SyncTransportError: Error, Equatable {
     case badRequest
     /// No connection, a timeout, `429`, `5xx` or an answer that doesn't decode. Worth a retry later.
     case unavailable
+    /// The client's send gate refused the request before it left: health-data consent is no longer given.
+    case consentRequired
 }
 
 /// How the engine talks to the sync API. Injected, so tests can use an in-memory server.

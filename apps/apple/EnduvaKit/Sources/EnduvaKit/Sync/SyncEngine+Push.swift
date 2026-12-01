@@ -25,7 +25,10 @@ extension SyncEngine {
                 throw SyncPushAborted.consentRequired
             }
             try Task.checkCancellation()
-            let results = try await transport.push(batch)
+            // The client's send gate re-checks this batch right before the request leaves (`HealthDataSendGate`).
+            let results = try await HealthDataSendGate.$pushingBatch.withValue(batch) {
+                try await transport.push(batch)
+            }
             // A server that answers none of them would loop forever.
             guard try apply(results) > 0 else { throw SyncTransportError.unavailable }
         }

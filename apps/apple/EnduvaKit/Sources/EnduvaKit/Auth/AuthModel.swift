@@ -132,12 +132,18 @@ public final class AuthModel {
     }
 
     /// An API client pinned to one session generation; throws `AuthSessionError.sessionEnded` after sign-out or account switch.
-    public func sessionClient(forSession expectedSessionId: UUID? = nil) -> Client {
+    /// `admit` runs after the token is acquired, right before each request is sent (e.g. `HealthDataSendGate`).
+    public func sessionClient(
+        forSession expectedSessionId: UUID? = nil,
+        admit: (@Sendable (_ operationID: String) async throws -> Void)? = nil
+    ) -> Client {
         let boundSession = expectedSessionId ?? sessionId
-        return config.api.client { [weak self] in
-            guard let self else { throw AuthSessionError.sessionEnded }
-            return try await self.accessToken(forSession: boundSession)
-        }
+        return config.api.client(
+            accessToken: { [weak self] in
+                guard let self else { throw AuthSessionError.sessionEnded }
+                return try await self.accessToken(forSession: boundSession)
+            },
+            admit: admit)
     }
 
     private func start(_ fresh: AuthTokens) {
