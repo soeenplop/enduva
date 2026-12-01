@@ -29,14 +29,16 @@ export const importObjectPath = (userId: string, importId: string) =>
 export const SIGNED_UPLOAD_LIFETIME_HOURS = 2;
 
 /**
- * Cancels the user's imports that haven't started parsing (task 0.13a: nothing processes health data after a
- * withdrawal): they fail with `consent_required`. Returns their file keys, for the caller to remove. An import being
- * parsed holds the consent lock, so a withdrawal waits for it; the job re-checks the consent before it writes.
+ * Cancels the user's unfinished imports (task 0.13a: nothing processes health data after a withdrawal): they fail with
+ * `consent_required`. Returns their file keys, for the caller to remove after the commit. Called right after the
+ * withdrawal's consent update, which waits for an import the worker is running (it holds the consent row locked), so
+ * that one has ended; a `parsing` import the worker claimed but hasn't started is cancelled here, and its job finds it
+ * failed and stops.
  */
 export async function cancelPendingImports(tx: Transaction): Promise<string[]> {
   const { rows } = await tx.execute<{ id: string; user_id: string }>(
     sql`update app.activity_imports set status = 'failed', error = 'consent_required'
-        where user_id = app.current_user_id() and status in ('awaiting_upload', 'queued')
+        where user_id = app.current_user_id() and status in ('awaiting_upload', 'queued', 'parsing')
         returning id, user_id`,
   );
   return rows.map((row) => importObjectPath(row.user_id, row.id));
