@@ -113,7 +113,7 @@
     "/v1/health/ready": {
       "get": {
         "operationId": "getReadiness",
-        "summary": "Readiness: the database is reachable",
+        "summary": "Readiness: the database is reachable and the privacy event log, if enabled, is usable",
         "security": [],
         "parameters": [
           {
@@ -197,7 +197,7 @@
             }
           },
           "503": {
-            "description": "`database_unavailable`",
+            "description": "`database_unavailable` or `privacy_log_unavailable` (enabled but unusable, ADR-0007)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2918,6 +2918,14 @@
           "status": {
             "type": "string",
             "const": "ok"
+          },
+          "privacyLog": {
+            "type": "string",
+            "enum": [
+              "enabled",
+              "disabled",
+              "unconfigured"
+            ]
           }
         },
         "required": [

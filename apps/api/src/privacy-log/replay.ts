@@ -23,6 +23,11 @@ export interface ReplayDeps {
    */
   readonly purgeHealthData?: (userId: string, before: Date) => Promise<void>;
   /**
+   * No worker runs (the restore procedure): a restored `active` job is stale, not running, and is deleted with the
+   * user's other jobs instead of keeping the deletion pending until a worker finishes it.
+   */
+  readonly workersStopped?: boolean;
+  /**
    * The identity of the log to replay, named by an operator, for a restored database that isn't bound to a log yet
    * (ADR-0007). Ignored when the database is bound: then only its bound log is replayed.
    */
@@ -45,7 +50,13 @@ type ConsentEvent = Extract<LoggedEvent, { type: 'consent_change' }>;
 /** A purpose's latest event, since when that state holds, and the grant before it (see `fold`). */
 interface ConsentState {
   readonly event: ConsentEvent;
-  readonly since: Date;
+  /** Exact Postgres timestamp text of when the state began (preserves microsecond precision). */
+  readonly since: string;
+  /**
+   * For a withdrawn state: the exact logged timestamps of every withdrawal since the last logged grant, oldest first
+   * (`since` is the first). A grant the restored database holds from while logging was off can fall between them.
+   */
+  readonly withdrawals: readonly string[];
   /** The latest grant at or before `event`, if the log has one. */
   readonly lastGrant: ConsentEvent | undefined;
 }
@@ -73,7 +84,12 @@ async function fold(log: PrivacyLog, instance: string): Promise<Folded> {
       const continued = !event.granted && previous !== undefined && !previous.event.granted;
       purposes.set(event.purpose, {
         event,
-        since: continued ? previous.since : event.recordedAt,
+        since: continued ? previous.since : event.recordedAtText,
+        withdrawals: event.granted
+          ? []
+          : continued
+            ? [...previous.withdrawals, event.recordedAtText]
+            : [event.recordedAtText],
         lastGrant: event.granted ? event : previous?.lastGrant,
       });
       folded.consents.set(event.userId, purposes);
@@ -96,6 +112,10 @@ const claimsOf = (userId: string) => ({ sub: userId, role: 'authenticated' as co
  */
 async function replayDeletion(deps: ReplayDeps, userId: string): Promise<boolean> {
   await ensureDeletionMarker(deps.purge.db, userId);
+  if (deps.workersStopped === true)
+    await withWorkerTx(deps.purge.db, userId, (tx) =>
+      tx.execute(sql`delete from pgboss.job where data ->> 'userId' = ${userId} and state = 'active'`),
+    );
   if (await purgeAccount(deps.purge, userId)) return true;
   const { rows } = await withWorkerTx(deps.purge.db, userId, (tx) =>
     tx.execute<{ done: boolean }>(
@@ -132,28 +152,82 @@ async function ensureProfile(tx: Transaction): Promise<boolean> {
 }
 
 /**
- * Sets one purpose to its latest state. A grant: as the endpoint would (an active grant of that version stays). A
+ * Sets one purpose to its latest state, unless the restored database holds a newer change of it (see below). A grant: as the endpoint would (an active grant of that version stays). A
  * withdrawal: an active grant is withdrawn at the time the withdrawn state began. If nothing is active and the restored
  * rows end before that time (the backup holds an older withdrawal, and the user granted again and withdrew after the
  * backup), the later period is restored as a row of its own: the last logged grant, withdrawn at that time. So the
  * latest withdrawal on record is always the one that began the current withdrawn state, and the grace period before
  * withdrawn health data is purged runs from it.
  */
-async function replayConsent(tx: Transaction, { event, since, lastGrant }: ConsentState): Promise<void> {
+async function replayConsent(tx: Transaction, { event, since, withdrawals, lastGrant }: ConsentState): Promise<void> {
+  // Last writer wins across the log and the restored database. While logging was off (ADR-0007 → Modes) changes
+  // reached the database but not the log; one the backup holds that is newer than the purpose's latest logged event
+  // stands. On equal times a withdrawal wins. In enabled mode the database is never newer except by the change's own
+  // commit (a withdrawal is stamped after its log write), which already shows the logged state.
+  const { rows: latest } = await tx.execute<{ newer: boolean }>(
+    sql`select coalesce(
+              greatest(max(granted_at), max(revoked_at)) > ${event.recordedAtText}::timestamptz
+              or (${event.granted} and max(revoked_at) = ${event.recordedAtText}::timestamptz),
+              false) as newer
+        from app.consents where user_id = app.current_user_id() and purpose = ${event.purpose}`,
+  );
+  if (latest[0]?.newer === true) return;
   if (event.granted) {
     await setConsent(tx, event.purpose, event.consentVersion, event.source, { grantedAt: since });
     return;
   }
-  const { rows } = await tx.execute<{ active: boolean; covered: boolean }>(
-    sql`select bool_or(revoked_at is null) as active, bool_or(revoked_at >= ${since.toISOString()}::timestamptz) as covered
-        from app.consents where user_id = app.current_user_id() and purpose = ${event.purpose}`,
+  // The withdrawn state began with the first logged withdrawal at or after the latest grant on record, logged or
+  // restored: a grant the backup holds from while logging was off ended the earlier withdrawn state, so a withdrawal
+  // logged before it must not start the grace period (that would shorten it, possibly to nothing). Comparisons run in
+  // Postgres so stored microsecond precision is preserved. And a logged grant is reconstructed only if it is newer
+  // than any restored withdrawal, so a later no-op withdrawal cannot recreate an obsolete grant and restart the clock.
+  const withdrawalsJson = JSON.stringify(withdrawals);
+  const lastGrantAt = lastGrant?.recordedAtText ?? null;
+  const { rows } = await tx.execute<{
+    active: boolean;
+    began: string;
+    covered: boolean;
+    can_reconstruct: boolean;
+  }>(
+    sql`with state as (
+          select
+            coalesce(bool_or(revoked_at is null), false) as active,
+            max(granted_at) as max_granted,
+            max(revoked_at) as max_revoked
+          from app.consents
+          where user_id = app.current_user_id() and purpose = ${event.purpose}
+        ),
+        chosen as (
+          select coalesce(
+            (select t.w::timestamptz
+             from jsonb_array_elements_text(${withdrawalsJson}::jsonb) with ordinality as t(w, ord)
+             cross join state
+             where state.max_granted is null or t.w::timestamptz >= state.max_granted
+             order by t.ord limit 1),
+            ${since}::timestamptz
+          ) as began
+        )
+        select
+          state.active,
+          to_char(chosen.began at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as began,
+          coalesce((
+            select bool_or(revoked_at >= chosen.began)
+            from app.consents
+            where user_id = app.current_user_id() and purpose = ${event.purpose}
+          ), false) as covered,
+          case
+            when ${lastGrantAt}::timestamptz is null then false
+            when state.max_revoked is null then true
+            else ${lastGrantAt}::timestamptz > state.max_revoked
+          end as can_reconstruct
+        from state, chosen`,
   );
-  const { active = false, covered = false } = rows[0] ?? {};
-  if (!active && !covered && lastGrant !== undefined)
+  const { active = false, began = since, covered = false, can_reconstruct: canReconstruct = false } = rows[0] ?? {};
+  if (!active && !covered && canReconstruct && lastGrant !== undefined)
     await setConsent(tx, event.purpose, lastGrant.consentVersion, lastGrant.source, {
-      grantedAt: lastGrant.recordedAt,
+      grantedAt: lastGrant.recordedAtText,
     });
-  await setConsent(tx, event.purpose, null, event.source, { revokedAt: since });
+  await setConsent(tx, event.purpose, null, event.source, { revokedAt: began });
 }
 
 /**
@@ -213,4 +287,12 @@ export async function replayPrivacyLog(log: PrivacyLog, deps: ReplayDeps): Promi
     }
 
   return { accounts: deleted.size, pending, consents: consentCount, purges: purgeCount };
+}
+
+/**
+ * The replay command's exit code for a finished replay: 0 when everything is applied and the API and the worker may
+ * start, 2 while deletions are still pending (stay in maintenance mode and run it again). A failed replay exits 1.
+ */
+export function replayExitCode(summary: ReplaySummary): 0 | 2 {
+  return summary.pending > 0 ? 2 : 0;
 }

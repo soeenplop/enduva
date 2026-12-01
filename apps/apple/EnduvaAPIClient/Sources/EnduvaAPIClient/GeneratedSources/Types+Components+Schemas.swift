@@ -801,15 +801,29 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/HealthStatus/status`.
             public var status: Components.Schemas.HealthStatus.statusPayload
+            /// - Remark: Generated from `#/components/schemas/HealthStatus/privacyLog`.
+            @frozen public enum privacyLogPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case enabled = "enabled"
+                case disabled = "disabled"
+                case unconfigured = "unconfigured"
+            }
+            /// - Remark: Generated from `#/components/schemas/HealthStatus/privacyLog`.
+            public var privacyLog: Components.Schemas.HealthStatus.privacyLogPayload?
             /// Creates a new `HealthStatus`.
             ///
             /// - Parameters:
             ///   - status:
-            public init(status: Components.Schemas.HealthStatus.statusPayload) {
+            ///   - privacyLog:
+            public init(
+                status: Components.Schemas.HealthStatus.statusPayload,
+                privacyLog: Components.Schemas.HealthStatus.privacyLogPayload? = nil
+            ) {
                 self.status = status
+                self.privacyLog = privacyLog
             }
             public enum CodingKeys: String, CodingKey {
                 case status
+                case privacyLog
             }
         }
         /// - Remark: Generated from `#/components/schemas/Problem`.

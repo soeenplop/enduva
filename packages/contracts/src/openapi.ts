@@ -130,14 +130,14 @@ export const openApiDocument = createDocument(
       '/v1/health/ready': {
         get: {
           operationId: 'getReadiness',
-          summary: 'Readiness: the database is reachable',
+          summary: 'Readiness: the database is reachable and the privacy event log, if enabled, is usable',
           security: [],
           requestParams: conditional,
           responses: {
             '200': json('Ready', HealthStatus, cacheHeaders(weakEtag)),
             '304': notModified(weakEtag),
             '429': throttled,
-            '503': problem('`database_unavailable`'),
+            '503': problem('`database_unavailable` or `privacy_log_unavailable` (enabled but unusable, ADR-0007)'),
             default: problem('Any other error'),
           },
         },
