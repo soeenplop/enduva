@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { placeholderRoute } from '../components/PlaceholderPage';
+import { legalRoute } from '../components/LegalDocPage';
+import { terms } from '../legal/terms';
 import { m } from '../paraglide/messages.js';
 
-export const Route = createFileRoute('/terms')(placeholderRoute('/terms/', () => m.page_terms(), 'G1.1'));
+export const Route = createFileRoute('/terms')(legalRoute('/terms/', () => m.page_terms(), terms));
