@@ -1,0 +1,84 @@
+import { listActivities, type ListActivitiesParams } from '@enduva/api-client';
+import { ActivitySport } from '@enduva/contracts';
+import { createServerFn } from '@tanstack/react-start';
+import * as z from 'zod';
+import { api } from '../api/client.server';
+import { readClaims } from '../auth/claims';
+import { sessionMiddleware } from '../auth/middleware';
+import { dropSession } from '../auth/session.server';
+import { type ActivityRow, toRow } from './model';
+
+// The activity list (`GET /v1/activities`, task 1.1) for the account the page was rendered for. Reading works
+// without the health-data consent (Art. 9 GDPR: access, export and erasure always stay possible); only new data
+// needs it. Like the consents, an answer is null when signed out and `account_changed` when this browser is signed in
+// as another account now.
+
+export interface ActivityPage {
+  readonly items: ActivityRow[];
+  readonly nextCursor: string | null;
+}
+
+const Filters = z.object({
+  userId: z.uuid(),
+  sport: ActivitySport.optional(),
+  from: z.iso.datetime({ offset: true }).optional(),
+  to: z.iso.datetime({ offset: true }).optional(),
+});
+const PageInput = Filters.extend({ cursor: z.string().min(1).max(512).optional() });
+const RangeInput = Filters.required({ from: true, to: true });
+
+/** Items per list page; the API's default. */
+const PAGE_SIZE = 50;
+/** The range query reads in the API's largest pages, at most this many (10,000 activities), and fails beyond. */
+const RANGE_PAGE_SIZE = 200;
+const RANGE_MAX_PAGES = 50;
+
+type Outcome<T> = T | 'account_changed' | null;
+
+/** One API page, or null after a 401 (the session is dropped). Any other failure throws. */
+async function fetchPage(
+  accessToken: string,
+  params: { [K in keyof ListActivitiesParams]?: ListActivitiesParams[K] | undefined },
+): Promise<ActivityPage | null> {
+  const query = Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined));
+  const res = await listActivities(query, api(accessToken));
+  if (res.status === 200) return { items: res.data.items.map(toRow), nextCursor: res.data.nextCursor };
+  if (res.status === 401) {
+    await dropSession();
+    return null;
+  }
+  console.error('GET /v1/activities failed', res.status);
+  throw new Error('Activities unavailable');
+}
+
+/** One page of the list, newest first. */
+export const getActivityPage = createServerFn({ method: 'GET' })
+  .middleware([sessionMiddleware])
+  .validator((input: z.input<typeof PageInput>) => PageInput.parse(input))
+  .handler(async ({ context, data: { userId, ...params } }): Promise<Outcome<ActivityPage>> => {
+    if (context.session === null) return null;
+    const { accessToken } = context.session;
+    if (readClaims(accessToken)?.sub !== userId) return 'account_changed';
+    return fetchPage(accessToken, { ...params, limit: PAGE_SIZE });
+  });
+
+/** Every activity that started in [`from`, `to`): the calendar month and the totals. */
+export const getActivityRange = createServerFn({ method: 'GET' })
+  .middleware([sessionMiddleware])
+  .validator((input: z.input<typeof RangeInput>) => RangeInput.parse(input))
+  .handler(async ({ context, data: { userId, ...params } }): Promise<Outcome<ActivityRow[]>> => {
+    if (context.session === null) return null;
+    const { accessToken } = context.session;
+    if (readClaims(accessToken)?.sub !== userId) return 'account_changed';
+    const items: ActivityRow[] = [];
+    let cursor: string | undefined;
+    for (let pages = 0; pages < RANGE_MAX_PAGES; pages++) {
+      const page = await fetchPage(accessToken, { ...params, limit: RANGE_PAGE_SIZE, cursor });
+      if (page === null) return null;
+      items.push(...page.items);
+      if (page.nextCursor === null) return items;
+      cursor = page.nextCursor;
+    }
+    // Totals from a partial range would look complete: a range this large fails instead (the page shows an error).
+    throw new Error('Activity range too large');
+  });
