@@ -9,8 +9,9 @@ extension SyncEngine {
     /// Sends the outbox in batches, oldest first, until it is empty. Each result is saved on its own, so an
     /// interrupted push resumes where it stopped; a resent mutation is answered from the server's log.
     func push() async throws {
-        try dropExpired()
         while true {
+            // Checked right before every batch: an expired change is never sent.
+            try dropExpired()
             let batch = try nextBatch()
             guard !batch.isEmpty else { return }
             let results = try await transport.push(batch)
@@ -24,9 +25,9 @@ extension SyncEngine {
     /// server's newer version by coincidence and overwrite the other device's change. Sent alone, it is dropped
     /// with the conflict instead.
     private func nextBatch() throws -> [SyncMutation] {
-        var rows = Set<UUID>()
+        var rows = Set<String>()
         var batch: [SyncMutation] = []
-        for entry in try outbox() where rows.insert(entry.entityId).inserted {
+        for entry in try outbox() where rows.insert(Self.rowKey(entry.entityKey, entry.entityId)).inserted {
             guard let mutation = entry.mutation else { continue }
             batch.append(mutation)
             if batch.count == SyncTransportLimits.pushBatch { break }
@@ -51,8 +52,9 @@ extension SyncEngine {
                 applied(entry, result, row)
             case .conflict:
                 if let record = result.record { row.setServer(record) }
-                // The user wanted it deleted and it is: nothing to tell.
-                let settled = entry.op == SyncOp.delete.rawValue && row.serverDeleted
+                // Nothing to tell only if the server already is what the user's last change wanted: deleted. A queued
+                // restore after the delete still wants the row back, so it gets a notice.
+                let settled = row.deleted && row.serverDeleted
                 try discardChanges(of: row, notice: settled ? nil : .conflict)
             case .gone:
                 row.serverVersion = nil
@@ -96,10 +98,13 @@ extension SyncEngine {
     private func dropExpired() throws {
         let cutoff = now().addingTimeInterval(-Self.retention)
         let expired = try context.fetch(FetchDescriptor<OutboxEntry>(predicate: #Predicate { $0.clientTime < cutoff }))
-        var seen = Set<UUID>()
-        for entry in expired where seen.insert(entry.entityId).inserted {
-            guard let row = try self.row(entry.entityKey, entry.entityId) else { continue }
-            try discardChanges(of: row, notice: .expired)
+        var seen = Set<String>()
+        for entry in expired where seen.insert(Self.rowKey(entry.entityKey, entry.entityId)).inserted {
+            if let row = try self.row(entry.entityKey, entry.entityId) {
+                try discardChanges(of: row, notice: .expired)
+            } else {
+                context.delete(entry)
+            }
         }
         if !expired.isEmpty { try save() }
     }

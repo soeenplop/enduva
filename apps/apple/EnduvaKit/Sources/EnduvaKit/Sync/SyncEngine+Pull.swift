@@ -85,7 +85,7 @@ extension SyncEngine {
             context.insert(target)
         }
         target.setServer(record)
-        if !pending.contains(Self.key(target.entityKey, target.entityId)) { target.resetToServer() }
+        if !pending.contains(Self.rowKey(target.entityKey, target.entityId)) { target.resetToServer() }
     }
 
     /// Full resync after `410`: fetches every snapshot page, then replaces the server state of the whole store in one
@@ -102,10 +102,10 @@ extension SyncEngine {
         } while page != nil
         guard let cursor else { throw SyncTransportError.unavailable }
 
-        var server = Dictionary(records.map { (Self.key($0.entity, $0.id), $0) }) { _, last in last }
+        var server = Dictionary(records.map { (Self.rowKey($0.entity, $0.id), $0) }) { _, last in last }
         let pending = try pendingRows()
         for row in try context.fetch(FetchDescriptor<SyncedRow>()) {
-            let key = Self.key(row.entityKey, row.entityId)
+            let key = Self.rowKey(row.entityKey, row.entityId)
             if let record = server.removeValue(forKey: key) {
                 row.setServer(record)
             } else {
@@ -127,8 +127,7 @@ extension SyncEngine {
     }
 
     private func pendingRows() throws -> Set<String> {
-        Set(try outbox().map { Self.key($0.entityKey, $0.entityId) })
+        Set(try outbox().map { Self.rowKey($0.entityKey, $0.entityId) })
     }
 
-    private static func key(_ entity: String, _ id: UUID) -> String { "\(entity)/\(id.uuidString)" }
 }
