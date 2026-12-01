@@ -11,9 +11,33 @@ final class TestClock: @unchecked Sendable {
     func advance(days: Double) { lock.withLock { date += days * 24 * 60 * 60 } }
 }
 
-func device(_ server: FakeSyncServer, clock: TestClock = TestClock()) throws -> SyncEngine {
+func device(_ server: any SyncTransport, clock: TestClock = TestClock()) throws -> SyncEngine {
     try SyncEngine(
         container: SyncEngine.inMemoryContainer(), account: account, transport: server, now: { clock.now })
+}
+
+/// A second test-only entity, to show rows are identified by entity key and id together.
+enum Memo: SyncEntity {
+    typealias Payload = Note.Payload
+    static let key = "memo"
+}
+
+/// Moves the clock on after every push, like a slow push loop crossing the retention cutoff.
+struct SlowTransport: SyncTransport {
+    let server: FakeSyncServer
+    let clock: TestClock
+    let days: Double
+
+    func push(_ mutations: [SyncMutation]) async throws(SyncTransportError) -> [SyncResult] {
+        defer { clock.advance(days: days) }
+        return try await server.push(mutations)
+    }
+    func pull(cursor: String?, limit: Int) async throws(SyncTransportError) -> SyncChanges {
+        try await server.pull(cursor: cursor, limit: limit)
+    }
+    func snapshot(page: String?) async throws(SyncTransportError) -> SyncSnapshotPage {
+        try await server.snapshot(page: page)
+    }
 }
 
 /// The local items' texts, to compare with the server's.
@@ -154,6 +178,83 @@ func texts(_ engine: SyncEngine) async throws -> [UUID: String] {
         #expect(notice.kind == .expired && notice.payload(as: Note.self) == note("a"))
         try await phone.dismiss(notice)
         #expect(try await phone.notices().isEmpty)
+    }
+}
+
+/// Regressions from review: notices are never lost, expiry holds at send time, reapply is idempotent.
+@Suite struct SyncNoticeTests {
+    let server = FakeSyncServer()
+
+    @Test func aRestoreQueuedAfterAConflictingDeleteGetsANotice() async throws {
+        let (phone, watch) = (try device(server), try device(server))
+        let id = try await phone.create(Note.self, note("a"))
+        #expect(await phone.sync() == .synced)
+        #expect(await watch.sync() == .synced)
+        try await phone.delete(Note.self, id: id)
+        #expect(await phone.sync() == .synced)
+        try await watch.delete(Note.self, id: id)
+        try await watch.restore(Note.self, id: id)
+        #expect(await watch.sync() == .synced)
+
+        let notice = try #require(try await watch.notices().first)
+        #expect(notice.kind == .conflict && notice.payload(as: Note.self) == note("a"))
+        // Reapplying restores the same row from its tombstone.
+        #expect(try await watch.reapply(notice) == id)
+        #expect(await watch.sync() == .synced)
+        #expect(await server.texts() == [id: "a"])
+        #expect(await server.row(id)?.version == 3)
+    }
+
+    @Test func reapplyChangesTheSameRowOnceAndConsumesTheNotice() async throws {
+        let (phone, watch) = (try device(server), try device(server))
+        let id = try await phone.create(Note.self, note("a"))
+        #expect(await phone.sync() == .synced)
+        #expect(await watch.sync() == .synced)
+        try await phone.delete(Note.self, id: id)
+        try await watch.update(Note.self, id: id, note("edit"))
+        #expect(await phone.sync() == .synced)
+        #expect(await watch.sync() == .synced)
+        let notice = try #require(try await watch.notices().first)
+
+        // A failed reapply leaves the notice and changes nothing.
+        await watch.setFaultBeforeSave { throw InjectedFault() }
+        await #expect(throws: InjectedFault.self) { try await watch.reapply(notice) }
+        await watch.setFaultBeforeSave(nil)
+        #expect(try await watch.notices() == [notice])
+        #expect(try await watch.pendingCount() == 0)
+
+        #expect(try await watch.reapply(notice) == id)
+        await #expect(throws: SyncStoreError.notFound) { try await watch.reapply(notice) }
+        #expect(try await watch.pendingCount() == 1)
+        #expect(await watch.sync() == .synced)
+        #expect(await server.texts() == [id: "edit"])
+        #expect(await server.rows.count == 1)
+    }
+
+    @Test func expiryTellsRowsOfDifferentEntitiesApart() async throws {
+        let clock = TestClock()
+        let phone = try device(server, clock: clock)
+        let id = UUID.v7()
+        try await phone.create(Note.self, id: id, note("note"))
+        try await phone.create(Memo.self, id: id, note("memo"))
+        clock.advance(days: 91)
+        #expect(await phone.sync() == .synced)
+        #expect(await server.pushes.isEmpty)
+        #expect(try await phone.notices().map(\.kind) == [.expired, .expired])
+        #expect(try await phone.pendingCount() == 0)
+    }
+
+    @Test func aChangeThatExpiresDuringThePushIsNotSent() async throws {
+        let clock = TestClock()
+        let phone = try device(SlowTransport(server: server, clock: clock, days: 91), clock: clock)
+        let id = try await phone.create(Note.self, note("a"))
+        try await phone.update(Note.self, id: id, note("b"))
+        #expect(await phone.sync() == .synced)
+        // The create went out; the edit waited for the next batch and was too old by then.
+        #expect(await server.pushes.count == 1)
+        #expect(await server.texts() == [id: "a"])
+        #expect(try await phone.notices().map(\.kind) == [.expired])
+        #expect(try await texts(phone) == [id: "a"])
     }
 }
 

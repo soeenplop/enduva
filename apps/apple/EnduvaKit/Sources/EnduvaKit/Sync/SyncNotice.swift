@@ -82,29 +82,30 @@ extension SyncEngine {
         try save()
     }
 
-    /// Applies the user's version on top of the current server state and dismisses the notice: an update if the row
-    /// is live, a new row (new id) with that payload if it is gone or deleted, a delete if the lost change was one.
-    /// Returns the id of the row it changed.
+    /// Applies the user's version to the same row, on top of the current server state, and consumes the notice in
+    /// the same save: an update of a live row, a restore of a deleted one (the explicit undo), a create if the server
+    /// has none, or the lost delete. Returns the row's id, or nil if there was nothing to apply. A notice already
+    /// consumed throws `SyncStoreError.notFound`, so a second call changes nothing.
     @discardableResult
     public func reapply(_ notice: SyncNotice) throws -> UUID? {
-        let row = try self.row(notice.entity, notice.entityId)
-        let live = row.map { !$0.deleted } ?? false
+        let id = notice.id
         var changed: UUID?
-        switch (notice.localData, live) {
-        case (let data?, true):
-            try write { try stageUpdate(notice.entity, id: notice.entityId, data) }
-            changed = notice.entityId
-        case (let data?, false):
-            let id = UUID.v7(now: now())
-            try write { try stageCreate(notice.entity, id: id, data) }
-            changed = id
-        case (nil, true):
-            try write { try stageDelete(notice.entity, id: notice.entityId) }
-            changed = notice.entityId
-        case (nil, false):
-            break
+        try write {
+            var descriptor = FetchDescriptor<StoredNotice>(predicate: #Predicate { $0.id == id })
+            descriptor.fetchLimit = 1
+            guard let stored = try context.fetch(descriptor).first else { throw SyncStoreError.notFound }
+            let (entity, entityId) = (notice.entity, notice.entityId)
+            let row = try self.row(entity, entityId)
+            switch (notice.localData, row) {
+            case (let data?, let row?) where !row.deleted: try stageUpdate(entity, id: entityId, data)
+            case (let data?, .some): try stageRestore(entity, id: entityId, data)
+            case (let data?, nil): try stageCreate(entity, id: entityId, data)
+            case (nil, let row?) where !row.deleted: try stageDelete(entity, id: entityId)
+            case (nil, _): break
+            }
+            if notice.localData != nil || row.map({ !$0.deleted }) == true { changed = entityId }
+            context.delete(stored)
         }
-        try dismiss(notice)
         return changed
     }
 

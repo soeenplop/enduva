@@ -77,12 +77,11 @@ extension SyncEngine {
             context.insert(target)
         }
         target.setServer(record)
-        if !pending.contains(Self.key(target.entityKey, target.entityId)) { target.resetToServer() }
+        if !pending.contains(Self.rowKey(target.entityKey, target.entityId)) { target.resetToServer() }
     }
 
     private func pendingRows() throws -> Set<String> {
-        Set(try outbox().map { Self.key($0.entityKey, $0.entityId) })
+        Set(try outbox().map { Self.rowKey($0.entityKey, $0.entityId) })
     }
 
-    private static func key(_ entity: String, _ id: UUID) -> String { "\(entity)/\(id.uuidString)" }
 }
