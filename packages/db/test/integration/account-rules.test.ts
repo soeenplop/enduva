@@ -83,6 +83,36 @@ describe.each(ACTORS)('$role', (actor) => {
         });
       });
 
+      // The privacy-log replay names the logged time of a withdrawal (ADR-0007): it is kept between the row's start
+      // and the moment of the UPDATE, so it can end a grant earlier but never later.
+      it('takes a named earlier time, never one later than the clock or before the row began', async () => {
+        const start = sql.raw(name === 'consents' ? 'granted_at' : 'created_at');
+        const stamped = await asA(async (tx) => {
+          const named = async (at: string) => {
+            await tx.execute(sql`select set_config('app.revoked_at', ${at}, true)`);
+            const [row] = await rows<{ at_start: boolean; at_clock: boolean }>(
+              tx,
+              sql`update ${t} set revoked_at = now() where revoked_at is null
+                  returning revoked_at = ${start} as at_start, revoked_at between now() and clock_timestamp() as at_clock`,
+            );
+            return row;
+          };
+          // Before the row began: the row's start.
+          const early = await named('2000-01-01T00:00:00Z');
+          return { early };
+        });
+        const later = await asUser(USER_A, async (tx) => {
+          await tx.execute(sql`select set_config('app.revoked_at', '2999-01-01T00:00:00Z', true)`);
+          return rows<{ at_clock: boolean }>(
+            tx,
+            sql`update ${t} set revoked_at = now() where revoked_at is null
+                returning revoked_at between now() and clock_timestamp() as at_clock`,
+          );
+        });
+        expect(stamped).toEqual({ early: { at_start: true, at_clock: false } });
+        expect(later.every((row) => row.at_clock)).toBe(true);
+      });
+
       it("can't be supplied on insert", async () => {
         const columns = name === 'consents' ? sql`purpose, consent_version` : sql`kind, auth_session_id`;
         const values = name === 'consents' ? sql`'ai_coach', 'test'` : sql`'web', gen_random_uuid()`;

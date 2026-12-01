@@ -187,6 +187,14 @@ export const envSchema = z
     /** Never logged. */
     SUPABASE_SECRET_KEY: supabaseSecretKey,
     ...appleFields,
+    /**
+     * The privacy event log's Postgres (ADR-0007), outside the Supabase project. Without it account deletions and
+     * consent changes answer `503 privacy_log_unavailable`. Carries a password: never logged.
+     */
+    PRIVACY_LOG_DATABASE_URL: z
+      .string()
+      .regex(/^postgres(ql)?:\/\/[^\s]+$/, 'must be a postgresql:// URL')
+      .optional(),
     /** Apple client IDs: the iOS bundle ID and the web Services ID. A token is revoked with the one it came from. */
     APPLE_IOS_CLIENT_ID: z.string().min(1).default('de.enduva.app'),
     APPLE_WEB_CLIENT_ID: z.string().min(1).default('de.enduva.web'),
@@ -215,6 +223,14 @@ export const workerEnvSchema = z
     SUPABASE_URL: supabaseUrl,
     /** Supabase secret key (`sb_secret_…`), for the Auth Admin API and Storage. Never logged. */
     SUPABASE_SECRET_KEY: supabaseSecretKey,
+    /**
+     * The privacy event log (ADR-0007), as its runtime role: the worker records deletions that are in the log but not
+     * in the database. Unset: it doesn't. Carries a password: never logged.
+     */
+    PRIVACY_LOG_DATABASE_URL: z
+      .string()
+      .regex(/^postgres(ql)?:\/\/[^\s]+$/, 'must be a postgresql:// URL')
+      .optional(),
     ...appleFields,
   })
   .refine(supabaseTogether, supabaseTogetherError)

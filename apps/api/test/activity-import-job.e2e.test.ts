@@ -26,6 +26,7 @@ import { deleteUserObjects, supabaseStorage, type Storage } from '../src/storage
 import { SYNC_ENTITIES, SyncRegistry } from '../src/sync/entity.js';
 import { purgeUser } from '../src/sync/purge.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
@@ -80,6 +81,8 @@ describe.skipIf(auth === undefined)('activity import job (e2e, local Supabase)',
         AUTH_ISSUER: auth.issuer,
         SUPABASE_URL: supabaseUrl,
         SUPABASE_SECRET_KEY: auth.secretKey,
+        // Consent changes are recorded in the privacy event log first (ADR-0007).
+        PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       }),
     );
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
@@ -151,7 +154,8 @@ describe.skipIf(auth === undefined)('activity import job (e2e, local Supabase)',
     expect(status).toMatchObject({ status: 'done', error: null, duplicate: false, activityId: importId });
     expect(status.format).toBe(expected.source);
     const activity = await activityOf(user, importId);
-    expect(activity).toMatchObject({ ...expected, timeZone: 'Europe/Berlin', startedAt: '2026-06-01T06:00:00.000Z' });
+    expect(activity).toMatchObject({ ...expected, timeZone: 'Europe/Berlin' });
+    expect(new Date(activity.startedAt).toISOString()).toBe('2026-06-01T06:00:00.000Z');
     expect(activity.laps).toHaveLength(laps);
     expect(activity.streams?.sampleCount).toBeGreaterThan(400);
     expect(activity.streams?.routePolyline).not.toBeNull();
@@ -263,8 +267,14 @@ describe.skipIf(auth === undefined)('activity import job (e2e, local Supabase)',
       .set('authorization', bearer(user))
       .send({ timeZone: 'UTC' });
     const abandoned = ActivityImportUpload.parse(created.body).import.id;
-    await admin.execute(sql`update app.activity_imports set updated_at = now() - interval '11 minutes',
-                              created_at = now() - interval '2 hours 31 minutes' where user_id = ${user.userId}`);
+    await admin.transaction(async (tx) => {
+      await tx.execute(sql`alter table app.activity_imports disable trigger set_updated_at`);
+      await tx.execute(
+        sql`update app.activity_imports set updated_at = now() - interval '11 minutes',
+              created_at = now() - interval '2 hours 31 minutes' where user_id = ${user.userId}`,
+      );
+      await tx.execute(sql`alter table app.activity_imports enable trigger set_updated_at`);
+    });
     const later = Date.now() + IMPORT_SWEEP_GRACE_MS + 60_000;
     expect((await cleanUpImports(worker, storage, later)).reconciled).toBeGreaterThanOrEqual(2);
     expect(await statusOf(user, stuck)).toMatchObject({ status: 'failed', error: 'internal_error' });

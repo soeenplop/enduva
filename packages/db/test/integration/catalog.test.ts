@@ -90,6 +90,7 @@ describe('schema app', () => {
       'data_exports',
       'devices',
       'entitlements',
+      'privacy_log_binding',
       'profiles',
       'sync_entities',
       'sync_mutations',
@@ -302,6 +303,7 @@ describe('runtime role grants', () => {
       'enduva_api SELECT data_exports(*)',
       'enduva_api SELECT devices(*)',
       'enduva_api SELECT entitlements(*)',
+      'enduva_api SELECT privacy_log_binding(*)',
       'enduva_api SELECT profiles(*)',
       'enduva_api SELECT sync_entities(*)',
       'enduva_api SELECT sync_mutations(*)',
@@ -319,9 +321,11 @@ describe('runtime role grants', () => {
       'enduva_worker DELETE activity_imports(*)',
       'enduva_worker DELETE profiles(*)',
       'enduva_worker DELETE sync_mutations(*)',
+      'enduva_worker INSERT account_deletions(user_id)',
       'enduva_worker INSERT activities(avg_cadence, avg_heart_rate, avg_speed_mps, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title, user_id)',
       'enduva_worker INSERT activity_streams(activity_id, channels, duration_s, preview, revision, route_polyline, sample_count, splits, user_id)',
       'enduva_worker INSERT entitlements(external_id, source, tier, user_id, valid_from, valid_until)',
+      'enduva_worker INSERT privacy_log_binding(log_instance)',
       'enduva_worker INSERT sync_mutations(base_version, entity, entity_id, mutation_id, op, reason, result_version, status, user_id)',
       'enduva_worker SELECT account_deletions(*)',
       'enduva_worker SELECT activities(*)',
@@ -332,6 +336,7 @@ describe('runtime role grants', () => {
       'enduva_worker SELECT data_exports(*)',
       'enduva_worker SELECT devices(*)',
       'enduva_worker SELECT entitlements(*)',
+      'enduva_worker SELECT privacy_log_binding(*)',
       'enduva_worker SELECT profiles(*)',
       'enduva_worker SELECT sync_entities(*)',
       'enduva_worker SELECT sync_mutations(*)',
@@ -370,7 +375,7 @@ describe('runtime role grants', () => {
     expect(rows).toEqual([]);
   });
 
-  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones and expired sync log rows', async () => {
+  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports and expired sync log rows', async () => {
     const rows = await query(
       sql`select c.relname::text as table, r.role from pg_class c, unnest(array['enduva_api', 'enduva_worker']) r(role)
           where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p')
@@ -379,6 +384,8 @@ describe('runtime role grants', () => {
     expect(rows).toEqual([
       // The sync purge of expired tombstones, limited by a restrictive policy (activities_security migration).
       { table: 'activities', role: 'enduva_worker' },
+      // The import retention cleanup (activity_import_worker migration).
+      { table: 'activity_imports', role: 'enduva_worker' },
       { table: 'profiles', role: 'enduva_worker' },
       // The sync purge, limited to expired rows by a restrictive policy (sync_security migration).
       { table: 'sync_mutations', role: 'enduva_worker' },
