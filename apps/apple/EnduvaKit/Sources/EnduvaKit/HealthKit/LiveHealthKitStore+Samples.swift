@@ -30,14 +30,16 @@ private final class RouteBatchCollector: @unchecked Sendable {
 }
 
 /// Where quantity samples for one workout come from: the samples HealthKit associates with the workout, else a
-/// time-range fallback scoped to the workout's source and device.
+/// time-range fallback scoped to the workout's source and device. `gate` runs before each of those queries.
 private struct QuantityQueryScope {
     let workout: HKWorkout
     let fallbackPredicate: NSPredicate?
     let expectedDevice: HKDevice?
+    let gate: HealthKitReadCheckpoint
 
-    init(record: HealthKitWorkoutRecord, hkWorkout: HKWorkout) {
+    init(record: HealthKitWorkoutRecord, hkWorkout: HKWorkout, gate: @escaping HealthKitReadCheckpoint) {
         self.workout = hkWorkout
+        self.gate = gate
         self.fallbackPredicate = HealthKitSDKConverter.scopedFallbackPredicate(
             startDate: record.startedAt,
             endDate: record.endedAt,
@@ -52,33 +54,27 @@ extension LiveHealthKitStore {
         for workout: HealthKitWorkoutRecord,
         checkpoint: @escaping HealthKitReadCheckpoint
     ) async throws -> HealthKitWorkoutSamples {
-        // Stops between the individual queries once the task is cancelled or `checkpoint` refuses (consent, session).
-        let next: @Sendable () async throws -> Void = {
+        // Runs before every single query, nested ones included: stops once the task is cancelled or `checkpoint`
+        // refuses (consent, session).
+        let gate: HealthKitReadCheckpoint = {
             try Task.checkCancellation()
             try await checkpoint()
         }
-        try await next()
+        try await gate()
         // A workout deleted since the anchored page has no samples to attribute; never fall back to time alone.
         guard let hkWorkout = try await rawWorkout(by: workout.id) else { return .empty }
-        try await next()
-        let locations = try await routeLocations(for: hkWorkout)
-        let scope = QuantityQueryScope(record: workout, hkWorkout: hkWorkout)
+        let locations = try await routeLocations(for: hkWorkout, gate: gate)
+        let scope = QuantityQueryScope(record: workout, hkWorkout: hkWorkout, gate: gate)
 
         let bpmUnit = HKUnit.count().unitDivided(by: .minute())
         let mpsUnit = HKUnit.meter().unitDivided(by: .second())
-        try await next()
         let heartRate = try await quantitySamples(.heartRate, scope: scope, unit: bpmUnit)
-        try await next()
         let distance = try await distanceSamples(for: workout.sportKind, scope: scope)
-        try await next()
         let speed = try await speedSamples(for: workout.sportKind, scope: scope, unit: mpsUnit)
-        try await next()
         let cadence = try await cadenceSamples(for: workout.sportKind, scope: scope, unit: bpmUnit)
-        try await next()
         let power = try await powerSamples(for: workout.sportKind, scope: scope)
-        try await next()
         let strokes = try await quantitySamples(.swimmingStrokeCount, scope: scope, unit: .count())
-        try await next()
+        try await gate()
 
         return HealthKitWorkoutSamples(
             locations: locations,
@@ -110,9 +106,19 @@ extension LiveHealthKitStore {
         }
     }
 
-    private func routeLocations(for workout: HKWorkout) async throws -> [HealthKitLocationPoint] {
+    private func routeLocations(
+        for workout: HKWorkout,
+        gate: HealthKitReadCheckpoint
+    ) async throws -> [HealthKitLocationPoint] {
+        try await gate()
+        let list = try await routes(of: workout)
+        let points = try await HealthKitQuerySequence.each(list, gate: gate) { try await locations(in: $0) }
+        return points.sorted { $0.timestamp < $1.timestamp }
+    }
+
+    private func routes(of workout: HKWorkout) async throws -> [HKWorkoutRoute] {
         let predicate = HKQuery.predicateForObjects(from: workout)
-        let routes: [HKWorkoutRoute] = try await withCheckedThrowingContinuation { continuation in
+        return try await withCheckedThrowingContinuation { continuation in
             let query = HKSampleQuery(
                 sampleType: HKSeriesType.workoutRoute(),
                 predicate: predicate,
@@ -127,11 +133,6 @@ extension LiveHealthKitStore {
             }
             store.execute(query)
         }
-        var allLocations: [HealthKitLocationPoint] = []
-        for route in routes {
-            allLocations += try await locations(in: route)
-        }
-        return allLocations.sorted { $0.timestamp < $1.timestamp }
     }
 
     private func locations(in route: HKWorkoutRoute) async throws -> [HealthKitLocationPoint] {
@@ -230,11 +231,19 @@ extension LiveHealthKitStore {
         _ identifier: HKQuantityTypeIdentifier,
         scope: QuantityQueryScope
     ) async throws -> [HKQuantitySample] {
-        let associated = try await rawQuantitySamples(
-            identifier, predicate: HKQuery.predicateForObjects(from: scope.workout))
-        guard associated.isEmpty, let fallbackPredicate = scope.fallbackPredicate else { return associated }
-        let fallback = try await rawQuantitySamples(identifier, predicate: fallbackPredicate)
-        return HealthKitSDKConverter.filterFallbackSamples(fallback, expectedDevice: scope.expectedDevice)
+        var fallback: (() async throws -> [HKQuantitySample])?
+        if let predicate = scope.fallbackPredicate {
+            fallback = {
+                let samples = try await self.rawQuantitySamples(identifier, predicate: predicate)
+                return HealthKitSDKConverter.filterFallbackSamples(samples, expectedDevice: scope.expectedDevice)
+            }
+        }
+        return try await HealthKitQuerySequence.associatedOrFallback(
+            gate: scope.gate,
+            associated: {
+                try await rawQuantitySamples(identifier, predicate: HKQuery.predicateForObjects(from: scope.workout))
+            },
+            fallback: fallback)
     }
 
     private func rawQuantitySamples(
