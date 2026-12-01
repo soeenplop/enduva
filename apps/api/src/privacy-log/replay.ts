@@ -50,12 +50,13 @@ type ConsentEvent = Extract<LoggedEvent, { type: 'consent_change' }>;
 /** A purpose's latest event, since when that state holds, and the grant before it (see `fold`). */
 interface ConsentState {
   readonly event: ConsentEvent;
-  readonly since: Date;
+  /** Exact Postgres timestamp text of when the state began (preserves microsecond precision). */
+  readonly since: string;
   /**
-   * For a withdrawn state: the logged times of every withdrawal since the last logged grant, oldest first (`since` is
-   * the first). A grant the restored database holds from while logging was off can fall between them.
+   * For a withdrawn state: the exact logged timestamps of every withdrawal since the last logged grant, oldest first
+   * (`since` is the first). A grant the restored database holds from while logging was off can fall between them.
    */
-  readonly withdrawals: readonly Date[];
+  readonly withdrawals: readonly string[];
   /** The latest grant at or before `event`, if the log has one. */
   readonly lastGrant: ConsentEvent | undefined;
 }
@@ -83,8 +84,12 @@ async function fold(log: PrivacyLog, instance: string): Promise<Folded> {
       const continued = !event.granted && previous !== undefined && !previous.event.granted;
       purposes.set(event.purpose, {
         event,
-        since: continued ? previous.since : event.recordedAt,
-        withdrawals: event.granted ? [] : continued ? [...previous.withdrawals, event.recordedAt] : [event.recordedAt],
+        since: continued ? previous.since : event.recordedAtText,
+        withdrawals: event.granted
+          ? []
+          : continued
+            ? [...previous.withdrawals, event.recordedAtText]
+            : [event.recordedAtText],
         lastGrant: event.granted ? event : previous?.lastGrant,
       });
       folded.consents.set(event.userId, purposes);
@@ -161,8 +166,8 @@ async function replayConsent(tx: Transaction, { event, since, withdrawals, lastG
   // commit (a withdrawal is stamped after its log write), which already shows the logged state.
   const { rows: latest } = await tx.execute<{ newer: boolean }>(
     sql`select coalesce(
-              greatest(max(granted_at), max(revoked_at)) > ${event.recordedAt.toISOString()}::timestamptz
-              or (${event.granted} and max(revoked_at) = ${event.recordedAt.toISOString()}::timestamptz),
+              greatest(max(granted_at), max(revoked_at)) > ${event.recordedAtText}::timestamptz
+              or (${event.granted} and max(revoked_at) = ${event.recordedAtText}::timestamptz),
               false) as newer
         from app.consents where user_id = app.current_user_id() and purpose = ${event.purpose}`,
   );
@@ -171,25 +176,58 @@ async function replayConsent(tx: Transaction, { event, since, withdrawals, lastG
     await setConsent(tx, event.purpose, event.consentVersion, event.source, { grantedAt: since });
     return;
   }
-  // The withdrawn state began with the first logged withdrawal after the latest grant on record, logged or restored:
-  // a grant the backup holds from while logging was off ended the earlier withdrawn state, so a withdrawal logged
-  // before it must not start the grace period (that would shorten it, possibly to nothing). When in doubt the later
-  // time wins: a longer grace period is safe, a shorter one isn't.
-  const { rows: granted } = await tx.execute<{ at: string | null }>(
-    sql`select max(granted_at) as at from app.consents
-        where user_id = app.current_user_id() and purpose = ${event.purpose}`,
+  // The withdrawn state began with the first logged withdrawal at or after the latest grant on record, logged or
+  // restored: a grant the backup holds from while logging was off ended the earlier withdrawn state, so a withdrawal
+  // logged before it must not start the grace period (that would shorten it, possibly to nothing). Comparisons run in
+  // Postgres so stored microsecond precision is preserved. And a logged grant is reconstructed only if it is newer
+  // than any restored withdrawal, so a later no-op withdrawal cannot recreate an obsolete grant and restart the clock.
+  const withdrawalValues = sql.join(
+    withdrawals.map((at, index) => sql`(${at}::timestamptz, ${index})`),
+    sql`, `,
   );
-  const restoredGrant = granted[0]?.at === null || granted[0]?.at === undefined ? undefined : new Date(granted[0].at);
-  const began =
-    withdrawals.find((at) => restoredGrant === undefined || at.getTime() >= restoredGrant.getTime()) ?? since;
-  const { rows } = await tx.execute<{ active: boolean; covered: boolean }>(
-    sql`select bool_or(revoked_at is null) as active, bool_or(revoked_at >= ${began.toISOString()}::timestamptz) as covered
-        from app.consents where user_id = app.current_user_id() and purpose = ${event.purpose}`,
+  const lastGrantAt = lastGrant?.recordedAtText ?? null;
+  const { rows } = await tx.execute<{
+    active: boolean;
+    began: string;
+    covered: boolean;
+    can_reconstruct: boolean;
+  }>(
+    sql`with state as (
+          select
+            coalesce(bool_or(revoked_at is null), false) as active,
+            max(granted_at) as max_granted,
+            max(revoked_at) as max_revoked
+          from app.consents
+          where user_id = app.current_user_id() and purpose = ${event.purpose}
+        ),
+        chosen as (
+          select coalesce(
+            (select w from (values ${withdrawalValues}) as t(w, ord)
+             cross join state
+             where state.max_granted is null or w >= state.max_granted
+             order by ord limit 1),
+            ${since}::timestamptz
+          ) as began
+        )
+        select
+          state.active,
+          to_char(chosen.began at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as began,
+          coalesce((
+            select bool_or(revoked_at >= chosen.began)
+            from app.consents
+            where user_id = app.current_user_id() and purpose = ${event.purpose}
+          ), false) as covered,
+          case
+            when ${lastGrantAt}::timestamptz is null then false
+            when state.max_revoked is null then true
+            else ${lastGrantAt}::timestamptz > state.max_revoked
+          end as can_reconstruct
+        from state, chosen`,
   );
-  const { active = false, covered = false } = rows[0] ?? {};
-  if (!active && !covered && lastGrant !== undefined)
+  const { active = false, began = since, covered = false, can_reconstruct: canReconstruct = false } = rows[0] ?? {};
+  if (!active && !covered && canReconstruct && lastGrant !== undefined)
     await setConsent(tx, event.purpose, lastGrant.consentVersion, lastGrant.source, {
-      grantedAt: lastGrant.recordedAt,
+      grantedAt: lastGrant.recordedAtText,
     });
   await setConsent(tx, event.purpose, null, event.source, { revokedAt: began });
 }

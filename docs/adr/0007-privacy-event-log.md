@@ -120,8 +120,10 @@ Owner decision (2026-12-01): the system must also run without the `privacy-log` 
   last saw a grant, and a re-grant from that period is kept over an older logged withdrawal. Changes from the disabled
   period that the backup doesn't hold are lost, as with any restore while disabled. Replay never moves the start of a
   grace period earlier than the restored database allows: a withdrawn state begins at the first logged withdrawal
-  after the latest grant on record, logged or restored, so a re-grant from the disabled period ends the earlier
-  withdrawn state. When in doubt the later time wins: a longer grace period is safe, a shorter one isn't. In enabled mode the database is
+  at or after the latest grant on record, logged or restored (comparing at stored Postgres precision), so a re-grant
+  from the disabled period ends the earlier withdrawn state. Likewise, replay reconstructs a logged grant only when it
+  is newer than any restored withdrawal, so a later no-op withdrawal cannot recreate an obsolete grant and restart the
+  grace period. When in doubt the later time wins: a longer grace period is safe, a shorter one isn't. In enabled mode the database is
   never newer than the log except by a change's own commit (a withdrawal is stamped after its log write), which
   already shows the logged state. A log that was never provisioned is bound by its first provisioning run, as on a
   first deploy.

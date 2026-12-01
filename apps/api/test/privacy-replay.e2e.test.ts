@@ -331,6 +331,93 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
     expect(await revokedAt(userId, 'health_data')).toEqual(times[1]);
   });
 
+  it('never recreates an obsolete logged grant or restarts the grace period on a no-op withdrawal after a restored withdrawal', async () => {
+    const userId = await restoredUser();
+    const change = (granted: boolean) =>
+      log.append({
+        type: 'consent_change',
+        userId,
+        purpose: 'health_data',
+        granted,
+        consentVersion: granted ? consentVersions.health_data : null,
+        source: 'web',
+      });
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 20));
+    // Logged: granted at T0, withdrawn at T1.
+    await change(true);
+    await pause();
+    await change(false);
+    await pause();
+    // Logging off: granted again at T2 and withdrawn at T3; backup taken after T3.
+    await grantRow(userId, 'health_data');
+    await pause();
+    await admin.execute(
+      sql`update app.consents set revoked_at = now(), revoked_source = 'web'
+          where user_id = ${userId} and revoked_at is null`,
+    );
+    const restoredRevoked = await revokedAt(userId, 'health_data');
+    expect(restoredRevoked).not.toBeNull();
+    // Logging on again: a no-op withdrawal is logged at T4.
+    await pause();
+    await change(false);
+
+    const rowsOf = async () =>
+      (
+        await admin.execute<{ revoked_at: string | null }>(
+          sql`select revoked_at from app.consents where user_id = ${userId} and purpose = 'health_data'`,
+        )
+      ).rows;
+
+    await replayPrivacyLog(log, deps());
+    expect(await rowsOf()).toHaveLength(1);
+    expect(await revokedAt(userId, 'health_data')).toEqual(restoredRevoked);
+    await replayPrivacyLog(log, deps());
+    expect(await rowsOf()).toHaveLength(1);
+    expect(await revokedAt(userId, 'health_data')).toEqual(restoredRevoked);
+  });
+
+  it('preserves Postgres microsecond precision when ordering a logged withdrawal against a restored grant', async () => {
+    const userId = await restoredUser();
+    const withdraw = () =>
+      log.append({
+        type: 'consent_change',
+        userId,
+        purpose: 'health_data',
+        granted: false,
+        consentVersion: null,
+        source: 'web',
+      });
+    // Append T1 until it has room inside the same millisecond for a strictly later T2.
+    let t1Text = '';
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await withdraw();
+      const events: string[] = [];
+      for await (const event of log.events()) if (event.userId === userId) events.push(event.recordedAtText);
+      const latest = events.at(-1)!;
+      const us = Number(latest.slice(-4, -1));
+      if (us < 990) {
+        t1Text = latest;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    }
+    expect(t1Text).not.toBe('');
+    // Restored grant at T2 = T1 + 5 microseconds (strictly after T1, yet identical JS Date millisecond).
+    await grantRow(userId, 'health_data');
+    await admin.execute(
+      sql`update app.consents set granted_at = ${t1Text}::timestamptz + interval '5 microseconds'
+          where user_id = ${userId} and purpose = 'health_data'`,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await withdraw();
+    const events: Date[] = [];
+    for await (const event of log.events()) if (event.userId === userId) events.push(event.recordedAt);
+    const t3 = events.at(-1)!;
+
+    await replayPrivacyLog(log, deps());
+    expect(await revokedAt(userId, 'health_data')).toEqual(t3);
+  });
+
   it('keeps a newer grant the backup holds over an older logged withdrawal', async () => {
     const userId = await restoredUser();
     // Logged: the withdrawal. Logging off: the user grants again; the backup holds that grant.
