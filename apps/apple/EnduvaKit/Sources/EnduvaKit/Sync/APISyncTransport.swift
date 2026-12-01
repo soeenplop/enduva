@@ -16,7 +16,12 @@ public struct APISyncTransport: SyncTransport {
     public func push(_ mutations: [SyncMutation]) async throws(SyncTransportError) -> [SyncResult] {
         let body = Schemas.SyncPushRequest(mutations: try mutations.map(Self.wire))
         let response: Operations.syncPush.Output
-        do { response = try await client.syncPush(body: .json(body)) } catch { throw .unavailable }
+        do { response = try await client.syncPush(body: .json(body)) } catch {
+            let underlying = unwrapAPIClientError(error)
+            if underlying is AuthSessionError { throw .signedOut }
+            if underlying is HealthDataSendGate.Refused { throw .consentRequired }
+            throw .unavailable
+        }
         switch response {
         case .ok(let ok):
             guard let results = try? ok.body.json.results.map(Self.result) else { throw .unavailable }
@@ -30,6 +35,7 @@ public struct APISyncTransport: SyncTransport {
     public func pull(cursor: String?, limit: Int) async throws(SyncTransportError) -> SyncChanges {
         let response: Operations.syncPull.Output
         do { response = try await client.syncPull(query: .init(cursor: cursor, limit: limit)) } catch {
+            if unwrapAPIClientError(error) is AuthSessionError { throw .signedOut }
             throw .unavailable
         }
         switch response {
@@ -47,7 +53,10 @@ public struct APISyncTransport: SyncTransport {
 
     public func snapshot(page: String?) async throws(SyncTransportError) -> SyncSnapshotPage {
         let response: Operations.syncSnapshot.Output
-        do { response = try await client.syncSnapshot(query: .init(page: page)) } catch { throw .unavailable }
+        do { response = try await client.syncSnapshot(query: .init(page: page)) } catch {
+            if unwrapAPIClientError(error) is AuthSessionError { throw .signedOut }
+            throw .unavailable
+        }
         switch response {
         case .ok(let ok):
             guard let page = try? ok.body.json, let records = try? page.records.map(Self.record) else {

@@ -17,6 +17,8 @@
 	<!-- Only standard HTTPS (and the OS's own cryptography): exempt from export documentation in App Store Connect. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Enduva reads your workouts, routes, heart rate, and swimming data from Apple Health to import your endurance training.</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

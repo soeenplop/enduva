@@ -9,7 +9,9 @@ struct ProfileView: View {
     let email: String
     let result: ProfileResult?
     let consents: ConsentsModel
+    let healthSync: HealthSyncController
     let reload: () async -> Void
+    let openTraining: () -> Void
 
     var body: some View {
         NavigationStack {
@@ -83,15 +85,19 @@ struct ProfileView: View {
         return name
     }
 
-    /// Apple Health import and the Watch app don't exist yet; the card says so instead of showing a connection.
+    /// Apple Health import is live (1.3a); the Apple Watch app is still coming.
     private var devices: some View {
-        FjordCard(spacing: 12) {
+        let healthConnected = consents.isGranted(.health_data) && healthSync.authorizationState == .requested
+        return FjordCard(spacing: 12) {
             CardTitle(text: "settings.devices.title")
             LabeledContent {
-                StatusBadge(text: "settings.notConnected", color: Palette.muted)
+                StatusBadge(
+                    text: healthConnected ? "healthImport.status.requested" : "settings.notConnected",
+                    color: healthConnected ? Palette.primary : Palette.muted)
             } label: {
                 Text(verbatim: "Apple Health")
             }
+            Button("settings.devices.manage", action: openTraining).buttonStyle(.fjordSecondary)
             LabeledContent {
                 StatusBadge(text: "home.comingSoon", color: Palette.muted)
             } label: {

@@ -5,12 +5,18 @@ import OpenAPIURLSession
 
 /// Sets `Authorization: Bearer <token>` on every request. The generator declares the spec's `bearer` scheme but does
 /// not apply it. The token is asked for per request, so the app can hand out a refreshed one; `nil` sends none
-/// (enough for the public health routes).
+/// (enough for the public health routes). `admit` runs after the token is in hand, right before the request is sent,
+/// and throws to stop it (e.g. the session ended or consent was withdrawn while a token refresh was awaited).
 public struct BearerTokenMiddleware: ClientMiddleware {
     private let accessToken: @Sendable () async throws -> String?
+    private let admit: (@Sendable (_ operationID: String) async throws -> Void)?
 
-    public init(accessToken: @escaping @Sendable () async throws -> String?) {
+    public init(
+        accessToken: @escaping @Sendable () async throws -> String?,
+        admit: (@Sendable (_ operationID: String) async throws -> Void)? = nil
+    ) {
         self.accessToken = accessToken
+        self.admit = admit
     }
 
     public func intercept(
@@ -24,6 +30,7 @@ public struct BearerTokenMiddleware: ClientMiddleware {
         if let token = try await accessToken() {
             request.headerFields[.authorization] = "Bearer \(token)"
         }
+        try await admit?(operationID)
         return try await next(request, body, baseURL)
     }
 }
@@ -35,13 +42,26 @@ extension Client {
     public static func enduva(
         serverURL: URL,
         transport: any ClientTransport = URLSessionTransport(),
-        accessToken: @escaping @Sendable () async throws -> String?
+        accessToken: @escaping @Sendable () async throws -> String?,
+        admit: (@Sendable (_ operationID: String) async throws -> Void)? = nil
     ) -> Client {
         Client(
             serverURL: serverURL,
             configuration: Configuration(dateTranscoder: .iso8601WithFractionalSeconds),
             transport: transport,
-            middlewares: [BearerTokenMiddleware(accessToken: accessToken), EntityTagHeaderMiddleware()]
+            middlewares: [
+                BearerTokenMiddleware(accessToken: accessToken, admit: admit), EntityTagHeaderMiddleware(),
+            ]
         )
     }
+
+    /// Uploads a gzip-compressed `enduva-stream-1` JSON payload (`PUT /v1/activities/{id}/streams`, ADR-0003).
+    public func uploadActivityStreams(id: String, gzipData: Data) async throws -> Operations.putActivityStreams.Output {
+        try await putActivityStreams(path: .init(id: id), body: .application_gzip(HTTPBody(gzipData)))
+    }
+}
+
+/// Unwraps `OpenAPIRuntime.ClientError` to expose errors thrown by middleware (e.g. session-ended guards).
+public func unwrapAPIClientError(_ error: any Error) -> any Error {
+    (error as? ClientError)?.underlyingError ?? error
 }

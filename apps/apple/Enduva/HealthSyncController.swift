@@ -1,0 +1,232 @@
+import EnduvaKit
+import Foundation
+import Observation
+
+/// App-level coordinator owning the signed-in user's `SyncEngine` and `HealthKitImporter`, pinned to one auth session
+/// generation so sign-out or account switching immediately invalidates in-flight HealthKit, sync, and stream work.
+@MainActor @Observable
+final class HealthSyncController {
+    enum Notice: Equatable {
+        case consentRequired
+        case unavailable
+        case offline
+        case failed
+    }
+
+    private(set) var authorizationState: HealthKitAuthorizationState
+    private(set) var isWorking = false
+    private(set) var lastReport: HealthKitCatchUpReport?
+    private(set) var lastCatchUpAt: Date?
+    private(set) var workouts: [ImportedWorkoutState] = []
+    private(set) var notice: Notice?
+
+    /// The account whose store and anchors are open, if any.
+    @ObservationIgnored private(set) var accountId: UUID?
+    @ObservationIgnored private var boundSessionId: UUID?
+    @ObservationIgnored private var importer: HealthKitImporter?
+    @ObservationIgnored private let healthStore: any HealthKitStoreProtocol
+
+    init(healthStore: any HealthKitStoreProtocol = LiveHealthKitStore()) {
+        self.healthStore = healthStore
+        self.authorizationState = healthStore.isAvailable ? .notRequested : .unavailable
+    }
+
+    /// Cancels and discards the current session's importer and resets UI state on sign-out or account switch.
+    func invalidate() async {
+        let oldImporter = importer
+        importer = nil
+        accountId = nil
+        boundSessionId = nil
+        isWorking = false
+        lastReport = nil
+        lastCatchUpAt = nil
+        workouts = []
+        notice = nil
+        if let oldImporter { await oldImporter.invalidate() }
+    }
+
+    /// MainView's load: reads the profile and the consents for the session that is current when it starts, then sets
+    /// up health sync for that account. Results that arrive after that session ended or switched accounts are dropped
+    /// (`nil`), so one account's store is never opened with a client for another account's session. `loadProfile`
+    /// gets that session and must bind its request to it.
+    func loadAccount(
+        auth: AuthModel,
+        consents: ConsentsModel,
+        loadProfile: (_ session: UUID) async -> ProfileResult,
+        loadConsents: () async -> Void
+    ) async -> ProfileResult? {
+        let session = auth.sessionId
+        let result = await loadProfile(session)
+        guard auth.isSessionActive(session) else { return nil }
+        await loadConsents()
+        guard auth.isSessionActive(session) else { return nil }
+        if case .loaded(let profile, _) = result, let accountId = UUID(uuidString: profile.id) {
+            await configure(accountId: accountId, session: session, auth: auth, consents: consents)
+            // Configuring suspends (old importer, state refresh): the session may have ended meanwhile.
+            guard auth.isSessionActive(session) else { return nil }
+        }
+        return result
+    }
+
+    /// Initializes the sync engine and HealthKit importer of `accountId`, bound to `session`, the session its profile
+    /// was loaded with. Does nothing once that session is no longer active.
+    func configure(accountId: UUID, session: UUID, auth: AuthModel, consents: ConsentsModel) async {
+        guard auth.isSessionActive(session) else {
+            await invalidate()
+            return
+        }
+        if self.accountId != accountId || boundSessionId != session {
+            await invalidate()
+            // Invalidating awaited the old importer: the session may have ended meanwhile.
+            guard auth.isSessionActive(session) else { return }
+            do {
+                importer = try makeImporter(accountId: accountId, session: session, auth: auth, consents: consents)
+                self.accountId = accountId
+                boundSessionId = session
+            } catch {
+                notice = .failed
+                return
+            }
+        }
+        await refreshState()
+    }
+
+    func refreshState() async {
+        authorizationState = await healthStore.authorizationState()
+        guard let importer else { return }
+        workouts = (try? await importer.importedWorkouts()) ?? []
+        lastCatchUpAt = try? await importer.lastCatchUpDate()
+    }
+
+    /// Requests OS HealthKit read access only after verifying active GDPR `health_data` consent, then runs catch-up.
+    func connect(auth: AuthModel, consents: ConsentsModel) async {
+        guard !isWorking else { return }
+        let session = auth.sessionId
+        await consents.load()
+        guard auth.isSessionActive(session) else { return }
+        guard consents.failure == nil, consents.allowsUse(.health_data) else {
+            notice = .consentRequired
+            return
+        }
+        guard healthStore.isAvailable else {
+            authorizationState = .unavailable
+            notice = .unavailable
+            return
+        }
+        isWorking = true
+        notice = nil
+        do {
+            if let importer, boundSessionId == session {
+                authorizationState = try await importer.requestAuthorization()
+            } else {
+                try await healthStore.requestAuthorization()
+                authorizationState = await healthStore.authorizationState()
+            }
+        } catch HealthKitImportError.consentRequired {
+            notice = .consentRequired
+            isWorking = false
+            return
+        } catch HealthKitImportError.sessionEnded {
+            isWorking = false
+            return
+        } catch {
+            notice = .failed
+            isWorking = false
+            return
+        }
+        isWorking = false
+        if auth.isSessionActive(session), authorizationState == .requested {
+            await catchUp(auth: auth, consents: consents)
+        }
+    }
+
+    /// Automatic foreground catch-up: refreshes consent from the server before reading or transmitting anything.
+    func catchUpIfEligible(auth: AuthModel, consents: ConsentsModel) async {
+        await refreshState()
+        guard !isWorking, authorizationState == .requested else { return }
+        await catchUp(auth: auth, consents: consents)
+    }
+
+    /// Explicit catch-up triggered by the user ("Import now").
+    func catchUp(auth: AuthModel, consents: ConsentsModel) async {
+        guard !isWorking, let importer, let session = boundSessionId, auth.isSessionActive(session) else { return }
+        isWorking = true
+        let report = await importer.catchUp()
+        isWorking = false
+        await apply(report, auth: auth, expectedSession: session)
+    }
+
+    /// Explicit re-import of a single workout (e.g. checking for a delayed GPS route).
+    func reimport(workoutId: UUID, auth: AuthModel, consents: ConsentsModel) async {
+        guard !isWorking, let importer, let session = boundSessionId, auth.isSessionActive(session) else { return }
+        isWorking = true
+        let report = await importer.reimport(workoutId: workoutId)
+        isWorking = false
+        await apply(report, auth: auth, expectedSession: session)
+    }
+
+    private func makeImporter(
+        accountId: UUID,
+        session: UUID,
+        auth: AuthModel,
+        consents: ConsentsModel
+    ) throws -> HealthKitImporter {
+        let isActive: @Sendable () async -> Bool = { await MainActor.run { auth.isSessionActive(session) } }
+        let hasConsent: @Sendable () async -> Bool = {
+            await MainActor.run { auth.isSessionActive(session) && consents.allowsUse(.health_data) }
+        }
+        let refreshConsent: @Sendable () async -> Bool = {
+            let active = await MainActor.run { auth.isSessionActive(session) }
+            guard active else { return false }
+            await consents.load()
+            return await MainActor.run {
+                auth.isSessionActive(session) && consents.failure == nil && consents.allowsUse(.health_data)
+            }
+        }
+        let canPush: @Sendable ([SyncMutation]) async -> Bool = { batch in
+            guard await isActive() else { return false }
+            return HealthDataSendGate.carriesHealthData(batch) ? await hasConsent() : true
+        }
+        // Checked again inside the client after the token is acquired, right before each request is sent.
+        let client = auth.sessionClient(
+            forSession: session,
+            admit: HealthDataSendGate.admission(isSessionActive: isActive, hasConsent: hasConsent))
+        let container = try SyncEngine.container(account: accountId)
+        let engine = try SyncEngine(
+            container: container, account: accountId, transport: APISyncTransport(client: client), canPush: canPush)
+        let stateStore = try FileHealthKitImportStateStore(account: accountId)
+        let streamTransport = APIActivityStreamTransport(client: client)
+        return HealthKitImporter(
+            healthStore: healthStore,
+            syncEngine: engine,
+            streamTransport: streamTransport,
+            stateStore: stateStore,
+            hasHealthDataConsent: hasConsent,
+            refreshHealthDataConsent: refreshConsent,
+            isSessionActive: isActive
+        )
+    }
+
+    private func apply(_ report: HealthKitCatchUpReport, auth: AuthModel, expectedSession: UUID) async {
+        guard auth.isSessionActive(expectedSession), boundSessionId == expectedSession else { return }
+        lastReport = report
+        await refreshState()
+        switch report.status {
+        case .completed:
+            notice = nil
+        case .offline:
+            notice = .offline
+        case .consentRequired:
+            notice = .consentRequired
+        case .unavailable:
+            notice = .unavailable
+        case .signedOut:
+            notice = nil
+            auth.sessionRejected()
+        case .permissionRequired:
+            notice = nil
+        case .failed:
+            notice = .failed
+        }
+    }
+}

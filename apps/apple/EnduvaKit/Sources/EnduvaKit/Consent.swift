@@ -44,6 +44,9 @@ public final class ConsentsModel {
     @ObservationIgnored private var setAt: [ConsentPurpose: Int] = [:]
     /// `set` calls per purpose, so `pending` lasts until the last one (with its recovery read) is done.
     @ObservationIgnored private var active: [ConsentPurpose: Int] = [:]
+    /// The auth session the shown state belongs to. A read or write answered after the session ended or switched
+    /// accounts is dropped, and another session's state never allows use.
+    @ObservationIgnored private var stateSession: UUID?
 
     public init(auth: AuthModel) {
         self.auth = auth
@@ -51,11 +54,21 @@ public final class ConsentsModel {
 
     public func isGranted(_ purpose: ConsentPurpose) -> Bool { consents[purpose]?.granted == true }
 
+    /// Whether data of this purpose may be used right now: known to be given, with no change of it in flight. A pending
+    /// write (such as a withdrawal the user just started) or an unknown state never counts as given.
+    public func allowsUse(_ purpose: ConsentPurpose) -> Bool {
+        stateSession == auth.sessionId && !pending.contains(purpose) && isGranted(purpose)
+    }
+
     public func load() async {
+        let session = auth.sessionId
+        bind(to: session)
         clock += 1
         let start = clock
         let blocked = Set(writing.filter { $0.value > 0 }.keys)
-        guard let response = try? await auth.client().listConsents() else { return failure = .unavailable }
+        let response = try? await auth.sessionClient(forSession: session).listConsents()
+        guard auth.isSessionActive(session), stateSession == session else { return }
+        guard let response else { return failure = .unavailable }
         switch response {
         case .ok(let ok):
             guard let list = try? ok.body.json.consents else { return failure = .unavailable }
@@ -95,16 +108,28 @@ public final class ConsentsModel {
         failure = .unavailable
     }
 
+    /// Starts over when the session changed: nothing of another account's state is kept.
+    private func bind(to session: UUID) {
+        guard stateSession != session else { return }
+        consents = [:]
+        setAt = [:]
+        loaded = false
+        stateSession = session
+    }
+
     /// Whether the server sent this purpose's state. Unknown is never "not given".
     public func isKnown(_ purpose: ConsentPurpose) -> Bool { consents[purpose] != nil }
 
     private func write(_ purpose: ConsentPurpose, granted: Bool) async -> Failure? {
         let update = Components.Schemas.ConsentUpdate(
             granted: granted, consentVersion: granted ? purpose.textVersion : nil, source: .ios)
-        guard
-            let response = try? await auth.client().updateConsent(
-                path: .init(purpose: purpose), body: .json(update))
-        else {
+        let session = auth.sessionId
+        bind(to: session)
+        let response = try? await auth.sessionClient(forSession: session).updateConsent(
+            path: .init(purpose: purpose), body: .json(update))
+        // An answer for an ended session is not this session's state.
+        guard auth.isSessionActive(session), stateSession == session else { return nil }
+        guard let response else {
             failure = .unavailable
             return failure
         }

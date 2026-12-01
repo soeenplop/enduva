@@ -11,8 +11,12 @@ public struct APIEnvironment: Sendable, Equatable {
 
     public static let production = APIEnvironment(baseURL: URL(string: "https://api.enduva.de")!)
 
-    /// The generated client for this environment, sending the user's access token on every request.
-    public func client(accessToken: @escaping @Sendable () async throws -> String?) -> Client {
-        Client.enduva(serverURL: baseURL, accessToken: accessToken)
+    /// The generated client for this environment, sending the user's access token on every request. `admit` runs
+    /// right before each request is sent and throws to stop it (`BearerTokenMiddleware`).
+    public func client(
+        accessToken: @escaping @Sendable () async throws -> String?,
+        admit: (@Sendable (_ operationID: String) async throws -> Void)? = nil
+    ) -> Client {
+        Client.enduva(serverURL: baseURL, accessToken: accessToken, admit: admit)
     }
 }

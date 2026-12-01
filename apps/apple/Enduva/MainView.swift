@@ -13,6 +13,8 @@ struct MainView: View {
     @State private var tab = Tab.today
     @State private var result: ProfileResult?
     @State private var consents: ConsentsModel
+    @State private var healthSync = HealthSyncController()
+    @Environment(\.scenePhase) private var scenePhase
 
     init(auth: AuthModel, email: String) {
         self.auth = auth
@@ -26,21 +28,34 @@ struct MainView: View {
                 HomeView(name: profile?.displayName, email: email) { tab = .profile }
             }
             SwiftUI.Tab("tab.training", systemImage: "figure.run", value: Tab.training) {
-                ComingSoonView(title: "tab.training", systemImage: "figure.run", text: "training.text")
+                HealthImportView(auth: auth, consents: consents, healthSync: healthSync)
             }
             SwiftUI.Tab("tab.nutrition", systemImage: "fork.knife", value: Tab.nutrition) {
                 ComingSoonView(title: "tab.nutrition", systemImage: "fork.knife", text: "nutrition.text")
             }
             SwiftUI.Tab("profile.title", systemImage: "person", value: Tab.profile) {
-                ProfileView(auth: auth, email: email, result: result, consents: consents, reload: load)
+                ProfileView(
+                    auth: auth, email: email, result: result, consents: consents, healthSync: healthSync, reload: load
+                ) { tab = .training }
             }
         }
         .task { await load() }
+        .onChange(of: auth.sessionId) { _, _ in
+            Task { await healthSync.invalidate() }
+        }
+        .onDisappear {
+            Task { await healthSync.invalidate() }
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            guard newPhase == .active else { return }
+            Task { await healthSync.catchUpIfEligible(auth: auth, consents: consents) }
+        }
         .fullScreenCover(isPresented: .constant(onboarding != nil)) {
             if let (profile, etag) = onboarding {
                 OnboardingView(
-                    auth: auth, consents: consents, etag: etag, onDone: { Task { await load() } },
-                    answers: OnboardingModel(profile: profile))
+                    auth: auth, consents: consents, healthSync: healthSync, etag: etag,
+                    onDone: { Task { await load() } },
+                    answers: OnboardingModel(profile: profile, healthKitAvailable: LiveHealthKitStore.isAvailable))
             }
         }
     }
@@ -56,8 +71,19 @@ struct MainView: View {
         return (profile, etag)
     }
 
+    /// Loads the profile and consents bound to the session current at the start; a stale result is dropped.
     private func load() async {
-        result = await auth.loadProfile()
+        let session = auth.sessionId
+        guard
+            let loaded = await healthSync.loadAccount(
+                auth: auth, consents: consents, loadProfile: { await auth.loadProfile(forSession: $0) },
+                loadConsents: { await consents.load() }),
+            auth.isSessionActive(session)
+        else { return }
+        result = loaded
+        if healthSync.accountId != nil {
+            await healthSync.catchUpIfEligible(auth: auth, consents: consents)
+        }
     }
 }
 

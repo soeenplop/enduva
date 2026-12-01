@@ -94,3 +94,16 @@ let meBody = """
     #expect(notModified.headers.ETag == "\"2-x\"")
     #expect(notModified.headers.Cache_hyphen_Control == "no-store")
 }
+
+@Test func uploadsGzipActivityStreamsWithBinaryContentType() async throws {
+    let streamBody =
+        #"{"sampleCount":2,"durationS":1,"channels":["heartRate"],"preview":{},"routePolyline":null,"splits":[],"updatedAt":"2026-12-01T10:00:00.000Z"}"#
+    let transport = StubTransport(status: .ok, headers: json, body: streamBody)
+    let client = Client.enduva(serverURL: server, transport: transport) { "token" }
+    let response = try await client.uploadActivityStreams(
+        id: "0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", gzipData: Data([0x1F, 0x8B, 0x08]))
+    #expect(transport.request?.method == .put)
+    #expect(transport.request?.path == "/v1/activities/0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b/streams")
+    #expect(transport.request?.headerFields[.contentType] == "application/gzip")
+    #expect(try response.ok.body.json.sampleCount == 2)
+}

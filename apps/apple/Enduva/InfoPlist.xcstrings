@@ -1,0 +1,23 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSHealthShareUsageDescription" : {
+      "comment" : "iOS system prompt explaining why Enduva reads Apple Health workouts and samples.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enduva liest deine Trainings, GPS-Strecken, Herzfrequenz und Schwimmdaten aus Apple Health, um dein Ausdauertraining zu importieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enduva reads your workouts, routes, heart rate, and swimming data from Apple Health to import your endurance training."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

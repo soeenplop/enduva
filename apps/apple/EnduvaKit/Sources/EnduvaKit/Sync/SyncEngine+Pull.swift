@@ -7,6 +7,8 @@ public enum SyncOutcome: Sendable, Equatable {
     case synced
     /// The API refused the session (`401`): the app signs out (`AuthModel.sessionRejected()`).
     case signedOut
+    /// The pre-send consent gate stopped pushing before transmitting health data.
+    case consentRequired
     /// The API can't be reached or is busy. Nothing is lost; sync again later.
     case offline
     /// The API refused a request as malformed, or the store failed. Retrying unchanged won't help.
@@ -31,14 +33,22 @@ extension SyncEngine {
     private func run() async -> SyncOutcome {
         do {
             try await push()
+            try Task.checkCancellation()
             try await pull()
             log.info("sync done, \((try? self.pendingCount()) ?? 0) pending")
             return .synced
+        } catch SyncPushAborted.consentRequired {
+            log.notice("sync stopped: consent required")
+            return .consentRequired
+        } catch is CancellationError {
+            log.notice("sync cancelled")
+            return .signedOut
         } catch let error as SyncTransportError {
             log.notice("sync stopped: \(String(describing: error))")
             switch error {
             case .signedOut: return .signedOut
             case .unavailable: return .offline
+            case .consentRequired: return .consentRequired
             case .badRequest, .cursorExpired: return .failed
             }
         } catch {

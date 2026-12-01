@@ -630,6 +630,431 @@
         }
       }
     },
+    "healthImport.connect" : {
+      "comment" : "Health import: button to request Apple Health read permissions.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health verbinden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect Apple Health"
+          }
+        }
+      }
+    },
+    "healthImport.connectPrompt" : {
+      "comment" : "Health import: explains what Enduva reads from Apple Health before opening the OS dialog.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enduva liest deine Ausdauer-Trainings, GPS-Strecken, Herzfrequenz, Splits und Schwimmbahnen aus Apple Health. Du kannst jede Kategorie in iOS einzeln auswählen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enduva reads your endurance workouts, GPS routes, heart rate, splits and swim laps from Apple Health. You can choose each category individually in iOS."
+          }
+        }
+      }
+    },
+    "healthImport.connectedNote" : {
+      "comment" : "Health import: shown when Apple Health permission has been requested before the first catch-up result.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Zugriff auf Apple Health wurde angefragt. Tippe auf „Jetzt importieren“ oder öffne Enduva nach einem Training für den automatischen Abgleich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health permission has been requested. Tap Import now or open Enduva after a workout to catch up automatically."
+          }
+        }
+      }
+    },
+    "healthImport.consentRequired" : {
+      "comment" : "Health import: GDPR health-data consent is required before accessing Apple Health.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für den Import aus Apple Health ist zuerst deine Einwilligung für Gesundheitsdaten erforderlich. Prüfe und erteile sie in deinen Einwilligungen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importing from Apple Health requires your health-data consent first. Review and grant it in your consent settings."
+          }
+        }
+      }
+    },
+    "healthImport.error.failed" : {
+      "comment" : "Health import: generic import failure.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Import konnte gerade nicht abgeschlossen werden. Versuch es später noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import couldn't be completed right now. Try again later."
+          }
+        }
+      }
+    },
+    "healthImport.error.offline" : {
+      "comment" : "Health import: offline or server unreachable; local changes stay queued.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du bist offline oder der Server ist nicht erreichbar. Importierte Trainings bleiben vorgemerkt und werden beim nächsten Mal synchronisiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're offline or the server can't be reached. Imported workouts stay queued and sync automatically next time."
+          }
+        }
+      }
+    },
+    "healthImport.foregroundNote" : {
+      "comment" : "Health import: note explaining foreground catch-up.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Trainings und verzögerte GPS-Strecken werden beim Öffnen von Enduva automatisch geprüft."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New workouts and delayed GPS routes are checked automatically whenever you open Enduva."
+          }
+        }
+      }
+    },
+    "healthImport.lastSync %@" : {
+      "comment" : "Health import: timestamp of last catch-up.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt geprüft: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last checked: %@"
+          }
+        }
+      }
+    },
+    "healthImport.permissionsHint" : {
+      "comment" : "Health import: guidance when no workouts are visible because iOS does not disclose read denial.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS teilt nicht mit, ob der Lesezugriff erlaubt wurde. Falls keine Trainings erscheinen, prüfe Einstellungen → Datenschutz & Sicherheit → Health → Enduva."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS does not report whether read access was allowed. If no workouts appear, check Settings → Privacy & Security → Health → Enduva."
+          }
+        }
+      }
+    },
+    "healthImport.reviewConsent" : {
+      "comment" : "Health import: button to open consent settings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einwilligung prüfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review consent"
+          }
+        }
+      }
+    },
+    "healthImport.route.check" : {
+      "comment" : "Health import: button to re-check a workout whose GPS route was delayed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route prüfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check for route"
+          }
+        }
+      }
+    },
+    "healthImport.route.delayed" : {
+      "comment" : "Health import: badge when an outdoor workout has no GPS route yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS-Route verzögert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS route pending"
+          }
+        }
+      }
+    },
+    "healthImport.route.delayedNote" : {
+      "comment" : "Health import: explains delayed GPS route sync from Apple Watch.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distanz, Pace und Herzfrequenz sind bereit. Apple Health synchronisiert die GPS-Strecke noch – sie wird automatisch nachgeladen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance, pace and heart rate are ready. Apple Health is still syncing the GPS route — it will update this activity automatically."
+          }
+        }
+      }
+    },
+    "healthImport.route.none" : {
+      "comment" : "Health import: badge for indoor or pool workouts without GPS.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne GPS-Route"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No GPS route"
+          }
+        }
+      }
+    },
+    "healthImport.route.noneNote" : {
+      "comment" : "Health import: note for indoor or pool workouts.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Streckendaten vorhanden (Indoor- oder Bahn-Training). Mit Dauer, Distanz und Herzfrequenz importiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No route data recorded (indoor or pool workout). Imported with duration, distance and heart rate."
+          }
+        }
+      }
+    },
+    "healthImport.route.ready" : {
+      "comment" : "Health import: badge when GPS route was imported.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route importiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route imported"
+          }
+        }
+      }
+    },
+    "healthImport.status.consentNeeded" : {
+      "comment" : "Health import: badge when GDPR health-data consent is missing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einwilligung nötig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consent required"
+          }
+        }
+      }
+    },
+    "healthImport.status.requested" : {
+      "comment" : "Health import: badge shown after the iOS HealthKit permission prompt has been presented (Apple does not disclose read denial).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugriff angefragt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Access requested"
+          }
+        }
+      }
+    },
+    "healthImport.status.unavailable" : {
+      "comment" : "Health import: badge when HealthKit is unavailable on this device.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht verfügbar"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unavailable"
+          }
+        }
+      }
+    },
+    "healthImport.summary.imported %lld" : {
+      "comment" : "Health import: summary after importing new workouts.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld neue Trainings aus Apple Health importiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld new workouts imported from Apple Health."
+          }
+        }
+      }
+    },
+    "healthImport.summary.upToDate" : {
+      "comment" : "Health import: summary when no new workouts or updates were found.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Apple-Health-Trainings sind auf dem neuesten Stand."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Apple Health workouts are up to date."
+          }
+        }
+      }
+    },
+    "healthImport.summary.updated %lld" : {
+      "comment" : "Health import: summary after updating existing activities with late routes or samples.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Aktivitäten mit neuen Apple-Health-Daten aktualisiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld activities updated with new Apple Health data."
+          }
+        }
+      }
+    },
+    "healthImport.syncNow" : {
+      "comment" : "Health import: button to run a catch-up import now.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt importieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import now"
+          }
+        }
+      }
+    },
+    "healthImport.syncing" : {
+      "comment" : "Health import: progress label while syncing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importiere…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importing…"
+          }
+        }
+      }
+    },
+    "healthImport.unavailable" : {
+      "comment" : "Health import: shown on devices without Apple Health.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health ist auf diesem Gerät nicht verfügbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health is not available on this device."
+          }
+        }
+      }
+    },
     "home.comingSoon" : {
       "comment" : "Badge on a Today card whose feature doesn't exist yet.",
       "localizations" : {
@@ -1017,6 +1442,91 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Process your health data"
+          }
+        }
+      }
+    },
+    "onboarding.healthKit.categories" : {
+      "comment" : "Onboarding HealthKit step: explains which categories iOS will ask for.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enduva fragt Lesezugriff für Trainings, Trainingsstrecken, Herzfrequenz, Energie, Distanz, Trittfrequenz, Leistung und Schwimmbahnen an. Du kannst jede Kategorie im iOS-Dialog einzeln wählen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enduva requests read access to workouts, workout routes, heart rate, energy, distance, cadence, power and swim laps. You can toggle each category in the iOS dialog."
+          }
+        }
+      }
+    },
+    "onboarding.healthKit.connect" : {
+      "comment" : "Onboarding HealthKit step: primary button opening the iOS HealthKit permission sheet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health Dialog öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Apple Health dialog"
+          }
+        }
+      }
+    },
+    "onboarding.healthKit.note" : {
+      "comment" : "Onboarding HealthKit step: note explaining the user can connect later.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Schritt ist freiwillig und getrennt von deiner DSGVO-Einwilligung. Du kannst Apple Health auch später unter Training oder Profil verbinden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This step is optional and separate from your GDPR health-data consent. You can also connect or manage Apple Health later in Training or Profile."
+          }
+        }
+      }
+    },
+    "onboarding.healthKit.text" : {
+      "comment" : "Onboarding HealthKit step: lead description.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im nächsten Schritt öffnet iOS den Systemdialog, damit Enduva deine Ausdauer-Trainings automatisch importieren kann."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the next step, iOS opens the system dialog so Enduva can import your endurance workouts automatically."
+          }
+        }
+      }
+    },
+    "onboarding.healthKit.title" : {
+      "comment" : "Onboarding HealthKit step: heading.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health verbinden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect Apple Health"
           }
         }
       }
@@ -1480,19 +1990,36 @@
         }
       }
     },
-    "settings.devices.text" : {
-      "comment" : "Settings: why no device is connected yet.",
+    "settings.devices.manage" : {
+      "comment" : "Settings: button to open Apple Health import in the Training tab.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Import aus Apple Health und die Apple-Watch-App kommen noch."
+            "value" : "Apple-Health-Import verwalten"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Importing from Apple Health and the Apple Watch app are coming."
+            "value" : "Manage Apple Health import"
+          }
+        }
+      }
+    },
+    "settings.devices.text" : {
+      "comment" : "Settings: explains Apple Health and Apple Watch status.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwalte den Apple-Health-Trainingsimport im Tab „Training“. Die Apple-Watch-App kommt noch."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage Apple Health workout import in the Training tab. The Apple Watch app is coming."
           }
         }
       }
@@ -1820,6 +2347,91 @@
         }
       }
     },
+    "sport.hike" : {
+      "comment" : "Activity sport: hiking.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wandern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiking"
+          }
+        }
+      }
+    },
+    "sport.ride" : {
+      "comment" : "Activity sport: cycling.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Radfahren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cycling"
+          }
+        }
+      }
+    },
+    "sport.run" : {
+      "comment" : "Activity sport: running.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laufen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running"
+          }
+        }
+      }
+    },
+    "sport.swimOpenWater" : {
+      "comment" : "Activity sport: open-water swimming.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freiwasserschwimmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open-water swim"
+          }
+        }
+      }
+    },
+    "sport.swimPool" : {
+      "comment" : "Activity sport: pool swimming.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bahnschwimmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pool swim"
+          }
+        }
+      }
+    },
     "tab.nutrition" : {
       "comment" : "Tab and card title: nutrition (not built yet).",
       "localizations" : {
@@ -1872,18 +2484,18 @@
       }
     },
     "training.text" : {
-      "comment" : "Training tab: what it will hold.",
+      "comment" : "Training tab: explains what else is coming next.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hier erscheinen deine Trainings aus Apple Health, Kraftroutinen und Trainingspläne."
+            "value" : "Die vollständige Aktivitätenliste, Streckenkarten, Diagramme, Kraftroutinen und Trainingspläne folgen als Nächstes."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your workouts from Apple Health, strength routines and training plans will show here."
+            "value" : "The full activity list, route maps, charts, strength routines and training plans are coming next."
           }
         }
       }

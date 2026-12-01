@@ -117,6 +117,8 @@ public enum SyncTransportError: Error, Equatable {
     case badRequest
     /// No connection, a timeout, `429`, `5xx` or an answer that doesn't decode. Worth a retry later.
     case unavailable
+    /// The client's send gate refused the request before it left: health-data consent is no longer given.
+    case consentRequired
 }
 
 /// How the engine talks to the sync API. Injected, so tests can use an in-memory server.
@@ -130,6 +132,8 @@ public protocol SyncTransport: Sendable {
 public enum SyncTransportLimits {
     /// Most mutations one push may carry (`SYNC_PUSH_MAX`).
     public static let pushBatch = 100
+    /// Target maximum JSON request body per push batch (safely below the API's 1 MiB limit, ADR-0003).
+    public static let pushMaxBytes = 768 * 1024
     /// Rows asked for per pull page (the API's default; at most 1000).
     public static let pullPage = 500
 }
