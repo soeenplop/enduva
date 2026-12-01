@@ -33,7 +33,11 @@ export function Avatar({ email, size }: Readonly<{ email: string; size: 'sm' | '
   );
 }
 
-function NavLink({ to, icon, label }: Readonly<{ to: '/' | '/profile'; icon: IconName; label: string }>) {
+function NavLink({
+  to,
+  icon,
+  label,
+}: Readonly<{ to: '/' | '/endurance' | '/profile'; icon: IconName; label: string }>) {
   return (
     <li>
       <Link
@@ -68,13 +72,13 @@ function Soon({ icon, label }: Readonly<{ icon: IconName; label: string }>) {
 
 /**
  * The signed-in sections after the Stitch web app: Today, the four training pillars (marked as coming until their
- * features ship) and the account page.
+ * features ship; Endurance has its activities) and the account page.
  */
 export function AppNavItems() {
   return (
     <>
       <NavLink to="/" icon="today" label={m.nav_today()} />
-      <Soon icon="directionsRun" label={m.nav_endurance()} />
+      <NavLink to="/endurance" icon="directionsRun" label={m.nav_endurance()} />
       <Soon icon="fitnessCenter" label={m.nav_strength()} />
       <Soon icon="restaurant" label={m.nav_nutrition()} />
       <Soon icon="calendarMonth" label={m.nav_week()} />

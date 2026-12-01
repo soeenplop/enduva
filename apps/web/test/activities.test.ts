@@ -1,4 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import {
+  formatClock,
+  formatDistance,
+  formatElevation,
+  formatHours,
+  formatPace,
+  formatSpeed,
+} from '../src/activities/format';
 import { type ActivityRow, byDay, totals } from '../src/activities/model';
 import {
   addDays,
@@ -148,5 +156,27 @@ describe('totals', () => {
     const days = byDay([rows[1]!, rows[0]!, row({ startedAt: '2026-11-23T05:00:00Z' })], zone);
     expect([...days.keys()]).toEqual(['2026-11-23', '2026-11-30']);
     expect(days.get('2026-11-23')?.map((r) => r.startedAt)).toEqual(['2026-11-23T05:00:00Z', '2026-11-23T06:00:00Z']);
+  });
+});
+
+describe('format', () => {
+  it.each([
+    ['de', 68_420, 'run', '68,4 km'],
+    ['en', 68_420, 'ride', '68.4 km'],
+    ['de', 2200, 'swim_pool', '2.200 m'],
+    ['en', 2200, 'swim_open_water', '2,200 m'],
+  ] as const)('%s: %i m of %s is %s', (locale, metres, sport, text) => {
+    expect(formatDistance(metres, locale, sport)).toBe(text);
+  });
+
+  it('formats elevation, speed and times', () => {
+    expect(formatElevation(1140.4, 'de')).toBe('1.140 m');
+    expect(formatSpeed(8.444, 'en')).toBe('30.4 km/h');
+    expect(formatClock(3948)).toBe('1:05:48');
+    expect(formatClock(2530)).toBe('42:10');
+    expect(formatHours(24_120, 'en')).toBe('6 h 42 min');
+    expect(formatHours(2530, 'de')).toBe('42 min');
+    expect(formatPace({ unitM: 1000, seconds: 278 })).toBe('4:38 /km');
+    expect(formatPace({ unitM: 100, seconds: 115 })).toBe('1:55 /100 m');
   });
 });
