@@ -1,6 +1,14 @@
 import * as z from 'zod';
 import { createDocument, type ZodOpenApiResponseObject } from 'zod-openapi';
 
+import {
+  Activity,
+  ActivityData,
+  ActivityList,
+  ActivityListQuery,
+  ActivityStreams,
+  ActivityUpdate,
+} from './activity.js';
 import { AppleStatus, AppleTokenGrant } from './apple.js';
 import { Consent, ConsentList, ConsentPurpose, ConsentUpdate } from './consent.js';
 import { DataExport } from './data-export.js';
@@ -89,6 +97,8 @@ const authenticatedErrors = {
   '503': problem('`database_unavailable` or `auth_unavailable`'),
   default: problem('Any other error, e.g. `internal_error`'),
 } satisfies Record<string, ZodOpenApiResponseObject>;
+
+const activityId = z.object({ id: z.uuid() });
 
 export const openApiDocument = createDocument(
   {
@@ -271,6 +281,102 @@ export const openApiDocument = createDocument(
         },
       },
 
+      '/v1/activities': {
+        get: {
+          operationId: 'listActivities',
+          summary: 'The user’s activities, newest first',
+          requestParams: { query: ActivityListQuery },
+          responses: {
+            '200': json('A page of activities', ActivityList, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid filter, cursor or limit'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/activities/{id}': {
+        get: {
+          operationId: 'getActivity',
+          summary: 'One activity with its laps',
+          requestParams: { path: activityId },
+          responses: {
+            '200': json('The activity', Activity, cacheHeaders(strongEtag)),
+            '404': problem('`not_found`: no such live activity of the user'),
+            ...authenticatedErrors,
+          },
+        },
+        patch: {
+          operationId: 'updateActivity',
+          summary: 'Edit the activity’s metadata',
+          description:
+            'A missing field stays, `null` clears it. Needs the current ETag from `GET` in `If-Match` and an active `health_data` consent.',
+          requestParams: {
+            path: activityId,
+            header: z.object({ 'If-Match': z.string().meta({ description: 'The current strong ETag' }) }),
+          },
+          requestBody: { required: true, content: { 'application/json': { schema: ActivityUpdate } } },
+          responses: {
+            '200': json('The edited activity', Activity, cacheHeaders(strongEtag)),
+            '400': problem('`bad_request`: the body is not a valid update. Echoes no input'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            '404': problem('`not_found`'),
+            '412': problem('`precondition_failed`: `If-Match` names another version. Reload, then retry'),
+            '428': problem('`precondition_required`: `If-Match` is missing'),
+            ...authenticatedErrors,
+          },
+        },
+        delete: {
+          operationId: 'deleteActivity',
+          summary: 'Delete the activity',
+          description: 'Leaves a tombstone that devices pull (ADR-0004). Works without consent.',
+          requestParams: { path: activityId },
+          responses: {
+            '204': { description: 'Deleted', headers: z.object({ 'Cache-Control': noStore }) },
+            '404': problem('`not_found`'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/activities/{id}/streams': {
+        get: {
+          operationId: 'getActivityStreams',
+          summary: 'The full stream of an activity',
+          description:
+            'The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`.',
+          requestParams: { path: activityId },
+          responses: {
+            '200': {
+              description: 'The stream',
+              headers: z.object({ 'Cache-Control': noStore }),
+              content: { 'application/json': { schema: z.record(z.string(), z.unknown()) } },
+            },
+            '404': problem('`not_found`: no such live activity, or it has no stream'),
+            ...authenticatedErrors,
+            '503': problem('`database_unavailable`, `auth_unavailable` or `storage_unavailable`'),
+          },
+        },
+        put: {
+          operationId: 'putActivityStreams',
+          summary: 'Upload or replace the full stream',
+          description:
+            'Body: gzip of an `enduva-stream-1` JSON file, at most 8 MiB compressed and 32 MiB decompressed, at most 100,000 samples. Every column is as long as `time`, which strictly increases; `distance` never decreases. Needs an active `health_data` consent. Replaces an earlier stream and changes the detail’s ETag. Returns the derived data the detail shows.',
+          requestParams: { path: activityId },
+          requestBody: {
+            required: true,
+            content: { 'application/gzip': { schema: z.string().meta({ format: 'binary' }) } },
+          },
+          responses: {
+            '200': json('The derived stream data', ActivityStreams, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: not gzip, not a valid stream file'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            '404': problem('`not_found`: no such live activity'),
+            '408': problem('`request_timeout`: the body took longer than 60 s'),
+            '413': problem('`payload_too_large`'),
+            '415': problem('`unsupported_media_type`: the body is not `application/gzip`'),
+            ...authenticatedErrors,
+            '503': problem('`database_unavailable`, `auth_unavailable` or `storage_unavailable`'),
+          },
+        },
+      },
       '/v1/sync/push': {
         post: {
           operationId: 'syncPush',
@@ -317,6 +423,8 @@ export const openApiDocument = createDocument(
       },
     },
     components: {
+      // Payloads of the synced entities: `data` of a sync record and `payload` of an upsert, per `entity`.
+      schemas: { ActivityData },
       securitySchemes: {
         bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Supabase access token' },
       },

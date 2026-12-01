@@ -1,4 +1,5 @@
 export { app } from './app.js';
+export { ACTIVITY_MAX_LAPS, activities, activitySources, activitySports, activityStreams } from './activity.js';
 export {
   accountDeletions,
   appleTokens,

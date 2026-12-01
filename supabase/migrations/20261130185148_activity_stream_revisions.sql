@@ -1,0 +1,1 @@
+ALTER TABLE "app"."activity_streams" ADD COLUMN "revision" uuid DEFAULT gen_random_uuid() NOT NULL;
