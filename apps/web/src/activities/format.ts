@@ -1,4 +1,4 @@
-import { HUNDRED_METRES_M, KILOMETRE_M, paceSecondsPer, speedMps } from '@enduva/domain';
+import { HUNDRED_METRES_M, KILOMETRE_M, paceSecondsPer, speedMps, speedToPace } from '@enduva/domain';
 import type { ActivityRow } from './model';
 
 // Metric units in the page's language (`de`: "68,4 km", `en`: "68.4 km"): the profile has no unit setting yet.
@@ -57,6 +57,15 @@ export function formatHours(seconds: number, locale: string): string {
 /** A pace: `4:38 /km` or `1:55 /100 m`. */
 export const formatPace = ({ unitM, seconds }: NonNullable<ActivityRow['pace']>) =>
   `${formatClock(seconds)} /${unitM === 1000 ? 'km' : `${unitM} m`}`;
+
+/** Formats pace (or speed for rides) from a normalized speed in m/s. */
+export function formatSpeedForSport(mps: number, sport: ActivityRow['sport'], locale: string): string | null {
+  if (!Number.isFinite(mps) || mps <= 0) return null;
+  const unitM = paceUnitM(sport);
+  if (unitM === null) return formatSpeed(mps, locale);
+  const paceS = speedToPace(mps, unitM);
+  return paceS !== null && Number.isFinite(paceS) && paceS > 0 ? formatPace({ unitM, seconds: paceS }) : null;
+}
 
 /** Formats pace (or speed for rides) from a segment's distance and moving/elapsed duration. */
 export function formatSegmentPace(

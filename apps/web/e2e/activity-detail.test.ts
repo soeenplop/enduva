@@ -28,13 +28,48 @@ const ONE_PX_PNG = Buffer.from(
   'base64',
 );
 
+type TileProxyMode = 'ok' | 'redirect-tile' | 'fail-tile' | 'hang-style';
+
+/** Second recording origin used to verify redirected tile responses never reach a third party. */
+async function startThirdPartyTrap() {
+  const requests: TileRequestRecord[] = [];
+  const server = createServer((req, res) => {
+    requests.push({ url: req.url ?? '/', headers: { ...req.headers } });
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Access-Control-Allow-Origin': '*' });
+    res.end();
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address() as AddressInfo;
+  return {
+    origin: `http://127.0.0.1:${port}`,
+    requests,
+    clear: () => {
+      requests.length = 0;
+    },
+    stop: () => {
+      server.close();
+    },
+  };
+}
+
 /**
  * Local stand-in for the first-party tile proxy (`deploy/tiles.nginx.conf.template`): serves a valid MapLibre v8
  * style referencing only its own origin (both vector and raster tile sources) and records every incoming request.
  */
-async function startTileProxy() {
+async function startTileProxy(thirdPartyOrigin: string) {
   const requests: TileRequestRecord[] = [];
   let tileOrigin = '';
+  let mode: TileProxyMode = 'ok';
+  const heldResponses = new Set<import('node:http').ServerResponse>();
+
+  const releaseHeld = () => {
+    for (const res of heldResponses) {
+      if (!res.writableEnded) res.destroy();
+    }
+    heldResponses.clear();
+  };
+
   const server = createServer((req, res) => {
     const url = req.url ?? '/';
     requests.push({ url, headers: { ...req.headers } });
@@ -42,6 +77,11 @@ async function startTileProxy() {
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
 
     if (url === '/styles/liberty') {
+      if (mode === 'hang-style') {
+        heldResponses.add(res);
+        req.on('close', () => heldResponses.delete(res));
+        return;
+      }
       const style = {
         version: 8,
         name: 'Enduva Test Liberty',
@@ -77,16 +117,27 @@ async function startTileProxy() {
       return;
     }
 
-    if (url.startsWith('/natural_earth/') && url.endsWith('.png')) {
-      res.writeHead(200, { 'Content-Type': 'image/png' });
-      res.end(ONE_PX_PNG);
-      return;
-    }
-
-    if (url.startsWith('/planet/') && url.endsWith('.pbf')) {
-      res.writeHead(204);
-      res.end();
-      return;
+    if (url.startsWith('/planet/') || url.startsWith('/natural_earth/')) {
+      if (mode === 'redirect-tile') {
+        res.writeHead(302, { Location: `${thirdPartyOrigin}${url}` });
+        res.end();
+        return;
+      }
+      if (mode === 'fail-tile') {
+        res.writeHead(503);
+        res.end();
+        return;
+      }
+      if (url.startsWith('/natural_earth/') && url.endsWith('.png')) {
+        res.writeHead(200, { 'Content-Type': 'image/png' });
+        res.end(ONE_PX_PNG);
+        return;
+      }
+      if (url.startsWith('/planet/') && url.endsWith('.pbf')) {
+        res.writeHead(204);
+        res.end();
+        return;
+      }
     }
 
     res.writeHead(404);
@@ -101,10 +152,15 @@ async function startTileProxy() {
     origin: tileOrigin,
     styleUrl: `${tileOrigin}/styles/liberty`,
     requests,
+    setMode: (next: TileProxyMode) => {
+      releaseHeld();
+      mode = next;
+    },
     clear: () => {
       requests.length = 0;
     },
     stop: () => {
+      releaseHeld();
       server.close();
     },
   };
@@ -112,6 +168,7 @@ async function startTileProxy() {
 
 let origin = '';
 let apiUrl = '';
+let thirdPartyTrap: Awaited<ReturnType<typeof startThirdPartyTrap>>;
 let tileProxy: Awaited<ReturnType<typeof startTileProxy>>;
 const stops: (() => void)[] = [];
 let browser: Browser;
@@ -121,7 +178,9 @@ beforeAll(async () => {
   const api = await startApi(stack);
   apiUrl = api.url;
   stops.push(api.stop);
-  tileProxy = await startTileProxy();
+  thirdPartyTrap = await startThirdPartyTrap();
+  stops.push(thirdPartyTrap.stop);
+  tileProxy = await startTileProxy(thirdPartyTrap.origin);
   stops.push(tileProxy.stop);
 
   const port = await freePort();
@@ -430,6 +489,60 @@ describe.skipIf(stack === undefined)(`activity detail (local Supabase${stack ? '
 
     expect(errors).toEqual([]);
     await close();
+  });
+
+  it('blocks redirected tile requests to third-party origins and falls back on delayed or hanging tile failures', async () => {
+    const user = await newUser();
+    const activityId = await seedFixtureActivity(user, { title: 'Fallback resilience run' });
+
+    // 1. Tile proxy returns 302 to a second recording origin: browser must never contact the second origin and must fall back.
+    tileProxy.clear();
+    thirdPartyTrap.clear();
+    tileProxy.setMode('redirect-tile');
+    try {
+      const { page, errors, close } = await open(user);
+      await page.goto(`${origin}/endurance/${activityId}`);
+      await expect
+        .poll(() => page.locator('[data-map-status]').getAttribute('data-map-status'), { timeout: 10_000 })
+        .toBe('fallback');
+      await page.getByText('Map tiles could not be loaded. Showing the route outline instead.').waitFor();
+      expect(tileProxy.requests.some((r) => r.url.startsWith('/planet/') || r.url.startsWith('/natural_earth/'))).toBe(
+        true,
+      );
+      expect(thirdPartyTrap.requests).toEqual([]);
+      expect(errors).toEqual([]);
+      await close();
+
+      // 2. Map loads cleanly first, then tile proxy fails with 503 during zoom: must transition from ready -> fallback.
+      tileProxy.setMode('ok');
+      const delayed = await open(user);
+      await delayed.page.goto(`${origin}/endurance/${activityId}`);
+      await expect
+        .poll(() => delayed.page.locator('[data-map-status]').getAttribute('data-map-status'), { timeout: 15_000 })
+        .toBe('ready');
+
+      tileProxy.setMode('fail-tile');
+      await delayed.page.getByRole('button', { name: 'Zoom in' }).click();
+      await expect
+        .poll(() => delayed.page.locator('[data-map-status]').getAttribute('data-map-status'), { timeout: 10_000 })
+        .toBe('fallback');
+      await delayed.page.getByText('Map tiles could not be loaded. Showing the route outline instead.').waitFor();
+      expect(delayed.errors).toEqual([]);
+      await delayed.close();
+
+      // 3. Hanging initial style request must settle to fallback via the bounded timeout instead of staying in loading.
+      tileProxy.setMode('hang-style');
+      const hung = await open(user);
+      await hung.page.goto(`${origin}/endurance/${activityId}`);
+      await expect
+        .poll(() => hung.page.locator('[data-map-status]').getAttribute('data-map-status'), { timeout: 12_000 })
+        .toBe('fallback');
+      await hung.page.getByText('Map tiles could not be loaded. Showing the route outline instead.').waitFor();
+      expect(hung.errors).toEqual([]);
+      await hung.close();
+    } finally {
+      tileProxy.setMode('ok');
+    }
   });
 
   it('redirects a signed-out visitor to sign-in', async () => {

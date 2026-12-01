@@ -302,7 +302,7 @@ function ActivityDetailPage() {
 
         <RouteMap routePolyline={activity.streams?.routePolyline} styleUrl={styleUrl} />
 
-        <StreamCharts preview={activity.streams?.preview} sport={activity.sport} />
+        <StreamCharts preview={activity.streams?.preview} sport={activity.sport} summary={activity} />
 
         <SplitsTable splits={activity.streams?.splits ?? []} laps={activity.laps} sport={activity.sport} />
 

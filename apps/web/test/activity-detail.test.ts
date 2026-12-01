@@ -7,10 +7,26 @@ import {
   buildChartSeries,
   buildLapRows,
   buildSplitRows,
+  clientPointToSvgX,
   nearestPointIndex,
 } from '../src/activities/charts';
-import { formatCadence, formatEnergy, formatFullStart, formatSegmentPace, paceUnitM } from '../src/activities/format';
-import { buildFirstPartyMapRequest, decodeRoute, projectRouteSvg, routeBounds } from '../src/activities/map';
+import {
+  formatCadence,
+  formatEnergy,
+  formatFullStart,
+  formatSegmentPace,
+  formatSpeedForSport,
+  paceUnitM,
+} from '../src/activities/format';
+import {
+  buildFirstPartyMapRequest,
+  decodeRoute,
+  fetchFirstPartyMapResource,
+  FIRST_PARTY_MAP_PREFIX,
+  isAbortError,
+  projectRouteSvg,
+  routeBounds,
+} from '../src/activities/map';
 
 describe('map helpers', () => {
   it('decodes precision-5 polylines into GeoJSON [lng, lat] order and computes bounds', () => {
@@ -40,14 +56,20 @@ describe('map helpers', () => {
     expect(routeBounds([])).toBeNull();
   });
 
-  it('enforces the first-party tile proxy origin and no-referrer policy', () => {
+  it('enforces the first-party tile proxy origin, custom protocol and no-referrer policy', () => {
     const allowed = 'https://tiles.enduva.de';
     expect(buildFirstPartyMapRequest('https://tiles.enduva.de/styles/liberty', allowed)).toEqual({
-      url: 'https://tiles.enduva.de/styles/liberty',
+      url: `${FIRST_PARTY_MAP_PREFIX}https://tiles.enduva.de/styles/liberty`,
+      referrerPolicy: 'no-referrer',
+    });
+    expect(
+      buildFirstPartyMapRequest(`${FIRST_PARTY_MAP_PREFIX}https://tiles.enduva.de/styles/liberty`, allowed),
+    ).toEqual({
+      url: `${FIRST_PARTY_MAP_PREFIX}https://tiles.enduva.de/styles/liberty`,
       referrerPolicy: 'no-referrer',
     });
     expect(buildFirstPartyMapRequest('https://tiles.enduva.de/planet/v1/12/2199/1343.pbf', allowed)).toEqual({
-      url: 'https://tiles.enduva.de/planet/v1/12/2199/1343.pbf',
+      url: `${FIRST_PARTY_MAP_PREFIX}https://tiles.enduva.de/planet/v1/12/2199/1343.pbf`,
       referrerPolicy: 'no-referrer',
     });
     expect(buildFirstPartyMapRequest('blob:https://app.enduva.de/worker-1', allowed)).toEqual({
@@ -65,6 +87,79 @@ describe('map helpers', () => {
     expect(() => buildFirstPartyMapRequest('https://fonts.googleapis.com/css2?family=Inter', allowed)).toThrow(
       /Blocked non-first-party map request/,
     );
+  });
+
+  it('fetches first-party map resources with redirect:error, no-referrer, 204 support, and bounded timeout', async () => {
+    const allowed = new Set(['https://tiles.enduva.de']);
+    let seenInit: RequestInit | undefined;
+    const okFetch = (async (_input: unknown, init?: RequestInit) => {
+      seenInit = init;
+      return new Response(JSON.stringify({ version: 8 }), {
+        status: 200,
+        headers: { 'content-type': 'application/json', 'cache-control': 'max-age=60' },
+      });
+    }) as unknown as typeof fetch;
+
+    const jsonRes = await fetchFirstPartyMapResource(
+      { url: `${FIRST_PARTY_MAP_PREFIX}https://tiles.enduva.de/styles/liberty`, type: 'json' },
+      new AbortController(),
+      allowed,
+      okFetch,
+    );
+    expect(jsonRes).toEqual({ data: { version: 8 }, cacheControl: 'max-age=60' });
+    expect(seenInit?.redirect).toBe('error');
+    expect(seenInit?.credentials).toBe('omit');
+    expect(seenInit?.referrerPolicy).toBe('no-referrer');
+
+    const emptyFetch = (async () => new Response(null, { status: 204 })) as unknown as typeof fetch;
+    const emptyRes = await fetchFirstPartyMapResource(
+      { url: `${FIRST_PARTY_MAP_PREFIX}https://tiles.enduva.de/planet/0/0/0.pbf`, type: 'arrayBuffer' },
+      new AbortController(),
+      allowed,
+      emptyFetch,
+    );
+    expect(emptyRes.data).toBeInstanceOf(ArrayBuffer);
+    expect((emptyRes.data as ArrayBuffer).byteLength).toBe(0);
+
+    const redirectedFetch = (async () =>
+      ({
+        ok: true,
+        status: 200,
+        redirected: true,
+        url: 'https://third-party.example/evil.pbf',
+        headers: new Headers(),
+      }) as Response) as unknown as typeof fetch;
+    await expect(
+      fetchFirstPartyMapResource(
+        { url: `${FIRST_PARTY_MAP_PREFIX}https://tiles.enduva.de/planet/0/0/0.pbf`, type: 'arrayBuffer' },
+        new AbortController(),
+        allowed,
+        redirectedFetch,
+      ),
+    ).rejects.toThrow(/Blocked redirected map request/);
+
+    const hangingFetch = ((_input: unknown, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          const err = new Error('aborted');
+          err.name = 'AbortError';
+          reject(err);
+        });
+      })) as unknown as typeof fetch;
+    await expect(
+      fetchFirstPartyMapResource(
+        { url: `${FIRST_PARTY_MAP_PREFIX}https://tiles.enduva.de/styles/liberty`, type: 'json' },
+        new AbortController(),
+        allowed,
+        hangingFetch,
+        25,
+      ),
+    ).rejects.toThrow(/timed out/);
+
+    const abortErr = new Error('cancelled');
+    abortErr.name = 'AbortError';
+    expect(isAbortError(abortErr)).toBe(true);
+    expect(isAbortError(new Error('timed out'))).toBe(false);
   });
 
   it('projects routes into SVG paths with start and finish coordinates', () => {
@@ -106,9 +201,25 @@ describe('charts and splits helpers', () => {
     expect(pace.points).toHaveLength(3);
     expect(pace.invertY).toBe(true);
     expect(pace.unitM).toBe(1000);
+    expect(pace.avgSource).toBe('sample');
     // 4.0 m/s -> 250 s/km (fastest), 3.333 m/s -> ~300 s/km (slowest).
     expect(pace.min).toBeCloseTo(250, 1);
     expect(pace.max).toBeCloseTo(300, 0);
+
+    // Passing activity summary uses full-activity averages for pace and HR while elevation stays a sample mean.
+    const withSummary = buildChartSeries(preview, 'run', {
+      pace: { unitM: 1000, seconds: 288 },
+      avgSpeedMps: 3.47,
+      distanceM: 3200,
+      movingTimeS: 920,
+      durationS: 960,
+      avgHeartRate: 158,
+    });
+    expect(withSummary[0]!.avg).toBe(288);
+    expect(withSummary[0]!.avgSource).toBe('activity');
+    expect(withSummary[1]!.avg).toBe(158);
+    expect(withSummary[1]!.avgSource).toBe('activity');
+    expect(withSummary[2]!.avgSource).toBe('sample');
   });
 
   it('builds speed in km/h for rides and /100 m pace for swims', () => {
@@ -131,6 +242,10 @@ describe('charts and splits helpers', () => {
     // Faster pace (last point, 250 s/km) should be drawn higher (smaller y) than slower first point (300 s/km).
     expect(geo.plotted.at(-1)!.y).toBeLessThan(geo.plotted[0]!.y);
     expect(nearestPointIndex(geo.plotted, geo.plotted[1]!.x + 1)).toBe(1);
+    // Letterboxed SVG (1000x150 box for 640x150 viewBox) has 180px left padding: clientX=180 maps to svgX=0.
+    expect(clientPointToSvgX(180, 75, { left: 0, width: 1000, height: 150 }, 640, 150, null)).toBeCloseTo(0, 4);
+    expect(clientPointToSvgX(500, 75, { left: 0, width: 1000, height: 150 }, 640, 150, null)).toBeCloseTo(320, 4);
+    expect(clientPointToSvgX(820, 75, { left: 0, width: 1000, height: 150 }, 640, 150, null)).toBeCloseTo(640, 4);
   });
 
   it('handles flat series without NaN coordinates', () => {
@@ -217,6 +332,10 @@ describe('detail format and edit helpers', () => {
     expect(formatSegmentPace(1000, 278, 'run', 'en')).toBe('4:38 /km');
     expect(formatSegmentPace(1000, 120, 'ride', 'en')).toBe('30.0 km/h');
     expect(formatSegmentPace(100, 115, 'swim_pool', 'en')).toBe('1:55 /100 m');
+    expect(formatSpeedForSport(4.0, 'run', 'en')).toBe('4:10 /km');
+    expect(formatSpeedForSport(10.0, 'ride', 'en')).toBe('36.0 km/h');
+    expect(formatSpeedForSport(1.0, 'swim_pool', 'en')).toBe('1:40 /100 m');
+    expect(formatSpeedForSport(0, 'run', 'en')).toBeNull();
     expect(formatFullStart('2026-11-29T15:30:00Z', 'en', 'Europe/Berlin')).toContain('16:30');
   });
 

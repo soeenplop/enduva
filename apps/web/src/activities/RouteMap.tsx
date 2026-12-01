@@ -3,11 +3,51 @@ import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { tokens } from '@enduva/ui/tokens';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
-import { buildFirstPartyMapRequest, decodeRoute, type LngLat, projectRouteSvg, routeBounds } from './map';
+import {
+  buildFirstPartyMapRequest,
+  decodeRoute,
+  fetchFirstPartyMapResource,
+  FIRST_PARTY_MAP_PROTOCOL,
+  isAbortError,
+  type LngLat,
+  MAP_REQUEST_TIMEOUT_MS,
+  projectRouteSvg,
+  routeBounds,
+} from './map';
 import { box } from './ui';
 
 const ROUTE_SOURCE = 'activity-route';
 const ENDPOINTS_SOURCE = 'activity-endpoints';
+
+// Ref-counted registry of active first-party tile proxy origins for the MapLibre custom protocol.
+const activeOriginRefs = new Map<string, number>();
+let protocolRegistered = false;
+
+function acquireFirstPartyProtocol(
+  maplibregl: typeof import('maplibre-gl'),
+  allowedOrigin: string,
+  timeoutMs: number,
+): () => void {
+  activeOriginRefs.set(allowedOrigin, (activeOriginRefs.get(allowedOrigin) ?? 0) + 1);
+  if (!protocolRegistered) {
+    maplibregl.addProtocol(FIRST_PARTY_MAP_PROTOCOL, (params, abortController) =>
+      fetchFirstPartyMapResource(params, abortController, new Set(activeOriginRefs.keys()), fetch, timeoutMs),
+    );
+    protocolRegistered = true;
+  }
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const next = (activeOriginRefs.get(allowedOrigin) ?? 1) - 1;
+    if (next <= 0) activeOriginRefs.delete(allowedOrigin);
+    else activeOriginRefs.set(allowedOrigin, next);
+    if (activeOriginRefs.size === 0 && protocolRegistered) {
+      maplibregl.removeProtocol(FIRST_PARTY_MAP_PROTOCOL);
+      protocolRegistered = false;
+    }
+  };
+}
 
 /**
  * Interactive MapLibre route map backed exclusively by the first-party tile proxy (`styleUrl`).
@@ -29,10 +69,24 @@ export function RouteMap({
 
     let disposed = false;
     let mapInstance: import('maplibre-gl').Map | undefined;
+    let releaseProtocol: (() => void) | undefined;
+    let loadTimer: ReturnType<typeof setTimeout> | undefined;
     const allowedOrigin = new URL(styleUrl).origin;
     const bounds = routeBounds(coords);
     const start = coords[0]!;
     const finish = coords.at(-1)!;
+
+    const activateFallback = () => {
+      if (disposed) return;
+      if (loadTimer !== undefined) {
+        clearTimeout(loadTimer);
+        loadTimer = undefined;
+      }
+      setStatus('fallback');
+      const current = mapInstance;
+      mapInstance = undefined;
+      current?.remove();
+    };
 
     void (async () => {
       try {
@@ -40,6 +94,9 @@ export function RouteMap({
         if (disposed) return;
         // MapLibre v6 loads its worker from a separate file; point it at Vite's emitted asset URL.
         maplibregl.setWorkerUrl(maplibreWorkerUrl);
+        releaseProtocol = acquireFirstPartyProtocol(maplibregl, allowedOrigin, MAP_REQUEST_TIMEOUT_MS);
+
+        loadTimer = setTimeout(activateFallback, MAP_REQUEST_TIMEOUT_MS + 1_000);
 
         const map = new maplibregl.Map({
           container,
@@ -50,12 +107,14 @@ export function RouteMap({
         });
         mapInstance = map;
 
-        let loaded = false;
         map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
         map.on('load', () => {
-          if (disposed) return;
-          loaded = true;
+          if (disposed || mapInstance !== map) return;
+          if (loadTimer !== undefined) {
+            clearTimeout(loadTimer);
+            loadTimer = undefined;
+          }
           map.addSource(ROUTE_SOURCE, {
             type: 'geojson',
             data: {
@@ -117,17 +176,21 @@ export function RouteMap({
           setStatus('ready');
         });
 
-        map.on('error', () => {
-          if (!disposed && !loaded) setStatus('fallback');
+        map.on('error', (event) => {
+          if (disposed || mapInstance !== map || isAbortError(event.error)) return;
+          activateFallback();
         });
       } catch {
-        if (!disposed) setStatus('fallback');
+        activateFallback();
       }
     })();
 
     return () => {
       disposed = true;
+      if (loadTimer !== undefined) clearTimeout(loadTimer);
       mapInstance?.remove();
+      mapInstance = undefined;
+      releaseProtocol?.();
     };
   }, [coords, styleUrl]);
 

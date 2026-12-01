@@ -1,4 +1,5 @@
 import { decodePolyline } from '@enduva/domain';
+import type { AddProtocolResponseData, GetResourceResponse, RequestParameters } from 'maplibre-gl';
 
 /** GeoJSON coordinate order: `[longitude, latitude]`. */
 export type LngLat = readonly [lng: number, lat: number];
@@ -33,6 +34,10 @@ export function routeBounds(coords: readonly LngLat[]): [[number, number], [numb
   ];
 }
 
+export const FIRST_PARTY_MAP_PROTOCOL = 'enduva-tile';
+export const FIRST_PARTY_MAP_PREFIX = `${FIRST_PARTY_MAP_PROTOCOL}://`;
+export const MAP_REQUEST_TIMEOUT_MS = 6_000;
+
 export interface FirstPartyMapRequest {
   readonly url: string;
   readonly referrerPolicy: 'no-referrer';
@@ -42,17 +47,110 @@ export interface FirstPartyMapRequest {
  * Enforces the first-party tile proxy boundary (task 0.12f, #43) on every MapLibre request:
  * - Allows internal `blob:` / `data:` URLs (MapLibre workers and generated sprites).
  * - Refuses any HTTP(S) URL whose origin differs from `allowedOrigin` before `fetch` can run.
- * - Forces `referrerPolicy: 'no-referrer'` so no `Referer` header leaves.
+ * - Routes every accepted HTTP(S) URL through the custom `enduva-tile://` protocol so main-thread
+ *   and worker fetches both run with `redirect: 'error'`, `credentials: 'omit'` and `referrerPolicy: 'no-referrer'`.
  */
 export function buildFirstPartyMapRequest(url: string, allowedOrigin: string): FirstPartyMapRequest {
-  const parsed = new URL(url, allowedOrigin);
+  const raw = url.startsWith(FIRST_PARTY_MAP_PREFIX) ? url.slice(FIRST_PARTY_MAP_PREFIX.length) : url;
+  const parsed = new URL(raw, allowedOrigin);
   if (parsed.protocol === 'blob:' || parsed.protocol === 'data:') {
     return { url: parsed.href, referrerPolicy: 'no-referrer' };
   }
   if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.origin !== allowedOrigin) {
     throw new TypeError(`Blocked non-first-party map request: ${parsed.origin}`);
   }
-  return { url: parsed.href, referrerPolicy: 'no-referrer' };
+  return { url: `${FIRST_PARTY_MAP_PREFIX}${parsed.href}`, referrerPolicy: 'no-referrer' };
+}
+
+/** Returns true when `error` is a caller-driven abort (e.g. MapLibre cancelling a tile on pan/zoom). */
+export function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === 'AbortError';
+}
+
+/**
+ * Executes a first-party map resource fetch for the `enduva-tile://` MapLibre protocol:
+ * - Re-checks that the unwrapped URL matches `allowedOrigins`.
+ * - Disables HTTP redirects (`redirect: 'error'`) so a 3xx `Location` header can never cause a
+ *   browser request to a third-party origin.
+ * - Suppresses cookies (`credentials: 'omit'`) and `Referer` (`referrerPolicy: 'no-referrer'`).
+ * - Applies a bounded request timeout distinct from caller aborts so hung proxies fall back cleanly.
+ */
+export async function fetchFirstPartyMapResource(
+  params: RequestParameters,
+  abortController: AbortController,
+  allowedOrigins: ReadonlySet<string>,
+  fetchImpl: typeof fetch = fetch,
+  timeoutMs = MAP_REQUEST_TIMEOUT_MS,
+): Promise<GetResourceResponse<AddProtocolResponseData>> {
+  if (!params.url.startsWith(FIRST_PARTY_MAP_PREFIX)) {
+    throw new TypeError(`Unexpected map protocol URL: ${params.url}`);
+  }
+  const parsed = new URL(params.url.slice(FIRST_PARTY_MAP_PREFIX.length));
+  if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || !allowedOrigins.has(parsed.origin)) {
+    throw new TypeError(`Blocked non-first-party map request: ${parsed.origin}`);
+  }
+
+  const requestController = new AbortController();
+  let timedOut = false;
+  const onCallerAbort = () => requestController.abort(abortController.signal.reason);
+  if (abortController.signal.aborted) {
+    onCallerAbort();
+  } else {
+    abortController.signal.addEventListener('abort', onCallerAbort, { once: true });
+  }
+  const timer = setTimeout(() => {
+    timedOut = true;
+    requestController.abort();
+  }, timeoutMs);
+
+  try {
+    const headers = new Headers(params.headers as HeadersInit | undefined);
+    if (params.type === 'json' && !headers.has('Accept')) headers.set('Accept', 'application/json');
+
+    const response = await fetchImpl(parsed.href, {
+      method: params.method ?? 'GET',
+      headers,
+      ...(params.cache !== undefined ? { cache: params.cache } : {}),
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      redirect: 'error',
+      signal: requestController.signal,
+    });
+
+    if (response.redirected || (response.url.length > 0 && new URL(response.url).origin !== parsed.origin)) {
+      throw new TypeError(`Blocked redirected map request from ${parsed.origin}`);
+    }
+
+    const cacheControl = response.headers.get('cache-control');
+    const expires = response.headers.get('expires');
+    const meta = {
+      ...(cacheControl !== null ? { cacheControl } : {}),
+      ...(expires !== null ? { expires } : {}),
+    };
+
+    if (response.status === 204) {
+      const empty: AddProtocolResponseData =
+        params.type === 'string' ? '' : params.type === 'json' ? {} : new ArrayBuffer(0);
+      return { data: empty, ...meta };
+    }
+    if (!response.ok) {
+      throw new Error(`First-party map request failed (${response.status})`);
+    }
+    if (params.type === 'json') {
+      const data = (await response.json()) as object;
+      return { data, ...meta };
+    }
+    if (params.type === 'string') {
+      return { data: await response.text(), ...meta };
+    }
+    return { data: await response.arrayBuffer(), ...meta };
+  } catch (error) {
+    if (timedOut) throw new Error(`First-party map request timed out after ${timeoutMs} ms`);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    abortController.signal.removeEventListener('abort', onCallerAbort);
+  }
 }
 
 export interface SvgRouteProjection {

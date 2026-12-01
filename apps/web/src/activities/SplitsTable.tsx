@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { buildLapRows, buildSplitRows } from './charts';
-import { formatClock, formatDistance, formatSegmentPace, paceUnitM } from './format';
+import { formatClock, formatDistance, formatSpeedForSport, paceUnitM } from './format';
 import type { ActivitySport } from './model';
 import { box } from './ui';
 
@@ -87,7 +87,7 @@ export function SplitsTable({
             <tbody className="divide-y divide-border text-body-md tabular-nums">
               {rows.map((row) => {
                 const paceText =
-                  row.distanceM !== null ? formatSegmentPace(row.distanceM, row.durationS, sport, locale) : null;
+                  row.speedMpsValue !== null ? formatSpeedForSport(row.speedMpsValue, sport, locale) : null;
                 return (
                   <tr key={row.key}>
                     <td className="py-2 pr-3 font-semibold text-muted">{row.index}</td>

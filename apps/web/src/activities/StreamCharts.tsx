@@ -3,11 +3,13 @@ import { type PointerEvent, useMemo, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import {
+  type ActivityChartSummary,
   buildChartGeometry,
   buildChartSeries,
   type ChartBox,
   type ChartKind,
   type ChartSeries,
+  clientPointToSvgX,
   nearestPointIndex,
 } from './charts';
 import { formatClock, formatElevation, formatPace } from './format';
@@ -78,8 +80,13 @@ function formatAxisValue(series: ChartSeries, value: number, locale: string): st
 export function StreamCharts({
   preview,
   sport,
-}: Readonly<{ preview: ActivityStreams['preview'] | undefined; sport: ActivitySport }>) {
-  const seriesList = useMemo(() => buildChartSeries(preview, sport), [preview, sport]);
+  summary,
+}: Readonly<{
+  preview: ActivityStreams['preview'] | undefined;
+  sport: ActivitySport;
+  summary?: ActivityChartSummary;
+}>) {
+  const seriesList = useMemo(() => buildChartSeries(preview, sport, summary), [preview, sport, summary]);
 
   return (
     <section aria-labelledby="activity-charts-title" className={`${box} flex flex-col gap-4 p-4 lg:p-6`}>
@@ -111,12 +118,27 @@ function SeriesChart({ series }: Readonly<{ series: ChartSeries }>) {
   const minText = formatChartValue(series, series.min, locale);
   const avgText = formatChartValue(series, series.avg, locale);
   const maxText = formatChartValue(series, series.max, locale);
+  const avgLabel =
+    series.avgSource === 'activity'
+      ? m.activity_chart_avg({ value: avgText })
+      : m.activity_chart_sample_avg({ value: avgText });
+  const ariaLabel =
+    series.avgSource === 'activity'
+      ? m.activity_chart_aria({ title, min: minText, avg: avgText, max: maxText })
+      : m.activity_chart_aria_sample({ title, min: minText, avg: avgText, max: maxText });
   const active = activeIndex !== null ? geometry.plotted[activeIndex] : undefined;
 
   function onPointerMove(event: PointerEvent<SVGSVGElement>) {
-    const rect = event.currentTarget.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    const svgX = ((event.clientX - rect.left) / rect.width) * CHART_BOX.width;
+    const svg = event.currentTarget;
+    const svgX = clientPointToSvgX(
+      event.clientX,
+      event.clientY,
+      svg.getBoundingClientRect(),
+      CHART_BOX.width,
+      CHART_BOX.height,
+      svg.getScreenCTM(),
+    );
+    if (svgX === null) return;
     setActiveIndex(nearestPointIndex(geometry.plotted, svgX));
   }
 
@@ -130,14 +152,14 @@ function SeriesChart({ series }: Readonly<{ series: ChartSeries }>) {
                 time: formatClock(active.point.timeS),
                 value: formatChartValue(series, active.point.value, locale),
               })
-            : `${m.activity_chart_min({ value: minText })} · ${m.activity_chart_avg({ value: avgText })} · ${m.activity_chart_max({ value: maxText })}`}
+            : `${m.activity_chart_min({ value: minText })} · ${avgLabel} · ${m.activity_chart_max({ value: maxText })}`}
         </p>
       </div>
       <div className="rounded-md border border-border bg-surface-muted p-2">
         <svg
           viewBox={`0 0 ${CHART_BOX.width} ${CHART_BOX.height}`}
           role="img"
-          aria-label={m.activity_chart_aria({ title, min: minText, avg: avgText, max: maxText })}
+          aria-label={ariaLabel}
           className="h-36 w-full touch-none select-none sm:h-40"
           onPointerMove={onPointerMove}
           onPointerLeave={() => setActiveIndex(null)}

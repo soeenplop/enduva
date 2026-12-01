@@ -16,9 +16,16 @@ export interface ChartSeries {
   readonly min: number;
   readonly max: number;
   readonly avg: number;
+  /** `'activity'` when `avg` comes from the full-activity summary; `'sample'` when averaged over LTTB preview points. */
+  readonly avgSource: 'activity' | 'sample';
   readonly invertY: boolean;
   readonly unitM?: number;
 }
+
+export type ActivityChartSummary = Pick<
+  Activity,
+  'pace' | 'avgSpeedMps' | 'distanceM' | 'movingTimeS' | 'durationS' | 'avgHeartRate'
+>;
 
 const MIN_SPEED_FOR_PACE_MPS = 0.3;
 const MIN_SWIM_SPEED_MPS = 0.1;
@@ -30,6 +37,7 @@ function summarize(
   points: readonly ChartPoint[],
   invertY: boolean,
   unitM?: number,
+  summaryAvg?: number | null,
 ): ChartSeries | null {
   if (points.length < 2) return null;
   let min = Number.POSITIVE_INFINITY;
@@ -40,28 +48,49 @@ function summarize(
     if (p.value > max) max = p.value;
     sum += p.value;
   }
+  const hasSummaryAvg = summaryAvg !== undefined && summaryAvg !== null && Number.isFinite(summaryAvg);
   return {
     kind,
     points,
     min,
     max,
-    avg: sum / points.length,
+    avg: hasSummaryAvg ? summaryAvg : sum / points.length,
+    avgSource: hasSummaryAvg ? 'activity' : 'sample',
     invertY,
     ...(unitM !== undefined ? { unitM } : {}),
   };
 }
 
+function summarySpeedMps(summary: ActivityChartSummary | undefined): number | null {
+  if (summary === undefined) return null;
+  if (summary.avgSpeedMps !== null && Number.isFinite(summary.avgSpeedMps) && summary.avgSpeedMps > 0) {
+    return summary.avgSpeedMps;
+  }
+  const timeS = summary.movingTimeS ?? summary.durationS;
+  if (summary.distanceM !== null && timeS > 0) {
+    const derived = speedMps(summary.distanceM, timeS);
+    return derived !== null && derived > 0 ? derived : null;
+  }
+  return null;
+}
+
 /**
  * Extracts chartable series from the LTTB-downsampled stream preview (`GET /v1/activities/{id}`).
+ * Uses full-activity summary averages where available so LTTB shape-preserving points do not distort "Avg".
  * Power data is intentionally excluded in v1 (`docs/design/stitch/README.md`).
  */
-export function buildChartSeries(preview: ActivityStreams['preview'] | undefined, sport: ActivitySport): ChartSeries[] {
+export function buildChartSeries(
+  preview: ActivityStreams['preview'] | undefined,
+  sport: ActivitySport,
+  summary?: ActivityChartSummary,
+): ChartSeries[] {
   if (preview === undefined) return [];
   const out: ChartSeries[] = [];
 
   const speed = preview['speed'];
   if (speed !== undefined) {
     const unitM = paceUnitM(sport);
+    const activitySpeed = summarySpeedMps(summary);
     if (unitM === null) {
       const points: ChartPoint[] = [];
       for (let i = 0; i < Math.min(speed.time.length, speed.values.length); i++) {
@@ -69,7 +98,7 @@ export function buildChartSeries(preview: ActivityStreams['preview'] | undefined
         const v = speed.values[i]!;
         if (Number.isFinite(t) && Number.isFinite(v) && v >= 0) points.push({ timeS: t, value: v * 3.6 });
       }
-      const series = summarize('speed', points, false);
+      const series = summarize('speed', points, false, undefined, activitySpeed !== null ? activitySpeed * 3.6 : null);
       if (series !== null) out.push(series);
     } else {
       const isSwim = sport === 'swim_pool' || sport === 'swim_open_water';
@@ -83,7 +112,13 @@ export function buildChartSeries(preview: ActivityStreams['preview'] | undefined
         const paceS = speedToPace(v, unitM);
         if (paceS !== null && Number.isFinite(paceS) && paceS <= maxPace) points.push({ timeS: t, value: paceS });
       }
-      const series = summarize('pace', points, true, unitM);
+      const summaryPace =
+        summary?.pace !== null && summary?.pace !== undefined && summary.pace.unitM === unitM
+          ? summary.pace.seconds
+          : activitySpeed !== null
+            ? speedToPace(activitySpeed, unitM)
+            : null;
+      const series = summarize('pace', points, true, unitM, summaryPace);
       if (series !== null) out.push(series);
     }
   }
@@ -96,7 +131,7 @@ export function buildChartSeries(preview: ActivityStreams['preview'] | undefined
       const v = hr.values[i]!;
       if (Number.isFinite(t) && Number.isFinite(v) && v > 0 && v <= 300) points.push({ timeS: t, value: v });
     }
-    const series = summarize('heartRate', points, false);
+    const series = summarize('heartRate', points, false, undefined, summary?.avgHeartRate ?? null);
     if (series !== null) out.push(series);
   }
 
@@ -179,6 +214,32 @@ export function buildChartGeometry(series: ChartSeries, box: ChartBox): ChartGeo
   ];
 
   return { linePath, areaPath, plotted, yTicks, xTicks };
+}
+
+/**
+ * Converts a pointer's viewport coordinates into the SVG viewBox's X coordinate.
+ * Uses the inverse SVG screen transform when available, with an exact `xMidYMid meet` letterboxing
+ * fallback so pointer tracking stays accurate even when the SVG box is wider or taller than its viewBox.
+ */
+export function clientPointToSvgX(
+  clientX: number,
+  clientY: number,
+  rect: Pick<DOMRectReadOnly, 'left' | 'width' | 'height'>,
+  viewBoxWidth: number,
+  viewBoxHeight: number,
+  screenCTM: DOMMatrix | null,
+): number | null {
+  if (screenCTM !== null && screenCTM.a !== 0) {
+    const inv = screenCTM.inverse();
+    const x = inv.a * clientX + inv.c * clientY + inv.e;
+    if (Number.isFinite(x)) return x;
+  }
+  if (rect.width <= 0 || rect.height <= 0) return null;
+  const scale = Math.min(rect.width / viewBoxWidth, rect.height / viewBoxHeight);
+  if (scale <= 0) return null;
+  const contentWidth = viewBoxWidth * scale;
+  const offsetX = (rect.width - contentWidth) / 2;
+  return (clientX - rect.left - offsetX) / scale;
 }
 
 /** Finds the plotted point closest in X to `targetX`. */
