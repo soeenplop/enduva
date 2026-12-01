@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { ACTIVITY_IMPORT_MAX_BYTES } from '@enduva/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { ImportError } from '../src/activity-import/parsed.js';
@@ -31,8 +32,33 @@ describe('parseInThread', () => {
     expect((error as ImportError).code).toBe('invalid_file');
   });
 
-  it('terminates a parse that takes too long', async () => {
-    const error = await parseInThread(fixture('run.tcx'), options, { thread, timeoutMs: 1 }).catch((e: unknown) => e);
+  it('terminates a parse that takes too long, and settles only after the thread has exited', async () => {
+    let exited = false;
+    const error = await parseInThread(fixture('run.tcx'), options, {
+      thread,
+      timeoutMs: 1,
+      onWorker: (worker) => worker.once('exit', () => (exited = true)),
+    }).catch((e: unknown) => e);
     expect((error as ImportError).code).toBe('timeout');
+    expect(exited).toBe(true);
+  });
+
+  it('settles after the thread has exited when it succeeds too', async () => {
+    let exited = false;
+    await parseInThread(fixture('run.tcx'), options, {
+      thread,
+      onWorker: (worker) => worker.once('exit', () => (exited = true)),
+    });
+    expect(exited).toBe(true);
+  });
+
+  it('refuses an oversized input without starting a thread', async () => {
+    let started = false;
+    const error = await parseInThread(new Uint8Array(ACTIVITY_IMPORT_MAX_BYTES + 1), options, {
+      thread,
+      onWorker: () => (started = true),
+    }).catch((e: unknown) => e);
+    expect((error as ImportError).code).toBe('too_large');
+    expect(started).toBe(false);
   });
 });

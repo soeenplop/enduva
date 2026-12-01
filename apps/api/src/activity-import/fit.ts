@@ -45,6 +45,48 @@ const num = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 const time = (value: unknown): number | undefined => (value instanceof Date ? num(value.getTime()) : undefined);
 
+/** The active lengths of a pool swim (idle lengths are rests), in order. */
+function activeLengths(lengths: unknown): { startAt: number; durationS: number; speed: number | undefined }[] {
+  const active = [];
+  for (const length of (lengths ?? []) as Fields[]) {
+    const startAt = time(length['start_time']);
+    const durationS = num(length['total_elapsed_time']);
+    if (length['length_type'] !== 'active' || startAt === undefined || durationS === undefined) continue;
+    active.push({ startAt, durationS, speed: num(length['avg_speed']) });
+  }
+  return active.sort((a, b) => a.startAt - b.startAt);
+}
+
+/**
+ * Pool swims are recorded as Length messages rather than records (Garmin's pool-swim encoding): a sample at the start
+ * of the first length and one at the end of each active length, with the cumulative distance in pool lengths. They come
+ * first, so in a second that also has a record the length's distance is kept.
+ */
+function poolLengthSamples(lengths: unknown, poolLengthM: number | undefined): Sample[] {
+  const active = activeLengths(lengths);
+  if (active.length === 0 || poolLengthM === undefined || poolLengthM <= 0) return [];
+  const samples: Sample[] = [{ at: active[0]!.startAt, distance: 0 }];
+  active.forEach((length, i) =>
+    samples.push({
+      at: length.startAt + length.durationS * 1000,
+      distance: (i + 1) * poolLengthM,
+      speed: length.speed,
+    }),
+  );
+  return samples;
+}
+
+/** One `pool_length` lap per active length. */
+function poolLengthLaps(lengths: unknown, poolLengthM: number | undefined): SourceLap[] {
+  return activeLengths(lengths).map((length) => ({
+    kind: 'pool_length' as const,
+    startAt: length.startAt,
+    durationS: length.durationS,
+    distanceM: poolLengthM,
+    avgSpeedMps: length.speed,
+  }));
+}
+
 export async function parseFit(bytes: Uint8Array): Promise<ParsedFile> {
   if (!looksLikeFit(bytes)) throw new ImportError('invalid_file');
   let fit: Awaited<ReturnType<FitParser['parseAsync']>>;
@@ -64,6 +106,9 @@ export async function parseFit(bytes: Uint8Array): Promise<ParsedFile> {
   }
   const fileId = (fit.file_ids?.[0] ?? {}) as Fields;
   if (fileId['type'] !== undefined && fileId['type'] !== 'activity') throw new ImportError('no_activity');
+  // One file, one activity: a multisport file (triathlon legs and transitions) has a session per leg, each with its
+  // own sport and totals. Until such files become several activities they are refused, not merged into one.
+  if ((fit.sessions?.length ?? 0) > 1) throw new ImportError('multiple_sessions');
   const session = (fit.sessions?.[0] ?? {}) as Fields;
   const sportMesg = (fit.sports?.[0] ?? {}) as Fields;
   const { sport, subType } = fitSport(
@@ -73,7 +118,7 @@ export async function parseFit(bytes: Uint8Array): Promise<ParsedFile> {
   );
   const steps = sport === 'run' || sport === 'hike';
 
-  const samples: Sample[] = [];
+  const samples: Sample[] = sport === 'swim_pool' ? poolLengthSamples(fit.lengths, num(session['pool_length'])) : [];
   for (const record of (fit.records ?? []) as Fields[]) {
     const at = time(record['timestamp']);
     if (at === undefined) continue;
@@ -106,6 +151,7 @@ export async function parseFit(bytes: Uint8Array): Promise<ParsedFile> {
       avgSpeedMps: num(lap['enhanced_avg_speed']) ?? num(lap['avg_speed']),
     });
   }
+  if (sport === 'swim_pool') laps.push(...poolLengthLaps(fit.lengths, num(session['pool_length'])));
 
   const cadence = num(session['avg_cadence']);
   const manufacturer = typeof fileId['manufacturer'] === 'string' ? fileId['manufacturer'] : undefined;

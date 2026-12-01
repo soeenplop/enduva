@@ -261,6 +261,88 @@ const altitude = (m) => Math.round((m + 500) * 5);
   );
 }
 
+// Garmin pool swim: 25 m pool, no records at all, only Length messages (active lengths and two idle rests), as
+// Garmin encodes pool swims; two laps and a session with the pool length.
+{
+  const enc = new FitEncoder({ profileVersion: 21188 });
+  enc.writeMessage(MESG.fileId, [en(0, 4), u16(1, 1), u16(2, 4315), u32z(3, 3_400_000_002), u32(4, fitTime(0))]);
+  enc.writeMessage(MESG.sport, [en(0, 5), en(1, 17)], 2); // swimming, lap_swimming
+  enc.writeMessage(MESG.event, [u32(253, fitTime(0)), en(0, 0), en(1, 0)], 3);
+  const lengths = [];
+  let t = 0;
+  for (let i = 0; i < 22; i++) {
+    const rest = i === 10 || i === 21;
+    const duration = rest ? 45 : 28 + (i % 4);
+    lengths.push({ start: t, duration, active: !rest });
+    t += duration;
+  }
+  lengths.forEach((l, index) =>
+    enc.writeMessage(
+      101,
+      [
+        u32(253, fitTime(l.start + l.duration)),
+        u16(254, index),
+        en(0, 28), // length
+        en(1, 1), // stop
+        u32(2, fitTime(l.start)),
+        u32(3, l.duration * 1000),
+        u32(4, l.duration * 1000),
+        u16(6, l.active ? Math.round((25 / l.duration) * 1000) : 0),
+        en(12, l.active ? 1 : 0), // length_type: active or idle
+      ],
+      8,
+    ),
+  );
+  const active = lengths.filter((l) => l.active).length;
+  const lapEnd = lengths[10].start + lengths[10].duration;
+  [
+    [0, lapEnd, 10],
+    [lapEnd, t, active - 10],
+  ].forEach(([from, to, count], index) =>
+    enc.writeMessage(
+      MESG.lap,
+      [
+        u32(253, fitTime(to)),
+        u16(254, index),
+        en(0, 9),
+        en(1, 1),
+        u32(2, fitTime(from)),
+        u32(7, (to - from) * 1000),
+        u32(8, (to - from) * 1000),
+        u32(9, count * 25 * 100),
+        en(24, 0),
+        en(25, 5),
+      ],
+      5,
+    ),
+  );
+  enc.writeMessage(MESG.event, [u32(253, fitTime(t)), en(0, 0), en(1, 4)], 3);
+  enc.writeMessage(
+    MESG.session,
+    [
+      u32(253, fitTime(t)),
+      u16(254, 0),
+      en(0, 8),
+      en(1, 1),
+      u32(2, fitTime(0)),
+      en(5, 5),
+      en(6, 17),
+      u32(7, t * 1000),
+      u32(8, t * 1000),
+      u32(9, active * 25 * 100),
+      u16(26, 2),
+      u16(44, 2500), // pool_length: 25 m
+    ],
+    6,
+  );
+  enc.writeMessage(
+    MESG.activity,
+    [u32(253, fitTime(t)), u32(0, t * 1000), u16(1, 1), en(2, 0), en(3, 26), en(4, 1)],
+    7,
+  );
+  writeFileSync(out('garmin-pool-swim.fit'), enc.close());
+}
+
 // GPX and TCX -------------------------------------------------------------------------------------------------------
 
 const iso = (offsetS) => new Date(START + offsetS * 1000).toISOString().replace('.000Z', 'Z');

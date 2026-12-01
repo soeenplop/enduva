@@ -22,6 +22,22 @@ async function failure(bytes: Uint8Array): Promise<string> {
 }
 
 describe('GPX and TCX fixture files', () => {
+  it('starts a TCX activity at its first lap when the first trackpoint comes later', async () => {
+    const at = (s: number) => new Date(Date.parse('2026-06-01T06:00:00Z') + s * 1000).toISOString();
+    const point = (s: number, d: number) =>
+      `<Trackpoint><Time>${at(s)}</Time><DistanceMeters>${d}</DistanceMeters></Trackpoint>`;
+    const { data, stream } = await parse(
+      xml(`<TrainingCenterDatabase><Activities><Activity Sport="Running"><Id>${at(0)}</Id>
+        <Lap StartTime="${at(0)}"><TotalTimeSeconds>60</TotalTimeSeconds><DistanceMeters>200</DistanceMeters>
+          <Track>${point(5, 10)}${point(30, 100)}${point(60, 200)}</Track></Lap>
+        </Activity></Activities></TrainingCenterDatabase>`),
+    );
+    expect(data.startedAt).toBe(at(0));
+    expect(data.durationS).toBe(60);
+    expect(data.laps[0]).toMatchObject({ startOffsetS: 0, durationS: 60 });
+    expect(stream.time).toEqual([5, 30, 60]);
+  });
+
   it('GPX: a hike with TrackPointExtension heart rate and cadence; totals derived from the stream', async () => {
     const { format, data, stream } = await parse(fixture('hike.gpx'));
     expect(format).toBe('gpx');
@@ -107,6 +123,25 @@ describe('hostile and malformed XML', () => {
     expect(await failure(xml('just text'))).toBe('invalid_file');
     expect(await failure(new Uint8Array([0x3c, 0x67, 0x70, 0x78, 0xff, 0xfe, 0x3e]))).toBe('invalid_file');
     expect(await failure(xml(`<gpx>${'<a>'.repeat(200_000)}</gpx>`))).toBe('invalid_file');
+  });
+
+  it('refuses truncated and otherwise malformed documents', async () => {
+    const full = new TextDecoder().decode(fixture('hike.gpx'));
+    expect(await failure(xml(full.replace(/<\/gpx>\s*$/, '')))).toBe('invalid_file'); // outer end tag missing
+    expect(await failure(xml(full.slice(0, Math.floor(full.length / 2))))).toBe('invalid_file');
+    expect(await failure(gpx(`<trkpt lat="1" lon="1"><time>2026-06-01T06:00:00Z</time></trkseg>`))).toBe(
+      'invalid_file',
+    );
+    expect(await failure(xml(`<gpx></gpx><gpx></gpx>`))).toBe('invalid_file'); // two roots
+    expect(await failure(xml(`<gpx></gpx>trailing`))).toBe('invalid_file');
+    expect(await failure(xml(`<gpx><a b=1/></gpx>`))).toBe('invalid_file'); // unquoted attribute
+    // Comments, CDATA, processing instructions and `>` in text stay fine.
+    const { data } = await parse(
+      xml(
+        `<?xml version="1.0"?><!-- c --><gpx><trk><name><![CDATA[a<b]]> > c</name><trkseg>${point}</trkseg></trk></gpx>`,
+      ),
+    );
+    expect(data.sport).toBeDefined();
   });
 
   it('refuses tracks without times (routes, courses) as no activity', async () => {
