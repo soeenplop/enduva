@@ -102,6 +102,35 @@ describe('FIT fixture files', () => {
   });
 });
 
+describe('pool swims', () => {
+  it('builds the stream and laps of a pool swim from its Length messages', async () => {
+    const { data, stream } = await parse(fixture('garmin-pool-swim.fit'));
+    expect(data).toMatchObject({ sport: 'swim_pool', subType: null, durationS: 678, distanceM: 500 });
+    // 20 active lengths of 25 m; the two idle rests are no lengths.
+    const lengths = data.laps.filter((lap) => lap.kind === 'pool_length');
+    expect(lengths).toHaveLength(20);
+    expect(lengths[0]).toMatchObject({ startOffsetS: 0, durationS: 28, distanceM: 25 });
+    expect(data.laps.filter((lap) => lap.kind === 'device_lap')).toHaveLength(2);
+    expect(stream.time).toHaveLength(21);
+    expect(stream.distance!.at(-1)).toBe(500);
+    expect(isValidStream(stream)).toBe(true);
+  });
+});
+
+describe('multisport files', () => {
+  it('refuses a FIT file with more than one session instead of merging the legs', async () => {
+    const start = FitEncoder.toFitTimestamp(new Date('2026-06-01T06:00:00Z'));
+    const u32 = (number: number, value: number) => ({ number, size: 4, baseType: FitBaseType.Uint32, value });
+    const en = (number: number, value: number) => ({ number, size: 1, baseType: FitBaseType.Enum, value });
+    const encoder = new FitEncoder().writeMessage(0, [en(0, 4)]);
+    for (let t = 0; t < 120; t++) encoder.writeMessage(20, [u32(253, start + t)], 1);
+    encoder
+      .writeMessage(18, [u32(253, start + 60), u32(2, start), en(5, 1), u32(7, 60_000)], 2) // run
+      .writeMessage(18, [u32(253, start + 120), u32(2, start + 60), en(5, 2), u32(7, 60_000)], 2); // ride
+    expect(await failure(encoder.close())).toBe('multiple_sessions');
+  });
+});
+
 describe('long activities', () => {
   it('builds streams of 100,000 samples without exceeding the argument limit', () => {
     const samples = Array.from({ length: 100_000 }, (_, i) => ({ at: i * 1000, heartRate: 100 + (i % 50) }));
