@@ -71,8 +71,8 @@ describe.each(ACTORS)('$role without a user identity', (actor) => {
       it.each(updates)("can't update $name", async (table) => {
         const update = sql`update ${tableSql(table.name)} set ${sql.raw(table.access[actor.role].set ?? '')}`;
         expect(await anonymous(update)).toEqual({ rows: 0 });
-        // A has exactly one row in every account table (supabase/seed.sql).
-        expect(await asOwner(USER_A, update)).toEqual({ rows: 1 });
+        // A has one row in every account table, or `seeded` (supabase/seed.sql).
+        expect(await asOwner(USER_A, update)).toEqual({ rows: table.seeded ?? 1 });
       });
 
       // Deletes limited to expired rows have nothing seeded to delete; the cross-tenant suite covers them.
