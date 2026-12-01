@@ -16,6 +16,7 @@ encoded with `FitEncoder` from `fit-file-parser` (MIT), the same library that de
 | `garmin-forerunner-run.fit` | Garmin Forerunner (manufacturer `garmin`, creator `device_info` with a product name) | Run, 1 Hz, `enhanced_speed` and `enhanced_altitude`, five 1 km device laps, session totals |
 | `wahoo-elemnt-ride.fit` | Wahoo ELEMNT (manufacturer `wahoo_fitness`, no product name) | Road ride, 1 Hz, plain `speed` and `altitude`, power, a 90 s timer pause without records |
 | `coros-pace-trail-run.fit` | COROS PACE (manufacturer `coros`) | Trail run, smart recording (a record every 1–3 s), two laps |
+| `garmin-pool-swim.fit` | Garmin pool swim (Garmin's pool encoding) | 25 m pool, **no records**: 22 Length messages (20 active, 2 idle rests), two laps, session with `pool_length` |
 | `hike.gpx` | GPX 1.1 with Garmin's `TrackPointExtension` | Hike, a point every 2 s, heart rate and cadence, no device distance, a title with an entity |
 | `run.tcx` | Garmin Training Center v2 with `ActivityExtension` | Run, two laps with totals, speed and run cadence, creator name |
 

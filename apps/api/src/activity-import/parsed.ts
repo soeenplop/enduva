@@ -49,6 +49,8 @@ export interface Sample {
 
 /** A lap as the file records it. */
 export interface SourceLap {
+  /** `device_lap` unless set: a lap the device or athlete marked. */
+  readonly kind?: 'device_lap' | 'pool_length';
   /** Epoch milliseconds. */
   readonly startAt: number;
   readonly durationS: number;
@@ -200,7 +202,9 @@ export function toActivity(file: ParsedFile, options: ToActivityOptions): Import
   if (!Number.isFinite(startAt)) throw new ImportError('invalid_file');
   const stream = buildStream(file.samples, startAt);
   if (!isValidStream(stream)) throw new ImportError('invalid_file');
-  if (file.laps.length > ACTIVITY_MAX_LAPS) throw new ImportError('too_large');
+  // Pool lengths are left out before the limit refuses an activity: a long pool swim keeps its device laps.
+  const laps = file.laps.length <= ACTIVITY_MAX_LAPS ? file.laps : file.laps.filter((lap) => lap.kind !== 'pool_length');
+  if (laps.length > ACTIVITY_MAX_LAPS) throw new ImportError('too_large');
   const totals = totalsOf(file, stream as ActivityStream);
   const parsed = ActivityDataSchema.safeParse({
     sport: file.sport,
@@ -221,9 +225,9 @@ export function toActivity(file: ParsedFile, options: ToActivityOptions): Import
     source: options.format,
     externalId: file.externalId ?? `sha256:${options.contentHash}`,
     device: file.device,
-    laps: file.laps.map((lap, index) => ({
+    laps: laps.map((lap, index) => ({
       index,
-      kind: 'device_lap',
+      kind: lap.kind ?? 'device_lap',
       startOffsetS: Math.max(0, round((lap.startAt - startAt) / 1000, 1)!),
       durationS: round(lap.durationS, 1),
       distanceM: round(lap.distanceM ?? null, 1),
