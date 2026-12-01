@@ -10,7 +10,7 @@ import type { Storage } from '../storage/storage.js';
 import type { SyncEntity, SyncRegistry } from '../sync/entity.js';
 import type { PurgeObjects } from '../sync/purge.js';
 import { push } from '../sync/push.js';
-import { IMPORT_BUCKET, importObjectPath, SIGNED_UPLOAD_LIFETIME_HOURS } from './activity-imports.controller.js';
+import { IMPORT_BUCKET, importObjectPath, UPLOAD_ABANDONED_MINUTES } from './activity-imports.controller.js';
 import type { ParseOptions, ParseResult } from './parse.js';
 import { ImportError } from './parsed.js';
 
@@ -243,7 +243,8 @@ export interface CleanupCounts {
 /**
  * The hourly cleanup (ADR-0003 → File import), each user's rows in a worker transaction for that user:
  *
- * 1. Imports still awaiting their file after the upload URL's lifetime fail with `upload_missing`; queued or parsing
+ * 1. Imports still awaiting their file well after the submit deadline (`UPLOAD_ABANDONED_MINUTES`) fail with
+ *    `upload_missing`; queued or parsing
  *    ones whose job is gone (pg-boss exhausted or expired it) fail with `internal_error`.
  * 2. Imports without an activity of their own are deleted after the retention period.
  * 3. Every file whose import is gone or failed is removed: late uploads through an old URL (after a withdrawal or an
@@ -264,7 +265,7 @@ export async function cleanUpImports(db: Database, storage: Storage, now = Date.
       const expired = await tx.execute(
         sql`update app.activity_imports set status = 'failed', error = 'upload_missing'
             where status = 'awaiting_upload'
-              and created_at < now() - make_interval(hours => ${SIGNED_UPLOAD_LIFETIME_HOURS})`,
+              and created_at < now() - make_interval(mins => ${UPLOAD_ABANDONED_MINUTES})`,
       );
       const stuck = await tx.execute(
         sql`update app.activity_imports i set status = 'failed', error = 'internal_error'

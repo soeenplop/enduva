@@ -264,11 +264,26 @@ describe.skipIf(auth === undefined)('activity import job (e2e, local Supabase)',
       .send({ timeZone: 'UTC' });
     const abandoned = ActivityImportUpload.parse(created.body).import.id;
     await admin.execute(sql`update app.activity_imports set updated_at = now() - interval '11 minutes',
-                              created_at = now() - interval '2 hours 1 minute' where user_id = ${user.userId}`);
+                              created_at = now() - interval '2 hours 31 minutes' where user_id = ${user.userId}`);
     const later = Date.now() + IMPORT_SWEEP_GRACE_MS + 60_000;
     expect((await cleanUpImports(worker, storage, later)).reconciled).toBeGreaterThanOrEqual(2);
     expect(await statusOf(user, stuck)).toMatchObject({ status: 'failed', error: 'internal_error' });
     expect(await statusOf(user, abandoned)).toMatchObject({ status: 'failed', error: 'upload_missing' });
+
+    // An uploaded import inside the submit margin is left alone, its file kept, and can still be submitted.
+    const delayed = ActivityImportUpload.parse(
+      (await http(app).post('/v1/activity-imports').set('authorization', bearer(user)).send({ timeZone: 'UTC' })).body,
+    );
+    expect((await fetch(delayed.upload.url, { method: 'PUT', body: fixture('run.tcx') })).status).toBe(200);
+    await admin.execute(sql`update app.activity_imports set created_at = now() - interval '2 hours 14 minutes'
+                            where id = ${delayed.import.id}`);
+    await cleanUpImports(worker, storage, later);
+    expect((await statusOf(user, delayed.import.id)).status).toBe('awaiting_upload');
+    expect(await storage.listObjects(IMPORT_BUCKET, user.userId)).toContain(`${user.userId}/${delayed.import.id}`);
+    expect(
+      (await http(app).post(`/v1/activity-imports/${delayed.import.id}/submit`).set('authorization', bearer(user)))
+        .body,
+    ).toMatchObject({ status: 'queued' });
 
     // A file that arrives through an old URL after the withdrawal cancelled its import is never parsed and is removed.
     const late = ActivityImportUpload.parse(

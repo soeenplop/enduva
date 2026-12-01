@@ -20,8 +20,9 @@ grant insert (activity_id, user_id, sample_count, duration_s, channels, preview,
   on app.activity_streams to enduva_worker;
 
 -- Retention and reconciliation (hourly): imports without an activity of their own go after 30 days, the imports that
--- created an activity go when its tombstone is purged, imports still awaiting their file after the 2 hour upload URL
--- lifetime fail, and queued or parsing ones whose job is gone fail. The worker updates and deletes them per user
+-- created an activity go when its tombstone is purged, imports still awaiting their file 2 h 30 min after they were
+-- created fail (the 2 h upload URL lifetime, then the API's 15 min submit margin, then 15 min more, so the cleanup never
+-- races a submit), and queued or parsing ones whose job is gone fail. The worker updates and deletes them per user
 -- (own_rows); acting for no user, it finds the users with imports due.
 grant delete on app.activity_imports to enduva_worker;
 create policy worker_retention_scan on app.activity_imports for select to enduva_worker
@@ -29,7 +30,7 @@ create policy worker_retention_scan on app.activity_imports for select to enduva
     (select app.current_user_id()) is null
     and (
       ((activity_id is null or duplicate) and created_at < now() - interval '30 days')
-      or (status = 'awaiting_upload' and created_at < now() - interval '2 hours')
+      or (status = 'awaiting_upload' and created_at < now() - interval '150 minutes')
       or (status in ('queued', 'parsing') and updated_at < now() - interval '10 minutes')
     )
   );
