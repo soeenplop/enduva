@@ -203,7 +203,8 @@ export function toActivity(file: ParsedFile, options: ToActivityOptions): Import
   const stream = buildStream(file.samples, startAt);
   if (!isValidStream(stream)) throw new ImportError('invalid_file');
   // Pool lengths are left out before the limit refuses an activity: a long pool swim keeps its device laps.
-  const laps = file.laps.length <= ACTIVITY_MAX_LAPS ? file.laps : file.laps.filter((lap) => lap.kind !== 'pool_length');
+  const laps =
+    file.laps.length <= ACTIVITY_MAX_LAPS ? file.laps : file.laps.filter((lap) => lap.kind !== 'pool_length');
   if (laps.length > ACTIVITY_MAX_LAPS) throw new ImportError('too_large');
   const totals = totalsOf(file, stream as ActivityStream);
   const parsed = ActivityDataSchema.safeParse({
