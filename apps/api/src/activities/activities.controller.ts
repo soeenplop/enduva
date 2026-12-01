@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 
 import {
@@ -45,15 +44,12 @@ import { ProblemException } from '../problem/problem.js';
 import type { Storage } from '../storage/storage.js';
 import { ACTIVITY_COLUMNS } from './activity-entity.js';
 import {
+  openCurrentStream,
   parseStream,
   readBody,
-  serializeStream,
-  STREAM_BUCKET,
   STREAM_UPLOAD_TIMEOUT_MS,
   STREAM_UPLOAD_TX_TIMEOUT_MS,
-  openCurrentStream,
-  streamObjectPath,
-  summarizeStream,
+  writeStream,
 } from './streams.js';
 
 // REST view of the synced activities (task 1.1). Reads and deletes work without consent; edits need the health-data
@@ -231,7 +227,7 @@ export class ActivitiesController {
     const { storage } = this;
     if (storage === undefined) throw new ProblemException('storage_unavailable');
 
-    const { streams } = await withRequestUser(this.db, claims, async (tx) => {
+    return withRequestUser(this.db, claims, async (tx) => {
       // Bounded, so the stream sweep's grace period always outlasts an upload that hasn't committed yet.
       await tx.execute(sql`select set_config('transaction_timeout', ${`${STREAM_UPLOAD_TX_TIMEOUT_MS}ms`}, true)`);
       await assertHealthDataConsent(tx);
@@ -242,39 +238,8 @@ export class ActivitiesController {
       );
       const activity = rows[0];
       if (activity === undefined) throw new ProblemException('not_found');
-      const derived = summarizeStream(stream, activity.sport);
-      // One upload per activity at a time, the first one included: the row and the object it names always come from
-      // the same upload. Taken after the ownership check, so nobody waits on another user's activity.
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`activity_streams:${activity.id}`}, 0))`);
-      // A new revision; the previous one's object stays for the grace period, so a download that read it just
-      // before this commit still finds it, and the stream sweep removes it later (ADR-0003 → Stream sweep).
-      const revision = randomUUID();
-      await storage
-        .upload(
-          STREAM_BUCKET,
-          streamObjectPath(activity.user_id, activity.id, revision),
-          serializeStream(stream),
-          'application/gzip',
-        )
-        .catch(() => {
-          throw new ProblemException('storage_unavailable');
-        });
-      const { rows: written } = await tx.execute<{ row: StreamRow }>(
-        sql`insert into app.activity_streams as s
-              (activity_id, user_id, sample_count, duration_s, channels, preview, route_polyline, splits, revision)
-            values (${activity.id}, app.current_user_id(), ${derived.sampleCount}, ${derived.durationS},
-                    ${`{${derived.channels.join(',')}}`}, ${JSON.stringify(derived.preview)}, ${derived.routePolyline},
-                    ${JSON.stringify(derived.splits)}, ${revision})
-            on conflict (activity_id) do update set sample_count = excluded.sample_count,
-              duration_s = excluded.duration_s, channels = excluded.channels, preview = excluded.preview,
-              route_polyline = excluded.route_polyline, splits = excluded.splits, revision = excluded.revision
-            returning to_jsonb(s) as row`,
-      );
-      return {
-        streams: streamsOf(written[0]!.row),
-      };
+      return streamsOf((await writeStream(tx, storage, activity, stream)) as StreamRow);
     });
-    return streams;
   }
 
   /**
