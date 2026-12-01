@@ -131,7 +131,7 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     await seed(user, [
       {
         sport: 'run',
-        startedAt: new Date(now - 60_000),
+        startedAt: new Date(now - 1000),
         distanceM: 10_000,
         durationS: 3000,
         elevationGainM: 120,
@@ -139,7 +139,7 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
       },
       {
         sport: 'ride',
-        startedAt: new Date(now - 120_000),
+        startedAt: new Date(now - 2000),
         distanceM: 40_000,
         durationS: 4800,
         elevationGainM: 300,
@@ -197,7 +197,7 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
 
   it('shows the month calendar with today marked', async () => {
     const user = await newUser();
-    await seed(user, [{ sport: 'run', startedAt: new Date(Date.now() - 60_000), distanceM: 8200, durationS: 2700 }]);
+    await seed(user, [{ sport: 'run', startedAt: new Date(Date.now() - 1000), distanceM: 8200, durationS: 2700 }]);
     const { page, errors, close } = await open(user);
     await page.goto(`${origin}/endurance?view=calendar`);
     const calendar = page.getByRole('table');
@@ -209,7 +209,35 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     const title = await page.locator('#calendar-title').textContent();
     await page.getByRole('link', { name: 'Previous month' }).click();
     await expect.poll(() => page.locator('#calendar-title').textContent()).not.toBe(title);
-    expect(await calendar.locator('td li').count()).toBe(0);
+    expect(await calendar.locator('td button').count()).toBe(0);
+    expect(errors).toEqual([]);
+    await close();
+  });
+
+  it('reads a day of the calendar on a 320 px phone, by keyboard too', async () => {
+    const user = await newUser();
+    await seed(user, [
+      { sport: 'run', startedAt: new Date(Date.now() - 1000), distanceM: 8200, durationS: 2700, title: 'Easy run' },
+    ]);
+    const { page, errors, close } = await open(user, { width: 320, height: 640 });
+    await page.goto(`${origin}/endurance?view=calendar`);
+    const day = page.locator('td[aria-current="date"] button');
+    await day.waitFor();
+    await page.waitForLoadState('networkidle');
+    // Only bars in the cell: the labels are there for screen readers alone.
+    expect((await day.getByText('8.2 km Run').boundingBox())?.width).toBeLessThanOrEqual(1);
+    expect(await day.getAttribute('aria-pressed')).toBe('false');
+    await day.focus();
+    await page.keyboard.press('Enter');
+    expect(await day.getAttribute('aria-pressed')).toBe('true');
+    const details = page.locator('#calendar-day');
+    await details.getByRole('heading').waitFor();
+    expect(await details.textContent()).toContain('8.2 km Run');
+    expect(await details.textContent()).toContain('Easy run');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    // Pressed again, the day closes.
+    await page.keyboard.press('Enter');
+    await details.getByRole('heading').waitFor({ state: 'detached' });
     expect(errors).toEqual([]);
     await close();
   });
@@ -227,6 +255,7 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     await page.goto(`${origin}/endurance?view=calendar`);
     await page.getByRole('table').waitFor();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await page.waitForLoadState('networkidle');
     expect(errors).toEqual([]);
     await close();
   });
