@@ -5,6 +5,8 @@ public enum HealthKitImportError: Error, Equatable, Sendable {
     case consentRequired
     /// HealthKit is not available on this device.
     case unavailable
+    /// The bound auth session ended or switched accounts.
+    case sessionEnded
 }
 
 public struct HealthKitImportOptions: Equatable, Sendable {
@@ -74,9 +76,12 @@ public actor HealthKitImporter {
     let streamTransport: any ActivityStreamTransport
     let stateStore: any HealthKitImportStateStore
     let hasHealthDataConsent: @Sendable () async -> Bool
+    let refreshHealthDataConsent: (@Sendable () async -> Bool)?
+    let isSessionActive: @Sendable () async -> Bool
     let options: HealthKitImportOptions
     let now: @Sendable () -> Date
     var runningCatchUp: Task<HealthKitCatchUpReport, Never>?
+    var invalidated = false
 
     public init(
         healthStore: any HealthKitStoreProtocol,
@@ -84,6 +89,8 @@ public actor HealthKitImporter {
         streamTransport: any ActivityStreamTransport,
         stateStore: any HealthKitImportStateStore,
         hasHealthDataConsent: @escaping @Sendable () async -> Bool,
+        refreshHealthDataConsent: (@Sendable () async -> Bool)? = nil,
+        isSessionActive: @escaping @Sendable () async -> Bool = { true },
         options: HealthKitImportOptions = HealthKitImportOptions(),
         now: @escaping @Sendable () -> Date = Date.init
     ) {
@@ -92,8 +99,19 @@ public actor HealthKitImporter {
         self.streamTransport = streamTransport
         self.stateStore = stateStore
         self.hasHealthDataConsent = hasHealthDataConsent
+        self.refreshHealthDataConsent = refreshHealthDataConsent
+        self.isSessionActive = isSessionActive
         self.options = options
         self.now = now
+    }
+
+    /// Cancels any in-flight catch-up and sync work and permanently prevents this importer from issuing further reads,
+    /// writes, or uploads (called on sign-out or account switch).
+    public func invalidate() async {
+        invalidated = true
+        runningCatchUp?.cancel()
+        runningCatchUp = nil
+        await syncEngine.cancelRunningSync()
     }
 
     public func authorizationState() async -> HealthKitAuthorizationState {
@@ -102,6 +120,7 @@ public actor HealthKitImporter {
 
     /// Presents the OS HealthKit authorization sheet only after verifying active GDPR `health_data` consent.
     public func requestAuthorization() async throws -> HealthKitAuthorizationState {
+        guard !invalidated, await isSessionActive() else { throw HealthKitImportError.sessionEnded }
         guard healthStore.isAvailable else { throw HealthKitImportError.unavailable }
         guard await hasHealthDataConsent() else { throw HealthKitImportError.consentRequired }
         try await healthStore.requestAuthorization()
@@ -117,9 +136,10 @@ public actor HealthKitImporter {
         try stateStore.load().lastCatchUpAt
     }
 
-    /// Runs a full foreground catch-up pass: anchored workout pages, anchored route updates + late-arrival re-checks,
-    /// activity sync push/pull, and pending gzip stream uploads. Concurrent calls join the in-flight pass.
+    /// Runs a full foreground catch-up pass: refreshes consent, pulls remote activities, imports anchored workout
+    /// pages, reconciles late-arriving routes/samples, pushes via `SyncEngine`, and uploads pending gzip streams.
     public func catchUp() async -> HealthKitCatchUpReport {
+        if invalidated { return HealthKitCatchUpReport(status: .signedOut) }
         if let runningCatchUp { return await runningCatchUp.value }
         let task = Task { await self.runCatchUp() }
         runningCatchUp = task
@@ -130,16 +150,34 @@ public actor HealthKitImporter {
 
     /// Explicitly re-imports one tracked HealthKit workout (e.g. when checking for a delayed GPS route).
     public func reimport(workoutId: UUID) async -> HealthKitCatchUpReport {
-        guard let gate = await preflightGate() else {
-            return await runReimport(workoutId: workoutId)
+        if let gate = await preflightGate(refreshConsent: true) {
+            return HealthKitCatchUpReport(status: gate)
         }
-        return HealthKitCatchUpReport(status: gate)
+        return await runReimport(workoutId: workoutId)
     }
 
-    func preflightGate() async -> HealthKitCatchUpStatus? {
+    func preflightGate(refreshConsent: Bool) async -> HealthKitCatchUpStatus? {
+        guard !invalidated, !Task.isCancelled, await isSessionActive() else { return .signedOut }
         guard healthStore.isAvailable else { return .unavailable }
-        guard await hasHealthDataConsent() else { return .consentRequired }
+        let consented: Bool
+        if refreshConsent, let refreshHealthDataConsent {
+            consented = await refreshHealthDataConsent()
+        } else {
+            consented = await hasHealthDataConsent()
+        }
+        guard !invalidated, !Task.isCancelled, await isSessionActive() else { return .signedOut }
+        guard consented else { return .consentRequired }
         guard await healthStore.authorizationState() == .requested else { return .permissionRequired }
         return nil
+    }
+
+    /// Enforces session validity and active GDPR consent before and after every suspension point.
+    func ensureActiveAndConsented() async throws {
+        guard !invalidated, !Task.isCancelled, await isSessionActive() else {
+            throw HealthKitImportError.sessionEnded
+        }
+        guard await hasHealthDataConsent() else {
+            throw HealthKitImportError.consentRequired
+        }
     }
 }

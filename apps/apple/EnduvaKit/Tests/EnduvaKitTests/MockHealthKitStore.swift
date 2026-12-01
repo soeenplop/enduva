@@ -2,7 +2,8 @@ import Foundation
 
 @testable import EnduvaKit
 
-/// In-memory `HealthKitStoreProtocol` supporting anchored-query pagination and late-arriving routes/samples.
+/// In-memory `HealthKitStoreProtocol` supporting anchored-query pagination, late-arriving routes/samples, and
+/// programmable suspension/fault injection for concurrency and failure tests.
 actor MockHealthKitStore: HealthKitStoreProtocol {
     nonisolated let isAvailable: Bool
     private var authState: HealthKitAuthorizationState
@@ -13,15 +14,17 @@ actor MockHealthKitStore: HealthKitStoreProtocol {
     private var workouts: [HealthKitWorkoutRecord] = []
     private var routes: [HealthKitRouteRef] = []
     private var samplesByWorkout: [UUID: HealthKitWorkoutSamples] = [:]
+    private var failNextWorkoutLookup = false
+    private var onSamplesFetch: (@Sendable () async -> Void)?
 
     init(isAvailable: Bool = true, authState: HealthKitAuthorizationState = .requested) {
         self.isAvailable = isAvailable
         self.authState = authState
     }
 
-    func setAuthState(_ state: HealthKitAuthorizationState) {
-        authState = state
-    }
+    func setAuthState(_ state: HealthKitAuthorizationState) { authState = state }
+    func setFailNextWorkoutLookup(_ fail: Bool) { failNextWorkoutLookup = fail }
+    func setOnSamplesFetch(_ hook: (@Sendable () async -> Void)?) { onSamplesFetch = hook }
 
     func addWorkout(_ record: HealthKitWorkoutRecord, samples: HealthKitWorkoutSamples = .empty) {
         if let index = workouts.firstIndex(where: { $0.id == record.id }) {
@@ -34,14 +37,10 @@ actor MockHealthKitStore: HealthKitStoreProtocol {
 
     func updateSamples(for workoutId: UUID, samples: HealthKitWorkoutSamples, routeRef: HealthKitRouteRef? = nil) {
         samplesByWorkout[workoutId] = samples
-        if let routeRef {
-            routes.append(routeRef)
-        }
+        if let routeRef { routes.append(routeRef) }
     }
 
-    func authorizationState() async -> HealthKitAuthorizationState {
-        isAvailable ? authState : .unavailable
-    }
+    func authorizationState() async -> HealthKitAuthorizationState { isAvailable ? authState : .unavailable }
 
     func requestAuthorization() async throws {
         requestAuthorizationCount += 1
@@ -54,10 +53,7 @@ actor MockHealthKitStore: HealthKitStoreProtocol {
         let slice = Array(workouts.dropFirst(offset).prefix(limit))
         let nextOffset = offset + slice.count
         return HealthKitAnchoredWorkoutsPage(
-            workouts: slice,
-            newAnchorData: Self.encodeOffset(nextOffset),
-            rawCount: slice.count
-        )
+            workouts: slice, newAnchorData: Self.encodeOffset(nextOffset), rawCount: slice.count)
     }
 
     func anchoredRoutes(anchor: Data?, limit: Int) async throws -> HealthKitAnchoredRoutesPage {
@@ -66,23 +62,23 @@ actor MockHealthKitStore: HealthKitStoreProtocol {
         let slice = Array(routes.dropFirst(offset).prefix(limit))
         let nextOffset = offset + slice.count
         return HealthKitAnchoredRoutesPage(
-            routes: slice,
-            newAnchorData: Self.encodeOffset(nextOffset),
-            rawCount: slice.count
-        )
+            routes: slice, newAnchorData: Self.encodeOffset(nextOffset), rawCount: slice.count)
     }
 
     func workout(by id: UUID) async throws -> HealthKitWorkoutRecord? {
-        workouts.first { $0.id == id }
+        if failNextWorkoutLookup {
+            failNextWorkoutLookup = false
+            throw URLError(.cannotLoadFromNetwork)
+        }
+        return workouts.first { $0.id == id }
     }
 
     func samples(for workout: HealthKitWorkoutRecord) async throws -> HealthKitWorkoutSamples {
-        samplesByWorkout[workout.id] ?? .empty
+        if let hook = onSamplesFetch { await hook() }
+        return samplesByWorkout[workout.id] ?? .empty
     }
 
-    private static func encodeOffset(_ offset: Int) -> Data {
-        Data("\(offset)".utf8)
-    }
+    private static func encodeOffset(_ offset: Int) -> Data { Data("\(offset)".utf8) }
 
     private static func decodeOffset(_ data: Data?) -> Int {
         guard let data, let text = String(data: data, encoding: .utf8), let value = Int(text) else { return 0 }
@@ -90,7 +86,7 @@ actor MockHealthKitStore: HealthKitStoreProtocol {
     }
 }
 
-/// In-memory `ActivityStreamTransport` capturing every uploaded stream revision for test assertions.
+/// In-memory `ActivityStreamTransport` capturing uploaded stream revisions and exposing mock remote stream metadata.
 actor MockActivityStreamTransport: ActivityStreamTransport {
     struct Upload: Sendable {
         let activityId: UUID
@@ -98,17 +94,35 @@ actor MockActivityStreamTransport: ActivityStreamTransport {
     }
 
     private(set) var uploads: [Upload] = []
+    private var remoteInfoByActivity: [UUID: RemoteActivityStreamInfo] = [:]
     private var nextError: ActivityStreamUploadError?
+    private var onUpload: (@Sendable () async -> Void)?
 
-    func setNextError(_ error: ActivityStreamUploadError?) {
-        nextError = error
+    func setNextError(_ error: ActivityStreamUploadError?) { nextError = error }
+    func setOnUpload(_ hook: (@Sendable () async -> Void)?) { onUpload = hook }
+    func setRemoteStreamInfo(_ info: RemoteActivityStreamInfo?, for activityId: UUID) {
+        remoteInfoByActivity[activityId] = info
     }
 
     func upload(activityId: UUID, gzipData: Data) async throws(ActivityStreamUploadError) {
-        if let error = nextError {
-            throw error
-        }
+        if let hook = onUpload { await hook() }
+        if let error = nextError { throw error }
         uploads.append(Upload(activityId: activityId, gzipData: gzipData))
+        if let raw = try? Gzip.decompress(gzipData),
+            let payload = try? JSONDecoder().decode(ActivityStreamPayload.self, from: raw)
+        {
+            let channels = payload.presentChannels
+            remoteInfoByActivity[activityId] = RemoteActivityStreamInfo(
+                channels: channels,
+                sampleCount: payload.time.count,
+                hasRoutePolyline: channels.contains("lat") && channels.contains("lng")
+            )
+        }
+    }
+
+    func existingStreamInfo(activityId: UUID) async throws(ActivityStreamUploadError) -> RemoteActivityStreamInfo? {
+        if let error = nextError { throw error }
+        return remoteInfoByActivity[activityId]
     }
 
     func decodedPayloads(for activityId: UUID) throws -> [ActivityStreamPayload] {

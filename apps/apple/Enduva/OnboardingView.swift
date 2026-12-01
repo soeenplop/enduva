@@ -121,7 +121,7 @@ struct OnboardingView: View {
                     Spacer()
                     StatusBadge(
                         text: healthSync.authorizationState == .requested
-                            ? "settings.connected" : "settings.notConnected",
+                            ? "healthImport.status.requested" : "settings.notConnected",
                         color: healthSync.authorizationState == .requested ? Palette.primary : Palette.muted)
                 }
                 Text("onboarding.healthKit.categories").font(.footnote).foregroundStyle(Palette.muted)

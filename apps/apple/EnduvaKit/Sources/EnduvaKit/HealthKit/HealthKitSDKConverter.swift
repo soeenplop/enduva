@@ -157,6 +157,30 @@ public enum HealthKitSDKConverter {
         )
     }
 
+    /// Builds a source-scoped time-range predicate used only when a workout has no directly associated samples.
+    public static func scopedFallbackPredicate(
+        startDate: Date,
+        endDate: Date,
+        source: HKSource?
+    ) -> NSPredicate {
+        let timePredicate = HKQuery.predicateForSamples(withStart: startDate, end: endDate, options: .strictStartDate)
+        guard let source else { return timePredicate }
+        let sourcePredicate = HKQuery.predicateForObjects(from: source)
+        return NSCompoundPredicate(andPredicateWithSubpredicates: [timePredicate, sourcePredicate])
+    }
+
+    /// Excludes fallback samples recorded by a different device so overlapping watch/phone recordings are never mixed.
+    public static func filterFallbackSamples(
+        _ samples: [HKQuantitySample],
+        expectedDevice: HKDevice?
+    ) -> [HKQuantitySample] {
+        guard let expectedDevice else { return samples }
+        return samples.filter { sample in
+            guard let sampleDevice = sample.device else { return true }
+            return sampleDevice == expectedDevice
+        }
+    }
+
     private static func resolveTimeZone(_ identifier: String?) -> String {
         if let identifier, TimeZone(identifier: identifier) != nil {
             return identifier

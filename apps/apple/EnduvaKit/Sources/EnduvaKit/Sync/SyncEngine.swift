@@ -50,6 +50,12 @@ public enum SyncStoreError: Error, Equatable {
     case otherAccount
 }
 
+public enum SyncRowState: Sendable, Equatable {
+    case live
+    case deleted
+    case absent
+}
+
 /// The offline-first sync engine (ADR-0004): a SwiftData store of synced rows, an outbox of mutations, and push, pull
 /// and full resync against an injected transport.
 ///
@@ -60,6 +66,8 @@ public actor SyncEngine: ModelActor {
     nonisolated public let modelExecutor: any ModelExecutor
     let transport: any SyncTransport
     let now: @Sendable () -> Date
+    /// Optional pre-send gate invoked immediately before each push batch (e.g. active GDPR consent / session guard).
+    let canPush: (@Sendable ([SyncMutation]) async -> Bool)?
     /// The sync in flight, which a second `sync()` call joins.
     var running: Task<SyncOutcome, Never>?
     /// The account this engine was opened for; every read and write checks the store still belongs to it.
@@ -110,7 +118,8 @@ public actor SyncEngine: ModelActor {
     /// (`SyncStoreError.otherAccount`), so a container handed to the wrong session can't show or send its data.
     public init(
         container: ModelContainer, account: UUID, transport: any SyncTransport,
-        now: @escaping @Sendable () -> Date = Date.init
+        now: @escaping @Sendable () -> Date = Date.init,
+        canPush: (@Sendable ([SyncMutation]) async -> Bool)? = nil
     ) throws {
         let context = ModelContext(container)
         // Only `write` and the sync steps save, so nothing half-staged is ever saved behind their back.
@@ -128,6 +137,7 @@ public actor SyncEngine: ModelActor {
         modelExecutor = DefaultSerialModelExecutor(modelContext: context)
         self.transport = transport
         self.now = now
+        self.canPush = canPush
     }
 
     // MARK: Local changes
@@ -226,6 +236,19 @@ public actor SyncEngine: ModelActor {
         try checkpoint()
         guard let row = try self.row(E.key, id) else { return nil }
         return item(E.self, row, pending: try hasPending(row))
+    }
+
+    /// Distinguishes a live row, a confirmed deleted tombstone, and an absent/discarded row.
+    public func rowState<E: SyncEntity>(_: E.Type, id: UUID) throws -> SyncRowState {
+        try checkpoint()
+        guard let row = try self.row(E.key, id) else { return .absent }
+        return row.deleted ? .deleted : .live
+    }
+
+    /// Cancels any sync task currently in flight (e.g. on sign-out or account switch).
+    public func cancelRunningSync() {
+        running?.cancel()
+        running = nil
     }
 
     /// How many changes wait to be sent.

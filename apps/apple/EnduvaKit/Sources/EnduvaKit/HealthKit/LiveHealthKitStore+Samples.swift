@@ -29,22 +29,37 @@ private final class RouteBatchCollector: @unchecked Sendable {
     }
 }
 
+private struct QuantityQueryScope {
+    let workout: HKWorkout?
+    let fallbackPredicate: NSPredicate
+    let expectedDevice: HKDevice?
+
+    init(record: HealthKitWorkoutRecord, hkWorkout: HKWorkout?) {
+        self.workout = hkWorkout
+        self.fallbackPredicate = HealthKitSDKConverter.scopedFallbackPredicate(
+            startDate: record.startedAt,
+            endDate: record.endedAt,
+            source: hkWorkout?.sourceRevision.source
+        )
+        self.expectedDevice = hkWorkout?.device
+    }
+}
+
 extension LiveHealthKitStore {
     public func samples(for workout: HealthKitWorkoutRecord) async throws -> HealthKitWorkoutSamples {
         let hkWorkout = try await rawWorkout(by: workout.id)
         let locations: [HealthKitLocationPoint] =
             if let hkWorkout { try await routeLocations(for: hkWorkout) } else { [] }
-        let predicate = HKQuery.predicateForSamples(
-            withStart: workout.startedAt, end: workout.endedAt, options: .strictStartDate)
+        let scope = QuantityQueryScope(record: workout, hkWorkout: hkWorkout)
 
         let bpmUnit = HKUnit.count().unitDivided(by: .minute())
         let mpsUnit = HKUnit.meter().unitDivided(by: .second())
-        let heartRate = try await quantitySamples(.heartRate, predicate: predicate, unit: bpmUnit)
-        let distance = try await distanceSamples(for: workout.sportKind, predicate: predicate)
-        let speed = try await speedSamples(for: workout.sportKind, predicate: predicate, unit: mpsUnit)
-        let cadence = try await cadenceSamples(for: workout.sportKind, predicate: predicate, unit: bpmUnit)
-        let power = try await powerSamples(for: workout.sportKind, predicate: predicate)
-        let strokes = try await quantitySamples(.swimmingStrokeCount, predicate: predicate, unit: .count())
+        let heartRate = try await quantitySamples(.heartRate, scope: scope, unit: bpmUnit)
+        let distance = try await distanceSamples(for: workout.sportKind, scope: scope)
+        let speed = try await speedSamples(for: workout.sportKind, scope: scope, unit: mpsUnit)
+        let cadence = try await cadenceSamples(for: workout.sportKind, scope: scope, unit: bpmUnit)
+        let power = try await powerSamples(for: workout.sportKind, scope: scope)
+        let strokes = try await quantitySamples(.swimmingStrokeCount, scope: scope, unit: .count())
 
         return HealthKitWorkoutSamples(
             locations: locations,
@@ -121,7 +136,7 @@ extension LiveHealthKitStore {
 
     private func distanceSamples(
         for sport: HealthKitSportKind,
-        predicate: NSPredicate
+        scope: QuantityQueryScope
     ) async throws -> [HealthKitQuantityPoint] {
         let identifier: HKQuantityTypeIdentifier =
             switch sport {
@@ -129,19 +144,19 @@ extension LiveHealthKitStore {
             case .swimming: .distanceSwimming
             default: .distanceWalkingRunning
             }
-        return try await quantitySamples(identifier, predicate: predicate, unit: .meter())
+        return try await quantitySamples(identifier, scope: scope, unit: .meter())
     }
 
     private func speedSamples(
         for sport: HealthKitSportKind,
-        predicate: NSPredicate,
+        scope: QuantityQueryScope,
         unit: HKUnit
     ) async throws -> [HealthKitQuantityPoint] {
         switch sport {
         case .running:
-            return try await quantitySamples(.runningSpeed, predicate: predicate, unit: unit)
+            return try await quantitySamples(.runningSpeed, scope: scope, unit: unit)
         case .cycling:
-            return try await quantitySamples(.cyclingSpeed, predicate: predicate, unit: unit)
+            return try await quantitySamples(.cyclingSpeed, scope: scope, unit: unit)
         default:
             return []
         }
@@ -149,14 +164,14 @@ extension LiveHealthKitStore {
 
     private func cadenceSamples(
         for sport: HealthKitSportKind,
-        predicate: NSPredicate,
+        scope: QuantityQueryScope,
         unit: HKUnit
     ) async throws -> [HealthKitQuantityPoint] {
         switch sport {
         case .cycling:
-            return try await quantitySamples(.cyclingCadence, predicate: predicate, unit: unit)
+            return try await quantitySamples(.cyclingCadence, scope: scope, unit: unit)
         case .running, .hiking, .walking:
-            return try await stepCadenceSamples(predicate: predicate)
+            return try await stepCadenceSamples(scope: scope)
         default:
             return []
         }
@@ -164,13 +179,13 @@ extension LiveHealthKitStore {
 
     private func powerSamples(
         for sport: HealthKitSportKind,
-        predicate: NSPredicate
+        scope: QuantityQueryScope
     ) async throws -> [HealthKitQuantityPoint] {
         switch sport {
         case .cycling:
-            return try await quantitySamples(.cyclingPower, predicate: predicate, unit: .watt())
+            return try await quantitySamples(.cyclingPower, scope: scope, unit: .watt())
         case .running:
-            return try await quantitySamples(.runningPower, predicate: predicate, unit: .watt())
+            return try await quantitySamples(.runningPower, scope: scope, unit: .watt())
         default:
             return []
         }
@@ -178,16 +193,31 @@ extension LiveHealthKitStore {
 
     private func quantitySamples(
         _ identifier: HKQuantityTypeIdentifier,
-        predicate: NSPredicate,
+        scope: QuantityQueryScope,
         unit: HKUnit
     ) async throws -> [HealthKitQuantityPoint] {
-        let raw = try await rawQuantitySamples(identifier, predicate: predicate)
+        let raw = try await scopedQuantitySamples(identifier, scope: scope)
         return raw.map { HealthKitSDKConverter.quantityPoint(from: $0, unit: unit) }
     }
 
-    private func stepCadenceSamples(predicate: NSPredicate) async throws -> [HealthKitQuantityPoint] {
-        let raw = try await rawQuantitySamples(.stepCount, predicate: predicate)
+    private func stepCadenceSamples(scope: QuantityQueryScope) async throws -> [HealthKitQuantityPoint] {
+        let raw = try await scopedQuantitySamples(.stepCount, scope: scope)
         return raw.compactMap(HealthKitSDKConverter.cadencePoint(fromStepSample:))
+    }
+
+    /// Queries workout-associated samples first (`HKQuery.predicateForObjects(from: workout)`), falling back to a
+    /// source- and device-scoped time-range query only when no samples were explicitly linked to the workout.
+    private func scopedQuantitySamples(
+        _ identifier: HKQuantityTypeIdentifier,
+        scope: QuantityQueryScope
+    ) async throws -> [HKQuantitySample] {
+        if let hkWorkout = scope.workout {
+            let associated = try await rawQuantitySamples(
+                identifier, predicate: HKQuery.predicateForObjects(from: hkWorkout))
+            if !associated.isEmpty { return associated }
+        }
+        let fallback = try await rawQuantitySamples(identifier, predicate: scope.fallbackPredicate)
+        return HealthKitSDKConverter.filterFallbackSamples(fallback, expectedDevice: scope.expectedDevice)
     }
 
     private func rawQuantitySamples(

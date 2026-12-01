@@ -92,7 +92,7 @@ struct ProfileView: View {
             CardTitle(text: "settings.devices.title")
             LabeledContent {
                 StatusBadge(
-                    text: healthConnected ? "settings.connected" : "settings.notConnected",
+                    text: healthConnected ? "healthImport.status.requested" : "settings.notConnected",
                     color: healthConnected ? Palette.primary : Palette.muted)
             } label: {
                 Text(verbatim: "Apple Health")

@@ -50,3 +50,8 @@ extension Client {
         try await putActivityStreams(path: .init(id: id), body: .application_gzip(HTTPBody(gzipData)))
     }
 }
+
+/// Unwraps `OpenAPIRuntime.ClientError` to expose errors thrown by middleware (e.g. session-ended guards).
+public func unwrapAPIClientError(_ error: any Error) -> any Error {
+    (error as? ClientError)?.underlyingError ?? error
+}

@@ -111,12 +111,12 @@ public final class LiveHealthKitStore: HealthKitStoreProtocol, @unchecked Sendab
         return HealthKitSDKConverter.workoutRecord(from: hkWorkout)
     }
 
-    static func archiveAnchor(_ anchor: HKQueryAnchor?) -> Data? {
+    public static func archiveAnchor(_ anchor: HKQueryAnchor?) -> Data? {
         guard let anchor else { return nil }
         return try? NSKeyedArchiver.archivedData(withRootObject: anchor, requiringSecureCoding: true)
     }
 
-    static func unarchiveAnchor(_ data: Data?) -> HKQueryAnchor? {
+    public static func unarchiveAnchor(_ data: Data?) -> HKQueryAnchor? {
         guard let data else { return nil }
         return try? NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: data)
     }

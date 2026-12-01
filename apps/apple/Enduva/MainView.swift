@@ -40,6 +40,12 @@ struct MainView: View {
             }
         }
         .task { await load() }
+        .onChange(of: auth.sessionId) { _, _ in
+            Task { await healthSync.invalidate() }
+        }
+        .onDisappear {
+            Task { await healthSync.invalidate() }
+        }
         .onChange(of: scenePhase) { _, newPhase in
             guard newPhase == .active else { return }
             Task { await healthSync.catchUpIfEligible(auth: auth, consents: consents) }

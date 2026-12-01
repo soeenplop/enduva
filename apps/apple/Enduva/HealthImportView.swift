@@ -74,6 +74,9 @@ struct HealthImportView: View {
         } else {
             Text("healthImport.connectedNote").font(.footnote).foregroundStyle(Palette.muted)
         }
+        if healthSync.workouts.isEmpty {
+            Text("healthImport.permissionsHint").font(.caption).foregroundStyle(Palette.muted)
+        }
         if let lastSync = healthSync.lastCatchUpAt {
             Text("healthImport.lastSync \(lastSync.formatted(date: .abbreviated, time: .shortened))")
                 .font(.caption).foregroundStyle(Palette.muted)
@@ -137,7 +140,7 @@ struct HealthImportView: View {
 
     private func statusBadgeKey(consentGranted: Bool, connected: Bool) -> LocalizedStringKey {
         if healthSync.authorizationState == .unavailable { return "healthImport.status.unavailable" }
-        if connected { return "settings.connected" }
+        if connected { return "healthImport.status.requested" }
         return consentGranted ? "settings.notConnected" : "healthImport.status.consentNeeded"
     }
 }

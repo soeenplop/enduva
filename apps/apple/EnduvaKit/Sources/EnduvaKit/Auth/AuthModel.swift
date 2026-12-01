@@ -2,6 +2,11 @@ import EnduvaAPIClient
 import Foundation
 import Observation
 
+/// Thrown when an API request bound to an earlier auth session attempts to read a token after sign-out or account switch.
+public enum AuthSessionError: Error, Equatable, Sendable {
+    case sessionEnded
+}
+
 /// The app's session: signed out, or signed in with tokens kept in a `TokenStore`. Hands the API client an access
 /// token that is refreshed shortly before it expires, one refresh at a time (Auth rotates refresh tokens, so two
 /// parallel refreshes would end the session).
@@ -13,6 +18,8 @@ public final class AuthModel {
     }
 
     public private(set) var state: State
+    /// Rotates whenever a session starts, ends, or switches accounts so background work can never cross accounts.
+    public private(set) var sessionId = UUID()
     public let config: AppConfig
 
     private let auth: AuthAPI
@@ -105,17 +112,42 @@ public final class AuthModel {
         }
     }
 
+    /// Whether `expectedSessionId` is still the active signed-in session.
+    public func isSessionActive(_ expectedSessionId: UUID) -> Bool {
+        tokens != nil && sessionId == expectedSessionId
+    }
+
+    /// Returns a current access token only while `expectedSessionId` remains active; throws `AuthSessionError.sessionEnded`
+    /// if the user signed out or switched accounts, preventing cross-account transmission.
+    public func accessToken(forSession expectedSessionId: UUID) async throws -> String? {
+        guard isSessionActive(expectedSessionId) else { throw AuthSessionError.sessionEnded }
+        let token = try await accessToken()
+        guard isSessionActive(expectedSessionId) else { throw AuthSessionError.sessionEnded }
+        return token
+    }
+
     /// The generated API client, sending this session's access token.
     public func client() -> Client {
         config.api.client { [weak self] in try await self?.accessToken() }
     }
 
+    /// An API client pinned to one session generation; throws `AuthSessionError.sessionEnded` after sign-out or account switch.
+    public func sessionClient(forSession expectedSessionId: UUID? = nil) -> Client {
+        let boundSession = expectedSessionId ?? sessionId
+        return config.api.client { [weak self] in
+            guard let self else { throw AuthSessionError.sessionEnded }
+            return try await self.accessToken(forSession: boundSession)
+        }
+    }
+
     private func start(_ fresh: AuthTokens) {
         // A refresh answer may leave out the user; the address doesn't change within a session.
         let email = fresh.email.isEmpty ? tokens?.email ?? "" : fresh.email
+        let isNewSession = tokens == nil || tokens?.email != email
         let kept = AuthTokens(
             accessToken: fresh.accessToken, refreshToken: fresh.refreshToken, expiresAt: fresh.expiresAt, email: email)
         tokens = kept
+        if isNewSession { sessionId = UUID() }
         store.save(kept)
         state = .signedIn(email: email)
     }
@@ -123,6 +155,7 @@ public final class AuthModel {
     private func end() {
         tokens = nil
         refreshing = nil
+        sessionId = UUID()
         store.clear()
         state = .signedOut
     }

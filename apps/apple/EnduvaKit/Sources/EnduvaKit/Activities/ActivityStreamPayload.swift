@@ -43,6 +43,20 @@ public struct ActivityStreamPayload: Codable, Equatable, Sendable {
         self.power = power
     }
 
+    /// Channels present in this payload, matching `ActivityStreams.channels` on the API.
+    public var presentChannels: Set<String> {
+        var channels = Set<String>()
+        if lat != nil { channels.insert("lat") }
+        if lng != nil { channels.insert("lng") }
+        if altitude != nil { channels.insert("altitude") }
+        if distance != nil { channels.insert("distance") }
+        if heartRate != nil { channels.insert("heartRate") }
+        if speed != nil { channels.insert("speed") }
+        if cadence != nil { channels.insert("cadence") }
+        if power != nil { channels.insert("power") }
+        return channels
+    }
+
     /// Whether the stream satisfies ADR-0003 limits (format, strictly increasing time, matching column lengths,
     /// paired lat/lng, and non-decreasing cumulative distance).
     public var isValid: Bool {

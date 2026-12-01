@@ -665,18 +665,18 @@
       }
     },
     "healthImport.connectedNote" : {
-      "comment" : "Health import: shown when connected before the first catch-up result.",
+      "comment" : "Health import: shown when Apple Health permission has been requested before the first catch-up result.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple Health ist verbunden. Importiere deine Trainings jetzt oder öffne Enduva nach einem Training für den automatischen Abgleich."
+            "value" : "Der Zugriff auf Apple Health wurde angefragt. Tippe auf „Jetzt importieren“ oder öffne Enduva nach einem Training für den automatischen Abgleich."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple Health is connected. Import your workouts now or open Enduva after a workout to catch up automatically."
+            "value" : "Apple Health permission has been requested. Tap Import now or open Enduva after a workout to catch up automatically."
           }
         }
       }
@@ -762,6 +762,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Last checked: %@"
+          }
+        }
+      }
+    },
+    "healthImport.permissionsHint" : {
+      "comment" : "Health import: guidance when no workouts are visible because iOS does not disclose read denial.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS teilt nicht mit, ob der Lesezugriff erlaubt wurde. Falls keine Trainings erscheinen, prüfe Einstellungen → Datenschutz & Sicherheit → Health → Enduva."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS does not report whether read access was allowed. If no workouts appear, check Settings → Privacy & Security → Health → Enduva."
           }
         }
       }
@@ -898,6 +915,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Consent required"
+          }
+        }
+      }
+    },
+    "healthImport.status.requested" : {
+      "comment" : "Health import: badge shown after the iOS HealthKit permission prompt has been presented (Apple does not disclose read denial).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugriff angefragt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Access requested"
           }
         }
       }
@@ -1918,23 +1952,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "About Enduva"
-          }
-        }
-      }
-    },
-    "settings.connected" : {
-      "comment" : "Settings: a device or service that is connected.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verbunden"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connected"
           }
         }
       }

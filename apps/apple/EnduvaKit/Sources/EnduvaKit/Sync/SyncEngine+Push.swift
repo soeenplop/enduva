@@ -1,35 +1,51 @@
 import Foundation
 import SwiftData
 
+enum SyncPushAborted: Error, Equatable {
+    case consentRequired
+}
+
 extension SyncEngine {
     /// Tombstones and delivery logs are purged after 90 days (ADR-0004); an older unsent change could re-create a
     /// row that was already deleted and purged, so it is dropped instead of sent.
     static let retention: TimeInterval = 90 * 24 * 60 * 60
+    /// Conservative per-mutation JSON envelope overhead (keys, UUIDs, timestamp, op, baseVersion).
+    private static let mutationEnvelopeBytes = 256
 
     /// Sends the outbox in batches, oldest first, until it is empty. Each result is saved on its own, so an
     /// interrupted push resumes where it stopped; a resent mutation is answered from the server's log.
     func push() async throws {
         while true {
+            try Task.checkCancellation()
             // Checked right before every batch: an expired change is never sent.
             try dropExpired()
             let batch = try nextBatch()
             guard !batch.isEmpty else { return }
+            if let canPush, !(await canPush(batch)) {
+                throw SyncPushAborted.consentRequired
+            }
+            try Task.checkCancellation()
             let results = try await transport.push(batch)
             // A server that answers none of them would loop forever.
             guard try apply(results) > 0 else { throw SyncTransportError.unavailable }
         }
     }
 
-    /// The oldest queued mutation of each row, at most a batch. A row's next mutation waits for the next round trip:
-    /// its base version is predicted (`baseVersion + 1`), so if the one before it conflicts, it could match the
-    /// server's newer version by coincidence and overwrite the other device's change. Sent alone, it is dropped
-    /// with the conflict instead.
+    /// The oldest queued mutation of each row, bounded by both count (`pushBatch`) and encoded byte size
+    /// (`pushMaxBytes`, ADR-0003) so lap-heavy activities never exceed the API's 1 MiB request limit.
     private func nextBatch() throws -> [SyncMutation] {
         var rows = Set<String>()
         var batch: [SyncMutation] = []
+        var totalBytes = 32
         for entry in try outbox() where rows.insert(Self.rowKey(entry.entityKey, entry.entityId)).inserted {
             guard let mutation = entry.mutation else { continue }
+            let estimatedBytes =
+                Self.mutationEnvelopeBytes + mutation.entity.utf8.count + (mutation.payload?.count ?? 0)
+            if !batch.isEmpty && totalBytes + estimatedBytes > SyncTransportLimits.pushMaxBytes {
+                break
+            }
             batch.append(mutation)
+            totalBytes += estimatedBytes
             if batch.count == SyncTransportLimits.pushBatch { break }
         }
         return batch

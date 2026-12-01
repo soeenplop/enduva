@@ -15,7 +15,7 @@ public enum ImportedRouteStatus: Equatable, Sendable {
 public struct ImportedWorkoutState: Codable, Equatable, Identifiable, Sendable {
     public var id: UUID { workoutId }
     public let workoutId: UUID
-    public let activityId: UUID
+    public var activityId: UUID
     public var sport: ActivitySport
     public var startedAt: Date
     public var endedAt: Date
@@ -28,6 +28,10 @@ public struct ImportedWorkoutState: Codable, Equatable, Identifiable, Sendable {
     public var heartRateSampleCount: Int
     public var streamFingerprint: String?
     public var streamUploaded: Bool
+    /// True once the activity has been confirmed live on the server (distinguishes discarded creates from tombstones).
+    public var confirmedOnServer: Bool
+    /// True for an adopted server activity until we have reconciled against its existing server stream metadata.
+    public var needsRemoteStreamCheck: Bool
     public var importedAt: Date
     public var lastCheckedAt: Date
 
@@ -51,6 +55,8 @@ public struct ImportedWorkoutState: Codable, Equatable, Identifiable, Sendable {
         heartRateSampleCount: Int,
         streamFingerprint: String?,
         streamUploaded: Bool,
+        confirmedOnServer: Bool = false,
+        needsRemoteStreamCheck: Bool = false,
         importedAt: Date,
         lastCheckedAt: Date
     ) {
@@ -68,28 +74,74 @@ public struct ImportedWorkoutState: Codable, Equatable, Identifiable, Sendable {
         self.heartRateSampleCount = heartRateSampleCount
         self.streamFingerprint = streamFingerprint
         self.streamUploaded = streamUploaded
+        self.confirmedOnServer = confirmedOnServer
+        self.needsRemoteStreamCheck = needsRemoteStreamCheck
         self.importedAt = importedAt
         self.lastCheckedAt = lastCheckedAt
     }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        workoutId = try container.decode(UUID.self, forKey: .workoutId)
+        activityId = try container.decode(UUID.self, forKey: .activityId)
+        sport = try container.decode(ActivitySport.self, forKey: .sport)
+        startedAt = try container.decode(Date.self, forKey: .startedAt)
+        endedAt = try container.decode(Date.self, forKey: .endedAt)
+        distanceM = try container.decodeIfPresent(Double.self, forKey: .distanceM)
+        isIndoor = try container.decode(Bool.self, forKey: .isIndoor)
+        expectedRoute = try container.decode(Bool.self, forKey: .expectedRoute)
+        hasRoute = try container.decode(Bool.self, forKey: .hasRoute)
+        hasHeartRate = try container.decode(Bool.self, forKey: .hasHeartRate)
+        routePointCount = try container.decode(Int.self, forKey: .routePointCount)
+        heartRateSampleCount = try container.decode(Int.self, forKey: .heartRateSampleCount)
+        streamFingerprint = try container.decodeIfPresent(String.self, forKey: .streamFingerprint)
+        streamUploaded = try container.decode(Bool.self, forKey: .streamUploaded)
+        confirmedOnServer = try container.decodeIfPresent(Bool.self, forKey: .confirmedOnServer) ?? false
+        needsRemoteStreamCheck = try container.decodeIfPresent(Bool.self, forKey: .needsRemoteStreamCheck) ?? false
+        importedAt = try container.decode(Date.self, forKey: .importedAt)
+        lastCheckedAt = try container.decode(Date.self, forKey: .lastCheckedAt)
+    }
 }
 
-/// Per-account persisted HealthKit import state: anchored query tokens and tracked workouts.
+/// Per-account persisted HealthKit import state: anchored query tokens, tracked workouts, and durable pending queues.
 public struct HealthKitImportState: Codable, Equatable, Sendable {
     public var workoutAnchorData: Data?
     public var routeAnchorData: Data?
     public var importedWorkouts: [UUID: ImportedWorkoutState]
+    /// Workouts matched by an anchored route page whose refresh has not finished yet (survives crashes/failures).
+    public var pendingRouteWorkoutIds: Set<UUID>
+    /// Workouts whose unconfirmed create was rejected (e.g. `consent_required`) and should be retried on next catch-up.
+    public var pendingRetryWorkoutIds: Set<UUID>
     public var lastCatchUpAt: Date?
 
     public init(
         workoutAnchorData: Data? = nil,
         routeAnchorData: Data? = nil,
         importedWorkouts: [UUID: ImportedWorkoutState] = [:],
+        pendingRouteWorkoutIds: Set<UUID> = [],
+        pendingRetryWorkoutIds: Set<UUID> = [],
         lastCatchUpAt: Date? = nil
     ) {
         self.workoutAnchorData = workoutAnchorData
         self.routeAnchorData = routeAnchorData
         self.importedWorkouts = importedWorkouts
+        self.pendingRouteWorkoutIds = pendingRouteWorkoutIds
+        self.pendingRetryWorkoutIds = pendingRetryWorkoutIds
         self.lastCatchUpAt = lastCatchUpAt
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        workoutAnchorData = try container.decodeIfPresent(Data.self, forKey: .workoutAnchorData)
+        routeAnchorData = try container.decodeIfPresent(Data.self, forKey: .routeAnchorData)
+        importedWorkouts =
+            try container.decodeIfPresent([UUID: ImportedWorkoutState].self, forKey: .importedWorkouts)
+            ?? [:]
+        pendingRouteWorkoutIds =
+            try container.decodeIfPresent(Set<UUID>.self, forKey: .pendingRouteWorkoutIds) ?? []
+        pendingRetryWorkoutIds =
+            try container.decodeIfPresent(Set<UUID>.self, forKey: .pendingRetryWorkoutIds) ?? []
+        lastCatchUpAt = try container.decodeIfPresent(Date.self, forKey: .lastCatchUpAt)
     }
 }
 
