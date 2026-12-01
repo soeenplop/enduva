@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
   date,
   index,
@@ -251,4 +252,19 @@ export const appleTokens = app.table(
     updatedAt,
   },
   (t) => [primaryKey({ columns: [t.userId, t.clientId] })],
+);
+
+/**
+ * The privacy event log this database belongs to (task G1.3, ADR-0007): the identity of the log (outside this
+ * database) that its consent and deletion history was written to. One row. A log recreated empty after a lost volume
+ * has another identity, so the API, the worker and the replay notice instead of treating it as a log without events.
+ */
+export const privacyLogBinding = app.table(
+  'privacy_log_binding',
+  {
+    singleton: boolean('singleton').primaryKey().default(true),
+    logInstance: uuid('log_instance').notNull(),
+    boundAt: timestamptz('bound_at').notNull().defaultNow(),
+  },
+  (t) => [check('privacy_log_binding_singleton_check', sql`${t.singleton}`)],
 );

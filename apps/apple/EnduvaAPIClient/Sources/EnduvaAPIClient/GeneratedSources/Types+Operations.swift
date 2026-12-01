@@ -2108,7 +2108,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `database_unavailable` or `auth_unavailable`
+            /// `database_unavailable`, `auth_unavailable` or `privacy_log_unavailable`
             ///
             /// - Remark: Generated from `#/paths//v1/me/delete(deleteMe)/responses/503`.
             ///
@@ -3842,7 +3842,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `database_unavailable` or `auth_unavailable`
+            /// `database_unavailable`, `auth_unavailable` or `privacy_log_unavailable`
             ///
             /// - Remark: Generated from `#/paths//v1/me/consents/{purpose}/put(updateConsent)/responses/503`.
             ///

@@ -55,6 +55,21 @@ describe('app.account_deletions', () => {
     ).toEqual({ denied: true });
   });
 
+  it('lets the worker record its own user’s deletion (from the privacy event log), not another user’s', async () => {
+    const asA = <T>(fn: (tx: Transaction) => Promise<T>) => rolledBack((run) => withWorkerTx(worker, USER_A, run), fn);
+    expect(
+      await attempt(() =>
+        asA((tx) => rowCount(tx, sql`insert into app.account_deletions (user_id) values (${USER_A})`)),
+      ),
+    ).toEqual({ rows: 1 });
+    for (const statement of [
+      sql`insert into app.account_deletions (user_id) values (${USER_B})`,
+      sql`insert into app.account_deletions (user_id, requested_at) values (${USER_A}, now())`,
+      sql`insert into app.account_deletions (user_id, completed_at) values (${USER_A}, now())`,
+    ])
+      expect(await attempt(() => asA((tx) => rowCount(tx, statement)))).toEqual({ denied: true });
+  });
+
   it('shows the API only its own user’s deletion, the worker every pending one, and lets it complete only its own user’s', async () => {
     // Committed rows are needed across connections; they are removed again at the end.
     await admin.execute(

@@ -409,138 +409,6 @@
       },
       "isRLSEnabled": false
     },
-    "app.activity_imports": {
-      "name": "activity_imports",
-      "schema": "app",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'awaiting_upload'"
-        },
-        "time_zone": {
-          "name": "time_zone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "format": {
-          "name": "format",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "error": {
-          "name": "error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "activity_id": {
-          "name": "activity_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "duplicate": {
-          "name": "duplicate",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "activity_imports_user_id_idx": {
-          "name": "activity_imports_user_id_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "activity_imports_user_id_profiles_user_id_fk": {
-          "name": "activity_imports_user_id_profiles_user_id_fk",
-          "tableFrom": "activity_imports",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
-          "columnsTo": [
-            "user_id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "activity_imports_status_check": {
-          "name": "activity_imports_status_check",
-          "value": "\"app\".\"activity_imports\".\"status\" in ('awaiting_upload', 'queued', 'parsing', 'done', 'failed')"
-        },
-        "activity_imports_format_check": {
-          "name": "activity_imports_format_check",
-          "value": "\"app\".\"activity_imports\".\"format\" in ('fit', 'gpx', 'tcx')"
-        },
-        "activity_imports_time_zone_check": {
-          "name": "activity_imports_time_zone_check",
-          "value": "length(\"app\".\"activity_imports\".\"time_zone\") between 1 and 64"
-        },
-        "activity_imports_outcome_check": {
-          "name": "activity_imports_outcome_check",
-          "value": "(\"app\".\"activity_imports\".\"status\" = 'failed') = (\"app\".\"activity_imports\".\"error\" is not null) and (\"app\".\"activity_imports\".\"status\" <> 'done' or \"app\".\"activity_imports\".\"activity_id\" is not null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "app.activity_streams": {
       "name": "activity_streams",
       "schema": "app",
@@ -1236,6 +1104,44 @@
       },
       "isRLSEnabled": false
     },
+    "app.privacy_log_binding": {
+      "name": "privacy_log_binding",
+      "schema": "app",
+      "columns": {
+        "singleton": {
+          "name": "singleton",
+          "type": "boolean",
+          "primaryKey": true,
+          "notNull": true,
+          "default": true
+        },
+        "log_instance": {
+          "name": "log_instance",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bound_at": {
+          "name": "bound_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "privacy_log_binding_singleton_check": {
+          "name": "privacy_log_binding_singleton_check",
+          "value": "\"app\".\"privacy_log_binding\".\"singleton\""
+        }
+      },
+      "isRLSEnabled": false
+    },
     "app.profiles": {
       "name": "profiles",
       "schema": "app",
@@ -1695,6 +1601,138 @@
         "user_settings_week_start_check": {
           "name": "user_settings_week_start_check",
           "value": "\"app\".\"user_settings\".\"week_start\" between 1 and 7"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.activity_imports": {
+      "name": "activity_imports",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'awaiting_upload'"
+        },
+        "time_zone": {
+          "name": "time_zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "format": {
+          "name": "format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "activity_id": {
+          "name": "activity_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "duplicate": {
+          "name": "duplicate",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "activity_imports_user_id_idx": {
+          "name": "activity_imports_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "activity_imports_user_id_profiles_user_id_fk": {
+          "name": "activity_imports_user_id_profiles_user_id_fk",
+          "tableFrom": "activity_imports",
+          "tableTo": "profiles",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "activity_imports_status_check": {
+          "name": "activity_imports_status_check",
+          "value": "\"app\".\"activity_imports\".\"status\" in ('awaiting_upload', 'queued', 'parsing', 'done', 'failed')"
+        },
+        "activity_imports_format_check": {
+          "name": "activity_imports_format_check",
+          "value": "\"app\".\"activity_imports\".\"format\" in ('fit', 'gpx', 'tcx')"
+        },
+        "activity_imports_time_zone_check": {
+          "name": "activity_imports_time_zone_check",
+          "value": "length(\"app\".\"activity_imports\".\"time_zone\") between 1 and 64"
+        },
+        "activity_imports_outcome_check": {
+          "name": "activity_imports_outcome_check",
+          "value": "(\"app\".\"activity_imports\".\"status\" = 'failed') = (\"app\".\"activity_imports\".\"error\" is not null) and (\"app\".\"activity_imports\".\"status\" <> 'done' or \"app\".\"activity_imports\".\"activity_id\" is not null)"
         }
       },
       "isRLSEnabled": false
