@@ -20,7 +20,8 @@ final class HealthSyncController {
     private(set) var workouts: [ImportedWorkoutState] = []
     private(set) var notice: Notice?
 
-    @ObservationIgnored private var accountId: UUID?
+    /// The account whose store and anchors are open, if any.
+    @ObservationIgnored private(set) var accountId: UUID?
     @ObservationIgnored private var boundSessionId: UUID?
     @ObservationIgnored private var importer: HealthKitImporter?
     @ObservationIgnored private let healthStore: any HealthKitStoreProtocol
@@ -44,15 +45,37 @@ final class HealthSyncController {
         if let oldImporter { await oldImporter.invalidate() }
     }
 
-    /// Initializes the account- and session-scoped sync engine and HealthKit importer once the signed-in profile loads.
-    func configure(accountId: UUID, auth: AuthModel, consents: ConsentsModel) async {
+    /// MainView's load: reads the profile and the consents for the session that is current when it starts, then sets
+    /// up health sync for that account. Results that arrive after that session ended or switched accounts are dropped
+    /// (`nil`), so one account's store is never opened with a client for another account's session.
+    func loadAccount(
+        auth: AuthModel,
+        consents: ConsentsModel,
+        loadProfile: () async -> ProfileResult,
+        loadConsents: () async -> Void
+    ) async -> ProfileResult? {
         let session = auth.sessionId
+        let result = await loadProfile()
+        guard auth.isSessionActive(session) else { return nil }
+        await loadConsents()
+        guard auth.isSessionActive(session) else { return nil }
+        if case .loaded(let profile, _) = result, let accountId = UUID(uuidString: profile.id) {
+            await configure(accountId: accountId, session: session, auth: auth, consents: consents)
+        }
+        return result
+    }
+
+    /// Initializes the sync engine and HealthKit importer of `accountId`, bound to `session`, the session its profile
+    /// was loaded with. Does nothing once that session is no longer active.
+    func configure(accountId: UUID, session: UUID, auth: AuthModel, consents: ConsentsModel) async {
         guard auth.isSessionActive(session) else {
             await invalidate()
             return
         }
         if self.accountId != accountId || boundSessionId != session {
             await invalidate()
+            // Invalidating awaited the old importer: the session may have ended meanwhile.
+            guard auth.isSessionActive(session) else { return }
             do {
                 importer = try makeImporter(accountId: accountId, session: session, auth: auth, consents: consents)
                 self.accountId = accountId

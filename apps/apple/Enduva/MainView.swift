@@ -71,11 +71,15 @@ struct MainView: View {
         return (profile, etag)
     }
 
+    /// Loads the profile and consents bound to the session current at the start; a stale result is dropped.
     private func load() async {
-        result = await auth.loadProfile()
-        await consents.load()
-        if let idString = profile?.id, let accountId = UUID(uuidString: idString) {
-            await healthSync.configure(accountId: accountId, auth: auth, consents: consents)
+        guard
+            let loaded = await healthSync.loadAccount(
+                auth: auth, consents: consents, loadProfile: { await auth.loadProfile() },
+                loadConsents: { await consents.load() })
+        else { return }
+        result = loaded
+        if healthSync.accountId != nil {
             await healthSync.catchUpIfEligible(auth: auth, consents: consents)
         }
     }

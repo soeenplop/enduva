@@ -116,6 +116,19 @@ extension APIClientTests {
         #expect(!consents.allowsUse(.health_data))
     }
 
+    /// A list answered after the session ended belongs to no current session: it is dropped, never shown or used.
+    @Test func aListAnsweredAfterTheSessionEndedIsDropped() async throws {
+        let auth = model
+        server.answers = ["GET": (200, #"{"consents":[\#(Self.consent("health_data", granted: true))]}"#)]
+        server.delays = ["GET": 0.3]
+        let consents = ConsentsModel(auth: auth)
+        let load = Task { await consents.load() }
+        try await Task.sleep(for: .milliseconds(100))
+        auth.sessionRejected()
+        await load.value
+        #expect(!consents.loaded && !consents.isKnown(.health_data) && !consents.allowsUse(.health_data))
+    }
+
     /// Settings never show "not given" for a purpose whose state the server hasn't sent.
     @Test func theStateStaysUnknownUntilTheListArrives() async {
         let consents = ConsentsModel(auth: model)
