@@ -80,8 +80,18 @@ describe('days', () => {
     ['2026-11-01', 'America/New_York', '2026-11-01T04:00:00.000Z'],
     ['2026-11-30', 'Asia/Kolkata', '2026-11-29T18:30:00.000Z'],
     ['2026-11-30', 'UTC', '2026-11-30T00:00:00.000Z'],
+    // Zones that change their clocks at midnight: the skipped midnight starts the day at 01:00, and after a repeated
+    // hour (24:00 back to 23:00) the day starts at the second, real midnight.
+    ['2024-09-08', 'America/Santiago', '2024-09-08T04:00:00.000Z'],
+    ['2024-04-07', 'America/Santiago', '2024-04-07T04:00:00.000Z'],
+    ['2024-03-31', 'Asia/Beirut', '2024-03-30T22:00:00.000Z'],
+    ['2024-10-27', 'Asia/Beirut', '2024-10-26T22:00:00.000Z'],
   ])('%s starts in %s at %s', (day, zone, instant) => {
-    expect(startOfDay(day, zone).toISOString()).toBe(instant);
+    const start = startOfDay(day, zone);
+    expect(start.toISOString()).toBe(instant);
+    // The first instant of the day: the one before it is still the day before.
+    expect(dayOf(start, zone)).toBe(day);
+    expect(dayOf(new Date(start.getTime() - 1), zone)).toBe(addDays(day, -1));
   });
 });
 
