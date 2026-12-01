@@ -119,7 +119,7 @@ async function startTileProxy(thirdPartyOrigin: string) {
 
     if (url.startsWith('/planet/') || url.startsWith('/natural_earth/')) {
       if (mode === 'redirect-tile') {
-        res.writeHead(302, { Location: `${thirdPartyOrigin}${url}` });
+        res.writeHead(302, { Location: `${thirdPartyOrigin}/redirected-tile.pbf` });
         res.end();
         return;
       }
