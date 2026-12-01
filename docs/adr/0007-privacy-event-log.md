@@ -95,6 +95,22 @@ the worker and the replay command (run with the API image, `node dist/privacy-re
   (owner `postgres`, its own runtime role): it is outside the `postgres` database that `supabase db reset` and the
   tests' "restores" replace, and needs no cloud credentials. The local compose stack runs its own `privacy-log` container like production.
 
+## Modes
+
+Owner decision (2026-12-01): the system must also run without the `privacy-log` container. `PRIVACY_LOG_ENABLED`
+(API, worker; default `true`) chooses the mode.
+
+- **Enabled** (`true`, the default and the production setting): everything above. In production the log's services
+  run under the compose profile `privacy-log` (`COMPOSE_PROFILES=privacy-log` in Dokploy). Enabled without the log
+  (no profile, no URL, unreachable) fails safe: privacy writes answer `503 privacy_log_unavailable` and change nothing.
+- **Disabled** (`false`): no connection to the log is ever made. Deletions and consent changes proceed without being
+  logged, nothing is bound or reconciled, readiness (`GET /v1/health/ready`) reports `"privacyLog": "disabled"`, and
+  the replay command refuses to run with a message saying why. The stack deploys without the profile, so without the
+  log container and its passwords. **What is lost:** a restore of the main database or Storage can bring back
+  accounts deleted and consents withdrawn since the backup, with nothing to replay; G1.4's privacy-aware restore drill
+  can't pass in this mode. Switching from disabled to enabled starts a log without the history from the disabled
+  period (the provisioning run binds it as on a first deploy).
+
 ## Consequences
 
 - **Owner setup before the PR that wires it into production merges:** set `PRIVACY_LOG_DB_PASSWORD` (owner) and

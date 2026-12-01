@@ -20,6 +20,7 @@ describe('loadEnv', () => {
       TRUST_PROXY: [],
       THROTTLE_LIMIT: 100,
       THROTTLE_TTL_SECONDS: 60,
+      PRIVACY_LOG_ENABLED: true,
       APPLE_AUTH_URL: 'https://appleid.apple.com',
       APPLE_IOS_CLIENT_ID: 'de.enduva.app',
       APPLE_WEB_CLIENT_ID: 'de.enduva.web',
@@ -174,6 +175,7 @@ describe('loadWorkerEnv', () => {
       LOG_LEVEL: 'info',
       DATABASE_URL: workerUrl,
       DATABASE_POOL_MAX: 5,
+      PRIVACY_LOG_ENABLED: true,
       APPLE_AUTH_URL: 'https://appleid.apple.com',
       ...auth,
     });
@@ -219,6 +221,21 @@ describe('loadWorkerEnv', () => {
     // The issuer is no project URL: the Admin API path would be appended to it twice.
     const issuer = { ...auth, SUPABASE_URL: 'https://abc.supabase.co/auth/v1' };
     expect(() => loadWorkerEnv({ DATABASE_URL: workerUrl, ...issuer })).toThrow('SUPABASE_URL: must be');
+  });
+});
+
+describe('PRIVACY_LOG_ENABLED', () => {
+  const workerUrl = 'postgresql://enduva_worker_login:s3cret-pw@127.0.0.1:54322/postgres';
+
+  it('is on by default and takes only true or false, in the API and the worker', () => {
+    expect(loadEnv({ DATABASE_URL: url, AUTH_ISSUER: issuer }).PRIVACY_LOG_ENABLED).toBe(true);
+    expect(loadEnv({ DATABASE_URL: url, AUTH_ISSUER: issuer, PRIVACY_LOG_ENABLED: 'false' }).PRIVACY_LOG_ENABLED).toBe(
+      false,
+    );
+    expect(loadWorkerEnv({ DATABASE_URL: workerUrl, PRIVACY_LOG_ENABLED: 'false' }).PRIVACY_LOG_ENABLED).toBe(false);
+    expect(() => loadEnv({ DATABASE_URL: url, AUTH_ISSUER: issuer, PRIVACY_LOG_ENABLED: 'no' })).toThrow(
+      'PRIVACY_LOG_ENABLED: must be true or false',
+    );
   });
 });
 

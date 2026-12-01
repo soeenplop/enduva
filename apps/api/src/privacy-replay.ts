@@ -26,6 +26,15 @@ function envOrExit(): ReplayEnv {
   }
 }
 
+// Disabled mode (ADR-0007 → Modes): there is no log, so there is nothing to replay, and a restore can bring deleted
+// accounts and withdrawn consents back. Refuse rather than report success.
+if (process.env['PRIVACY_LOG_ENABLED'] === 'false') {
+  process.stderr.write(
+    'privacy-log replay refused: PRIVACY_LOG_ENABLED=false, so no privacy event log exists to replay. Deletions and consent changes since the backup are not recoverable from it (ADR-0007 → Modes).\n',
+  );
+  process.exit(1);
+}
+
 const env = envOrExit();
 const logger = pino({ level: env.LOG_LEVEL, base: { service: 'privacy-replay' } });
 const api = createDatabase({ connectionString: env.API_DATABASE_URL, max: 2, applicationName: 'enduva-replay' });

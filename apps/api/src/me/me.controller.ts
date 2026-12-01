@@ -6,8 +6,8 @@ import type { Response } from 'express';
 
 import { assertHealthDataConsent } from '../consent/consent.js';
 import { type IdentifiedRequest, RequestTx } from '../db/request-transaction.js';
-import { accountDeletionEventId, type PrivacyLog } from '../privacy-log/log.js';
-import { PRIVACY_LOG, recordPrivacyEvent } from '../privacy-log/privacy-log.module.js';
+import { accountDeletionEventId } from '../privacy-log/log.js';
+import { PRIVACY_LOG, type PrivacyLogProvider, recordPrivacyEvent } from '../privacy-log/privacy-log.module.js';
 import { ProblemException } from '../problem/problem.js';
 import { etag, ifMatchVersion } from './etag.js';
 
@@ -39,7 +39,7 @@ export function toMe(row: Omit<Me, 'onboardingCompletedAt'> & { onboardingComple
 
 @Controller('me')
 export class MeController {
-  constructor(@Inject(PRIVACY_LOG) private readonly privacyLog: PrivacyLog | undefined) {}
+  constructor(@Inject(PRIVACY_LOG) private readonly privacyLog: PrivacyLogProvider) {}
 
   /** The profile of the token's user. The request transaction has already checked the session and created it. */
   @Get()

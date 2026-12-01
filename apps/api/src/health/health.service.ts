@@ -4,6 +4,7 @@ import type { Database } from '@enduva/db';
 
 import { API_LOGIN } from '../config/env.js';
 import { DATABASE } from '../db/database.js';
+import { PRIVACY_LOG, PRIVACY_LOG_DISABLED, type PrivacyLogProvider } from '../privacy-log/privacy-log.module.js';
 import { ProblemException } from '../problem/problem.js';
 
 /** Bound of the readiness response, and of the readiness query (node-postgres `query_timeout`). */
@@ -13,7 +14,10 @@ export const READINESS_TIMEOUT_MS = 2_000;
 export class HealthService {
   private readonly logger = new Logger(HealthService.name);
 
-  constructor(@Inject(DATABASE) private readonly db: Database) {}
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    @Inject(PRIVACY_LOG) private readonly privacyLog: PrivacyLogProvider,
+  ) {}
 
   /** Liveness: the process serves requests. Touches nothing else, so a database outage doesn't restart it. */
   live(): HealthStatus {
@@ -54,7 +58,7 @@ export class HealthService {
       this.logger.error(`database login is not ${API_LOGIN}`);
       throw new ProblemException('database_unavailable');
     }
-    return { status: 'ok' };
+    return { status: 'ok', privacyLog: this.privacyLog === PRIVACY_LOG_DISABLED ? 'disabled' : 'enabled' };
   }
 
   private async currentLogin(): Promise<unknown> {

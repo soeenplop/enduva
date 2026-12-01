@@ -2918,6 +2918,13 @@
           "status": {
             "type": "string",
             "const": "ok"
+          },
+          "privacyLog": {
+            "type": "string",
+            "enum": [
+              "enabled",
+              "disabled"
+            ]
           }
         },
         "required": [

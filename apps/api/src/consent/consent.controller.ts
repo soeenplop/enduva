@@ -11,8 +11,7 @@ import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
 import { type IdentifiedRequest, RequestTx } from '../db/request-transaction.js';
-import type { PrivacyLog } from '../privacy-log/log.js';
-import { PRIVACY_LOG, recordPrivacyEvent } from '../privacy-log/privacy-log.module.js';
+import { PRIVACY_LOG, type PrivacyLogProvider, recordPrivacyEvent } from '../privacy-log/privacy-log.module.js';
 import { ProblemException } from '../problem/problem.js';
 import { setConsent } from './consent.js';
 
@@ -46,7 +45,7 @@ function toConsent(purpose: ConsentPurpose, row: ActiveRow | undefined): Consent
  */
 @Controller('me/consents')
 export class ConsentController {
-  constructor(@Inject(PRIVACY_LOG) private readonly privacyLog: PrivacyLog | undefined) {}
+  constructor(@Inject(PRIVACY_LOG) private readonly privacyLog: PrivacyLogProvider) {}
 
   @Get()
   @Header('Cache-Control', 'no-store')

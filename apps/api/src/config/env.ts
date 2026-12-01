@@ -111,6 +111,15 @@ const supabaseTogether = (env: { SUPABASE_URL?: string | undefined; SUPABASE_SEC
   (env.SUPABASE_URL === undefined) === (env.SUPABASE_SECRET_KEY === undefined);
 const supabaseTogetherError = { error: 'must be set together with SUPABASE_URL', path: ['SUPABASE_SECRET_KEY'] };
 
+/**
+ * Whether the privacy event log is in use (ADR-0007 → Modes). `false`: no connection to it is made, deletions and
+ * consent changes proceed without being logged, nothing is bound or reconciled, and the replay refuses to run.
+ */
+const privacyLogEnabled = z
+  .enum(['true', 'false'], { error: 'must be true or false' })
+  .default('true')
+  .transform((value) => value === 'true');
+
 /** The privacy event log's own Postgres (ADR-0007), outside the Supabase project. */
 const privacyLogUrl = z.url({ protocol: /^postgres(ql)?$/, error: 'must be a postgres:// or postgresql:// URL' });
 
@@ -194,6 +203,7 @@ export const envSchema = z
      * The privacy event log's Postgres (ADR-0007), outside the Supabase project. Without it account deletions and
      * consent changes answer `503 privacy_log_unavailable`. Carries a password: never logged.
      */
+    PRIVACY_LOG_ENABLED: privacyLogEnabled,
     PRIVACY_LOG_DATABASE_URL: privacyLogUrl.optional(),
     /** Apple client IDs: the iOS bundle ID and the web Services ID. A token is revoked with the one it came from. */
     APPLE_IOS_CLIENT_ID: z.string().min(1).default('de.enduva.app'),
@@ -227,6 +237,7 @@ export const workerEnvSchema = z
      * The privacy event log (ADR-0007), as its runtime role: the worker records deletions that are in the log but not
      * in the database. Unset: it doesn't. Carries a password: never logged.
      */
+    PRIVACY_LOG_ENABLED: privacyLogEnabled,
     PRIVACY_LOG_DATABASE_URL: z
       .string()
       .regex(/^postgres(ql)?:\/\/[^\s]+$/, 'must be a postgresql:// URL')
