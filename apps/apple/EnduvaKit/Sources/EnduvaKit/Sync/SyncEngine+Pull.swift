@@ -74,8 +74,9 @@ extension SyncEngine {
     private func take(_ record: SyncRecord, pending: Set<String>) throws {
         let target: SyncedRow
         if let existing = try row(record.entity, record.id) {
-            // Older than what a push result already told us.
-            if let known = existing.serverVersion, record.version < known { return }
+            // Always taken, even with a lower version than known: the feed holds each row's current state, so a lower
+            // version is a row recreated under the same id, never an older answer. Skipping it would move the cursor
+            // past a row this device never applied.
             target = existing
         } else {
             // A tombstone of a row this device never had: nothing to keep.

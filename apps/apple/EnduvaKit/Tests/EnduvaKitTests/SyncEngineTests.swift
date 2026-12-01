@@ -404,6 +404,51 @@ func texts(_ engine: SyncEngine) async throws -> [UUID: String] {
         #expect(try await texts(watch) == server.texts())
     }
 
+    @Test func reapplyAfterAPurgeCreatesANewRowThatAStaleEditCantOverwrite() async throws {
+        let (phone, watch, pad) = (try device(server), try device(server), try device(server))
+        let id = try await phone.create(Note.self, note("a"))
+        #expect(await phone.sync() == .synced)
+        #expect(await watch.sync() == .synced)
+        #expect(await pad.sync() == .synced)
+        try await phone.delete(Note.self, id: id)
+        #expect(await phone.sync() == .synced)
+        await server.purge()
+
+        // Both offline devices still edit v1 of the purged row.
+        try await watch.update(Note.self, id: id, note("watch"))
+        try await pad.update(Note.self, id: id, note("pad"))
+        #expect(await watch.sync() == .synced)
+        let notice = try #require(try await watch.notices().first)
+        #expect(notice.kind == .gone)
+        let fresh = try #require(try await watch.reapply(notice))
+        #expect(fresh != id)
+        #expect(await watch.sync() == .synced)
+
+        // The pad's stale edit of the old id finds nothing to overwrite.
+        #expect(await pad.sync() == .synced)
+        #expect(try await pad.notices().map(\.kind) == [.gone])
+        #expect(await server.texts() == [fresh: "watch"])
+        #expect(try await texts(pad) == [fresh: "watch"])
+    }
+
+    @Test func aRowRecreatedUnderARetainedTombstonesIdIsPulled() async throws {
+        let phone = try device(server)
+        let id = try await phone.create(Note.self, note("a"))
+        #expect(await phone.sync() == .synced)
+        try await phone.delete(Note.self, id: id)
+        #expect(await phone.sync() == .synced)
+        await server.purge()
+        // A create of the same id after the purge (ADR-0004's known gap): version 1, below the kept tombstone's 2.
+        _ = try await server.push([
+            SyncMutation(
+                mutationId: UUID(), entity: Note.key, entityId: id, op: .upsert, baseVersion: nil,
+                payload: try Note.encode(note("again")), clientTime: Date())
+        ])
+        #expect(await phone.sync() == .synced)
+        #expect(try await texts(phone) == [id: "again"])
+        #expect(try await phone.item(Note.self, id: id)?.version == 1)
+    }
+
     @Test func parallelSyncCallsShareOneRun() async throws {
         let phone = try device(server)
         try await phone.create(Note.self, note("a"))

@@ -81,23 +81,28 @@ actor FakeSyncServer: SyncTransport {
     private var writeDuringSnapshot: SyncMutation?
     func writeDuringNextSnapshot(_ mutation: SyncMutation) { writeDuringSnapshot = mutation }
 
-    /// Pages by offset; the page token carries the watermark `W` read with the first page, and every page holds only
-    /// live rows with `seq <= W`, like the API. A row written later arrives by the pull from `W`.
+    /// Pages by `(entity, id)` like the API: the page token carries the watermark `W` read with the first page and
+    /// the last key returned, and every page holds only live rows with `seq <= W` after that key. A row written later
+    /// arrives by the pull from `W`; a row leaving the set between pages can't shift the next page.
     func snapshot(page: String?) async throws(SyncTransportError) -> SyncSnapshotPage {
         guard !offline else { throw .unavailable }
-        let token = page?.split(separator: ":").compactMap { Int($0) }
-        let (start, watermark) = (token?.first ?? 0, token?.last ?? seq)
-        let live = rows.filter { !$0.value.deleted && $0.value.seq <= watermark }.sorted { $0.key < $1.key }
-        let end = min(start + snapshotPage, live.count)
-        let last = end == live.count
+        let token = page?.split(separator: "|").map(String.init)
+        let watermark = token.flatMap { Int($0[0]) } ?? seq
+        let after = token.flatMap { parts in UUID(uuidString: parts[2]).map { Key(entity: parts[1], id: $0) } }
+        let live = rows.filter { row in
+            !row.value.deleted && row.value.seq <= watermark && after.map { $0 < row.key } ?? true
+        }
+        .sorted { $0.key < $1.key }
+        let records = live.prefix(snapshotPage)
+        let last = records.count == live.count
         if let mutation = writeDuringSnapshot {
             writeDuringSnapshot = nil
             seq += 1
             pushes.append([apply(mutation)])
         }
+        let next = records.last.map { "\(watermark)|\($0.key.entity)|\($0.key.id.uuidString)" }
         return SyncSnapshotPage(
-            records: live[start..<end].map(record), nextPage: last ? nil : "\(end):\(watermark)",
-            cursor: last ? String(watermark) : nil)
+            records: records.map(record), nextPage: last ? nil : next, cursor: last ? String(watermark) : nil)
     }
 
     private func apply(_ mutation: SyncMutation) -> SyncResult {
