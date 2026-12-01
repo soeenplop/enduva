@@ -14,6 +14,7 @@ import { type IdentifiedRequest, RequestTx } from '../db/request-transaction.js'
 import type { PrivacyLog } from '../privacy-log/log.js';
 import { PRIVACY_LOG, recordPrivacyEvent } from '../privacy-log/privacy-log.module.js';
 import { ProblemException } from '../problem/problem.js';
+import { setConsent } from './consent.js';
 
 type ActiveRow = {
   purpose: ConsentPurpose;
@@ -86,18 +87,7 @@ export class ConsentController {
       consentVersion: consentVersion ?? null,
       source,
     });
-    // A grant withdraws only an active grant of another version; a withdrawal withdraws any.
-    await tx.execute(
-      sql`update app.consents set revoked_at = now(), revoked_source = ${source}
-          where user_id = app.current_user_id() and purpose = ${purpose.data} and revoked_at is null
-            ${granted ? sql`and consent_version <> ${consentVersion}` : sql``}`,
-    );
-    if (granted)
-      await tx.execute(
-        sql`insert into app.consents (user_id, purpose, consent_version, granted_source)
-            values (app.current_user_id(), ${purpose.data}, ${consentVersion}, ${source})
-            on conflict (user_id, purpose) where revoked_at is null do nothing`,
-      );
+    await setConsent(tx, purpose.data, consentVersion ?? null, source);
     return toConsent(purpose.data, (await activeConsents(tx)).get(purpose.data));
   }
 }

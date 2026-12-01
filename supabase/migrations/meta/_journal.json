@@ -169,6 +169,13 @@
       "when": 1796095964660,
       "tag": "20261201033244_privacy_log_binding_security",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796096208003,
+      "tag": "20261201033648_consent_revocation_time",
+      "breakpoints": true
     }
   ]
 }

@@ -79,9 +79,18 @@ the worker and the replay command (run with the API image, `node dist/privacy-re
 - **Event types:** `account_deletion` (written before `DELETE /v1/me` records the deletion), `consent_change` (per
   purpose, grant with its text version or withdrawal, written before the consent row changes) and
   `health_data_purge` (written by the purge job before it deletes; the job itself is issue #212).
-- **Replay** reads the entire log in `seq` order and applies it idempotently: every deleted account is marked and
+- **Replay** replays only the log the restored database is bound to; a database restored from before its first
+  binding is bound only to a log the operator names (`PRIVACY_LOG_EXPECTED_INSTANCE`, its identity). It reads the entire log in `seq` order and applies it idempotently: every deleted account is marked and
   purged again (resumable, the 0.13b purge), every user's consent per purpose is set to its latest event, and every
-  purge is re-run for data recorded before the event. Replaying twice changes nothing.
+  purge is re-run for data recorded before the event. Replaying twice changes nothing. A re-applied withdrawal keeps
+  the logged time of the first withdrawal since the last grant (the endpoint also logs repeated, no-op withdrawals; a
+  grant ends a withdrawn state, the next withdrawal begins a new one). If the backup already holds an older withdrawal
+  and the user granted again and withdrew after the backup, replay restores that later period as a row of its own
+  (the last logged grant, at its logged time, withdrawn when the current withdrawn state began), so the latest
+  withdrawal on record is always the one the grace period runs from (the transaction-local `app.revoked_at`, which the revocation trigger accepts only between the
+  grant and now), so a restore doesn't restart the grace period before withdrawn health data is purged. An Auth user
+  without a profile (the backup predates their first request) gets one, as their first request would have created
+  it; a user the restored Auth doesn't have is skipped.
 - **Locally and in tests** the stand-in is a second database on the local Supabase Postgres, provisioned the same way
   (owner `postgres`, its own runtime role): it is outside the `postgres` database that `supabase db reset` and the
   tests' "restores" replace, and needs no cloud credentials. The local compose stack runs its own `privacy-log` container like production.
