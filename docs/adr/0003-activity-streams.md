@@ -179,7 +179,7 @@ through the same code paths as a device's sync push and stream upload.
 that created an activity keeps its row while the activity exists (tombstone included); once the tombstone is purged
 (ADR-0004), the worker deletes the row and its file. Imports without an activity of their own (failed, duplicates,
 never uploaded) are deleted with their files after 30 days. A sweep, like the stream sweep, removes files that no row
-names after the same 1 hour grace. Export and account deletion cover rows and files through the bucket convention
+names after a 3 hour grace (longer than a signed upload URL lives), which also catches a removal that failed. Export and account deletion cover rows and files through the bucket convention
 (`activity_imports` is an exported table).
 
 ### Streams are not part of the sync feed
