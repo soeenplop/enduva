@@ -126,6 +126,7 @@ struct HealthKitImportFlowTests {
         let activities2 = try await engine.items(ActivityEntity.self)
         #expect(activities2.count == 1 && activities2[0].id == activityId)
         #expect(await server.streamUploadCount(for: activityId) == 2)
+        #expect(await server.lastStream(for: activityId)?.lat?.compactMap(\.self).count == 3)
     }
 
     private func verifyLiveSeededWorkoutAndLateRoute(hkStore: HKHealthStore, liveStore: LiveHealthKitStore) async throws
@@ -166,12 +167,19 @@ struct HealthKitImportFlowTests {
         try await routeBuilder.insertRouteData(clLocations)
         _ = try await routeBuilder.finishRoute(with: savedWorkout, metadata: nil)
 
+        let uploadsBeforeRoute = await server.streamUploadCount(for: matched.id)
         let second = await importer.catchUp()
-        #expect(second.status == .completed && second.updatedCount >= 1)
+        #expect(second.status == .completed)
         let sameItems = try await engine.items(ActivityEntity.self).filter {
             $0.payload.externalId == savedWorkout.uuid.uuidString.lowercased()
         }
         #expect(sameItems.count == 1 && sameItems[0].id == matched.id)
+        // The seeded activity itself receives a new stream revision carrying the late route's GPS points.
+        #expect(await server.streamUploadCount(for: matched.id) == uploadsBeforeRoute + 1)
+        let stream = try #require(await server.lastStream(for: matched.id))
+        let latitudes = try #require(stream.lat).compactMap(\.self)
+        #expect(latitudes.count == clLocations.count)
+        #expect(abs((latitudes.first ?? 0) - clLocations[0].coordinate.latitude) < 0.000_01)
     }
 
     private func makeSyntheticRunRecord(start: Date, end: Date) -> HealthKitWorkoutRecord {
@@ -263,6 +271,7 @@ private actor SimulatorHealthKitStore: HealthKitStoreProtocol {
 private actor InMemoryActivityServer: SyncTransport, ActivityStreamTransport {
     private var records: [UUID: SyncRecord] = [:]
     private var streamUploads: [UUID: Int] = [:]
+    private var lastStreams: [UUID: ActivityStreamPayload] = [:]
 
     func push(_ mutations: [SyncMutation]) async throws(SyncTransportError) -> [SyncResult] {
         mutations.map { mutation in
@@ -285,6 +294,9 @@ private actor InMemoryActivityServer: SyncTransport, ActivityStreamTransport {
 
     func upload(activityId: UUID, gzipData: Data) async throws(ActivityStreamUploadError) {
         streamUploads[activityId, default: 0] += 1
+        lastStreams[activityId] = (try? Gzip.decompress(gzipData)).flatMap {
+            try? JSONDecoder().decode(ActivityStreamPayload.self, from: $0)
+        }
     }
 
     func existingStreamInfo(activityId: UUID) async throws(ActivityStreamUploadError) -> RemoteActivityStreamInfo? {
@@ -292,4 +304,6 @@ private actor InMemoryActivityServer: SyncTransport, ActivityStreamTransport {
     }
 
     func streamUploadCount(for activityId: UUID) -> Int { streamUploads[activityId, default: 0] }
+
+    func lastStream(for activityId: UUID) -> ActivityStreamPayload? { lastStreams[activityId] }
 }
