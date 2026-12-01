@@ -9,6 +9,7 @@ import {
   ActivityStreams,
   ActivityUpdate,
 } from './activity.js';
+import { ActivityImport, ActivityImportCreate, ActivityImportList, ActivityImportUpload } from './activity-import.js';
 import { AppleStatus, AppleTokenGrant } from './apple.js';
 import { Consent, ConsentList, ConsentPurpose, ConsentUpdate } from './consent.js';
 import { DataExport } from './data-export.js';
@@ -379,6 +380,59 @@ export const openApiDocument = createDocument(
             '415': problem('`unsupported_media_type`: the body is not `application/gzip`'),
             ...authenticatedErrors,
             '503': problem('`database_unavailable`, `auth_unavailable` or `storage_unavailable`'),
+          },
+        },
+      },
+      '/v1/activity-imports': {
+        get: {
+          operationId: 'listActivityImports',
+          summary: 'The user’s latest file imports',
+          responses: {
+            '200': json('The latest 50 imports', ActivityImportList, z.object({ 'Cache-Control': noStore })),
+            ...authenticatedErrors,
+          },
+        },
+        post: {
+          operationId: 'createActivityImport',
+          summary: 'Start a file import',
+          description:
+            'Returns the import and a signed URL: `PUT` the FIT, GPX or TCX file (at most 16 MiB) to it as the raw body, then submit the import. Needs an active `health_data` consent. At most 20 unfinished imports at a time.',
+          requestBody: { required: true, content: { 'application/json': { schema: ActivityImportCreate } } },
+          responses: {
+            '201': json('The import and its upload URL', ActivityImportUpload, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: not a valid request or an unknown time zone. Echoes no input'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            ...authenticatedErrors,
+            '429': problem('`rate_limited`: too many unfinished imports, or too many requests'),
+            '503': problem('`database_unavailable`, `auth_unavailable` or `storage_unavailable`'),
+          },
+        },
+      },
+      '/v1/activity-imports/{id}': {
+        get: {
+          operationId: 'getActivityImport',
+          summary: 'The status of a file import',
+          description: 'Poll until `done` (the activity is `activityId`) or `failed` (the reason is `error`).',
+          requestParams: { path: activityId },
+          responses: {
+            '200': json('The import', ActivityImport, z.object({ 'Cache-Control': noStore })),
+            '404': problem('`not_found`'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/activity-imports/{id}/submit': {
+        post: {
+          operationId: 'submitActivityImport',
+          summary: 'Queue an uploaded file for parsing',
+          description:
+            'Call after the upload. Idempotent: an import already submitted is returned as it is. A file that never arrived fails with `upload_missing`. Needs an active `health_data` consent.',
+          requestParams: { path: activityId },
+          responses: {
+            '202': json('The queued import', ActivityImport, z.object({ 'Cache-Control': noStore })),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            '404': problem('`not_found`'),
+            ...authenticatedErrors,
           },
         },
       },

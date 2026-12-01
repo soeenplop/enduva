@@ -51,7 +51,7 @@ export class AppModule {
         PrivacyLogModule.register(env),
         HealthModule,
         MeModule,
-        ConsentModule,
+        ConsentModule.register(env),
         AppleModule.register(env),
         DataExportModule.register(env),
         SyncModule.register(options.syncEntities ?? SYNC_ENTITIES),

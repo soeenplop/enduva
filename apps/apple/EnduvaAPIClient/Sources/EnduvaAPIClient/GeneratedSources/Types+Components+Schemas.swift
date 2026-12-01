@@ -375,6 +375,33 @@ extension Components {
                 ])
             }
         }
+        /// - Remark: Generated from `#/components/schemas/ActivityImportCreate`.
+        public struct ActivityImportCreate: Codable, Hashable, Sendable {
+            /// IANA time zone of the activity, usually the device’s; files carry an offset at most
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityImportCreate/timeZone`.
+            public var timeZone: Swift.String
+            /// Creates a new `ActivityImportCreate`.
+            ///
+            /// - Parameters:
+            ///   - timeZone: IANA time zone of the activity, usually the device’s; files carry an offset at most
+            public init(timeZone: Swift.String) {
+                self.timeZone = timeZone
+            }
+            public enum CodingKeys: String, CodingKey {
+                case timeZone
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.timeZone = try container.decode(
+                    Swift.String.self,
+                    forKey: .timeZone
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "timeZone"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/SyncPushRequest`.
         public struct SyncPushRequest: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/SyncPushRequest/mutations`.
@@ -1762,6 +1789,177 @@ extension Components {
                 case routePolyline
                 case splits
                 case updatedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityImportList`.
+        public struct ActivityImportList: Codable, Hashable, Sendable {
+            /// The latest 50, newest first
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityImportList/items`.
+            public var items: [Components.Schemas.ActivityImport]
+            /// Creates a new `ActivityImportList`.
+            ///
+            /// - Parameters:
+            ///   - items: The latest 50, newest first
+            public init(items: [Components.Schemas.ActivityImport]) {
+                self.items = items
+            }
+            public enum CodingKeys: String, CodingKey {
+                case items
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityImport`.
+        public struct ActivityImport: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ActivityImport/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ActivityImport/status`.
+            public var status: Components.Schemas.ActivityImportStatus
+            /// Sniffed from the content once parsed
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityImport/format`.
+            @frozen public enum formatPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case fit = "fit"
+                case gpx = "gpx"
+                case tcx = "tcx"
+                case _empty = ""
+            }
+            /// Sniffed from the content once parsed
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityImport/format`.
+            public var format: Components.Schemas.ActivityImport.formatPayload?
+            /// Why it failed; set exactly when `failed`
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityImport/error`.
+            @frozen public enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case invalid_file = "invalid_file"
+                case no_activity = "no_activity"
+                case unsupported_sport = "unsupported_sport"
+                case multiple_sessions = "multiple_sessions"
+                case too_large = "too_large"
+                case timeout = "timeout"
+                case deleted_duplicate = "deleted_duplicate"
+                case consent_required = "consent_required"
+                case upload_missing = "upload_missing"
+                case internal_error = "internal_error"
+                case _empty = ""
+            }
+            /// Why it failed; set exactly when `failed`
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityImport/error`.
+            public var error: Components.Schemas.ActivityImport.errorPayload?
+            /// The created activity, or the one the file duplicates
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityImport/activityId`.
+            public var activityId: Swift.String?
+            /// The file was imported before: `activityId` names that activity
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityImport/duplicate`.
+            public var duplicate: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/ActivityImport/createdAt`.
+            public var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/ActivityImport/updatedAt`.
+            public var updatedAt: Foundation.Date
+            /// Creates a new `ActivityImport`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - status:
+            ///   - format: Sniffed from the content once parsed
+            ///   - error: Why it failed; set exactly when `failed`
+            ///   - activityId: The created activity, or the one the file duplicates
+            ///   - duplicate: The file was imported before: `activityId` names that activity
+            ///   - createdAt:
+            ///   - updatedAt:
+            public init(
+                id: Swift.String,
+                status: Components.Schemas.ActivityImportStatus,
+                format: Components.Schemas.ActivityImport.formatPayload? = nil,
+                error: Components.Schemas.ActivityImport.errorPayload? = nil,
+                activityId: Swift.String? = nil,
+                duplicate: Swift.Bool,
+                createdAt: Foundation.Date,
+                updatedAt: Foundation.Date
+            ) {
+                self.id = id
+                self.status = status
+                self.format = format
+                self.error = error
+                self.activityId = activityId
+                self.duplicate = duplicate
+                self.createdAt = createdAt
+                self.updatedAt = updatedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case status
+                case format
+                case error
+                case activityId
+                case duplicate
+                case createdAt
+                case updatedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityImportStatus`.
+        @frozen public enum ActivityImportStatus: String, Codable, Hashable, Sendable, CaseIterable {
+            case awaiting_upload = "awaiting_upload"
+            case queued = "queued"
+            case parsing = "parsing"
+            case done = "done"
+            case failed = "failed"
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityImportUpload`.
+        public struct ActivityImportUpload: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ActivityImportUpload/import`.
+            public var _import: Components.Schemas.ActivityImport
+            /// Short-lived signed upload URL for this import’s file only
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityImportUpload/upload`.
+            public struct uploadPayload: Codable, Hashable, Sendable {
+                /// Send the file with `PUT` to this URL, as the raw body. Single use
+                ///
+                /// - Remark: Generated from `#/components/schemas/ActivityImportUpload/upload/url`.
+                public var url: Swift.String
+                /// Largest file Storage accepts
+                ///
+                /// - Remark: Generated from `#/components/schemas/ActivityImportUpload/upload/maxBytes`.
+                public var maxBytes: Swift.Int
+                /// Creates a new `uploadPayload`.
+                ///
+                /// - Parameters:
+                ///   - url: Send the file with `PUT` to this URL, as the raw body. Single use
+                ///   - maxBytes: Largest file Storage accepts
+                public init(
+                    url: Swift.String,
+                    maxBytes: Swift.Int
+                ) {
+                    self.url = url
+                    self.maxBytes = maxBytes
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case url
+                    case maxBytes
+                }
+            }
+            /// Short-lived signed upload URL for this import’s file only
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityImportUpload/upload`.
+            public var upload: Components.Schemas.ActivityImportUpload.uploadPayload
+            /// Creates a new `ActivityImportUpload`.
+            ///
+            /// - Parameters:
+            ///   - _import:
+            ///   - upload: Short-lived signed upload URL for this import’s file only
+            public init(
+                _import: Components.Schemas.ActivityImport,
+                upload: Components.Schemas.ActivityImportUpload.uploadPayload
+            ) {
+                self._import = _import
+                self.upload = upload
+            }
+            public enum CodingKeys: String, CodingKey {
+                case _import = "import"
+                case upload
             }
         }
         /// - Remark: Generated from `#/components/schemas/SyncPushResponse`.
