@@ -92,6 +92,12 @@ public final class AuthModel {
         end()
     }
 
+    /// The API refused `session`'s token: ends it only while it is still the current session, so a late `401` for an
+    /// earlier session never signs out the one that replaced it.
+    public func sessionRejected(_ session: UUID) {
+        if isSessionActive(session) { end() }
+    }
+
     /// A current access token, refreshed first if it is about to expire; nil when signed out. A refresh token Auth no
     /// longer accepts signs the user out.
     public func accessToken() async throws -> String? {

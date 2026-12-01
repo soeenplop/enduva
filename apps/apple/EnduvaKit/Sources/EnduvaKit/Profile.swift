@@ -27,13 +27,19 @@ extension AuthModel {
     /// Loads the profile with this session's token. A `401` ends the session here, so the app shows sign-in again
     /// and keeps nothing of it, as the web app does.
     public func loadProfile() async -> ProfileResult {
-        guard let response = try? await client().getMe() else { return .unavailable }
+        await loadProfile(forSession: sessionId)
+    }
+
+    /// Loads the profile with `session`'s token only: nothing is sent once that session has ended, and a `401` that
+    /// arrives after another session started leaves that newer session signed in.
+    public func loadProfile(forSession session: UUID) async -> ProfileResult {
+        guard let response = try? await sessionClient(forSession: session).getMe() else { return .unavailable }
         switch response {
         case .ok(let ok):
             guard let profile = try? ok.body.json else { return .unavailable }
             return .loaded(profile, etag: ok.headers.ETag)
         case .unauthorized:
-            sessionRejected()
+            sessionRejected(session)
             return .signedOut
         default:
             return .unavailable

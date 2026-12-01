@@ -73,10 +73,12 @@ struct MainView: View {
 
     /// Loads the profile and consents bound to the session current at the start; a stale result is dropped.
     private func load() async {
+        let session = auth.sessionId
         guard
             let loaded = await healthSync.loadAccount(
-                auth: auth, consents: consents, loadProfile: { await auth.loadProfile() },
-                loadConsents: { await consents.load() })
+                auth: auth, consents: consents, loadProfile: { await auth.loadProfile(forSession: $0) },
+                loadConsents: { await consents.load() }),
+            auth.isSessionActive(session)
         else { return }
         result = loaded
         if healthSync.accountId != nil {

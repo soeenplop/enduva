@@ -47,20 +47,23 @@ final class HealthSyncController {
 
     /// MainView's load: reads the profile and the consents for the session that is current when it starts, then sets
     /// up health sync for that account. Results that arrive after that session ended or switched accounts are dropped
-    /// (`nil`), so one account's store is never opened with a client for another account's session.
+    /// (`nil`), so one account's store is never opened with a client for another account's session. `loadProfile`
+    /// gets that session and must bind its request to it.
     func loadAccount(
         auth: AuthModel,
         consents: ConsentsModel,
-        loadProfile: () async -> ProfileResult,
+        loadProfile: (_ session: UUID) async -> ProfileResult,
         loadConsents: () async -> Void
     ) async -> ProfileResult? {
         let session = auth.sessionId
-        let result = await loadProfile()
+        let result = await loadProfile(session)
         guard auth.isSessionActive(session) else { return nil }
         await loadConsents()
         guard auth.isSessionActive(session) else { return nil }
         if case .loaded(let profile, _) = result, let accountId = UUID(uuidString: profile.id) {
             await configure(accountId: accountId, session: session, auth: auth, consents: consents)
+            // Configuring suspends (old importer, state refresh): the session may have ended meanwhile.
+            guard auth.isSessionActive(session) else { return nil }
         }
         return result
     }

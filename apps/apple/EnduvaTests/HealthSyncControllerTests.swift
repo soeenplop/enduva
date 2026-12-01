@@ -12,7 +12,7 @@ import Testing
         let controller = HealthSyncController(healthStore: UnavailableHealthStore())
         let result = await controller.loadAccount(
             auth: auth, consents: ConsentsModel(auth: auth),
-            loadProfile: {
+            loadProfile: { _ in
                 await switchToB(auth)
                 return .loaded(profileA, etag: "\"1-x\"")
             },
@@ -25,7 +25,7 @@ import Testing
         let controller = HealthSyncController(healthStore: UnavailableHealthStore())
         let result = await controller.loadAccount(
             auth: auth, consents: ConsentsModel(auth: auth),
-            loadProfile: { .loaded(profileA, etag: "\"1-x\"") },
+            loadProfile: { _ in .loaded(profileA, etag: "\"1-x\"") },
             loadConsents: { await switchToB(auth) })
         #expect(result == nil && controller.accountId == nil)
         #expect(auth.state == .signedIn(email: "b@example.test"))
@@ -36,8 +36,20 @@ import Testing
         let controller = HealthSyncController(healthStore: UnavailableHealthStore())
         let result = await controller.loadAccount(
             auth: auth, consents: ConsentsModel(auth: auth),
-            loadProfile: { .loaded(profileA, etag: "\"1-x\"") }, loadConsents: {})
+            loadProfile: { _ in .loaded(profileA, etag: "\"1-x\"") }, loadConsents: {})
         #expect(result != nil && controller.accountId == UUID(uuidString: profileA.id))
+        await controller.invalidate()
+    }
+
+    @Test func aSessionSwitchWhileConfiguringPublishesNothing() async throws {
+        let auth = signedInAsA()
+        let controller = HealthSyncController(
+            healthStore: UnavailableHealthStore(onAuthorizationState: { await switchToB(auth) }))
+        let result = await controller.loadAccount(
+            auth: auth, consents: ConsentsModel(auth: auth),
+            loadProfile: { _ in .loaded(profileA, etag: "\"1-x\"") }, loadConsents: {})
+        #expect(result == nil)
+        #expect(auth.state == .signedIn(email: "b@example.test"))
         await controller.invalidate()
     }
 
@@ -75,7 +87,13 @@ import Testing
 
 private struct UnavailableHealthStore: HealthKitStoreProtocol {
     let isAvailable = false
-    func authorizationState() async -> HealthKitAuthorizationState { .unavailable }
+    /// Runs while the controller reads the authorization state, i.e. inside `configure`.
+    var onAuthorizationState: @MainActor @Sendable () async -> Void = {}
+
+    func authorizationState() async -> HealthKitAuthorizationState {
+        await onAuthorizationState()
+        return .unavailable
+    }
     func requestAuthorization() async throws {}
     func anchoredWorkouts(anchor: Data?, limit: Int) async throws -> HealthKitAnchoredWorkoutsPage {
         HealthKitAnchoredWorkoutsPage(workouts: [], newAnchorData: nil)
