@@ -1,8 +1,8 @@
 import EnduvaKit
 import SwiftUI
 
-/// The signed-in app: the design's four tabs. Only the profile has features yet; Today, Training and Nutrition say
-/// honestly what is coming instead of showing sample data. Loads the profile once for all tabs and shows onboarding
+/// The signed-in app: the design's four tabs. Training lists the activities and the profile has its features; Today
+/// and Nutrition say honestly what is coming instead of showing sample data. Loads the profile once for all tabs and shows onboarding
 /// first while it isn't done.
 struct MainView: View {
     enum Tab: Hashable { case today, training, nutrition, profile }
@@ -28,7 +28,11 @@ struct MainView: View {
                 HomeView(name: profile?.displayName, email: email) { tab = .profile }
             }
             SwiftUI.Tab("tab.training", systemImage: "figure.run", value: Tab.training) {
-                HealthImportView(auth: auth, consents: consents, healthSync: healthSync)
+                NavigationStack {
+                    ActivityListView(activities: healthSync.activities, refresh: refreshActivities) {
+                        HealthImportView(auth: auth, consents: consents, healthSync: healthSync)
+                    }
+                }
             }
             SwiftUI.Tab("tab.nutrition", systemImage: "fork.knife", value: Tab.nutrition) {
                 ComingSoonView(title: "tab.nutrition", systemImage: "fork.knife", text: "nutrition.text")
@@ -71,6 +75,13 @@ struct MainView: View {
         return (profile, etag)
     }
 
+    /// The activity list's pull to refresh: a HealthKit catch-up when connected, then a sync with the server.
+    private func refreshActivities() async {
+        await consents.load()
+        await healthSync.catchUpIfEligible(auth: auth, consents: consents)
+        await healthSync.syncActivities(auth: auth)
+    }
+
     /// Loads the profile and consents bound to the session current at the start; a stale result is dropped.
     private func load() async {
         let session = auth.sessionId
@@ -110,5 +121,5 @@ struct ComingSoonView: View {
 }
 
 #Preview {
-    ComingSoonView(title: "tab.training", systemImage: "figure.run", text: "training.text")
+    ComingSoonView(title: "tab.nutrition", systemImage: "fork.knife", text: "nutrition.text")
 }

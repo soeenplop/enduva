@@ -19,11 +19,14 @@ final class HealthSyncController {
     private(set) var lastCatchUpAt: Date?
     private(set) var workouts: [ImportedWorkoutState] = []
     private(set) var notice: Notice?
+    /// The account's synced activities (imported, uploaded on the web or pulled), as the list shows them.
+    private(set) var activities: [SyncItem<ActivityData>] = []
 
     /// The account whose store and anchors are open, if any.
     @ObservationIgnored private(set) var accountId: UUID?
     @ObservationIgnored private var boundSessionId: UUID?
     @ObservationIgnored private var importer: HealthKitImporter?
+    @ObservationIgnored private var engine: SyncEngine?
     @ObservationIgnored private let healthStore: any HealthKitStoreProtocol
 
     init(healthStore: any HealthKitStoreProtocol = LiveHealthKitStore()) {
@@ -35,12 +38,14 @@ final class HealthSyncController {
     func invalidate() async {
         let oldImporter = importer
         importer = nil
+        engine = nil
         accountId = nil
         boundSessionId = nil
         isWorking = false
         lastReport = nil
         lastCatchUpAt = nil
         workouts = []
+        activities = []
         notice = nil
         if let oldImporter { await oldImporter.invalidate() }
     }
@@ -93,6 +98,7 @@ final class HealthSyncController {
 
     func refreshState() async {
         authorizationState = await healthStore.authorizationState()
+        if let engine { activities = (try? await engine.items(ActivityEntity.self)) ?? [] }
         guard let importer else { return }
         workouts = (try? await importer.importedWorkouts()) ?? []
         lastCatchUpAt = try? await importer.lastCatchUpDate()
@@ -156,6 +162,14 @@ final class HealthSyncController {
         await apply(report, auth: auth, expectedSession: session)
     }
 
+    /// The activity list's pull to refresh: sends pending changes and pulls the account's activities from the server.
+    func syncActivities(auth: AuthModel) async {
+        guard let engine, let session = boundSessionId, auth.isSessionActive(session) else { return }
+        _ = await engine.sync()
+        guard auth.isSessionActive(session), boundSessionId == session else { return }
+        await refreshState()
+    }
+
     /// Explicit re-import of a single workout (e.g. checking for a delayed GPS route).
     func reimport(workoutId: UUID, auth: AuthModel, consents: ConsentsModel) async {
         guard !isWorking, let importer, let session = boundSessionId, auth.isSessionActive(session) else { return }
@@ -196,6 +210,7 @@ final class HealthSyncController {
             container: container, account: accountId, transport: APISyncTransport(client: client), canPush: canPush)
         let stateStore = try FileHealthKitImportStateStore(account: accountId)
         let streamTransport = APIActivityStreamTransport(client: client)
+        self.engine = engine
         return HealthKitImporter(
             healthStore: healthStore,
             syncEngine: engine,
