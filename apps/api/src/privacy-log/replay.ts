@@ -51,6 +51,11 @@ type ConsentEvent = Extract<LoggedEvent, { type: 'consent_change' }>;
 interface ConsentState {
   readonly event: ConsentEvent;
   readonly since: Date;
+  /**
+   * For a withdrawn state: the logged times of every withdrawal since the last logged grant, oldest first (`since` is
+   * the first). A grant the restored database holds from while logging was off can fall between them.
+   */
+  readonly withdrawals: readonly Date[];
   /** The latest grant at or before `event`, if the log has one. */
   readonly lastGrant: ConsentEvent | undefined;
 }
@@ -79,6 +84,7 @@ async function fold(log: PrivacyLog, instance: string): Promise<Folded> {
       purposes.set(event.purpose, {
         event,
         since: continued ? previous.since : event.recordedAt,
+        withdrawals: event.granted ? [] : continued ? [...previous.withdrawals, event.recordedAt] : [event.recordedAt],
         lastGrant: event.granted ? event : previous?.lastGrant,
       });
       folded.consents.set(event.userId, purposes);
@@ -148,7 +154,7 @@ async function ensureProfile(tx: Transaction): Promise<boolean> {
  * latest withdrawal on record is always the one that began the current withdrawn state, and the grace period before
  * withdrawn health data is purged runs from it.
  */
-async function replayConsent(tx: Transaction, { event, since, lastGrant }: ConsentState): Promise<void> {
+async function replayConsent(tx: Transaction, { event, since, withdrawals, lastGrant }: ConsentState): Promise<void> {
   // Last writer wins across the log and the restored database. While logging was off (ADR-0007 → Modes) changes
   // reached the database but not the log; one the backup holds that is newer than the purpose's latest logged event
   // stands. On equal times a withdrawal wins. In enabled mode the database is never newer except by the change's own
@@ -165,8 +171,19 @@ async function replayConsent(tx: Transaction, { event, since, lastGrant }: Conse
     await setConsent(tx, event.purpose, event.consentVersion, event.source, { grantedAt: since });
     return;
   }
+  // The withdrawn state began with the first logged withdrawal after the latest grant on record, logged or restored:
+  // a grant the backup holds from while logging was off ended the earlier withdrawn state, so a withdrawal logged
+  // before it must not start the grace period (that would shorten it, possibly to nothing). When in doubt the later
+  // time wins: a longer grace period is safe, a shorter one isn't.
+  const { rows: granted } = await tx.execute<{ at: string | null }>(
+    sql`select max(granted_at) as at from app.consents
+        where user_id = app.current_user_id() and purpose = ${event.purpose}`,
+  );
+  const restoredGrant = granted[0]?.at === null || granted[0]?.at === undefined ? undefined : new Date(granted[0].at);
+  const began =
+    withdrawals.find((at) => restoredGrant === undefined || at.getTime() >= restoredGrant.getTime()) ?? since;
   const { rows } = await tx.execute<{ active: boolean; covered: boolean }>(
-    sql`select bool_or(revoked_at is null) as active, bool_or(revoked_at >= ${since.toISOString()}::timestamptz) as covered
+    sql`select bool_or(revoked_at is null) as active, bool_or(revoked_at >= ${began.toISOString()}::timestamptz) as covered
         from app.consents where user_id = app.current_user_id() and purpose = ${event.purpose}`,
   );
   const { active = false, covered = false } = rows[0] ?? {};
@@ -174,7 +191,7 @@ async function replayConsent(tx: Transaction, { event, since, lastGrant }: Conse
     await setConsent(tx, event.purpose, lastGrant.consentVersion, lastGrant.source, {
       grantedAt: lastGrant.recordedAt,
     });
-  await setConsent(tx, event.purpose, null, event.source, { revokedAt: since });
+  await setConsent(tx, event.purpose, null, event.source, { revokedAt: began });
 }
 
 /**

@@ -300,6 +300,37 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
     expect((await stateOf(userId)).consents).toHaveLength(1);
   });
 
+  it('starts the grace period at the first logged withdrawal after a grant the backup holds from while logging was off', async () => {
+    const userId = await restoredUser();
+    const withdraw = () =>
+      log.append({
+        type: 'consent_change',
+        userId,
+        purpose: 'health_data',
+        granted: false,
+        consentVersion: null,
+        source: 'web',
+      });
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 20));
+    // Logged: withdrawn at T1. Logging off: granted again at T2 (the backup holds it). Logging on: withdrawn at T3, and
+    // a no-op withdrawal at T4.
+    await withdraw();
+    await pause();
+    await grantRow(userId, 'health_data');
+    await pause();
+    await withdraw();
+    await pause();
+    await withdraw();
+    const times: Date[] = [];
+    for await (const event of log.events()) if (event.userId === userId) times.push(event.recordedAt);
+
+    await replayPrivacyLog(log, deps());
+    // T3, not T1 (clamped to the grant at T2): the grace period never starts before the withdrawal that began it.
+    expect(await revokedAt(userId, 'health_data')).toEqual(times[1]);
+    await replayPrivacyLog(log, deps());
+    expect(await revokedAt(userId, 'health_data')).toEqual(times[1]);
+  });
+
   it('keeps a newer grant the backup holds over an older logged withdrawal', async () => {
     const userId = await restoredUser();
     // Logged: the withdrawal. Logging off: the user grants again; the backup holds that grant.
