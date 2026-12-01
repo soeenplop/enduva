@@ -18,49 +18,35 @@ export const isDay = (value: string): value is Day =>
 
 export const isMonth = (value: string): value is Month => MONTH.test(value) && isDay(`${value}-01`);
 
-const partsFormat = new Map<string, Intl.DateTimeFormat>();
-/** The wall-clock fields of `instant` in `timeZone`. */
-function wallClock(instant: Date, timeZone: string) {
-  let format = partsFormat.get(timeZone);
-  if (format === undefined) {
-    format = new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      hourCycle: 'h23',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
-    partsFormat.set(timeZone, format);
-  }
-  const parts = Object.fromEntries(format.formatToParts(instant).map((p) => [p.type, p.value]));
-  return {
-    day: `${parts['year']}-${parts['month']}-${parts['day']}`,
-    utc: Date.UTC(
-      Number(parts['year']),
-      Number(parts['month']) - 1,
-      Number(parts['day']),
-      Number(parts['hour']),
-      Number(parts['minute']),
-      Number(parts['second']),
-    ),
-  };
-}
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
 
 /** The calendar day `instant` falls on in `timeZone`. */
-export const dayOf = (instant: Date | string, timeZone: string): Day => wallClock(new Date(instant), timeZone).day;
+export function dayOf(instant: Date | string, timeZone: string): Day {
+  let format = dayFormats.get(timeZone);
+  if (format === undefined) {
+    // `en-CA` writes dates as YYYY-MM-DD.
+    format = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+    dayFormats.set(timeZone, format);
+  }
+  return format.format(new Date(instant));
+}
 
 /**
- * The instant local midnight of `day` is in `timeZone`: the zone's offset at a guess, then once more at the result,
- * which settles every daylight-saving change that isn't at midnight itself.
+ * The first instant of `day` in `timeZone`: usually local midnight, but the end of the jump where a zone skips
+ * midnight (America/Santiago, Asia/Beirut). Found by bisection: the local day only moves forward, and 15 hours either
+ * side of UTC midnight are always the day before and the day itself, as zone offsets lie within ±14 hours.
  */
 export function startOfDay(day: Day, timeZone: string): Date {
   const wall = toUtc(day).getTime();
-  let instant = wall;
-  for (let i = 0; i < 2; i++) instant = wall - (wallClock(new Date(instant), timeZone).utc - instant);
-  return new Date(instant);
+  let before = wall - 15 * 3_600_000;
+  let from = wall + 15 * 3_600_000;
+  // Zone transitions fall on whole seconds.
+  while (from - before > 1000) {
+    const mid = before + Math.floor((from - before) / 2000) * 1000;
+    if (dayOf(new Date(mid), timeZone) < day) before = mid;
+    else from = mid;
+  }
+  return new Date(from);
 }
 
 export const addDays = (day: Day, days: number): Day => {

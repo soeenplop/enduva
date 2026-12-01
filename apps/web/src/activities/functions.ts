@@ -29,7 +29,7 @@ const RangeInput = Filters.required({ from: true, to: true });
 
 /** Items per list page; the API's default. */
 const PAGE_SIZE = 50;
-/** The range query reads in the API's largest pages and stops after this many (10,000 activities). */
+/** The range query reads in the API's largest pages, at most this many (10,000 activities), and fails beyond. */
 const RANGE_PAGE_SIZE = 200;
 const RANGE_MAX_PAGES = 50;
 
@@ -76,8 +76,9 @@ export const getActivityRange = createServerFn({ method: 'GET' })
       const page = await fetchPage(accessToken, { ...params, limit: RANGE_PAGE_SIZE, cursor });
       if (page === null) return null;
       items.push(...page.items);
-      if (page.nextCursor === null) break;
+      if (page.nextCursor === null) return items;
       cursor = page.nextCursor;
     }
-    return items;
+    // Totals from a partial range would look complete: a range this large fails instead (the page shows an error).
+    throw new Error('Activity range too large');
   });
