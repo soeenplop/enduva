@@ -171,10 +171,10 @@
       "breakpoints": true
     },
     {
-      "idx": 20,
+      "idx": 24,
       "version": "7",
-      "when": 1796064975846,
-      "tag": "20261130185615_consent_revocation_time",
+      "when": 1796096208003,
+      "tag": "20261201033648_consent_revocation_time",
       "breakpoints": true
     }
   ]
