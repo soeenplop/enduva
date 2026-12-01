@@ -231,6 +231,36 @@ func texts(_ engine: SyncEngine) async throws -> [UUID: String] {
         #expect(await server.rows.count == 1)
     }
 
+    @Test func reapplyWithoutAServerRowCreatesANewId() async throws {
+        let phone = try device(server)
+        let id = try await phone.create(Note.self, note("invalid"))
+        #expect(await phone.sync() == .synced)
+        let notice = try #require(try await phone.notices().first)
+        #expect(notice.kind == .rejected(reason: "invalid_payload"))
+        let fresh = try #require(try await phone.reapply(notice))
+        #expect(fresh != id)
+        #expect(try await phone.item(Note.self, id: id) == nil)
+        let queued = try await phone.queuedMutations()
+        #expect(queued.map(\.entityId) == [fresh])
+        #expect(queued.map(\.baseVersion) == [nil])
+    }
+
+    @Test func reapplyingALostDeleteReturnsTheRow() async throws {
+        let (phone, watch) = (try device(server), try device(server))
+        let id = try await phone.create(Note.self, note("a"))
+        #expect(await phone.sync() == .synced)
+        #expect(await watch.sync() == .synced)
+        try await phone.update(Note.self, id: id, note("b"))
+        try await watch.delete(Note.self, id: id)
+        #expect(await phone.sync() == .synced)
+        #expect(await watch.sync() == .synced)
+        let notice = try #require(try await watch.notices().first)
+        #expect(notice.kind == .conflict && notice.localData == nil)
+        #expect(try await watch.reapply(notice) == id)
+        #expect(await watch.sync() == .synced)
+        #expect(await server.row(id)?.deleted == true)
+    }
+
     @Test func expiryTellsRowsOfDifferentEntitiesApart() async throws {
         let clock = TestClock()
         let phone = try device(server, clock: clock)
