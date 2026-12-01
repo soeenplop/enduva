@@ -11,6 +11,7 @@ import {
 } from './activity.js';
 import { AppleStatus, AppleTokenGrant } from './apple.js';
 import { Consent, ConsentList, ConsentPurpose, ConsentUpdate } from './consent.js';
+import { ContactMessage } from './contact.js';
 import { DataExport } from './data-export.js';
 import { HealthStatus } from './health.js';
 import { AccountDeletion, Me, MeUpdate } from './me.js';
@@ -138,6 +139,28 @@ export const openApiDocument = createDocument(
             '304': notModified(weakEtag),
             '429': throttled,
             '503': problem('`database_unavailable` or `privacy_log_unavailable` (enabled but unusable, ADR-0007)'),
+            default: problem('Any other error'),
+          },
+        },
+      },
+      '/v1/contact': {
+        post: {
+          operationId: 'sendContactMessage',
+          summary: "Send a message through the landing page's contact form",
+          description:
+            "Public, for the landing page's origin (CORS). Checks the Turnstile token, then mails the message to the operator with `Reply-To` set to `email`. Nothing is stored and the message never reaches the logs. A filled-in honeypot (`website`) is answered like a delivery but dropped. Limited to a few requests per client IP.",
+          security: [],
+          requestBody: { required: true, content: { 'application/json': { schema: ContactMessage } } },
+          responses: {
+            '204': {
+              description: 'Delivered to the mail provider. No body',
+              headers: z.object({ 'Cache-Control': noStore }),
+            },
+            '400': problem(
+              '`bad_request`: invalid body, echoes no input. `captcha_failed`: Turnstile refused the token',
+            ),
+            '429': throttled,
+            '503': problem('`contact_unavailable`: not configured, or Turnstile or the mail provider failed'),
             default: problem('Any other error'),
           },
         },

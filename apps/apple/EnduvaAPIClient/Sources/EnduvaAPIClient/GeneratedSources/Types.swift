@@ -19,6 +19,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/health/ready`.
     /// - Remark: Generated from `#/paths//v1/health/ready/get(getReadiness)`.
     func getReadiness(_ input: Operations.getReadiness.Input) async throws -> Operations.getReadiness.Output
+    /// Send a message through the landing page's contact form
+    ///
+    /// Public, for the landing page's origin (CORS). Checks the Turnstile token, then mails the message to the operator with `Reply-To` set to `email`. Nothing is stored and the message never reaches the logs. A filled-in honeypot (`website`) is answered like a delivery but dropped. Limited to a few requests per client IP.
+    ///
+    /// - Remark: HTTP `POST /v1/contact`.
+    /// - Remark: Generated from `#/paths//v1/contact/post(sendContactMessage)`.
+    func sendContactMessage(_ input: Operations.sendContactMessage.Input) async throws -> Operations.sendContactMessage.Output
     /// The signed-in user's profile
     ///
     /// - Remark: HTTP `GET /v1/me`.
@@ -157,6 +164,21 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//v1/health/ready/get(getReadiness)`.
     public func getReadiness(headers: Operations.getReadiness.Input.Headers = .init()) async throws -> Operations.getReadiness.Output {
         try await getReadiness(Operations.getReadiness.Input(headers: headers))
+    }
+    /// Send a message through the landing page's contact form
+    ///
+    /// Public, for the landing page's origin (CORS). Checks the Turnstile token, then mails the message to the operator with `Reply-To` set to `email`. Nothing is stored and the message never reaches the logs. A filled-in honeypot (`website`) is answered like a delivery but dropped. Limited to a few requests per client IP.
+    ///
+    /// - Remark: HTTP `POST /v1/contact`.
+    /// - Remark: Generated from `#/paths//v1/contact/post(sendContactMessage)`.
+    public func sendContactMessage(
+        headers: Operations.sendContactMessage.Input.Headers = .init(),
+        body: Operations.sendContactMessage.Input.Body
+    ) async throws -> Operations.sendContactMessage.Output {
+        try await sendContactMessage(Operations.sendContactMessage.Input(
+            headers: headers,
+            body: body
+        ))
     }
     /// The signed-in user's profile
     ///
