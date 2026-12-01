@@ -91,4 +91,13 @@ describe('dist/privacy-replay.js (SWC build, plain node)', () => {
     expect(r.stderr).toContain('privacy-log replay refused: PRIVACY_LOG_ENABLED=false');
     expect(r.stderr).not.toContain('Invalid environment');
   });
+
+  it('refuses a mode value other than true or false, as the API and the worker do', () => {
+    const r = spawnSync(process.execPath, [dist('privacy-replay.js')], {
+      env: { ...cleanEnv, PRIVACY_LOG_ENABLED: 'flase' },
+      encoding: 'utf8',
+    });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('PRIVACY_LOG_ENABLED: must be true or false');
+  });
 });

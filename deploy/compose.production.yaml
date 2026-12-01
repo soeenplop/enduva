@@ -9,7 +9,9 @@
 # Privacy event log (ADR-0007 → Modes; runbook → Privacy event log). Enabled (the default): set
 # `COMPOSE_PROFILES=privacy-log`, `PRIVACY_LOG_DB_PASSWORD` and `PRIVACY_LOG_APP_PASSWORD` in Dokploy; the profile
 # starts the `privacy-log` Postgres and its one-shot `privacy-log-migrate`. Disabled: `PRIVACY_LOG_ENABLED=false` and
-# no profile; the stack then runs without the log container, and the API and the worker never connect to it.
+# no profile; the stack then runs without the log container, and the API and the worker never connect to it. Compose
+# treats a failed `required: false` dependency as a warning, so the apps fail closed themselves: an enabled API or
+# worker without a usable log URL doesn't start, and API readiness is 503 until the log is provisioned and bound.
 
 name: enduva-production
 

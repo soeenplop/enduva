@@ -9,7 +9,7 @@ import { pino } from 'pino';
 import { authUserDeleter } from './account-deletion/auth-admin.js';
 import { appleConfig } from './apple/apple-config.js';
 import { appleTokenRevoker } from './apple/revoke.js';
-import { InvalidEnvError, loadReplayEnv, type ReplayEnv } from './config/env.js';
+import { InvalidEnvError, loadReplayEnv, parsePrivacyLogEnabled, type ReplayEnv } from './config/env.js';
 import { safeError } from './logging/safe-error.js';
 import { PrivacyLogMismatchError, PrivacyLogUnboundError } from './privacy-log/binding.js';
 import { PrivacyLogUnprovisionedError, postgresPrivacyLog } from './privacy-log/log.js';
@@ -28,7 +28,15 @@ function envOrExit(): ReplayEnv {
 
 // Disabled mode (ADR-0007 → Modes): there is no log, so there is nothing to replay, and a restore can bring deleted
 // accounts and withdrawn consents back. Refuse rather than report success.
-if (process.env['PRIVACY_LOG_ENABLED'] === 'false') {
+let enabled: boolean;
+try {
+  // The same rule as the API and the worker: a typo fails here instead of counting as enabled.
+  enabled = parsePrivacyLogEnabled(process.env['PRIVACY_LOG_ENABLED']);
+} catch (error) {
+  process.stderr.write(`${(error as Error).message}\n`);
+  process.exit(1);
+}
+if (!enabled) {
   process.stderr.write(
     'privacy-log replay refused: PRIVACY_LOG_ENABLED=false, so no privacy event log exists to replay. Deletions and consent changes since the backup are not recoverable from it (ADR-0007 → Modes).\n',
   );

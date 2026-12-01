@@ -4,6 +4,7 @@ import type { Database } from '@enduva/db';
 
 import { API_LOGIN } from '../config/env.js';
 import { DATABASE } from '../db/database.js';
+import { PrivacyLogMismatchError, PrivacyLogUnboundError } from '../privacy-log/binding.js';
 import { PRIVACY_LOG, PRIVACY_LOG_DISABLED, type PrivacyLogProvider } from '../privacy-log/privacy-log.module.js';
 import { ProblemException } from '../problem/problem.js';
 
@@ -58,7 +59,63 @@ export class HealthService {
       this.logger.error(`database login is not ${API_LOGIN}`);
       throw new ProblemException('database_unavailable');
     }
-    return { status: 'ok', privacyLog: this.privacyLog === PRIVACY_LOG_DISABLED ? 'disabled' : 'enabled' };
+    let privacyLog: NonNullable<HealthStatus['privacyLog']>;
+    try {
+      privacyLog = await this.withTimeout(this.privacyLogState());
+    } catch (error) {
+      // Enabled but unusable (unreachable, unprovisioned, unbound or another log): privacy writes would answer 503,
+      // so the API isn't ready either, whatever the deployment around it did (ADR-0007 → Modes).
+      this.logger.warn({ err: error }, 'privacy event log not usable');
+      throw new ProblemException('privacy_log_unavailable');
+    }
+    return { status: 'ok', privacyLog };
+  }
+
+  private async withTimeout<T>(work: Promise<T>): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('privacy event log check timed out')), READINESS_TIMEOUT_MS);
+    });
+    try {
+      return await Promise.race([work, timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * `disabled` (`PRIVACY_LOG_ENABLED=false`), `unconfigured` (enabled without a URL, which the env check allows outside
+   * production only), or `enabled` once the log answers, is provisioned and is the one this database is bound to;
+   * rejects otherwise.
+   */
+  private async privacyLogState(): Promise<NonNullable<HealthStatus['privacyLog']>> {
+    if (this.privacyLog === PRIVACY_LOG_DISABLED) return 'disabled';
+    if (this.privacyLog === undefined) return 'unconfigured';
+    const [bound, instance] = await Promise.all([this.boundLog(), this.privacyLog.instanceId()]);
+    if (bound === undefined) throw new PrivacyLogUnboundError();
+    if (bound !== instance) throw new PrivacyLogMismatchError();
+    return 'enabled';
+  }
+
+  /** The bound log identity (app.privacy_log_binding), read as the API role in a transaction of its own. */
+  private async boundLog(): Promise<string | undefined> {
+    const client = await this.db.$client.connect();
+    const onError = (): void => {};
+    client.on('error', onError);
+    let failed = false;
+    try {
+      await client.query('begin');
+      await client.query(`select set_config('role', 'enduva_api', true)`);
+      const { rows } = await client.query<{ log_instance: string }>('select log_instance from app.privacy_log_binding');
+      await client.query('commit');
+      return rows[0]?.log_instance;
+    } catch (error) {
+      failed = true;
+      throw error;
+    } finally {
+      client.off('error', onError);
+      client.release(failed);
+    }
   }
 
   private async currentLogin(): Promise<unknown> {

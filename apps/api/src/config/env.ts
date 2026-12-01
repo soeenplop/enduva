@@ -120,6 +120,31 @@ const privacyLogEnabled = z
   .default('true')
   .transform((value) => value === 'true');
 
+/** Parses a `PRIVACY_LOG_ENABLED` value with the same rule as the env schemas (the replay checks it on its own). */
+export function parsePrivacyLogEnabled(value: string | undefined): boolean {
+  const result = privacyLogEnabled.safeParse(value);
+  if (!result.success) throw new InvalidEnvError('Invalid environment:\n  PRIVACY_LOG_ENABLED: must be true or false');
+  return result.data;
+}
+
+/**
+ * Enabled mode fails closed (ADR-0007 → Modes), whatever the deployment around it does: a log URL without a password
+ * can never work, and in production an enabled log must be configured.
+ */
+const privacyLogUsable = (env: {
+  NODE_ENV: string;
+  PRIVACY_LOG_ENABLED: boolean;
+  PRIVACY_LOG_DATABASE_URL?: string | undefined;
+}) =>
+  !env.PRIVACY_LOG_ENABLED ||
+  (env.PRIVACY_LOG_DATABASE_URL === undefined
+    ? env.NODE_ENV !== 'production'
+    : (URL.parse(env.PRIVACY_LOG_DATABASE_URL)?.password ?? '') !== '');
+const privacyLogUsableError = {
+  error: 'must be set, with a password, while PRIVACY_LOG_ENABLED is true (required in production; ADR-0007 → Modes)',
+  path: ['PRIVACY_LOG_DATABASE_URL'],
+};
+
 /** The privacy event log's own Postgres (ADR-0007), outside the Supabase project. */
 const privacyLogUrl = z.url({ protocol: /^postgres(ql)?$/, error: 'must be a postgres:// or postgresql:// URL' });
 
@@ -212,7 +237,8 @@ export const envSchema = z
     APPLE_WEB_REDIRECT_URI: z.url({ protocol: /^https?$/ }).default('https://app.enduva.de/auth/apple'),
   })
   .refine(supabaseTogether, supabaseTogetherError)
-  .refine(appleTogether, appleTogetherError);
+  .refine(appleTogether, appleTogetherError)
+  .refine(privacyLogUsable, privacyLogUsableError);
 
 export type Env = z.output<typeof envSchema>;
 
@@ -245,7 +271,8 @@ export const workerEnvSchema = z
     ...appleFields,
   })
   .refine(supabaseTogether, supabaseTogetherError)
-  .refine(appleTogether, appleTogetherError);
+  .refine(appleTogether, appleTogetherError)
+  .refine(privacyLogUsable, privacyLogUsableError);
 
 export type WorkerEnv = z.output<typeof workerEnvSchema>;
 

@@ -805,6 +805,7 @@ extension Components {
             @frozen public enum privacyLogPayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case enabled = "enabled"
                 case disabled = "disabled"
+                case unconfigured = "unconfigured"
             }
             /// - Remark: Generated from `#/components/schemas/HealthStatus/privacyLog`.
             public var privacyLog: Components.Schemas.HealthStatus.privacyLogPayload?

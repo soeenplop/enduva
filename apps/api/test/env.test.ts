@@ -239,6 +239,31 @@ describe('PRIVACY_LOG_ENABLED', () => {
   });
 });
 
+describe('PRIVACY_LOG_DATABASE_URL in enabled mode', () => {
+  const log = 'postgresql://privacy_log_app:s3cret-log@privacy-log:5432/privacy_log';
+
+  it('fails closed: a URL without a password never starts, and production needs a URL', () => {
+    const base = { DATABASE_URL: url, AUTH_ISSUER: issuer };
+    expect(loadEnv({ ...base, PRIVACY_LOG_DATABASE_URL: log }).PRIVACY_LOG_DATABASE_URL).toBe(log);
+    expect(() =>
+      loadEnv({ ...base, PRIVACY_LOG_DATABASE_URL: 'postgresql://privacy_log_app:@privacy-log:5432/privacy_log' }),
+    ).toThrow('PRIVACY_LOG_DATABASE_URL: must be set, with a password');
+    const httpsIssuer = 'https://abc.supabase.co/auth/v1';
+    expect(() => loadEnv({ DATABASE_URL: url, AUTH_ISSUER: httpsIssuer, NODE_ENV: 'production' })).toThrow(
+      'PRIVACY_LOG_DATABASE_URL: must be set, with a password',
+    );
+    // Disabled: neither is needed.
+    expect(
+      loadEnv({ DATABASE_URL: url, AUTH_ISSUER: httpsIssuer, NODE_ENV: 'production', PRIVACY_LOG_ENABLED: 'false' })
+        .PRIVACY_LOG_ENABLED,
+    ).toBe(false);
+    const workerUrl = 'postgresql://enduva_worker_login:s3cret-pw@127.0.0.1:54322/postgres';
+    expect(() => loadWorkerEnv({ DATABASE_URL: workerUrl, NODE_ENV: 'production' })).toThrow(
+      'PRIVACY_LOG_DATABASE_URL: must be set, with a password',
+    );
+  });
+});
+
 describe('loadReplayEnv', () => {
   const env = {
     API_DATABASE_URL: url,
