@@ -15,6 +15,7 @@ export const ACTIVITY_IMPORT_MAX_BYTES = 16 * 1024 * 1024;
  * - `invalid_file`: not a well-formed file of its format (bad header or checksum, malformed XML, a DOCTYPE).
  * - `no_activity`: well-formed, but without a recorded activity (no timed samples, e.g. a course or a route).
  * - `unsupported_sport`: an activity of a sport Enduva doesn't track.
+ * - `multiple_sessions`: a multisport FIT file (e.g. a triathlon) with a session per leg; not imported yet.
  * - `too_large`: over the size, sample or lap limits.
  * - `timeout`: parsing took longer than allowed.
  * - `deleted_duplicate`: the same activity was imported before and has since been deleted.
@@ -26,6 +27,7 @@ export const activityImportErrors = [
   'invalid_file',
   'no_activity',
   'unsupported_sport',
+  'multiple_sessions',
   'too_large',
   'timeout',
   'deleted_duplicate',

@@ -1,6 +1,7 @@
 // GPX and TCX through txml, a small non-validating XML parser that never expands entities or loads anything. A file
 // with a DOCTYPE (where entity definitions and external references live) is refused before parsing, so neither an
-// XML bomb nor XXE is reachable; deep nesting fails the parse (stack overflow) instead of the process.
+// XML bomb nor XXE is reachable; deep nesting fails the parse (stack overflow) instead of the process. txml forgives
+// unclosed tags, so the document's structure is checked first: a truncated file is refused, never half imported.
 import { parse, type TNode } from 'txml/txml';
 
 import { ImportError } from './parsed.js';
@@ -13,7 +14,7 @@ export function parseXml(bytes: Uint8Array): TNode {
   } catch {
     throw new ImportError('invalid_file');
   }
-  if (/<!(DOCTYPE|ENTITY)/i.test(text)) throw new ImportError('invalid_file');
+  if (/<!(DOCTYPE|ENTITY)/i.test(text) || !isWellFormed(text)) throw new ImportError('invalid_file');
   let nodes: (TNode | string)[];
   try {
     // No tag is treated as an HTML void element: GPX has `<link>`, and extensions may use `<hr>`.
@@ -24,6 +25,44 @@ export function parseXml(bytes: Uint8Array): TNode {
   const root = nodes.find((node): node is TNode => typeof node !== 'string' && !node.tagName.startsWith('?'));
   if (root === undefined) throw new ImportError('invalid_file');
   return root;
+}
+
+const NAME = '[A-Za-z_][\\w.:-]*';
+/**
+ * At a `<`: a comment, CDATA, a processing instruction, a start tag (name, attributes with quoted values, optional
+ * self-closing slash) or an end tag. Anything else at a `<` is malformed.
+ */
+const MARKUP = new RegExp(
+  `<!--[\\s\\S]*?-->|<!\\[CDATA\\[[\\s\\S]*?\\]\\]>|<\\?[\\s\\S]*?\\?>` +
+    `|<(${NAME})(?:\\s+${NAME}\\s*=\\s*(?:"[^"<]*"|'[^'<]*'))*\\s*(/?)>|</(${NAME})\\s*>`,
+  'y',
+);
+
+/**
+ * Whether the text is one well-formed element tree: every tag matched by its end tag in order, exactly one root, and
+ * nothing but whitespace, comments and processing instructions around it. A linear scan; DOCTYPEs are refused before.
+ */
+export function isWellFormed(text: string): boolean {
+  const open: string[] = [];
+  let roots = 0;
+  let pos = 0;
+  while (pos < text.length) {
+    const next = text.indexOf('<', pos);
+    const between = text.slice(pos, next === -1 ? text.length : next);
+    // Text belongs inside the root element only.
+    if (open.length === 0 && between.trim() !== '') return false;
+    if (next === -1) break;
+    MARKUP.lastIndex = next;
+    const match = MARKUP.exec(text);
+    if (match === null) return false;
+    const [token, startName, selfClosing, endName] = match;
+    if (startName !== undefined) {
+      if (open.length === 0 && ++roots > 1) return false;
+      if (selfClosing !== '/') open.push(startName);
+    } else if (endName !== undefined && open.pop() !== endName) return false;
+    pos = next + token.length;
+  }
+  return roots === 1 && open.length === 0;
 }
 
 /** The element name without its namespace prefix. */

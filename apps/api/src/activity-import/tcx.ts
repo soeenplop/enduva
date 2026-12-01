@@ -77,7 +77,9 @@ export function parseTcx(root: TNode): ParsedFile {
   return {
     sport: sportFromText(activity.attributes['Sport'] ?? undefined) ?? sportFromSpeed(samples),
     subType: null,
-    startAt: undefined,
+    // The activity starts with its first lap, which may begin before the first trackpoint, so the stream's times and
+    // the lap offsets share that start. Never after the first trackpoint, which would drop samples.
+    startAt: laps.reduce((first, lap) => Math.min(first, lap.startAt), samples[0]!.at),
     samples,
     laps,
     totals,
