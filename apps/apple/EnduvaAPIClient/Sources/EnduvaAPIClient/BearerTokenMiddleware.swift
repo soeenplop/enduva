@@ -44,4 +44,9 @@ extension Client {
             middlewares: [BearerTokenMiddleware(accessToken: accessToken), EntityTagHeaderMiddleware()]
         )
     }
+
+    /// Uploads a gzip-compressed `enduva-stream-1` JSON payload (`PUT /v1/activities/{id}/streams`, ADR-0003).
+    public func uploadActivityStreams(id: String, gzipData: Data) async throws -> Operations.putActivityStreams.Output {
+        try await putActivityStreams(path: .init(id: id), body: .application_gzip(HTTPBody(gzipData)))
+    }
 }
