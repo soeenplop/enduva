@@ -1,4 +1,4 @@
-// Imprint (§ 5 DDG, § 18 Abs. 2 MStV). DRAFT for owner review (G1.1): legal texts are owner-only decisions.
+// Imprint (§ 5 DDG, § 18 Abs. 2 MStV). Approved by the owner on #279 (G1.1); legal texts are owner-only decisions.
 import type { LegalTexts } from './types';
 
 const email = { text: 'hello@binda.one', href: 'mailto:hello@binda.one' };
@@ -12,8 +12,7 @@ const addressEn = 'Niedersachsenring 23, 48147 Münster, Germany';
 
 export const imprint: LegalTexts = {
   de: {
-    draft: true,
-    asOf: 'Stand: Entwurf vom 30. November 2026',
+    asOf: 'Stand: 30. November 2026',
     lead: 'Anbieterkennzeichnung für die Website enduva.de, die Web-App und die Apps von Enduva.',
     description: 'Impressum von Enduva: Anbieter, Kontakt, Registereintrag und inhaltlich Verantwortlicher.',
     sections: [
@@ -72,8 +71,7 @@ export const imprint: LegalTexts = {
     ],
   },
   en: {
-    draft: true,
-    asOf: 'As of: draft of 30 November 2026. The German version is authoritative.',
+    asOf: 'As of: 30 November 2026. The German version is authoritative.',
     lead: 'Provider identification for the enduva.de website, the web app and the Enduva apps.',
     description: 'Imprint of Enduva: provider, contact, commercial register entry and person responsible for content.',
     sections: [

@@ -846,24 +846,6 @@ section[id] {
   color: var(--enduva-color-muted);
 }
 
-.legal-doc .notice p + p {
-  margin-top: var(--enduva-space-2);
-}
-
-.notice-body {
-  font-weight: 400;
-}
-
-/* An open point for the owner in a draft (`TODO (owner): …`): visible in the text, also without color. */
-.todo {
-  padding: 0 var(--enduva-space-1);
-  border-radius: var(--enduva-radii-sm);
-  background: var(--enduva-color-surface-muted);
-  outline: 1px dashed var(--enduva-color-warning);
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}
-
 .notice {
   padding: var(--enduva-space-4);
   border: 1px solid var(--enduva-color-border);

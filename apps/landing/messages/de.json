@@ -82,8 +82,6 @@
   "page_data_sources": "Datenquellen",
   "legal_hub_title": "Hilfe, Rechtliches und Datenquellen",
   "legal_nav_label": "Rechtliche Seiten und Datenquellen",
-  "legal_draft_notice": "Entwurf: noch nicht vom Betreiber freigegeben und nicht rechtlich geprüft.",
-  "legal_draft_body": "Dieser Text ist eine Vorlage zur Prüfung. Mit „TODO (owner)“ markierte Stellen sind offene Punkte. Enduva ist in Entwicklung, und eine Registrierung ist noch nicht möglich.",
   "legal_toc_label": "Inhalt",
   "ds_description": "Die Datensätze und Fremdmaterialien, die Enduva nutzt, mit Lizenzen und Quellenangaben: BLS, Open Food Facts, OpenStreetMap-Kartenkacheln, Schriften und Icons.",
   "ds_lead": "Alle Datensätze und Fremdmaterialien, die Enduva nutzt, mit ihrer Lizenz und der Quellenangabe, die sie verlangt.",

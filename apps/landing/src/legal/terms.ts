@@ -1,11 +1,10 @@
-// Terms of use. DRAFT for owner review (G1.1): legal texts are owner-only decisions, and the liability clauses need
+// Terms of use. Approved by the owner on #279 (G1.1); legal texts are owner-only decisions, and the liability clauses need
 // a legal review before G1.
 import type { LegalTexts } from './types';
 
 export const terms: LegalTexts = {
   de: {
-    draft: true,
-    asOf: 'Stand: Entwurf vom 30. November 2026',
+    asOf: 'Stand: 30. November 2026',
     lead: 'Die Regeln für die Nutzung von Enduva während der Test- und Entwicklungsphase.',
     description:
       'Nutzungsbedingungen von Enduva: Testphase, keine medizinische Leistung, Verfügbarkeit, Haftung, Kündigung und anwendbares Recht.',
@@ -99,8 +98,7 @@ export const terms: LegalTexts = {
     ],
   },
   en: {
-    draft: true,
-    asOf: 'As of: draft of 30 November 2026. The German version is authoritative.',
+    asOf: 'As of: 30 November 2026. The German version is authoritative.',
     lead: 'The rules for using Enduva during the testing and development phase.',
     description:
       'Terms of use of Enduva: testing phase, no medical service, availability, liability, termination and governing law.',
