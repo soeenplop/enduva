@@ -1,6 +1,7 @@
 // File upload (task 1.4b) end to end: the production build in Chromium, the built API, the built worker and the
 // local Supabase stack with Storage. Uploads real FIT fixtures through the UI, verifies progress/parse status
-// transitions, duplicate detection, error handling, consent gating and the resulting activity in `/endurance`.
+// transitions, cancellation, cache invalidation, duplicate detection, error handling, consent gating and the
+// resulting activity in `/endurance`.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { consentVersions } from '@enduva/contracts';
@@ -82,13 +83,13 @@ const fileInput = (page: Page) => page.getByLabel('Choose a FIT, GPX or TCX file
 const activities = (page: Page) => page.getByRole('region', { name: 'Activities' }).getByRole('article');
 
 describe.skipIf(stack === undefined)(`file upload (local Supabase${stack ? '' : ': SKIPPED, not running'})`, () => {
-  it('uploads a FIT file, polls parse completion, persists history and shows the activity in /endurance', async () => {
+  it('uploads a FIT file, invalidates the /endurance cache on client nav and persists history across reloads', async () => {
     const user = await newUser();
     const { page, errors, close } = await open(user);
 
-    // Start from /endurance and follow the upload action link.
+    // Visit /endurance first so the client activities cache is populated with the empty list.
     await page.goto(`${origin}/endurance`);
-    await page.getByRole('heading', { level: 1, name: 'Endurance & activities' }).waitFor();
+    await page.getByRole('heading', { name: 'No endurance activities yet' }).waitFor();
     await page.getByRole('link', { name: 'Upload FIT / GPX / TCX' }).first().click();
     await page.waitForURL(`${origin}/endurance/upload`);
     await page.getByRole('heading', { level: 1, name: 'Import workout file' }).waitFor();
@@ -98,25 +99,61 @@ describe.skipIf(stack === undefined)(`file upload (local Supabase${stack ? '' : 
     await expect.poll(() => fileInput(page).isDisabled()).toBe(false);
     await fileInput(page).setInputFiles(fixturePath('garmin-forerunner-run.fit'));
 
-    // Worker parses the uploaded FIT file and the UI transitions to Import complete.
+    // Worker parses the uploaded FIT file and the UI transitions to Import complete via per-ID polling.
     await page.getByRole('heading', { name: 'Import complete' }).waitFor({ timeout: 30_000 });
     expect(await page.textContent('main')).toContain('garmin-forerunner-run.fit');
 
-    // Recent imports reflects the finished FIT import and survives a full reload.
-    const history = page.getByRole('region', { name: 'Recent imports' });
-    await history.getByText('Imported').waitFor();
-    await page.reload();
-    await page.getByRole('region', { name: 'Recent imports' }).getByText('Imported').waitFor();
-    expect(await page.getByRole('region', { name: 'Recent imports' }).textContent()).toContain('FIT');
-
-    // Navigate back to /endurance: the parsed activity is listed.
-    await page.getByRole('link', { name: 'Back to Endurance' }).click();
+    // Client-side navigation back to /endurance (no reload): the invalidated cache shows the new activity at once.
+    await page.getByRole('link', { name: 'View in Endurance' }).first().click();
     await page.waitForURL(`${origin}/endurance`);
     await activities(page).first().waitFor();
     expect(await activities(page).count()).toBe(1);
     const rowText = await activities(page).first().textContent();
     expect(rowText).toContain('Garmin Forerunner');
     expect(rowText).toContain('5.0 km');
+
+    // Separately revisit /endurance/upload and perform a full reload to verify history persistence.
+    await page.getByRole('link', { name: 'Upload FIT / GPX / TCX' }).first().click();
+    await page.waitForURL(`${origin}/endurance/upload`);
+    await page.reload();
+    const history = page.getByRole('region', { name: 'Recent imports' });
+    await history.getByText('Imported').waitFor();
+    expect(await history.textContent()).toContain('FIT');
+
+    expect(errors).toEqual([]);
+    await close();
+  });
+
+  it('cancels an in-flight upload on the server and records it as Cancelled in history', async () => {
+    const user = await newUser();
+    const { page, errors, close } = await open(user);
+    await page.goto(`${origin}/endurance/upload`);
+    await expect.poll(() => fileInput(page).isDisabled()).toBe(false);
+
+    // Hold the signed Storage PUT open until the user clicks Cancel upload.
+    let releasePut!: () => void;
+    const putHeld = new Promise<void>((resolve) => {
+      releasePut = resolve;
+    });
+    await page.route('**/storage/v1/object/upload/sign/**', async (route) => {
+      await putHeld;
+      await route.abort('aborted').catch(() => undefined);
+    });
+
+    await fileInput(page).setInputFiles(fixturePath('wahoo-elemnt-ride.fit'));
+    await page.getByRole('button', { name: 'Cancel upload' }).waitFor();
+    await page.getByRole('button', { name: 'Cancel upload' }).click();
+    releasePut();
+
+    await page.getByRole('heading', { name: 'Upload cancelled' }).waitFor();
+    const history = page.getByRole('region', { name: 'Recent imports' });
+    await history.getByText('Cancelled').waitFor();
+    expect(await history.textContent()).not.toContain('Awaiting upload');
+
+    // Reload to verify the server row itself is cancelled (no leaked awaiting_upload slot).
+    await page.reload();
+    await page.getByRole('region', { name: 'Recent imports' }).getByText('Cancelled').waitFor();
+    expect(await page.getByRole('region', { name: 'Recent imports' }).textContent()).not.toContain('Awaiting upload');
 
     expect(errors).toEqual([]);
     await close();
@@ -159,6 +196,31 @@ describe.skipIf(stack === undefined)(`file upload (local Supabase${stack ? '' : 
     await page.getByRole('alert').getByRole('heading', { name: 'Import failed' }).waitFor({ timeout: 30_000 });
     expect(await page.getByRole('alert').textContent()).toContain("This file couldn't be read.");
     await page.getByRole('region', { name: 'Recent imports' }).getByText('Failed').waitFor();
+
+    expect(errors).toEqual([]);
+    await close();
+  });
+
+  it('keeps upload controls disabled on consent fetch error and recovers on retry', async () => {
+    const user = await newUser();
+    const { page, errors, close } = await open(user);
+
+    // Fail client-side server-function reads on initial mount (SSR already loaded profile).
+    await page.route('**/_serverFn/**', (route) => route.fulfill({ status: 500, body: 'unavailable' }));
+    await page.goto(`${origin}/endurance/upload`);
+
+    const consentAlert = page
+      .getByRole('alert')
+      .filter({ hasText: "Your privacy consent settings couldn't be loaded." });
+    await consentAlert.waitFor({ timeout: 15_000 });
+    expect(await fileInput(page).isDisabled()).toBe(true);
+    expect(await page.getByRole('button', { name: 'Choose file' }).isDisabled()).toBe(true);
+
+    // Restore server functions and click Retry: consent loads and upload controls enable.
+    await page.unroute('**/_serverFn/**');
+    await consentAlert.getByRole('button', { name: 'Try again' }).click();
+    await expect.poll(() => fileInput(page).isDisabled()).toBe(false);
+    expect(await consentAlert.count()).toBe(0);
 
     expect(errors).toEqual([]);
     await close();

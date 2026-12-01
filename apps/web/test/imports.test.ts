@@ -1,10 +1,14 @@
 import type { ActivityImport } from '@enduva/api-client';
 import { ACTIVITY_IMPORT_MAX_BYTES, activityImportErrors, activityImportStatuses } from '@enduva/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resolveConsentGate } from '../src/imports/consent';
+import { runUploadFlow, type UploadFlowDeps } from '../src/imports/flow';
+import type { CreateImportResult } from '../src/imports/functions';
 import {
   importErrorMessage,
   importFormatLabel,
   importStatusLabel,
+  isCancelledImport,
   isRetryableImportError,
 } from '../src/imports/messages';
 import {
@@ -26,6 +30,9 @@ const makeImport = (overrides: Partial<ActivityImport> = {}): ActivityImport => 
   updatedAt: '2026-12-01T10:00:00Z',
   ...overrides,
 });
+
+const makeFile = (name = 'run.fit', bytes = 1024) =>
+  Object.assign(new Blob([new Uint8Array(bytes)]), { name }) as Blob & { readonly name: string; readonly size: number };
 
 describe('validateImportFile', () => {
   it.each(['run.fit', 'RIDE.FIT', 'trail.gpx', 'track.TCX'])('accepts %s within the size limit', (name) => {
@@ -80,13 +87,47 @@ describe('import list helpers', () => {
   });
 });
 
+describe('resolveConsentGate', () => {
+  it('only grants when a successful consent read confirms health_data is granted', () => {
+    expect(resolveConsentGate({ data: undefined, isError: false })).toBe('loading');
+    expect(resolveConsentGate({ data: null, isError: false })).toBe('loading');
+    expect(resolveConsentGate({ data: 'account_changed', isError: false })).toBe('loading');
+    expect(resolveConsentGate({ data: undefined, isError: true })).toBe('error');
+    expect(
+      resolveConsentGate({
+        data: [{ purpose: 'health_data', granted: false, consentVersion: null, grantedAt: null, currentVersion: 'v1' }],
+        isError: false,
+      }),
+    ).toBe('denied');
+    expect(
+      resolveConsentGate({
+        data: [
+          {
+            purpose: 'health_data',
+            granted: true,
+            consentVersion: 'v1',
+            grantedAt: '2026-12-01T00:00:00Z',
+            currentVersion: 'v1',
+          },
+        ],
+        isError: false,
+      }),
+    ).toBe('granted');
+  });
+});
+
 describe('import messages', () => {
   it('maps every contract error code and status to a non-empty string', () => {
     for (const code of activityImportErrors) expect(importErrorMessage(code).trim()).not.toBe('');
     for (const status of activityImportStatuses)
-      expect(importStatusLabel({ status, duplicate: false }).trim()).not.toBe('');
-    expect(importStatusLabel({ status: 'done', duplicate: true })).not.toBe(
-      importStatusLabel({ status: 'done', duplicate: false }),
+      expect(importStatusLabel({ status, duplicate: false, error: null }).trim()).not.toBe('');
+    expect(importStatusLabel({ status: 'done', duplicate: true, error: null })).not.toBe(
+      importStatusLabel({ status: 'done', duplicate: false, error: null }),
+    );
+    expect(isCancelledImport({ status: 'failed', error: 'cancelled' })).toBe(true);
+    expect(isCancelledImport({ status: 'failed', error: 'invalid_file' })).toBe(false);
+    expect(importStatusLabel({ status: 'failed', duplicate: false, error: 'cancelled' })).not.toBe(
+      importStatusLabel({ status: 'failed', duplicate: false, error: 'invalid_file' }),
     );
     expect(importFormatLabel('fit')).toBe('FIT');
     expect(importFormatLabel('gpx')).toBe('GPX');
@@ -100,6 +141,120 @@ describe('import messages', () => {
     expect(isRetryableImportError('invalid_file')).toBe(false);
     expect(isRetryableImportError('consent_required')).toBe(false);
     expect(isRetryableImportError('too_large')).toBe(false);
+    expect(isRetryableImportError('cancelled')).toBe(false);
+  });
+});
+
+describe('runUploadFlow cancellation and lifecycle', () => {
+  it('cancels on the server and updates history when aborted mid-upload', async () => {
+    const created = makeImport({ status: 'awaiting_upload' });
+    const cancelled = { ...created, status: 'failed' as const, error: 'cancelled' as const };
+    const controller = new AbortController();
+    const updates: ActivityImport[] = [];
+    const invalidate = vi.fn();
+    const submit = vi.fn();
+    const cancel = vi.fn(async () => ({ ok: true as const, import: cancelled }));
+
+    const deps: UploadFlowDeps<ReturnType<typeof makeFile>> = {
+      create: async () => ({
+        ok: true,
+        import: created,
+        upload: { url: 'https://storage.example/upload', maxBytes: ACTIVITY_IMPORT_MAX_BYTES },
+      }),
+      upload: (_url, _file, { signal }) =>
+        new Promise((resolve) => {
+          signal?.addEventListener('abort', () => resolve({ ok: false, error: 'cancelled' }), { once: true });
+          controller.abort();
+        }),
+      submit,
+      cancel,
+      onStep: vi.fn(),
+      onProgress: vi.fn(),
+      onImportUpdate: (item) => updates.push(item),
+      onHistoryInvalidate: invalidate,
+    };
+
+    const outcome = await runUploadFlow(makeFile(), controller.signal, deps);
+    expect(outcome).toEqual({ kind: 'cancelled' });
+    expect(cancel).toHaveBeenCalledWith(created.id);
+    expect(submit).not.toHaveBeenCalled();
+    expect(updates).toEqual([created, cancelled]);
+    expect(invalidate).toHaveBeenCalledOnce();
+  });
+
+  it('cancels the server import if create resolves after the user already cancelled', async () => {
+    const created = makeImport({ status: 'awaiting_upload' });
+    const cancelled = { ...created, status: 'failed' as const, error: 'cancelled' as const };
+    const controller = new AbortController();
+    let resolveCreate!: (result: CreateImportResult) => void;
+    let deferredCleanup: Promise<void> | undefined;
+    const updates: ActivityImport[] = [];
+    const invalidate = vi.fn();
+    const upload = vi.fn();
+    const submit = vi.fn();
+    const cancel = vi.fn(async () => ({ ok: true as const, import: cancelled }));
+
+    const pending = runUploadFlow(makeFile(), controller.signal, {
+      create: () =>
+        new Promise<CreateImportResult>((resolve) => {
+          resolveCreate = resolve;
+        }),
+      upload,
+      submit,
+      cancel,
+      onStep: vi.fn(),
+      onProgress: vi.fn(),
+      onImportUpdate: (item) => updates.push(item),
+      onHistoryInvalidate: invalidate,
+      onDeferredCancel: (promise) => {
+        deferredCleanup = promise;
+      },
+    });
+
+    // User cancels while POST /v1/activity-imports is still in flight.
+    controller.abort();
+    expect(await pending).toEqual({ kind: 'cancelled' });
+    expect(upload).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+
+    // The server's create response arrives after cancellation: it must be cancelled immediately.
+    resolveCreate({
+      ok: true,
+      import: created,
+      upload: { url: 'https://storage.example/upload', maxBytes: ACTIVITY_IMPORT_MAX_BYTES },
+    });
+    await deferredCleanup;
+    expect(cancel).toHaveBeenCalledWith(created.id);
+    expect(upload).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+    expect(updates).toEqual([cancelled]);
+    expect(invalidate).toHaveBeenCalledOnce();
+  });
+
+  it('cancels the server import if the Storage upload fails so no open slot leaks', async () => {
+    const created = makeImport({ status: 'awaiting_upload' });
+    const cancelled = { ...created, status: 'failed' as const, error: 'cancelled' as const };
+    const cancel = vi.fn(async () => ({ ok: true as const, import: cancelled }));
+    const submit = vi.fn();
+
+    const outcome = await runUploadFlow(makeFile(), new AbortController().signal, {
+      create: async () => ({
+        ok: true,
+        import: created,
+        upload: { url: 'https://storage.example/upload', maxBytes: ACTIVITY_IMPORT_MAX_BYTES },
+      }),
+      upload: async () => ({ ok: false, error: 'upload_failed' }),
+      submit,
+      cancel,
+      onStep: vi.fn(),
+      onProgress: vi.fn(),
+      onImportUpdate: vi.fn(),
+      onHistoryInvalidate: vi.fn(),
+    });
+
+    expect(outcome).toEqual({ kind: 'error', code: 'upload_failed', retryable: true });
+    expect(cancel).toHaveBeenCalledWith(created.id);
+    expect(submit).not.toHaveBeenCalled();
   });
 });
 
