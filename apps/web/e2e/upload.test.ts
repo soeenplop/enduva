@@ -142,9 +142,27 @@ describe.skipIf(stack === undefined)(`file upload (local Supabase${stack ? '' : 
 
     await fileInput(page).setInputFiles(fixturePath('wahoo-elemnt-ride.fit'));
     await page.getByRole('button', { name: 'Cancel upload' }).waitFor();
+
+    // Fail the first server cancel attempt: UI must not claim "Upload cancelled" until the server confirms it.
+    let failNextCancel = true;
+    await page.route('**/_serverFn/**', async (route) => {
+      if (failNextCancel && route.request().method() === 'POST') {
+        failNextCancel = false;
+        await route.fulfill({ status: 500, body: 'unavailable' });
+        return;
+      }
+      await route.continue();
+    });
+
     await page.getByRole('button', { name: 'Cancel upload' }).click();
     releasePut();
 
+    const cancelAlert = page.getByRole('alert').filter({ hasText: 'Cancellation not confirmed' });
+    await cancelAlert.waitFor({ timeout: 10_000 });
+    await page.unroute('**/_serverFn/**');
+
+    // Retrying cancellation for the same import ID confirms it on the server and clears the open slot.
+    await cancelAlert.getByRole('button', { name: 'Retry cancellation' }).click();
     await page.getByRole('heading', { name: 'Upload cancelled' }).waitFor();
     const history = page.getByRole('region', { name: 'Recent imports' });
     await history.getByText('Cancelled').waitFor();
@@ -201,13 +219,19 @@ describe.skipIf(stack === undefined)(`file upload (local Supabase${stack ? '' : 
     await close();
   });
 
-  it('keeps upload controls disabled on consent fetch error and recovers on retry', async () => {
+  it('keeps upload controls disabled on consent fetch or refetch error and recovers on retry', async () => {
     const user = await newUser();
     const { page, errors, close } = await open(user);
 
-    // Fail client-side server-function reads on initial mount (SSR already loaded profile).
+    // Populate the shared consent query cache with a granted consent on /endurance first.
+    await page.goto(`${origin}/endurance`);
+    await page.getByRole('heading', { name: 'No endurance activities yet' }).waitFor();
+
+    // Now fail client-side server-function reads when navigating to /endurance/upload: the refetch error must
+    // disable uploads and show the retry alert despite the cached grant.
     await page.route('**/_serverFn/**', (route) => route.fulfill({ status: 500, body: 'unavailable' }));
-    await page.goto(`${origin}/endurance/upload`);
+    await page.getByRole('link', { name: 'Upload FIT / GPX / TCX' }).first().click();
+    await page.waitForURL(`${origin}/endurance/upload`);
 
     const consentAlert = page
       .getByRole('alert')

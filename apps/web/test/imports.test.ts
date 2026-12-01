@@ -1,8 +1,9 @@
 import type { ActivityImport } from '@enduva/api-client';
 import { ACTIVITY_IMPORT_MAX_BYTES, activityImportErrors, activityImportStatuses } from '@enduva/contracts';
+import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveConsentGate } from '../src/imports/consent';
-import { runUploadFlow, type UploadFlowDeps } from '../src/imports/flow';
+import { type DeferredCancelFailure, runUploadFlow, type UploadFlowDeps } from '../src/imports/flow';
 import type { CreateImportResult } from '../src/imports/functions';
 import {
   importErrorMessage,
@@ -11,6 +12,7 @@ import {
   isCancelledImport,
   isRetryableImportError,
 } from '../src/imports/messages';
+import { syncTerminalImportCaches } from '../src/imports/queries';
 import {
   formatBytes,
   isImportPending,
@@ -113,6 +115,42 @@ describe('resolveConsentGate', () => {
         isError: false,
       }),
     ).toBe('granted');
+    // A failed refetch must win over stale cached grant data so controls disable and show retry.
+    expect(
+      resolveConsentGate({
+        data: [
+          {
+            purpose: 'health_data',
+            granted: true,
+            consentVersion: 'v1',
+            grantedAt: '2026-12-01T00:00:00Z',
+            currentVersion: 'v1',
+          },
+        ],
+        isError: true,
+      }),
+    ).toBe('error');
+  });
+});
+
+describe('syncTerminalImportCaches', () => {
+  it('invalidates fresh cached activities queries immediately when an import completes', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
+    const userId = 'user-1';
+    const activitiesKey = ['activities', userId, 'pages', {}] as const;
+    qc.setQueryData(activitiesKey, { pages: [{ items: [], nextCursor: null }], pageParams: [undefined] });
+    const queryBefore = qc.getQueryCache().find({ queryKey: activitiesKey });
+    expect(queryBefore?.state.isInvalidated).toBe(false);
+    expect(queryBefore?.isStaleByTime(60_000)).toBe(false);
+
+    // Failed import should not invalidate activities.
+    syncTerminalImportCaches(qc, userId, makeImport({ status: 'failed', error: 'invalid_file' }));
+    expect(qc.getQueryCache().find({ queryKey: activitiesKey })?.state.isInvalidated).toBe(false);
+
+    // Completed import must mark the cached activities query invalidated immediately (before any remount).
+    syncTerminalImportCaches(qc, userId, makeImport({ status: 'done', format: 'fit' }));
+    expect(qc.getQueryCache().find({ queryKey: activitiesKey })?.state.isInvalidated).toBe(true);
+    qc.clear();
   });
 });
 
@@ -255,6 +293,71 @@ describe('runUploadFlow cancellation and lifecycle', () => {
     expect(outcome).toEqual({ kind: 'error', code: 'upload_failed', retryable: true });
     expect(cancel).toHaveBeenCalledWith(created.id);
     expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('surfaces cancel_failed with the import ID when server cancellation fails mid-upload', async () => {
+    const created = makeImport({ status: 'awaiting_upload' });
+    const controller = new AbortController();
+    const cancel = vi.fn(async () => ({ ok: false as const, error: 'rate_limited' as const }));
+
+    const outcome = await runUploadFlow(makeFile(), controller.signal, {
+      create: async () => ({
+        ok: true,
+        import: created,
+        upload: { url: 'https://storage.example/upload', maxBytes: ACTIVITY_IMPORT_MAX_BYTES },
+      }),
+      upload: (_url, _file, { signal }) =>
+        new Promise((resolve) => {
+          signal?.addEventListener('abort', () => resolve({ ok: false, error: 'cancelled' }), { once: true });
+          controller.abort();
+        }),
+      submit: vi.fn(),
+      cancel,
+      onStep: vi.fn(),
+      onProgress: vi.fn(),
+      onImportUpdate: vi.fn(),
+      onHistoryInvalidate: vi.fn(),
+    });
+
+    expect(outcome).toEqual({ kind: 'cancel_failed', importId: created.id, code: 'rate_limited' });
+    expect(cancel).toHaveBeenCalledWith(created.id);
+  });
+
+  it('reports deferred cancel failure when create resolves after abort and server cancel fails', async () => {
+    const created = makeImport({ status: 'awaiting_upload' });
+    const controller = new AbortController();
+    let resolveCreate!: (result: CreateImportResult) => void;
+    let deferredCleanup: Promise<void> | undefined;
+    const deferredFailures: DeferredCancelFailure[] = [];
+
+    const pending = runUploadFlow(makeFile(), controller.signal, {
+      create: () =>
+        new Promise<CreateImportResult>((resolve) => {
+          resolveCreate = resolve;
+        }),
+      upload: vi.fn(),
+      submit: vi.fn(),
+      cancel: async () => ({ ok: false, error: 'unavailable' }),
+      onStep: vi.fn(),
+      onProgress: vi.fn(),
+      onImportUpdate: vi.fn(),
+      onHistoryInvalidate: vi.fn(),
+      onDeferredCancelFailed: (failure) => deferredFailures.push(failure),
+      onDeferredCancel: (promise) => {
+        deferredCleanup = promise;
+      },
+    });
+
+    controller.abort();
+    expect(await pending).toEqual({ kind: 'cancelled' });
+
+    resolveCreate({
+      ok: true,
+      import: created,
+      upload: { url: 'https://storage.example/upload', maxBytes: ACTIVITY_IMPORT_MAX_BYTES },
+    });
+    await deferredCleanup;
+    expect(deferredFailures).toEqual([{ importId: created.id, code: 'unavailable' }]);
   });
 });
 

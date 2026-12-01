@@ -16,7 +16,7 @@ import {
   isCancelledImport,
   isRetryableImportError,
 } from './messages';
-import { IMPORT_POLL_MS, importByIdQuery, importsQuery } from './queries';
+import { IMPORT_POLL_MS, importByIdQuery, importsQuery, syncTerminalImportCaches } from './queries';
 import { ACCEPT_EXTENSIONS, formatBytes, isImportPending, uploadFileToSignedUrl, upsertImport } from './upload';
 
 type UploadState =
@@ -25,6 +25,7 @@ type UploadState =
   | { phase: 'polling'; importId: string; file: File }
   | { phase: 'done'; item: ActivityImport; file: File }
   | { phase: 'cancelled'; file: File }
+  | { phase: 'cancel_failed'; importId: string; code: ImportUiError; file: File; cancelling: boolean }
   | { phase: 'error'; code: ImportUiError; file?: File; retryable: boolean };
 
 function handleSessionError(error: 'signed_out' | 'account_changed'): void {
@@ -105,21 +106,12 @@ export function UploadPanel({
   // Synchronize external query caches when the per-ID query reaches a terminal status.
   const trackedId = trackedImport?.id;
   const trackedStatus = trackedImport?.status;
-  const trackedError = trackedImport?.error;
   useEffect(() => {
     if (trackedId === undefined || trackedImport === undefined) return;
     if (trackedStatus === 'done' || trackedStatus === 'failed') {
-      queryClient.setQueryData<ImportList>(importsKey, (current) =>
-        Array.isArray(current) ? upsertImport(current, trackedImport) : [trackedImport],
-      );
-      void queryClient.invalidateQueries({ queryKey: importsKey });
+      syncTerminalImportCaches(queryClient, userId, trackedImport);
     }
-    if (trackedStatus === 'done') {
-      void queryClient.invalidateQueries({ queryKey: ['activities', userId] });
-    } else if (trackedStatus === 'failed' && trackedError === 'consent_required') {
-      void queryClient.invalidateQueries({ queryKey: consentsQuery(userId).queryKey });
-    }
-  }, [importsKey, queryClient, trackedError, trackedId, trackedImport, trackedStatus, userId]);
+  }, [queryClient, trackedId, trackedImport, trackedStatus, userId]);
 
   function cacheImport(item: ActivityImport) {
     queryClient.setQueryData<ImportList>(importsKey, (current) =>
@@ -158,12 +150,20 @@ export function UploadPanel({
       onImportUpdate: cacheImport,
       onHistoryInvalidate: () => void queryClient.invalidateQueries({ queryKey: importsKey }),
       onSessionError: handleSessionError,
+      onDeferredCancelFailed: ({ importId, code }) => {
+        if (abortRef.current !== controller) return;
+        setState({ phase: 'cancel_failed', importId, code, file, cancelling: false });
+      },
     });
 
     if (abortRef.current !== controller) return;
     if (outcome.kind === 'session_error') return handleSessionError(outcome.error);
     if (outcome.kind === 'cancelled') {
       setState({ phase: 'cancelled', file });
+      return;
+    }
+    if (outcome.kind === 'cancel_failed') {
+      setState({ phase: 'cancel_failed', importId: outcome.importId, code: outcome.code, file, cancelling: false });
       return;
     }
     if (outcome.kind === 'error') {
@@ -173,12 +173,34 @@ export function UploadPanel({
       return;
     }
     if (outcome.kind === 'done') {
-      void queryClient.invalidateQueries({ queryKey: ['activities', userId] });
+      syncTerminalImportCaches(queryClient, userId, outcome.import);
       setState({ phase: 'done', item: outcome.import, file });
       return;
     }
     queryClient.setQueryData(importByIdQuery(userId, outcome.import.id).queryKey, outcome.import);
     setState({ phase: 'polling', importId: outcome.import.id, file });
+  }
+
+  async function retryCancel(importId: string, file: File) {
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setState({ phase: 'cancel_failed', importId, code: 'unavailable', file, cancelling: true });
+    const cancelled = await cancelImport({ data: { userId, importId } }).catch(
+      () => ({ ok: false, error: 'unavailable' }) as const,
+    );
+    void queryClient.invalidateQueries({ queryKey: importsKey });
+    if (abortRef.current !== controller) return;
+    if (cancelled.ok) {
+      cacheImport(cancelled.import);
+      setState({ phase: 'cancelled', file });
+      return;
+    }
+    if (cancelled.error === 'signed_out' || cancelled.error === 'account_changed') {
+      handleSessionError(cancelled.error);
+      return;
+    }
+    const code: ImportUiError = cancelled.error === 'not_found' ? 'unavailable' : cancelled.error;
+    setState({ phase: 'cancel_failed', importId, code, file, cancelling: false });
   }
 
   function reset() {
@@ -333,6 +355,35 @@ export function UploadPanel({
           >
             <Icon name="refresh" size={18} />
             {m.import_retry()}
+          </button>
+          <button type="button" className={secondaryButton} onClick={reset}>
+            {m.import_choose_another()}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (view.phase === 'cancel_failed') {
+    return (
+      <section role="alert" className={`${card} flex flex-col gap-4 border-danger`}>
+        <div className="flex items-center gap-2 text-danger">
+          <Icon name="error" size={22} />
+          <h2 className="text-lead">{m.import_cancel_failed_title()}</h2>
+        </div>
+        <p className="text-small font-semibold break-all text-muted">{view.file.name}</p>
+        <p className="text-body-md text-muted">
+          {m.import_cancel_failed_text()} {importErrorMessage(view.code)}
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            className={`${primaryButton} gap-2`}
+            disabled={view.cancelling}
+            onClick={() => void retryCancel(view.importId, view.file)}
+          >
+            <Icon name="refresh" size={18} />
+            {view.cancelling ? m.import_cancelling() : m.import_retry_cancel()}
           </button>
           <button type="button" className={secondaryButton} onClick={reset}>
             {m.import_choose_another()}
