@@ -57,11 +57,13 @@ export async function setConsent(
   purpose: ConsentPurpose,
   consentVersion: string | null,
   source: ConsentSource,
-  times: { readonly revokedAt?: Date; readonly grantedAt?: Date } = {},
+  times: { readonly revokedAt?: Date | string; readonly grantedAt?: Date | string } = {},
 ): Promise<void> {
   const named = times.revokedAt !== undefined || times.grantedAt !== undefined;
-  const name = (setting: string, at: Date | undefined) =>
-    tx.execute(sql`select set_config(${setting}, ${at === undefined ? '' : at.toISOString()}, true)`);
+  const name = (setting: string, at: Date | string | undefined) =>
+    tx.execute(
+      sql`select set_config(${setting}, ${at === undefined ? '' : typeof at === 'string' ? at : at.toISOString()}, true)`,
+    );
   if (named) {
     await name('app.revoked_at', times.revokedAt);
     await name('app.granted_at', times.grantedAt);

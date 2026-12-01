@@ -28,8 +28,13 @@ export const PrivacyEvent = z.discriminatedUnion('type', [
 ]);
 export type PrivacyEvent = z.output<typeof PrivacyEvent>;
 
-/** An event as stored: its log position and idempotency key. */
-export type LoggedEvent = PrivacyEvent & { readonly seq: bigint; readonly id: string; readonly recordedAt: Date };
+/** An event as stored: its log position, idempotency key and timestamp (both Date and exact Postgres text). */
+export type LoggedEvent = PrivacyEvent & {
+  readonly seq: bigint;
+  readonly id: string;
+  readonly recordedAt: Date;
+  readonly recordedAtText: string;
+};
 
 export interface PrivacyLog {
   /**
@@ -157,15 +162,24 @@ export function postgresPrivacyLog(connectionString: string, max = 2): PrivacyLo
               user_id: string;
               payload: Record<string, unknown>;
               recorded_at: Date;
+              recorded_at_text: string;
             }>(
-              `select seq::text, id, type, user_id, payload, recorded_at from privacy_events
+              `select seq::text, id, type, user_id, payload, recorded_at,
+                      to_char(recorded_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as recorded_at_text
+               from privacy_events
                where seq > $1 order by privacy_events.seq limit ${PAGE}`,
               [after],
             )
             .catch(unprovisioned);
           for (const row of rows) {
             const event = PrivacyEvent.parse({ ...row.payload, type: row.type, userId: row.user_id });
-            yield { ...event, seq: BigInt(row.seq), id: row.id, recordedAt: row.recorded_at };
+            yield {
+              ...event,
+              seq: BigInt(row.seq),
+              id: row.id,
+              recordedAt: row.recorded_at,
+              recordedAtText: row.recorded_at_text,
+            };
           }
           if (rows.length < PAGE) break;
           after = rows.at(-1)!.seq;

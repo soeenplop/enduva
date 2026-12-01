@@ -94,7 +94,7 @@ describe.skipIf(!available)(`database (e2e, local Supabase${available ? '' : ': 
   it('is ready when the database answers through the transaction pooler', async () => {
     const res = await http(app).get('/v1/health/ready');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok' });
+    expect(res.body).toEqual({ status: 'ok', privacyLog: 'unconfigured' });
   });
 
   it('is not ready when the pool logs in as another role', async () => {

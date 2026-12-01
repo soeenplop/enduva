@@ -14,7 +14,7 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/health`.
     /// - Remark: Generated from `#/paths//v1/health/get(getHealth)`.
     func getHealth(_ input: Operations.getHealth.Input) async throws -> Operations.getHealth.Output
-    /// Readiness: the database is reachable
+    /// Readiness: the database is reachable and the privacy event log, if enabled, is usable
     ///
     /// - Remark: HTTP `GET /v1/health/ready`.
     /// - Remark: Generated from `#/paths//v1/health/ready/get(getReadiness)`.
@@ -177,7 +177,7 @@ extension APIProtocol {
     public func getHealth(headers: Operations.getHealth.Input.Headers = .init()) async throws -> Operations.getHealth.Output {
         try await getHealth(Operations.getHealth.Input(headers: headers))
     }
-    /// Readiness: the database is reachable
+    /// Readiness: the database is reachable and the privacy event log, if enabled, is usable
     ///
     /// - Remark: HTTP `GET /v1/health/ready`.
     /// - Remark: Generated from `#/paths//v1/health/ready/get(getReadiness)`.

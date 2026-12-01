@@ -195,11 +195,14 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
   // A failing purge (e.g. Apple down for its revocation) waits and lets the deletions behind it run.
   const backoff = new RetryBackoff();
   // Deletions that reached the privacy event log but not the database (the request stopped in between).
+  // Disabled mode (PRIVACY_LOG_ENABLED=false, ADR-0007 → Modes): no connection to the log at all.
   const reconciler =
-    env.PRIVACY_LOG_DATABASE_URL === undefined
+    !env.PRIVACY_LOG_ENABLED || env.PRIVACY_LOG_DATABASE_URL === undefined
       ? undefined
       : new DeletionReconciler(postgresPrivacyLog(env.PRIVACY_LOG_DATABASE_URL), db);
-  if (reconciler === undefined) logger.warn('privacy event log not configured: deletions are not reconciled from it');
+  if (!env.PRIVACY_LOG_ENABLED) logger.info('privacy event log disabled: deletions are not logged or reconciled');
+  else if (reconciler === undefined)
+    logger.warn('privacy event log not configured: deletions are not reconciled from it');
   const deletePendingAccounts = async (): Promise<void> => {
     try {
       const recorded = (await reconciler?.run()) ?? 0;

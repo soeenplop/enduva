@@ -27,6 +27,8 @@ x-api-env: &api-env
   # relays to the host's Supabase.
   AUTH_ISSUER: http://127.0.0.1:54321/auth/v1
   # The privacy event log's own Postgres below (ADR-0007), as its runtime role with its local password. Not a secret.
+  # `PRIVACY_LOG_ENABLED=false docker compose … up` runs the API without the log (ADR-0007 → Modes).
+  PRIVACY_LOG_ENABLED: ${PRIVACY_LOG_ENABLED:-true}
   PRIVACY_LOG_DATABASE_URL: postgresql://privacy_log_app:enduva-local-privacy-log-app@privacy-log:5432/privacy_log
 
 services:
@@ -110,6 +112,7 @@ services:
       NODE_ENV: production
       # The seeded local password of the worker login (supabase/seed.sql). Not a secret.
       DATABASE_URL: postgresql://enduva_worker_login:enduva-local-worker@host.docker.internal:54322/postgres
+      PRIVACY_LOG_ENABLED: ${PRIVACY_LOG_ENABLED:-true}
       PRIVACY_LOG_DATABASE_URL: postgresql://privacy_log_app:enduva-local-privacy-log-app@privacy-log:5432/privacy_log
     command: [--enable-source-maps, dist/worker.js]
     healthcheck:

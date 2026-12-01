@@ -39,6 +39,7 @@ process with exit code 1 and a list of the offending variable names (never their
 | `AUTH_ISSUER` | required | Supabase Auth issuer, compared exactly with a token's `iss`: `https://<project-ref>.supabase.co/auth/v1`, locally `http://127.0.0.1:54321/auth/v1`. https only, except on a loopback host; no trailing slash. The JWKS comes from `<issuer>/.well-known/jwks.json` |
 | `GLITCHTIP_DSN` | empty | DSN of the GlitchTip `api` project. Empty or unset turns error tracking off (see Error tracking) |
 | `SUPABASE_URL` + `SUPABASE_SECRET_KEY` | unset | Supabase project URL and secret key, set together, for Storage: the API streams data exports to their owner (see Data export). Unset: downloads answer `503 storage_unavailable`. The key is never logged |
+| `PRIVACY_LOG_ENABLED` | `true` | `false` turns the privacy event log off (ADR-0007 → Modes): no connection to it, deletions and consent changes proceed unlogged, the worker doesn't reconcile, readiness reports `"privacyLog": "disabled"`, and `dist/privacy-replay.js` refuses to run. API and worker |
 | `PRIVACY_LOG_DATABASE_URL` | unset | The privacy event log's own Postgres as its runtime role (see Privacy event log), for the API and the worker. Unset or unreachable: `DELETE /v1/me` and `PUT /v1/me/consents/{purpose}` answer `503 privacy_log_unavailable` and change nothing, and the worker doesn't reconcile deletions from the log. Never logged |
 | `APPLE_SIGNIN_TEAM_ID`, `APPLE_SIGNIN_KEY_ID`, `APPLE_SIGNIN_P8`, `APPLE_TOKEN_ENCRYPTION_KEY` | unset | Sign in with Apple, set together (see Sign in with Apple). The `.p8` is base64 of the PEM; the token key is 32 bytes, base64. Unset: `POST /v1/me/apple/tokens` answers `503 apple_unavailable`. Never logged |
 | `APPLE_IOS_CLIENT_ID` / `APPLE_WEB_CLIENT_ID` | `de.enduva.app` / `de.enduva.web` | Apple client IDs: the bundle ID and the web Services ID |
@@ -90,6 +91,19 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   privacy writes answer `503 privacy_log_unavailable` with an error naming the cause, and a deploy that recreated the
   log stops at the provisioning step; recovery in ADR-0007. The e2e tests provision a database of their own on the local Supabase
   Postgres as the stand-in, all with one local identity (`PRIVACY_LOG_INSTANCE_ID`, local stacks only).
+- **Privacy-log replay** ([`src/privacy-replay.ts`](src/privacy-replay.ts), [`src/privacy-log/replay.ts`](src/privacy-log/replay.ts)):
+  after any restore of the Supabase database or Storage, run `node dist/privacy-replay.js` (same image) **with the
+  API and the worker stopped** and before they start. It applies the **entire** log, idempotently: every deleted
+  account gets its marker and is purged again (also if the restored marker says complete, since Storage may be
+  older); with no worker running, restored `active` jobs of those users are stale and are deleted too. Each user's
+  consent per purpose is set to its latest event, a withdrawal at its logged time (an Auth user without a profile gets
+  one; users the restored Auth doesn't have are skipped), and each health-data purge is re-run up to its time. It
+  refuses a log with purge events until the purge job (issue #212) is plugged in. Needs `API_DATABASE_URL` (API
+  login), `WORKER_DATABASE_URL` (worker login, session pooler), `PRIVACY_LOG_DATABASE_URL` (runtime role),
+  `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and the Apple variables (revocation). It logs counts only. Exit code 0: all
+  applied, the API and the worker may start. 1: it failed (an unprovisioned or replaced log, a restored database not bound to a log: name the verified log's identity in `PRIVACY_LOG_EXPECTED_INSTANCE`, Auth or Storage down, …); fix the
+  cause and run it again, it resumes. 2: deletions are still pending; keep the system in maintenance mode, make sure
+  no worker runs, and run it again.
 - **Sign in with Apple** (0.14, [`src/apple`](src/apple)): before deleting the rows, the purge revokes every stored
   Apple refresh token with Apple (`/auth/revoke`, TN3194) under the client ID it was issued to. A failed revocation
   keeps the deletion pending and the token stored, and retries; so do a missing Apple configuration and a token that
