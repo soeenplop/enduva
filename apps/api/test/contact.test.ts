@@ -18,9 +18,14 @@ const requestUrl = (input: string | URL | Request) =>
 /** Stands in for Cloudflare's siteverify and Resend, the only two hosts the route calls. */
 function stubProviders({
   captcha = true,
-  action = 'contact' as string | null,
-  hostname = 'enduva.de' as string | null,
+  action = 'contact',
+  hostname = 'enduva.de',
   mailStatus = 200,
+}: {
+  captcha?: boolean;
+  action?: string | null;
+  hostname?: string | null;
+  mailStatus?: number;
 } = {}) {
   const fetchMock = vi.fn(async (input: string | URL | Request, _init?: RequestInit) => {
     const url = requestUrl(input);
