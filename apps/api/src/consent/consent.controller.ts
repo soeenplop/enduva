@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Param, Put } from '@nestjs/common';
+import { Body, Controller, Get, Header, Inject, Param, Put, Req } from '@nestjs/common';
 import {
   type Consent,
   type ConsentList,
@@ -10,7 +10,9 @@ import {
 import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
-import { RequestTx } from '../db/request-transaction.js';
+import { type IdentifiedRequest, RequestTx } from '../db/request-transaction.js';
+import type { PrivacyLog } from '../privacy-log/log.js';
+import { PRIVACY_LOG, recordPrivacyEvent } from '../privacy-log/privacy-log.module.js';
 import { ProblemException } from '../problem/problem.js';
 
 type ActiveRow = {
@@ -43,6 +45,8 @@ function toConsent(purpose: ConsentPurpose, row: ActiveRow | undefined): Consent
  */
 @Controller('me/consents')
 export class ConsentController {
+  constructor(@Inject(PRIVACY_LOG) private readonly privacyLog: PrivacyLog | undefined) {}
+
   @Get()
   @Header('Cache-Control', 'no-store')
   async list(@RequestTx() tx: Transaction): Promise<ConsentList> {
@@ -56,13 +60,32 @@ export class ConsentController {
    */
   @Put(':purpose')
   @Header('Cache-Control', 'no-store')
-  async update(@RequestTx() tx: Transaction, @Param('purpose') param: string, @Body() body: unknown): Promise<Consent> {
+  async update(
+    @RequestTx() tx: Transaction,
+    @Req() request: IdentifiedRequest,
+    @Param('purpose') param: string,
+    @Body() body: unknown,
+  ): Promise<Consent> {
     const purpose = ConsentPurpose.safeParse(param);
     const parsed = ConsentUpdate.safeParse(body);
     if (!purpose.success || !parsed.success) throw new ProblemException('bad_request');
     const { granted, consentVersion, source } = parsed.data;
     if (granted && consentVersion !== consentVersions[purpose.data])
       throw new ProblemException('consent_version_outdated');
+    const userId = request.claims!.sub;
+    // Changes of one user's purpose run one at a time from before the log write until the commit, so the log's order
+    // is the order in which they took effect (replay applies the last one). Also without any consent row yet.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`consent:${userId}:${purpose.data}`}, 0))`);
+    // Durable in the privacy event log before the consent changes, so a restore can't undo the user's choice. Also
+    // when nothing changes: replay sets the latest choice per purpose, and an extra identical event is harmless.
+    await recordPrivacyEvent(this.privacyLog, tx, {
+      type: 'consent_change',
+      userId,
+      purpose: purpose.data,
+      granted,
+      consentVersion: consentVersion ?? null,
+      source,
+    });
     // A grant withdraws only an active grant of another version; a withdrawal withdraws any.
     await tx.execute(
       sql`update app.consents set revoked_at = now(), revoked_source = ${source}

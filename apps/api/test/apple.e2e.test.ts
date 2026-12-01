@@ -16,6 +16,7 @@ import { decryptToken } from '../src/apple/token-crypto.js';
 import { loadWorkerEnv } from '../src/config/env.js';
 import { type AppleStub, ENCRYPTION_KEY, KEY_ID, P8_BASE64, startAppleStub, TEAM_ID } from './apple-stub.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
+import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
@@ -43,7 +44,11 @@ describe.skipIf(auth === undefined)('Sign in with Apple tokens (e2e, local Supab
   beforeAll(async () => {
     if (auth === undefined) return;
     apple = await startAppleStub();
-    const base = { DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth.issuer };
+    const base = {
+      DATABASE_URL: LOCAL_POOLER_URL,
+      AUTH_ISSUER: auth.issuer,
+      PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
+    };
     app = await createTestApp(testEnv({ ...base, ...appleEnv() }));
     unconfigured = await createTestApp(testEnv(base));
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });

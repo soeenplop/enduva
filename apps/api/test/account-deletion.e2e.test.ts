@@ -7,12 +7,26 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { authUserDeleter } from '../src/account-deletion/auth-admin.js';
-import { type PurgeDeps, RetryBackoff, runPendingDeletions, withActiveUser } from '../src/account-deletion/purge.js';
+import {
+  purgeAccount,
+  type PurgeDeps,
+  RetryBackoff,
+  runPendingDeletions,
+  withActiveUser,
+} from '../src/account-deletion/purge.js';
 import { createFirstProfile } from '../src/auth/account-status.js';
+import { DeletionReconciler } from '../src/account-deletion/reconcile.js';
+import { randomUUID } from 'node:crypto';
+
+import pg from 'pg';
+
+import { PrivacyLogMismatchError } from '../src/privacy-log/binding.js';
+import { accountDeletionEventId, type PrivacyLog, postgresPrivacyLog } from '../src/privacy-log/log.js';
 import { deleteUserObjects, supabaseStorage } from '../src/storage/storage.js';
 import { seedActivity } from './activity-fixtures.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
-import { createTestApp, http, testEnv } from './support.js';
+import { privacyLogStandIn, type StandIn } from './privacy-log-standin.js';
+import { createTestApp, http, testEnv, UNREACHABLE_DATABASE_URL } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
@@ -26,11 +40,17 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
   let admin: Database;
   let api: Database;
   let deps: PurgeDeps;
+  let standIn: StandIn;
+  let log: PrivacyLog;
   const users: string[] = [];
 
   beforeAll(async () => {
     if (auth === undefined) return;
-    app = await createTestApp(testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth.issuer }));
+    standIn = await privacyLogStandIn();
+    log = postgresPrivacyLog(standIn.url);
+    app = await createTestApp(
+      testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth.issuer, PRIVACY_LOG_DATABASE_URL: standIn.url }),
+    );
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
     api = createDatabase({ connectionString: LOCAL_POOLER_URL, max: 2 });
     deps = {
@@ -54,7 +74,8 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
       await admin.execute(sql`delete from app.account_deletions where user_id in (${ids})`);
       await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
     }
-    await Promise.all([admin?.$client.end(), api?.$client.end(), deps?.db.$client.end()]);
+    await Promise.all([admin?.$client.end(), api?.$client.end(), deps?.db.$client.end(), log?.close()]);
+    await standIn?.drop();
   });
 
   async function user(): Promise<Session> {
@@ -154,6 +175,10 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     const accepted = await deleteMe(doomed, { confirmation: 'DELETE' });
     expect(accepted.status).toBe(202);
     expect(accepted.text).toBe('');
+    // Recorded outside the main database first, so a restore can't bring the account back (G1.3).
+    const logged: string[] = [];
+    for await (const event of log.events()) if (event.userId === doomed.userId) logged.push(event.type);
+    expect(logged).toEqual(['account_deletion']);
     // Refused at once: its device is revoked, and the account is disabled before any data is gone.
     expect((await getMe(doomed)).body).toMatchObject({ status: 401, code: 'device_revoked' });
 
@@ -205,6 +230,143 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     expect(await jobsLeft(otherJobs)).toBe(2);
     expect((await getMe(other)).status).toBe(200);
     expect(await withActiveUser(deps.db, other.userId, () => Promise.resolve('ran'))).toBe('ran');
+  });
+
+  it('completes a deletion whose request stopped after the log write, and stores one event per user', async () => {
+    const [stopped, retried] = [await user(), await user()];
+    await fillAccount(stopped);
+    expect((await getMe(retried)).status).toBe(200);
+    // Both requests wrote their event, then the process stopped before the commit: no marker, the accounts work.
+    for (const session of [stopped, retried])
+      await log.append({ type: 'account_deletion', userId: session.userId }, accountDeletionEventId(session.userId));
+    expect((await getMe(stopped)).status).toBe(200);
+
+    // A retry stores no second event.
+    expect((await deleteMe(retried, { confirmation: 'DELETE' })).status).toBe(202);
+    const types: Record<string, number> = {};
+    for await (const event of log.events())
+      if (event.userId === retried.userId) types[event.type] = (types[event.type] ?? 0) + 1;
+    expect(types).toEqual({ account_deletion: 1 });
+
+    // Without a retry, the worker finds the event, records the deletion as the request would have, and purges.
+    expect(await new DeletionReconciler(log, deps.db).run()).toBe(1);
+    expect((await getMe(stopped)).body).toMatchObject({ status: 401, code: 'device_revoked' });
+    // Only these users: other suites' pending deletions are theirs to purge.
+    await purgeAccount(deps, stopped.userId);
+    await purgeAccount(deps, retried.userId);
+    const { rows } = await admin.execute<{ completed: boolean }>(
+      sql`select completed_at is not null as completed from app.account_deletions where user_id = ${stopped.userId}`,
+    );
+    expect(rows).toEqual([{ completed: true }]);
+    expect(await new DeletionReconciler(log, deps.db).run()).toBe(0);
+  });
+
+  it('finds a deletion event that committed after a later one', async () => {
+    const late = await user();
+    expect((await getMe(late)).status).toBe(200);
+    const reconciler = new DeletionReconciler(log, deps.db);
+    await reconciler.run();
+    // The deletion's insert takes its seq first but commits last, after a later event and a reconciler run.
+    const writer = new pg.Client({ connectionString: standIn.ownerUrl });
+    await writer.connect();
+    try {
+      await writer.query('begin');
+      await writer.query(`insert into privacy_events (id, type, user_id) values ($1, 'account_deletion', $2)`, [
+        accountDeletionEventId(late.userId),
+        late.userId,
+      ]);
+      await log.append({ type: 'account_deletion', userId: randomUUID() });
+      await reconciler.run();
+      expect((await getMe(late)).status).toBe(200);
+      await writer.query('commit');
+    } finally {
+      await writer.end();
+    }
+    expect(await reconciler.run()).toBe(1);
+    expect((await getMe(late)).body).toMatchObject({ status: 401, code: 'device_revoked' });
+    expect(await purgeAccount(deps, late.userId)).toBe(true);
+  });
+
+  it('answers 202 when the worker recorded the deletion while the request was still open', async () => {
+    const racing = await user();
+    expect((await getMe(racing)).status).toBe(200);
+    const reconcilingLog: PrivacyLog = {
+      ...log,
+      async append(event, id) {
+        await log.append(event, id);
+        // The worker runs between the request's log write and its marker insert.
+        await new DeletionReconciler(log, deps.db).run();
+      },
+      events: (options) => log.events(options),
+      close: () => Promise.resolve(),
+    };
+    const raced = await createTestApp(
+      testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth!.issuer, PRIVACY_LOG_DATABASE_URL: standIn.url }),
+      { privacyLog: reconcilingLog },
+    );
+    try {
+      const res = await http(raced)
+        .delete('/v1/me')
+        .set('authorization', `Bearer ${racing.accessToken}`)
+        .send({ confirmation: 'DELETE' });
+      expect(res.status).toBe(202);
+    } finally {
+      await raced.close();
+    }
+    expect(await purgeAccount(deps, racing.userId)).toBe(true);
+  });
+
+  it('refuses a privacy event log that replaced the one this database is bound to', async () => {
+    // Bound to the stand-in's identity (the worker binds on its first run).
+    await new DeletionReconciler(log, deps.db).run();
+    // The log volume was lost: a deploy recreates and provisions an empty log, with a new identity.
+    const replaced = await privacyLogStandIn({ instanceId: randomUUID() });
+    const replacedLog = postgresPrivacyLog(replaced.url);
+    const kept = await user();
+    const app2 = await createTestApp(
+      testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth!.issuer, PRIVACY_LOG_DATABASE_URL: replaced.url }),
+    );
+    try {
+      const res = await http(app2)
+        .delete('/v1/me')
+        .set('authorization', `Bearer ${kept.accessToken}`)
+        .send({ confirmation: 'DELETE' });
+      expect(res.body).toMatchObject({ status: 503, code: 'privacy_log_unavailable' });
+      const consent = await http(app2)
+        .put('/v1/me/consents/ai_coach')
+        .set('authorization', `Bearer ${kept.accessToken}`)
+        .send({ granted: false, source: 'web' });
+      expect(consent.body).toMatchObject({ status: 503, code: 'privacy_log_unavailable' });
+      expect(await replacedLog.deletedUserIds()).toEqual([]);
+      await expect(new DeletionReconciler(replacedLog, deps.db).run()).rejects.toBeInstanceOf(PrivacyLogMismatchError);
+    } finally {
+      await app2.close();
+      await replacedLog.close();
+      await replaced.drop();
+    }
+  });
+
+  it('records no deletion while the privacy event log is unreachable', async () => {
+    const down = await createTestApp(
+      testEnv({
+        DATABASE_URL: LOCAL_POOLER_URL,
+        AUTH_ISSUER: auth!.issuer,
+        PRIVACY_LOG_DATABASE_URL: UNREACHABLE_DATABASE_URL,
+      }),
+    );
+    try {
+      const kept = await user();
+      const res = await http(down)
+        .delete('/v1/me')
+        .set('authorization', `Bearer ${kept.accessToken}`)
+        .send({ confirmation: 'DELETE' });
+      expect(res.body).toMatchObject({ status: 503, code: 'privacy_log_unavailable' });
+      const { rows } = await admin.execute(sql`select from app.account_deletions where user_id = ${kept.userId}`);
+      expect(rows).toEqual([]);
+      expect((await getMe(kept)).status).toBe(200);
+    } finally {
+      await down.close();
+    }
   });
 
   it("doesn't let a purge that keeps failing hold up the deletions behind it", async () => {
