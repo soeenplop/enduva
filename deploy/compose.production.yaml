@@ -23,8 +23,9 @@ services:
       # Transaction pooler as enduva_api_login (apps/api README, Environment).
       DATABASE_URL: ${API_DATABASE_URL:?}
       AUTH_ISSUER: ${AUTH_ISSUER:?}
-      # Traefik's own address(es) only, never the dokploy-network subnet (apps/api README, Client IPs).
-      TRUST_PROXY: ${TRUST_PROXY:-}
+      # Traefik's own address(es) only, never the dokploy-network subnet (apps/api README, Client IPs). Required so
+      # public per-IP rate limits (e.g. POST /v1/contact) bucket each visitor separately instead of Traefik's peer IP.
+      TRUST_PROXY: ${TRUST_PROXY:?}
       # GlitchTip DSN of the `api` project; empty turns error tracking off (apps/api README, Error tracking).
       GLITCHTIP_DSN: ${API_GLITCHTIP_DSN:-}
       # Storage, server side only: the API streams private files (data exports) to their owner (apps/api README,

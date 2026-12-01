@@ -32,9 +32,11 @@ const TURNSTILE_SCRIPT_GLOB = 'https://challenges.cloudflare.com/turnstile/v0/ap
 const TURNSTILE_STUB = `
   window.__turnstileResets = 0;
   window.__turnstileTokens = 0;
+  window.__turnstileAction = null;
   window.turnstile = {
     render(el, opts) {
       el.dataset.turnstileSize = opts.size;
+      window.__turnstileAction = opts.action ?? null;
       el.textContent = 'turnstile-stub';
       window.__turnstileCallback = (token) => {
         opts.callback(token);
@@ -115,13 +117,22 @@ describe('contact form', () => {
 
     await page.goto(`${origin}/en/contact/`);
     await waitForTokens(page, 1);
+    expect(
+      await page.evaluate(() => (window as unknown as { __turnstileAction: string | null }).__turnstileAction),
+    ).toBe('contact');
+    // Live region is mounted and exposed before status text changes (not display:none).
+    const statusRegion = page.getByRole('status');
+    expect(await statusRegion.count()).toBe(1);
+    expect(await statusRegion.evaluate((el) => getComputedStyle(el).display)).not.toBe('none');
     await page.getByLabel('Name (optional)', { exact: true }).fill('  Erika  ');
     await page.getByLabel('Email address', { exact: true }).fill('erika@example.org');
     await page.getByLabel('Message', { exact: true }).fill('Hello Enduva team');
     await page.getByRole('button', { name: 'Send message' }).click();
 
-    await page.getByRole('status').waitFor();
-    expect(await page.getByRole('status').textContent()).toContain('your message has arrived');
+    await page.waitForFunction(() =>
+      document.querySelector('[role="status"]')?.textContent?.includes('your message has arrived'),
+    );
+    expect(await statusRegion.textContent()).toContain('your message has arrived');
     expect(posted).toEqual([
       {
         name: 'Erika',

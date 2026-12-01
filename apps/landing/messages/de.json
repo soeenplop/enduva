@@ -134,7 +134,7 @@
   "contact_email_title": "E-Mail",
   "contact_email_body": "Du kannst uns auch direkt schreiben.",
   "contact_privacy_title": "Datenschutz",
-  "contact_privacy_body": "Wir verwenden deinen Namen, deine E-Mail-Adresse und deine Nachricht nur, um deine Anfrage zu beantworten. Das Formular schickt sie über unseren E-Mail-Dienstleister Resend (Auftragsverarbeiter, Versand über die Region Irland) als E-Mail an unser Postfach. Unser Server speichert die Nachricht nicht und schreibt ihren Inhalt in keine Logs. Zum Schutz vor Spam lädt das Formular Cloudflare Turnstile, das dafür technische Signale wie deine IP-Adresse auswertet.",
+  "contact_privacy_body": "Wir verwenden deinen Namen, deine E-Mail-Adresse und deine Nachricht nur, um deine Anfrage zu beantworten. Unser Server speichert die Nachricht nicht und schreibt ihren Inhalt in keine Logs. Für den Versand an unser Postfach nutzt das Formular den E-Mail-Dienstleister Resend (Auftragsverarbeiter; Versand über die Region Irland, reguläre Aufbewahrung von Versandprotokollen und Nachrichteninhalten in den USA gemäß Resend-Bedingungen, in der Regel bis zu 30 Tage). Zum Schutz vor Spam lädt das Formular Cloudflare Turnstile, das dafür technische Signale wie deine IP-Adresse auswertet.",
   "contact_privacy_link": "Mehr in der Datenschutzerklärung",
   "back_home": "Zurück zur Startseite"
 }

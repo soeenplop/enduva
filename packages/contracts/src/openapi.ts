@@ -149,7 +149,7 @@ export const openApiDocument = createDocument(
           operationId: 'sendContactMessage',
           summary: "Send a message through the landing page's contact form",
           description:
-            "Public, for the landing page's origin (CORS). Checks the Turnstile token, then mails the message to the operator with `Reply-To` set to `email`. Nothing is stored and the message never reaches the logs. A filled-in honeypot (`website`) is answered like a delivery but dropped. Limited to a few requests per client IP.",
+            "Public, JSON-only, for the landing page's origin (CORS). Checks the Turnstile token (bound to the `contact` action and configured landing hostnames), then mails the message to the operator via Resend with `Reply-To` set to `email`. Enduva's database and logs never store the message (delivery logs remain subject to Resend's provider retention). A filled-in honeypot (`website`) is answered like a delivery but dropped. Limited to a few requests per client IP.",
           security: [],
           requestBody: { required: true, content: { 'application/json': { schema: ContactMessage } } },
           responses: {
@@ -158,8 +158,9 @@ export const openApiDocument = createDocument(
               headers: z.object({ 'Cache-Control': noStore }),
             },
             '400': problem(
-              '`bad_request`: invalid body, echoes no input. `captcha_failed`: Turnstile refused the token',
+              '`bad_request`: invalid body, echoes no input. `captcha_failed`: Turnstile refused the token or context did not match',
             ),
+            '415': problem('`unsupported_media_type`: `Content-Type` must be `application/json`'),
             '429': throttled,
             '503': problem('`contact_unavailable`: not configured, or Turnstile or the mail provider failed'),
             default: problem('Any other error'),

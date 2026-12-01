@@ -21,7 +21,7 @@ public protocol APIProtocol: Sendable {
     func getReadiness(_ input: Operations.getReadiness.Input) async throws -> Operations.getReadiness.Output
     /// Send a message through the landing page's contact form
     ///
-    /// Public, for the landing page's origin (CORS). Checks the Turnstile token, then mails the message to the operator with `Reply-To` set to `email`. Nothing is stored and the message never reaches the logs. A filled-in honeypot (`website`) is answered like a delivery but dropped. Limited to a few requests per client IP.
+    /// Public, JSON-only, for the landing page's origin (CORS). Checks the Turnstile token (bound to the `contact` action and configured landing hostnames), then mails the message to the operator via Resend with `Reply-To` set to `email`. Enduva's database and logs never store the message (delivery logs remain subject to Resend's provider retention). A filled-in honeypot (`website`) is answered like a delivery but dropped. Limited to a few requests per client IP.
     ///
     /// - Remark: HTTP `POST /v1/contact`.
     /// - Remark: Generated from `#/paths//v1/contact/post(sendContactMessage)`.
@@ -193,7 +193,7 @@ extension APIProtocol {
     }
     /// Send a message through the landing page's contact form
     ///
-    /// Public, for the landing page's origin (CORS). Checks the Turnstile token, then mails the message to the operator with `Reply-To` set to `email`. Nothing is stored and the message never reaches the logs. A filled-in honeypot (`website`) is answered like a delivery but dropped. Limited to a few requests per client IP.
+    /// Public, JSON-only, for the landing page's origin (CORS). Checks the Turnstile token (bound to the `contact` action and configured landing hostnames), then mails the message to the operator via Resend with `Reply-To` set to `email`. Enduva's database and logs never store the message (delivery logs remain subject to Resend's provider retention). A filled-in honeypot (`website`) is answered like a delivery but dropped. Limited to a few requests per client IP.
     ///
     /// - Remark: HTTP `POST /v1/contact`.
     /// - Remark: Generated from `#/paths//v1/contact/post(sendContactMessage)`.

@@ -16,11 +16,21 @@ const requestUrl = (input: string | URL | Request) =>
   typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
 
 /** Stands in for Cloudflare's siteverify and Resend, the only two hosts the route calls. */
-function stubProviders({ captcha = true, mailStatus = 200 } = {}) {
+function stubProviders({
+  captcha = true,
+  action = 'contact' as string | null,
+  hostname = 'enduva.de' as string | null,
+  mailStatus = 200,
+} = {}) {
   const fetchMock = vi.fn(async (input: string | URL | Request, _init?: RequestInit) => {
     const url = requestUrl(input);
     if (url.startsWith('https://challenges.cloudflare.com/'))
-      return Response.json({ success: captcha, 'error-codes': captcha ? [] : ['invalid-input-response'] });
+      return Response.json({
+        success: captcha,
+        ...(action === null ? {} : { action }),
+        ...(hostname === null ? {} : { hostname }),
+        'error-codes': captcha ? [] : ['invalid-input-response'],
+      });
     if (url === 'https://api.resend.com/emails') return Response.json({ id: 'mail' }, { status: mailStatus });
     throw new Error(`unexpected fetch ${url}`);
   });
@@ -106,6 +116,29 @@ describe('POST /v1/contact', () => {
     expect(calls(fetchMock, 'api.resend.com')).toEqual([]);
   });
 
+  it.each([
+    ['a different action', { action: 'login', hostname: 'enduva.de' }],
+    ['a missing action', { action: null, hostname: 'enduva.de' }],
+    ['another hostname (e.g. sign-in app)', { action: 'contact', hostname: 'app.enduva.de' }],
+    ['a missing hostname', { action: 'contact', hostname: null }],
+  ])('answers 400 captcha_failed when Turnstile succeeds for %s', async (_label, response) => {
+    const fetchMock = stubProviders({ captcha: true, ...response });
+    const res = await http(app).post('/v1/contact').send(message).expect(400);
+    expect(res.body).toMatchObject({ code: 'captcha_failed' });
+    expect(calls(fetchMock, 'api.resend.com')).toEqual([]);
+  });
+
+  it('rejects non-JSON submissions with 415 unsupported_media_type', async () => {
+    const fetchMock = stubProviders();
+    const res = await http(app)
+      .post('/v1/contact')
+      .type('form')
+      .send({ email: message.email, message: message.message, turnstileToken: message.turnstileToken })
+      .expect(415);
+    expect(res.body).toMatchObject({ code: 'unsupported_media_type' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('answers 503 contact_unavailable when the mail provider fails', async () => {
     stubProviders({ mailStatus: 500 });
     const res = await http(app).post('/v1/contact').send(message).expect(503);
@@ -167,6 +200,40 @@ describe('POST /v1/contact without TURNSTILE_SECRET and RESEND_API_KEY', () => {
       const res = await http(app).post('/v1/contact').send(message).expect(503);
       expect(res.body).toMatchObject({ code: 'contact_unavailable' });
       expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      await app.close();
+    }
+  });
+});
+
+describe('POST /v1/contact rate-limit buckets with TRUST_PROXY', () => {
+  it('gives distinct forwarded client IPs separate buckets when behind a trusted proxy', async () => {
+    const app = await createTestApp(testEnv({ ...configured, TRUST_PROXY: '127.0.0.1, ::1' }));
+    try {
+      stubProviders();
+      for (let i = 0; i < CONTACT_LIMIT; i++)
+        await http(app).post('/v1/contact').set('X-Forwarded-For', '203.0.113.10').send(message).expect(204);
+      await http(app).post('/v1/contact').set('X-Forwarded-For', '203.0.113.10').send(message).expect(429);
+      // Another visitor behind the same proxy still gets their own bucket.
+      await http(app).post('/v1/contact').set('X-Forwarded-For', '203.0.113.11').send(message).expect(204);
+    } finally {
+      vi.unstubAllGlobals();
+      await app.close();
+    }
+  });
+
+  it('ignores X-Forwarded-For from an untrusted peer', async () => {
+    const app = await createTestApp(testEnv({ ...configured, TRUST_PROXY: '198.51.100.1' }));
+    try {
+      stubProviders();
+      for (let i = 0; i < CONTACT_LIMIT; i++)
+        await http(app)
+          .post('/v1/contact')
+          .set('X-Forwarded-For', `203.0.113.${20 + i}`)
+          .send(message)
+          .expect(204);
+      await http(app).post('/v1/contact').set('X-Forwarded-For', '203.0.113.99').send(message).expect(429);
     } finally {
       vi.unstubAllGlobals();
       await app.close();

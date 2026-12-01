@@ -724,7 +724,7 @@ public enum Operations {
     }
     /// Send a message through the landing page's contact form
     ///
-    /// Public, for the landing page's origin (CORS). Checks the Turnstile token, then mails the message to the operator with `Reply-To` set to `email`. Nothing is stored and the message never reaches the logs. A filled-in honeypot (`website`) is answered like a delivery but dropped. Limited to a few requests per client IP.
+    /// Public, JSON-only, for the landing page's origin (CORS). Checks the Turnstile token (bound to the `contact` action and configured landing hostnames), then mails the message to the operator via Resend with `Reply-To` set to `email`. Enduva's database and logs never store the message (delivery logs remain subject to Resend's provider retention). A filled-in honeypot (`website`) is answered like a delivery but dropped. Limited to a few requests per client IP.
     ///
     /// - Remark: HTTP `POST /v1/contact`.
     /// - Remark: Generated from `#/paths//v1/contact/post(sendContactMessage)`.
@@ -839,7 +839,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `bad_request`: invalid body, echoes no input. `captcha_failed`: Turnstile refused the token
+            /// `bad_request`: invalid body, echoes no input. `captcha_failed`: Turnstile refused the token or context did not match
             ///
             /// - Remark: Generated from `#/paths//v1/contact/post(sendContactMessage)/responses/400`.
             ///
@@ -857,6 +857,57 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct UnsupportedMediaType: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/contact/POST/responses/415/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/contact/POST/responses/415/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.sendContactMessage.Output.UnsupportedMediaType.Body
+                /// Creates a new `UnsupportedMediaType`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.sendContactMessage.Output.UnsupportedMediaType.Body) {
+                    self.body = body
+                }
+            }
+            /// `unsupported_media_type`: `Content-Type` must be `application/json`
+            ///
+            /// - Remark: Generated from `#/paths//v1/contact/post(sendContactMessage)/responses/415`.
+            ///
+            /// HTTP response code: `415 unsupportedMediaType`.
+            case unsupportedMediaType(Operations.sendContactMessage.Output.UnsupportedMediaType)
+            /// The associated value of the enum case if `self` is `.unsupportedMediaType`.
+            ///
+            /// - Throws: An error if `self` is not `.unsupportedMediaType`.
+            /// - SeeAlso: `.unsupportedMediaType`.
+            public var unsupportedMediaType: Operations.sendContactMessage.Output.UnsupportedMediaType {
+                get throws {
+                    switch self {
+                    case let .unsupportedMediaType(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unsupportedMediaType",
                             response: self
                         )
                     }

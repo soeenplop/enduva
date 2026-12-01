@@ -91,7 +91,7 @@ its environment and its domains, with DNS already resolving. To set it up from s
    | `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
    | `SUPABASE_PUBLISHABLE_KEY` | Production publishable key |
    | `SUPABASE_SECRET_KEY` | Production secret key (`sb_secret_…`), server side only: the worker (account deletion, data export) and the API (streaming data exports). Create a dedicated one in the dashboard (API Keys → Secret keys) |
-   | `TRUST_PROXY` | Traefik's address on `dokploy-network` (see below), or empty |
+   | `TRUST_PROXY` | **Required:** Traefik's exact address on `dokploy-network` (see below). Without it, Express sees Traefik's IP for every visitor and public rate limits like `POST /v1/contact` (5 / 10 min) collapse into one shared bucket |
    | `APPLE_SIGNIN_TEAM_ID`, `APPLE_SIGNIN_KEY_ID` | Apple Team ID (`4K9Y59Z87Y`) and the Key ID of the "Enduva Sign in with Apple" key. API and worker |
    | `APPLE_SIGNIN_P8` | That key's `.p8` PEM, **base64-encoded** (`base64 -i AuthKey_<key id>.p8`). API (redeems Apple codes) and worker (revokes Apple tokens on account deletion). The owner owns the key |
    | `APPLE_TOKEN_ENCRYPTION_KEY` | 32 random bytes, base64 (`openssl rand -base64 32`): encrypts the stored Apple refresh tokens. API and worker. Losing it only means stored tokens can't be revoked any more (users re-authenticate on deletion); never rotate it without re-encrypting |

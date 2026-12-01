@@ -992,8 +992,8 @@ section[id] {
   gap: var(--enduva-space-3);
 }
 
-.contact-feedback:empty {
-  display: none;
+.contact-feedback {
+  min-height: 0;
 }
 
 .contact-status {

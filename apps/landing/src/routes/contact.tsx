@@ -211,24 +211,20 @@ function ContactPage() {
               </button>
             </div>
 
-            <div className="contact-feedback" aria-live="polite" aria-atomic="true">
-              {status?.kind === 'sent' ? (
-                <p role="status" className="contact-status contact-status-ok">
-                  {m.contact_sent()}
-                </p>
-              ) : null}
-              {status?.kind === 'error' ? (
-                <p role="alert" className="contact-status contact-status-error">
-                  {errorText(status.error)}
-                  {status.error === 'unavailable' ? (
-                    <>
-                      {' '}
-                      <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
-                    </>
-                  ) : null}
-                </p>
-              ) : null}
+            <div className="contact-feedback" role="status" aria-live="polite" aria-atomic="true">
+              {status?.kind === 'sent' ? <p className="contact-status contact-status-ok">{m.contact_sent()}</p> : null}
             </div>
+            {status?.kind === 'error' ? (
+              <p role="alert" className="contact-status contact-status-error">
+                {errorText(status.error)}
+                {status.error === 'unavailable' ? (
+                  <>
+                    {' '}
+                    <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+                  </>
+                ) : null}
+              </p>
+            ) : null}
           </form>
 
           <div className="contact-privacy">

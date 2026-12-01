@@ -68,6 +68,7 @@ export function Turnstile({
       try {
         widget.current = api.render(container.current, {
           sitekey: siteKey,
+          action: 'contact',
           language: getLocale(),
           size: container.current.clientWidth < FULL_WIDTH_PX ? 'compact' : 'flexible',
           callback: (token: string) => {

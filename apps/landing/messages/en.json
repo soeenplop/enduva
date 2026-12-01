@@ -134,7 +134,7 @@
   "contact_email_title": "Email",
   "contact_email_body": "You can also write to us directly.",
   "contact_privacy_title": "Privacy",
-  "contact_privacy_body": "We use your name, email address and message only to answer your request. The form sends them as an email to our inbox through our email provider Resend (processor, sending through the Ireland region). Our server does not store the message and writes none of its content to any log. To protect against spam, the form loads Cloudflare Turnstile, which evaluates technical signals such as your IP address for this.",
+  "contact_privacy_body": "We use your name, email address and message only to answer your request. Our server does not store the message and writes none of its content to any log. To deliver it to our inbox, the form uses our email provider Resend (processor; sending through the Ireland region, with standard delivery log and message retention in the US under Resend's terms, typically up to 30 days). To protect against spam, the form loads Cloudflare Turnstile, which evaluates technical signals such as your IP address for this.",
   "contact_privacy_link": "More in the privacy policy",
   "back_home": "Back to the home page"
 }
