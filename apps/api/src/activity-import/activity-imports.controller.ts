@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, HttpCode, Inject, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Inject, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
 import {
   ACTIVITY_IMPORT_MAX_BYTES,
   ACTIVITY_IMPORT_MAX_OPEN,
@@ -12,7 +12,7 @@ import { sql } from 'drizzle-orm';
 
 import { assertHealthDataConsent } from '../consent/consent.js';
 import { STORAGE } from '../data-export/data-export.controller.js';
-import { RequestTx } from '../db/request-transaction.js';
+import { afterCommit, type IdentifiedRequest, RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
 import type { Storage } from '../storage/storage.js';
 
@@ -169,6 +169,36 @@ export class ActivityImportsController {
             and created_at <= now() - make_interval(mins => ${SUBMIT_DEADLINE_MINUTES})`,
     );
     await tx.execute(sql`select app.submit_activity_import(${id})`);
+    return this.get(tx, id);
+  }
+
+  /**
+   * Cancels an unsubmitted import (`awaiting_upload` → `failed` with `cancelled`), immediately releasing its
+   * open-import slot and removing any uploaded object after commit. Idempotent: an import already past
+   * `awaiting_upload` is returned as it is. Works without the health-data consent.
+   */
+  @Post(':id/cancel')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  async cancel(
+    @RequestTx() tx: Transaction,
+    @Req() request: IdentifiedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<ActivityImport> {
+    const cancelled = await one(
+      tx,
+      sql`update app.activity_imports as i set status = 'failed', error = 'cancelled'
+          where i.id = ${id} and i.status = 'awaiting_upload'
+          returning to_jsonb(i) as row`,
+    );
+    if (cancelled !== undefined) {
+      const { storage } = this;
+      if (storage !== undefined) {
+        const path = importObjectPath(cancelled.user_id, cancelled.id);
+        afterCommit(request, () => storage.remove(IMPORT_BUCKET, [path]));
+      }
+      return view(cancelled);
+    }
     return this.get(tx, id);
   }
 }

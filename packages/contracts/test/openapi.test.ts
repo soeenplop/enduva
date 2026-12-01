@@ -55,6 +55,7 @@ describe('OpenAPI document', () => {
       'PATCH /v1/activities/{id}',
       'PATCH /v1/me',
       'POST /v1/activity-imports',
+      'POST /v1/activity-imports/{id}/cancel',
       'POST /v1/activity-imports/{id}/submit',
       'POST /v1/contact',
       'POST /v1/me/apple/tokens',

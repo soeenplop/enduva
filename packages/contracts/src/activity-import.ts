@@ -20,6 +20,7 @@ export const ACTIVITY_IMPORT_MAX_BYTES = 16 * 1024 * 1024;
  * - `timeout`: parsing took longer than allowed.
  * - `deleted_duplicate`: the same activity was imported before and has since been deleted.
  * - `consent_required`: the health-data consent was withdrawn before the file was processed.
+ * - `cancelled`: the upload was cancelled by the user before it was submitted.
  * - `upload_missing`: the file never arrived in Storage.
  * - `internal_error`: anything else; retried before it is reported.
  */
@@ -32,6 +33,7 @@ export const activityImportErrors = [
   'timeout',
   'deleted_duplicate',
   'consent_required',
+  'cancelled',
   'upload_missing',
   'internal_error',
 ] as const;

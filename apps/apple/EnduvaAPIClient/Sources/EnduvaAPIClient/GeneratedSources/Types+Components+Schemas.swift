@@ -1910,6 +1910,7 @@ extension Components {
                 case timeout = "timeout"
                 case deleted_duplicate = "deleted_duplicate"
                 case consent_required = "consent_required"
+                case cancelled = "cancelled"
                 case upload_missing = "upload_missing"
                 case internal_error = "internal_error"
                 case _empty = ""
