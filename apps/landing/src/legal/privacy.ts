@@ -1,4 +1,4 @@
-// Privacy policy (Art. 13/14 GDPR). DRAFT for owner review (G1.1): legal texts are owner-only decisions, and the
+// Privacy policy (Art. 13/14 GDPR). Approved by the owner on #279 (G1.1); legal texts are owner-only decisions, and the
 // wording is checked in the legal review (G1.5) before G1. It describes only what the system does today; planned
 // behaviour is an owner TODO until its task ships. Sources: the web session cookies (apps/web/src/auth,
 // apps/web/paraglide.options.mjs), Turnstile on web and iOS sign-in, the profile and consent endpoints
@@ -12,8 +12,7 @@ const ldi = { text: 'www.ldi.nrw.de', href: 'https://www.ldi.nrw.de/' };
 
 export const privacy: LegalTexts = {
   de: {
-    draft: true,
-    asOf: 'Stand: Entwurf vom 30. November 2026',
+    asOf: 'Stand: 30. November 2026',
     lead: 'Welche Daten Enduva verarbeitet, wozu, auf welcher Rechtsgrundlage, wie lange und welche Rechte du hast.',
     description:
       'Datenschutzerklärung von Enduva: Verantwortlicher, Zwecke und Rechtsgrundlagen, Gesundheitsdaten, Einwilligungen, Empfänger, Speicherdauer und deine Rechte.',
@@ -272,8 +271,7 @@ export const privacy: LegalTexts = {
     ],
   },
   en: {
-    draft: true,
-    asOf: 'As of: draft of 30 November 2026. The German version is authoritative.',
+    asOf: 'As of: 30 November 2026. The German version is authoritative.',
     lead: 'What data Enduva processes, why, on which legal basis, for how long, and what your rights are.',
     description:
       'Privacy policy of Enduva: controller, purposes and legal bases, health data, consents, recipients, retention and your rights.',

@@ -24,15 +24,15 @@ const { m } = await import('../src/paraglide/messages.js');
 const { baseLocale, locales, localizeHref } = await import('../src/paraglide/runtime.js');
 
 /**
- * The heading each page must show, whether it must show the draft notice (legal texts the owner hasn't approved
- * yet, src/legal), and text it must contain (the data-source attributions the licences require).
+ * The heading each page must show and text it must contain (the data-source attributions the licences require).
+ * No page may show an open item of the legal texts (src/legal), which carry the marker below.
  */
 const expectedPages = {
   '/': { heading: (locale) => m.hero_title({}, { locale }) },
-  '/imprint/': { heading: (locale) => m.page_imprint({}, { locale }), draft: true },
-  '/privacy/': { heading: (locale) => m.page_privacy({}, { locale }), draft: true },
-  '/terms/': { heading: (locale) => m.page_terms({}, { locale }), draft: true },
-  '/disclaimer/': { heading: (locale) => m.page_disclaimer({}, { locale }), draft: true },
+  '/imprint/': { heading: (locale) => m.page_imprint({}, { locale }) },
+  '/privacy/': { heading: (locale) => m.page_privacy({}, { locale }) },
+  '/terms/': { heading: (locale) => m.page_terms({}, { locale }) },
+  '/disclaimer/': { heading: (locale) => m.page_disclaimer({}, { locale }) },
   '/data-sources/': {
     heading: (locale) => m.page_data_sources({}, { locale }),
     texts: [
@@ -94,8 +94,7 @@ function checkPage(outDir, path, locale, failures) {
   const heading = expectedPages[path].heading(locale);
   const h1 = elements(document, 'h1').map(text);
   if (h1.length !== 1 || h1[0] !== heading) fail(`expected one <h1> "${heading}", got ${JSON.stringify(h1)}`);
-  if (expectedPages[path].draft && !text(document).includes(m.legal_draft_notice({}, { locale })))
-    fail('draft notice missing');
+  if (/TODO|\bdraft\b|Entwurf/i.test(text(document))) fail('an open item or draft marker of the legal texts is shown');
   for (const wanted of expectedPages[path].texts ?? [])
     if (!text(document).includes(wanted)) fail(`"${wanted}" missing`);
 

@@ -82,8 +82,6 @@
   "page_data_sources": "Data sources",
   "legal_hub_title": "Help, legal and data sources",
   "legal_nav_label": "Legal pages and data sources",
-  "legal_draft_notice": "Draft: not yet approved by the operator and not legally reviewed.",
-  "legal_draft_body": "This text is a template for review. Passages marked \"TODO (owner)\" are open points. Enduva is in development, and sign-up is not open yet.",
   "legal_toc_label": "Contents",
   "ds_description": "The datasets and third-party material Enduva uses, with their licences and attributions: BLS, Open Food Facts, OpenStreetMap map tiles, fonts and icons.",
   "ds_lead": "Every dataset and third-party asset Enduva uses, with its licence and the attribution it requires.",

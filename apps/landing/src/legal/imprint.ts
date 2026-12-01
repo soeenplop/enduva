@@ -1,19 +1,13 @@
-// Imprint (§ 5 DDG, § 18 Abs. 2 MStV). DRAFT for owner review (G1.1): legal texts are owner-only decisions.
+// Imprint (§ 5 DDG, § 18 Abs. 2 MStV). Approved by the owner on #279 (G1.1); legal texts are owner-only decisions.
 import type { LegalTexts } from './types';
 
 const email = { text: 'hello@binda.one', href: 'mailto:hello@binda.one' };
-/** Placeholder until the contact form exists (owner decision: the second contact channel is a contact form). */
-const contactForm = {
-  de: { text: 'Kontaktformular (folgt)', href: '#contact' },
-  en: { text: 'Contact form (coming)', href: '#contact' },
-};
 const address = 'Niedersachsenring 23, 48147 Münster, Deutschland';
 const addressEn = 'Niedersachsenring 23, 48147 Münster, Germany';
 
 export const imprint: LegalTexts = {
   de: {
-    draft: true,
-    asOf: 'Stand: Entwurf vom 30. November 2026',
+    asOf: 'Stand: 30. November 2026',
     lead: 'Anbieterkennzeichnung für die Website enduva.de, die Web-App und die Apps von Enduva.',
     description: 'Impressum von Enduva: Anbieter, Kontakt, Registereintrag und inhaltlich Verantwortlicher.',
     sections: [
@@ -38,10 +32,9 @@ export const imprint: LegalTexts = {
           {
             facts: [
               ['E-Mail', email],
-              ['Kontaktformular', contactForm.de],
+              ['Kontaktformular', { todo: 'Das Kontaktformular (#281) muss vor G1 live sein; dann hier verlinken.' }],
             ],
           },
-          { todo: 'Das Kontaktformular (#281) muss vor G1 live sein; dann den Platzhalter-Link ersetzen.' },
         ],
       },
       {
@@ -73,8 +66,7 @@ export const imprint: LegalTexts = {
     ],
   },
   en: {
-    draft: true,
-    asOf: 'As of: draft of 30 November 2026. The German version is authoritative.',
+    asOf: 'As of: 30 November 2026. The German version is authoritative.',
     lead: 'Provider identification for the enduva.de website, the web app and the Enduva apps.',
     description: 'Imprint of Enduva: provider, contact, commercial register entry and person responsible for content.',
     sections: [
@@ -99,10 +91,9 @@ export const imprint: LegalTexts = {
           {
             facts: [
               ['Email', email],
-              ['Contact form', contactForm.en],
+              ['Contact form', { todo: 'The contact form (#281) must be live before G1; then link it here.' }],
             ],
           },
-          { todo: 'The contact form (#281) must be live before G1; then replace the placeholder link.' },
         ],
       },
       {

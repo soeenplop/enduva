@@ -3,7 +3,10 @@
 
 import type { Locale } from '../paraglide/runtime.js';
 
-/** An open question for the owner, shown on the page as a visible `TODO (owner): …` until it is resolved. */
+/**
+ * An open item for the owner. It stays in the source next to the text it belongs to but is never rendered: the public
+ * page simply omits what isn't built or decided yet. Every open item is listed in docs/legal/open-items.md.
+ */
 export interface Todo {
   todo: string;
 }
@@ -16,7 +19,7 @@ export interface FactLink {
 
 export type FactValue = string | Todo | FactLink;
 
-/** One block of a section: a paragraph, a sub-heading, a bullet list, a fact list or an owner TODO. */
+/** One block of a section: a paragraph, a sub-heading, a bullet list, a fact list or an open item (not rendered). */
 export type Block =
   | string
   | { h3: string }
@@ -32,12 +35,7 @@ export interface LegalSection {
 }
 
 export interface LegalDoc {
-  /**
-   * `true` while the text is a draft that the owner hasn't approved: the page then shows the draft notice. The owner
-   * flips it with the approval (legal texts are owner-only decisions), and only once no TODO is left (unit test).
-   */
-  draft: boolean;
-  /** "As of" line, e.g. the date of the draft. */
+  /** "As of" line: the date of the approved text. */
   asOf: string;
   lead: string;
   description: string;
@@ -47,3 +45,24 @@ export interface LegalDoc {
 export type LegalTexts = Readonly<Record<Locale, LegalDoc>>;
 
 export const isTodo = (value: unknown): value is Todo => typeof value === 'object' && value !== null && 'todo' in value;
+
+/** A block as the public page shows it: no open items, also not inside lists or fact lists. */
+export type VisibleBlock =
+  | string
+  | { h3: string }
+  | { list: readonly string[] }
+  | { facts: readonly (readonly [label: string, value: string | FactLink])[] };
+
+/** The blocks of a section without its open items; a list or fact list with nothing else left is dropped. */
+export function visibleBlocks(blocks: readonly Block[]): VisibleBlock[] {
+  return blocks.flatMap((block): VisibleBlock[] => {
+    if (isTodo(block)) return [];
+    if (typeof block === 'string' || 'h3' in block) return [block];
+    if ('list' in block) {
+      const list = block.list.filter((item): item is string => !isTodo(item));
+      return list.length > 0 ? [{ list }] : [];
+    }
+    const facts = block.facts.filter((fact): fact is readonly [string, string | FactLink] => !isTodo(fact[1]));
+    return facts.length > 0 ? [{ facts }] : [];
+  });
+}

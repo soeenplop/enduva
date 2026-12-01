@@ -1,10 +1,9 @@
-// AI and medical disclaimer. DRAFT for owner review (G1.1): legal texts are owner-only decisions.
+// AI and medical disclaimer. Approved by the owner on #279 (G1.1); legal texts are owner-only decisions.
 import type { LegalTexts } from './types';
 
 export const disclaimer: LegalTexts = {
   de: {
-    draft: true,
-    asOf: 'Stand: Entwurf vom 30. November 2026',
+    asOf: 'Stand: 30. November 2026',
     lead: 'Was Enduva ist, was es nicht ist, und warum du KI-Antworten immer selbst prüfen solltest.',
     description:
       'KI- und Medizin-Hinweis von Enduva: keine medizinische Beratung, KI-Ausgaben können fehlerhaft sein, im Zweifel ärztlichen Rat einholen.',
@@ -53,8 +52,7 @@ export const disclaimer: LegalTexts = {
     ],
   },
   en: {
-    draft: true,
-    asOf: 'As of: draft of 30 November 2026. The German version is authoritative.',
+    asOf: 'As of: 30 November 2026. The German version is authoritative.',
     lead: 'What Enduva is, what it is not, and why you should always check AI answers yourself.',
     description:
       'AI and medical disclaimer of Enduva: no medical advice, AI output can be wrong, ask a doctor if in doubt.',
