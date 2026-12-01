@@ -228,6 +228,9 @@ public struct HealthKitAnchoredRoutesPage: Equatable, Sendable {
     }
 }
 
+/// Runs between the individual HealthKit queries of one read and throws to stop it (session ended, consent withdrawn).
+public typealias HealthKitReadCheckpoint = @Sendable () async throws -> Void
+
 /// Protocol abstraction over `HKHealthStore` so HealthKit import logic is fully unit-testable.
 public protocol HealthKitStoreProtocol: Sendable {
     var isAvailable: Bool { get }
@@ -236,5 +239,16 @@ public protocol HealthKitStoreProtocol: Sendable {
     func anchoredWorkouts(anchor: Data?, limit: Int) async throws -> HealthKitAnchoredWorkoutsPage
     func anchoredRoutes(anchor: Data?, limit: Int) async throws -> HealthKitAnchoredRoutesPage
     func workout(by id: UUID) async throws -> HealthKitWorkoutRecord?
-    func samples(for workout: HealthKitWorkoutRecord) async throws -> HealthKitWorkoutSamples
+    /// Reads a workout's route and quantity samples. `checkpoint` runs between the individual HealthKit queries and
+    /// throws to stop reading, e.g. when the session ended or health-data consent was withdrawn meanwhile.
+    func samples(
+        for workout: HealthKitWorkoutRecord,
+        checkpoint: @escaping HealthKitReadCheckpoint
+    ) async throws -> HealthKitWorkoutSamples
+}
+
+extension HealthKitStoreProtocol {
+    public func samples(for workout: HealthKitWorkoutRecord) async throws -> HealthKitWorkoutSamples {
+        try await samples(for: workout, checkpoint: {})
+    }
 }

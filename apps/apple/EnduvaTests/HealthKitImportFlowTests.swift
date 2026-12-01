@@ -254,7 +254,10 @@ private actor SimulatorHealthKitStore: HealthKitStoreProtocol {
     }
 
     func workout(by id: UUID) async throws -> HealthKitWorkoutRecord? { id == record.id ? record : nil }
-    func samples(for workout: HealthKitWorkoutRecord) async throws -> HealthKitWorkoutSamples { samples }
+    func samples(
+        for workout: HealthKitWorkoutRecord,
+        checkpoint: @escaping HealthKitReadCheckpoint
+    ) async throws -> HealthKitWorkoutSamples { samples }
 }
 
 private actor InMemoryActivityServer: SyncTransport, ActivityStreamTransport {

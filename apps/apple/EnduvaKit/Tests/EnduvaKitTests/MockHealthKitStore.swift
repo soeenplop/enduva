@@ -10,6 +10,7 @@ actor MockHealthKitStore: HealthKitStoreProtocol {
     private(set) var requestAuthorizationCount = 0
     private(set) var anchoredWorkoutsCallCount = 0
     private(set) var anchoredRoutesCallCount = 0
+    private(set) var followUpSampleQueryCount = 0
 
     private var workouts: [HealthKitWorkoutRecord] = []
     private var routes: [HealthKitRouteRef] = []
@@ -73,8 +74,15 @@ actor MockHealthKitStore: HealthKitStoreProtocol {
         return workouts.first { $0.id == id }
     }
 
-    func samples(for workout: HealthKitWorkoutRecord) async throws -> HealthKitWorkoutSamples {
+    /// Models the live store's sequence of queries: the hook suspends the first one, and the checkpoint runs before
+    /// the remaining ones are counted in `followUpSampleQueryCount`.
+    func samples(
+        for workout: HealthKitWorkoutRecord,
+        checkpoint: @escaping HealthKitReadCheckpoint
+    ) async throws -> HealthKitWorkoutSamples {
         if let hook = onSamplesFetch { await hook() }
+        try await checkpoint()
+        followUpSampleQueryCount += 1
         return samplesByWorkout[workout.id] ?? .empty
     }
 

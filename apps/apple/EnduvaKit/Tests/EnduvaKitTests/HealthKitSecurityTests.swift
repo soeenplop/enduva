@@ -150,6 +150,8 @@ private func makeSampleRun(start: Date) -> HealthKitWorkoutRecord {
         let midWithdraw = await catchUpTask.value
         let uploads = await streams.uploads
         #expect(midWithdraw.status == .consentRequired)
+        // The HealthKit queries after the suspended one never run.
+        #expect(await store.followUpSampleQueryCount == 0)
         #expect(try await engine.items(ActivityEntity.self).isEmpty)
         #expect(try stateStore.load().workoutAnchorData == nil)
         #expect(await server.pushes.isEmpty && uploads.isEmpty)

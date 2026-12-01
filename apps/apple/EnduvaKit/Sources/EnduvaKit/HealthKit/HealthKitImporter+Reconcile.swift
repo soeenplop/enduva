@@ -50,7 +50,7 @@ extension HealthKitImporter {
 
     func processWorkout(_ record: HealthKitWorkoutRecord, session: inout CatchUpSession) async throws {
         try await ensureActiveAndConsented()
-        let samples = try await healthStore.samples(for: record)
+        let samples = try await healthStore.samples(for: record) { try await self.ensureActiveAndConsented() }
         try await ensureActiveAndConsented()
         guard
             let mapped = HealthKitWorkoutMapper.map(
@@ -232,7 +232,7 @@ extension HealthKitImporter {
         if let cached = session.builtStreams[activityId] { return cached }
         guard let record = try await healthStore.workout(by: workoutId) else { return nil }
         try await ensureActiveAndConsented()
-        let samples = try await healthStore.samples(for: record)
+        let samples = try await healthStore.samples(for: record) { try await self.ensureActiveAndConsented() }
         return HealthKitStreamBuilder.build(startedAt: record.startedAt, endedAt: record.endedAt, samples: samples)
     }
 

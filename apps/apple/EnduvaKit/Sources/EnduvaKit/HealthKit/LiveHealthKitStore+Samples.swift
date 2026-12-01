@@ -48,20 +48,37 @@ private struct QuantityQueryScope {
 }
 
 extension LiveHealthKitStore {
-    public func samples(for workout: HealthKitWorkoutRecord) async throws -> HealthKitWorkoutSamples {
+    public func samples(
+        for workout: HealthKitWorkoutRecord,
+        checkpoint: @escaping HealthKitReadCheckpoint
+    ) async throws -> HealthKitWorkoutSamples {
+        // Stops between the individual queries once the task is cancelled or `checkpoint` refuses (consent, session).
+        let next: @Sendable () async throws -> Void = {
+            try Task.checkCancellation()
+            try await checkpoint()
+        }
+        try await next()
         // A workout deleted since the anchored page has no samples to attribute; never fall back to time alone.
         guard let hkWorkout = try await rawWorkout(by: workout.id) else { return .empty }
+        try await next()
         let locations = try await routeLocations(for: hkWorkout)
         let scope = QuantityQueryScope(record: workout, hkWorkout: hkWorkout)
 
         let bpmUnit = HKUnit.count().unitDivided(by: .minute())
         let mpsUnit = HKUnit.meter().unitDivided(by: .second())
+        try await next()
         let heartRate = try await quantitySamples(.heartRate, scope: scope, unit: bpmUnit)
+        try await next()
         let distance = try await distanceSamples(for: workout.sportKind, scope: scope)
+        try await next()
         let speed = try await speedSamples(for: workout.sportKind, scope: scope, unit: mpsUnit)
+        try await next()
         let cadence = try await cadenceSamples(for: workout.sportKind, scope: scope, unit: bpmUnit)
+        try await next()
         let power = try await powerSamples(for: workout.sportKind, scope: scope)
+        try await next()
         let strokes = try await quantitySamples(.swimmingStrokeCount, scope: scope, unit: .count())
+        try await next()
 
         return HealthKitWorkoutSamples(
             locations: locations,
