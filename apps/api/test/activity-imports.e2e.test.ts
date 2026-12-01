@@ -137,14 +137,21 @@ describe.skipIf(auth === undefined)('activity imports API (e2e, local Supabase)'
     expect((await put(queued.upload.url, fit)).status).toBe(200);
     expect((await submit(user, queued.import.id)).status).toBe(202);
 
+    // One the worker has claimed but not started: the withdrawal cancels it too, and its job then stops.
+    const claimed = ActivityImportUpload.parse((await create(user)).body);
+    expect((await put(claimed.upload.url, fit)).status).toBe(200);
+    await submit(user, claimed.import.id);
+    await admin.execute(sql`update app.activity_imports set status = 'parsing' where id = ${claimed.import.id}`);
+
     await setConsent(user, false);
-    for (const id of [uploaded.import.id, pending.id, queued.import.id])
+    for (const id of [uploaded.import.id, pending.id, queued.import.id, claimed.import.id])
       expect(ActivityImport.parse((await get(user, id)).body)).toMatchObject({
         status: 'failed',
         error: 'consent_required',
       });
     expect(await storage.listObjects('activity-files', user.userId)).toEqual([]);
-    // Granting again doesn't revive them; a queued job finds its import failed.
+    // Submitting after the withdrawal is refused; granting again doesn't revive a cancelled import.
+    expect((await submit(user, pending.id)).status).toBe(403);
     await setConsent(user, true);
     expect((await submit(user, pending.id)).body).toMatchObject({ status: 'failed' });
   });

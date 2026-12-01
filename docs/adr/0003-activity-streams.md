@@ -176,12 +176,16 @@ through the same code paths as a device's sync push and stream upload.
 5. **Status.** `GET /v1/activity-imports/{id}` returns `queued` / `parsing` / `done` (with `activityId`) / `failed`
    (with `error`), polled by the upload UI (1.4b).
 
-**Withdrawal, deletion, abandoned uploads.** A signed upload URL can't be revoked. So withdrawing the health-data
-consent cancels the user's imports that haven't been parsed in the withdrawal's own transaction (`failed`,
-`consent_required`) and removes their files; an import being parsed holds the consent lock, so the withdrawal waits
-for it. A file that still arrives through an old URL belongs to a failed import (or, after an account deletion, to no
-import at all) and is never parsed; the worker's cleanup removes such files within the hour. An import still waiting
-for its file when its URL expires (2 hours) holds no slot of the 20 and is failed with `upload_missing` by that cleanup.
+**Withdrawal, deletion, abandoned uploads.** Withdrawing the health-data consent updates the consent row, which the
+worker holds locked (`for share`) from the download to the activity write. So the withdrawal either waits for a running
+import, which then ends `done` and its activity is stored data like any other (readable, exportable, deletable), or it
+commits first and the job finds no consent and processes nothing. In the same transaction it cancels the user's
+unfinished imports (`awaiting_upload`, `queued`, and `parsing` ones claimed but not started: `failed`,
+`consent_required`), and their files are removed once it has committed (a rollback keeps both). Submitting needs the
+consent, so a withdrawn user can't queue anything. A signed upload URL can't be revoked: a file that still arrives
+through one after a withdrawal (or after an account deletion) belongs to a failed import, or to none, is never parsed,
+and the worker's hourly cleanup removes it. That window of at most an hour is accepted (lead decision, 1.4a review).
+An import still waiting for its file when its URL expires (2 hours) holds no slot of the 20.
 
 **Retention.** The original file stays in `activity-files` as long as the import row that names it exists. An import
 that created an activity keeps its row while the activity exists (tombstone included); once the tombstone is purged

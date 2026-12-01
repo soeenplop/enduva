@@ -8,7 +8,12 @@ import type { Database, Transaction, VerifiedClaims } from '@enduva/db';
 import { lastValueFrom, of, throwError } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
-import { type IdentifiedRequest, RequestTx, TransactionInterceptor } from '../src/db/request-transaction.js';
+import {
+  afterCommit,
+  type IdentifiedRequest,
+  RequestTx,
+  TransactionInterceptor,
+} from '../src/db/request-transaction.js';
 
 const claims: VerifiedClaims = {
   sub: '0000000a-0000-4000-8000-00000000000a',
@@ -84,6 +89,25 @@ describe('TransactionInterceptor', () => {
     expect(events).toEqual(['begin', 'set identity', 'check account', 'handler', 'commit', 'release']);
     expect(seen).toBeDefined();
     expect(() => resolveRequestTx(context)).toThrow('No request transaction');
+  });
+
+  it('runs after-commit hooks once the transaction committed, and never after a rollback', async () => {
+    const { db, events } = fakeDatabase();
+    const request: Partial<IdentifiedRequest> = { claims };
+    const handled = (fail: boolean): CallHandler => ({
+      handle: () => {
+        afterCommit(request as IdentifiedRequest, async () => void events.push('after commit'));
+        return fail ? throwError(() => new Error('handler failed')) : of('body');
+      },
+    });
+    await lastValueFrom(new TransactionInterceptor(db).intercept(httpContext(request), handled(false)));
+    expect(events.slice(-3)).toEqual(['commit', 'release', 'after commit']);
+    events.length = 0;
+    await expect(
+      lastValueFrom(new TransactionInterceptor(db).intercept(httpContext(request), handled(true))),
+    ).rejects.toThrow('handler failed');
+    expect(events).toContain('rollback');
+    expect(events).not.toContain('after commit');
   });
 
   it('rolls back when the handler fails', async () => {

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Inject, Param, Put } from '@nestjs/common';
+import { Body, Controller, Get, Header, Inject, Param, Put, Req } from '@nestjs/common';
 import {
   type Consent,
   type ConsentList,
@@ -12,7 +12,7 @@ import { sql } from 'drizzle-orm';
 
 import { cancelPendingImports, IMPORT_BUCKET } from '../activity-import/activity-imports.controller.js';
 import { STORAGE } from '../data-export/data-export.controller.js';
-import { RequestTx } from '../db/request-transaction.js';
+import { afterCommit, type IdentifiedRequest, RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
 import type { Storage } from '../storage/storage.js';
 
@@ -61,7 +61,12 @@ export class ConsentController {
    */
   @Put(':purpose')
   @Header('Cache-Control', 'no-store')
-  async update(@RequestTx() tx: Transaction, @Param('purpose') param: string, @Body() body: unknown): Promise<Consent> {
+  async update(
+    @RequestTx() tx: Transaction,
+    @Req() request: IdentifiedRequest,
+    @Param('purpose') param: string,
+    @Body() body: unknown,
+  ): Promise<Consent> {
     const purpose = ConsentPurpose.safeParse(param);
     const parsed = ConsentUpdate.safeParse(body);
     if (!purpose.success || !parsed.success) throw new ProblemException('bad_request');
@@ -74,12 +79,15 @@ export class ConsentController {
           where user_id = app.current_user_id() and purpose = ${purpose.data} and revoked_at is null
             ${granted ? sql`and consent_version <> ${consentVersion}` : sql``}`,
     );
-    // Withdrawing the health-data consent cancels the file imports that haven't been parsed and removes their files.
-    // A signed upload URL can't be revoked: a file that arrives later belongs to a failed import, and the worker's
-    // cleanup removes it (ADR-0003 → File import). A failed removal is left to that cleanup too.
+    // Withdrawing the health-data consent cancels the file imports that haven't finished, and removes their files once
+    // the withdrawal has committed (a rollback keeps both). The consent update above waits for an import the worker is
+    // running, which holds this consent row locked; that import has ended by now. A signed upload URL can't be
+    // revoked: a file that arrives later belongs to a failed import, and the worker's cleanup removes it, as it does
+    // with files a failed removal left (ADR-0003 → File import).
     if (!granted && purpose.data === 'health_data') {
       const files = await cancelPendingImports(tx);
-      if (files.length > 0) await this.storage?.remove(IMPORT_BUCKET, files).catch(() => undefined);
+      const { storage } = this;
+      if (files.length > 0 && storage !== undefined) afterCommit(request, () => storage.remove(IMPORT_BUCKET, files));
     }
     if (granted)
       await tx.execute(
