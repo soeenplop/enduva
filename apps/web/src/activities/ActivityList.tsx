@@ -47,7 +47,13 @@ function Item({ activity, timeZone }: Readonly<{ activity: ActivityRow; timeZone
           <SportIcon sport={sport} />
           <div className="flex min-w-0 flex-col">
             <h3 id={titleId} className="text-lead break-words">
-              {activity.title ?? sportName[sport]()}
+              <Link
+                to="/endurance/$activityId"
+                params={{ activityId: activity.id }}
+                className="hover:text-primary hover:underline"
+              >
+                {activity.title ?? sportName[sport]()}
+              </Link>
             </h3>
             <p className="text-small text-muted">
               <time dateTime={activity.startedAt}>{formatStart(activity.startedAt, locale, timeZone)}</time>
