@@ -114,6 +114,31 @@ struct InjectedFault: Error {}
         }
     }
 
+    @Test func concurrentFirstOpensForTwoAccountsLeaveOneOwner() async throws {
+        for _ in 0..<20 {
+            let container = try SyncEngine.inMemoryContainer()
+            let accounts = [UUID(), UUID()]
+            let opened = await withTaskGroup(of: UUID?.self) { group in
+                for candidate in accounts {
+                    group.addTask {
+                        (try? SyncEngine(container: container, account: candidate, transport: OfflineTransport()))
+                            .map { _ in candidate }
+                    }
+                }
+                return await group.reduce(into: [UUID]()) { owners, owner in owner.map { owners.append($0) } }
+            }
+            #expect(opened.count == 1)
+            // The winner's store stays usable; the loser can't open it afterwards either.
+            let owner = try #require(opened.first)
+            let loser = try #require(accounts.first { $0 != owner })
+            #expect(throws: SyncStoreError.otherAccount) {
+                try SyncEngine(container: container, account: loser, transport: OfflineTransport())
+            }
+            let engine = try SyncEngine(container: container, account: owner, transport: OfflineTransport())
+            #expect(try await engine.pendingCount() == 0)
+        }
+    }
+
     @Test func eachAccountHasItsOwnStoreFile() async throws {
         let (first, second) = (UUID(), UUID())
         defer {

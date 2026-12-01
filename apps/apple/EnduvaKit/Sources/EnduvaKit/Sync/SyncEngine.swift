@@ -60,6 +60,8 @@ public actor SyncEngine: ModelActor {
     nonisolated public let modelExecutor: any ModelExecutor
     let transport: any SyncTransport
     let now: @Sendable () -> Date
+    /// The account this engine was opened for; every read and write checks the store still belongs to it.
+    let account: UUID
     private var faultBeforeSave: (@Sendable () throws -> Void)?
 
     var context: ModelContext { modelExecutor.modelContext }
@@ -111,12 +113,15 @@ public actor SyncEngine: ModelActor {
         let context = ModelContext(container)
         // Only `write` and the sync steps save, so nothing half-staged is ever saved behind their back.
         context.autosaveEnabled = false
-        if let checkpoint = try context.fetch(FetchDescriptor<SyncCheckpoint>()).first {
-            guard checkpoint.account == account else { throw SyncStoreError.otherAccount }
-        } else {
-            context.insert(SyncCheckpoint(account: account))
-            try context.save()
+        try Self.claim.withLock {
+            // Claimed under a process-wide lock, so two engines opening the same store can't both see it unclaimed.
+            if try context.fetch(FetchDescriptor<SyncCheckpoint>()).isEmpty {
+                context.insert(SyncCheckpoint(account: account))
+                try context.save()
+            }
+            try Self.verify(context, account)
         }
+        self.account = account
         modelContainer = container
         modelExecutor = DefaultSerialModelExecutor(modelContext: context)
         self.transport = transport
@@ -207,6 +212,7 @@ public actor SyncEngine: ModelActor {
 
     /// The live entities of a type, oldest first (UUIDv7 ids sort by creation time).
     public func items<E: SyncEntity>(_: E.Type) throws -> [SyncItem<E.Payload>] {
+        try checkpoint()
         let key = E.key
         let rows = try context.fetch(FetchDescriptor<SyncedRow>(predicate: #Predicate { $0.entityKey == key }))
         let pending = Set(try outbox().map { Self.rowKey($0.entityKey, $0.entityId) })
@@ -215,13 +221,15 @@ public actor SyncEngine: ModelActor {
     }
 
     public func item<E: SyncEntity>(_: E.Type, id: UUID) throws -> SyncItem<E.Payload>? {
+        try checkpoint()
         guard let row = try self.row(E.key, id) else { return nil }
         return item(E.self, row, pending: try hasPending(row))
     }
 
     /// How many changes wait to be sent.
     public func pendingCount() throws -> Int {
-        try context.fetchCount(FetchDescriptor<OutboxEntry>())
+        try checkpoint()
+        return try context.fetchCount(FetchDescriptor<OutboxEntry>())
     }
 
     // MARK: Store helpers
@@ -253,9 +261,18 @@ public actor SyncEngine: ModelActor {
     /// The queued mutations, oldest first.
     func queuedMutations() throws -> [SyncMutation] { try outbox().compactMap(\.mutation) }
 
-    func checkpoint() throws -> SyncCheckpoint {
-        guard let checkpoint = try context.fetch(FetchDescriptor<SyncCheckpoint>()).first else {
-            throw SyncStoreError.notFound  // created by init, so only a damaged store gets here
+    /// The store's one checkpoint, after checking that the store belongs to this engine's account.
+    @discardableResult
+    func checkpoint() throws -> SyncCheckpoint { try Self.verify(context, account) }
+
+    private static let claim = NSLock()
+
+    /// Exactly one checkpoint, of `account`; anything else (another account's, or two claims) is refused.
+    @discardableResult
+    private static func verify(_ context: ModelContext, _ account: UUID) throws -> SyncCheckpoint {
+        let checkpoints = try context.fetch(FetchDescriptor<SyncCheckpoint>())
+        guard checkpoints.count == 1, let checkpoint = checkpoints.first, checkpoint.account == account else {
+            throw SyncStoreError.otherAccount
         }
         return checkpoint
     }
