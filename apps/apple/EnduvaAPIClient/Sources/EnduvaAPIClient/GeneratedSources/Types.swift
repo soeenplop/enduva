@@ -119,6 +119,32 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PUT /v1/activities/{id}/streams`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/streams/put(putActivityStreams)`.
     func putActivityStreams(_ input: Operations.putActivityStreams.Input) async throws -> Operations.putActivityStreams.Output
+    /// The user’s latest file imports
+    ///
+    /// - Remark: HTTP `GET /v1/activity-imports`.
+    /// - Remark: Generated from `#/paths//v1/activity-imports/get(listActivityImports)`.
+    func listActivityImports(_ input: Operations.listActivityImports.Input) async throws -> Operations.listActivityImports.Output
+    /// Start a file import
+    ///
+    /// Returns the import and a signed URL: `PUT` the FIT, GPX or TCX file (at most 16 MiB) to it as the raw body, then submit the import. Needs an active `health_data` consent. At most 20 unfinished imports at a time.
+    ///
+    /// - Remark: HTTP `POST /v1/activity-imports`.
+    /// - Remark: Generated from `#/paths//v1/activity-imports/post(createActivityImport)`.
+    func createActivityImport(_ input: Operations.createActivityImport.Input) async throws -> Operations.createActivityImport.Output
+    /// The status of a file import
+    ///
+    /// Poll until `done` (the activity is `activityId`) or `failed` (the reason is `error`).
+    ///
+    /// - Remark: HTTP `GET /v1/activity-imports/{id}`.
+    /// - Remark: Generated from `#/paths//v1/activity-imports/{id}/get(getActivityImport)`.
+    func getActivityImport(_ input: Operations.getActivityImport.Input) async throws -> Operations.getActivityImport.Output
+    /// Queue an uploaded file for parsing
+    ///
+    /// Call after the upload. Idempotent: an import already submitted is returned as it is. A file that never arrived fails with `upload_missing`. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `POST /v1/activity-imports/{id}/submit`.
+    /// - Remark: Generated from `#/paths//v1/activity-imports/{id}/submit/post(submitActivityImport)`.
+    func submitActivityImport(_ input: Operations.submitActivityImport.Input) async throws -> Operations.submitActivityImport.Output
     /// Apply a batch of outbox mutations
     ///
     /// Applied in order, in one transaction. Each mutation gets a result; a mutation id applied before returns its stored result with `duplicate: true` and is never applied twice. See ADR-0004.
@@ -354,6 +380,58 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// The user’s latest file imports
+    ///
+    /// - Remark: HTTP `GET /v1/activity-imports`.
+    /// - Remark: Generated from `#/paths//v1/activity-imports/get(listActivityImports)`.
+    public func listActivityImports(headers: Operations.listActivityImports.Input.Headers = .init()) async throws -> Operations.listActivityImports.Output {
+        try await listActivityImports(Operations.listActivityImports.Input(headers: headers))
+    }
+    /// Start a file import
+    ///
+    /// Returns the import and a signed URL: `PUT` the FIT, GPX or TCX file (at most 16 MiB) to it as the raw body, then submit the import. Needs an active `health_data` consent. At most 20 unfinished imports at a time.
+    ///
+    /// - Remark: HTTP `POST /v1/activity-imports`.
+    /// - Remark: Generated from `#/paths//v1/activity-imports/post(createActivityImport)`.
+    public func createActivityImport(
+        headers: Operations.createActivityImport.Input.Headers = .init(),
+        body: Operations.createActivityImport.Input.Body
+    ) async throws -> Operations.createActivityImport.Output {
+        try await createActivityImport(Operations.createActivityImport.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// The status of a file import
+    ///
+    /// Poll until `done` (the activity is `activityId`) or `failed` (the reason is `error`).
+    ///
+    /// - Remark: HTTP `GET /v1/activity-imports/{id}`.
+    /// - Remark: Generated from `#/paths//v1/activity-imports/{id}/get(getActivityImport)`.
+    public func getActivityImport(
+        path: Operations.getActivityImport.Input.Path,
+        headers: Operations.getActivityImport.Input.Headers = .init()
+    ) async throws -> Operations.getActivityImport.Output {
+        try await getActivityImport(Operations.getActivityImport.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Queue an uploaded file for parsing
+    ///
+    /// Call after the upload. Idempotent: an import already submitted is returned as it is. A file that never arrived fails with `upload_missing`. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `POST /v1/activity-imports/{id}/submit`.
+    /// - Remark: Generated from `#/paths//v1/activity-imports/{id}/submit/post(submitActivityImport)`.
+    public func submitActivityImport(
+        path: Operations.submitActivityImport.Input.Path,
+        headers: Operations.submitActivityImport.Input.Headers = .init()
+    ) async throws -> Operations.submitActivityImport.Output {
+        try await submitActivityImport(Operations.submitActivityImport.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// Apply a batch of outbox mutations
