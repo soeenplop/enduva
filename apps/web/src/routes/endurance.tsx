@@ -1,6 +1,7 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { ActivityList } from '../activities/ActivityList';
+import { Filters } from '../activities/Filters';
 import { validateSearch } from '../activities/search';
 import { dayDate, dayOf, isoWeekOf } from '../activities/time';
 import { box, useAccountGuard } from '../activities/ui';
@@ -34,7 +35,8 @@ export const Route = createFileRoute('/endurance')({
 });
 
 /**
- * "Ausdauer & Aktivitäten" of the Stitch web screens: the activity list from the activities API (task 1.1). Only real
+ * "Ausdauer & Aktivitäten" of the Stitch web screens: the filter bar and the activity list from the activities API (task
+ * 1.1). Only real
  * data: no upload button until file upload (1.4b), no detail link until the detail page (1.6).
  */
 function EndurancePage() {
@@ -60,6 +62,7 @@ function EndurancePage() {
       />
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 lg:gap-6">
         <ConsentNotice userId={userId} />
+        <Filters search={search} />
         <ActivityList userId={userId} timeZone={timeZone} search={search} />
       </div>
     </>

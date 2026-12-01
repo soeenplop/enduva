@@ -1,0 +1,229 @@
+// The endurance page (task 1.5) end to end: the production build in Chromium, the built API and the local Supabase
+// stack. Each test user is fresh and synthetic; its activities are seeded through the sync push, as a device would.
+// CI starts the stack (e2e job); locally the suite is skipped without one.
+import { randomUUID } from 'node:crypto';
+import { consentVersions } from '@enduva/contracts';
+import { type Browser, chromium, type Page } from 'playwright-core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { freePort, localStack, newSession, startApi } from './local-stack';
+import { startPreview } from './preview';
+
+const stack = localStack();
+if (stack === undefined && process.env['CI'] === 'true') throw new Error('CI must run the local Supabase stack');
+
+type User = Awaited<ReturnType<typeof newSession>>;
+
+let origin = '';
+let apiUrl = '';
+const stops: (() => void)[] = [];
+let browser: Browser;
+
+beforeAll(async () => {
+  if (stack === undefined) return;
+  const api = await startApi(stack);
+  apiUrl = api.url;
+  stops.push(api.stop);
+  const port = await freePort();
+  const preview = await startPreview(
+    {
+      ENDUVA_API_URL: api.url,
+      ENDUVA_AUTH_URL: stack.authUrl,
+      ENDUVA_AUTH_PUBLISHABLE_KEY: stack.publishableKey,
+      ENDUVA_WEB_ORIGIN: `http://127.0.0.1:${port}`,
+      ENDUVA_TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+    },
+    port,
+  );
+  origin = preview.origin;
+  stops.push(preview.stop);
+  browser = await chromium.launch();
+});
+
+afterAll(async () => {
+  await browser?.close();
+  for (const stop of stops) stop();
+});
+
+const call = async (user: User, method: string, path: string, body: object) => {
+  const res = await fetch(`${apiUrl}/v1${path}`, {
+    method,
+    headers: { authorization: `Bearer ${user.accessToken}`, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  expect(res.status, `${method} ${path}`).toBe(200);
+  return res.json() as Promise<Record<string, unknown>>;
+};
+
+/** A fresh user with the health-data consent (`consent: false` leaves it off). */
+async function newUser({ consent = true } = {}) {
+  const user = await newSession(stack!);
+  if (consent)
+    await call(user, 'PUT', '/me/consents/health_data', {
+      granted: true,
+      consentVersion: consentVersions.health_data,
+      source: 'web',
+    });
+  return user;
+}
+
+interface Seed {
+  sport: 'run' | 'ride' | 'hike' | 'swim_pool' | 'swim_open_water';
+  startedAt: Date;
+  distanceM: number;
+  durationS: number;
+  elevationGainM?: number;
+  title?: string;
+}
+
+/** Creates the activities through the sync push, at most 100 per request. */
+async function seed(user: User, activities: Seed[]) {
+  for (let i = 0; i < activities.length; i += 100) {
+    const mutations = activities.slice(i, i + 100).map((a) => ({
+      mutationId: randomUUID(),
+      entity: 'activity',
+      entityId: randomUUID(),
+      op: 'upsert',
+      payload: {
+        sport: a.sport,
+        startedAt: a.startedAt.toISOString(),
+        timeZone: 'Europe/Berlin',
+        durationS: a.durationS,
+        distanceM: a.distanceM,
+        elevationGainM: a.elevationGainM ?? null,
+        avgHeartRate: 150,
+        title: a.title ?? null,
+        source: 'healthkit',
+        externalId: randomUUID().toUpperCase(),
+        device: 'Apple Watch',
+        laps: [],
+      },
+    }));
+    const { results } = (await call(user, 'POST', '/sync/push', { mutations })) as { results: { status: string }[] };
+    expect(results.every((r) => r.status === 'applied')).toBe(true);
+  }
+}
+
+/** A page signed in as `user`, whose uncaught errors fail the test. */
+async function open(user: User, viewport = { width: 1280, height: 900 }) {
+  const context = await browser.newContext({ locale: 'en-US', viewport });
+  const tokens = Buffer.from(JSON.stringify([user.accessToken, user.refreshToken, user.expiresAt])).toString(
+    'base64url',
+  );
+  await context.addCookies([
+    { name: 'enduva-login', value: 'a.E2Eendurance0000', url: origin },
+    { name: 'enduva-session-a', value: `E2Eendurance0000.${tokens}`, url: origin },
+  ]);
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  return { page, errors, close: () => context.close() };
+}
+
+const items = (page: Page) => page.getByRole('region', { name: 'Activities' }).getByRole('article');
+
+const DAY = 86_400_000;
+
+describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ': SKIPPED, not running'})`, () => {
+  it('lists, filters and pages the seeded activities', async () => {
+    const user = await newUser();
+    const now = Date.now();
+    // Two activities a minute ago and 50 old daily runs.
+    await seed(user, [
+      {
+        sport: 'run',
+        startedAt: new Date(now - 60_000),
+        distanceM: 10_000,
+        durationS: 3000,
+        elevationGainM: 120,
+        title: 'Tempo run by the lake',
+      },
+      {
+        sport: 'ride',
+        startedAt: new Date(now - 120_000),
+        distanceM: 40_000,
+        durationS: 4800,
+        elevationGainM: 300,
+        title: 'Fjord ride',
+      },
+      ...Array.from({ length: 50 }, (_, i): Seed => ({
+        sport: 'run',
+        startedAt: new Date(now - (60 + i) * DAY),
+        distanceM: 5000,
+        durationS: 1800,
+      })),
+    ]);
+    const { page, errors, close } = await open(user);
+    await page.goto(`${origin}/endurance`);
+    await page.getByRole('heading', { level: 1, name: 'Endurance & activities' }).waitFor();
+    expect(await page.getByRole('link', { name: 'Endurance' }).getAttribute('aria-current')).toBe('page');
+
+    // Newest first, 50 per page.
+    await items(page).first().waitFor();
+    expect(await items(page).count()).toBe(50);
+    expect(await items(page).nth(0).getByRole('heading').textContent()).toBe('Tempo run by the lake');
+    expect(await items(page).nth(0).textContent()).toContain('10.0 km');
+    expect(await items(page).nth(1).textContent()).toContain('30.0 km/h');
+    await page.getByRole('button', { name: 'Load more' }).click();
+    await expect.poll(() => items(page).count()).toBe(52);
+    expect(await page.getByRole('button', { name: 'Load more' }).count()).toBe(0);
+
+    // The sport filter is a link that changes the URL.
+    await page.getByRole('list', { name: 'Sport' }).getByRole('link', { name: 'Ride' }).click();
+    await page.waitForURL(`${origin}/endurance?sport=ride`);
+    await expect.poll(() => items(page).count()).toBe(1);
+    expect(await page.getByRole('link', { name: 'Ride' }).getAttribute('aria-current')).toBe('page');
+    expect(await page.getByRole('link', { name: 'All' }).getAttribute('aria-current')).toBeNull();
+
+    // A date range with no rides: the filtered empty state with a reset.
+    await page.getByLabel('From', { exact: true }).fill('2020-01-01');
+    await page.getByLabel('To', { exact: true }).fill('2020-01-31');
+    await page.getByRole('button', { name: 'Apply' }).click();
+    await page.getByText('No activities match these filters.').waitFor();
+    await page.getByRole('link', { name: 'Reset filters' }).first().click();
+    await page.waitForURL(`${origin}/endurance`);
+    // The unfiltered list comes back from the cache with both pages it had loaded.
+    await expect.poll(() => items(page).count()).toBe(52);
+    expect(errors).toEqual([]);
+    await close();
+  });
+
+  it('shows the empty state and the consent notice, and reflows at 320 px', async () => {
+    const user = await newUser({ consent: false });
+    const { page, errors, close } = await open(user, { width: 320, height: 640 });
+    await page.goto(`${origin}/endurance`);
+    await page.getByRole('heading', { name: 'No endurance activities yet' }).waitFor();
+    await page.getByRole('status').filter({ hasText: 'Health data processing is off' }).waitFor();
+    expect(await page.getByRole('link', { name: 'Manage consent' }).getAttribute('href')).toBe(
+      '/profile#consent-title',
+    );
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    expect(errors).toEqual([]);
+    await close();
+  });
+
+  it('keeps listing activities after the consent is withdrawn, also at 320 px', async () => {
+    const user = await newUser();
+    const title = 'Long Sunday run along the whole northern shore of the fjord and back over the ridge';
+    await seed(user, [
+      { sport: 'run', startedAt: new Date(Date.now() - DAY), distanceM: 32_400, durationS: 11_520, title },
+    ]);
+    // Withdrawn after the activity was stored: reading stays possible (Art. 9 GDPR, API rule).
+    await call(user, 'PUT', '/me/consents/health_data', { granted: false, source: 'web' });
+    const { page, errors, close } = await open(user, { width: 320, height: 640 });
+    await page.goto(`${origin}/endurance`);
+    await page.getByRole('status').filter({ hasText: 'Health data processing is off' }).waitFor();
+    await items(page).getByRole('heading', { name: title }).waitFor();
+    expect(await items(page).first().textContent()).toContain('32.4 km');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    expect(errors).toEqual([]);
+    await close();
+  });
+
+  it('sends a signed-out visitor to sign-in', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto(`${origin}/endurance`);
+    await page.waitForURL(`${origin}/sign-in?redirect=%2Fendurance`);
+    await context.close();
+  });
+});
