@@ -1,5 +1,4 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { ActivityList } from '../activities/ActivityList';
 import { validateSearch } from '../activities/search';
@@ -26,6 +25,9 @@ export const Route = createFileRoute('/endurance')({
       context.queryClient.removeQueries({ queryKey: profileQuery.queryKey });
       throw redirect({ to: '/sign-in', search: { redirect: location.href } });
     }
+    // Today in the profile's zone, worked out once by the loader: the server's answer is serialized for hydration,
+    // and each later visit (the loader runs again) brings a fresh day.
+    return { today: dayOf(new Date(), profile.me.timeZone) };
   },
   head: () => ({ meta: [{ title: `${m.endurance_title()} · ${m.meta_title()}` }] }),
   component: EndurancePage,
@@ -36,13 +38,13 @@ export const Route = createFileRoute('/endurance')({
  * data: no upload button until file upload (1.4b), no detail link until the detail page (1.6).
  */
 function EndurancePage() {
+  // Every hook before the early return: a refetch can turn the profile into null while the page is mounted.
   const profile = useSuspenseQuery(profileQuery).data;
+  const search = Route.useSearch();
+  const { today } = Route.useLoaderData();
   useAccountGuard([profile]);
   if (profile === null) return null;
   const { id: userId, timeZone } = profile.me;
-  const search = Route.useSearch();
-  // The server and the browser agree, as both use the profile's zone (unless the page loads at midnight).
-  const [today] = useState(() => dayOf(new Date(), timeZone));
   const date = new Intl.DateTimeFormat(getLocale(), {
     timeZone: 'UTC',
     weekday: 'long',
