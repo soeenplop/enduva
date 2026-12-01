@@ -60,6 +60,8 @@ public actor SyncEngine: ModelActor {
     nonisolated public let modelExecutor: any ModelExecutor
     let transport: any SyncTransport
     let now: @Sendable () -> Date
+    /// The sync in flight, which a second `sync()` call joins.
+    var running: Task<SyncOutcome, Never>?
     /// The account this engine was opened for; every read and write checks the store still belongs to it.
     let account: UUID
     private var faultBeforeSave: (@Sendable () throws -> Void)?
@@ -68,7 +70,7 @@ public actor SyncEngine: ModelActor {
 
     /// The models the engine stores.
     public static let models: [any PersistentModel.Type] = [
-        SyncedRow.self, OutboxEntry.self, SyncCheckpoint.self,
+        SyncedRow.self, OutboxEntry.self, SyncCheckpoint.self, StoredNotice.self,
     ]
 
     /// The on-disk store of one account (the signed-in user's id), in a file of its own: another account never sees
