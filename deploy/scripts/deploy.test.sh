@@ -37,7 +37,10 @@ fi
 echo 'ok   missing digest: nothing sent'
 
 run ok done
-if ! jq -r .json.composeFile "$stubs/compose.update.json" | grep -q "enduva-web@$(digest 2)"; then
+# Read into a variable first: `jq … | grep -q` under pipefail fails whenever grep exits at its match while jq is still
+# writing (SIGPIPE), which a longer compose file makes likely.
+stored="$(jq -r .json.composeFile "$stubs/compose.update.json")"
+if ! grep -q "enduva-web@$(digest 2)" <<<"$stored"; then
   echo 'FAIL the stored compose file lacks the web digest'
   exit 1
 fi
