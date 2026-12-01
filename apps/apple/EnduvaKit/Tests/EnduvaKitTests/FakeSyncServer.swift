@@ -19,7 +19,14 @@ actor FakeSyncServer: SyncTransport {
     }
 
     private(set) var rows: [Key: Row] = [:]
-    private var log: [UUID: (key: Key, status: SyncResult.Status, version: Int?)] = [:]
+    /// One delivery log entry: the stored result of a mutation id.
+    struct Logged {
+        let key: Key
+        let status: SyncResult.Status
+        let version: Int?
+    }
+
+    private var log: [UUID: Logged] = [:]
     private var seq = 0
     private var purgedSeq = 0
     /// Every push the server got, duplicates included.
@@ -92,7 +99,7 @@ actor FakeSyncServer: SyncTransport {
                 record: record)
         }
         let status = outcome(mutation, key)
-        log[mutation.mutationId] = (key, status, rows[key]?.version)
+        log[mutation.mutationId] = Logged(key: key, status: status, version: rows[key]?.version)
         let record = status == .applied || status == .conflict ? rows[key].map { record(key, $0) } : nil
         return SyncResult(mutationId: mutation.mutationId, status: status, version: record?.version, record: record)
     }
