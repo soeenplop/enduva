@@ -1,0 +1,9 @@
+{
+  "prompt": "test-summary@1",
+  "modelId": "fixture-model",
+  "request": { "system": "Summarise the session in one sentence in English.", "prompt": "{\"distanceKm\":10}" },
+  "responses": [
+    { "text": "not json", "inputTokens": 21, "outputTokens": 2 },
+    { "text": "{\"summary\":\"\"}", "inputTokens": 21, "outputTokens": 4 }
+  ]
+}
