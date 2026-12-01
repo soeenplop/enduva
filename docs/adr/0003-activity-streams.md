@@ -176,12 +176,33 @@ through the same code paths as a device's sync push and stream upload.
 5. **Status.** `GET /v1/activity-imports/{id}` returns `queued` / `parsing` / `done` (with `activityId`) / `failed`
    (with `error`), polled by the upload UI (1.4b).
 
-**Retention.** The original file stays in `activity-files` as long as the import row that names it exists. An import
-that created an activity keeps its row while the activity exists (tombstone included); once the tombstone is purged
-(ADR-0004), the worker deletes the row and its file. Imports without an activity of their own (failed, duplicates,
-never uploaded) are deleted with their files after 30 days. A sweep, like the stream sweep, removes files that no row
-names after the same 1 hour grace. Export and account deletion cover rows and files through the bucket convention
+**Withdrawal, deletion, abandoned uploads.** Withdrawing the health-data consent updates the consent row, which the
+worker holds locked (`for share`) from the download to the activity write. So the withdrawal either waits for a running
+import, which then ends `done` and its activity is stored data like any other (readable, exportable, deletable), or it
+commits first and the job finds no consent and processes nothing. In the same transaction it cancels the user's
+unfinished imports (`awaiting_upload`, `queued`, and `parsing` ones claimed but not started: `failed`,
+`consent_required`), and their files are removed once it has committed (a rollback keeps both). Submitting needs the
+consent, so a withdrawn user can't queue anything. A signed upload URL can't be revoked: a file that still arrives
+through one after a withdrawal (or after an account deletion) belongs to a failed import, or to none, is never parsed,
+and the worker's hourly cleanup removes it. That window of at most an hour is accepted (lead decision, 1.4a review).
+An import holds one of the 20 slots until its submit deadline: the URL's 2 hour lifetime plus 15 minutes for an upload
+that finished just before it expired. A submit after the deadline fails the import with `upload_missing`, and the
+cleanup fails imports still awaiting their file only 15 minutes after that, so the two never race over a file that
+did arrive.
+
+**Retention.** The original file stays in `activity-files` while its import is unfailed. An import that created an
+activity keeps its row and file while the activity exists (tombstone included); once the tombstone is purged
+(ADR-0004), the purge deletes the row and then the file. Imports without an activity of their own (failed, duplicates,
+never uploaded) are deleted after 30 days. An hourly cleanup also fails imports that can no longer finish (still
+awaiting their file 2 h 30 min after creation, past the submit deadline: `upload_missing`; queued or parsing with no live pg-boss job:
+`internal_error`), and removes every file whose import is failed or gone: late uploads, files of failed imports and
+anything a failed removal left. It waits 10 minutes only for clock differences: an import row always commits before
+its upload URL is handed out. Export and account deletion cover rows and files through the bucket convention
 (`activity_imports` is an exported table).
+
+**Job boundary.** The job holds the consent lock from the download through the activity write, re-checks the import's
+status under a row lock, and never rewrites a finished import. pg-boss stores what a handler throws in the job row, so
+it only ever gets a fixed `ImportAttemptFailed`; the original error goes to the scrubbed log and error tracking.
 
 ### Streams are not part of the sync feed
 
