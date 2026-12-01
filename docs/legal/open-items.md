@@ -17,7 +17,6 @@ updated in **both** locales, the `todo` entry is removed, and this list is updat
 
 | Page | Item | Tracking |
 | --- | --- | --- |
-| Imprint | Contact form as the second quick contact channel (§ 5 DDG) must be live, then linked under "Contact" | [#281](https://github.com/soeenplop/enduva/issues/281) |
 | Privacy §8 | Keep consent records for the account lifetime plus 3 years after deletion (regular limitation period). Today they are deleted with the account, and the page says so | [#282](https://github.com/soeenplop/enduva/issues/282) |
 | Privacy §4.5, §8 | After a health-data consent withdrawal: block any further processing and delete the health data after 30 days unless the user consents again. Today stored data stays until the user removes it or deletes the account | [#212](https://github.com/soeenplop/enduva/issues/212) |
 | Privacy §4.7 | Privacy event log outside the main database, and re-applying it after a restore from backups | G1.3, G1.4 |

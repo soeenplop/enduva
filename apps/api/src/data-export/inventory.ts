@@ -18,6 +18,8 @@ export const EXPORTED_TABLES = [
   // Tombstones included: the user's data until the purge (ADR-0004). Full streams are the `activity-streams` objects.
   'activities',
   'activity_streams',
+  // Original files are the `activity-files` objects.
+  'activity_imports',
 ] as const;
 
 /**

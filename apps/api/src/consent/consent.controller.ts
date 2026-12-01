@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Param, Put } from '@nestjs/common';
+import { Body, Controller, Get, Header, Inject, Param, Put, Req } from '@nestjs/common';
 import {
   type Consent,
   type ConsentList,
@@ -10,8 +10,13 @@ import {
 import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
-import { RequestTx } from '../db/request-transaction.js';
+import { cancelPendingImports, IMPORT_BUCKET } from '../activity-import/activity-imports.controller.js';
+import { STORAGE } from '../data-export/data-export.controller.js';
+import { afterCommit, type IdentifiedRequest, RequestTx } from '../db/request-transaction.js';
+import { PRIVACY_LOG, type PrivacyLogProvider, recordPrivacyEvent } from '../privacy-log/privacy-log.module.js';
 import { ProblemException } from '../problem/problem.js';
+import type { Storage } from '../storage/storage.js';
+import { setConsent } from './consent.js';
 
 type ActiveRow = {
   purpose: ConsentPurpose;
@@ -43,6 +48,11 @@ function toConsent(purpose: ConsentPurpose, row: ActiveRow | undefined): Consent
  */
 @Controller('me/consents')
 export class ConsentController {
+  constructor(
+    @Inject(STORAGE) private readonly storage: Storage | undefined,
+    @Inject(PRIVACY_LOG) private readonly privacyLog: PrivacyLogProvider,
+  ) {}
+
   @Get()
   @Header('Cache-Control', 'no-store')
   async list(@RequestTx() tx: Transaction): Promise<ConsentList> {
@@ -56,25 +66,43 @@ export class ConsentController {
    */
   @Put(':purpose')
   @Header('Cache-Control', 'no-store')
-  async update(@RequestTx() tx: Transaction, @Param('purpose') param: string, @Body() body: unknown): Promise<Consent> {
+  async update(
+    @RequestTx() tx: Transaction,
+    @Req() request: IdentifiedRequest,
+    @Param('purpose') param: string,
+    @Body() body: unknown,
+  ): Promise<Consent> {
     const purpose = ConsentPurpose.safeParse(param);
     const parsed = ConsentUpdate.safeParse(body);
     if (!purpose.success || !parsed.success) throw new ProblemException('bad_request');
     const { granted, consentVersion, source } = parsed.data;
     if (granted && consentVersion !== consentVersions[purpose.data])
       throw new ProblemException('consent_version_outdated');
-    // A grant withdraws only an active grant of another version; a withdrawal withdraws any.
-    await tx.execute(
-      sql`update app.consents set revoked_at = now(), revoked_source = ${source}
-          where user_id = app.current_user_id() and purpose = ${purpose.data} and revoked_at is null
-            ${granted ? sql`and consent_version <> ${consentVersion}` : sql``}`,
-    );
-    if (granted)
-      await tx.execute(
-        sql`insert into app.consents (user_id, purpose, consent_version, granted_source)
-            values (app.current_user_id(), ${purpose.data}, ${consentVersion}, ${source})
-            on conflict (user_id, purpose) where revoked_at is null do nothing`,
-      );
+    const userId = request.claims!.sub;
+    // Changes of one user's purpose run one at a time from before the log write until the commit, so the log's order
+    // is the order in which they took effect (replay applies the last one). Also without any consent row yet.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`consent:${userId}:${purpose.data}`}, 0))`);
+    // Durable in the privacy event log before the consent changes, so a restore can't undo the user's choice. Also
+    // when nothing changes: replay sets the latest choice per purpose, and an extra identical event is harmless.
+    await recordPrivacyEvent(this.privacyLog, tx, {
+      type: 'consent_change',
+      userId,
+      purpose: purpose.data,
+      granted,
+      consentVersion: consentVersion ?? null,
+      source,
+    });
+    await setConsent(tx, purpose.data, consentVersion ?? null, source);
+    // Withdrawing the health-data consent cancels the file imports that haven't finished, and removes their files once
+    // the withdrawal has committed (a rollback keeps both). The consent update in `setConsent` above waits for an
+    // import the worker is running, which holds this consent row locked; that import has ended by now. A signed upload
+    // URL can't be revoked: a file that arrives later belongs to a failed import, and the worker's cleanup removes it,
+    // as it does with files a failed removal left (ADR-0003 → File import).
+    if (!granted && purpose.data === 'health_data') {
+      const files = await cancelPendingImports(tx);
+      const { storage } = this;
+      if (files.length > 0 && storage !== undefined) afterCommit(request, () => storage.remove(IMPORT_BUCKET, files));
+    }
     return toConsent(purpose.data, (await activeConsents(tx)).get(purpose.data));
   }
 }

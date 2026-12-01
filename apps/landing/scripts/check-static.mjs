@@ -41,6 +41,7 @@ const expectedPages = {
       '© OpenMapTiles © OpenStreetMap contributors',
     ],
   },
+  '/contact/': { heading: (locale) => m.page_contact({}, { locale }), texts: ['hello@binda.one'] },
 };
 const ogLocales = { de: 'de_DE', en: 'en_US' };
 

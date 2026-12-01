@@ -10,6 +10,77 @@ public import Foundation
 extension Components {
     /// Types generated from the `#/components/schemas` section of the OpenAPI document.
     public enum Schemas {
+        /// - Remark: Generated from `#/components/schemas/ContactMessage`.
+        public struct ContactMessage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ContactMessage/name`.
+            public var name: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ContactMessage/email`.
+            public var email: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ContactMessage/message`.
+            public var message: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ContactMessage/turnstileToken`.
+            public var turnstileToken: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ContactMessage/website`.
+            public var website: Swift.String?
+            /// Creates a new `ContactMessage`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - email:
+            ///   - message:
+            ///   - turnstileToken:
+            ///   - website:
+            public init(
+                name: Swift.String? = nil,
+                email: Swift.String,
+                message: Swift.String,
+                turnstileToken: Swift.String,
+                website: Swift.String? = nil
+            ) {
+                self.name = name
+                self.email = email
+                self.message = message
+                self.turnstileToken = turnstileToken
+                self.website = website
+            }
+            public enum CodingKeys: String, CodingKey {
+                case name
+                case email
+                case message
+                case turnstileToken
+                case website
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.name = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self.email = try container.decode(
+                    Swift.String.self,
+                    forKey: .email
+                )
+                self.message = try container.decode(
+                    Swift.String.self,
+                    forKey: .message
+                )
+                self.turnstileToken = try container.decode(
+                    Swift.String.self,
+                    forKey: .turnstileToken
+                )
+                self.website = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .website
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "name",
+                    "email",
+                    "message",
+                    "turnstileToken",
+                    "website"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/MeUpdate`.
         public struct MeUpdate: Codable, Hashable, Sendable {
             /// Trimmed first (leading and trailing white space); then 1 to 100 characters, no control characters
@@ -372,6 +443,33 @@ extension Components {
                     "description",
                     "privateNotes",
                     "rpe"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityImportCreate`.
+        public struct ActivityImportCreate: Codable, Hashable, Sendable {
+            /// IANA time zone of the activity, usually the device’s; files carry an offset at most
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityImportCreate/timeZone`.
+            public var timeZone: Swift.String
+            /// Creates a new `ActivityImportCreate`.
+            ///
+            /// - Parameters:
+            ///   - timeZone: IANA time zone of the activity, usually the device’s; files carry an offset at most
+            public init(timeZone: Swift.String) {
+                self.timeZone = timeZone
+            }
+            public enum CodingKeys: String, CodingKey {
+                case timeZone
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.timeZone = try container.decode(
+                    Swift.String.self,
+                    forKey: .timeZone
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "timeZone"
                 ])
             }
         }
@@ -801,15 +899,29 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/HealthStatus/status`.
             public var status: Components.Schemas.HealthStatus.statusPayload
+            /// - Remark: Generated from `#/components/schemas/HealthStatus/privacyLog`.
+            @frozen public enum privacyLogPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case enabled = "enabled"
+                case disabled = "disabled"
+                case unconfigured = "unconfigured"
+            }
+            /// - Remark: Generated from `#/components/schemas/HealthStatus/privacyLog`.
+            public var privacyLog: Components.Schemas.HealthStatus.privacyLogPayload?
             /// Creates a new `HealthStatus`.
             ///
             /// - Parameters:
             ///   - status:
-            public init(status: Components.Schemas.HealthStatus.statusPayload) {
+            ///   - privacyLog:
+            public init(
+                status: Components.Schemas.HealthStatus.statusPayload,
+                privacyLog: Components.Schemas.HealthStatus.privacyLogPayload? = nil
+            ) {
                 self.status = status
+                self.privacyLog = privacyLog
             }
             public enum CodingKeys: String, CodingKey {
                 case status
+                case privacyLog
             }
         }
         /// - Remark: Generated from `#/components/schemas/Problem`.
@@ -822,7 +934,7 @@ extension Components {
             public var title: Swift.String
             /// - Remark: Generated from `#/components/schemas/Problem/status`.
             public var status: Swift.Int
-            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, forbidden, consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable
+            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, forbidden, consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable
             ///
             /// - Remark: Generated from `#/components/schemas/Problem/code`.
             public var code: Swift.String
@@ -834,7 +946,7 @@ extension Components {
             ///   - _type: `about:blank`: `title` is the status phrase and `code` tells errors apart
             ///   - title:
             ///   - status:
-            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, forbidden, consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable
+            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, forbidden, consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable
             ///   - detail:
             public init(
                 _type: Swift.String,
@@ -1748,6 +1860,177 @@ extension Components {
                 case routePolyline
                 case splits
                 case updatedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityImportList`.
+        public struct ActivityImportList: Codable, Hashable, Sendable {
+            /// The latest 50, newest first
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityImportList/items`.
+            public var items: [Components.Schemas.ActivityImport]
+            /// Creates a new `ActivityImportList`.
+            ///
+            /// - Parameters:
+            ///   - items: The latest 50, newest first
+            public init(items: [Components.Schemas.ActivityImport]) {
+                self.items = items
+            }
+            public enum CodingKeys: String, CodingKey {
+                case items
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityImport`.
+        public struct ActivityImport: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ActivityImport/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ActivityImport/status`.
+            public var status: Components.Schemas.ActivityImportStatus
+            /// Sniffed from the content once parsed
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityImport/format`.
+            @frozen public enum formatPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case fit = "fit"
+                case gpx = "gpx"
+                case tcx = "tcx"
+                case _empty = ""
+            }
+            /// Sniffed from the content once parsed
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityImport/format`.
+            public var format: Components.Schemas.ActivityImport.formatPayload?
+            /// Why it failed; set exactly when `failed`
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityImport/error`.
+            @frozen public enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case invalid_file = "invalid_file"
+                case no_activity = "no_activity"
+                case unsupported_sport = "unsupported_sport"
+                case multiple_sessions = "multiple_sessions"
+                case too_large = "too_large"
+                case timeout = "timeout"
+                case deleted_duplicate = "deleted_duplicate"
+                case consent_required = "consent_required"
+                case upload_missing = "upload_missing"
+                case internal_error = "internal_error"
+                case _empty = ""
+            }
+            /// Why it failed; set exactly when `failed`
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityImport/error`.
+            public var error: Components.Schemas.ActivityImport.errorPayload?
+            /// The created activity, or the one the file duplicates
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityImport/activityId`.
+            public var activityId: Swift.String?
+            /// The file was imported before: `activityId` names that activity
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityImport/duplicate`.
+            public var duplicate: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/ActivityImport/createdAt`.
+            public var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/ActivityImport/updatedAt`.
+            public var updatedAt: Foundation.Date
+            /// Creates a new `ActivityImport`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - status:
+            ///   - format: Sniffed from the content once parsed
+            ///   - error: Why it failed; set exactly when `failed`
+            ///   - activityId: The created activity, or the one the file duplicates
+            ///   - duplicate: The file was imported before: `activityId` names that activity
+            ///   - createdAt:
+            ///   - updatedAt:
+            public init(
+                id: Swift.String,
+                status: Components.Schemas.ActivityImportStatus,
+                format: Components.Schemas.ActivityImport.formatPayload? = nil,
+                error: Components.Schemas.ActivityImport.errorPayload? = nil,
+                activityId: Swift.String? = nil,
+                duplicate: Swift.Bool,
+                createdAt: Foundation.Date,
+                updatedAt: Foundation.Date
+            ) {
+                self.id = id
+                self.status = status
+                self.format = format
+                self.error = error
+                self.activityId = activityId
+                self.duplicate = duplicate
+                self.createdAt = createdAt
+                self.updatedAt = updatedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case status
+                case format
+                case error
+                case activityId
+                case duplicate
+                case createdAt
+                case updatedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityImportStatus`.
+        @frozen public enum ActivityImportStatus: String, Codable, Hashable, Sendable, CaseIterable {
+            case awaiting_upload = "awaiting_upload"
+            case queued = "queued"
+            case parsing = "parsing"
+            case done = "done"
+            case failed = "failed"
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityImportUpload`.
+        public struct ActivityImportUpload: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ActivityImportUpload/import`.
+            public var _import: Components.Schemas.ActivityImport
+            /// Short-lived signed upload URL for this import’s file only
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityImportUpload/upload`.
+            public struct uploadPayload: Codable, Hashable, Sendable {
+                /// Send the file with `PUT` to this URL, as the raw body. Single use
+                ///
+                /// - Remark: Generated from `#/components/schemas/ActivityImportUpload/upload/url`.
+                public var url: Swift.String
+                /// Largest file Storage accepts
+                ///
+                /// - Remark: Generated from `#/components/schemas/ActivityImportUpload/upload/maxBytes`.
+                public var maxBytes: Swift.Int
+                /// Creates a new `uploadPayload`.
+                ///
+                /// - Parameters:
+                ///   - url: Send the file with `PUT` to this URL, as the raw body. Single use
+                ///   - maxBytes: Largest file Storage accepts
+                public init(
+                    url: Swift.String,
+                    maxBytes: Swift.Int
+                ) {
+                    self.url = url
+                    self.maxBytes = maxBytes
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case url
+                    case maxBytes
+                }
+            }
+            /// Short-lived signed upload URL for this import’s file only
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityImportUpload/upload`.
+            public var upload: Components.Schemas.ActivityImportUpload.uploadPayload
+            /// Creates a new `ActivityImportUpload`.
+            ///
+            /// - Parameters:
+            ///   - _import:
+            ///   - upload: Short-lived signed upload URL for this import’s file only
+            public init(
+                _import: Components.Schemas.ActivityImport,
+                upload: Components.Schemas.ActivityImportUpload.uploadPayload
+            ) {
+                self._import = _import
+                self.upload = upload
+            }
+            public enum CodingKeys: String, CodingKey {
+                case _import = "import"
+                case upload
             }
         }
         /// - Remark: Generated from `#/components/schemas/SyncPushResponse`.

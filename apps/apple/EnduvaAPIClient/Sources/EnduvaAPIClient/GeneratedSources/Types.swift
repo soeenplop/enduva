@@ -14,11 +14,18 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/health`.
     /// - Remark: Generated from `#/paths//v1/health/get(getHealth)`.
     func getHealth(_ input: Operations.getHealth.Input) async throws -> Operations.getHealth.Output
-    /// Readiness: the database is reachable
+    /// Readiness: the database is reachable and the privacy event log, if enabled, is usable
     ///
     /// - Remark: HTTP `GET /v1/health/ready`.
     /// - Remark: Generated from `#/paths//v1/health/ready/get(getReadiness)`.
     func getReadiness(_ input: Operations.getReadiness.Input) async throws -> Operations.getReadiness.Output
+    /// Send a message through the landing page's contact form
+    ///
+    /// Public, JSON-only, for the landing page's origin (CORS). Checks the Turnstile token (bound to the `contact` action and configured landing hostnames), then mails the message to the operator via Resend with `Reply-To` set to `email`. Enduva's database and logs never store the message (delivery logs remain subject to Resend's provider retention). A filled-in honeypot (`website`) is answered like a delivery but dropped. Limited to a few requests per client IP.
+    ///
+    /// - Remark: HTTP `POST /v1/contact`.
+    /// - Remark: Generated from `#/paths//v1/contact/post(sendContactMessage)`.
+    func sendContactMessage(_ input: Operations.sendContactMessage.Input) async throws -> Operations.sendContactMessage.Output
     /// The signed-in user's profile
     ///
     /// - Remark: HTTP `GET /v1/me`.
@@ -119,6 +126,32 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PUT /v1/activities/{id}/streams`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/streams/put(putActivityStreams)`.
     func putActivityStreams(_ input: Operations.putActivityStreams.Input) async throws -> Operations.putActivityStreams.Output
+    /// The user’s latest file imports
+    ///
+    /// - Remark: HTTP `GET /v1/activity-imports`.
+    /// - Remark: Generated from `#/paths//v1/activity-imports/get(listActivityImports)`.
+    func listActivityImports(_ input: Operations.listActivityImports.Input) async throws -> Operations.listActivityImports.Output
+    /// Start a file import
+    ///
+    /// Returns the import and a signed URL: `PUT` the FIT, GPX or TCX file (at most 16 MiB) to it as the raw body, then submit the import. Needs an active `health_data` consent. At most 20 unfinished imports at a time.
+    ///
+    /// - Remark: HTTP `POST /v1/activity-imports`.
+    /// - Remark: Generated from `#/paths//v1/activity-imports/post(createActivityImport)`.
+    func createActivityImport(_ input: Operations.createActivityImport.Input) async throws -> Operations.createActivityImport.Output
+    /// The status of a file import
+    ///
+    /// Poll until `done` (the activity is `activityId`) or `failed` (the reason is `error`).
+    ///
+    /// - Remark: HTTP `GET /v1/activity-imports/{id}`.
+    /// - Remark: Generated from `#/paths//v1/activity-imports/{id}/get(getActivityImport)`.
+    func getActivityImport(_ input: Operations.getActivityImport.Input) async throws -> Operations.getActivityImport.Output
+    /// Queue an uploaded file for parsing
+    ///
+    /// Call after the upload. Idempotent: an import already submitted is returned as it is. A file that never arrived fails with `upload_missing`. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `POST /v1/activity-imports/{id}/submit`.
+    /// - Remark: Generated from `#/paths//v1/activity-imports/{id}/submit/post(submitActivityImport)`.
+    func submitActivityImport(_ input: Operations.submitActivityImport.Input) async throws -> Operations.submitActivityImport.Output
     /// Apply a batch of outbox mutations
     ///
     /// Applied in order, in one transaction. Each mutation gets a result; a mutation id applied before returns its stored result with `duplicate: true` and is never applied twice. See ADR-0004.
@@ -151,12 +184,27 @@ extension APIProtocol {
     public func getHealth(headers: Operations.getHealth.Input.Headers = .init()) async throws -> Operations.getHealth.Output {
         try await getHealth(Operations.getHealth.Input(headers: headers))
     }
-    /// Readiness: the database is reachable
+    /// Readiness: the database is reachable and the privacy event log, if enabled, is usable
     ///
     /// - Remark: HTTP `GET /v1/health/ready`.
     /// - Remark: Generated from `#/paths//v1/health/ready/get(getReadiness)`.
     public func getReadiness(headers: Operations.getReadiness.Input.Headers = .init()) async throws -> Operations.getReadiness.Output {
         try await getReadiness(Operations.getReadiness.Input(headers: headers))
+    }
+    /// Send a message through the landing page's contact form
+    ///
+    /// Public, JSON-only, for the landing page's origin (CORS). Checks the Turnstile token (bound to the `contact` action and configured landing hostnames), then mails the message to the operator via Resend with `Reply-To` set to `email`. Enduva's database and logs never store the message (delivery logs remain subject to Resend's provider retention). A filled-in honeypot (`website`) is answered like a delivery but dropped. Limited to a few requests per client IP.
+    ///
+    /// - Remark: HTTP `POST /v1/contact`.
+    /// - Remark: Generated from `#/paths//v1/contact/post(sendContactMessage)`.
+    public func sendContactMessage(
+        headers: Operations.sendContactMessage.Input.Headers = .init(),
+        body: Operations.sendContactMessage.Input.Body
+    ) async throws -> Operations.sendContactMessage.Output {
+        try await sendContactMessage(Operations.sendContactMessage.Input(
+            headers: headers,
+            body: body
+        ))
     }
     /// The signed-in user's profile
     ///
@@ -354,6 +402,58 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// The user’s latest file imports
+    ///
+    /// - Remark: HTTP `GET /v1/activity-imports`.
+    /// - Remark: Generated from `#/paths//v1/activity-imports/get(listActivityImports)`.
+    public func listActivityImports(headers: Operations.listActivityImports.Input.Headers = .init()) async throws -> Operations.listActivityImports.Output {
+        try await listActivityImports(Operations.listActivityImports.Input(headers: headers))
+    }
+    /// Start a file import
+    ///
+    /// Returns the import and a signed URL: `PUT` the FIT, GPX or TCX file (at most 16 MiB) to it as the raw body, then submit the import. Needs an active `health_data` consent. At most 20 unfinished imports at a time.
+    ///
+    /// - Remark: HTTP `POST /v1/activity-imports`.
+    /// - Remark: Generated from `#/paths//v1/activity-imports/post(createActivityImport)`.
+    public func createActivityImport(
+        headers: Operations.createActivityImport.Input.Headers = .init(),
+        body: Operations.createActivityImport.Input.Body
+    ) async throws -> Operations.createActivityImport.Output {
+        try await createActivityImport(Operations.createActivityImport.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// The status of a file import
+    ///
+    /// Poll until `done` (the activity is `activityId`) or `failed` (the reason is `error`).
+    ///
+    /// - Remark: HTTP `GET /v1/activity-imports/{id}`.
+    /// - Remark: Generated from `#/paths//v1/activity-imports/{id}/get(getActivityImport)`.
+    public func getActivityImport(
+        path: Operations.getActivityImport.Input.Path,
+        headers: Operations.getActivityImport.Input.Headers = .init()
+    ) async throws -> Operations.getActivityImport.Output {
+        try await getActivityImport(Operations.getActivityImport.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Queue an uploaded file for parsing
+    ///
+    /// Call after the upload. Idempotent: an import already submitted is returned as it is. A file that never arrived fails with `upload_missing`. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `POST /v1/activity-imports/{id}/submit`.
+    /// - Remark: Generated from `#/paths//v1/activity-imports/{id}/submit/post(submitActivityImport)`.
+    public func submitActivityImport(
+        path: Operations.submitActivityImport.Input.Path,
+        headers: Operations.submitActivityImport.Input.Headers = .init()
+    ) async throws -> Operations.submitActivityImport.Output {
+        try await submitActivityImport(Operations.submitActivityImport.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// Apply a batch of outbox mutations

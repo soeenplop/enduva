@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { InvalidEnvError, loadEnv, loadWorkerEnv } from '../src/config/env.js';
+import { InvalidEnvError, loadEnv, loadReplayEnv, loadWorkerEnv } from '../src/config/env.js';
 
 const url = 'postgresql://enduva_api_login.pooler-dev:s3cret-pw@127.0.0.1:54329/postgres';
 const issuer = 'http://127.0.0.1:54321/auth/v1';
@@ -20,11 +20,33 @@ describe('loadEnv', () => {
       TRUST_PROXY: [],
       THROTTLE_LIMIT: 100,
       THROTTLE_TTL_SECONDS: 60,
+      PRIVACY_LOG_ENABLED: true,
       APPLE_AUTH_URL: 'https://appleid.apple.com',
       APPLE_IOS_CLIENT_ID: 'de.enduva.app',
       APPLE_WEB_CLIENT_ID: 'de.enduva.web',
       APPLE_WEB_REDIRECT_URI: 'https://app.enduva.de/auth/apple',
+      CONTACT_TO: 'hello@binda.one',
+      CONTACT_FROM: 'Enduva <noreply@enduva.de>',
+      CONTACT_ORIGINS: ['https://enduva.de'],
     });
+  });
+
+  it('takes the contact form secrets together and exact origins only, without echoing the secrets', () => {
+    const base = { AUTH_ISSUER: issuer, DATABASE_URL: url };
+    expect(() => loadEnv({ ...base, TURNSTILE_SECRET: 's3cret-turnstile' })).toThrow(
+      'RESEND_API_KEY: must be set together with TURNSTILE_SECRET',
+    );
+    expect(() => loadEnv({ ...base, TURNSTILE_SECRET: 's3cret-turnstile' })).not.toThrow(/s3cret-turnstile/);
+    expect(loadEnv({ ...base, TURNSTILE_SECRET: 't', RESEND_API_KEY: 'r' })).toMatchObject({
+      TURNSTILE_SECRET: 't',
+      RESEND_API_KEY: 'r',
+    });
+    expect(loadEnv({ ...base, CONTACT_ORIGINS: 'https://enduva.de, http://127.0.0.1:3002' }).CONTACT_ORIGINS).toEqual([
+      'https://enduva.de',
+      'http://127.0.0.1:3002',
+    ]);
+    expect(() => loadEnv({ ...base, CONTACT_ORIGINS: 'https://enduva.de/' })).toThrow('CONTACT_ORIGINS: must be');
+    expect(() => loadEnv({ ...base, CONTACT_TO: 'nobody' })).toThrow('CONTACT_TO');
   });
 
   it('coerces numbers', () => {
@@ -174,6 +196,7 @@ describe('loadWorkerEnv', () => {
       LOG_LEVEL: 'info',
       DATABASE_URL: workerUrl,
       DATABASE_POOL_MAX: 5,
+      PRIVACY_LOG_ENABLED: true,
       APPLE_AUTH_URL: 'https://appleid.apple.com',
       ...auth,
     });
@@ -219,5 +242,77 @@ describe('loadWorkerEnv', () => {
     // The issuer is no project URL: the Admin API path would be appended to it twice.
     const issuer = { ...auth, SUPABASE_URL: 'https://abc.supabase.co/auth/v1' };
     expect(() => loadWorkerEnv({ DATABASE_URL: workerUrl, ...issuer })).toThrow('SUPABASE_URL: must be');
+  });
+});
+
+describe('PRIVACY_LOG_ENABLED', () => {
+  const workerUrl = 'postgresql://enduva_worker_login:s3cret-pw@127.0.0.1:54322/postgres';
+
+  it('is on by default and takes only true or false, in the API and the worker', () => {
+    expect(loadEnv({ DATABASE_URL: url, AUTH_ISSUER: issuer }).PRIVACY_LOG_ENABLED).toBe(true);
+    expect(loadEnv({ DATABASE_URL: url, AUTH_ISSUER: issuer, PRIVACY_LOG_ENABLED: 'false' }).PRIVACY_LOG_ENABLED).toBe(
+      false,
+    );
+    expect(loadWorkerEnv({ DATABASE_URL: workerUrl, PRIVACY_LOG_ENABLED: 'false' }).PRIVACY_LOG_ENABLED).toBe(false);
+    expect(() => loadEnv({ DATABASE_URL: url, AUTH_ISSUER: issuer, PRIVACY_LOG_ENABLED: 'no' })).toThrow(
+      'PRIVACY_LOG_ENABLED: must be true or false',
+    );
+  });
+});
+
+describe('PRIVACY_LOG_DATABASE_URL in enabled mode', () => {
+  const log = 'postgresql://privacy_log_app:s3cret-log@privacy-log:5432/privacy_log';
+
+  it('fails closed: a URL without a password never starts, and production needs a URL', () => {
+    const base = { DATABASE_URL: url, AUTH_ISSUER: issuer };
+    expect(loadEnv({ ...base, PRIVACY_LOG_DATABASE_URL: log }).PRIVACY_LOG_DATABASE_URL).toBe(log);
+    expect(() =>
+      loadEnv({ ...base, PRIVACY_LOG_DATABASE_URL: 'postgresql://privacy_log_app:@privacy-log:5432/privacy_log' }),
+    ).toThrow('PRIVACY_LOG_DATABASE_URL: must be set, with a password');
+    const httpsIssuer = 'https://abc.supabase.co/auth/v1';
+    expect(() => loadEnv({ DATABASE_URL: url, AUTH_ISSUER: httpsIssuer, NODE_ENV: 'production' })).toThrow(
+      'PRIVACY_LOG_DATABASE_URL: must be set, with a password',
+    );
+    // Disabled: neither is needed.
+    expect(
+      loadEnv({ DATABASE_URL: url, AUTH_ISSUER: httpsIssuer, NODE_ENV: 'production', PRIVACY_LOG_ENABLED: 'false' })
+        .PRIVACY_LOG_ENABLED,
+    ).toBe(false);
+    const workerUrl = 'postgresql://enduva_worker_login:s3cret-pw@127.0.0.1:54322/postgres';
+    expect(() => loadWorkerEnv({ DATABASE_URL: workerUrl, NODE_ENV: 'production' })).toThrow(
+      'PRIVACY_LOG_DATABASE_URL: must be set, with a password',
+    );
+  });
+});
+
+describe('loadReplayEnv', () => {
+  const env = {
+    API_DATABASE_URL: url,
+    WORKER_DATABASE_URL: 'postgresql://enduva_worker_login:s3cret-pw@127.0.0.1:54322/postgres',
+    PRIVACY_LOG_DATABASE_URL: 'postgresql://privacy_log:s3cret-log@privacy-log:5432/privacy_log',
+    SUPABASE_URL: 'https://abc.supabase.co',
+    SUPABASE_SECRET_KEY: 'sb_secret_s3cret-key',
+  };
+
+  it('needs both logins, the log and Supabase, without echoing a value', () => {
+    expect(loadReplayEnv(env)).toMatchObject(env);
+    for (const name of Object.keys(env)) {
+      const { [name as keyof typeof env]: _missing, ...rest } = env;
+      expect(() => loadReplayEnv(rest)).toThrow(`${name}: is required`);
+    }
+    const swapped = { ...env, API_DATABASE_URL: env.WORKER_DATABASE_URL, PRIVACY_LOG_DATABASE_URL: 'https://x' };
+    expect(() => loadReplayEnv(swapped)).toThrow('API_DATABASE_URL: must connect as enduva_api_login');
+    expect(() => loadReplayEnv(swapped)).toThrow('PRIVACY_LOG_DATABASE_URL: must be a postgres');
+    expect(() => loadReplayEnv(swapped)).not.toThrow(/s3cret/);
+  });
+
+  it('takes an expected log identity only as a UUID', () => {
+    const expected = '00000000-0000-4000-8000-00000000e2e0';
+    expect(loadReplayEnv({ ...env, PRIVACY_LOG_EXPECTED_INSTANCE: expected }).PRIVACY_LOG_EXPECTED_INSTANCE).toBe(
+      expected,
+    );
+    expect(() => loadReplayEnv({ ...env, PRIVACY_LOG_EXPECTED_INSTANCE: 'yes' })).toThrow(
+      'PRIVACY_LOG_EXPECTED_INSTANCE',
+    );
   });
 });

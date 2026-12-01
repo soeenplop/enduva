@@ -5,15 +5,27 @@
 // It handles one queue, `smoke`: at every start it enqueues one job and consumes it, which proves that enqueue and
 // consume work over the pooler. The deploy smoke test looks for that completed job. It also runs requested account
 // deletions (src/account-deletion) and builds and expires data exports (src/data-export) at start and then every
-// `DELETION_INTERVAL_MS`, and purges expired sync tombstones (src/sync/purge.ts) at start and then hourly.
+// `DELETION_INTERVAL_MS`, and purges expired sync tombstones (src/sync/purge.ts) at start and then hourly. With Storage,
+// it works the `activity-import` queue (src/activity-import/job.ts) and cleans up imports past retention hourly.
 import { createDatabase } from '@enduva/db';
-import { PgBoss } from 'pg-boss';
+import { type JobWithMetadata, PgBoss } from 'pg-boss';
 import type pg from 'pg';
 import { pino } from 'pino';
 
 import { AuthAdminError, authUserDeleter } from './account-deletion/auth-admin.js';
 import { purgedStreamObjects, sweepStreams } from './activities/streams.js';
+import {
+  cleanUpImports,
+  IMPORT_QUEUE,
+  handleImportJob,
+  type ImportJobData,
+  markFailed,
+  purgedImportFiles,
+  runImport,
+} from './activity-import/job.js';
+import { parseInThread } from './activity-import/run-parse.js';
 import { type PurgeDeps, RetryBackoff, runPendingDeletions } from './account-deletion/purge.js';
+import { DeletionReconciler } from './account-deletion/reconcile.js';
 import { AppleAuthError } from './apple/apple-auth.js';
 import { appleConfig } from './apple/apple-config.js';
 import { appleTokenRevoker } from './apple/revoke.js';
@@ -21,9 +33,11 @@ import { InvalidEnvError, loadWorkerEnv, type WorkerEnv } from './config/env.js'
 import { runExports } from './data-export/build.js';
 import { captureError, flushErrorTracking, initErrorTracking } from './error-tracking.js';
 import { safeError } from './logging/safe-error.js';
+import { PrivacyLogMismatchError, PrivacyLogUnboundError } from './privacy-log/binding.js';
+import { postgresPrivacyLog } from './privacy-log/log.js';
 import { deleteUserObjects, StorageError, supabaseStorage } from './storage/storage.js';
 import { SYNC_ENTITIES, SyncRegistry } from './sync/entity.js';
-import { purgeSync } from './sync/purge.js';
+import { allObjects, purgeSync } from './sync/purge.js';
 
 export const SMOKE_QUEUE = 'smoke';
 
@@ -103,7 +117,9 @@ const purgeSyncData = async (): Promise<void> => {
   try {
     // A failing user keeps their tombstones; the others are purged.
     const counts = await purgeSync(db, syncRegistry, {
-      ...(streamStorage === undefined ? {} : { objects: purgedStreamObjects(streamStorage) }),
+      ...(streamStorage === undefined
+        ? {}
+        : { objects: allObjects(purgedStreamObjects(streamStorage), purgedImportFiles(streamStorage)) }),
       onError: (error) => {
         logger.error({ err: safeError(error) }, "a user's sync purge failed, retrying on the next run");
         captureError(error);
@@ -122,9 +138,44 @@ const purgeSyncData = async (): Promise<void> => {
     logger.error({ err: safeError(error) }, 'stream sweep failed, retrying on the next run');
     captureError(error);
   }
+  try {
+    const removed = await cleanUpImports(db, streamStorage);
+    if (removed.imports > 0 || removed.reconciled > 0 || removed.files > 0)
+      logger.info(removed, 'activity imports cleaned up');
+  } catch (error) {
+    logger.error({ err: safeError(error) }, 'activity import cleanup failed, retrying on the next run');
+    captureError(error);
+  }
 };
 await purgeSyncData();
 const syncPurgeTimer = setInterval(() => void purgeSyncData(), SYNC_PURGE_INTERVAL_MS);
+
+// File imports (ADR-0003 → File import), one at a time per worker: parsing runs in its own thread. Only the job id and
+// the outcome code are logged, never file content. A failure that isn't the file's is retried by pg-boss and recorded
+// as `internal_error` after the last attempt; an attempt that can't record it (or crashes, or expires) is reconciled by
+// the hourly cleanup. pg-boss stores what a handler throws in the job row, so it only ever gets `ImportAttemptFailed`,
+// which carries no detail: a database error's message can quote the stream data it was writing. Without Storage the
+// jobs wait.
+if (streamStorage !== undefined) {
+  const importDeps = { db, storage: streamStorage, registry: syncRegistry, parse: parseInThread };
+  await boss.work(
+    IMPORT_QUEUE,
+    { includeMetadata: true, batchSize: 1 },
+    async ([job]: JobWithMetadata<ImportJobData>[]) => {
+      if (job === undefined) return;
+      const outcome = await handleImportJob(
+        job,
+        (data) => runImport(importDeps, data),
+        (data) => markFailed(db, data, 'internal_error'),
+        (error) => {
+          logger.error({ err: safeError(error), ...statusOf(error), jobId: job.id }, 'activity import attempt failed');
+          captureError(error);
+        },
+      );
+      logger.info({ jobId: job.id, outcome }, 'activity import processed');
+    },
+  );
+}
 
 // Account deletion needs the Auth Admin API, and it and the data export need Storage. Without the credentials (local
 // image checks) neither runs; requested deletions and exports stay pending, and deleted accounts stay refused.
@@ -143,7 +194,31 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
   };
   // A failing purge (e.g. Apple down for its revocation) waits and lets the deletions behind it run.
   const backoff = new RetryBackoff();
+  // Deletions that reached the privacy event log but not the database (the request stopped in between).
+  // Disabled mode (PRIVACY_LOG_ENABLED=false, ADR-0007 → Modes): no connection to the log at all.
+  const reconciler =
+    !env.PRIVACY_LOG_ENABLED || env.PRIVACY_LOG_DATABASE_URL === undefined
+      ? undefined
+      : new DeletionReconciler(postgresPrivacyLog(env.PRIVACY_LOG_DATABASE_URL), db);
+  if (!env.PRIVACY_LOG_ENABLED) logger.info('privacy event log disabled: deletions are not logged or reconciled');
+  else if (reconciler === undefined)
+    logger.warn('privacy event log not configured: deletions are not reconciled from it');
   const deletePendingAccounts = async (): Promise<void> => {
+    try {
+      const recorded = (await reconciler?.run()) ?? 0;
+      if (recorded > 0) logger.warn({ recorded }, 'recorded account deletions found only in the privacy event log');
+    } catch (error) {
+      // A replaced log (lost volume) or a missing binding needs an operator: ADR-0007 → Consequences.
+      logger.error(
+        {
+          err: safeError(error),
+          ...(error instanceof PrivacyLogMismatchError ? { mismatch: true } : {}),
+          ...(error instanceof PrivacyLogUnboundError ? { unbound: true } : {}),
+        },
+        'reading the privacy event log failed, retrying on the next run',
+      );
+      captureError(error);
+    }
     try {
       // No user id in the log or the error event: it would outlive the deleted account.
       const { waiting } = await runPendingDeletions(

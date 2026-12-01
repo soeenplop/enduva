@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
   doublePrecision,
   foreignKey,
@@ -143,5 +144,45 @@ export const activityStreams = app.table(
     check('activity_streams_duration_check', sql`${t.durationS} >= 0`),
     check('activity_streams_preview_check', sql`jsonb_typeof(${t.preview}) = 'object'`),
     check('activity_streams_splits_check', sql`jsonb_typeof(${t.splits}) = 'array'`),
+  ],
+);
+
+export const activityImportStatuses = ['awaiting_upload', 'queued', 'parsing', 'done', 'failed'] as const;
+export const activityImportFormats = ['fit', 'gpx', 'tcx'] as const;
+
+/**
+ * File imports (task 1.4a, ADR-0003 → File import): one row per uploaded FIT, GPX or TCX file, whose original is the
+ * object `activity-files/<user_id>/<id>`. The worker parses it into an activity and records the outcome here.
+ */
+export const activityImports = app.table(
+  'activity_imports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => profiles.userId, { onDelete: 'cascade' }),
+    status: text('status', { enum: activityImportStatuses }).notNull().default('awaiting_upload'),
+    /** IANA time zone the client reported: the activity's, as files carry an offset at most. */
+    timeZone: text('time_zone').notNull(),
+    /** Sniffed from the content by the worker. */
+    format: text('format', { enum: activityImportFormats }),
+    /** Why it failed: a code of the `ActivityImportError` contract, never file content. */
+    error: text('error'),
+    /** The activity the file became, or the one it duplicates. No foreign key: the row outlives a purged activity. */
+    activityId: uuid('activity_id'),
+    /** The file was an activity imported before: `activity_id` names that one. */
+    duplicate: boolean('duplicate').notNull().default(false),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('activity_imports_user_id_idx').on(t.userId, t.createdAt),
+    check('activity_imports_status_check', sql`${t.status} in (${inList(activityImportStatuses)})`),
+    check('activity_imports_format_check', sql`${t.format} in (${inList(activityImportFormats)})`),
+    check('activity_imports_time_zone_check', sql`length(${t.timeZone}) between 1 and 64`),
+    check(
+      'activity_imports_outcome_check',
+      sql`(${t.status} = 'failed') = (${t.error} is not null) and (${t.status} <> 'done' or ${t.activityId} is not null)`,
+    ),
   ],
 );

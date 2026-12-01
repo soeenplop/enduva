@@ -13,11 +13,14 @@ import { AppleModule } from './apple/apple.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import type { Env } from './config/env.js';
 import { ConsentModule } from './consent/consent.module.js';
+import { ContactModule } from './contact/contact.module.js';
+import { contactCors } from './contact/cors.js';
 import { DataExportModule } from './data-export/data-export.module.js';
 import { DatabaseModule } from './db/database.module.js';
 import { HealthModule } from './health/health.module.js';
 import { createHttpLogger, loggerParams } from './logging/logging.js';
 import { MeModule } from './me/me.module.js';
+import { PrivacyLogModule } from './privacy-log/privacy-log.module.js';
 import { ProblemFilter } from './problem/problem.filter.js';
 import { SYNC_ENTITIES, type SyncEntity } from './sync/entity.js';
 import { SyncModule } from './sync/sync.module.js';
@@ -47,13 +50,15 @@ export class AppModule {
         DatabaseModule.register(env),
         // After the throttler, so its guard runs first and unauthenticated floods are limited before verification.
         AuthModule.register(env),
+        PrivacyLogModule.register(env),
         HealthModule,
         MeModule,
-        ConsentModule,
+        ConsentModule.register(env),
         AppleModule.register(env),
         DataExportModule.register(env),
         SyncModule.register(options.syncEntities ?? SYNC_ENTITIES),
         ActivitiesModule.register(env),
+        ContactModule.register(env),
       ],
       providers: [
         { provide: APP_FILTER, useClass: ProblemFilter },
@@ -74,6 +79,7 @@ export function configureApp(app: NestExpressApplication, env: Env): NestExpress
   const pushParser = express.json({ limit: SYNC_PUSH_MAX_BYTES });
   const syncPushBody: RequestHandler = (request, response, next) => pushParser(request, response, next);
   app.use('/v1/sync/push', syncPushBody);
+  app.use('/v1/contact', contactCors(env.CONTACT_ORIGINS));
   app.useLogger(app.get(Logger));
   // `/v1/…` through URI versioning rather than a global prefix, so unknown paths outside /v1 also get the
   // problem+json 404.

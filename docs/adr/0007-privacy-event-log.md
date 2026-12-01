@@ -58,21 +58,88 @@ the worker and the replay command (run with the API image, `node dist/privacy-re
 - **Write path:** `append(event)` is a single `insert … on conflict (id) do nothing` in autocommit, so it returns only
   after Postgres has flushed the commit. The caller does the irreversible step only after it resolves; if the log
   can't be reached, the request fails with `503 privacy_log_unavailable` and nothing irreversible happens.
+- **Order:** the log's `seq` is assigned by the log database. Changes of one user's consent purpose are serialised in
+  the main database by a transaction advisory lock taken before the log write and held until the commit, so for each
+  user and purpose the event with the highest `seq` is the state that took effect, also when no consent row exists
+  yet.
+- **A lost log volume is noticed, not silently replaced:** provisioning gives a new log a random identity
+  (`privacy_log_instance`). The main database keeps the identity of its log in `app.privacy_log_binding`. The binding
+  is only made explicitly: by the provisioning run that has just created the log (the first deploy; it gets the main
+  database as the worker), or by an operator naming the expected identity to the replay after restoring a database
+  that has none. Until it exists, the API answers `503 privacy_log_unavailable` to every deletion and consent change
+  and the worker doesn't reconcile. If the volume is lost, the next deploy recreates the log under a new identity and
+  its provisioning run fails on the binding, so the deploy stops before the API and the worker start. Every write,
+  scan and replay also checks the identity on the connection it uses (read once per new connection), so a process
+  that reconnects to a replaced log at the same address refuses it too.
+- **Crash between log write and commit:** an account deletion has one event per user (a name-based ID), so a retry
+  stores no second one. If the request stops after its log write, the worker reads all of the log's deletions on
+  every run (a full scan, not a cursor: an event whose `seq` was allocated first can commit last),
+  records any deletion the database is missing (marker and revoked devices, as the request would have) and the purge
+  completes it. A consent change in that window takes effect at the next replay (see below).
 - **Event types:** `account_deletion` (written before `DELETE /v1/me` records the deletion), `consent_change` (per
   purpose, grant with its text version or withdrawal, written before the consent row changes) and
   `health_data_purge` (written by the purge job before it deletes; the job itself is issue #212).
-- **Replay** reads the entire log in `seq` order and applies it idempotently: every deleted account is marked and
+- **Replay** replays only the log the restored database is bound to; a database restored from before its first
+  binding is bound only to a log the operator names (`PRIVACY_LOG_EXPECTED_INSTANCE`, its identity). It reads the entire log in `seq` order and applies it idempotently: every deleted account is marked and
   purged again (resumable, the 0.13b purge), every user's consent per purpose is set to its latest event, and every
-  purge is re-run for data recorded before the event. Replaying twice changes nothing.
+  purge is re-run for data recorded before the event. Replaying twice changes nothing. A re-applied withdrawal keeps
+  the logged time of the first withdrawal since the last grant (the endpoint also logs repeated, no-op withdrawals; a
+  grant ends a withdrawn state, the next withdrawal begins a new one). If the backup already holds an older withdrawal
+  and the user granted again and withdrew after the backup, replay restores that later period as a row of its own
+  (the last logged grant, at its logged time, withdrawn when the current withdrawn state began), so the latest
+  withdrawal on record is always the one the grace period runs from (the transaction-local `app.revoked_at`, which the revocation trigger accepts only between the
+  grant and now), so a restore doesn't restart the grace period before withdrawn health data is purged. An Auth user
+  without a profile (the backup predates their first request) gets one, as their first request would have created
+  it; a user the restored Auth doesn't have is skipped.
 - **Locally and in tests** the stand-in is a second database on the local Supabase Postgres, provisioned the same way
   (owner `postgres`, its own runtime role): it is outside the `postgres` database that `supabase db reset` and the
   tests' "restores" replace, and needs no cloud credentials. The local compose stack runs its own `privacy-log` container like production.
 
+## Modes
+
+Owner decision (2026-12-01): the system must also run without the `privacy-log` container. `PRIVACY_LOG_ENABLED`
+(API, worker; default `true`) chooses the mode.
+
+- **Enabled** (`true`, the default and the production setting): everything above. In production the log's services
+  run under the compose profile `privacy-log` (`COMPOSE_PROFILES=privacy-log` in Dokploy). The apps fail closed on
+  their own, not through Compose ordering (a failed dependency of an inactive-profile-capable service is only a
+  warning to Compose): the API and the worker refuse to start with an enabled log whose URL is missing (production)
+  or has no password; readiness (`GET /v1/health/ready`) answers `503 privacy_log_unavailable` unless the log answers,
+  is provisioned and is the bound one, so the deploy's smoke test stops a rollout whose provisioning failed; and
+  privacy writes answer 503 and change nothing in any of those cases.
+- **Disabled** (`false`): no connection to the log is ever made. Deletions and consent changes proceed without being
+  logged, nothing is bound or reconciled, readiness (`GET /v1/health/ready`) reports `"privacyLog": "disabled"`, and
+  the replay command refuses to run with a message saying why. The stack deploys without the profile, so without the
+  log container and its passwords. **What is lost:** a restore of the main database or Storage can bring back
+  accounts deleted and consents withdrawn since the backup, with nothing to replay; G1.4's privacy-aware restore drill
+  can't pass in this mode.
+- **Disabled → enabled:** the log comes back without the changes made while it was off. Replay therefore lets the
+  restored database win where it is newer: for each user and purpose it applies the latest logged consent event only
+  if the restored rows hold no later change (last writer wins by time across the log and the restored database; on
+  equal times a withdrawal wins). A withdrawal the backup holds from the disabled period is kept even though the log
+  last saw a grant, and a re-grant from that period is kept over an older logged withdrawal. Changes from the disabled
+  period that the backup doesn't hold are lost, as with any restore while disabled. Replay never moves the start of a
+  grace period earlier than the restored database allows: a withdrawn state begins at the first logged withdrawal
+  at or after the latest grant on record, logged or restored (comparing at stored Postgres precision), so a re-grant
+  from the disabled period ends the earlier withdrawn state. Likewise, replay reconstructs a logged grant only when it
+  is newer than any restored withdrawal, so a later no-op withdrawal cannot recreate an obsolete grant and restart the
+  grace period. When in doubt the later time wins: a longer grace period is safe, a shorter one isn't. In enabled mode the database is
+  never newer than the log except by a change's own commit (a withdrawal is stamped after its log write), which
+  already shows the logged state. A log that was never provisioned is bound by its first provisioning run, as on a
+  first deploy.
+
 ## Consequences
 
-- **Owner setup before the PR that wires it into production merges:** set `PRIVACY_LOG_DB_PASSWORD` in the
-  production compose's environment in Dokploy (any long random value). A missing value stops the deploy, as for every
-  other required variable. No new account, no new cost.
+- **Owner setup before the PR that wires it into production merges:** set `PRIVACY_LOG_DB_PASSWORD` (owner) and
+  `PRIVACY_LOG_APP_PASSWORD` (runtime role) in the production compose's environment in Dokploy (long random values
+  without URL-reserved characters). A missing value stops the deploy, as for every other required variable. No new
+  account, no new cost.
+- **Recovery after a lost log volume:** restore the `privacy_log` database from its backup (`pg_dump` restores keep
+  `privacy_log_instance`, so the binding matches again), then replay. Only if no backup exists does the owner decide
+  to accept the loss; an operator then removes the binding as the migration role (`delete from
+  app.privacy_log_binding`) and binds the new log by naming its identity to the replay
+  (`PRIVACY_LOG_EXPECTED_INSTANCE`). Consent changes and deletions since the last
+  backup of the log are then no longer protected against a restore of the main database.
 - **The log has to be backed up itself**, off the Dokploy host, or losing the host loses the log. A nightly
   encrypted `pg_dump` of `privacy_log` goes with the other backups (06-deployment → Backups, task 5.2); until G1 there
   is no real data. The log is small (a few rows per user).

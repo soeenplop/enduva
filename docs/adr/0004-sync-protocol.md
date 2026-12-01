@@ -197,5 +197,10 @@ creation, cursor expiry + full resync with a pending outbox, and offline create 
 
 - 1.0b (`EnduvaKit`) implements the client side of this contract: outbox, chained base versions, conflict notices,
   410 → snapshot → rebase.
+- **Client rule (1.0b): one mutation per row per push batch.** Chained base versions are predicted, so after a
+  mutation conflicts, the next one of the same row can match a concurrent change's version by coincidence (watch
+  queues bases 1 and 2, the phone's edit makes the row v2: base 1 conflicts, base 2 would apply and overwrite the
+  phone's change). `EnduvaKit` therefore sends only the oldest queued mutation of each row in a batch and drops the
+  rest of the chain when it conflicts; different rows still share a batch.
 - 1.1, 2.2 and the diary tasks add their tables with the synced-table checklist and register an entity.
 - Synced tables are written through push or by the worker (imports); any other writer calls `app.sync_begin()` first.

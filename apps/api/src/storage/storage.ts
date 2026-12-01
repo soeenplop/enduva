@@ -26,6 +26,11 @@ export interface Storage {
   upload(bucket: string, path: string, body: Uint8Array, contentType: string): Promise<void>;
   /** Deletes the objects; missing ones are ignored. */
   remove(bucket: string, paths: readonly string[]): Promise<void>;
+  /**
+   * A signed URL a client may `PUT` one object to, once and without replacing an existing one. Supabase lets it live
+   * for 2 hours; the bucket's size limit applies. Server side only: the URL is a write capability for that path.
+   */
+  signUpload(bucket: string, path: string): Promise<string>;
 }
 
 export interface StoredObject {
@@ -144,6 +149,17 @@ export function supabaseStorage(supabaseUrl: string, secretKey: string): Storage
         });
         await (await ok(response)).body?.cancel();
       }
+    },
+    async signUpload(bucket, path) {
+      const response = await ok(
+        await request(`/object/upload/sign/${objectUrl(bucket, path)}`, {
+          method: 'POST',
+          headers: { 'x-upsert': 'false' },
+        }),
+      );
+      const { url } = (await response.json()) as { url?: unknown };
+      if (typeof url !== 'string' || !url.startsWith('/')) throw new StorageError(502);
+      return `${base}${url}`;
     },
   };
 }

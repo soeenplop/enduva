@@ -2,6 +2,11 @@
 import type { LegalTexts } from './types';
 
 const email = { text: 'hello@binda.one', href: 'mailto:hello@binda.one' };
+/** Second fast contact channel (§ 5 DDG, #281). */
+const contactForm = {
+  de: { text: 'Kontaktformular', href: '/de/contact/' },
+  en: { text: 'Contact form', href: '/en/contact/' },
+};
 const address = 'Niedersachsenring 23, 48147 Münster, Deutschland';
 const addressEn = 'Niedersachsenring 23, 48147 Münster, Germany';
 
@@ -32,7 +37,7 @@ export const imprint: LegalTexts = {
           {
             facts: [
               ['E-Mail', email],
-              ['Kontaktformular', { todo: 'Das Kontaktformular (#281) muss vor G1 live sein; dann hier verlinken.' }],
+              ['Kontaktformular', contactForm.de],
             ],
           },
         ],
@@ -91,7 +96,7 @@ export const imprint: LegalTexts = {
           {
             facts: [
               ['Email', email],
-              ['Contact form', { todo: 'The contact form (#281) must be live before G1; then link it here.' }],
+              ['Contact form', contactForm.en],
             ],
           },
         ],

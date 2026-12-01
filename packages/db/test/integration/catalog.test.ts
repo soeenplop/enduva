@@ -83,12 +83,14 @@ describe('schema app', () => {
     expect(rows.map((row) => row.table)).toEqual([
       'account_deletions',
       'activities',
+      'activity_imports',
       'activity_streams',
       'apple_tokens',
       'consents',
       'data_exports',
       'devices',
       'entitlements',
+      'privacy_log_binding',
       'profiles',
       'sync_entities',
       'sync_mutations',
@@ -117,7 +119,8 @@ describe('schema app', () => {
           union all
           select 'function', proname::text from pg_proc
           where pronamespace = 'app'::regnamespace and pg_get_userbyid(proowner) <> 'enduva_owner'
-            and oid not in ('app.auth_session_active()'::regprocedure, 'app.apple_subject()'::regprocedure)
+            and oid not in ('app.auth_session_active()'::regprocedure, 'app.apple_subject()'::regprocedure,
+                            'app.submit_activity_import(uuid)'::regprocedure)
           union all
           select 'schema', nspname::text from pg_namespace
           where nspname = 'app' and pg_get_userbyid(nspowner) like 'enduva\\_%'`,
@@ -128,8 +131,9 @@ describe('schema app', () => {
   // The session check and the Apple identity lookup read Supabase's `auth` schema, which only the migration role can
   // (ADR-0002 → Session check).
   // The sequence allocator is the third: owned by enduva_owner, so it is the only writer of the feed sequence
-  // (ADR-0004).
-  it('has exactly three SECURITY DEFINER functions with a safe search path', async () => {
+  // (ADR-0004). The import submit is the fourth: it writes pg-boss's job table, which belongs to the migration role
+  // (ADR-0003 → File import).
+  it('has exactly four SECURITY DEFINER functions with a safe search path', async () => {
     const rows = await query(
       sql`select p.oid::regprocedure::text as function, pg_get_userbyid(p.proowner)::text as owner, p.proconfig as config,
                  p.provolatile as volatility,
@@ -150,6 +154,13 @@ describe('schema app', () => {
         owner: 'postgres',
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 's',
+        execute: ['enduva_api'],
+      },
+      {
+        function: 'app.submit_activity_import(uuid)',
+        owner: 'postgres',
+        config: ['search_path=pg_catalog, pg_temp'],
+        volatility: 'v',
         execute: ['enduva_api'],
       },
       {
@@ -274,6 +285,7 @@ describe('runtime role grants', () => {
     expect(rows.map((row) => row.grant)).toEqual([
       'enduva_api INSERT account_deletions(user_id)',
       'enduva_api INSERT activities(avg_cadence, avg_heart_rate, avg_speed_mps, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title, user_id)',
+      'enduva_api INSERT activity_imports(time_zone, user_id)',
       'enduva_api INSERT activity_streams(activity_id, channels, duration_s, preview, revision, route_polyline, sample_count, splits, user_id)',
       'enduva_api INSERT apple_tokens(client_id, refresh_token_ciphertext, user_id)',
       'enduva_api INSERT consents(consent_version, granted_source, purpose, user_id)',
@@ -284,18 +296,21 @@ describe('runtime role grants', () => {
       'enduva_api INSERT user_settings(health_sync, notification_prefs, theme, user_id, week_start)',
       'enduva_api SELECT account_deletions(*)',
       'enduva_api SELECT activities(*)',
+      'enduva_api SELECT activity_imports(*)',
       'enduva_api SELECT activity_streams(*)',
       'enduva_api SELECT apple_tokens(*)',
       'enduva_api SELECT consents(*)',
       'enduva_api SELECT data_exports(*)',
       'enduva_api SELECT devices(*)',
       'enduva_api SELECT entitlements(*)',
+      'enduva_api SELECT privacy_log_binding(*)',
       'enduva_api SELECT profiles(*)',
       'enduva_api SELECT sync_entities(*)',
       'enduva_api SELECT sync_mutations(*)',
       'enduva_api SELECT sync_state(*)',
       'enduva_api SELECT user_settings(*)',
       'enduva_api UPDATE activities(avg_cadence, avg_heart_rate, avg_speed_mps, deleted_at, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title)',
+      'enduva_api UPDATE activity_imports(error, status)',
       'enduva_api UPDATE activity_streams(channels, duration_s, preview, revision, route_polyline, sample_count, splits)',
       'enduva_api UPDATE apple_tokens(refresh_token_ciphertext)',
       'enduva_api UPDATE consents(revoked_at, revoked_source)',
@@ -303,23 +318,34 @@ describe('runtime role grants', () => {
       'enduva_api UPDATE profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, onboarding_completed_at, sex, time_zone)',
       'enduva_api UPDATE user_settings(health_sync, notification_prefs, theme, week_start)',
       'enduva_worker DELETE activities(*)',
+      'enduva_worker DELETE activity_imports(*)',
       'enduva_worker DELETE profiles(*)',
       'enduva_worker DELETE sync_mutations(*)',
+      'enduva_worker INSERT account_deletions(user_id)',
+      'enduva_worker INSERT activities(avg_cadence, avg_heart_rate, avg_speed_mps, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title, user_id)',
+      'enduva_worker INSERT activity_streams(activity_id, channels, duration_s, preview, revision, route_polyline, sample_count, splits, user_id)',
       'enduva_worker INSERT entitlements(external_id, source, tier, user_id, valid_from, valid_until)',
+      'enduva_worker INSERT privacy_log_binding(log_instance)',
+      'enduva_worker INSERT sync_mutations(base_version, entity, entity_id, mutation_id, op, reason, result_version, status, user_id)',
       'enduva_worker SELECT account_deletions(*)',
       'enduva_worker SELECT activities(*)',
+      'enduva_worker SELECT activity_imports(*)',
       'enduva_worker SELECT activity_streams(*)',
       'enduva_worker SELECT apple_tokens(*)',
       'enduva_worker SELECT consents(*)',
       'enduva_worker SELECT data_exports(*)',
       'enduva_worker SELECT devices(*)',
       'enduva_worker SELECT entitlements(*)',
+      'enduva_worker SELECT privacy_log_binding(*)',
       'enduva_worker SELECT profiles(*)',
       'enduva_worker SELECT sync_entities(*)',
       'enduva_worker SELECT sync_mutations(*)',
       'enduva_worker SELECT sync_state(*)',
       'enduva_worker SELECT user_settings(*)',
       'enduva_worker UPDATE account_deletions(completed_at)',
+      'enduva_worker UPDATE activities(deleted_at)',
+      'enduva_worker UPDATE activity_imports(activity_id, duplicate, error, format, status)',
+      'enduva_worker UPDATE activity_streams(channels, duration_s, preview, revision, route_polyline, sample_count, splits)',
       'enduva_worker UPDATE consents(revoked_at)',
       'enduva_worker UPDATE data_exports(completed_at, expires_at, status)',
       'enduva_worker UPDATE devices(last_seen_at, revoked_at)',
@@ -349,7 +375,7 @@ describe('runtime role grants', () => {
     expect(rows).toEqual([]);
   });
 
-  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones and expired sync log rows', async () => {
+  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports and expired sync log rows', async () => {
     const rows = await query(
       sql`select c.relname::text as table, r.role from pg_class c, unnest(array['enduva_api', 'enduva_worker']) r(role)
           where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p')
@@ -358,6 +384,8 @@ describe('runtime role grants', () => {
     expect(rows).toEqual([
       // The sync purge of expired tombstones, limited by a restrictive policy (activities_security migration).
       { table: 'activities', role: 'enduva_worker' },
+      // The import retention cleanup (activity_import_worker migration).
+      { table: 'activity_imports', role: 'enduva_worker' },
       { table: 'profiles', role: 'enduva_worker' },
       // The sync purge, limited to expired rows by a restrictive policy (sync_security migration).
       { table: 'sync_mutations', role: 'enduva_worker' },
@@ -404,8 +432,9 @@ describe('schema pgboss', () => {
     expect(publicFunctions).toEqual([]);
   });
 
-  it('has the smoke queue the worker checks at start', async () => {
+  it('has the smoke queue the worker checks at start and the activity import queue', async () => {
     expect(await query(sql`select name, policy from pgboss.queue order by name`)).toEqual([
+      { name: 'activity-import', policy: 'standard' },
       { name: 'smoke', policy: 'standard' },
     ]);
   });

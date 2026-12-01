@@ -13,7 +13,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "oxlint -c node_modules/@enduva/config/oxlint.json --type-aware --deny-warnings src test",
     "test": "vitest run",
-    "test:e2e": "vitest run --no-file-parallelism test/storage.e2e.test.ts test/data-export.e2e.test.ts test/data-export-api.e2e.test.ts test/sync.e2e.test.ts test/activity-sync.e2e.test.ts test/activities.e2e.test.ts test/activity-streams.e2e.test.ts test/e2e-env.e2e.test.ts"
+    "test:e2e": "vitest run --no-file-parallelism test/storage.e2e.test.ts test/data-export.e2e.test.ts test/data-export-api.e2e.test.ts test/sync.e2e.test.ts test/activity-sync.e2e.test.ts test/activities.e2e.test.ts test/activity-streams.e2e.test.ts test/activity-imports.e2e.test.ts test/activity-import-job.e2e.test.ts test/e2e-env.e2e.test.ts"
   },
   "dependencies": {
     "@enduva/contracts": "workspace:*",
@@ -28,6 +28,7 @@
     "drizzle-orm": "0.45.4",
     "express": "5.3.0",
     "fflate": "0.8.2",
+    "fit-file-parser": "6.2.10",
     "jose": "6.2.18",
     "nestjs-pino": "5.3.2",
     "pg": "8.23.1",
@@ -36,6 +37,7 @@
     "pino-http": "11.0.0",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
+    "txml": "6.0.3",
     "zod": "4.6.7"
   },
   "devDependencies": {

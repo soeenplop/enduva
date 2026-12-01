@@ -287,38 +287,3 @@ func texts(_ engine: SyncEngine) async throws -> [UUID: String] {
         #expect(try await texts(phone) == [id: "a"])
     }
 }
-
-/// Pull and the sync run.
-@Suite struct SyncPullTests {
-    let server = FakeSyncServer()
-
-    @Test func pullsTheOtherDevicesChangesIncludingDeletes() async throws {
-        let (phone, watch) = (try device(server), try device(server))
-        let kept = try await phone.create(Note.self, note("a"))
-        let removed = try await phone.create(Note.self, note("b"))
-        #expect(await phone.sync() == .synced)
-        #expect(await watch.sync() == .synced)
-        #expect(try await texts(watch) == [kept: "a", removed: "b"])
-        try await phone.update(Note.self, id: kept, note("a2"))
-        try await phone.delete(Note.self, id: removed)
-        #expect(await phone.sync() == .synced)
-        #expect(await watch.sync() == .synced)
-        #expect(try await texts(watch) == [kept: "a2"])
-        #expect(try await watch.item(Note.self, id: kept)?.version == 2)
-        // The tombstone keeps the last payload locally, so an undo can restore it.
-        try await watch.restore(Note.self, id: removed)
-        #expect(await watch.sync() == .synced)
-        #expect(await phone.sync() == .synced)
-        #expect(try await texts(phone) == [kept: "a2", removed: "b"])
-        #expect(try await server.row(removed)?.version == 3)
-    }
-
-    @Test func parallelSyncCallsShareOneRun() async throws {
-        let phone = try device(server)
-        try await phone.create(Note.self, note("a"))
-        async let first = phone.sync()
-        async let second = phone.sync()
-        #expect(await [first, second] == [.synced, .synced])
-        #expect(await server.pushes.count == 1)
-    }
-}

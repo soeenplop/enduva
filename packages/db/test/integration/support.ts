@@ -113,6 +113,7 @@ export interface TableCase {
   readonly name:
     | 'activities'
     | 'activity_streams'
+    | 'activity_imports'
     | 'profiles'
     | 'user_settings'
     | 'entitlements'
@@ -226,7 +227,7 @@ export const TABLE_CASES: readonly TableCase[] = [
     freshUser: undefined,
     access: {
       enduva_api: { insert: true, ...NO_UPDATE_OR_DELETE },
-      enduva_worker: { insert: false, set: undefined, delete: 'expired' },
+      enduva_worker: { insert: true, set: undefined, delete: 'expired' },
     },
   },
   {
@@ -238,7 +239,7 @@ export const TABLE_CASES: readonly TableCase[] = [
     seeded: 2,
     access: {
       enduva_api: { insert: true, set: 'title = title', delete: false },
-      enduva_worker: { insert: false, set: undefined, delete: 'expired' },
+      enduva_worker: { insert: true, set: 'deleted_at = deleted_at', delete: 'expired' },
     },
   },
   {
@@ -248,7 +249,18 @@ export const TABLE_CASES: readonly TableCase[] = [
     freshUser: undefined,
     access: {
       enduva_api: { insert: true, set: 'preview = preview', delete: false },
-      enduva_worker: { insert: false, ...NO_UPDATE_OR_DELETE },
+      enduva_worker: { insert: true, set: 'preview = preview', delete: false },
+    },
+  },
+  {
+    // The API creates an import, submits it through app.submit_activity_import() and cancels it on a consent
+    // withdrawal; the worker records the outcome.
+    name: 'activity_imports',
+    newRow: (userId) => sql`(user_id, time_zone) values (${userId}, 'Europe/Berlin')`,
+    freshUser: undefined,
+    access: {
+      enduva_api: { insert: true, set: 'status = status', delete: false },
+      enduva_worker: { insert: false, set: 'status = status', delete: true },
     },
   },
 ];

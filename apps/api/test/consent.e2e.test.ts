@@ -8,8 +8,10 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { withHealthDataConsent } from '../src/consent/consent.js';
+import { type LoggedEvent, type PrivacyLog, postgresPrivacyLog } from '../src/privacy-log/log.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
-import { createTestApp, http, testEnv } from './support.js';
+import { privacyLogStandIn, type StandIn } from './privacy-log-standin.js';
+import { createTestApp, http, testEnv, UNREACHABLE_DATABASE_URL } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
@@ -22,11 +24,17 @@ describe.skipIf(auth === undefined)('consent (e2e, local Supabase)', () => {
   let app: NestExpressApplication;
   let admin: Database;
   let worker: Database;
+  let standIn: StandIn;
+  let log: PrivacyLog;
   const created: string[] = [];
 
   beforeAll(async () => {
     if (auth === undefined) return;
-    app = await createTestApp(testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth.issuer }));
+    standIn = await privacyLogStandIn();
+    log = postgresPrivacyLog(standIn.url);
+    app = await createTestApp(
+      testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth.issuer, PRIVACY_LOG_DATABASE_URL: standIn.url }),
+    );
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
     worker = createDatabase({ connectionString: WORKER_URL, max: 2 });
   });
@@ -34,7 +42,8 @@ describe.skipIf(auth === undefined)('consent (e2e, local Supabase)', () => {
   afterAll(async () => {
     await app?.close();
     await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
-    await Promise.all([admin?.$client.end(), worker?.$client.end()]);
+    await Promise.all([admin?.$client.end(), worker?.$client.end(), log?.close()]);
+    await standIn?.drop();
   });
 
   async function newUser(): Promise<Session> {
@@ -160,6 +169,108 @@ describe.skipIf(auth === undefined)('consent (e2e, local Supabase)', () => {
       ['health_data', false],
       ['ai_nutrition', false],
     ]);
+  });
+
+  async function eventsOf(userId: string): Promise<LoggedEvent[]> {
+    const events: LoggedEvent[] = [];
+    for await (const event of log.events()) if (event.userId === userId) events.push(event);
+    return events;
+  }
+
+  it('records every grant and withdrawal in the privacy event log, in order', async () => {
+    const user = await newUser();
+    expect((await grant(user, 'ai_nutrition', 'ios')).status).toBe(200);
+    expect((await withdraw(user, 'ai_nutrition', 'web')).status).toBe(200);
+    expect(
+      (await eventsOf(user.userId)).map((event) =>
+        event.type === 'consent_change'
+          ? {
+              purpose: event.purpose,
+              granted: event.granted,
+              consentVersion: event.consentVersion,
+              source: event.source,
+            }
+          : event.type,
+      ),
+    ).toEqual([
+      { purpose: 'ai_nutrition', granted: true, consentVersion: consentVersions.ai_nutrition, source: 'ios' },
+      { purpose: 'ai_nutrition', granted: false, consentVersion: null, source: 'web' },
+    ]);
+  });
+
+  it('takes effect in log order when two changes of one purpose overlap', async () => {
+    const user = await newUser();
+    // The first request creates the profile; the race below must not wait on that insert instead.
+    expect((await list(user)).status).toBe(200);
+    // The withdrawal is in the log but hasn't committed when the grant arrives.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const appended: string[] = [];
+    const slow: PrivacyLog = {
+      ...log,
+      async append(event, id) {
+        await log.append(event, id);
+        const label = event.type === 'consent_change' && event.granted ? 'grant' : 'withdrawal';
+        appended.push(label);
+        if (label === 'withdrawal') await held;
+      },
+      events: (options) => log.events(options),
+      // The suite closes the real log.
+      close: () => Promise.resolve(),
+    };
+    const racing = await createTestApp(
+      testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth!.issuer, PRIVACY_LOG_DATABASE_URL: standIn.url }),
+      { privacyLog: slow },
+    );
+    try {
+      const send = (body: object) =>
+        http(racing)
+          .put('/v1/me/consents/ai_coach')
+          .set('authorization', bearer(user))
+          .send(body)
+          .then((res) => res);
+      const withdrawal = send({ granted: false, source: 'web' });
+      while (appended.length === 0) await new Promise((resolve) => setTimeout(resolve, 20));
+      const grant = send({ granted: true, consentVersion: consentVersions.ai_coach, source: 'web' });
+      // The grant waits for the withdrawal's commit before it writes its own event.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(appended).toEqual(['withdrawal']);
+      release();
+      expect((await withdrawal).status).toBe(200);
+      expect((await grant).status).toBe(200);
+      expect(appended).toEqual(['withdrawal', 'grant']);
+      // The last event in the log is the state that took effect.
+      const events = (await eventsOf(user.userId)).filter((event) => event.type === 'consent_change');
+      expect(events.at(-1)).toMatchObject({ granted: true });
+      expect(ConsentList.parse((await list(user)).body).consents).toContainEqual(
+        expect.objectContaining({ purpose: 'ai_coach', granted: true }),
+      );
+    } finally {
+      release();
+      await racing.close();
+    }
+  });
+
+  it('changes no consent while the privacy event log is unreachable', async () => {
+    const down = await createTestApp(
+      testEnv({
+        DATABASE_URL: LOCAL_POOLER_URL,
+        AUTH_ISSUER: auth!.issuer,
+        PRIVACY_LOG_DATABASE_URL: UNREACHABLE_DATABASE_URL,
+      }),
+    );
+    try {
+      const user = await newUser();
+      const res = await http(down)
+        .put('/v1/me/consents/health_data')
+        .set('authorization', bearer(user))
+        .send({ granted: true, consentVersion: consentVersions.health_data, source: 'web' });
+      expect(res.status).toBe(503);
+      expect(Problem.parse(res.body).code).toBe('privacy_log_unavailable');
+      expect(await rows(user.userId)).toEqual([]);
+    } finally {
+      await down.close();
+    }
   });
 
   it('needs a token like every other route', async () => {

@@ -8,7 +8,7 @@
 //
 // Both lock the active consent row (`for share`) until their transaction ends. A withdrawal updates that row, so it
 // waits for running ingestion and jobs, and nothing processes health data after the withdrawal has committed.
-import type { ConsentPurpose } from '@enduva/contracts';
+import type { ConsentPurpose, ConsentSource } from '@enduva/contracts';
 import type { Database, Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
@@ -40,4 +40,49 @@ export function withHealthDataConsent<T>(
   fn: (tx: Transaction) => Promise<T>,
 ): Promise<T | undefined> {
   return withActiveUser(db, userId, async (tx) => ((await hasActiveConsent(tx, 'health_data')) ? fn(tx) : undefined));
+}
+
+/**
+ * Sets the user's consent for one purpose, idempotently: granted with `consentVersion`, or withdrawn (`null`).
+ * Granting a version over an active grant of another version withdraws the old one. Used by
+ * `PUT /v1/me/consents/{purpose}` and by the privacy-log replay; runs as the API role.
+ *
+ * `times` are the replay's: the logged times, so a re-applied change keeps its original time (and with it the grace
+ * period before withdrawn health data is purged). The database keeps them no later than now, and a revocation no
+ * earlier than its grant (keep_revocation and consent_grant_time, 20261201033648_consent_revocation_time.sql).
+ * Without them, the database stamps the times itself.
+ */
+export async function setConsent(
+  tx: Transaction,
+  purpose: ConsentPurpose,
+  consentVersion: string | null,
+  source: ConsentSource,
+  times: { readonly revokedAt?: Date | string; readonly grantedAt?: Date | string } = {},
+): Promise<void> {
+  const named = times.revokedAt !== undefined || times.grantedAt !== undefined;
+  const name = (setting: string, at: Date | string | undefined) =>
+    tx.execute(
+      sql`select set_config(${setting}, ${at === undefined ? '' : typeof at === 'string' ? at : at.toISOString()}, true)`,
+    );
+  if (named) {
+    await name('app.revoked_at', times.revokedAt);
+    await name('app.granted_at', times.grantedAt);
+  }
+  // A grant withdraws only an active grant of another version; a withdrawal withdraws any.
+  await tx.execute(
+    sql`update app.consents set revoked_at = now(), revoked_source = ${source}
+        where user_id = app.current_user_id() and purpose = ${purpose} and revoked_at is null
+          ${consentVersion === null ? sql`` : sql`and consent_version <> ${consentVersion}`}`,
+  );
+  if (consentVersion !== null)
+    await tx.execute(
+      sql`insert into app.consents (user_id, purpose, consent_version, granted_source)
+          values (app.current_user_id(), ${purpose}, ${consentVersion}, ${source})
+          on conflict (user_id, purpose) where revoked_at is null do nothing`,
+    );
+  // Transaction-local; cleared so nothing else in the transaction is stamped with them.
+  if (named) {
+    await name('app.revoked_at', undefined);
+    await name('app.granted_at', undefined);
+  }
 }

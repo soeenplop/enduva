@@ -29,6 +29,9 @@ export function SiteFooter() {
             <li>
               <Link to="/terms/">{m.page_terms()}</Link>
             </li>
+            <li>
+              <Link to="/contact/">{m.footer_contact()}</Link>
+            </li>
           </ul>
         </nav>
       </div>

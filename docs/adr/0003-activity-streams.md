@@ -144,6 +144,66 @@ most 1,000 laps per activity (limits above), so the largest activity fits a push
   clearing it, so an older client's queued edit doesn't wipe what a newer one wrote. The fields of this first
   version keep "absent means null".
 
+### File import (task 1.4a)
+
+A FIT, GPX or TCX file from another device (Garmin, Wahoo, COROS …) becomes an activity with its stream in the worker,
+through the same code paths as a device's sync push and stream upload.
+
+1. **Upload.** `POST /v1/activity-imports` (`timeZone`: the activity's IANA zone, as files carry an offset at most)
+   checks the health-data consent, inserts an `app.activity_imports` row (`awaiting_upload`) and returns a Supabase
+   **signed upload URL** for `activity-files/<user_id>/<import_id>` (single path, no overwrite, 2 hours). The client
+   `PUT`s the raw file there; the private bucket's `file_size_limit` (16 MiB) refuses anything larger. At most 20
+   unfinished imports per user (`429 rate_limited`).
+2. **Submit.** `POST /v1/activity-imports/{id}/submit` checks the consent again and calls
+   `app.submit_activity_import()`, which turns the row `awaiting_upload` → `queued` and inserts the pg-boss job
+   `activity-import` (`{userId, importId}`) **in one statement**: exactly one job per import, and none without the
+   committed transition. The API role has no access to `pgboss`; the function (owner postgres, SECURITY DEFINER) acts
+   only on the caller's own `awaiting_upload` import, with the queue's retry and expiry settings, like pg-boss's own
+   `send()`.
+3. **Parse.** The worker re-checks consent (`withHealthDataConsent`), marks the import `parsing`, downloads the file
+   and parses it in a **worker thread** with a heap limit and a 30 s deadline. The format is sniffed from the content
+   (FIT header, XML root), never from a name. FIT goes through `fit-file-parser` with CRC checks, GPX and TCX through
+   `txml`, which never expands entities; any DOCTYPE or ENTITY declaration is refused before parsing (no XML bombs,
+   no XXE). Samples become the stream at most once per second; totals the file doesn't state are derived with
+   packages/domain. Every failure is a code of the `ActivityImportError` contract, never parser text, so no file
+   content reaches a log or a response.
+4. **Create.** The activity is written through the sync push (`push()` with the import id as entity and mutation id,
+   so a retried job finds its own earlier result) and its stream through the same validation, revision and derived
+   data as `PUT …/streams`, in one worker transaction. **Dedup:** `source` (`fit`/`gpx`/`tcx`) plus `external_id`:
+   the FIT device's `manufacturer:serial:time_created`, otherwise `sha256:<file hash>`. A file whose activity exists
+   is `done` with `duplicate: true` and that activity's id; if that activity is a tombstone the import fails with
+   `deleted_duplicate`.
+5. **Status.** `GET /v1/activity-imports/{id}` returns `queued` / `parsing` / `done` (with `activityId`) / `failed`
+   (with `error`), polled by the upload UI (1.4b).
+
+**Withdrawal, deletion, abandoned uploads.** Withdrawing the health-data consent updates the consent row, which the
+worker holds locked (`for share`) from the download to the activity write. So the withdrawal either waits for a running
+import, which then ends `done` and its activity is stored data like any other (readable, exportable, deletable), or it
+commits first and the job finds no consent and processes nothing. In the same transaction it cancels the user's
+unfinished imports (`awaiting_upload`, `queued`, and `parsing` ones claimed but not started: `failed`,
+`consent_required`), and their files are removed once it has committed (a rollback keeps both). Submitting needs the
+consent, so a withdrawn user can't queue anything. A signed upload URL can't be revoked: a file that still arrives
+through one after a withdrawal (or after an account deletion) belongs to a failed import, or to none, is never parsed,
+and the worker's hourly cleanup removes it. That window of at most an hour is accepted (lead decision, 1.4a review).
+An import holds one of the 20 slots until its submit deadline: the URL's 2 hour lifetime plus 15 minutes for an upload
+that finished just before it expired. A submit after the deadline fails the import with `upload_missing`, and the
+cleanup fails imports still awaiting their file only 15 minutes after that, so the two never race over a file that
+did arrive.
+
+**Retention.** The original file stays in `activity-files` while its import is unfailed. An import that created an
+activity keeps its row and file while the activity exists (tombstone included); once the tombstone is purged
+(ADR-0004), the purge deletes the row and then the file. Imports without an activity of their own (failed, duplicates,
+never uploaded) are deleted after 30 days. An hourly cleanup also fails imports that can no longer finish (still
+awaiting their file 2 h 30 min after creation, past the submit deadline: `upload_missing`; queued or parsing with no live pg-boss job:
+`internal_error`), and removes every file whose import is failed or gone: late uploads, files of failed imports and
+anything a failed removal left. It waits 10 minutes only for clock differences: an import row always commits before
+its upload URL is handed out. Export and account deletion cover rows and files through the bucket convention
+(`activity_imports` is an exported table).
+
+**Job boundary.** The job holds the consent lock from the download through the activity write, re-checks the import's
+status under a row lock, and never rewrites a finished import. pg-boss stores what a handler throws in the job row, so
+it only ever gets a fixed `ImportAttemptFailed`; the original error goes to the scrubbed log and error tracking.
+
 ### Streams are not part of the sync feed
 
 The sync record of an activity carries its summary and laps, not its streams: a push of 100 activities must stay small,

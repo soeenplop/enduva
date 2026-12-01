@@ -1,4 +1,5 @@
 // Activity streams (ADR-0003): reading and validating an upload, the data derived from it, and the object keys.
+import { randomUUID } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { gzipSync, gunzipSync } from 'node:zlib';
 
@@ -28,6 +29,7 @@ import { ProblemException } from '../problem/problem.js';
 import type { Storage } from '../storage/storage.js';
 import type { PurgeObjects } from '../sync/purge.js';
 import { activityEntity } from './activity-entity.js';
+import { isValidStream } from './stream-validation.js';
 
 export const STREAM_BUCKET = 'activity-streams';
 /** The folder of one activity's objects. UUIDs in their canonical lower-case form, whatever spelling a client sent. */
@@ -119,23 +121,8 @@ export function parseStream(body: Buffer): ActivityStreamFile {
   } catch {
     throw new ProblemException('bad_request');
   }
-  if (!parsed.success) throw new ProblemException('bad_request');
-  const stream = parsed.data;
-  const { time } = stream;
-  for (let i = 1; i < time.length; i++) if (time[i]! <= time[i - 1]!) throw new ProblemException('bad_request');
-  for (const channel of streamChannels) {
-    const values = stream[channel];
-    if (values !== undefined && values.length !== time.length) throw new ProblemException('bad_request');
-  }
-  if ((stream.lat === undefined) !== (stream.lng === undefined)) throw new ProblemException('bad_request');
-  // Cumulative distance never decreases over its present samples (packages/domain → ActivityStream).
-  let last = -Infinity;
-  for (const value of stream.distance ?? []) {
-    if (value === null) continue;
-    if (value < last) throw new ProblemException('bad_request');
-    last = value;
-  }
-  return stream;
+  if (!parsed.success || !isValidStream(parsed.data)) throw new ProblemException('bad_request');
+  return parsed.data;
 }
 
 /** The stored object: the validated columns only, in a fixed order, gzip-compressed. */
@@ -196,6 +183,50 @@ export function summarizeStream(stream: ActivityStreamFile, sport: ActivitySport
     routePolyline: route.length < 2 ? null : encodePolyline(route),
     splits,
   };
+}
+
+/**
+ * Stores a validated stream of a live activity, as a new revision (ADR-0003 → Revisions): derives the preview, route
+ * and splits, takes the per-activity upload lock, uploads the object and points the stream row at it. Runs in the
+ * caller's transaction, which has checked the consent and locked the activity row (`for share`) and bounds itself
+ * with `STREAM_UPLOAD_TX_TIMEOUT_MS`. Returns the row as `to_jsonb` renders it. `503 storage_unavailable` if the
+ * upload fails.
+ */
+export async function writeStream(
+  tx: Transaction,
+  storage: Storage,
+  activity: { readonly id: string; readonly user_id: string; readonly sport: ActivitySport },
+  stream: ActivityStreamFile,
+): Promise<Record<string, unknown>> {
+  const derived = summarizeStream(stream, activity.sport);
+  // One upload per activity at a time, the first one included: the row and the object it names always come from the
+  // same upload. Taken after the ownership check, so nobody waits on another user's activity.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`activity_streams:${activity.id}`}, 0))`);
+  // A new revision; the previous one's object stays for the grace period, so a download that read it just before
+  // this commit still finds it, and the stream sweep removes it later (ADR-0003 → Stream sweep).
+  const revision = randomUUID();
+  await storage
+    .upload(
+      STREAM_BUCKET,
+      streamObjectPath(activity.user_id, activity.id, revision),
+      serializeStream(stream),
+      'application/gzip',
+    )
+    .catch(() => {
+      throw new ProblemException('storage_unavailable');
+    });
+  const { rows } = await tx.execute<{ row: Record<string, unknown> }>(
+    sql`insert into app.activity_streams as s
+          (activity_id, user_id, sample_count, duration_s, channels, preview, route_polyline, splits, revision)
+        values (${activity.id}, app.current_user_id(), ${derived.sampleCount}, ${derived.durationS},
+                ${`{${derived.channels.join(',')}}`}, ${JSON.stringify(derived.preview)}, ${derived.routePolyline},
+                ${JSON.stringify(derived.splits)}, ${revision})
+        on conflict (activity_id) do update set sample_count = excluded.sample_count,
+          duration_s = excluded.duration_s, channels = excluded.channels, preview = excluded.preview,
+          route_polyline = excluded.route_polyline, splits = excluded.splits, revision = excluded.revision
+        returning to_jsonb(s) as row`,
+  );
+  return rows[0]!.row;
 }
 
 /** The current revision's key of a live activity's stream, or undefined. */

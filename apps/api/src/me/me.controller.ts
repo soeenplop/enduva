@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Patch, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Inject, Patch, Req, Res } from '@nestjs/common';
 import { AccountDeletion, type Me, MeUpdate } from '@enduva/contracts';
 import { profiles, type Transaction } from '@enduva/db';
 import { and, eq, sql } from 'drizzle-orm';
@@ -6,6 +6,8 @@ import type { Response } from 'express';
 
 import { assertHealthDataConsent } from '../consent/consent.js';
 import { type IdentifiedRequest, RequestTx } from '../db/request-transaction.js';
+import { accountDeletionEventId } from '../privacy-log/log.js';
+import { PRIVACY_LOG, type PrivacyLogProvider, recordPrivacyEvent } from '../privacy-log/privacy-log.module.js';
 import { ProblemException } from '../problem/problem.js';
 import { etag, ifMatchVersion } from './etag.js';
 
@@ -37,6 +39,8 @@ export function toMe(row: Omit<Me, 'onboardingCompletedAt'> & { onboardingComple
 
 @Controller('me')
 export class MeController {
+  constructor(@Inject(PRIVACY_LOG) private readonly privacyLog: PrivacyLogProvider) {}
+
   /** The profile of the token's user. The request transaction has already checked the session and created it. */
   @Get()
   @Header('Cache-Control', 'no-store')
@@ -96,9 +100,17 @@ export class MeController {
   @Delete()
   @HttpCode(202)
   @Header('Cache-Control', 'no-store')
-  async delete(@RequestTx() tx: Transaction, @Body() body: unknown): Promise<void> {
+  async delete(@RequestTx() tx: Transaction, @Req() request: IdentifiedRequest, @Body() body: unknown): Promise<void> {
     if (!AccountDeletion.safeParse(body).success) throw new ProblemException('bad_request');
-    await tx.execute(sql`insert into app.account_deletions (user_id) values (app.current_user_id())`);
+    // Durable in the privacy event log before the deletion is recorded, so a restore can't bring the account back.
+    // One event per user however often this is retried; if the process stops before the commit below, the worker
+    // finds the event and records the deletion itself (src/account-deletion/reconcile.ts).
+    const userId = request.claims!.sub;
+    await recordPrivacyEvent(this.privacyLog, tx, { type: 'account_deletion', userId }, accountDeletionEventId(userId));
+    // The worker may have recorded it from the log meanwhile (src/account-deletion/reconcile.ts).
+    await tx.execute(
+      sql`insert into app.account_deletions (user_id) values (app.current_user_id()) on conflict do nothing`,
+    );
     await tx.execute(sql`update app.devices set revoked_at = now() where revoked_at is null`);
   }
 }

@@ -11,6 +11,8 @@ export const problemStatus = {
   device_revoked: 401,
   /** Apple refused the authorization code or refresh token: invalid, expired, spent or another client's. */
   apple_grant_invalid: 400,
+  /** The Turnstile token was missing, invalid, expired or already used: solve the challenge again. */
+  captcha_failed: 400,
   forbidden: 403,
   /** The request processes health data, but the user has no active `health_data` consent (task 0.13a). */
   consent_required: 403,
@@ -41,6 +43,10 @@ export const problemStatus = {
   auth_unavailable: 503,
   /** File storage can't be reached (or isn't configured), so no file can be served. */
   storage_unavailable: 503,
+  /** The privacy event log can't be reached (or isn't configured), so no deletion or consent change is recorded. */
+  privacy_log_unavailable: 503,
+  /** The contact form can't deliver right now (not configured, or the mail provider failed): write an email instead. */
+  contact_unavailable: 503,
 } as const satisfies Record<string, number>;
 
 export type ProblemCode = keyof typeof problemStatus;

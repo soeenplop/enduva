@@ -18,6 +18,7 @@ import { DATABASE } from './database.js';
 
 const TRANSACTION = Symbol('enduva.request-transaction');
 const OWN_TRANSACTIONS = Symbol('enduva.own-transactions');
+const AFTER_COMMIT = Symbol('enduva.after-commit');
 
 /**
  * A handler that calls a slow third party (Apple) gets no request transaction, so it never holds a pooled
@@ -50,6 +51,16 @@ export function withRequestUser<T>(
 export interface IdentifiedRequest extends Request {
   claims?: VerifiedClaims;
   [TRANSACTION]?: Transaction;
+  [AFTER_COMMIT]?: (() => Promise<unknown>)[];
+}
+
+/**
+ * Runs `fn` once the request's transaction has committed, before the response is sent; never if it rolls back. For
+ * side effects outside the database that must not outlive a rollback, such as removing Storage objects. Best effort:
+ * a failure is swallowed, so whatever it leaves behind must be cleaned up elsewhere.
+ */
+export function afterCommit(request: IdentifiedRequest, fn: () => Promise<unknown>): void {
+  (request[AFTER_COMMIT] ??= []).push(fn);
 }
 
 /**
@@ -73,17 +84,23 @@ export class TransactionInterceptor implements NestInterceptor {
     const request = context.switchToHttp().getRequest<IdentifiedRequest>();
     const { claims } = request;
     if (claims === undefined) return next.handle();
-    return defer(() =>
-      withUserTx(this.db, claims, async (tx) => {
-        await assertActiveAccount(tx, claims);
-        request[TRANSACTION] = tx;
-        try {
-          return await lastValueFrom(next.handle(), { defaultValue: undefined });
-        } finally {
-          delete request[TRANSACTION];
-        }
-      }),
-    );
+    return defer(async () => {
+      try {
+        const result = await withUserTx(this.db, claims, async (tx) => {
+          await assertActiveAccount(tx, claims);
+          request[TRANSACTION] = tx;
+          try {
+            return await lastValueFrom(next.handle(), { defaultValue: undefined });
+          } finally {
+            delete request[TRANSACTION];
+          }
+        });
+        for (const fn of request[AFTER_COMMIT] ?? []) await fn().catch(() => undefined);
+        return result;
+      } finally {
+        delete request[AFTER_COMMIT];
+      }
+    });
   }
 }
 

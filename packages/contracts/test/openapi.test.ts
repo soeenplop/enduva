@@ -41,6 +41,8 @@ describe('OpenAPI document', () => {
       'GET /v1/activities',
       'GET /v1/activities/{id}',
       'GET /v1/activities/{id}/streams',
+      'GET /v1/activity-imports',
+      'GET /v1/activity-imports/{id}',
       'GET /v1/health',
       'GET /v1/health/ready',
       'GET /v1/me',
@@ -52,6 +54,9 @@ describe('OpenAPI document', () => {
       'GET /v1/sync/snapshot',
       'PATCH /v1/activities/{id}',
       'PATCH /v1/me',
+      'POST /v1/activity-imports',
+      'POST /v1/activity-imports/{id}/submit',
+      'POST /v1/contact',
       'POST /v1/me/apple/tokens',
       'POST /v1/me/export',
       'POST /v1/sync/push',
@@ -62,11 +67,13 @@ describe('OpenAPI document', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('requires the bearer token everywhere but on the public health routes', () => {
+  it('requires the bearer token everywhere but on the public health and contact routes', () => {
     expect(doc.components.securitySchemes.bearer).toMatchObject({ type: 'http', scheme: 'bearer' });
     expect(doc.security).toEqual([{ bearer: [] }]);
     for (const { name, op } of operations)
-      expect(op.security, name).toEqual(name.startsWith('GET /v1/health') ? [] : undefined);
+      expect(op.security, name).toEqual(
+        name.startsWith('GET /v1/health') || name === 'POST /v1/contact' ? [] : undefined,
+      );
     for (const name of ['GET /v1/me', 'PATCH /v1/me', 'DELETE /v1/me'])
       expect(operation(name).responses['401'].headers['WWW-Authenticate'].schema).toEqual({
         type: 'string',
