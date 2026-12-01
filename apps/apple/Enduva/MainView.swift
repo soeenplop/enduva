@@ -1,0 +1,88 @@
+import EnduvaKit
+import SwiftUI
+
+/// The signed-in app: the design's four tabs. Only the profile has features yet; Today, Training and Nutrition say
+/// honestly what is coming instead of showing sample data. Loads the profile once for all tabs and shows onboarding
+/// first while it isn't done.
+struct MainView: View {
+    enum Tab: Hashable { case today, training, nutrition, profile }
+
+    let auth: AuthModel
+    let email: String
+
+    @State private var tab = Tab.today
+    @State private var result: ProfileResult?
+    @State private var consents: ConsentsModel
+
+    init(auth: AuthModel, email: String) {
+        self.auth = auth
+        self.email = email
+        _consents = State(initialValue: ConsentsModel(auth: auth))
+    }
+
+    var body: some View {
+        TabView(selection: $tab) {
+            SwiftUI.Tab("tab.today", systemImage: "calendar", value: Tab.today) {
+                HomeView(name: profile?.displayName, email: email) { tab = .profile }
+            }
+            SwiftUI.Tab("tab.training", systemImage: "figure.run", value: Tab.training) {
+                ComingSoonView(title: "tab.training", systemImage: "figure.run", text: "training.text")
+            }
+            SwiftUI.Tab("tab.nutrition", systemImage: "fork.knife", value: Tab.nutrition) {
+                ComingSoonView(title: "tab.nutrition", systemImage: "fork.knife", text: "nutrition.text")
+            }
+            SwiftUI.Tab("profile.title", systemImage: "person", value: Tab.profile) {
+                ProfileView(auth: auth, email: email, result: result, consents: consents, reload: load)
+            }
+        }
+        .task { await load() }
+        .fullScreenCover(isPresented: .constant(onboarding != nil)) {
+            if let (profile, etag) = onboarding {
+                OnboardingView(
+                    auth: auth, consents: consents, etag: etag, onDone: { Task { await load() } },
+                    answers: OnboardingModel(profile: profile))
+            }
+        }
+    }
+
+    private var profile: Profile? {
+        guard case .loaded(let profile, _) = result else { return nil }
+        return profile
+    }
+
+    /// The loaded profile while onboarding isn't done.
+    private var onboarding: (Profile, String)? {
+        guard case .loaded(let profile, let etag) = result, profile.onboardingCompletedAt == nil else { return nil }
+        return (profile, etag)
+    }
+
+    private func load() async {
+        result = await auth.loadProfile()
+    }
+}
+
+/// A tab whose feature doesn't exist yet: what it will hold, and no sample data.
+struct ComingSoonView: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    let text: LocalizedStringKey
+
+    var body: some View {
+        CardPage {
+            PageTitle(text: title)
+            FjordCard {
+                HStack(alignment: .top, spacing: 16) {
+                    IconTile(systemName: systemImage)
+                    VStack(alignment: .leading, spacing: 4) {
+                        CardTitle(text: "comingSoon.title")
+                        Text(text).font(.subheadline).foregroundStyle(Palette.muted)
+                    }
+                }
+            }
+        }
+    }
+}
+
+#Preview {
+    ComingSoonView(title: "tab.training", systemImage: "figure.run", text: "training.text")
+}

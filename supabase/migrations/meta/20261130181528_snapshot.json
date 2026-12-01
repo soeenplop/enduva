@@ -1,6 +1,6 @@
 {
-  "id": "13c8c3ad-bef4-478b-a316-a7fb0b434bee",
-  "prevId": "e2405b17-e77d-4fd4-821f-6b5c0274356c",
+  "id": "1650842a-cba9-46ad-9ba5-3f6124158419",
+  "prevId": "9073bc1d-ea99-432b-a4cc-8a2fcee6109b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -54,6 +54,481 @@
         "account_deletions_completed_after_requested_check": {
           "name": "account_deletions_completed_after_requested_check",
           "value": "\"app\".\"account_deletions\".\"completed_at\" is null or \"app\".\"account_deletions\".\"completed_at\" >= \"app\".\"account_deletions\".\"requested_at\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.activities": {
+      "name": "activities",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sport": {
+          "name": "sport",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sub_type": {
+          "name": "sub_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "time_zone": {
+          "name": "time_zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "duration_s": {
+          "name": "duration_s",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "moving_time_s": {
+          "name": "moving_time_s",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "distance_m": {
+          "name": "distance_m",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "elevation_gain_m": {
+          "name": "elevation_gain_m",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "avg_heart_rate": {
+          "name": "avg_heart_rate",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "max_heart_rate": {
+          "name": "max_heart_rate",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "avg_speed_mps": {
+          "name": "avg_speed_mps",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "max_speed_mps": {
+          "name": "max_speed_mps",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "avg_cadence": {
+          "name": "avg_cadence",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "energy_kcal": {
+          "name": "energy_kcal",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rpe": {
+          "name": "rpe",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "private_notes": {
+          "name": "private_notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "external_id": {
+          "name": "external_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "device": {
+          "name": "device",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "laps": {
+          "name": "laps",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "version": {
+          "name": "version",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "change_seq": {
+          "name": "change_seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "activities_feed_idx": {
+          "name": "activities_feed_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "change_seq",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "activities_purge_idx": {
+          "name": "activities_purge_idx",
+          "columns": [
+            {
+              "expression": "deleted_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"app\".\"activities\".\"deleted_at\" is not null",
+          "concurrently": false
+        },
+        "activities_list_idx": {
+          "name": "activities_list_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "started_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "activities_external_id_key": {
+          "name": "activities_external_id_key",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "external_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"app\".\"activities\".\"external_id\" is not null",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "activities_user_id_profiles_user_id_fk": {
+          "name": "activities_user_id_profiles_user_id_fk",
+          "tableFrom": "activities",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "profiles",
+          "schemaTo": "app",
+          "columnsTo": [
+            "user_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "activities_id_user_id_key": {
+          "name": "activities_id_user_id_key",
+          "columns": [
+            "id",
+            "user_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "activities_sport_check": {
+          "name": "activities_sport_check",
+          "value": "\"app\".\"activities\".\"sport\" in ('run', 'ride', 'hike', 'swim_pool', 'swim_open_water')"
+        },
+        "activities_source_check": {
+          "name": "activities_source_check",
+          "value": "\"app\".\"activities\".\"source\" in ('healthkit', 'fit', 'gpx', 'tcx', 'manual')"
+        },
+        "activities_sub_type_check": {
+          "name": "activities_sub_type_check",
+          "value": "\"app\".\"activities\".\"sub_type\" ~ '^[a-z][a-z0-9_]{0,31}$'"
+        },
+        "activities_time_zone_check": {
+          "name": "activities_time_zone_check",
+          "value": "length(\"app\".\"activities\".\"time_zone\") between 1 and 64"
+        },
+        "activities_measures_check": {
+          "name": "activities_measures_check",
+          "value": "\"app\".\"activities\".\"duration_s\" >= 0 and \"app\".\"activities\".\"moving_time_s\" >= 0 and \"app\".\"activities\".\"distance_m\" >= 0 and \"app\".\"activities\".\"elevation_gain_m\" >= 0\n          and \"app\".\"activities\".\"avg_speed_mps\" >= 0 and \"app\".\"activities\".\"max_speed_mps\" >= 0 and \"app\".\"activities\".\"avg_cadence\" >= 0 and \"app\".\"activities\".\"energy_kcal\" >= 0"
+        },
+        "activities_heart_rate_check": {
+          "name": "activities_heart_rate_check",
+          "value": "\"app\".\"activities\".\"avg_heart_rate\" between 0 and 300 and \"app\".\"activities\".\"max_heart_rate\" between 0 and 300"
+        },
+        "activities_rpe_check": {
+          "name": "activities_rpe_check",
+          "value": "\"app\".\"activities\".\"rpe\" between 1 and 10"
+        },
+        "activities_text_check": {
+          "name": "activities_text_check",
+          "value": "length(\"app\".\"activities\".\"title\") <= 200 and length(\"app\".\"activities\".\"description\") <= 4000 and length(\"app\".\"activities\".\"private_notes\") <= 4000\n          and length(\"app\".\"activities\".\"external_id\") between 1 and 200 and length(\"app\".\"activities\".\"device\") <= 200"
+        },
+        "activities_laps_check": {
+          "name": "activities_laps_check",
+          "value": "jsonb_typeof(\"app\".\"activities\".\"laps\") = 'array' and jsonb_array_length(\"app\".\"activities\".\"laps\") <= 2000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.activity_streams": {
+      "name": "activity_streams",
+      "schema": "app",
+      "columns": {
+        "activity_id": {
+          "name": "activity_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sample_count": {
+          "name": "sample_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "duration_s": {
+          "name": "duration_s",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channels": {
+          "name": "channels",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "preview": {
+          "name": "preview",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "route_polyline": {
+          "name": "route_polyline",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "splits": {
+          "name": "splits",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "activity_streams_user_id_profiles_user_id_fk": {
+          "name": "activity_streams_user_id_profiles_user_id_fk",
+          "tableFrom": "activity_streams",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "profiles",
+          "schemaTo": "app",
+          "columnsTo": [
+            "user_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "activity_streams_activity_id_user_id_activities_id_user_id_fk": {
+          "name": "activity_streams_activity_id_user_id_activities_id_user_id_fk",
+          "tableFrom": "activity_streams",
+          "columnsFrom": [
+            "activity_id",
+            "user_id"
+          ],
+          "tableTo": "activities",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "activity_streams_sample_count_check": {
+          "name": "activity_streams_sample_count_check",
+          "value": "\"app\".\"activity_streams\".\"sample_count\" between 1 and 100000"
+        },
+        "activity_streams_duration_check": {
+          "name": "activity_streams_duration_check",
+          "value": "\"app\".\"activity_streams\".\"duration_s\" >= 0"
+        },
+        "activity_streams_preview_check": {
+          "name": "activity_streams_preview_check",
+          "value": "jsonb_typeof(\"app\".\"activity_streams\".\"preview\") = 'object'"
+        },
+        "activity_streams_splits_check": {
+          "name": "activity_streams_splits_check",
+          "value": "jsonb_typeof(\"app\".\"activity_streams\".\"splits\") = 'array'"
         }
       },
       "isRLSEnabled": false
@@ -618,44 +1093,6 @@
         "entitlements_validity_check": {
           "name": "entitlements_validity_check",
           "value": "\"app\".\"entitlements\".\"valid_until\" is null or \"app\".\"entitlements\".\"valid_until\" > \"app\".\"entitlements\".\"valid_from\""
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "app.privacy_log_binding": {
-      "name": "privacy_log_binding",
-      "schema": "app",
-      "columns": {
-        "singleton": {
-          "name": "singleton",
-          "type": "boolean",
-          "primaryKey": true,
-          "notNull": true,
-          "default": true
-        },
-        "log_instance": {
-          "name": "log_instance",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "bound_at": {
-          "name": "bound_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "privacy_log_binding_singleton_check": {
-          "name": "privacy_log_binding_singleton_check",
-          "value": "\"app\".\"privacy_log_binding\".\"singleton\""
         }
       },
       "isRLSEnabled": false
