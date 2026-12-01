@@ -69,6 +69,15 @@ struct EnduvaTests {
         #expect(HomeView.week(of: newYear) == 1 && HomeView.week(of: monday) == 49)
     }
 
+    /// G1.2: Settings → About links the website's data sources in the app's language, English otherwise.
+    @Test(arguments: [
+        ("de", "https://enduva.de/de/data-sources/"), ("en", "https://enduva.de/en/data-sources/"),
+        (nil, "https://enduva.de/en/data-sources/"),
+    ])
+    func theAboutLinkOpensTheDataSourcesInTheAppLanguage(language: String?, expected: String) {
+        #expect(ProfileView.dataSourcesURL(language: language).absoluteString == expected)
+    }
+
     private func watchApp() throws -> Bundle {
         try #require(Bundle(url: Bundle.main.bundleURL.appending(path: "Watch/EnduvaWatch.app")))
     }
