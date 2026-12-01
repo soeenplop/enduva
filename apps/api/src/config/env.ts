@@ -178,6 +178,39 @@ const appleFields = {
     .default('https://appleid.apple.com'),
 };
 
+/** Comma-separated exact origins (`https://enduva.de`): scheme, host and port, no path or trailing slash. */
+const origins = z
+  .string()
+  .transform((value) =>
+    value
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter((entry) => entry !== ''),
+  )
+  .refine((entries) => entries.every((entry) => URL.parse(entry)?.origin === entry), {
+    error: 'must be comma-separated origins such as https://enduva.de, without a path or trailing slash',
+  });
+
+/**
+ * The landing page's contact form (#281, `POST /v1/contact`). The Turnstile secret and the sending-only Resend key
+ * are set together; without them the form answers `503 contact_unavailable`.
+ */
+const contactFields = {
+  /** Secret of the Turnstile widget whose site key the landing page uses. Never logged. */
+  TURNSTILE_SECRET: z.string().min(1).optional(),
+  /** Resend API key with sending access only (the one Supabase Auth and GlitchTip send with). Never logged. */
+  RESEND_API_KEY: z.string().min(1).optional(),
+  /** Where messages go (owner decision on #281). */
+  CONTACT_TO: z.email().default('hello@binda.one'),
+  /** Sender on the verified Resend domain; the sender's address goes into `Reply-To`. */
+  CONTACT_FROM: z.string().min(1).default('Enduva <noreply@enduva.de>'),
+  /** Origins whose pages may post to the form (CORS). */
+  CONTACT_ORIGINS: origins.default(['https://enduva.de']),
+};
+const contactTogether = (env: { TURNSTILE_SECRET?: string | undefined; RESEND_API_KEY?: string | undefined }) =>
+  (env.TURNSTILE_SECRET === undefined) === (env.RESEND_API_KEY === undefined);
+const contactTogetherError = { error: 'must be set together with TURNSTILE_SECRET', path: ['RESEND_API_KEY'] };
+
 const APPLE_GROUP = [
   'APPLE_SIGNIN_TEAM_ID',
   'APPLE_SIGNIN_KEY_ID',
@@ -235,10 +268,12 @@ export const envSchema = z
     APPLE_WEB_CLIENT_ID: z.string().min(1).default('de.enduva.web'),
     /** Where Apple returns the web re-auth (apps/web `/auth/apple`): a return URL of the Services ID. */
     APPLE_WEB_REDIRECT_URI: z.url({ protocol: /^https?$/ }).default('https://app.enduva.de/auth/apple'),
+    ...contactFields,
   })
   .refine(supabaseTogether, supabaseTogetherError)
   .refine(appleTogether, appleTogetherError)
-  .refine(privacyLogUsable, privacyLogUsableError);
+  .refine(privacyLogUsable, privacyLogUsableError)
+  .refine(contactTogether, contactTogetherError);
 
 export type Env = z.output<typeof envSchema>;
 

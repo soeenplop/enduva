@@ -41,6 +41,10 @@ services:
       # consent changes are recorded there first.
       PRIVACY_LOG_ENABLED: ${PRIVACY_LOG_ENABLED:-true}
       PRIVACY_LOG_DATABASE_URL: postgresql://privacy_log_app:${PRIVACY_LOG_APP_PASSWORD:-}@privacy-log:5432/privacy_log
+      # Contact form on the landing page (#281, apps/api README, Environment): Turnstile secret of the shared widget
+      # and the sending-only Resend key. Never sent to a client.
+      TURNSTILE_SECRET: ${TURNSTILE_SECRET:?}
+      RESEND_API_KEY: ${RESEND_API_KEY:?}
     depends_on:
       # Only with the `privacy-log` profile (see the top of this file).
       privacy-log-migrate:

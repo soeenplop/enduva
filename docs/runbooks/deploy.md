@@ -99,11 +99,13 @@ its environment and its domains, with DNS already resolving. To set it up from s
    | `PRIVACY_LOG_APP_PASSWORD` | Password of the log's runtime role `privacy_log_app` (INSERT and SELECT only), used by the API and the worker. Same format (`openssl rand -hex 32`), different from the owner password. `privacy-log-migrate` sets it on every deploy, so rotating it is a redeploy |
    | `COMPOSE_PROFILES` | `privacy-log`: starts the privacy event log's Postgres and its one-shot `privacy-log-migrate` ([ADR-0007 → Modes](../adr/0007-privacy-event-log.md#modes)). Leave it out only together with `PRIVACY_LOG_ENABLED=false`: an enabled API without its log refuses to start (missing password) or isn't ready (`503 privacy_log_unavailable`), which fails the deploy's smoke test |
    | `PRIVACY_LOG_ENABLED` | Optional, default `true`. `false` runs the stack without the privacy event log (no profile, no log passwords needed): deletions and consent changes are not logged, readiness reports `"privacyLog": "disabled"` and the restore replay refuses to run, so a restore can bring deleted accounts and withdrawn consents back. An owner decision; see ADR-0007 → Modes |
+   | `TURNSTILE_SECRET` | Secret of the production Cloudflare Turnstile widget (`0x4AAAAAAGXBOONCBWDjvHnR`, the same one Supabase Auth uses). API only (`POST /v1/contact`). The widget in Cloudflare must list both `app.enduva.de` and `enduva.de` |
+   | `RESEND_API_KEY` | Sending-only Resend API key (the same one Supabase Auth and GlitchTip send with). API only (`POST /v1/contact`) |
    | `API_GLITCHTIP_DSN`, `WORKER_GLITCHTIP_DSN`, `WEB_GLITCHTIP_DSN` | DSNs of the GlitchTip `api`, `worker` and `web` projects, or empty (error tracking off) |
 
    Fixed in `deploy/compose.production.yaml`, not in Dokploy: `ENDUVA_WEB_ORIGIN=https://app.enduva.de` and the
    production Turnstile site key `ENDUVA_TURNSTILE_SITE_KEY=0x4AAAAAAGXBOONCBWDjvHnR` (public; its secret is set in
-   Supabase Auth by the bootstrap).
+   Supabase Auth by the bootstrap and in Dokploy as `TURNSTILE_SECRET` for the contact form).
 
    Generate both login passwords (32+ random characters) in your password manager now. You set them in the
    database after the first deploy.
