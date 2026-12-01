@@ -184,6 +184,9 @@
   "today_recent": "Letzte Einheiten",
   "today_recent_empty": "Noch keine Einheiten. Importierte Workouts und erfasste Krafteinheiten werden hier aufgelistet.",
   "endurance_title": "Ausdauer & Aktivitäten",
+  "endurance_view_label": "Ansicht",
+  "endurance_view_list": "Liste",
+  "endurance_view_calendar": "Kalender",
   "endurance_sport_label": "Sportart",
   "endurance_sport_all": "Alle",
   "sport_run": "Laufen",
@@ -214,5 +217,14 @@
   "source_fit": "FIT-Datei",
   "source_gpx": "GPX-Datei",
   "source_tcx": "TCX-Datei",
-  "source_manual": "Manuell erfasst"
+  "source_manual": "Manuell erfasst",
+  "totals_label": "Summen",
+  "totals_distance": "Distanz (KW {week})",
+  "totals_time": "Trainingszeit (KW {week})",
+  "totals_elevation": "Höhenmeter (KW {week})",
+  "totals_count": "Aktivitäten (KW {week})",
+  "totals_month": "Monat: {value}",
+  "calendar_previous": "Vorheriger Monat",
+  "calendar_next": "Nächster Monat",
+  "calendar_today": "Heute"
 }
