@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   ApiResponseError,
+  createActivityImport,
   deleteMe,
   downloadDataExport,
   getHealth,
@@ -81,6 +82,33 @@ describe('generated client', () => {
     expect(calls[0]?.method).toBe('DELETE');
     expect(await calls[0]?.text()).toBe('{"confirmation":"DELETE"}');
     expect(res).toMatchObject({ status: 202, data: undefined });
+  });
+
+  it('returns the JSON body of a 201 POST (createActivityImport)', async () => {
+    const created = {
+      import: {
+        id: '0b5f8f6e-6c1e-4b7a-9d6a-3d1f1f3b2c4a',
+        status: 'awaiting_upload',
+        format: null,
+        error: null,
+        activityId: null,
+        duplicate: false,
+        createdAt: '2026-12-01T10:00:00.000Z',
+        updatedAt: '2026-12-01T10:00:00.000Z',
+      },
+      upload: { url: 'https://storage.example/upload', maxBytes: 16_777_216 },
+    };
+    const { fetch, calls } = stub(201, created, { 'content-type': 'application/json; charset=utf-8' });
+    const res = await createActivityImport({ timeZone: 'Europe/Berlin' }, { baseUrl: 'http://h', fetch });
+    expect(calls[0]?.method).toBe('POST');
+    expect(res).toMatchObject({ status: 201, data: created });
+  });
+
+  it('rejects a 201 POST without a JSON object body with ApiResponseError', async () => {
+    const { fetch } = stub(201, '', { 'content-type': 'application/json' });
+    const call = createActivityImport({ timeZone: 'Europe/Berlin' }, { baseUrl: 'http://h', fetch });
+    await expect(call).rejects.toBeInstanceOf(ApiResponseError);
+    await expect(call).rejects.toMatchObject({ status: 201 });
   });
 
   it('returns the JSON body of a 202 (requestDataExport)', async () => {

@@ -63,22 +63,25 @@ function parseJson(text: string, contentType: string | null): { ok: true; value:
 /**
  * Orval mutator: every generated call goes through here. Returns `{ data, status, headers }`, which the generated
  * per-status response types discriminate on `status`, and `data` always has the type they promise for the current
- * operations (which declare `200`, `304` on GETs, `202` on `DELETE /v1/me` (no body) and `POST /v1/me/export` (JSON),
- * and problem responses for everything else, so Orval puts any other status, `204` and a PATCH `304` included, in the
- * `Problem` arm):
+ * operations (which declare `200`, `304` on GETs, `201` on `POST /v1/activity-imports` (JSON), `202` on
+ * `DELETE /v1/me` (no body) and `POST` async actions (JSON), and problem responses for everything else, so Orval puts
+ * any other status, `204`, a PATCH `304` and a GET `201` included, in the `Problem` arm):
  *
  * - A `304` to a `GET` or `HEAD` has no body (`undefined`).
- * - A `202` to a `DELETE` (`deleteMe`) has no body (`undefined`). Any other `202` (`requestDataExport`) carries its
- *   JSON object; without one (empty, malformed, not an object) the call rejects with `ApiResponseError`.
+ * - A `202` to a `DELETE` (`deleteMe`) has no body (`undefined`). Any other `202` (`requestDataExport`,
+ *   `submitActivityImport`) carries its JSON object; without one (empty, malformed, not an object) the call rejects
+ *   with `ApiResponseError`.
+ * - A `201` to a `POST` (`createActivityImport`) carries its parsed JSON object; without one the call rejects with
+ *   `ApiResponseError`.
  * - A `200` with an `application/zip` body (`downloadDataExport`) carries it as a `Blob`.
  * - Any other `200` carries its parsed JSON object (not validated against the schema). Without a JSON object body
  *   (empty, malformed, `null`, an array or a primitive), the call rejects with `ApiResponseError`.
  * - Every other status carries a `Problem`: the response's problem body, or, if it has none (an HTML page from a
- *   proxy, malformed JSON, a bodyless `204`, an undocumented `201`), a made-up one with `code: UNEXPECTED_RESPONSE`
- *   and the response's status.
+ *   proxy, malformed JSON, a bodyless `204`, an undocumented `201` to a `GET`), a made-up one with
+ *   `code: UNEXPECTED_RESPONSE` and the response's status.
  *
  * So a call throws only on network failures, without `baseUrl`, and with `ApiResponseError`. An operation that later
- * declares another success status (e.g. `201` or `204`) must extend these rules.
+ * declares another success status (e.g. `204`) must extend these rules.
  */
 export async function apiFetch<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
   const { baseUrl, accessToken, fetch: fetchFn = fetch, ...request } = init;
@@ -92,10 +95,10 @@ export async function apiFetch<T>(path: string, init: ApiRequestInit = {}): Prom
   const method = (request.method ?? 'GET').toUpperCase();
   if (status === 304 && (method === 'GET' || method === 'HEAD')) return result(undefined);
   if (status === 200 && BINARY_TYPES.test(res.headers.get('content-type') ?? '')) return result(await res.blob());
-  // Only `DELETE /v1/me` declares a bodyless 202; any other 202 (`requestDataExport`) must carry its JSON object.
+  // Only `DELETE /v1/me` declares a bodyless 202; any other 202 (`requestDataExport`, `submitActivityImport`) must carry its JSON object.
   if (status === 202 && method === 'DELETE') return result(undefined);
   const body = parseJson(await res.text(), res.headers.get('content-type'));
-  if (status === 200 || status === 202) {
+  if (status === 200 || status === 202 || (status === 201 && method === 'POST')) {
     if (!body.ok || typeof body.value !== 'object' || body.value === null || Array.isArray(body.value)) {
       throw new ApiResponseError(status);
     }
