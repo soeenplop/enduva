@@ -12,7 +12,8 @@ final class TestClock: @unchecked Sendable {
 }
 
 func device(_ server: FakeSyncServer, clock: TestClock = TestClock()) throws -> SyncEngine {
-    SyncEngine(container: try SyncEngine.container(inMemory: true), transport: server, now: { clock.now })
+    try SyncEngine(
+        container: SyncEngine.inMemoryContainer(), account: account, transport: server, now: { clock.now })
 }
 
 /// The local items' texts, to compare with the server's.

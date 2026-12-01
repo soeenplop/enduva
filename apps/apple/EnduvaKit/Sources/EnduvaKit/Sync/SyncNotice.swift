@@ -92,12 +92,14 @@ extension SyncEngine {
         var changed: UUID?
         switch (notice.localData, live) {
         case (let data?, true):
-            try update(notice.entity, id: notice.entityId, data)
+            try write { try stageUpdate(notice.entity, id: notice.entityId, data) }
             changed = notice.entityId
         case (let data?, false):
-            changed = try create(notice.entity, id: .v7(now: now()), data)
+            let id = UUID.v7(now: now())
+            try write { try stageCreate(notice.entity, id: id, data) }
+            changed = id
         case (nil, true):
-            try delete(notice.entity, id: notice.entityId)
+            try write { try stageDelete(notice.entity, id: notice.entityId) }
             changed = notice.entityId
         case (nil, false):
             break
