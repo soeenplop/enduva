@@ -76,6 +76,8 @@ describe.skipIf(auth === undefined)('activity imports API (e2e, local Supabase)'
       .send(body as object);
   const submit = (user: Session, id: string) =>
     http(app).post(`/v1/activity-imports/${id}/submit`).set('authorization', bearer(user));
+  const cancel = (user: Session, id: string) =>
+    http(app).post(`/v1/activity-imports/${id}/cancel`).set('authorization', bearer(user));
   const get = (user: Session, id: string) =>
     http(app).get(`/v1/activity-imports/${id}`).set('authorization', bearer(user));
   const put = (url: string, body: Uint8Array) =>
@@ -165,8 +167,56 @@ describe.skipIf(auth === undefined)('activity imports API (e2e, local Supabase)'
     const { import: started } = ActivityImportUpload.parse((await create(owner)).body);
     expect((await get(other, started.id)).status).toBe(404);
     expect((await submit(other, started.id)).status).toBe(404);
+    expect((await cancel(other, started.id)).status).toBe(404);
     expect(await jobs(started.id)).toEqual([]);
     expect((await get(owner, started.id)).body).toMatchObject({ status: 'awaiting_upload' });
+  });
+
+  it('cancels an unsubmitted import, removes its uploaded file, releases its slot and stays idempotent', async () => {
+    const user = await newUser();
+    const uploaded = ActivityImportUpload.parse((await create(user)).body);
+    expect((await put(uploaded.upload.url, fit)).status).toBe(200);
+    expect(await storage.listObjects('activity-files', user.userId)).toEqual([`${user.userId}/${uploaded.import.id}`]);
+
+    const first = await cancel(user, uploaded.import.id);
+    expect(first.status).toBe(200);
+    expect(ActivityImport.parse(first.body)).toMatchObject({
+      id: uploaded.import.id,
+      status: 'failed',
+      error: 'cancelled',
+    });
+    expect(await storage.listObjects('activity-files', user.userId)).toEqual([]);
+    // Idempotent, and a later submit never queues a cancelled import.
+    expect((await cancel(user, uploaded.import.id)).body).toMatchObject({ status: 'failed', error: 'cancelled' });
+    expect((await submit(user, uploaded.import.id)).body).toMatchObject({ status: 'failed', error: 'cancelled' });
+    expect(await jobs(uploaded.import.id)).toEqual([]);
+
+    // Cancelling an already-queued import leaves it queued and keeps its file.
+    const queued = ActivityImportUpload.parse((await create(user)).body);
+    expect((await put(queued.upload.url, fit)).status).toBe(200);
+    expect((await submit(user, queued.import.id)).status).toBe(202);
+    const untouched = await cancel(user, queued.import.id);
+    expect(untouched.status).toBe(200);
+    expect(ActivityImport.parse(untouched.body)).toMatchObject({ id: queued.import.id, status: 'queued' });
+    expect(await storage.listObjects('activity-files', user.userId)).toEqual([`${user.userId}/${queued.import.id}`]);
+
+    // Filling the remaining 19 slots hits 429; cancelling one awaiting_upload frees its slot immediately.
+    let lastId = '';
+    for (let i = 1; i < 20; i++) {
+      const res = await create(user);
+      expect(res.status).toBe(201);
+      lastId = ActivityImportUpload.parse(res.body).import.id;
+    }
+    expect((await create(user)).status).toBe(429);
+    expect((await cancel(user, lastId)).status).toBe(200);
+    const replacement = await create(user);
+    expect(replacement.status).toBe(201);
+    const replacementId = ActivityImportUpload.parse(replacement.body).import.id;
+
+    // Cancelling also works without health-data consent, and an unknown ID returns 404.
+    await setConsent(user, false);
+    expect((await cancel(user, '00000000-0000-4000-8000-000000000000')).status).toBe(404);
+    expect((await cancel(user, replacementId)).status).toBe(200);
   });
 
   it('refuses unknown time zones, oversized files and too many unfinished imports', async () => {

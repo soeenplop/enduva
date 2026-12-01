@@ -8,6 +8,8 @@ import { dayDate, dayOf, isoWeekOf } from '../activities/time';
 import { WeekTotals } from '../activities/Totals';
 import { box, useAccountGuard } from '../activities/ui';
 import { viewerQuery } from '../auth/queries';
+import { primaryButton } from '../components/form';
+import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { consentsQuery } from '../consent/queries';
 import { m } from '../paraglide/messages.js';
@@ -38,8 +40,8 @@ export const Route = createFileRoute('/endurance')({
 
 /**
  * "Ausdauer & Aktivitäten" of the Stitch web screens: weekly and monthly totals, the filter bar and the list or the
- * month calendar, from the activities API (task 1.1). Only real data: no upload button until file upload (1.4b), no
- * training load until 1.12c, no detail link until the detail page (1.6).
+ * month calendar, from the activities API (task 1.1). Only real data: no training load until 1.12c, no detail link
+ * until the detail page (1.6).
  */
 function EndurancePage() {
   // Every hook before the early return: a refetch can turn the profile into null while the page is mounted.
@@ -61,6 +63,12 @@ function EndurancePage() {
         id="endurance-title"
         title={m.endurance_title()}
         subtitle={m.today_date({ date, week: String(isoWeekOf(today)) })}
+        actions={
+          <Link to="/endurance/upload" className={`${primaryButton} min-h-11 gap-2`}>
+            <Icon name="uploadFile" size={18} />
+            {m.endurance_upload()}
+          </Link>
+        }
       />
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 lg:gap-6">
         <ConsentNotice userId={userId} />

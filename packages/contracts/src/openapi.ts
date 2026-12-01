@@ -460,6 +460,20 @@ export const openApiDocument = createDocument(
           },
         },
       },
+      '/v1/activity-imports/{id}/cancel': {
+        post: {
+          operationId: 'cancelActivityImport',
+          summary: 'Cancel an unsubmitted file import',
+          description:
+            'Marks an `awaiting_upload` import as `failed` (`cancelled`), releases its open-import slot, and removes any uploaded file after commit. Idempotent: an import already past `awaiting_upload` is returned as it is. Works without consent.',
+          requestParams: { path: activityId },
+          responses: {
+            '200': json('The import', ActivityImport, z.object({ 'Cache-Control': noStore })),
+            '404': problem('`not_found`'),
+            ...authenticatedErrors,
+          },
+        },
+      },
       '/v1/sync/push': {
         post: {
           operationId: 'syncPush',

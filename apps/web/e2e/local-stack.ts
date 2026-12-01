@@ -128,6 +128,49 @@ export async function startApi(stack: LocalStack) {
   throw new Error('API not ready within 20 s');
 }
 
+/** Starts the built worker (apps/api/dist/worker.js) against the local stack and waits until it has started pg-boss. */
+export async function startWorker(stack: LocalStack) {
+  const dbPort = Number(new URL(stack.dbUrl).port);
+  const privacyLog = privacyLogUrl(stack);
+  const child = spawn('node', ['dist/worker.js'], {
+    cwd: new URL('../../api/', import.meta.url),
+    env: {
+      ...process.env,
+      NODE_ENV: 'test',
+      LOG_LEVEL: 'info',
+      DATABASE_URL: `postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:${dbPort}/postgres`,
+      SUPABASE_URL: stack.authUrl,
+      SUPABASE_SECRET_KEY: stack.secretKey,
+      PRIVACY_LOG_DATABASE_URL: privacyLog,
+    },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  const stop = () => void child.kill('SIGTERM');
+  await new Promise<void>((resolve, reject) => {
+    let output = '';
+    const timer = setTimeout(() => {
+      stop();
+      reject(new Error(`Worker not ready within 20 s:\n${output}`));
+    }, 20_000);
+    const onData = (chunk: Buffer) => {
+      output += chunk.toString();
+      if (output.includes('smoke job enqueued')) {
+        clearTimeout(timer);
+        child.stdout.off('data', onData);
+        // Keep draining stdout so the pipe buffer never stalls the worker.
+        child.stdout.resume();
+        resolve();
+      }
+    };
+    child.stdout.on('data', onData);
+    child.once('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`Worker exited with code ${String(code)} before it was ready:\n${output}`));
+    });
+  });
+  return { stop };
+}
+
 async function auth(stack: LocalStack, path: string, body: object, key = stack.publishableKey) {
   const res = await fetch(`${stack.authUrl}/auth/v1/${path}`, {
     method: 'POST',

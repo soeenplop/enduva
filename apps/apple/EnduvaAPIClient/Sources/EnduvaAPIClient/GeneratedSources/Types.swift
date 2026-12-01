@@ -152,6 +152,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/activity-imports/{id}/submit`.
     /// - Remark: Generated from `#/paths//v1/activity-imports/{id}/submit/post(submitActivityImport)`.
     func submitActivityImport(_ input: Operations.submitActivityImport.Input) async throws -> Operations.submitActivityImport.Output
+    /// Cancel an unsubmitted file import
+    ///
+    /// Marks an `awaiting_upload` import as `failed` (`cancelled`), releases its open-import slot, and removes any uploaded file after commit. Idempotent: an import already past `awaiting_upload` is returned as it is. Works without consent.
+    ///
+    /// - Remark: HTTP `POST /v1/activity-imports/{id}/cancel`.
+    /// - Remark: Generated from `#/paths//v1/activity-imports/{id}/cancel/post(cancelActivityImport)`.
+    func cancelActivityImport(_ input: Operations.cancelActivityImport.Input) async throws -> Operations.cancelActivityImport.Output
     /// Apply a batch of outbox mutations
     ///
     /// Applied in order, in one transaction. Each mutation gets a result; a mutation id applied before returns its stored result with `duplicate: true` and is never applied twice. See ADR-0004.
@@ -452,6 +459,21 @@ extension APIProtocol {
         headers: Operations.submitActivityImport.Input.Headers = .init()
     ) async throws -> Operations.submitActivityImport.Output {
         try await submitActivityImport(Operations.submitActivityImport.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Cancel an unsubmitted file import
+    ///
+    /// Marks an `awaiting_upload` import as `failed` (`cancelled`), releases its open-import slot, and removes any uploaded file after commit. Idempotent: an import already past `awaiting_upload` is returned as it is. Works without consent.
+    ///
+    /// - Remark: HTTP `POST /v1/activity-imports/{id}/cancel`.
+    /// - Remark: Generated from `#/paths//v1/activity-imports/{id}/cancel/post(cancelActivityImport)`.
+    public func cancelActivityImport(
+        path: Operations.cancelActivityImport.Input.Path,
+        headers: Operations.cancelActivityImport.Input.Headers = .init()
+    ) async throws -> Operations.cancelActivityImport.Output {
+        try await cancelActivityImport(Operations.cancelActivityImport.Input(
             path: path,
             headers: headers
         ))

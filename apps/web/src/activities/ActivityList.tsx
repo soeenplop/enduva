@@ -1,5 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { primaryButton } from '../components/form';
 import { Icon } from '../components/icons';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -97,7 +98,7 @@ function Skeleton() {
   );
 }
 
-/** The design's empty state, without its upload button: file upload (1.4b) doesn't exist yet. */
+/** The design's empty state with the link to file upload (task 1.4b). */
 function Empty() {
   return (
     <section
@@ -111,6 +112,10 @@ function Empty() {
         {m.endurance_empty_title()}
       </h2>
       <p className="max-w-md text-body-md text-pretty text-muted">{m.endurance_empty_text()}</p>
+      <Link to="/endurance/upload" className={`${primaryButton} min-h-11 gap-2`}>
+        <Icon name="uploadFile" size={18} />
+        {m.endurance_upload()}
+      </Link>
     </section>
   );
 }

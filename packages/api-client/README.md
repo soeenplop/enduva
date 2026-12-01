@@ -22,13 +22,14 @@ SSR process can serve several users at once. Errors are not thrown: the result i
 `status` narrows `data` to the documented body, which it always is:
 
 - A `304` to a `GET` or `HEAD` has no body.
-- `200` carries its parsed JSON object (not validated against the schema). Without a JSON object body (empty,
-  malformed, `null`, an array or a primitive), the call rejects with `ApiResponseError` (status only, no body).
+- `200`, `201` on `POST`, and `202` on non-`DELETE` carry their parsed JSON object (not validated against the schema;
+  `200` with `application/zip` returns a `Blob`). Without a JSON object body (empty, malformed, `null`, an array or a
+  primitive), the call rejects with `ApiResponseError` (status only, no body). A `202` to a `DELETE` has no body.
 - Every other status carries a `Problem`, because the generated types put every undeclared status there (a `204`,
-  a `304` to a `PATCH`, an undocumented `201`). If the response has no problem body (a proxy's HTML page, malformed
-  JSON, no body), the client makes one up with `code: UNEXPECTED_RESPONSE` (`'unexpected_response'`, never sent by
-  the API) and the response's status, so `res.data.code` is always readable.
+  a `304` to a `PATCH`, an undocumented `201` to a `GET`). If the response has no problem body (a proxy's HTML page,
+  malformed JSON, no body), the client makes one up with `code: UNEXPECTED_RESPONSE` (`'unexpected_response'`, never
+  sent by the API) and the response's status, so `res.data.code` is always readable.
 
-An operation that later declares another success status (`201`, `204`) must extend these rules in `src/fetcher.ts`.
+An operation that later declares another success status (e.g. `204`) must extend these rules in `src/fetcher.ts`.
 
 So a call throws only on network failures, without `baseUrl`, and with `ApiResponseError`.
