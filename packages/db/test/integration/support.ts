@@ -113,6 +113,7 @@ export interface TableCase {
   readonly name:
     | 'activities'
     | 'activity_streams'
+    | 'activity_imports'
     | 'profiles'
     | 'user_settings'
     | 'entitlements'
@@ -249,6 +250,16 @@ export const TABLE_CASES: readonly TableCase[] = [
     access: {
       enduva_api: { insert: true, set: 'preview = preview', delete: false },
       enduva_worker: { insert: false, ...NO_UPDATE_OR_DELETE },
+    },
+  },
+  {
+    // The API creates an import (submitting goes through app.submit_activity_import()); the worker records the outcome.
+    name: 'activity_imports',
+    newRow: (userId) => sql`(user_id, time_zone) values (${userId}, 'Europe/Berlin')`,
+    freshUser: undefined,
+    access: {
+      enduva_api: { insert: true, ...NO_UPDATE_OR_DELETE },
+      enduva_worker: { insert: false, set: 'status = status', delete: false },
     },
   },
 ];
