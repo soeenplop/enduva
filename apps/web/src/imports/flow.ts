@@ -13,11 +13,6 @@ export type UploadFlowOutcome =
   | { kind: 'session_error'; error: 'signed_out' | 'account_changed' }
   | { kind: 'error'; code: ImportUiError; retryable: boolean };
 
-export interface DeferredCancelFailure {
-  readonly importId: string;
-  readonly code: ImportUiError;
-}
-
 export interface UploadFlowDeps<TFile extends Blob & { readonly name: string; readonly size: number }> {
   readonly create: () => Promise<CreateImportResult>;
   readonly upload: (url: string, file: TFile, options: SignedUploadOptions) => Promise<SignedUploadOutcome>;
@@ -27,11 +22,6 @@ export interface UploadFlowDeps<TFile extends Blob & { readonly name: string; re
   readonly onProgress: (loaded: number, total: number) => void;
   readonly onImportUpdate: (item: ActivityImport) => void;
   readonly onHistoryInvalidate: () => void;
-  readonly onSessionError?: (error: 'signed_out' | 'account_changed') => void;
-  /** Called if a deferred cancellation (create completing after abort) cannot be confirmed on the server. */
-  readonly onDeferredCancelFailed?: (failure: DeferredCancelFailure) => void;
-  /** Invoked with the background cancel promise when `create` completes after cancellation (useful for tests). */
-  readonly onDeferredCancel?: (promise: Promise<void>) => void;
 }
 
 type ServerCancelResult =
@@ -41,8 +31,9 @@ type ServerCancelResult =
 
 /**
  * Runs one file upload (`create` → signed `PUT` → `submit`), cancelling the server-side `awaiting_upload` row
- * whenever the user aborts (including if `create` resolves after abort) or the transfer fails, so the 20-open-import
- * slot is released immediately and history never stalls on "Awaiting upload".
+ * whenever the user aborts or the transfer fails, so the 20-open-import slot is released immediately and history never
+ * stalls on "Awaiting upload". An abort while `create` is in flight waits for it to settle, so the outcome always
+ * reflects the confirmed server state (`cancelled`, or `cancel_failed` with the import ID to retry).
  */
 export async function runUploadFlow<TFile extends Blob & { readonly name: string; readonly size: number }>(
   file: TFile,
@@ -73,21 +64,7 @@ export async function runUploadFlow<TFile extends Blob & { readonly name: string
   };
 
   deps.onStep('creating');
-  const createPromise = deps.create().catch(() => ({ ok: false, error: 'unavailable' }) as const);
-  const created = await raceAbort(createPromise, signal);
-  if (created === 'aborted') {
-    // Let the in-flight create settle in the background and cancel its import row as soon as we have its ID.
-    const deferred = createPromise.then(async (res) => {
-      if (!res.ok) return;
-      const result = await cancelOnServer(res.import.id);
-      if (!result.ok) {
-        if ('sessionError' in result) deps.onSessionError?.(result.sessionError);
-        else deps.onDeferredCancelFailed?.({ importId: result.importId, code: result.code });
-      }
-    });
-    deps.onDeferredCancel?.(deferred);
-    return { kind: 'cancelled' };
-  }
+  const created = await deps.create().catch(() => ({ ok: false, error: 'unavailable' }) as const);
   if (signal.aborted) {
     if (created.ok) return toCancelOutcome(await cancelOnServer(created.import.id));
     return { kind: 'cancelled' };
@@ -134,23 +111,4 @@ export async function runUploadFlow<TFile extends Blob & { readonly name: string
     return { kind: 'error', code, retryable: isRetryableImportError(code) };
   }
   return { kind: 'polling', import: submitted.import };
-}
-
-function raceAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T | 'aborted'> {
-  if (signal.aborted) return Promise.resolve('aborted');
-  return new Promise((resolve) => {
-    let settled = false;
-    const onAbort = () => {
-      if (settled) return;
-      settled = true;
-      resolve('aborted');
-    };
-    signal.addEventListener('abort', onAbort, { once: true });
-    void promise.then((value) => {
-      if (settled) return;
-      settled = true;
-      signal.removeEventListener('abort', onAbort);
-      resolve(value);
-    });
-  });
 }

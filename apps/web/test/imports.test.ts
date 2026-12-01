@@ -3,7 +3,7 @@ import { ACTIVITY_IMPORT_MAX_BYTES, activityImportErrors, activityImportStatuses
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveConsentGate } from '../src/imports/consent';
-import { type DeferredCancelFailure, runUploadFlow, type UploadFlowDeps } from '../src/imports/flow';
+import { runUploadFlow, type UploadFlowDeps } from '../src/imports/flow';
 import type { CreateImportResult } from '../src/imports/functions';
 import {
   importErrorMessage,
@@ -220,17 +220,17 @@ describe('runUploadFlow cancellation and lifecycle', () => {
     expect(invalidate).toHaveBeenCalledOnce();
   });
 
-  it('cancels the server import if create resolves after the user already cancelled', async () => {
+  it('waits for a pending create after abort and reports cancelled only once the server confirms', async () => {
     const created = makeImport({ status: 'awaiting_upload' });
     const cancelled = { ...created, status: 'failed' as const, error: 'cancelled' as const };
     const controller = new AbortController();
     let resolveCreate!: (result: CreateImportResult) => void;
-    let deferredCleanup: Promise<void> | undefined;
     const updates: ActivityImport[] = [];
     const invalidate = vi.fn();
     const upload = vi.fn();
     const submit = vi.fn();
     const cancel = vi.fn(async () => ({ ok: true as const, import: cancelled }));
+    let settled = false;
 
     const pending = runUploadFlow(makeFile(), controller.signal, {
       create: () =>
@@ -244,24 +244,21 @@ describe('runUploadFlow cancellation and lifecycle', () => {
       onProgress: vi.fn(),
       onImportUpdate: (item) => updates.push(item),
       onHistoryInvalidate: invalidate,
-      onDeferredCancel: (promise) => {
-        deferredCleanup = promise;
-      },
+    }).finally(() => {
+      settled = true;
     });
 
-    // User cancels while POST /v1/activity-imports is still in flight.
+    // User cancels while POST /v1/activity-imports is still in flight: no outcome until create settles.
     controller.abort();
-    expect(await pending).toEqual({ kind: 'cancelled' });
-    expect(upload).not.toHaveBeenCalled();
-    expect(submit).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(settled).toBe(false);
 
-    // The server's create response arrives after cancellation: it must be cancelled immediately.
     resolveCreate({
       ok: true,
       import: created,
       upload: { url: 'https://storage.example/upload', maxBytes: ACTIVITY_IMPORT_MAX_BYTES },
     });
-    await deferredCleanup;
+    expect(await pending).toEqual({ kind: 'cancelled' });
     expect(cancel).toHaveBeenCalledWith(created.id);
     expect(upload).not.toHaveBeenCalled();
     expect(submit).not.toHaveBeenCalled();
@@ -323,12 +320,10 @@ describe('runUploadFlow cancellation and lifecycle', () => {
     expect(cancel).toHaveBeenCalledWith(created.id);
   });
 
-  it('reports deferred cancel failure when create resolves after abort and server cancel fails', async () => {
+  it('reports cancel_failed with the import ID when create settles after abort and server cancel fails', async () => {
     const created = makeImport({ status: 'awaiting_upload' });
     const controller = new AbortController();
     let resolveCreate!: (result: CreateImportResult) => void;
-    let deferredCleanup: Promise<void> | undefined;
-    const deferredFailures: DeferredCancelFailure[] = [];
 
     const pending = runUploadFlow(makeFile(), controller.signal, {
       create: () =>
@@ -342,22 +337,15 @@ describe('runUploadFlow cancellation and lifecycle', () => {
       onProgress: vi.fn(),
       onImportUpdate: vi.fn(),
       onHistoryInvalidate: vi.fn(),
-      onDeferredCancelFailed: (failure) => deferredFailures.push(failure),
-      onDeferredCancel: (promise) => {
-        deferredCleanup = promise;
-      },
     });
 
     controller.abort();
-    expect(await pending).toEqual({ kind: 'cancelled' });
-
     resolveCreate({
       ok: true,
       import: created,
       upload: { url: 'https://storage.example/upload', maxBytes: ACTIVITY_IMPORT_MAX_BYTES },
     });
-    await deferredCleanup;
-    expect(deferredFailures).toEqual([{ importId: created.id, code: 'unavailable' }]);
+    expect(await pending).toEqual({ kind: 'cancel_failed', importId: created.id, code: 'unavailable' });
   });
 });
 

@@ -22,6 +22,7 @@ import { ACCEPT_EXTENSIONS, formatBytes, isImportPending, uploadFileToSignedUrl,
 type UploadState =
   | { phase: 'ready' }
   | { phase: 'transfer'; step: TransferStep; file: File; loaded: number; total: number }
+  | { phase: 'cancelling'; file: File }
   | { phase: 'polling'; importId: string; file: File }
   | { phase: 'done'; item: ActivityImport; file: File }
   | { phase: 'cancelled'; file: File }
@@ -132,7 +133,7 @@ export function UploadPanel({
       submit: (importId) => submitImport({ data: { userId, importId } }),
       cancel: (importId) => cancelImport({ data: { userId, importId } }),
       onStep: (step) => {
-        if (abortRef.current !== controller) return;
+        if (abortRef.current !== controller || controller.signal.aborted) return;
         setState({
           phase: 'transfer',
           step,
@@ -142,18 +143,13 @@ export function UploadPanel({
         });
       },
       onProgress: (loaded, total) => {
-        if (abortRef.current !== controller) return;
+        if (abortRef.current !== controller || controller.signal.aborted) return;
         setState((prev) =>
           prev.phase === 'transfer' && prev.step === 'uploading' ? { ...prev, loaded, total } : prev,
         );
       },
       onImportUpdate: cacheImport,
       onHistoryInvalidate: () => void queryClient.invalidateQueries({ queryKey: importsKey }),
-      onSessionError: handleSessionError,
-      onDeferredCancelFailed: ({ importId, code }) => {
-        if (abortRef.current !== controller) return;
-        setState({ phase: 'cancel_failed', importId, code, file, cancelling: false });
-      },
     });
 
     if (abortRef.current !== controller) return;
@@ -201,6 +197,13 @@ export function UploadPanel({
     }
     const code: ImportUiError = cancelled.error === 'not_found' ? 'unavailable' : cancelled.error;
     setState({ phase: 'cancel_failed', importId, code, file, cancelling: false });
+  }
+
+  // Keep the panel in a cancellation-pending state until the flow reports the confirmed server outcome, so the user
+  // cannot leave this upload (and lose the same-ID retry) while its import row may still occupy an open slot.
+  function cancelTransfer(file: File) {
+    setState({ phase: 'cancelling', file });
+    abortRef.current?.abort();
   }
 
   function reset() {
@@ -277,11 +280,27 @@ export function UploadPanel({
             {stepText}
           </p>
           {view.step !== 'submitting' && (
-            <button type="button" className={secondaryButton} onClick={() => abortRef.current?.abort()}>
+            <button type="button" className={secondaryButton} onClick={() => cancelTransfer(view.file)}>
               {m.import_cancel()}
             </button>
           )}
         </div>
+      </section>
+    );
+  }
+
+  if (view.phase === 'cancelling') {
+    return (
+      <section aria-live="polite" className={`${card} flex flex-col gap-4`}>
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="text-primary">
+            <Icon name="hourglassTop" size={20} />
+          </span>
+          <span className="font-headline text-lead break-all">{view.file.name}</span>
+        </div>
+        <p role="status" className="text-small text-muted">
+          {m.import_cancelling()}
+        </p>
       </section>
     );
   }

@@ -177,6 +177,46 @@ describe.skipIf(stack === undefined)(`file upload (local Supabase${stack ? '' : 
     await close();
   });
 
+  it('keeps a cancel during a pending create in a cancelling state until the server confirms it', async () => {
+    const user = await newUser();
+    const { page, errors, close } = await open(user);
+    await page.goto(`${origin}/endurance/upload`);
+    await expect.poll(() => fileInput(page).isDisabled()).toBe(false);
+
+    // Hold the create server function (the first POST after choosing a file) until the user has cancelled.
+    let releaseCreate!: () => void;
+    const createHeld = new Promise<void>((resolve) => {
+      releaseCreate = resolve;
+    });
+    let held = false;
+    await page.route('**/_serverFn/**', async (route) => {
+      if (!held && route.request().method() === 'POST') {
+        held = true;
+        await createHeld;
+      }
+      await route.continue();
+    });
+
+    await fileInput(page).setInputFiles(fixturePath('wahoo-elemnt-ride.fit'));
+    await page.getByRole('button', { name: 'Cancel upload' }).click();
+
+    // The outcome is unknown while create is pending: no success and no way to leave this upload yet.
+    await page.getByRole('status').filter({ hasText: 'Cancelling…' }).waitFor();
+    expect(await page.getByRole('heading', { name: 'Upload cancelled' }).count()).toBe(0);
+    expect(await page.getByRole('button', { name: 'Choose another file' }).count()).toBe(0);
+
+    releaseCreate();
+    await page.getByRole('heading', { name: 'Upload cancelled' }).waitFor({ timeout: 10_000 });
+    await page.unroute('**/_serverFn/**');
+    await page.reload();
+    const history = page.getByRole('region', { name: 'Recent imports' });
+    await history.getByText('Cancelled').waitFor();
+    expect(await history.textContent()).not.toContain('Awaiting upload');
+
+    expect(errors).toEqual([]);
+    await close();
+  });
+
   it('detects duplicate files, validates extensions client-side and reports corrupt files', async () => {
     const user = await newUser();
     const { page, errors, close } = await open(user);
