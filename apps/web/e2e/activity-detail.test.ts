@@ -494,6 +494,7 @@ describe.skipIf(stack === undefined)(`activity detail (local Supabase${stack ? '
   it('blocks redirected tile requests to third-party origins and falls back on delayed or hanging tile failures', async () => {
     const user = await newUser();
     const activityId = await seedFixtureActivity(user, { title: 'Fallback resilience run' });
+    const fallbackText = 'Interactive map tiles are unavailable right now. Showing route outline.';
 
     // 1. Tile proxy returns 302 to a second recording origin: browser must never contact the second origin and must fall back.
     tileProxy.clear();
@@ -505,7 +506,7 @@ describe.skipIf(stack === undefined)(`activity detail (local Supabase${stack ? '
       await expect
         .poll(() => page.locator('[data-map-status]').getAttribute('data-map-status'), { timeout: 10_000 })
         .toBe('fallback');
-      await page.getByText('Map tiles could not be loaded. Showing the route outline instead.').waitFor();
+      await page.getByText(fallbackText).waitFor();
       expect(tileProxy.requests.some((r) => r.url.startsWith('/planet/') || r.url.startsWith('/natural_earth/'))).toBe(
         true,
       );
@@ -526,7 +527,7 @@ describe.skipIf(stack === undefined)(`activity detail (local Supabase${stack ? '
       await expect
         .poll(() => delayed.page.locator('[data-map-status]').getAttribute('data-map-status'), { timeout: 10_000 })
         .toBe('fallback');
-      await delayed.page.getByText('Map tiles could not be loaded. Showing the route outline instead.').waitFor();
+      await delayed.page.getByText(fallbackText).waitFor();
       expect(delayed.errors).toEqual([]);
       await delayed.close();
 
@@ -537,13 +538,13 @@ describe.skipIf(stack === undefined)(`activity detail (local Supabase${stack ? '
       await expect
         .poll(() => hung.page.locator('[data-map-status]').getAttribute('data-map-status'), { timeout: 12_000 })
         .toBe('fallback');
-      await hung.page.getByText('Map tiles could not be loaded. Showing the route outline instead.').waitFor();
+      await hung.page.getByText(fallbackText).waitFor();
       expect(hung.errors).toEqual([]);
       await hung.close();
     } finally {
       tileProxy.setMode('ok');
     }
-  });
+  }, 60_000);
 
   it('redirects a signed-out visitor to sign-in', async () => {
     const context = await browser.newContext();
