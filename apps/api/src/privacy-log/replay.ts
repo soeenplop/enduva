@@ -141,7 +141,7 @@ async function ensureProfile(tx: Transaction): Promise<boolean> {
 }
 
 /**
- * Sets one purpose to its latest state. A grant: as the endpoint would (an active grant of that version stays). A
+ * Sets one purpose to its latest state, unless the restored database holds a newer change of it (see below). A grant: as the endpoint would (an active grant of that version stays). A
  * withdrawal: an active grant is withdrawn at the time the withdrawn state began. If nothing is active and the restored
  * rows end before that time (the backup holds an older withdrawal, and the user granted again and withdrew after the
  * backup), the later period is restored as a row of its own: the last logged grant, withdrawn at that time. So the
@@ -149,6 +149,18 @@ async function ensureProfile(tx: Transaction): Promise<boolean> {
  * withdrawn health data is purged runs from it.
  */
 async function replayConsent(tx: Transaction, { event, since, lastGrant }: ConsentState): Promise<void> {
+  // Last writer wins across the log and the restored database. While logging was off (ADR-0007 → Modes) changes
+  // reached the database but not the log; one the backup holds that is newer than the purpose's latest logged event
+  // stands. On equal times a withdrawal wins. In enabled mode the database is never newer except by the change's own
+  // commit (a withdrawal is stamped after its log write), which already shows the logged state.
+  const { rows: latest } = await tx.execute<{ newer: boolean }>(
+    sql`select coalesce(
+              greatest(max(granted_at), max(revoked_at)) > ${event.recordedAt.toISOString()}::timestamptz
+              or (${event.granted} and max(revoked_at) = ${event.recordedAt.toISOString()}::timestamptz),
+              false) as newer
+        from app.consents where user_id = app.current_user_id() and purpose = ${event.purpose}`,
+  );
+  if (latest[0]?.newer === true) return;
   if (event.granted) {
     await setConsent(tx, event.purpose, event.consentVersion, event.source, { grantedAt: since });
     return;

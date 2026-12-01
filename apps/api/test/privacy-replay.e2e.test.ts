@@ -274,8 +274,35 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
     expect(await periods()).toEqual(restored);
   });
 
-  it('keeps a replayed withdrawal at or after the grant it ends', async () => {
+  // Logging off and on again (ADR-0007 → Modes): changes made while it was off are only in the restored database.
+  it('never reinstates a logged grant over a newer withdrawal the backup holds from while logging was off', async () => {
     const userId = await restoredUser();
+    // Logged: the grant at T1. Logging off: the user withdraws at T2. The backup is taken after T2. Logging on again.
+    await log.append({
+      type: 'consent_change',
+      userId,
+      purpose: 'health_data',
+      granted: true,
+      consentVersion: consentVersions.health_data,
+      source: 'web',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await grantRow(userId, 'health_data');
+    await admin.execute(
+      sql`update app.consents set revoked_at = now(), revoked_source = 'web' where user_id = ${userId} and revoked_at is null`,
+    );
+    await replayPrivacyLog(log, deps());
+    expect((await stateOf(userId)).consents).toEqual([
+      { purpose: 'health_data', version: consentVersions.health_data, active: false },
+    ]);
+    // Replaying again changes nothing.
+    await replayPrivacyLog(log, deps());
+    expect((await stateOf(userId)).consents).toHaveLength(1);
+  });
+
+  it('keeps a newer grant the backup holds over an older logged withdrawal', async () => {
+    const userId = await restoredUser();
+    // Logged: the withdrawal. Logging off: the user grants again; the backup holds that grant.
     await log.append({
       type: 'consent_change',
       userId,
@@ -284,13 +311,12 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
       consentVersion: null,
       source: 'web',
     });
-    // The restored grant is younger than the logged withdrawal (e.g. the clocks of the two servers differ).
+    await new Promise((resolve) => setTimeout(resolve, 20));
     await grantRow(userId, 'health_data');
     await replayPrivacyLog(log, deps());
-    const { rows } = await admin.execute<{ at_grant: boolean }>(
-      sql`select revoked_at = granted_at as at_grant from app.consents where user_id = ${userId}`,
-    );
-    expect(rows).toEqual([{ at_grant: true }]);
+    expect((await stateOf(userId)).consents).toEqual([
+      { purpose: 'health_data', version: consentVersions.health_data, active: true },
+    ]);
   });
 
   it('restores the consent of an Auth user who had no profile yet when the backup was taken', async () => {

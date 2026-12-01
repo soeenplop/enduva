@@ -101,15 +101,27 @@ Owner decision (2026-12-01): the system must also run without the `privacy-log` 
 (API, worker; default `true`) chooses the mode.
 
 - **Enabled** (`true`, the default and the production setting): everything above. In production the log's services
-  run under the compose profile `privacy-log` (`COMPOSE_PROFILES=privacy-log` in Dokploy). Enabled without the log
-  (no profile, no URL, unreachable) fails safe: privacy writes answer `503 privacy_log_unavailable` and change nothing.
+  run under the compose profile `privacy-log` (`COMPOSE_PROFILES=privacy-log` in Dokploy). The apps fail closed on
+  their own, not through Compose ordering (a failed dependency of an inactive-profile-capable service is only a
+  warning to Compose): the API and the worker refuse to start with an enabled log whose URL is missing (production)
+  or has no password; readiness (`GET /v1/health/ready`) answers `503 privacy_log_unavailable` unless the log answers,
+  is provisioned and is the bound one, so the deploy's smoke test stops a rollout whose provisioning failed; and
+  privacy writes answer 503 and change nothing in any of those cases.
 - **Disabled** (`false`): no connection to the log is ever made. Deletions and consent changes proceed without being
   logged, nothing is bound or reconciled, readiness (`GET /v1/health/ready`) reports `"privacyLog": "disabled"`, and
   the replay command refuses to run with a message saying why. The stack deploys without the profile, so without the
   log container and its passwords. **What is lost:** a restore of the main database or Storage can bring back
   accounts deleted and consents withdrawn since the backup, with nothing to replay; G1.4's privacy-aware restore drill
-  can't pass in this mode. Switching from disabled to enabled starts a log without the history from the disabled
-  period (the provisioning run binds it as on a first deploy).
+  can't pass in this mode.
+- **Disabled → enabled:** the log comes back without the changes made while it was off. Replay therefore lets the
+  restored database win where it is newer: for each user and purpose it applies the latest logged consent event only
+  if the restored rows hold no later change (last writer wins by time across the log and the restored database; on
+  equal times a withdrawal wins). A withdrawal the backup holds from the disabled period is kept even though the log
+  last saw a grant, and a re-grant from that period is kept over an older logged withdrawal. Changes from the disabled
+  period that the backup doesn't hold are lost, as with any restore while disabled. In enabled mode the database is
+  never newer than the log except by a change's own commit (a withdrawal is stamped after its log write), which
+  already shows the logged state. A log that was never provisioned is bound by its first provisioning run, as on a
+  first deploy.
 
 ## Consequences
 
