@@ -1,4 +1,5 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import { getActivityDetail, getMapConfig } from './detail.functions';
 import { getActivityPage, getActivityRange } from './functions';
 import type { ActivitySport } from './model';
 
@@ -33,3 +34,17 @@ export const activityRangeQuery = (
     queryFn: () =>
       getActivityRange({ data: { userId, ...defined({ sport: range.sport }), from: range.from, to: range.to } }),
   });
+
+/** One activity's full detail and ETag, keyed by account and activity ID. */
+export const activityDetailQuery = (userId: string, activityId: string) =>
+  queryOptions({
+    queryKey: ['activities', userId, 'detail', activityId],
+    queryFn: () => getActivityDetail({ data: { userId, activityId } }),
+  });
+
+/** Read once per page load: the tile proxy URL only changes with a deploy. */
+export const mapConfigQuery = queryOptions({
+  queryKey: ['map-config'],
+  queryFn: () => getMapConfig(),
+  staleTime: Number.POSITIVE_INFINITY,
+});

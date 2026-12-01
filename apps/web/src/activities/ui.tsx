@@ -42,13 +42,13 @@ export function SportIcon({ sport }: Readonly<{ sport: ActivitySport }>) {
  * Follows a server answer that no longer fits this page: null (the API refused the session, which the server dropped)
  * goes to sign-in, `account_changed` (another tab signed in as someone else) reloads for that account.
  */
-export function useAccountGuard(answers: readonly unknown[]) {
+export function useAccountGuard(answers: readonly unknown[], redirectTo = '/endurance') {
   const signedOut = answers.includes(null);
   const changed = answers.includes('account_changed');
   useEffect(() => {
     if (changed) window.location.reload();
-    else if (signedOut) window.location.assign('/sign-in?redirect=%2Fendurance');
-  }, [changed, signedOut]);
+    else if (signedOut) window.location.assign(`/sign-in?redirect=${encodeURIComponent(redirectTo)}`);
+  }, [changed, signedOut, redirectTo]);
 }
 
 /** A failed load, announced, with a retry. */

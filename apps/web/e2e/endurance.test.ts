@@ -176,11 +176,12 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     expect(text).toContain('420 m');
 
     // The sport filter is a link that changes the URL.
-    await page.getByRole('list', { name: 'Sport' }).getByRole('link', { name: 'Ride' }).click();
+    const sportFilters = page.getByRole('list', { name: 'Sport' });
+    await sportFilters.getByRole('link', { name: 'Ride' }).click();
     await page.waitForURL(`${origin}/endurance?sport=ride`);
     await expect.poll(() => items(page).count()).toBe(1);
-    expect(await page.getByRole('link', { name: 'Ride' }).getAttribute('aria-current')).toBe('page');
-    expect(await page.getByRole('link', { name: 'All' }).getAttribute('aria-current')).toBeNull();
+    expect(await sportFilters.getByRole('link', { name: 'Ride' }).getAttribute('aria-current')).toBe('page');
+    expect(await sportFilters.getByRole('link', { name: 'All' }).getAttribute('aria-current')).toBeNull();
 
     // A date range with no rides: the filtered empty state with a reset.
     await page.getByLabel('From', { exact: true }).fill('2020-01-01');
