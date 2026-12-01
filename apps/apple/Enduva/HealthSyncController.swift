@@ -78,7 +78,7 @@ final class HealthSyncController {
         let session = auth.sessionId
         await consents.load()
         guard auth.isSessionActive(session) else { return }
-        guard consents.failure == nil, consents.isKnown(.health_data), consents.isGranted(.health_data) else {
+        guard consents.failure == nil, consents.allowsUse(.health_data) else {
             notice = .consentRequired
             return
         }
@@ -148,17 +148,14 @@ final class HealthSyncController {
         let client = auth.sessionClient(forSession: session)
         let isActive: @Sendable () async -> Bool = { await MainActor.run { auth.isSessionActive(session) } }
         let hasConsent: @Sendable () async -> Bool = {
-            await MainActor.run {
-                auth.isSessionActive(session) && consents.isKnown(.health_data) && consents.isGranted(.health_data)
-            }
+            await MainActor.run { auth.isSessionActive(session) && consents.allowsUse(.health_data) }
         }
         let refreshConsent: @Sendable () async -> Bool = {
             let active = await MainActor.run { auth.isSessionActive(session) }
             guard active else { return false }
             await consents.load()
             return await MainActor.run {
-                auth.isSessionActive(session) && consents.failure == nil && consents.isKnown(.health_data)
-                    && consents.isGranted(.health_data)
+                auth.isSessionActive(session) && consents.failure == nil && consents.allowsUse(.health_data)
             }
         }
         let canPush: @Sendable ([SyncMutation]) async -> Bool = { batch in

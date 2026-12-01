@@ -51,6 +51,10 @@ public final class ConsentsModel {
 
     public func isGranted(_ purpose: ConsentPurpose) -> Bool { consents[purpose]?.granted == true }
 
+    /// Whether data of this purpose may be used right now: known to be given, with no change of it in flight. A pending
+    /// write (such as a withdrawal the user just started) or an unknown state never counts as given.
+    public func allowsUse(_ purpose: ConsentPurpose) -> Bool { !pending.contains(purpose) && isGranted(purpose) }
+
     public func load() async {
         clock += 1
         let start = clock

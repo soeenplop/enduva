@@ -97,6 +97,25 @@ extension APIClientTests {
         #expect(consents.isGranted(.health_data) && !consents.isGranted(.ai_coach) && consents.failure == nil)
     }
 
+    /// Health-data work stops as soon as a withdrawal starts: a pending write or an unknown state never allows use.
+    @Test func aPendingWithdrawalOrUnknownStateNeverAllowsUse() async throws {
+        let consents = ConsentsModel(auth: model)
+        #expect(!consents.allowsUse(.health_data))
+        server.answers = [
+            "GET": (200, #"{"consents":[\#(Self.consent("health_data", granted: true))]}"#),
+            "PUT": (200, Self.consent("health_data", granted: false)),
+        ]
+        await consents.load()
+        #expect(consents.allowsUse(.health_data))
+        server.delays = ["PUT": 0.5]
+        let withdrawal = Task { await consents.set(.health_data, granted: false) }
+        try await Task.sleep(for: .milliseconds(100))
+        // The cached grant is still there, but the withdrawal in flight already stops use.
+        #expect(consents.isGranted(.health_data) && !consents.allowsUse(.health_data))
+        await withdrawal.value
+        #expect(!consents.allowsUse(.health_data))
+    }
+
     /// Settings never show "not given" for a purpose whose state the server hasn't sent.
     @Test func theStateStaysUnknownUntilTheListArrives() async {
         let consents = ConsentsModel(auth: model)
