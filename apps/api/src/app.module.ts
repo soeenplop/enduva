@@ -1,11 +1,14 @@
+import { SYNC_PUSH_MAX_BYTES } from '@enduva/contracts';
 import { type DynamicModule, Module, VersioningType } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import express, { type RequestHandler } from 'express';
 import { seconds, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { Logger, LoggerModule } from 'nestjs-pino';
 import type { DestinationStream } from 'pino';
 import type { HttpLogger } from 'pino-http';
 
+import { ActivitiesModule } from './activities/activities.module.js';
 import { AppleModule } from './apple/apple.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import type { Env } from './config/env.js';
@@ -50,6 +53,7 @@ export class AppModule {
         AppleModule.register(env),
         DataExportModule.register(env),
         SyncModule.register(options.syncEntities ?? SYNC_ENTITIES),
+        ActivitiesModule.register(env),
       ],
       providers: [
         { provide: APP_FILTER, useClass: ProblemFilter },
@@ -64,6 +68,12 @@ export class AppModule {
 export function configureApp(app: NestExpressApplication, env: Env): NestExpressApplication {
   // Before init, so it runs ahead of Nest's body parser and every response gets a request ID and a log line.
   app.use(app.get<HttpLogger>(HTTP_LOGGER));
+  // A sync push may carry a whole activity with its laps (ADR-0003 → Limits): a larger JSON limit for that route only,
+  // ahead of Nest's default parser (100 KiB), which then leaves the parsed body alone. Wrapped, because Nest skips its
+  // own parser if a middleware named `jsonParser` is registered anywhere.
+  const pushParser = express.json({ limit: SYNC_PUSH_MAX_BYTES });
+  const syncPushBody: RequestHandler = (request, response, next) => pushParser(request, response, next);
+  app.use('/v1/sync/push', syncPushBody);
   app.useLogger(app.get(Logger));
   // `/v1/…` through URI versioning rather than a global prefix, so unknown paths outside /v1 also get the
   // problem+json 404.

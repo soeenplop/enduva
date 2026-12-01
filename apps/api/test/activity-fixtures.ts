@@ -1,0 +1,85 @@
+// Fixtures for the activity suites (task 1.1).
+import { randomUUID } from 'node:crypto';
+
+import { type ActivityData, STREAM_FORMAT } from '@enduva/contracts';
+import type { Database } from '@enduva/db';
+import { sql } from 'drizzle-orm';
+
+/**
+ * Inserts an activity with a stream row for `userId` as the migration role (`admin`). Synced rows are written as their
+ * own user (the stamp trigger), so the claims are set in the same transaction.
+ */
+export async function seedActivity(admin: Database, userId: string): Promise<string> {
+  return admin.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: userId })}, true)`);
+    const { rows } = await tx.execute<{ id: string }>(
+      sql`insert into app.activities (id, user_id, sport, started_at, time_zone, duration_s, source)
+          values (gen_random_uuid(), ${userId}, 'run', now(), 'Europe/Berlin', 60, 'manual') returning id`,
+    );
+    const id = rows[0]!.id;
+    await tx.execute(
+      sql`insert into app.activity_streams (activity_id, user_id, sample_count, duration_s, channels, preview)
+          values (${id}, ${userId}, 1, 0, '{}', '{}')`,
+    );
+    return id;
+  });
+}
+
+/** A complete, valid activity payload with a fresh external id. */
+export const activityData = (overrides: Partial<ActivityData> = {}): ActivityData => ({
+  sport: 'run',
+  subType: 'trail',
+  startedAt: '2026-11-20T07:30:00.000Z',
+  timeZone: 'Europe/Berlin',
+  durationS: 3600,
+  movingTimeS: 3450,
+  distanceM: 10_000,
+  elevationGainM: 120.5,
+  avgHeartRate: 148,
+  maxHeartRate: 171,
+  avgSpeedMps: 2.9,
+  maxSpeedMps: 4.1,
+  avgCadence: 172,
+  energyKcal: 690,
+  rpe: 6,
+  title: 'Morning run',
+  description: null,
+  privateNotes: 'Felt good',
+  source: 'healthkit',
+  externalId: randomUUID().toUpperCase(),
+  device: 'Apple Watch',
+  laps: [
+    {
+      index: 0,
+      kind: 'auto_km',
+      startOffsetS: 0,
+      durationS: 345,
+      distanceM: 1000,
+      avgHeartRate: 140,
+      avgSpeedMps: 2.9,
+    },
+    {
+      index: 1,
+      kind: 'auto_km',
+      startOffsetS: 345,
+      durationS: 350,
+      distanceM: 1000,
+      avgHeartRate: null,
+      avgSpeedMps: null,
+    },
+  ],
+  ...overrides,
+});
+
+/** A 1 Hz run heading north at 3 m/s, with a heart-rate dropout. */
+export function runStream(samples: number) {
+  const time = Array.from({ length: samples }, (_, i) => i);
+  return {
+    format: STREAM_FORMAT,
+    time,
+    lat: time.map((t) => 52.5 + (t * 3) / 111_195),
+    lng: time.map(() => 13.4),
+    distance: time.map((t) => t * 3),
+    heartRate: time.map((t) => (t % 100 === 7 ? null : 120 + (t % 30))),
+  };
+}
