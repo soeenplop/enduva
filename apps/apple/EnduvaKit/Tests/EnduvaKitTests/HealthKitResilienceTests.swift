@@ -235,11 +235,18 @@ private actor RejectingSyncTransport: SyncTransport {
             type: distanceType, quantity: HKQuantity(unit: .meter(), doubleValue: 95),
             start: baseNow, end: baseNow.addingTimeInterval(30), device: phone, metadata: nil)
 
-        let filtered = HealthKitSDKConverter.filterFallbackSamples([watchSample, phoneSample], expectedDevice: watch)
-        #expect(filtered.count == 1 && filtered[0].uuid == watchSample.uuid)
-        let predicate = HealthKitSDKConverter.scopedFallbackPredicate(
-            startDate: baseNow, endDate: baseNow.addingTimeInterval(600), source: nil)
-        #expect(predicate.predicateFormat.contains("startDate"))
+        let unknownDeviceSample = HKQuantitySample(
+            type: distanceType, quantity: HKQuantity(unit: .meter(), doubleValue: 90),
+            start: baseNow, end: baseNow.addingTimeInterval(30), device: nil, metadata: nil)
+
+        // A known workout device requires the same device on every unassociated sample, missing metadata included.
+        let filtered = HealthKitSDKConverter.filterFallbackSamples(
+            [watchSample, phoneSample, unknownDeviceSample], expectedDevice: watch)
+        #expect(filtered.map(\.uuid) == [watchSample.uuid])
+        // Without the raw workout's source (workout gone) there is no time-range fallback at all.
+        #expect(
+            HealthKitSDKConverter.scopedFallbackPredicate(
+                startDate: baseNow, endDate: baseNow.addingTimeInterval(600), source: nil) == nil)
 
         // Byte-bounded push batching: 8 pool swims with 1,000 laps each (~1.1 MiB total) split across multiple pushes.
         let server = FakeSyncServer()

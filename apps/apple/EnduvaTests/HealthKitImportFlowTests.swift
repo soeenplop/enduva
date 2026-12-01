@@ -72,6 +72,9 @@ struct HealthKitImportFlowTests {
             let sourceScoped = HealthKitSDKConverter.scopedFallbackPredicate(
                 startDate: start, endDate: start.addingTimeInterval(600), source: .default())
             #expect(sourceScoped is NSCompoundPredicate)
+            #expect(
+                HealthKitSDKConverter.scopedFallbackPredicate(
+                    startDate: start, endDate: start.addingTimeInterval(600), source: nil) == nil)
 
             #expect(try await liveStore.workout(by: UUID()) == nil)
             let probe = makeSyntheticRunRecord(start: start, end: start.addingTimeInterval(600))

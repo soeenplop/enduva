@@ -29,27 +29,29 @@ private final class RouteBatchCollector: @unchecked Sendable {
     }
 }
 
+/// Where quantity samples for one workout come from: the samples HealthKit associates with the workout, else a
+/// time-range fallback scoped to the workout's source and device.
 private struct QuantityQueryScope {
-    let workout: HKWorkout?
-    let fallbackPredicate: NSPredicate
+    let workout: HKWorkout
+    let fallbackPredicate: NSPredicate?
     let expectedDevice: HKDevice?
 
-    init(record: HealthKitWorkoutRecord, hkWorkout: HKWorkout?) {
+    init(record: HealthKitWorkoutRecord, hkWorkout: HKWorkout) {
         self.workout = hkWorkout
         self.fallbackPredicate = HealthKitSDKConverter.scopedFallbackPredicate(
             startDate: record.startedAt,
             endDate: record.endedAt,
-            source: hkWorkout?.sourceRevision.source
+            source: hkWorkout.sourceRevision.source
         )
-        self.expectedDevice = hkWorkout?.device
+        self.expectedDevice = hkWorkout.device
     }
 }
 
 extension LiveHealthKitStore {
     public func samples(for workout: HealthKitWorkoutRecord) async throws -> HealthKitWorkoutSamples {
-        let hkWorkout = try await rawWorkout(by: workout.id)
-        let locations: [HealthKitLocationPoint] =
-            if let hkWorkout { try await routeLocations(for: hkWorkout) } else { [] }
+        // A workout deleted since the anchored page has no samples to attribute; never fall back to time alone.
+        guard let hkWorkout = try await rawWorkout(by: workout.id) else { return .empty }
+        let locations = try await routeLocations(for: hkWorkout)
         let scope = QuantityQueryScope(record: workout, hkWorkout: hkWorkout)
 
         let bpmUnit = HKUnit.count().unitDivided(by: .minute())
@@ -211,12 +213,10 @@ extension LiveHealthKitStore {
         _ identifier: HKQuantityTypeIdentifier,
         scope: QuantityQueryScope
     ) async throws -> [HKQuantitySample] {
-        if let hkWorkout = scope.workout {
-            let associated = try await rawQuantitySamples(
-                identifier, predicate: HKQuery.predicateForObjects(from: hkWorkout))
-            if !associated.isEmpty { return associated }
-        }
-        let fallback = try await rawQuantitySamples(identifier, predicate: scope.fallbackPredicate)
+        let associated = try await rawQuantitySamples(
+            identifier, predicate: HKQuery.predicateForObjects(from: scope.workout))
+        guard associated.isEmpty, let fallbackPredicate = scope.fallbackPredicate else { return associated }
+        let fallback = try await rawQuantitySamples(identifier, predicate: fallbackPredicate)
         return HealthKitSDKConverter.filterFallbackSamples(fallback, expectedDevice: scope.expectedDevice)
     }
 
