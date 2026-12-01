@@ -231,6 +231,24 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     await close();
   });
 
+  it('keeps listing activities after the consent is withdrawn, also at 320 px', async () => {
+    const user = await newUser();
+    const title = 'Long Sunday run along the whole northern shore of the fjord and back over the ridge';
+    await seed(user, [
+      { sport: 'run', startedAt: new Date(Date.now() - DAY), distanceM: 32_400, durationS: 11_520, title },
+    ]);
+    // Withdrawn after the activity was stored: reading stays possible (Art. 9 GDPR, API rule).
+    await call(user, 'PUT', '/me/consents/health_data', { granted: false, source: 'web' });
+    const { page, errors, close } = await open(user, { width: 320, height: 640 });
+    await page.goto(`${origin}/endurance`);
+    await page.getByRole('status').filter({ hasText: 'Health data processing is off' }).waitFor();
+    await items(page).getByRole('heading', { name: title }).waitFor();
+    expect(await items(page).first().textContent()).toContain('32.4 km');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    expect(errors).toEqual([]);
+    await close();
+  });
+
   it('sends a signed-out visitor to sign-in', async () => {
     const context = await browser.newContext();
     const page = await context.newPage();
