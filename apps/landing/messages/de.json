@@ -82,7 +82,9 @@
   "page_data_sources": "Datenquellen",
   "legal_hub_title": "Hilfe, Rechtliches und Datenquellen",
   "legal_nav_label": "Rechtliche Seiten und Datenquellen",
-  "legal_lead": "Alle öffentlichen Informationen zu Datenherkunft, KI-Nutzung und den rechtlichen Rahmenbedingungen von Enduva v1.",
+  "legal_draft_notice": "Entwurf: noch nicht vom Betreiber freigegeben und nicht rechtlich geprüft.",
+  "legal_draft_body": "Dieser Text ist eine Vorlage zur Prüfung. Mit „TODO (owner)“ markierte Stellen sind offene Punkte. Enduva ist in Entwicklung, und eine Registrierung ist noch nicht möglich.",
+  "legal_toc_label": "Inhalt",
   "ds_description": "Die Datensätze und Fremdmaterialien, die Enduva nutzt, mit Lizenzen und Quellenangaben: BLS, Open Food Facts, OpenStreetMap-Kartenkacheln, Schriften und Icons.",
   "ds_lead": "Alle Datensätze und Fremdmaterialien, die Enduva nutzt, mit ihrer Lizenz und der Quellenangabe, die sie verlangt.",
   "ds_attribution_label": "Quellenangabe",
@@ -106,8 +108,5 @@
   "ds_site_status": "Auf dieser Website im Einsatz.",
   "ds_footnote": "Weitere Quellen ergänzen wir hier, bevor die Funktionen erscheinen, die sie nutzen.",
   "footer_data_sources": "Datenquellen (BLS & Open Food Facts)",
-  "placeholder_notice": "Platzhalter, der endgültige Text folgt in {task}.",
-  "placeholder_body": "Diese Seite ist ein Platzhalter. Enduva ist in Entwicklung, und eine Registrierung ist noch nicht möglich.",
-  "placeholder_description": "{page} von Enduva. Platzhalter, der endgültige Text folgt in {task}.",
   "back_home": "Zurück zur Startseite"
 }

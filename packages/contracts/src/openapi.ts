@@ -99,6 +99,9 @@ const authenticatedErrors = {
   default: problem('Any other error, e.g. `internal_error`'),
 } satisfies Record<string, ZodOpenApiResponseObject>;
 
+/** Irreversible privacy changes are recorded in the privacy event log first (ADR-0007); without it nothing changes. */
+const privacyLogUnavailable = problem('`database_unavailable`, `auth_unavailable` or `privacy_log_unavailable`');
+
 const activityId = z.object({ id: z.uuid() });
 
 export const openApiDocument = createDocument(
@@ -185,6 +188,7 @@ export const openApiDocument = createDocument(
             },
             '400': problem('`bad_request`: the body is not the confirmation'),
             ...authenticatedErrors,
+            '503': privacyLogUnavailable,
           },
         },
       },
@@ -237,6 +241,7 @@ export const openApiDocument = createDocument(
             '400': problem('`bad_request`: unknown purpose or invalid body. Echoes no input'),
             '409': problem('`consent_version_outdated`: `consentVersion` is not the current text version'),
             ...authenticatedErrors,
+            '503': privacyLogUnavailable,
           },
         },
       },

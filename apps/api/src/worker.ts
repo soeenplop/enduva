@@ -14,6 +14,7 @@ import { pino } from 'pino';
 import { AuthAdminError, authUserDeleter } from './account-deletion/auth-admin.js';
 import { purgedStreamObjects, sweepStreams } from './activities/streams.js';
 import { type PurgeDeps, RetryBackoff, runPendingDeletions } from './account-deletion/purge.js';
+import { DeletionReconciler } from './account-deletion/reconcile.js';
 import { AppleAuthError } from './apple/apple-auth.js';
 import { appleConfig } from './apple/apple-config.js';
 import { appleTokenRevoker } from './apple/revoke.js';
@@ -21,6 +22,8 @@ import { InvalidEnvError, loadWorkerEnv, type WorkerEnv } from './config/env.js'
 import { runExports } from './data-export/build.js';
 import { captureError, flushErrorTracking, initErrorTracking } from './error-tracking.js';
 import { safeError } from './logging/safe-error.js';
+import { PrivacyLogMismatchError, PrivacyLogUnboundError } from './privacy-log/binding.js';
+import { postgresPrivacyLog } from './privacy-log/log.js';
 import { deleteUserObjects, StorageError, supabaseStorage } from './storage/storage.js';
 import { SYNC_ENTITIES, SyncRegistry } from './sync/entity.js';
 import { purgeSync } from './sync/purge.js';
@@ -143,7 +146,28 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
   };
   // A failing purge (e.g. Apple down for its revocation) waits and lets the deletions behind it run.
   const backoff = new RetryBackoff();
+  // Deletions that reached the privacy event log but not the database (the request stopped in between).
+  const reconciler =
+    env.PRIVACY_LOG_DATABASE_URL === undefined
+      ? undefined
+      : new DeletionReconciler(postgresPrivacyLog(env.PRIVACY_LOG_DATABASE_URL), db);
+  if (reconciler === undefined) logger.warn('privacy event log not configured: deletions are not reconciled from it');
   const deletePendingAccounts = async (): Promise<void> => {
+    try {
+      const recorded = (await reconciler?.run()) ?? 0;
+      if (recorded > 0) logger.warn({ recorded }, 'recorded account deletions found only in the privacy event log');
+    } catch (error) {
+      // A replaced log (lost volume) or a missing binding needs an operator: ADR-0007 → Consequences.
+      logger.error(
+        {
+          err: safeError(error),
+          ...(error instanceof PrivacyLogMismatchError ? { mismatch: true } : {}),
+          ...(error instanceof PrivacyLogUnboundError ? { unbound: true } : {}),
+        },
+        'reading the privacy event log failed, retrying on the next run',
+      );
+      captureError(error);
+    }
     try {
       // No user id in the log or the error event: it would outlive the deleted account.
       const { waiting } = await runPendingDeletions(

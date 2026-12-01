@@ -8,6 +8,8 @@ import request from 'supertest';
 
 import { AppModule, configureApp } from '../src/app.module.js';
 import { type Env, loadEnv } from '../src/config/env.js';
+import type { PrivacyLog } from '../src/privacy-log/log.js';
+import { PRIVACY_LOG } from '../src/privacy-log/privacy-log.module.js';
 import type { SyncEntity } from '../src/sync/entity.js';
 
 /** Nothing listens on port 1: the pool fails fast, as with a database that is down. */
@@ -31,13 +33,15 @@ export interface TestAppOptions {
   /** Extra controllers and providers, e.g. a stand-in for the 0.8b auth guard. */
   readonly controllers?: Type[];
   readonly providers?: Provider[];
+  /** Replaces the privacy event log the env would configure. */
+  readonly privacyLog?: PrivacyLog;
   readonly syncEntities?: readonly SyncEntity[];
 }
 
 /** Boots the real AppModule, compiled by SWC through the Vitest preset, with the same HTTP setup as `main.ts`. */
 export async function createTestApp(env: Env, options: TestAppOptions = {}): Promise<NestExpressApplication> {
-  const { logDestination, controllers = [], providers = [], syncEntities } = options;
-  const moduleRef = await Test.createTestingModule({
+  const { logDestination, controllers = [], providers = [], privacyLog, syncEntities } = options;
+  const builder = Test.createTestingModule({
     imports: [
       AppModule.register(env, {
         ...(logDestination === undefined ? {} : { logDestination }),
@@ -46,7 +50,9 @@ export async function createTestApp(env: Env, options: TestAppOptions = {}): Pro
     ],
     controllers,
     providers,
-  }).compile();
+  });
+  if (privacyLog !== undefined) builder.overrideProvider(PRIVACY_LOG).useValue(privacyLog);
+  const moduleRef = await builder.compile();
   const app = configureApp(moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true }), env);
   await app.init();
   return app;

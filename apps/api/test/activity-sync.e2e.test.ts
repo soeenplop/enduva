@@ -17,6 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { activityData } from './activity-fixtures.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
@@ -29,7 +30,14 @@ describe.skipIf(auth === undefined)('activity sync (e2e, local Supabase)', () =>
 
   beforeAll(async () => {
     if (auth === undefined) return;
-    app = await createTestApp(testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth.issuer }));
+    app = await createTestApp(
+      testEnv({
+        DATABASE_URL: LOCAL_POOLER_URL,
+        AUTH_ISSUER: auth.issuer,
+        // Consent changes are recorded in the privacy event log first (ADR-0007).
+        PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
+      }),
+    );
   });
 
   afterAll(async () => {

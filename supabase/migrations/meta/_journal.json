@@ -152,22 +152,50 @@
     {
       "idx": 21,
       "version": "7",
-      "when": 1796096085576,
-      "tag": "20261201033445_activity_imports",
+      "when": 1796095943603,
+      "tag": "20261201033223_account_deletion_worker_marker",
       "breakpoints": true
     },
     {
       "idx": 22,
       "version": "7",
-      "when": 1796096086056,
-      "tag": "20261201033446_activity_imports_security",
+      "when": 1796095962204,
+      "tag": "20261201033242_privacy_log_binding",
       "breakpoints": true
     },
     {
       "idx": 23,
       "version": "7",
-      "when": 1796114300179,
-      "tag": "20261201083820_activity_imports_cancel",
+      "when": 1796095964660,
+      "tag": "20261201033244_privacy_log_binding_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796096208003,
+      "tag": "20261201033648_consent_revocation_time",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796130000000,
+      "tag": "20261201130000_activity_imports",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796130001000,
+      "tag": "20261201130001_activity_imports_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796130002000,
+      "tag": "20261201130002_activity_imports_cancel",
       "breakpoints": true
     }
   ]

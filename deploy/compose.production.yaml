@@ -30,6 +30,12 @@ services:
       APPLE_SIGNIN_KEY_ID: ${APPLE_SIGNIN_KEY_ID:?}
       APPLE_SIGNIN_P8: ${APPLE_SIGNIN_P8:?}
       APPLE_TOKEN_ENCRYPTION_KEY: ${APPLE_TOKEN_ENCRYPTION_KEY:?}
+      # The privacy event log below (ADR-0007), as its runtime role (INSERT and SELECT only): account deletions and
+      # consent changes are recorded there first.
+      PRIVACY_LOG_DATABASE_URL: postgresql://privacy_log_app:${PRIVACY_LOG_APP_PASSWORD:?}@privacy-log:5432/privacy_log
+    depends_on:
+      privacy-log-migrate:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   # Same image, pg-boss over the session pooler as enduva_worker_login (apps/api README, Worker).
@@ -49,9 +55,50 @@ services:
       APPLE_SIGNIN_KEY_ID: ${APPLE_SIGNIN_KEY_ID:?}
       APPLE_SIGNIN_P8: ${APPLE_SIGNIN_P8:?}
       APPLE_TOKEN_ENCRYPTION_KEY: ${APPLE_TOKEN_ENCRYPTION_KEY:?}
+      # Records deletions that reached the privacy event log but not the database (ADR-0007). Runtime role only.
+      PRIVACY_LOG_DATABASE_URL: postgresql://privacy_log_app:${PRIVACY_LOG_APP_PASSWORD:?}@privacy-log:5432/privacy_log
+    depends_on:
+      privacy-log-migrate:
+        condition: service_completed_successfully
     healthcheck:
       disable: true
     restart: unless-stopped
+
+  # Privacy event log (ADR-0007): its own Postgres and volume, outside the Supabase project, so a restore of the
+  # Supabase database or Storage can't roll it back. Only on the stack's network; no domain. Its bootstrap user is the
+  # owner and is used only by `privacy-log-migrate`; the API and the worker get the runtime role. Neither password may
+  # contain URL-reserved characters (both are part of connection URLs).
+  privacy-log:
+    image: 'postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
+    environment:
+      POSTGRES_USER: privacy_log
+      POSTGRES_DB: privacy_log
+      POSTGRES_PASSWORD: ${PRIVACY_LOG_DB_PASSWORD:?}
+    volumes:
+      - privacy-log-data:/var/lib/postgresql
+    healthcheck:
+      test: [CMD, pg_isready, -U, privacy_log, -d, privacy_log]
+      interval: 5s
+      retries: 12
+    restart: unless-stopped
+
+  # One-shot, before the API and the worker: creates the log's table, its append-only trigger and the runtime role
+  # with the owner's credentials (node dist/privacy-log-provision.js). Idempotent; runs on every deploy.
+  privacy-log-migrate:
+    image: '@IMAGE_API@'
+    command: [--enable-source-maps, dist/privacy-log-provision.js]
+    environment:
+      PRIVACY_LOG_OWNER_URL: postgresql://privacy_log:${PRIVACY_LOG_DB_PASSWORD:?}@privacy-log:5432/privacy_log
+      PRIVACY_LOG_APP_PASSWORD: ${PRIVACY_LOG_APP_PASSWORD:?}
+      # The main database as the worker: binds a log this run created, and fails (stopping the deploy) if the
+      # database is bound to another log, e.g. after the log volume was lost (ADR-0007).
+      WORKER_DATABASE_URL: ${WORKER_DATABASE_URL:?}
+    depends_on:
+      privacy-log:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    restart: 'no'
 
   web:
     image: '@IMAGE_WEB@'
@@ -80,3 +127,6 @@ services:
   tiles:
     image: '@IMAGE_TILES@'
     restart: unless-stopped
+
+volumes:
+  privacy-log-data:

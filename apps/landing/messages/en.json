@@ -82,7 +82,9 @@
   "page_data_sources": "Data sources",
   "legal_hub_title": "Help, legal and data sources",
   "legal_nav_label": "Legal pages and data sources",
-  "legal_lead": "All public information about where Enduva's data comes from, how it uses AI and the legal framework of Enduva v1.",
+  "legal_draft_notice": "Draft: not yet approved by the operator and not legally reviewed.",
+  "legal_draft_body": "This text is a template for review. Passages marked \"TODO (owner)\" are open points. Enduva is in development, and sign-up is not open yet.",
+  "legal_toc_label": "Contents",
   "ds_description": "The datasets and third-party material Enduva uses, with their licences and attributions: BLS, Open Food Facts, OpenStreetMap map tiles, fonts and icons.",
   "ds_lead": "Every dataset and third-party asset Enduva uses, with its licence and the attribution it requires.",
   "ds_attribution_label": "Attribution",
@@ -106,8 +108,5 @@
   "ds_site_status": "In use on this website.",
   "ds_footnote": "Further sources are added to this page before the features that use them ship.",
   "footer_data_sources": "Data sources (BLS & Open Food Facts)",
-  "placeholder_notice": "Placeholder, final text follows in {task}.",
-  "placeholder_body": "This page is a placeholder. Enduva is in development, and sign-up is not open yet.",
-  "placeholder_description": "{page} of Enduva. Placeholder, final text follows in {task}.",
   "back_home": "Back to the home page"
 }

@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   type LoggedEvent,
   type PrivacyLog,
+  PrivacyLogMismatchError,
   PrivacyLogUnprovisionedError,
   postgresPrivacyLog,
 } from '../src/privacy-log/log.js';
@@ -18,6 +19,12 @@ import { privacyLogStandIn, type StandIn } from './privacy-log-standin.js';
 
 const running = localAuth() !== undefined;
 if (!running) console.warn('[skipped] local Supabase is not running: the privacy log tests need `db:start`');
+
+async function all2(events: AsyncIterable<LoggedEvent>): Promise<LoggedEvent[]> {
+  const out: LoggedEvent[] = [];
+  for await (const event of events) out.push(event);
+  return out;
+}
 
 async function all(log: PrivacyLog): Promise<LoggedEvent[]> {
   const events: LoggedEvent[] = [];
@@ -159,6 +166,39 @@ describe.skipIf(!running)('privacy event log (local stand-in)', () => {
     } finally {
       await unprovisioned.close();
       await empty.drop();
+    }
+  });
+
+  it('checks the identity on every new connection, also after the database was replaced at the same address', async () => {
+    const replacedAt = await privacyLogStandIn();
+    const pooled = postgresPrivacyLog(replacedAt.url);
+    try {
+      const original = await pooled.instanceId();
+      await pooled.append({ type: 'account_deletion', userId: randomUUID() }, undefined, original);
+      // The volume is lost and the log recreated empty at the same address, same role, new identity; the pool's
+      // connection to the old database ends with it.
+      const url = new URL(replacedAt.url);
+      const name = url.pathname.slice(1);
+      const owner = new pg.Client({ connectionString: standIn.ownerUrl.replace(/\/[^/]+$/, '/postgres') });
+      await owner.connect();
+      await owner.query(`drop database ${name} with (force)`);
+      await owner.end();
+      await provisionPrivacyLog({
+        ownerUrl: replacedAt.ownerUrl,
+        appRole: url.username,
+        appPassword: decodeURIComponent(url.password),
+        instanceId: randomUUID(),
+      });
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await expect(
+        pooled.append({ type: 'account_deletion', userId: randomUUID() }, undefined, original),
+      ).rejects.toBeInstanceOf(PrivacyLogMismatchError);
+      await expect(pooled.deletedUserIds(original)).rejects.toBeInstanceOf(PrivacyLogMismatchError);
+      await expect(all2(pooled.events({ expectedInstance: original }))).rejects.toBeInstanceOf(PrivacyLogMismatchError);
+      expect(await pooled.instanceId()).not.toBe(original);
+    } finally {
+      await pooled.close();
+      await replacedAt.drop();
     }
   });
 

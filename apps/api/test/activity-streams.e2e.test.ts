@@ -37,6 +37,7 @@ import { SYNC_ENTITIES, SyncRegistry } from '../src/sync/entity.js';
 import { purgeSync, purgeUser } from '../src/sync/purge.js';
 import { activityData, runStream } from './activity-fixtures.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
@@ -63,6 +64,8 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
         AUTH_ISSUER: auth.issuer,
         SUPABASE_URL: supabaseUrl,
         SUPABASE_SECRET_KEY: auth.secretKey,
+        // Consent changes are recorded in the privacy event log first (ADR-0007).
+        PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       }),
     );
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });

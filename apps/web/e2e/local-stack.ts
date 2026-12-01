@@ -15,6 +15,8 @@ export interface LocalStack {
   readonly secretKey: string;
   readonly mailUrl: string;
   readonly poolerUrl: string;
+  /** The local Postgres as `postgres`, for the privacy event log's stand-in database. */
+  readonly dbUrl: string;
 }
 
 /** Cloudflare's documented test token, accepted by the test secret in supabase/config.toml. */
@@ -42,6 +44,7 @@ export function localStack(): LocalStack | undefined {
       secretKey: SECRET_KEY,
       mailUrl: MAILPIT_URL,
       poolerUrl,
+      dbUrl: DB_URL,
     };
   } catch {
     return undefined;
@@ -57,9 +60,41 @@ export async function freePort(): Promise<number> {
   return port;
 }
 
+/** Local runtime password of the shared privacy-log stand-in (apps/api test/privacy-log-standin.ts). Not a secret. */
+const PRIVACY_LOG_PASSWORD = 'enduva-local-privacy-log-app';
+
+/**
+ * The privacy event log's local stand-in (ADR-0007): the database `enduva_privacy_log` on the local Postgres,
+ * provisioned by the built API's provisioning command with the local owner, as in production. Returns the runtime
+ * role's URL.
+ */
+function privacyLogUrl(stack: LocalStack): string {
+  const owner = new URL(stack.dbUrl);
+  owner.pathname = '/enduva_privacy_log';
+  execFileSync('node', ['dist/privacy-log-provision.js'], {
+    cwd: new URL('../../api/', import.meta.url),
+    env: {
+      ...process.env,
+      PRIVACY_LOG_OWNER_URL: owner.toString(),
+      PRIVACY_LOG_APP_PASSWORD: PRIVACY_LOG_PASSWORD,
+      // The identity every local log shares (apps/api test/privacy-log-standin.ts, ADR-0007).
+      PRIVACY_LOG_INSTANCE_ID: '00000000-0000-4000-8000-00000000e2e0',
+      // Binds the local main database to that identity, so the API accepts privacy writes (ADR-0007).
+      WORKER_DATABASE_URL: `postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:${owner.port}/postgres`,
+    },
+    stdio: ['ignore', 'ignore', 'inherit'],
+    timeout: 30_000,
+  });
+  const runtime = new URL(owner);
+  runtime.username = 'privacy_log_app';
+  runtime.password = PRIVACY_LOG_PASSWORD;
+  return runtime.toString();
+}
+
 /** Starts the built API (apps/api/dist) against the local stack and waits until it is ready. */
 export async function startApi(stack: LocalStack) {
   const port = await freePort();
+  const privacyLog = privacyLogUrl(stack);
   const child = spawn('node', ['dist/main.js'], {
     cwd: new URL('../../api/', import.meta.url),
     env: {
@@ -70,6 +105,7 @@ export async function startApi(stack: LocalStack) {
       LOG_LEVEL: 'warn',
       DATABASE_URL: stack.poolerUrl,
       AUTH_ISSUER: `${stack.authUrl}/auth/v1`,
+      PRIVACY_LOG_DATABASE_URL: privacyLog,
       // The tests sign in and save more often than a person would.
       THROTTLE_LIMIT: '10000',
     },

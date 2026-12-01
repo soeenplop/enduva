@@ -39,6 +39,7 @@ process with exit code 1 and a list of the offending variable names (never their
 | `AUTH_ISSUER` | required | Supabase Auth issuer, compared exactly with a token's `iss`: `https://<project-ref>.supabase.co/auth/v1`, locally `http://127.0.0.1:54321/auth/v1`. https only, except on a loopback host; no trailing slash. The JWKS comes from `<issuer>/.well-known/jwks.json` |
 | `GLITCHTIP_DSN` | empty | DSN of the GlitchTip `api` project. Empty or unset turns error tracking off (see Error tracking) |
 | `SUPABASE_URL` + `SUPABASE_SECRET_KEY` | unset | Supabase project URL and secret key, set together, for Storage: the API streams data exports to their owner (see Data export). Unset: downloads answer `503 storage_unavailable`. The key is never logged |
+| `PRIVACY_LOG_DATABASE_URL` | unset | The privacy event log's own Postgres as its runtime role (see Privacy event log), for the API and the worker. Unset or unreachable: `DELETE /v1/me` and `PUT /v1/me/consents/{purpose}` answer `503 privacy_log_unavailable` and change nothing, and the worker doesn't reconcile deletions from the log. Never logged |
 | `APPLE_SIGNIN_TEAM_ID`, `APPLE_SIGNIN_KEY_ID`, `APPLE_SIGNIN_P8`, `APPLE_TOKEN_ENCRYPTION_KEY` | unset | Sign in with Apple, set together (see Sign in with Apple). The `.p8` is base64 of the PEM; the token key is 32 bytes, base64. Unset: `POST /v1/me/apple/tokens` answers `503 apple_unavailable`. Never logged |
 | `APPLE_IOS_CLIENT_ID` / `APPLE_WEB_CLIENT_ID` | `de.enduva.app` / `de.enduva.web` | Apple client IDs: the bundle ID and the web Services ID |
 | `APPLE_WEB_REDIRECT_URI` | `https://app.enduva.de/auth/apple` | Return URL of the web re-auth, registered on the Services ID |
@@ -74,6 +75,21 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   retried on the next run. It needs `SUPABASE_URL` (`https://<project-ref>.supabase.co`) and `SUPABASE_SECRET_KEY`
   (never logged), set together; without them the worker runs no deletions and says so at start. Locally:
   `SUPABASE_URL=http://127.0.0.1:54321` and the `SECRET_KEY` from `supabase status`.
+- **Privacy event log** (G1.3, [ADR-0007](../../docs/adr/0007-privacy-event-log.md),
+  [`src/privacy-log`](src/privacy-log)): account deletions and consent changes (and, once the purge job exists,
+  health-data purges) are appended to a Postgres of their own, outside the Supabase project, and the API waits until
+  the event is durable before it records the change, so a restore of the Supabase database or Storage can't undo
+  them. The log is provisioned by `node dist/privacy-log-provision.js` with the owner's credentials
+  (`PRIVACY_LOG_OWNER_URL`, `PRIVACY_LOG_APP_PASSWORD`); the API and the worker use the runtime role, which may only
+  insert and read. Changes of one user's purpose are serialised (a transaction advisory lock from before the log
+  write until the commit), so the log's order is the order they took effect in. A deletion has one event per user
+  (a name-based ID); if the request stops between its log write and its commit, the worker finds the event on its
+  next run, records the deletion and purges ([`src/account-deletion/reconcile.ts`](src/account-deletion/reconcile.ts)).
+  The main database remembers which log it belongs to (`app.privacy_log_binding`, bound explicitly by the provisioning
+  run that created the log); until it is bound, and for a log with another identity (lost volume, recreated empty),
+  privacy writes answer `503 privacy_log_unavailable` with an error naming the cause, and a deploy that recreated the
+  log stops at the provisioning step; recovery in ADR-0007. The e2e tests provision a database of their own on the local Supabase
+  Postgres as the stand-in, all with one local identity (`PRIVACY_LOG_INSTANCE_ID`, local stacks only).
 - **Sign in with Apple** (0.14, [`src/apple`](src/apple)): before deleting the rows, the purge revokes every stored
   Apple refresh token with Apple (`/auth/revoke`, TN3194) under the client ID it was issued to. A failed revocation
   keeps the deletion pending and the token stored, and retries; so do a missing Apple configuration and a token that
