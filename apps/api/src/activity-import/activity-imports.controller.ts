@@ -25,6 +25,23 @@ export const IMPORT_BUCKET = 'activity-files';
 export const importObjectPath = (userId: string, importId: string) =>
   `${userId.toLowerCase()}/${importId.toLowerCase()}`;
 
+/** How long Supabase's signed upload URLs stay valid; an import still awaiting its file after this never gets one. */
+export const SIGNED_UPLOAD_LIFETIME_HOURS = 2;
+
+/**
+ * Cancels the user's imports that haven't started parsing (task 0.13a: nothing processes health data after a
+ * withdrawal): they fail with `consent_required`. Returns their file keys, for the caller to remove. An import being
+ * parsed holds the consent lock, so a withdrawal waits for it; the job re-checks the consent before it writes.
+ */
+export async function cancelPendingImports(tx: Transaction): Promise<string[]> {
+  const { rows } = await tx.execute<{ id: string; user_id: string }>(
+    sql`update app.activity_imports set status = 'failed', error = 'consent_required'
+        where user_id = app.current_user_id() and status in ('awaiting_upload', 'queued')
+        returning id, user_id`,
+  );
+  return rows.map((row) => importObjectPath(row.user_id, row.id));
+}
+
 /** An `app.activity_imports` row as `to_jsonb` renders it. */
 interface Row {
   readonly id: string;
@@ -83,7 +100,8 @@ export class ActivityImportsController {
 
   /**
    * Creates an import and a signed URL to upload its file to. Needs the health-data consent. At most
-   * `ACTIVITY_IMPORT_MAX_OPEN` unfinished imports per user (`429 rate_limited`).
+   * `ACTIVITY_IMPORT_MAX_OPEN` unfinished imports per user (`429 rate_limited`); one still awaiting its file after the
+   * upload URL expired holds no slot.
    */
   @Post()
   @HttpCode(201)
@@ -98,7 +116,9 @@ export class ActivityImportsController {
     await tx.execute(sql`select from app.profiles where user_id = app.current_user_id() for update`);
     const { rows } = await tx.execute<{ open: number }>(
       sql`select count(*)::int as open from app.activity_imports
-          where user_id = app.current_user_id() and status not in ('done', 'failed')`,
+          where user_id = app.current_user_id() and (status in ('queued', 'parsing')
+            or status = 'awaiting_upload'
+              and created_at > now() - make_interval(hours => ${SIGNED_UPLOAD_LIFETIME_HOURS}))`,
     );
     if (rows[0]!.open >= ACTIVITY_IMPORT_MAX_OPEN) throw new ProblemException('rate_limited');
     const row = (await one(
@@ -121,26 +141,15 @@ export class ActivityImportsController {
   }
 
   /**
-   * Queues the uploaded file for parsing: the row turns `queued` and its job is enqueued in the same transaction.
-   * Idempotent: an import past `awaiting_upload` is returned as it is. Needs the health-data consent.
+   * Queues the uploaded file for parsing: app.submit_activity_import() turns the row `queued` and inserts its job in
+   * one statement. Idempotent: an import past `awaiting_upload` is returned as it is. Needs the health-data consent.
    */
   @Post(':id/submit')
   @HttpCode(202)
   @Header('Cache-Control', 'no-store')
   async submit(@RequestTx() tx: Transaction, @Param('id', new ParseUUIDPipe()) id: string): Promise<ActivityImport> {
     await assertHealthDataConsent(tx);
-    const queued = await one(
-      tx,
-      sql`update app.activity_imports i set status = 'queued' where i.id = ${id} and i.status = 'awaiting_upload'
-          returning to_jsonb(i) as row`,
-    );
-    if (queued !== undefined) {
-      const { rows } = await tx.execute<{ enqueued: boolean }>(
-        sql`select app.enqueue_activity_import(${queued.id}) as enqueued`,
-      );
-      if (rows[0]?.enqueued !== true) throw new Error('The activity import job was not enqueued');
-      return view(queued);
-    }
+    await tx.execute(sql`select app.submit_activity_import(${id})`);
     return this.get(tx, id);
   }
 }

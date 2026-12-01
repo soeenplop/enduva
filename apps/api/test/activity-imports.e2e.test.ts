@@ -128,6 +128,27 @@ describe.skipIf(auth === undefined)('activity imports API (e2e, local Supabase)'
     expect(await jobs(started.id)).toEqual([]);
   });
 
+  it('cancels unparsed imports and removes their files when the consent is withdrawn', async () => {
+    const user = await newUser();
+    const uploaded = ActivityImportUpload.parse((await create(user)).body);
+    expect((await put(uploaded.upload.url, fit)).status).toBe(200);
+    const pending = ActivityImportUpload.parse((await create(user)).body).import;
+    const queued = ActivityImportUpload.parse((await create(user)).body);
+    expect((await put(queued.upload.url, fit)).status).toBe(200);
+    expect((await submit(user, queued.import.id)).status).toBe(202);
+
+    await setConsent(user, false);
+    for (const id of [uploaded.import.id, pending.id, queued.import.id])
+      expect(ActivityImport.parse((await get(user, id)).body)).toMatchObject({
+        status: 'failed',
+        error: 'consent_required',
+      });
+    expect(await storage.listObjects('activity-files', user.userId)).toEqual([]);
+    // Granting again doesn't revive them; a queued job finds its import failed.
+    await setConsent(user, true);
+    expect((await submit(user, pending.id)).body).toMatchObject({ status: 'failed' });
+  });
+
   it("hides other users' imports", async () => {
     const owner = await newUser();
     const other = await newUser();
@@ -150,5 +171,10 @@ describe.skipIf(auth === undefined)('activity imports API (e2e, local Supabase)'
     const refused = await create(user);
     expect(refused.status).toBe(429);
     expect(Problem.parse(refused.body).code).toBe('rate_limited');
+
+    // Once their upload URLs have expired, abandoned imports hold no slot.
+    await admin.execute(sql`update app.activity_imports set created_at = now() - interval '2 hours 1 minute'
+                            where user_id = ${user.userId}`);
+    expect((await create(user)).status).toBe(201);
   });
 });

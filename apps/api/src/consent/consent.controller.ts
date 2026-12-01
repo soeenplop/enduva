@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Param, Put } from '@nestjs/common';
+import { Body, Controller, Get, Header, Inject, Param, Put } from '@nestjs/common';
 import {
   type Consent,
   type ConsentList,
@@ -10,8 +10,11 @@ import {
 import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
+import { cancelPendingImports, IMPORT_BUCKET } from '../activity-import/activity-imports.controller.js';
+import { STORAGE } from '../data-export/data-export.controller.js';
 import { RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
+import type { Storage } from '../storage/storage.js';
 
 type ActiveRow = {
   purpose: ConsentPurpose;
@@ -43,6 +46,8 @@ function toConsent(purpose: ConsentPurpose, row: ActiveRow | undefined): Consent
  */
 @Controller('me/consents')
 export class ConsentController {
+  constructor(@Inject(STORAGE) private readonly storage: Storage | undefined) {}
+
   @Get()
   @Header('Cache-Control', 'no-store')
   async list(@RequestTx() tx: Transaction): Promise<ConsentList> {
@@ -69,6 +74,13 @@ export class ConsentController {
           where user_id = app.current_user_id() and purpose = ${purpose.data} and revoked_at is null
             ${granted ? sql`and consent_version <> ${consentVersion}` : sql``}`,
     );
+    // Withdrawing the health-data consent cancels the file imports that haven't been parsed and removes their files.
+    // A signed upload URL can't be revoked: a file that arrives later belongs to a failed import, and the worker's
+    // cleanup removes it (ADR-0003 → File import). A failed removal is left to that cleanup too.
+    if (!granted && purpose.data === 'health_data') {
+      const files = await cancelPendingImports(tx);
+      if (files.length > 0) await this.storage?.remove(IMPORT_BUCKET, files).catch(() => undefined);
+    }
     if (granted)
       await tx.execute(
         sql`insert into app.consents (user_id, purpose, consent_version, granted_source)

@@ -176,6 +176,13 @@ through the same code paths as a device's sync push and stream upload.
 5. **Status.** `GET /v1/activity-imports/{id}` returns `queued` / `parsing` / `done` (with `activityId`) / `failed`
    (with `error`), polled by the upload UI (1.4b).
 
+**Withdrawal, deletion, abandoned uploads.** A signed upload URL can't be revoked. So withdrawing the health-data
+consent cancels the user's imports that haven't been parsed in the withdrawal's own transaction (`failed`,
+`consent_required`) and removes their files; an import being parsed holds the consent lock, so the withdrawal waits
+for it. A file that still arrives through an old URL belongs to a failed import (or, after an account deletion, to no
+import at all) and is never parsed; the worker's cleanup removes such files within the hour. An import still waiting
+for its file when its URL expires (2 hours) holds no slot of the 20 and is failed with `upload_missing` by that cleanup.
+
 **Retention.** The original file stays in `activity-files` as long as the import row that names it exists. An import
 that created an activity keeps its row while the activity exists (tombstone included); once the tombstone is purged
 (ADR-0004), the worker deletes the row and its file. Imports without an activity of their own (failed, duplicates,
