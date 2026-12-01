@@ -165,6 +165,17 @@ private actor RejectingSyncTransport: SyncTransport {
         let report = await importer.catchUp()
         #expect(report.status == .completed && report.streamsUploaded == 0 && report.pendingRouteCount == 0)
         #expect(await streamsB.uploads.isEmpty)
+
+        // A later HR-only pass changes the local fingerprint; the remote GPS stream must still win.
+        await storeB.updateSamples(
+            for: workoutId,
+            samples: HealthKitWorkoutSamples(heartRateBpm: [
+                HealthKitQuantityPoint(startDate: start.addingTimeInterval(10), value: 152),
+                HealthKitQuantityPoint(startDate: start.addingTimeInterval(20), value: 158),
+            ]))
+        let second = await importer.reimport(workoutId: workoutId)
+        #expect(second.status == .completed && second.streamsUploaded == 0)
+        #expect(await streamsB.uploads.isEmpty)
     }
 
     @Test func failedRouteRefreshRecoversOldWorkoutFromDurablePendingQueue() async throws {

@@ -30,7 +30,7 @@ public struct ImportedWorkoutState: Codable, Equatable, Identifiable, Sendable {
     public var streamUploaded: Bool
     /// True once the activity has been confirmed live on the server (distinguishes discarded creates from tombstones).
     public var confirmedOnServer: Bool
-    /// True for an adopted server activity until we have reconciled against its existing server stream metadata.
+    /// True for an adopted server activity: every replacement upload first checks the current server stream metadata.
     public var needsRemoteStreamCheck: Bool
     public var importedAt: Date
     public var lastCheckedAt: Date

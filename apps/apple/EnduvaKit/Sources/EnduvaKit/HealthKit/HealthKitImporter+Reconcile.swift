@@ -80,8 +80,7 @@ extension HealthKitImporter {
             var tracked = makeTracked(
                 workoutId: record.id, activityId: existing.id, mapped: mapped,
                 flags: TrackingFlags(
-                    fingerprint: fingerprint, uploaded: mapped.stream == nil, confirmed: true,
-                    needsRemoteCheck: mapped.stream != nil))
+                    fingerprint: fingerprint, uploaded: mapped.stream == nil, confirmed: true, needsRemoteCheck: true))
             try await applyUpdate(
                 existing: existing, mapped: mapped, fingerprint: fingerprint, tracked: &tracked, session: &session)
             session.state.importedWorkouts[record.id] = tracked
@@ -161,7 +160,6 @@ extension HealthKitImporter {
         try await ensureActiveAndConsented()
         guard let stream else {
             entry.streamUploaded = true
-            entry.needsRemoteStreamCheck = false
             session.state.importedWorkouts[workoutId] = entry
             return nil
         }
@@ -192,7 +190,8 @@ extension HealthKitImporter {
     }
 
     /// Checks whether the server already holds a richer stream (e.g. GPS uploaded by another device) so an adopted
-    /// partial snapshot never overwrites it. Returns an error status if the check failed, or `nil` when resolved.
+    /// partial snapshot never overwrites it. Runs before every replacement upload of an adopted activity, since the
+    /// remote stream can change between passes. Returns an error status if the check failed, or `nil` when resolved.
     private func reconcileRemoteStream(
         stream: ActivityStreamPayload,
         entry: inout ImportedWorkoutState
@@ -203,7 +202,6 @@ extension HealthKitImporter {
         } catch {
             return mapUploadError(error)
         }
-        entry.needsRemoteStreamCheck = false
         guard let remote else { return nil }
         if remote.hasRoutePolyline || remote.channels.contains("lat") {
             entry.hasRoute = true
@@ -252,7 +250,6 @@ extension HealthKitImporter {
         }
         entry.streamFingerprint = try? stream.fingerprint()
         entry.streamUploaded = true
-        entry.needsRemoteStreamCheck = false
         session.streamsUploaded += 1
         return nil
     }
