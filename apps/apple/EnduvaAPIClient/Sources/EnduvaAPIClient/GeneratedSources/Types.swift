@@ -81,6 +81,44 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/me/export/download`.
     /// - Remark: Generated from `#/paths//v1/me/export/download/get(downloadDataExport)`.
     func downloadDataExport(_ input: Operations.downloadDataExport.Input) async throws -> Operations.downloadDataExport.Output
+    /// The user’s activities, newest first
+    ///
+    /// - Remark: HTTP `GET /v1/activities`.
+    /// - Remark: Generated from `#/paths//v1/activities/get(listActivities)`.
+    func listActivities(_ input: Operations.listActivities.Input) async throws -> Operations.listActivities.Output
+    /// One activity with its laps
+    ///
+    /// - Remark: HTTP `GET /v1/activities/{id}`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/get(getActivity)`.
+    func getActivity(_ input: Operations.getActivity.Input) async throws -> Operations.getActivity.Output
+    /// Edit the activity’s metadata
+    ///
+    /// A missing field stays, `null` clears it. Needs the current ETag from `GET` in `If-Match` and an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `PATCH /v1/activities/{id}`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/patch(updateActivity)`.
+    func updateActivity(_ input: Operations.updateActivity.Input) async throws -> Operations.updateActivity.Output
+    /// Delete the activity
+    ///
+    /// Leaves a tombstone that devices pull (ADR-0004). Works without consent.
+    ///
+    /// - Remark: HTTP `DELETE /v1/activities/{id}`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/delete(deleteActivity)`.
+    func deleteActivity(_ input: Operations.deleteActivity.Input) async throws -> Operations.deleteActivity.Output
+    /// The full stream of an activity
+    ///
+    /// The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`.
+    ///
+    /// - Remark: HTTP `GET /v1/activities/{id}/streams`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/streams/get(getActivityStreams)`.
+    func getActivityStreams(_ input: Operations.getActivityStreams.Input) async throws -> Operations.getActivityStreams.Output
+    /// Upload or replace the full stream
+    ///
+    /// Body: gzip of an `enduva-stream-1` JSON file, at most 8 MiB compressed and 32 MiB decompressed, at most 100,000 samples. Every column is as long as `time`, which strictly increases; `distance` never decreases. Needs an active `health_data` consent. Replaces an earlier stream and changes the detail’s ETag. Returns the derived data the detail shows.
+    ///
+    /// - Remark: HTTP `PUT /v1/activities/{id}/streams`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/streams/put(putActivityStreams)`.
+    func putActivityStreams(_ input: Operations.putActivityStreams.Input) async throws -> Operations.putActivityStreams.Output
     /// Apply a batch of outbox mutations
     ///
     /// Applied in order, in one transaction. Each mutation gets a result; a mutation id applied before returns its stored result with `duplicate: true` and is never applied twice. See ADR-0004.
@@ -227,6 +265,96 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//v1/me/export/download/get(downloadDataExport)`.
     public func downloadDataExport(headers: Operations.downloadDataExport.Input.Headers = .init()) async throws -> Operations.downloadDataExport.Output {
         try await downloadDataExport(Operations.downloadDataExport.Input(headers: headers))
+    }
+    /// The user’s activities, newest first
+    ///
+    /// - Remark: HTTP `GET /v1/activities`.
+    /// - Remark: Generated from `#/paths//v1/activities/get(listActivities)`.
+    public func listActivities(
+        query: Operations.listActivities.Input.Query = .init(),
+        headers: Operations.listActivities.Input.Headers = .init()
+    ) async throws -> Operations.listActivities.Output {
+        try await listActivities(Operations.listActivities.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// One activity with its laps
+    ///
+    /// - Remark: HTTP `GET /v1/activities/{id}`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/get(getActivity)`.
+    public func getActivity(
+        path: Operations.getActivity.Input.Path,
+        headers: Operations.getActivity.Input.Headers = .init()
+    ) async throws -> Operations.getActivity.Output {
+        try await getActivity(Operations.getActivity.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Edit the activity’s metadata
+    ///
+    /// A missing field stays, `null` clears it. Needs the current ETag from `GET` in `If-Match` and an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `PATCH /v1/activities/{id}`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/patch(updateActivity)`.
+    public func updateActivity(
+        path: Operations.updateActivity.Input.Path,
+        headers: Operations.updateActivity.Input.Headers,
+        body: Operations.updateActivity.Input.Body
+    ) async throws -> Operations.updateActivity.Output {
+        try await updateActivity(Operations.updateActivity.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete the activity
+    ///
+    /// Leaves a tombstone that devices pull (ADR-0004). Works without consent.
+    ///
+    /// - Remark: HTTP `DELETE /v1/activities/{id}`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/delete(deleteActivity)`.
+    public func deleteActivity(
+        path: Operations.deleteActivity.Input.Path,
+        headers: Operations.deleteActivity.Input.Headers = .init()
+    ) async throws -> Operations.deleteActivity.Output {
+        try await deleteActivity(Operations.deleteActivity.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// The full stream of an activity
+    ///
+    /// The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`.
+    ///
+    /// - Remark: HTTP `GET /v1/activities/{id}/streams`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/streams/get(getActivityStreams)`.
+    public func getActivityStreams(
+        path: Operations.getActivityStreams.Input.Path,
+        headers: Operations.getActivityStreams.Input.Headers = .init()
+    ) async throws -> Operations.getActivityStreams.Output {
+        try await getActivityStreams(Operations.getActivityStreams.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Upload or replace the full stream
+    ///
+    /// Body: gzip of an `enduva-stream-1` JSON file, at most 8 MiB compressed and 32 MiB decompressed, at most 100,000 samples. Every column is as long as `time`, which strictly increases; `distance` never decreases. Needs an active `health_data` consent. Replaces an earlier stream and changes the detail’s ETag. Returns the derived data the detail shows.
+    ///
+    /// - Remark: HTTP `PUT /v1/activities/{id}/streams`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/streams/put(putActivityStreams)`.
+    public func putActivityStreams(
+        path: Operations.putActivityStreams.Input.Path,
+        headers: Operations.putActivityStreams.Input.Headers = .init(),
+        body: Operations.putActivityStreams.Input.Body
+    ) async throws -> Operations.putActivityStreams.Output {
+        try await putActivityStreams(Operations.putActivityStreams.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
     }
     /// Apply a batch of outbox mutations
     ///

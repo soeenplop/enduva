@@ -1,7 +1,9 @@
-import type { SyncRecord } from '@enduva/contracts';
+import type { SyncOp, SyncRecord } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
 import { sql, type SQL } from 'drizzle-orm';
 import type * as z from 'zod';
+
+import { activityEntity } from '../activities/activity-entity.js';
 
 /**
  * A synced entity (ADR-0004 → Entity registry). Its table follows the synced-table checklist in packages/db/README.md,
@@ -16,7 +18,7 @@ export interface SyncEntity {
   /** Payload field → column, for every field the client writes and reads. */
   readonly columns: Readonly<Record<string, string>>;
   /** Refuses a mutation before it is applied, e.g. without a needed consent: the `rejected` reason, or undefined. */
-  readonly admit?: (tx: Transaction) => Promise<'consent_required' | undefined>;
+  readonly admit?: (tx: Transaction, op: SyncOp) => Promise<'consent_required' | undefined>;
 }
 
 /** A synced row as `to_jsonb(t)` returns it: column names as keys. */
@@ -68,7 +70,7 @@ export class SyncRegistry {
 }
 
 /**
- * The entities the API syncs in production. Entity tasks (1.1 activities, 2.2 workouts, …) add theirs here; tests
- * register their own through `AppOptions.syncEntities`.
+ * The entities the API syncs in production. Entity tasks (2.2 workouts, …) add theirs here; each one's migration
+ * registers its name in app.sync_entities. Tests register their own through `AppOptions.syncEntities`.
  */
-export const SYNC_ENTITIES: readonly SyncEntity[] = [];
+export const SYNC_ENTITIES: readonly SyncEntity[] = [activityEntity];
