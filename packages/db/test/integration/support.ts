@@ -239,7 +239,7 @@ export const TABLE_CASES: readonly TableCase[] = [
     seeded: 2,
     access: {
       enduva_api: { insert: true, set: 'title = title', delete: false },
-      enduva_worker: { insert: true, set: 'title = title', delete: 'expired' },
+      enduva_worker: { insert: true, set: 'deleted_at = deleted_at', delete: 'expired' },
     },
   },
   {

@@ -8,13 +8,16 @@ import { Activity, ActivityImport, ActivityImportUpload, consentVersions } from 
 import { createDatabase, type Database } from '@enduva/db';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { sql } from 'drizzle-orm';
+import { PgBoss } from 'pg-boss';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { IMPORT_BUCKET } from '../src/activity-import/activity-imports.controller.js';
 import {
   cleanUpImports,
+  IMPORT_QUEUE,
   IMPORT_SWEEP_GRACE_MS,
   type ImportDeps,
+  markFailed,
   purgedImportFiles,
   runImport,
 } from '../src/activity-import/job.js';
@@ -31,6 +34,31 @@ if (auth === undefined)
 
 const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
+/** A pg-boss client like the worker's: every connection switches to `enduva_worker` (src/worker.ts). */
+function workerBoss(db: Database): PgBoss {
+  const switched = new WeakSet<object>();
+  return new PgBoss({
+    db: {
+      async executeSql(text: string, values?: unknown[]) {
+        const client = await db.$client.connect();
+        try {
+          if (!switched.has(client)) {
+            await client.query('set role enduva_worker');
+            switched.add(client);
+          }
+          return await client.query(text, values);
+        } finally {
+          client.release();
+        }
+      },
+    },
+    migrate: false,
+    createSchema: false,
+    schedule: false,
+    supervise: false,
+  });
+}
+
 const fixture = (name: string) =>
   new Uint8Array(readFileSync(new URL(`fixtures/activity-import/${name}`, import.meta.url)));
 
@@ -183,5 +211,96 @@ describe.skipIf(auth === undefined)('activity import job (e2e, local Supabase)',
     await purgeUser(worker, registry, user.userId, purgedImportFiles(storage));
     expect(await storage.listObjects(IMPORT_BUCKET, user.userId)).toEqual([]);
     expect((await http(app).get('/v1/activity-imports').set('authorization', bearer(user))).body.items).toEqual([]);
+  });
+
+  it('holds the consent through download and parse: a withdrawal during the parse waits for the import', async () => {
+    const user = await newUser();
+    const importId = await submitted(user, fixture('coros-pace-trail-run.fit'));
+    let withdrawal: Promise<unknown> | undefined;
+    let withdrawn = false;
+    const outcome = await runImport(
+      {
+        ...deps,
+        parse: async (bytes, options) => {
+          withdrawal = http(app)
+            .put('/v1/me/consents/health_data')
+            .set('authorization', bearer(user))
+            .send({ granted: false, source: 'web' })
+            .then(() => (withdrawn = true));
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          // The withdrawal is blocked on the consent row the import holds.
+          expect(withdrawn).toBe(false);
+          return parseActivityFile(bytes, options);
+        },
+      },
+      { userId: user.userId, importId },
+    );
+    expect(outcome).toBe('done');
+    await withdrawal;
+    expect(withdrawn).toBe(true);
+    // The import ended before the withdrawal took effect; it stays done.
+    expect((await statusOf(user, importId)).status).toBe('done');
+  });
+
+  it('never rewrites a finished import: a retry after a withdrawal leaves `done` as it is', async () => {
+    const user = await newUser();
+    const { importId, status } = await imported(user, fixture('wahoo-elemnt-ride.fit'));
+    expect(status.status).toBe('done');
+    await setConsent(user, false);
+    await runImport(deps, { userId: user.userId, importId });
+    await markFailed(worker, { userId: user.userId, importId }, 'internal_error');
+    expect(await statusOf(user, importId)).toMatchObject({ status: 'done', error: null, activityId: importId });
+  });
+
+  it('reconciles imports that can no longer finish, and removes files that arrive for cancelled imports', async () => {
+    const user = await newUser();
+    // A queued import whose job pg-boss gave up on.
+    const stuck = await submitted(user, fixture('run.tcx'));
+    await admin.execute(sql`update pgboss.job set state = 'failed' where data ->> 'importId' = ${stuck}`);
+    // An import whose upload URL expired without a file.
+    const created = await http(app)
+      .post('/v1/activity-imports')
+      .set('authorization', bearer(user))
+      .send({ timeZone: 'UTC' });
+    const abandoned = ActivityImportUpload.parse(created.body).import.id;
+    await admin.execute(sql`update app.activity_imports set updated_at = now() - interval '11 minutes',
+                              created_at = now() - interval '2 hours 1 minute' where user_id = ${user.userId}`);
+    const later = Date.now() + IMPORT_SWEEP_GRACE_MS + 60_000;
+    expect((await cleanUpImports(worker, storage, later)).reconciled).toBeGreaterThanOrEqual(2);
+    expect(await statusOf(user, stuck)).toMatchObject({ status: 'failed', error: 'internal_error' });
+    expect(await statusOf(user, abandoned)).toMatchObject({ status: 'failed', error: 'upload_missing' });
+
+    // A file that arrives through an old URL after the withdrawal cancelled its import is never parsed and is removed.
+    const late = ActivityImportUpload.parse(
+      (await http(app).post('/v1/activity-imports').set('authorization', bearer(user)).send({ timeZone: 'UTC' })).body,
+    );
+    await setConsent(user, false);
+    expect((await fetch(late.upload.url, { method: 'PUT', body: fixture('hike.gpx') })).status).toBe(200);
+    expect(await statusOf(user, late.import.id)).toMatchObject({ status: 'failed', error: 'consent_required' });
+    await cleanUpImports(worker, storage, later);
+    expect(await storage.listObjects(IMPORT_BUCKET, user.userId)).toEqual([]);
+  });
+
+  it('lets pg-boss claim and settle the job a submit inserted', async () => {
+    const user = await newUser();
+    const importId = await submitted(user, fixture('coros-pace-trail-run.fit'));
+    const boss = workerBoss(worker);
+    await boss.start();
+    try {
+      let job: { id: string; data: { importId: string; userId: string } } | undefined;
+      for (let i = 0; i < 20 && job === undefined; i++) {
+        const fetched = await boss.fetch<{ importId: string; userId: string }>(IMPORT_QUEUE, { batchSize: 50 });
+        job = fetched.find((candidate) => candidate.data.importId === importId);
+      }
+      expect(job?.data).toEqual({ userId: user.userId, importId });
+      expect(await runImport(deps, job!.data)).toBe('done');
+      await boss.complete(IMPORT_QUEUE, job!.id);
+      const { rows } = await admin.execute<{ state: string }>(
+        sql`select state from pgboss.job where data ->> 'importId' = ${importId}`,
+      );
+      expect(rows).toEqual([{ state: 'completed' }]);
+    } finally {
+      await boss.stop({ graceful: false });
+    }
   });
 });

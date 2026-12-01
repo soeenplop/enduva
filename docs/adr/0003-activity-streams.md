@@ -183,12 +183,19 @@ for it. A file that still arrives through an old URL belongs to a failed import 
 import at all) and is never parsed; the worker's cleanup removes such files within the hour. An import still waiting
 for its file when its URL expires (2 hours) holds no slot of the 20 and is failed with `upload_missing` by that cleanup.
 
-**Retention.** The original file stays in `activity-files` as long as the import row that names it exists. An import
-that created an activity keeps its row while the activity exists (tombstone included); once the tombstone is purged
-(ADR-0004), the worker deletes the row and its file. Imports without an activity of their own (failed, duplicates,
-never uploaded) are deleted with their files after 30 days. A sweep, like the stream sweep, removes files that no row
-names after a 3 hour grace (longer than a signed upload URL lives), which also catches a removal that failed. Export and account deletion cover rows and files through the bucket convention
+**Retention.** The original file stays in `activity-files` while its import is unfailed. An import that created an
+activity keeps its row and file while the activity exists (tombstone included); once the tombstone is purged
+(ADR-0004), the purge deletes the row and then the file. Imports without an activity of their own (failed, duplicates,
+never uploaded) are deleted after 30 days. An hourly cleanup also fails imports that can no longer finish (still
+awaiting their file after the 2 hour upload URL lifetime: `upload_missing`; queued or parsing with no live pg-boss job:
+`internal_error`), and removes every file whose import is failed or gone: late uploads, files of failed imports and
+anything a failed removal left. It waits 10 minutes only for clock differences: an import row always commits before
+its upload URL is handed out. Export and account deletion cover rows and files through the bucket convention
 (`activity_imports` is an exported table).
+
+**Job boundary.** The job holds the consent lock from the download through the activity write, re-checks the import's
+status under a row lock, and never rewrites a finished import. pg-boss stores what a handler throws in the job row, so
+it only ever gets a fixed `ImportAttemptFailed`; the original error goes to the scrubbed log and error tracking.
 
 ### Streams are not part of the sync feed
 

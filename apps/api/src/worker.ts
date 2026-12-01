@@ -17,6 +17,7 @@ import { purgedStreamObjects, sweepStreams } from './activities/streams.js';
 import {
   cleanUpImports,
   IMPORT_QUEUE,
+  handleImportJob,
   type ImportJobData,
   markFailed,
   purgedImportFiles,
@@ -136,7 +137,8 @@ const purgeSyncData = async (): Promise<void> => {
   }
   try {
     const removed = await cleanUpImports(db, streamStorage);
-    if (removed.imports > 0 || removed.files > 0) logger.info(removed, 'activity imports cleaned up');
+    if (removed.imports > 0 || removed.reconciled > 0 || removed.files > 0)
+      logger.info(removed, 'activity imports cleaned up');
   } catch (error) {
     logger.error({ err: safeError(error) }, 'activity import cleanup failed, retrying on the next run');
     captureError(error);
@@ -147,7 +149,10 @@ const syncPurgeTimer = setInterval(() => void purgeSyncData(), SYNC_PURGE_INTERV
 
 // File imports (ADR-0003 → File import), one at a time per worker: parsing runs in its own thread. Only the job id and
 // the outcome code are logged, never file content. A failure that isn't the file's is retried by pg-boss and recorded
-// as `internal_error` after the last attempt. Without Storage the jobs wait.
+// as `internal_error` after the last attempt; an attempt that can't record it (or crashes, or expires) is reconciled by
+// the hourly cleanup. pg-boss stores what a handler throws in the job row, so it only ever gets `ImportAttemptFailed`,
+// which carries no detail: a database error's message can quote the stream data it was writing. Without Storage the
+// jobs wait.
 if (streamStorage !== undefined) {
   const importDeps = { db, storage: streamStorage, registry: syncRegistry, parse: parseInThread };
   await boss.work(
@@ -155,15 +160,16 @@ if (streamStorage !== undefined) {
     { includeMetadata: true, batchSize: 1 },
     async ([job]: JobWithMetadata<ImportJobData>[]) => {
       if (job === undefined) return;
-      try {
-        const outcome = await runImport(importDeps, job.data);
-        logger.info({ jobId: job.id, outcome }, 'activity import processed');
-      } catch (error) {
-        logger.error({ err: safeError(error), ...statusOf(error), jobId: job.id }, 'activity import failed');
-        captureError(error);
-        if (job.retryCount < job.retryLimit) throw error;
-        await markFailed(db, job.data, 'internal_error');
-      }
+      const outcome = await handleImportJob(
+        job,
+        (data) => runImport(importDeps, data),
+        (data) => markFailed(db, data, 'internal_error'),
+        (error) => {
+          logger.error({ err: safeError(error), ...statusOf(error), jobId: job.id }, 'activity import attempt failed');
+          captureError(error);
+        },
+      );
+      logger.info({ jobId: job.id, outcome }, 'activity import processed');
     },
   );
 }
