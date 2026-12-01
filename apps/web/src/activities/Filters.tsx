@@ -9,14 +9,16 @@ import { box, sportName } from './ui';
 const chip = 'inline-flex min-h-11 items-center rounded-md px-4 py-1 text-caption font-semibold';
 const chipOff = `${chip} bg-surface-muted text-muted hover:bg-surface-strong hover:text-text`;
 const chipOn = `${chip} bg-primary text-on-primary`;
+const tab = 'inline-flex min-h-9 items-center rounded-md border px-4 py-1 text-caption font-semibold';
 
 /**
- * The design's filter bar: sport chips, as links (they change the URL), plus the list's date range. The router marks
- * the link of the current choice with `aria-current="page"`.
+ * The design's filter bar: sport chips and the list/calendar switch, as links (they change the URL), plus the list's
+ * date range. The router marks the link of each current choice with `aria-current="page"`.
  */
 export function Filters({ search }: Readonly<{ search: EnduranceSearch }>) {
   const navigate = useNavigate({ from: '/endurance' });
   const hydrated = useHydrated();
+  const list = search.view !== 'calendar';
 
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -46,8 +48,29 @@ export function Filters({ search }: Readonly<{ search: EnduranceSearch }>) {
             </li>
           ))}
         </ul>
+        <ul
+          aria-label={m.endurance_view_label()}
+          className="inline-flex self-start rounded-md border border-border bg-surface-muted p-1"
+        >
+          {(['list', 'calendar'] as const).map((view) => {
+            const active = (view === 'list') === list;
+            return (
+              <li key={view}>
+                <Link
+                  from="/endurance"
+                  to="."
+                  search={(prev) => ({ ...prev, view: view === 'calendar' ? view : undefined })}
+                  activeOptions={{ explicitUndefined: true }}
+                  className={`${tab} ${active ? 'border-border bg-surface text-primary' : 'border-transparent text-muted hover:text-text'}`}
+                >
+                  {view === 'list' ? m.endurance_view_list() : m.endurance_view_calendar()}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       </div>
-      {search.view !== 'calendar' && (
+      {list && (
         // A GET form: before hydration it still filters, by loading the URL.
         <form
           key={`${search.from ?? ''}/${search.to ?? ''}`}

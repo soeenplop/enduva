@@ -124,10 +124,10 @@ const items = (page: Page) => page.getByRole('region', { name: 'Activities' }).g
 const DAY = 86_400_000;
 
 describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ': SKIPPED, not running'})`, () => {
-  it('lists, filters and pages the seeded activities', async () => {
+  it('lists, filters, pages and totals the seeded activities', async () => {
     const user = await newUser();
     const now = Date.now();
-    // Two activities a minute ago and 50 old daily runs.
+    // Two activities a minute ago (this week and month in the profile's zone), and 50 old daily runs that only the list shows.
     await seed(user, [
       {
         sport: 'run',
@@ -167,6 +167,14 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     await expect.poll(() => items(page).count()).toBe(52);
     expect(await page.getByRole('button', { name: 'Load more' }).count()).toBe(0);
 
+    // This week's totals: the two recent activities only.
+    const totals = page.getByRole('region', { name: 'Totals' });
+    await expect.poll(() => totals.getAttribute('aria-busy')).toBe('false');
+    const text = await totals.textContent();
+    expect(text).toContain('50.0 km');
+    expect(text).toContain('2 h 10 min');
+    expect(text).toContain('420 m');
+
     // The sport filter is a link that changes the URL.
     await page.getByRole('list', { name: 'Sport' }).getByRole('link', { name: 'Ride' }).click();
     await page.waitForURL(`${origin}/endurance?sport=ride`);
@@ -187,6 +195,25 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     await close();
   });
 
+  it('shows the month calendar with today marked', async () => {
+    const user = await newUser();
+    await seed(user, [{ sport: 'run', startedAt: new Date(Date.now() - 60_000), distanceM: 8200, durationS: 2700 }]);
+    const { page, errors, close } = await open(user);
+    await page.goto(`${origin}/endurance?view=calendar`);
+    const calendar = page.getByRole('table');
+    const today = calendar.locator('td[aria-current="date"]');
+    await today.getByText('8.2 km Run').waitFor();
+    expect(await page.getByRole('link', { name: 'Calendar' }).getAttribute('aria-current')).toBe('page');
+
+    // The previous month has no activities.
+    const title = await page.locator('#calendar-title').textContent();
+    await page.getByRole('link', { name: 'Previous month' }).click();
+    await expect.poll(() => page.locator('#calendar-title').textContent()).not.toBe(title);
+    expect(await calendar.locator('td li').count()).toBe(0);
+    expect(errors).toEqual([]);
+    await close();
+  });
+
   it('shows the empty state and the consent notice, and reflows at 320 px', async () => {
     const user = await newUser({ consent: false });
     const { page, errors, close } = await open(user, { width: 320, height: 640 });
@@ -196,6 +223,9 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     expect(await page.getByRole('link', { name: 'Manage consent' }).getAttribute('href')).toBe(
       '/profile#consent-title',
     );
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await page.goto(`${origin}/endurance?view=calendar`);
+    await page.getByRole('table').waitFor();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     expect(errors).toEqual([]);
     await close();
