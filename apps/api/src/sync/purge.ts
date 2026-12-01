@@ -15,6 +15,25 @@ export interface PurgeObjects {
   readonly remove: (keys: readonly string[]) => Promise<void>;
 }
 
+/** Several object hooks as one: each removes the keys it collected. */
+export function allObjects(...hooks: readonly PurgeObjects[]): PurgeObjects {
+  const SEPARATOR = '\u0000';
+  return {
+    async collect(tx, entity, ids) {
+      const keys: string[] = [];
+      for (const [i, hook] of hooks.entries())
+        for (const key of await hook.collect(tx, entity, ids)) keys.push(`${i}${SEPARATOR}${key}`);
+      return keys;
+    },
+    async remove(keys) {
+      for (const [i, hook] of hooks.entries()) {
+        const own = keys.filter((key) => key.startsWith(`${i}${SEPARATOR}`)).map((key) => key.slice(`${i}`.length + 1));
+        if (own.length > 0) await hook.remove(own);
+      }
+    },
+  };
+}
+
 // Tombstone retention (ADR-0004 → Tombstones): the worker removes tombstones and delivery-log rows older than
 // app.sync_retention_cutoff() (90 days) and raises the user's purge mark, which expires pull cursors below it.
 

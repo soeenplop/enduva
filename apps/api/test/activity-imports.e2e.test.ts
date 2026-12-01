@@ -182,9 +182,24 @@ describe.skipIf(auth === undefined)('activity imports API (e2e, local Supabase)'
     expect(refused.status).toBe(429);
     expect(Problem.parse(refused.body).code).toBe('rate_limited');
 
-    // Once their upload URLs have expired, abandoned imports hold no slot.
-    await admin.execute(sql`update app.activity_imports set created_at = now() - interval '2 hours 1 minute'
+    // Past their submit deadline (upload URL lifetime + 15 min), abandoned imports hold no slot.
+    await admin.execute(sql`update app.activity_imports set created_at = now() - interval '2 hours 16 minutes'
                             where user_id = ${user.userId}`);
     expect((await create(user)).status).toBe(201);
+  });
+
+  it('accepts a submit until the deadline and fails the import after it', async () => {
+    const user = await newUser();
+    const late = ActivityImportUpload.parse((await create(user)).body);
+    const onTime = ActivityImportUpload.parse((await create(user)).body);
+    for (const { upload } of [late, onTime]) expect((await put(upload.url, fit)).status).toBe(200);
+    // Uploaded just before the URL expired, submitted within the 15 minute margin.
+    await admin.execute(sql`update app.activity_imports set created_at = now() - interval '2 hours 10 minutes'
+                            where id = ${onTime.import.id}`);
+    await admin.execute(sql`update app.activity_imports set created_at = now() - interval '2 hours 16 minutes'
+                            where id = ${late.import.id}`);
+    expect((await submit(user, onTime.import.id)).body).toMatchObject({ status: 'queued' });
+    expect((await submit(user, late.import.id)).body).toMatchObject({ status: 'failed', error: 'upload_missing' });
+    expect(await jobs(late.import.id)).toEqual([]);
   });
 });

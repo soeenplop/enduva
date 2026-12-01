@@ -27,6 +27,16 @@ export const importObjectPath = (userId: string, importId: string) =>
 
 /** How long Supabase's signed upload URLs stay valid; an import still awaiting its file after this never gets one. */
 export const SIGNED_UPLOAD_LIFETIME_HOURS = 2;
+/**
+ * An import may be submitted until this many minutes after it was created: the upload URL's lifetime plus a margin for
+ * an upload that finished just before the URL expired. Later, submit fails it with `upload_missing`.
+ */
+export const SUBMIT_DEADLINE_MINUTES = SIGNED_UPLOAD_LIFETIME_HOURS * 60 + 15;
+/**
+ * The worker's cleanup fails imports still awaiting their file only after this many minutes, well after the submit
+ * deadline, so it never fails (and sweeps the file of) an import a client can still submit.
+ */
+export const UPLOAD_ABANDONED_MINUTES = SUBMIT_DEADLINE_MINUTES + 15;
 
 /**
  * Cancels the user's unfinished imports (task 0.13a: nothing processes health data after a withdrawal): they fail with
@@ -120,7 +130,7 @@ export class ActivityImportsController {
       sql`select count(*)::int as open from app.activity_imports
           where user_id = app.current_user_id() and (status in ('queued', 'parsing')
             or status = 'awaiting_upload'
-              and created_at > now() - make_interval(hours => ${SIGNED_UPLOAD_LIFETIME_HOURS}))`,
+              and created_at > now() - make_interval(mins => ${SUBMIT_DEADLINE_MINUTES}))`,
     );
     if (rows[0]!.open >= ACTIVITY_IMPORT_MAX_OPEN) throw new ProblemException('rate_limited');
     const row = (await one(
@@ -144,13 +154,20 @@ export class ActivityImportsController {
 
   /**
    * Queues the uploaded file for parsing: app.submit_activity_import() turns the row `queued` and inserts its job in
-   * one statement. Idempotent: an import past `awaiting_upload` is returned as it is. Needs the health-data consent.
+   * one statement. Idempotent: an import past `awaiting_upload` is returned as it is. After the submit deadline (the
+   * upload URL's lifetime plus 15 minutes) it fails with `upload_missing`. Needs the health-data consent.
    */
   @Post(':id/submit')
   @HttpCode(202)
   @Header('Cache-Control', 'no-store')
   async submit(@RequestTx() tx: Transaction, @Param('id', new ParseUUIDPipe()) id: string): Promise<ActivityImport> {
     await assertHealthDataConsent(tx);
+    // Past the submit deadline the import fails instead, so the worker's cleanup (later still) and a submit never race.
+    await tx.execute(
+      sql`update app.activity_imports set status = 'failed', error = 'upload_missing'
+          where id = ${id} and status = 'awaiting_upload'
+            and created_at <= now() - make_interval(mins => ${SUBMIT_DEADLINE_MINUTES})`,
+    );
     await tx.execute(sql`select app.submit_activity_import(${id})`);
     return this.get(tx, id);
   }

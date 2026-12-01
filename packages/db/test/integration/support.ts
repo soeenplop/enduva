@@ -227,7 +227,7 @@ export const TABLE_CASES: readonly TableCase[] = [
     freshUser: undefined,
     access: {
       enduva_api: { insert: true, ...NO_UPDATE_OR_DELETE },
-      enduva_worker: { insert: false, set: undefined, delete: 'expired' },
+      enduva_worker: { insert: true, set: undefined, delete: 'expired' },
     },
   },
   {
@@ -239,7 +239,7 @@ export const TABLE_CASES: readonly TableCase[] = [
     seeded: 2,
     access: {
       enduva_api: { insert: true, set: 'title = title', delete: false },
-      enduva_worker: { insert: false, set: undefined, delete: 'expired' },
+      enduva_worker: { insert: true, set: 'deleted_at = deleted_at', delete: 'expired' },
     },
   },
   {
@@ -249,7 +249,7 @@ export const TABLE_CASES: readonly TableCase[] = [
     freshUser: undefined,
     access: {
       enduva_api: { insert: true, set: 'preview = preview', delete: false },
-      enduva_worker: { insert: false, ...NO_UPDATE_OR_DELETE },
+      enduva_worker: { insert: true, set: 'preview = preview', delete: false },
     },
   },
   {
@@ -260,7 +260,7 @@ export const TABLE_CASES: readonly TableCase[] = [
     freshUser: undefined,
     access: {
       enduva_api: { insert: true, set: 'status = status', delete: false },
-      enduva_worker: { insert: false, set: 'status = status', delete: false },
+      enduva_worker: { insert: false, set: 'status = status', delete: true },
     },
   },
 ];
