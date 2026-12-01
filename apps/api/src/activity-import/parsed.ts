@@ -163,7 +163,11 @@ const mean = (xs: readonly number[]) => (xs.length === 0 ? null : xs.reduce((a, 
 const max = (xs: readonly number[]) => (xs.length === 0 ? null : xs.reduce((a, b) => (b > a ? b : a)));
 
 /** The file's totals, with what it doesn't state derived from the stream (packages/domain). */
-function totalsOf(file: ParsedFile, stream: ActivityStream): { [K in keyof Totals]-?: number | null } {
+function totalsOf(
+  file: ParsedFile,
+  stream: ActivityStream,
+  lapsEndS: number,
+): { [K in keyof Totals]-?: number | null } {
   const { totals } = file;
   const minSpeedMps = MOVING_SPEED_THRESHOLD_MPS[file.sport];
   const distance = cumulativeDistance(stream);
@@ -171,7 +175,8 @@ function totalsOf(file: ParsedFile, stream: ActivityStream): { [K in keyof Total
   const movingTimeS = totals.movingTimeS ?? movingTime(stream, { minSpeedMps });
   const smoothing = file.barometric ? ELEVATION_SMOOTHING.barometric : ELEVATION_SMOOTHING.gps;
   return {
-    durationS: totals.durationS ?? stream.time.at(-1)!,
+    // Elapsed time reaches the last sample or the end of the last lap, whichever is later.
+    durationS: totals.durationS ?? Math.max(stream.time.at(-1)!, lapsEndS),
     movingTimeS,
     distanceM,
     elevationGainM: totals.elevationGainM ?? elevationChange(stream, smoothing)?.gainM ?? null,
@@ -206,7 +211,8 @@ export function toActivity(file: ParsedFile, options: ToActivityOptions): Import
   const laps =
     file.laps.length <= ACTIVITY_MAX_LAPS ? file.laps : file.laps.filter((lap) => lap.kind !== 'pool_length');
   if (laps.length > ACTIVITY_MAX_LAPS) throw new ImportError('too_large');
-  const totals = totalsOf(file, stream as ActivityStream);
+  const lapsEndS = laps.reduce((end, lap) => Math.max(end, (lap.startAt - startAt) / 1000 + lap.durationS), 0);
+  const totals = totalsOf(file, stream as ActivityStream, lapsEndS);
   const parsed = ActivityDataSchema.safeParse({
     sport: file.sport,
     subType: file.subType,
