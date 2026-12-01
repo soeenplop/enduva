@@ -181,10 +181,7 @@ async function replayConsent(tx: Transaction, { event, since, withdrawals, lastG
   // logged before it must not start the grace period (that would shorten it, possibly to nothing). Comparisons run in
   // Postgres so stored microsecond precision is preserved. And a logged grant is reconstructed only if it is newer
   // than any restored withdrawal, so a later no-op withdrawal cannot recreate an obsolete grant and restart the clock.
-  const withdrawalValues = sql.join(
-    withdrawals.map((at, index) => sql`(${at}::timestamptz, ${index})`),
-    sql`, `,
-  );
+  const withdrawalsJson = JSON.stringify(withdrawals);
   const lastGrantAt = lastGrant?.recordedAtText ?? null;
   const { rows } = await tx.execute<{
     active: boolean;
@@ -202,10 +199,11 @@ async function replayConsent(tx: Transaction, { event, since, withdrawals, lastG
         ),
         chosen as (
           select coalesce(
-            (select w from (values ${withdrawalValues}) as t(w, ord)
+            (select t.w::timestamptz
+             from jsonb_array_elements_text(${withdrawalsJson}::jsonb) with ordinality as t(w, ord)
              cross join state
-             where state.max_granted is null or w >= state.max_granted
-             order by ord limit 1),
+             where state.max_granted is null or t.w::timestamptz >= state.max_granted
+             order by t.ord limit 1),
             ${since}::timestamptz
           ) as began
         )

@@ -312,23 +312,27 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
         source: 'web',
       });
     const pause = () => new Promise((resolve) => setTimeout(resolve, 20));
-    // Logged: withdrawn at T1. Logging off: granted again at T2 (the backup holds it). Logging on: withdrawn at T3, and
-    // a no-op withdrawal at T4.
+    // Logged: withdrawn at T0 and T1. Logging off: granted again at T2 (the backup holds it). Logging on: 9 withdrawals
+    // (indices 2..10) so ordinal ordering is verified numerically (2 before 10).
+    await withdraw();
+    await pause();
     await withdraw();
     await pause();
     await grantRow(userId, 'health_data');
     await pause();
-    await withdraw();
-    await pause();
-    await withdraw();
+    for (let i = 0; i < 9; i += 1) {
+      await withdraw();
+      if (i < 8) await pause();
+    }
     const times: Date[] = [];
     for await (const event of log.events()) if (event.userId === userId) times.push(event.recordedAt);
+    expect(times).toHaveLength(11);
 
     await replayPrivacyLog(log, deps());
-    // T3, not T1 (clamped to the grant at T2): the grace period never starts before the withdrawal that began it.
-    expect(await revokedAt(userId, 'health_data')).toEqual(times[1]);
+    // Index 2 (the first withdrawal after the restored grant), not index 0/1 or index 10.
+    expect(await revokedAt(userId, 'health_data')).toEqual(times[2]);
     await replayPrivacyLog(log, deps());
-    expect(await revokedAt(userId, 'health_data')).toEqual(times[1]);
+    expect(await revokedAt(userId, 'health_data')).toEqual(times[2]);
   });
 
   it('never recreates an obsolete logged grant or restarts the grace period on a no-op withdrawal after a restored withdrawal', async () => {
