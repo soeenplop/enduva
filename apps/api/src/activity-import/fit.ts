@@ -67,7 +67,11 @@ function poolLengthSamples(lengths: unknown, poolLengthM: number | undefined): S
   if (active.length === 0 || poolLengthM === undefined || poolLengthM <= 0) return [];
   const samples: Sample[] = [{ at: active[0]!.startAt, distance: 0 }];
   active.forEach((length, i) =>
-    samples.push({ at: length.startAt + length.durationS * 1000, distance: (i + 1) * poolLengthM, speed: length.speed }),
+    samples.push({
+      at: length.startAt + length.durationS * 1000,
+      distance: (i + 1) * poolLengthM,
+      speed: length.speed,
+    }),
   );
   return samples;
 }
