@@ -7,6 +7,7 @@ import SwiftUI
 struct OnboardingView: View {
     let auth: AuthModel
     let consents: ConsentsModel
+    let healthSync: HealthSyncController
     let etag: String
     let onDone: () -> Void
 
@@ -15,10 +16,17 @@ struct OnboardingView: View {
     @State private var failure: ProfileSave?
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(auth: AuthModel, consents: ConsentsModel, etag: String, onDone: @escaping () -> Void, answers: OnboardingModel)
-    {
+    init(
+        auth: AuthModel,
+        consents: ConsentsModel,
+        healthSync: HealthSyncController,
+        etag: String,
+        onDone: @escaping () -> Void,
+        answers: OnboardingModel
+    ) {
         self.auth = auth
         self.consents = consents
+        self.healthSync = healthSync
         self.etag = etag
         self.onDone = onDone
         _flow = State(initialValue: OnboardingFlow(consents: consents, answers: answers))
@@ -102,8 +110,30 @@ struct OnboardingView: View {
                 ForEach(ProfileGoal.allCases, id: \.self) { goal in GoalOption(goal: goal, goals: $answers.goals) }
             }
         case .healthKit:
-            // Asked for with HealthKit import (task 1.3a); `healthKitAvailable` is false until then.
-            EmptyView()
+            StepIntro(
+                systemImage: "heart.fill",
+                title: "onboarding.healthKit.title",
+                text: "onboarding.healthKit.text")
+            FjordCard(spacing: 12) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(verbatim: "Apple Health").font(.manrope(18, relativeTo: .headline))
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    StatusBadge(
+                        text: healthSync.authorizationState == .requested
+                            ? "settings.connected" : "settings.notConnected",
+                        color: healthSync.authorizationState == .requested ? Palette.primary : Palette.muted)
+                }
+                Text("onboarding.healthKit.categories").font(.footnote).foregroundStyle(Palette.muted)
+                if healthSync.authorizationState != .requested {
+                    Button("onboarding.healthKit.connect") {
+                        Task { await healthSync.connect(auth: auth, consents: consents) }
+                    }
+                    .buttonStyle(.fjordPrimary)
+                    .disabled(healthSync.isWorking)
+                }
+            }
+            NoteBox(text: "onboarding.healthKit.note")
         case .ai:
             StepIntro(systemImage: "sparkles", title: "onboarding.ai.title", text: "onboarding.ai.text")
             FjordCard { ConsentCard(model: consents, purpose: .ai_nutrition) }
