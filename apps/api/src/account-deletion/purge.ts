@@ -147,6 +147,23 @@ export async function runPendingDeletions(
   return { failed, waiting };
 }
 
+/**
+ * Serializes the transaction user's account status with deletion: the AI egress gate takes it `shared` before it reads
+ * the status (and holds it through the provider call), and both deletion-marker writers (`DELETE /v1/me`,
+ * `ensureDeletionMarker`) take it `exclusive` before they insert the marker. So a deletion either commits before the
+ * gate reads the status, and the gate sees it, or waits until the call has ended. A transaction-scoped advisory lock
+ * on the user ID, released at commit or rollback. Lock order: this lock first, then any consent row; the writers lock
+ * no consent row, so no cycle is possible.
+ */
+export async function lockAccountStatus(tx: Transaction, mode: 'shared' | 'exclusive'): Promise<void> {
+  const key = sql`pg_catalog.hashtextextended('app.account:' || app.current_user_id()::text, 0)`;
+  await tx.execute(
+    mode === 'shared'
+      ? sql`select pg_catalog.pg_advisory_xact_lock_shared(${key})`
+      : sql`select pg_catalog.pg_advisory_xact_lock(${key})`,
+  );
+}
+
 /** The user still has a profile and hasn't asked for deletion. For worker transactions acting for that user. */
 export async function isAccountActive(tx: Transaction): Promise<boolean> {
   const { rows } = await tx.execute<{ active: boolean }>(

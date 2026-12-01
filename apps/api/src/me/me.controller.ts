@@ -4,6 +4,7 @@ import { profiles, type Transaction } from '@enduva/db';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Response } from 'express';
 
+import { lockAccountStatus } from '../account-deletion/purge.js';
 import { assertHealthDataConsent } from '../consent/consent.js';
 import { type IdentifiedRequest, RequestTx } from '../db/request-transaction.js';
 import { accountDeletionEventId } from '../privacy-log/log.js';
@@ -107,7 +108,9 @@ export class MeController {
     // finds the event and records the deletion itself (src/account-deletion/reconcile.ts).
     const userId = request.claims!.sub;
     await recordPrivacyEvent(this.privacyLog, tx, { type: 'account_deletion', userId }, accountDeletionEventId(userId));
-    // The worker may have recorded it from the log meanwhile (src/account-deletion/reconcile.ts).
+    // The worker may have recorded it from the log meanwhile (src/account-deletion/reconcile.ts). The lock waits for
+    // an AI provider call in flight, which checked the account before this commit.
+    await lockAccountStatus(tx, 'exclusive');
     await tx.execute(
       sql`insert into app.account_deletions (user_id) values (app.current_user_id()) on conflict do nothing`,
     );
