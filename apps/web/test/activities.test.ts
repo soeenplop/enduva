@@ -8,6 +8,7 @@ import {
   isDay,
   isMonth,
   isoWeekOf,
+  offsetAt,
   startOfDay,
   weekStart,
 } from '../src/activities/time';
@@ -58,6 +59,32 @@ describe('days', () => {
     expect(isoWeekOf(day)).toBe(week);
   });
 
+  it('starts every day of every zone at its earliest instant', () => {
+    // Every IANA zone, for years with many clock changes: a day starts on its date, and 1 ms earlier is the day before.
+    // The days around each change of the zone's offset (sampled at UTC noon) are all checked, the others weekly.
+    const check = (zone: string, day: string, scan = false) => {
+      const start = startOfDay(day, zone);
+      expect(dayOf(start, zone), `${zone} ${day}`).toBe(day);
+      expect(dayOf(new Date(start.getTime() - 1), zone), `${zone} ${day}`).toBe(addDays(day, -1));
+      // Around a change, no minute of the 90 before is already on that date (a repeated midnight's first one).
+      if (scan)
+        for (let minute = 1; minute <= 90; minute++)
+          expect(dayOf(new Date(start.getTime() - minute * 60_000), zone), `${zone} ${day} −${minute} min`).not.toBe(
+            day,
+          );
+    };
+    for (const zone of Intl.supportedValuesOf('timeZone'))
+      for (const year of [2009, 2024, 2026]) {
+        let previous = Number.NaN;
+        for (let day = `${year}-01-01`, n = 0; day < `${year + 1}-01-01`; day = addDays(day, 1), n++) {
+          const offset = offsetAt(Date.parse(`${day}T12:00:00Z`), zone);
+          if (offset !== previous) for (const d of [-1, 0, 1]) check(zone, addDays(day, d), true);
+          else if (n % 7 === 0) check(zone, day);
+          previous = offset;
+        }
+      }
+  }, 60_000);
+
   it('finds the day of an instant in a time zone', () => {
     expect(dayOf('2026-11-29T23:30:00Z', 'Europe/Berlin')).toBe('2026-11-30');
     expect(dayOf('2026-11-29T23:30:00Z', 'America/New_York')).toBe('2026-11-29');
@@ -78,6 +105,8 @@ describe('days', () => {
     ['2024-04-07', 'America/Santiago', '2024-04-07T04:00:00.000Z'],
     ['2024-03-31', 'Asia/Beirut', '2024-03-30T22:00:00.000Z'],
     ['2024-10-27', 'Asia/Beirut', '2024-10-26T22:00:00.000Z'],
+    // Back from 00:01 to 23:01: midnight happens twice, and the day starts at the first one.
+    ['2009-11-01', 'America/St_Johns', '2009-11-01T02:30:00.000Z'],
   ])('%s starts in %s at %s', (day, zone, instant) => {
     const start = startOfDay(day, zone);
     expect(start.toISOString()).toBe(instant);

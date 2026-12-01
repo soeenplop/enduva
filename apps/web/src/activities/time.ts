@@ -31,15 +31,49 @@ export function dayOf(instant: Date | string, timeZone: string): Day {
   return format.format(new Date(instant));
 }
 
+const clockFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** How far `timeZone`'s wall clock is ahead of UTC at `instant`, in milliseconds (whole seconds). */
+export function offsetAt(instant: number, timeZone: string): number {
+  let format = clockFormats.get(timeZone);
+  if (format === undefined) {
+    format = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    });
+    clockFormats.set(timeZone, format);
+  }
+  const part = Object.fromEntries(format.formatToParts(instant).map((p) => [p.type, Number(p.value)]));
+  const wall = Date.UTC(part['year']!, part['month']! - 1, part['day'], part['hour'], part['minute'], part['second']);
+  return wall - Math.floor(instant / 1000) * 1000;
+}
+
+const HOUR = 3_600_000;
+
 /**
- * The first instant of `day` in `timeZone`: usually local midnight, but the end of the jump where a zone skips
- * midnight (America/Santiago, Asia/Beirut). Found by bisection: the local day only moves forward, and 15 hours either
- * side of UTC midnight are always the day before and the day itself, as zone offsets lie within ±14 hours.
+ * The earliest instant whose local date in `timeZone` is `day`. Usually local midnight; where the clock goes back
+ * across midnight (America/St_Johns, Nov 2009) midnight happens twice and the first one counts; where midnight is
+ * skipped (America/Santiago, Asia/Beirut) the day starts at the end of the jump.
  */
 export function startOfDay(day: Day, timeZone: string): Date {
   const wall = toUtc(day).getTime();
-  let before = wall - 15 * 3_600_000;
-  let from = wall + 15 * 3_600_000;
+  // Each offset the zone has around the day gives a candidate midnight; a real one shows 00:00:00 on its own clock.
+  const offsets = new Set([-24, -12, 0, 12, 24].map((h) => offsetAt(wall + h * HOUR, timeZone)));
+  const midnights = [...offsets]
+    .map((offset) => wall - offset)
+    .filter((instant) => offsetAt(instant, timeZone) === wall - instant)
+    .sort((a, b) => a - b);
+  if (midnights[0] !== undefined) return new Date(midnights[0]);
+  // No local midnight: the first instant of the day, by bisection. Around a skipped midnight the local date only
+  // moves forward, and 15 hours either side of UTC midnight are the day before and the day itself (offsets ≤ ±14 h).
+  let before = wall - 15 * HOUR;
+  let from = wall + 15 * HOUR;
   // Zone transitions fall on whole seconds.
   while (from - before > 1000) {
     const mid = before + Math.floor((from - before) / 2000) * 1000;
