@@ -16,6 +16,7 @@ const errorMessages: Record<ImportUiError, () => string> = {
   too_large: m.import_error_too_large,
   upload_failed: m.import_error_upload_failed,
   consent_required: m.import_error_consent_required,
+  cancelled: m.import_error_cancelled,
   rate_limited: m.import_error_rate_limited,
   unavailable: m.import_error_unavailable,
   invalid_file: m.import_error_invalid_file,
@@ -30,6 +31,10 @@ const errorMessages: Record<ImportUiError, () => string> = {
 
 export const importErrorMessage = (code: ImportUiError): string => errorMessages[code]();
 
+/** Whether `item` is a user-cancelled upload (`status = 'failed', error = 'cancelled'`). */
+export const isCancelledImport = (item: Pick<ActivityImport, 'status' | 'error'>): boolean =>
+  item.status === 'failed' && item.error === 'cancelled';
+
 /** Whether re-uploading the exact same file makes sense after `code`. */
 export function isRetryableImportError(code: ImportUiError): boolean {
   return (
@@ -42,9 +47,10 @@ export function isRetryableImportError(code: ImportUiError): boolean {
   );
 }
 
-/** Label for an import's current status (distinguishing duplicates from new imports). */
-export function importStatusLabel(item: Pick<ActivityImport, 'status' | 'duplicate'>): string {
+/** Label for an import's current status (distinguishing duplicates and user cancellations). */
+export function importStatusLabel(item: Pick<ActivityImport, 'status' | 'duplicate' | 'error'>): string {
   if (item.status === 'done') return item.duplicate ? m.import_status_duplicate() : m.import_status_done();
+  if (isCancelledImport(item)) return m.import_status_cancelled();
   const labels = {
     awaiting_upload: m.import_status_awaiting_upload,
     queued: m.import_status_queued,

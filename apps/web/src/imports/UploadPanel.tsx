@@ -1,5 +1,5 @@
 import type { ActivityImport } from '@enduva/api-client';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { type ChangeEvent, type DragEvent, useEffect, useId, useRef, useState } from 'react';
 import { card, primaryButton, secondaryButton, useHydrated } from '../components/form';
@@ -7,42 +7,44 @@ import { Icon } from '../components/icons';
 import { consentsQuery } from '../consent/queries';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { createImport, type ImportList, submitImport } from './functions';
-import { importErrorMessage, importFormatLabel, type ImportUiError, isRetryableImportError } from './messages';
-import { importsQuery } from './queries';
+import { runUploadFlow, type TransferStep } from './flow';
+import { cancelImport, createImport, type ImportList, submitImport } from './functions';
 import {
-  ACCEPT_EXTENSIONS,
-  formatBytes,
-  isImportPending,
-  uploadFileToSignedUrl,
-  upsertImport,
-  validateImportFile,
-} from './upload';
+  importErrorMessage,
+  importFormatLabel,
+  type ImportUiError,
+  isCancelledImport,
+  isRetryableImportError,
+} from './messages';
+import { IMPORT_POLL_MS, importByIdQuery, importsQuery } from './queries';
+import { ACCEPT_EXTENSIONS, formatBytes, isImportPending, uploadFileToSignedUrl, upsertImport } from './upload';
 
 type UploadState =
   | { phase: 'ready' }
-  | { phase: 'transfer'; step: 'creating' | 'uploading' | 'submitting'; file: File; loaded: number; total: number }
+  | { phase: 'transfer'; step: TransferStep; file: File; loaded: number; total: number }
   | { phase: 'polling'; importId: string; file: File }
   | { phase: 'done'; item: ActivityImport; file: File }
   | { phase: 'cancelled'; file: File }
   | { phase: 'error'; code: ImportUiError; file?: File; retryable: boolean };
 
+function handleSessionError(error: 'signed_out' | 'account_changed'): void {
+  if (error === 'signed_out') window.location.assign('/sign-in?redirect=%2Fendurance%2Fupload');
+  else window.location.reload();
+}
+
 /**
  * Interactive FIT / GPX / TCX upload card following the Stitch "Web · Ausdauer · FIT/GPX/TCX-Upload" states:
- * drop zone → XHR byte progress (cancellable) → parse status polling → done/duplicate or error with retry.
+ * drop zone → XHR byte progress (cancellable on client & server) → per-ID parse status polling → done/duplicate or
+ * error with retry.
  */
 export function UploadPanel({
   userId,
   timeZone,
   consentGranted,
-  imports,
-  onPollingChange,
 }: Readonly<{
   userId: string;
   timeZone: string;
   consentGranted: boolean;
-  imports: readonly ActivityImport[];
-  onPollingChange: (polling: boolean) => void;
 }>) {
   const queryClient = useQueryClient();
   const hydrated = useHydrated();
@@ -56,39 +58,68 @@ export function UploadPanel({
   // Abort any in-flight upload on unmount so no orphan transfer continues after navigation.
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  // Derive the effective display state from the polled imports list when waiting for the worker to finish parsing.
-  const trackedImport = state.phase === 'polling' ? imports.find((item) => item.id === state.importId) : undefined;
-  const view: UploadState =
-    state.phase === 'polling' && trackedImport?.status === 'done'
-      ? { phase: 'done', item: trackedImport, file: state.file }
-      : state.phase === 'polling' && trackedImport?.status === 'failed'
-        ? {
-            phase: 'error',
-            code: trackedImport.error ?? 'internal_error',
-            file: state.file,
-            retryable: isRetryableImportError(trackedImport.error ?? 'internal_error'),
-          }
-        : state;
+  // Poll the active import by its own ID (`GET /v1/activity-imports/:id`) so newer imports from other sessions can
+  // never displace it from the latest-50 history window.
+  const pollingId = state.phase === 'polling' ? state.importId : null;
+  const activeImport = useQuery({
+    ...importByIdQuery(userId, pollingId ?? '00000000-0000-0000-0000-000000000000'),
+    enabled: hydrated && pollingId !== null,
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (data === undefined) return IMPORT_POLL_MS;
+      if (data === null || data === 'account_changed' || data === 'not_found') return false;
+      return isImportPending(data) ? IMPORT_POLL_MS : false;
+    },
+  });
 
-  const isPolling = view.phase === 'polling' && (trackedImport === undefined || isImportPending(trackedImport));
+  const activeData = pollingId === null ? undefined : activeImport.data;
+  const trackedImport =
+    activeData !== undefined && activeData !== null && activeData !== 'account_changed' && activeData !== 'not_found'
+      ? activeData
+      : undefined;
+
   useEffect(() => {
-    onPollingChange(isPolling);
-  }, [isPolling, onPollingChange]);
+    if (activeData === null) handleSessionError('signed_out');
+    else if (activeData === 'account_changed') handleSessionError('account_changed');
+  }, [activeData]);
 
-  // Synchronize external query caches when a tracked import reaches a terminal status.
+  // Derive the effective display state directly from the per-ID query when polling.
+  const view: UploadState =
+    state.phase === 'polling' && activeData === 'not_found'
+      ? { phase: 'error', code: 'unavailable', file: state.file, retryable: true }
+      : state.phase === 'polling' && trackedImport?.status === 'done'
+        ? { phase: 'done', item: trackedImport, file: state.file }
+        : state.phase === 'polling' && trackedImport !== undefined && isCancelledImport(trackedImport)
+          ? { phase: 'cancelled', file: state.file }
+          : state.phase === 'polling' && trackedImport?.status === 'failed'
+            ? {
+                phase: 'error',
+                code: trackedImport.error ?? 'internal_error',
+                file: state.file,
+                retryable: isRetryableImportError(trackedImport.error ?? 'internal_error'),
+              }
+            : state;
+
+  const importsKey = importsQuery(userId).queryKey;
+
+  // Synchronize external query caches when the per-ID query reaches a terminal status.
   const trackedId = trackedImport?.id;
   const trackedStatus = trackedImport?.status;
   const trackedError = trackedImport?.error;
   useEffect(() => {
-    if (trackedId === undefined) return;
+    if (trackedId === undefined || trackedImport === undefined) return;
+    if (trackedStatus === 'done' || trackedStatus === 'failed') {
+      queryClient.setQueryData<ImportList>(importsKey, (current) =>
+        Array.isArray(current) ? upsertImport(current, trackedImport) : [trackedImport],
+      );
+      void queryClient.invalidateQueries({ queryKey: importsKey });
+    }
     if (trackedStatus === 'done') {
       void queryClient.invalidateQueries({ queryKey: ['activities', userId] });
     } else if (trackedStatus === 'failed' && trackedError === 'consent_required') {
       void queryClient.invalidateQueries({ queryKey: consentsQuery(userId).queryKey });
     }
-  }, [queryClient, trackedError, trackedId, trackedStatus, userId]);
-
-  const importsKey = importsQuery(userId).queryKey;
+  }, [importsKey, queryClient, trackedError, trackedId, trackedImport, trackedStatus, userId]);
 
   function cacheImport(item: ActivityImport) {
     queryClient.setQueryData<ImportList>(importsKey, (current) =>
@@ -96,107 +127,58 @@ export function UploadPanel({
     );
   }
 
-  function handleSessionError(error: 'signed_out' | 'account_changed'): void {
-    if (error === 'signed_out') window.location.assign('/sign-in?redirect=%2Fendurance%2Fupload');
-    else window.location.reload();
-  }
-
   async function startUpload(file: File) {
     if (!consentGranted) return;
-    const check = validateImportFile(file);
-    if (!check.ok) {
-      setState({ phase: 'error', code: check.error, file, retryable: false });
-      return;
-    }
 
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
 
-    setState({ phase: 'transfer', step: 'creating', file, loaded: 0, total: file.size });
-    const created = await createImport({ data: { userId, timeZone } }).catch(
-      () => ({ ok: false, error: 'unavailable' }) as const,
-    );
-    if (abortRef.current !== controller) return;
-    if (controller.signal.aborted) {
-      setState({ phase: 'cancelled', file });
-      return;
-    }
-    if (!created.ok) {
-      if (created.error === 'signed_out' || created.error === 'account_changed')
-        return handleSessionError(created.error);
-      if (created.error === 'consent_required')
-        void queryClient.invalidateQueries({ queryKey: consentsQuery(userId).queryKey });
-      setState({
-        phase: 'error',
-        code: created.error,
-        file,
-        retryable: isRetryableImportError(created.error),
-      });
-      return;
-    }
-    if (file.size > created.upload.maxBytes) {
-      setState({ phase: 'error', code: 'too_large', file, retryable: false });
-      return;
-    }
-
-    cacheImport(created.import);
-    setState({ phase: 'transfer', step: 'uploading', file, loaded: 0, total: file.size });
-
-    const uploaded = await uploadFileToSignedUrl(created.upload.url, file, {
-      signal: controller.signal,
+    const outcome = await runUploadFlow(file, controller.signal, {
+      create: () => createImport({ data: { userId, timeZone } }),
+      upload: (url, blob, options) => uploadFileToSignedUrl(url, blob, options),
+      submit: (importId) => submitImport({ data: { userId, importId } }),
+      cancel: (importId) => cancelImport({ data: { userId, importId } }),
+      onStep: (step) => {
+        if (abortRef.current !== controller) return;
+        setState({
+          phase: 'transfer',
+          step,
+          file,
+          loaded: step === 'submitting' ? file.size : 0,
+          total: file.size,
+        });
+      },
       onProgress: (loaded, total) => {
         if (abortRef.current !== controller) return;
         setState((prev) =>
           prev.phase === 'transfer' && prev.step === 'uploading' ? { ...prev, loaded, total } : prev,
         );
       },
+      onImportUpdate: cacheImport,
+      onHistoryInvalidate: () => void queryClient.invalidateQueries({ queryKey: importsKey }),
+      onSessionError: handleSessionError,
     });
+
     if (abortRef.current !== controller) return;
-    if (!uploaded.ok) {
-      if (uploaded.error === 'cancelled') {
-        setState({ phase: 'cancelled', file });
-        return;
-      }
-      setState({
-        phase: 'error',
-        code: uploaded.error,
-        file,
-        retryable: isRetryableImportError(uploaded.error),
-      });
-      return;
-    }
-    if (controller.signal.aborted) {
+    if (outcome.kind === 'session_error') return handleSessionError(outcome.error);
+    if (outcome.kind === 'cancelled') {
       setState({ phase: 'cancelled', file });
       return;
     }
-
-    setState({ phase: 'transfer', step: 'submitting', file, loaded: file.size, total: file.size });
-    const submitted = await submitImport({ data: { userId, importId: created.import.id } }).catch(
-      () => ({ ok: false, error: 'unavailable' }) as const,
-    );
-    if (abortRef.current !== controller) return;
-    if (!submitted.ok) {
-      if (submitted.error === 'signed_out' || submitted.error === 'account_changed')
-        return handleSessionError(submitted.error);
-      if (submitted.error === 'consent_required')
+    if (outcome.kind === 'error') {
+      if (outcome.code === 'consent_required')
         void queryClient.invalidateQueries({ queryKey: consentsQuery(userId).queryKey });
-      const code: ImportUiError = submitted.error === 'not_found' ? 'unavailable' : submitted.error;
-      setState({ phase: 'error', code, file, retryable: isRetryableImportError(code) });
+      setState({ phase: 'error', code: outcome.code, file, retryable: outcome.retryable });
       return;
     }
-
-    cacheImport(submitted.import);
-    if (submitted.import.status === 'done') {
+    if (outcome.kind === 'done') {
       void queryClient.invalidateQueries({ queryKey: ['activities', userId] });
-      setState({ phase: 'done', item: submitted.import, file });
-    } else if (submitted.import.status === 'failed') {
-      const code = submitted.import.error ?? 'internal_error';
-      if (code === 'consent_required') void queryClient.invalidateQueries({ queryKey: consentsQuery(userId).queryKey });
-      setState({ phase: 'error', code, file, retryable: isRetryableImportError(code) });
-    } else {
-      setState({ phase: 'polling', importId: submitted.import.id, file });
+      setState({ phase: 'done', item: outcome.import, file });
+      return;
     }
+    queryClient.setQueryData(importByIdQuery(userId, outcome.import.id).queryKey, outcome.import);
+    setState({ phase: 'polling', importId: outcome.import.id, file });
   }
 
   function reset() {

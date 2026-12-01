@@ -1,13 +1,14 @@
 import type { ActivityImport } from '@enduva/api-client';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { box } from '../activities/ui';
 import { viewerQuery } from '../auth/queries';
 import { secondaryButton, useHydrated } from '../components/form';
 import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { consentsQuery } from '../consent/queries';
+import { resolveConsentGate } from '../imports/consent';
 import { ImportHistory } from '../imports/ImportHistory';
 import { IMPORT_POLL_MS, importsQuery } from '../imports/queries';
 import { isImportPending } from '../imports/upload';
@@ -45,7 +46,6 @@ const EMPTY_IMPORTS: readonly ActivityImport[] = [];
 function UploadContent({ userId, timeZone }: Readonly<{ userId: string; timeZone: string }>) {
   const queryClient = useQueryClient();
   const hydrated = useHydrated();
-  const [activePolling, setActivePolling] = useState(false);
 
   const consents = useQuery(consentsQuery(userId));
   const consentsResult = consents.data;
@@ -54,8 +54,7 @@ function UploadContent({ userId, timeZone }: Readonly<{ userId: string; timeZone
     enabled: hydrated,
     refetchInterval: (query) => {
       const data = query.state.data;
-      const hasPending = Array.isArray(data) && data.some(isImportPending);
-      return activePolling || hasPending ? IMPORT_POLL_MS : false;
+      return Array.isArray(data) && data.some(isImportPending) ? IMPORT_POLL_MS : false;
     },
   });
 
@@ -67,7 +66,7 @@ function UploadContent({ userId, timeZone }: Readonly<{ userId: string; timeZone
   }, [changed, signedOut]);
 
   const items = Array.isArray(imports.data) ? imports.data : EMPTY_IMPORTS;
-  // Invalidate the activities cache whenever a previously pending import (even one from before a reload) finishes.
+  // Invalidate the activities cache whenever a previously pending import in history (e.g. after a reload) finishes.
   const seenPending = useRef<Set<string>>(new Set());
   useEffect(() => {
     let completed = false;
@@ -82,12 +81,7 @@ function UploadContent({ userId, timeZone }: Readonly<{ userId: string; timeZone
     if (completed) void queryClient.invalidateQueries({ queryKey: ['activities', userId] });
   }, [items, queryClient, userId]);
 
-  // Block uploads while consents are still loading or explicitly off; on a transient consent-fetch error the API
-  // still enforces health-data consent authoritatively on create/submit.
-  const consentLoaded = Array.isArray(consentsResult);
-  const consentGranted = consentLoaded
-    ? consentsResult.some((c) => c.purpose === 'health_data' && c.granted)
-    : consents.isError;
+  const consentGate = resolveConsentGate({ data: consentsResult, isError: consents.isError });
 
   return (
     <>
@@ -102,7 +96,7 @@ function UploadContent({ userId, timeZone }: Readonly<{ userId: string; timeZone
         }
       />
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 lg:gap-6">
-        {consentLoaded && !consentGranted && (
+        {consentGate === 'denied' && (
           <p role="status" className={`${box} flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-4`}>
             {m.import_consent_notice()}
             <Link to="/profile" hash="consent-title" className="font-semibold text-primary underline">
@@ -110,13 +104,19 @@ function UploadContent({ userId, timeZone }: Readonly<{ userId: string; timeZone
             </Link>
           </p>
         )}
-        <UploadPanel
-          userId={userId}
-          timeZone={timeZone}
-          consentGranted={consentGranted}
-          imports={items}
-          onPollingChange={setActivePolling}
-        />
+        {consentGate === 'error' && (
+          <div role="alert" className={`${box} flex flex-wrap items-center justify-between gap-4 border-danger p-4`}>
+            <p className="text-danger">{m.import_consent_error()}</p>
+            <button
+              type="button"
+              onClick={() => void consents.refetch()}
+              className="rounded-md border border-border px-4 py-2 font-semibold hover:bg-surface-muted"
+            >
+              {m.import_retry()}
+            </button>
+          </div>
+        )}
+        <UploadPanel userId={userId} timeZone={timeZone} consentGranted={consentGate === 'granted'} />
         <ImportHistory
           items={items}
           timeZone={timeZone}
