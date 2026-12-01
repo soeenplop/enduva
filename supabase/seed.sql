@@ -102,6 +102,12 @@ values
   ('0000000b-0000-4000-8000-00000000000b', '0000000b-0000-4000-8000-0000000000b2',
     '0000000b-0000-4000-8000-0000000000b3', 'upsert', 'rejected', 'unknown_entity');
 
+-- File imports (task 1.4a): one failed import each, recent, so no worker cleanup matches it.
+insert into app.activity_imports (user_id, status, time_zone, error)
+values
+  ('0000000a-0000-4000-8000-00000000000a', 'failed', 'Europe/Berlin', 'invalid_file'),
+  ('0000000b-0000-4000-8000-00000000000b', 'failed', 'Europe/Berlin', 'invalid_file');
+
 -- Activities (task 1.1): two each, the first with a stream row, the second without (the cross-tenant suite inserts
 -- one). Synced rows are written as their own user, as the stamp trigger requires, and take a feed position.
 select set_config('request.jwt.claims', '{"sub":"0000000a-0000-4000-8000-00000000000a"}', false);

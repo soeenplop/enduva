@@ -148,6 +148,20 @@
       "when": 1796064709013,
       "tag": "20261130185149_activity_stream_revisions_security",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796096085576,
+      "tag": "20261201033445_activity_imports",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796096086056,
+      "tag": "20261201033446_activity_imports_security",
+      "breakpoints": true
     }
   ]
 }

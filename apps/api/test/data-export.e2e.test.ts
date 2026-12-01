@@ -79,6 +79,7 @@ describe.skipIf(auth === undefined)('data export (e2e, local Supabase)', () => {
           values (${userId}, gen_random_uuid(), gen_random_uuid(), 'delete', 'rejected', 'unknown_entity')`,
     );
     await seedActivity(admin, userId);
+    await admin.execute(sql`insert into app.activity_imports (user_id, time_zone) values (${userId}, 'UTC')`);
     const encoder = new TextEncoder();
     await deps.storage.upload(FILES_BUCKET, `${userId}/a.txt`, encoder.encode(`a of ${userId}`), 'text/plain');
     await deps.storage.upload(

@@ -144,6 +144,44 @@ most 1,000 laps per activity (limits above), so the largest activity fits a push
   clearing it, so an older client's queued edit doesn't wipe what a newer one wrote. The fields of this first
   version keep "absent means null".
 
+### File import (task 1.4a)
+
+A FIT, GPX or TCX file from another device (Garmin, Wahoo, COROS …) becomes an activity with its stream in the worker,
+through the same code paths as a device's sync push and stream upload.
+
+1. **Upload.** `POST /v1/activity-imports` (`timeZone`: the activity's IANA zone, as files carry an offset at most)
+   checks the health-data consent, inserts an `app.activity_imports` row (`awaiting_upload`) and returns a Supabase
+   **signed upload URL** for `activity-files/<user_id>/<import_id>` (single path, no overwrite, 2 hours). The client
+   `PUT`s the raw file there; the private bucket's `file_size_limit` (16 MiB) refuses anything larger. At most 20
+   unfinished imports per user (`429 rate_limited`).
+2. **Submit.** `POST /v1/activity-imports/{id}/submit` checks the consent again, sets the row `queued` and calls
+   `app.enqueue_activity_import()` **in the same transaction**: the pg-boss job `activity-import` (`{userId,
+   importId}`) exists exactly when the queued row committed. The API role has no access to `pgboss`; the function
+   (owner postgres, SECURITY DEFINER) inserts the job only for the caller's own `queued` import, with the queue's
+   retry and expiry settings, like pg-boss's own `send()`.
+3. **Parse.** The worker re-checks consent (`withHealthDataConsent`), marks the import `parsing`, downloads the file
+   and parses it in a **worker thread** with a heap limit and a 30 s deadline. The format is sniffed from the content
+   (FIT header, XML root), never from a name. FIT goes through `fit-file-parser` with CRC checks, GPX and TCX through
+   `txml`, which never expands entities; any DOCTYPE or ENTITY declaration is refused before parsing (no XML bombs,
+   no XXE). Samples become the stream at most once per second; totals the file doesn't state are derived with
+   packages/domain. Every failure is a code of the `ActivityImportError` contract, never parser text, so no file
+   content reaches a log or a response.
+4. **Create.** The activity is written through the sync push (`push()` with the import id as entity and mutation id,
+   so a retried job finds its own earlier result) and its stream through the same validation, revision and derived
+   data as `PUT …/streams`, in one worker transaction. **Dedup:** `source` (`fit`/`gpx`/`tcx`) plus `external_id`:
+   the FIT device's `manufacturer:serial:time_created`, otherwise `sha256:<file hash>`. A file whose activity exists
+   is `done` with `duplicate: true` and that activity's id; if that activity is a tombstone the import fails with
+   `deleted_duplicate`.
+5. **Status.** `GET /v1/activity-imports/{id}` returns `queued` / `parsing` / `done` (with `activityId`) / `failed`
+   (with `error`), polled by the upload UI (1.4b).
+
+**Retention.** The original file stays in `activity-files` as long as the import row that names it exists. An import
+that created an activity keeps its row while the activity exists (tombstone included); once the tombstone is purged
+(ADR-0004), the worker deletes the row and its file. Imports without an activity of their own (failed, duplicates,
+never uploaded) are deleted with their files after 30 days. A sweep, like the stream sweep, removes files that no row
+names after the same 1 hour grace. Export and account deletion cover rows and files through the bucket convention
+(`activity_imports` is an exported table).
+
 ### Streams are not part of the sync feed
 
 The sync record of an activity carries its summary and laps, not its streams: a push of 100 activities must stay small,
