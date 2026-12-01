@@ -253,12 +253,12 @@ export const TABLE_CASES: readonly TableCase[] = [
     },
   },
   {
-    // The API submits an import (its status); the worker records the outcome.
+    // The API creates an import (submitting goes through app.submit_activity_import()); the worker records the outcome.
     name: 'activity_imports',
     newRow: (userId) => sql`(user_id, time_zone) values (${userId}, 'Europe/Berlin')`,
     freshUser: undefined,
     access: {
-      enduva_api: { insert: true, set: 'status = status', delete: false },
+      enduva_api: { insert: true, ...NO_UPDATE_OR_DELETE },
       enduva_worker: { insert: false, set: 'status = status', delete: false },
     },
   },
