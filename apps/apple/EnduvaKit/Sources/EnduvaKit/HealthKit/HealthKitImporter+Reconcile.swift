@@ -207,21 +207,23 @@ extension HealthKitImporter {
             entry.hasRoute = true
         }
         if !Self.shouldReplaceRemoteStream(local: stream, remote: remote) {
+            // Deliberately superseded by the richer remote stream: this fingerprint never needs uploading.
             entry.streamFingerprint = try? stream.fingerprint()
             entry.streamUploaded = true
         }
         return nil
     }
 
-    /// Replaces a remote stream only if the local stream preserves every remote channel and adds new channels or more
-    /// samples. A partial local snapshot (e.g. HR-only without GPS) never overwrites a remote stream that has GPS.
+    /// Keeps the remote stream only where it has coverage the local one lacks: a channel (or the route) missing
+    /// locally, or more rows. Otherwise the local stream is uploaded, so a late sample that lands in an existing row
+    /// (same channels, same row count) still reaches the server. A partial local snapshot (e.g. HR-only without GPS)
+    /// never overwrites a remote stream that has GPS.
     static func shouldReplaceRemoteStream(local: ActivityStreamPayload, remote: RemoteActivityStreamInfo) -> Bool {
         let localChannels = local.presentChannels
         if remote.hasRoutePolyline && (!localChannels.contains("lat") || !localChannels.contains("lng")) {
             return false
         }
-        guard localChannels.isSuperset(of: remote.channels) else { return false }
-        return localChannels.count > remote.channels.count || local.time.count > remote.sampleCount
+        return localChannels.isSuperset(of: remote.channels) && local.time.count >= remote.sampleCount
     }
 
     private func loadStream(
