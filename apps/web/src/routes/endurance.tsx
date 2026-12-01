@@ -1,8 +1,11 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { ActivityList } from '../activities/ActivityList';
+import { Calendar } from '../activities/Calendar';
+import { Filters } from '../activities/Filters';
 import { validateSearch } from '../activities/search';
 import { dayDate, dayOf, isoWeekOf } from '../activities/time';
+import { WeekTotals } from '../activities/Totals';
 import { box, useAccountGuard } from '../activities/ui';
 import { viewerQuery } from '../auth/queries';
 import { PageHeader } from '../components/PageHeader';
@@ -34,8 +37,9 @@ export const Route = createFileRoute('/endurance')({
 });
 
 /**
- * "Ausdauer & Aktivitäten" of the Stitch web screens: the activity list from the activities API (task 1.1). Only real
- * data: no upload button until file upload (1.4b), no detail link until the detail page (1.6).
+ * "Ausdauer & Aktivitäten" of the Stitch web screens: weekly and monthly totals, the filter bar and the list or the
+ * month calendar, from the activities API (task 1.1). Only real data: no upload button until file upload (1.4b), no
+ * training load until 1.12c, no detail link until the detail page (1.6).
  */
 function EndurancePage() {
   // Every hook before the early return: a refetch can turn the profile into null while the page is mounted.
@@ -60,7 +64,13 @@ function EndurancePage() {
       />
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 lg:gap-6">
         <ConsentNotice userId={userId} />
-        <ActivityList userId={userId} timeZone={timeZone} search={search} />
+        <WeekTotals userId={userId} timeZone={timeZone} today={today} />
+        <Filters search={search} />
+        {search.view === 'calendar' ? (
+          <Calendar userId={userId} timeZone={timeZone} today={today} search={search} />
+        ) : (
+          <ActivityList userId={userId} timeZone={timeZone} search={search} />
+        )}
       </div>
     </>
   );
