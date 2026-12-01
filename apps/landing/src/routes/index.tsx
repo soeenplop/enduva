@@ -1,8 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { repositoryUrl } from '../../site.mjs';
 import heroImage from '../assets/hero-trail-run.jpg';
+import hero1x from '../assets/hero-trail-run.webp';
+import hero2x from '../assets/hero-trail-run@2x.webp';
 import enduranceImage from '../assets/pillar-endurance.jpg';
+import endurance1x from '../assets/pillar-endurance.webp';
+import endurance2x from '../assets/pillar-endurance@2x.webp';
 import strengthImage from '../assets/pillar-strength.jpg';
+import strength1x from '../assets/pillar-strength.webp';
+import strength2x from '../assets/pillar-strength@2x.webp';
 import { Icon, type IconName } from '../components/Icon';
 import { m } from '../paraglide/messages.js';
 import { pageHead } from '../seo';
@@ -29,6 +35,7 @@ const imageCards = [
     id: 'endurance',
     icon: 'bike',
     image: enduranceImage,
+    srcSet: `${endurance1x} 1x, ${endurance2x} 2x`,
     alt: m.tour_endurance_image_alt,
     title: m.tour_endurance_title,
     body: m.tour_endurance_body,
@@ -37,6 +44,7 @@ const imageCards = [
     id: 'strength',
     icon: 'strength',
     image: strengthImage,
+    srcSet: `${strength1x} 1x, ${strength2x} 2x`,
     alt: m.tour_strength_image_alt,
     title: m.tour_strength_title,
     body: m.tour_strength_body,
@@ -105,7 +113,10 @@ function Home() {
           </dl>
         </div>
         <figure className="hero-media">
-          <img src={heroImage} alt={m.hero_image_alt()} width={512} height={286} fetchPriority="high" />
+          <picture>
+            <source type="image/webp" srcSet={`${hero1x} 1x, ${hero2x} 2x`} />
+            <img src={heroImage} alt={m.hero_image_alt()} width={512} height={288} fetchPriority="high" />
+          </picture>
           <dl className="card example" aria-label={m.example_label()}>
             {example.map((item) => (
               <div key={item.id} className={`stat stat-${item.id}`}>
@@ -126,7 +137,10 @@ function Home() {
           <ul className="tour">
             {imageCards.map((card) => (
               <li key={card.id} className={`card tour-card tour-${card.id}`}>
-                <img src={card.image} alt={card.alt()} width={512} height={382} loading="lazy" decoding="async" />
+                <picture>
+                  <source type="image/webp" srcSet={card.srcSet} />
+                  <img src={card.image} alt={card.alt()} width={512} height={384} loading="lazy" decoding="async" />
+                </picture>
                 <div className="tour-body">
                   <TourCardTitle title={card.title()} icon={card.icon} />
                   <p>{card.body()}</p>

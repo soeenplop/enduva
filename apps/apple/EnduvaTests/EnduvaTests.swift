@@ -53,6 +53,31 @@ struct EnduvaTests {
         #expect(watch.object(forInfoDictionaryKey: "WKRunsIndependentlyOfCompanionApp") as? Bool == true)
     }
 
+    @Test(arguments: [
+        ("Alex Example", "a@example.com", "AE"), ("anna maria lee", "a@example.com", "AM"),
+        (nil, "kim@example.com", "K"), ("  ", "", "?"),
+    ])
+    func theAvatarShowsInitials(name: String?, email: String, expected: String) {
+        #expect(InitialsAvatar.initials(name: name, email: email) == expected)
+    }
+
+    /// The header's "KW" is the ISO week: 2026-01-01 (a Thursday) is in week 1, 2026-11-30 in week 49.
+    @Test func theTodayHeaderShowsTheISOWeek() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let newYear = try #require(calendar.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: 12)))
+        let monday = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 30, hour: 12)))
+        #expect(HomeView.week(of: newYear) == 1 && HomeView.week(of: monday) == 49)
+    }
+
+    /// G1.2: Settings → About links the website's data sources in the app's language, English otherwise.
+    @Test(arguments: [
+        ("de", "https://enduva.de/de/data-sources/"), ("en", "https://enduva.de/en/data-sources/"),
+        (nil, "https://enduva.de/en/data-sources/"),
+    ])
+    func theAboutLinkOpensTheDataSourcesInTheAppLanguage(language: String?, expected: String) {
+        #expect(ProfileView.dataSourcesURL(language: language).absoluteString == expected)
+    }
+
     private func watchApp() throws -> Bundle {
         try #require(Bundle(url: Bundle.main.bundleURL.appending(path: "Watch/EnduvaWatch.app")))
     }

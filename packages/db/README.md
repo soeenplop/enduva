@@ -65,6 +65,29 @@ timestamps always start at their defaults. Nothing in `app` is ever granted to `
 `service_role`. Create functions between `set role enduva_owner;` and `reset role;`, so they get enduva_owner's
 default privileges (no EXECUTE for PUBLIC), and still `revoke all … from public` on each.
 
+### Synced tables
+
+Entities that iPhone and Watch sync offline ([ADR-0004](../../docs/adr/0004-sync-protocol.md)) need, on top of the
+rules above:
+
+- Columns `id uuid` primary key (client-generated, no default), `user_id` referencing `app.profiles` with `on delete
+  cascade`, `version bigint not null default 1`, `change_seq bigint not null` (no default), `deleted_at timestamptz`,
+  `created_at` and `updated_at`.
+- An index on `(user_id, change_seq, id)` for the pull, and one on `deleted_at` (partial, `where deleted_at is not
+  null`) for the purge.
+- `create trigger sync_stamp before insert or update on … for each row execute function app.sync_stamp()`. It sets
+  `version`, `change_seq` and the timestamps; no runtime role gets a grant on them, nor on updating `id`/`user_id`.
+- The purge policies: `worker_purge_scan` (select for `enduva_worker` with no identity, `deleted_at <
+  app.sync_retention_cutoff()`) and the **restrictive** `delete_expired_only` (delete for `enduva_worker`, same
+  condition), plus `grant select, delete … to enduva_worker`. The API never deletes: a delete sets `deleted_at`.
+- Register the entity key: `insert into app.sync_entities (name) values ('<entity>')`, so the delivery log may name it.
+- Writers other than the push endpoint call `select app.sync_begin()` before their first write, so all writers of a
+  user lock in the same order. It is the only writer of the sequence; nothing else may touch `app.sync_state`.
+
+The sync suite ([`test/integration/sync.test.ts`](test/integration/sync.test.ts)) checks this for every table with a
+`change_seq` column. [`test/fixtures/sync-test-entity.sql`](test/fixtures/sync-test-entity.sql) is a complete
+example; it is test-only and lives outside the migrations.
+
 `pnpm --filter @enduva/db db:generate` printing "No schema changes" means the schema and the migrations agree.
 
 ## Querying
