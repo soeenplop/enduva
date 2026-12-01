@@ -162,7 +162,7 @@ RLS is only a safety net if the API actually runs **under** it, so:
 - **Write:** dietary energy + macros + water (per diary entry, with HK metadata linking back to Enduva IDs), body mass, Enduva strength workouts (from Watch/iPhone).
 - **Change tracking:** `HKAnchoredObjectQuery` with persisted anchors, plus `HKObserverQuery` + background delivery, so new workouts sync without opening the app.
 - **Dedupe:** each imported record stores `source = healthkit` + `external_id = HK UUID`. Workouts that Enduva wrote itself carry an Enduva ID in metadata and are skipped on import.
-- **Streams:** samples are resampled to 1 Hz (or per-sample for low-frequency data) and uploaded compressed. The server keeps the full stream plus a downsampled version for charts.
+- **Streams:** samples are resampled to 1 Hz (or per-sample for low-frequency data) and uploaded compressed. The server keeps the full stream plus a downsampled version for charts ([ADR-0003](../adr/0003-activity-streams.md): the full stream as a gzip JSON object in Storage, the chart preview, route polyline and splits in the database).
 
 ### Offline-first sync (iPhone + Watch ↔ API)
 

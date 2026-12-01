@@ -212,7 +212,7 @@ func body(_ request: URLRequest) -> [String: Any] {
 private struct APIStubState {
     var answer: (status: Int, body: String) = (200, "")
     var answers: [String: (status: Int, body: String)] = [:]
-    var getDelay: TimeInterval = 0
+    var delays: [String: TimeInterval] = [:]
     var request: APIStub.Recorded?
     var authorization: String?
 }
@@ -245,9 +245,9 @@ final class APIStub: URLProtocol, @unchecked Sendable {
             set { lock.withLock { state.answers = newValue } }
         }
         /// How long a GET answer is held back.
-        var getDelay: TimeInterval {
-            get { lock.withLock { state.getDelay } }
-            set { lock.withLock { state.getDelay = newValue } }
+        var delays: [String: TimeInterval] {
+            get { lock.withLock { state.delays } }
+            set { lock.withLock { state.delays = newValue } }
         }
         var request: Recorded? { lock.withLock { state.request } }
         var authorization: String? { lock.withLock { state.authorization } }
@@ -267,7 +267,7 @@ final class APIStub: URLProtocol, @unchecked Sendable {
             return lock.withLock {
                 state.authorization = request.value(forHTTPHeaderField: "Authorization")
                 state.request = Recorded(method: method, path: request.url?.path ?? "", body: APIStub.json(request))
-                return (state.answers[method] ?? state.answer, method == "GET" ? state.getDelay : 0)
+                return (state.answers[method] ?? state.answer, state.delays[method] ?? 0)
             }
         }
     }

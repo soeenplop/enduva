@@ -1,4 +1,13 @@
-import { consents, DatabaseError, devices, entitlements, profiles, userSettings } from '@enduva/db';
+import {
+  consents,
+  DatabaseError,
+  devices,
+  entitlements,
+  profiles,
+  syncMutations,
+  syncState,
+  userSettings,
+} from '@enduva/db';
 import { DrizzleQueryError } from 'drizzle-orm';
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
 
@@ -101,7 +110,15 @@ function sqlStateFields(code: unknown): Pick<DatabaseErrorFields, 'sqlState' | '
 }
 
 /** Every table of the schema. Add new tables here, or their errors are logged without table and constraint. */
-const schemaTables: readonly PgTable[] = [profiles, userSettings, devices, consents, entitlements];
+const schemaTables: readonly PgTable[] = [
+  profiles,
+  userSettings,
+  devices,
+  consents,
+  entitlements,
+  syncState,
+  syncMutations,
+];
 
 /**
  * Table and constraint names that may be logged: exactly the names our schema declares (drizzle-kit generates the

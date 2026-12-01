@@ -1,7 +1,7 @@
 import EnduvaKit
 import SwiftUI
 
-/// Sign-in while signed out; the profile otherwise.
+/// Sign-in while signed out; the tabs otherwise.
 struct RootView: View {
     let auth: AuthModel
 
@@ -10,7 +10,7 @@ struct RootView: View {
         case .signedOut:
             SignInView(auth: auth)
         case .signedIn(let email):
-            ProfileView(auth: auth, email: email)
+            MainView(auth: auth, email: email)
         }
     }
 }

@@ -1,11 +1,14 @@
+import { SYNC_PUSH_MAX_BYTES } from '@enduva/contracts';
 import { type DynamicModule, Module, VersioningType } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import express, { type RequestHandler } from 'express';
 import { seconds, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { Logger, LoggerModule } from 'nestjs-pino';
 import type { DestinationStream } from 'pino';
 import type { HttpLogger } from 'pino-http';
 
+import { ActivitiesModule } from './activities/activities.module.js';
 import { AppleModule } from './apple/apple.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import type { Env } from './config/env.js';
@@ -17,12 +20,16 @@ import { createHttpLogger, loggerParams } from './logging/logging.js';
 import { MeModule } from './me/me.module.js';
 import { PrivacyLogModule } from './privacy-log/privacy-log.module.js';
 import { ProblemFilter } from './problem/problem.filter.js';
+import { SYNC_ENTITIES, type SyncEntity } from './sync/entity.js';
+import { SyncModule } from './sync/sync.module.js';
 
 const HTTP_LOGGER = Symbol('enduva.http-logger');
 
 export interface AppOptions {
   /** Where logs go instead of stdout (tests). */
   readonly logDestination?: DestinationStream;
+  /** Synced entities instead of the production ones (tests). */
+  readonly syncEntities?: readonly SyncEntity[];
 }
 
 @Module({})
@@ -47,6 +54,8 @@ export class AppModule {
         ConsentModule,
         AppleModule.register(env),
         DataExportModule.register(env),
+        SyncModule.register(options.syncEntities ?? SYNC_ENTITIES),
+        ActivitiesModule.register(env),
       ],
       providers: [
         { provide: APP_FILTER, useClass: ProblemFilter },
@@ -61,6 +70,12 @@ export class AppModule {
 export function configureApp(app: NestExpressApplication, env: Env): NestExpressApplication {
   // Before init, so it runs ahead of Nest's body parser and every response gets a request ID and a log line.
   app.use(app.get<HttpLogger>(HTTP_LOGGER));
+  // A sync push may carry a whole activity with its laps (ADR-0003 → Limits): a larger JSON limit for that route only,
+  // ahead of Nest's default parser (100 KiB), which then leaves the parsed body alone. Wrapped, because Nest skips its
+  // own parser if a middleware named `jsonParser` is registered anywhere.
+  const pushParser = express.json({ limit: SYNC_PUSH_MAX_BYTES });
+  const syncPushBody: RequestHandler = (request, response, next) => pushParser(request, response, next);
+  app.use('/v1/sync/push', syncPushBody);
   app.useLogger(app.get(Logger));
   // `/v1/…` through URI versioning rather than a global prefix, so unknown paths outside /v1 also get the
   // problem+json 404.
