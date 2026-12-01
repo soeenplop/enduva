@@ -119,7 +119,7 @@ describe('schema app', () => {
           select 'function', proname::text from pg_proc
           where pronamespace = 'app'::regnamespace and pg_get_userbyid(proowner) <> 'enduva_owner'
             and oid not in ('app.auth_session_active()'::regprocedure, 'app.apple_subject()'::regprocedure,
-                            'app.enqueue_activity_import(uuid)'::regprocedure)
+                            'app.submit_activity_import(uuid)'::regprocedure)
           union all
           select 'schema', nspname::text from pg_namespace
           where nspname = 'app' and pg_get_userbyid(nspowner) like 'enduva\\_%'`,
@@ -130,7 +130,7 @@ describe('schema app', () => {
   // The session check and the Apple identity lookup read Supabase's `auth` schema, which only the migration role can
   // (ADR-0002 → Session check).
   // The sequence allocator is the third: owned by enduva_owner, so it is the only writer of the feed sequence
-  // (ADR-0004). The import enqueue is the fourth: it writes pg-boss's job table, which belongs to the migration role
+  // (ADR-0004). The import submit is the fourth: it writes pg-boss's job table, which belongs to the migration role
   // (ADR-0003 → File import).
   it('has exactly four SECURITY DEFINER functions with a safe search path', async () => {
     const rows = await query(
@@ -156,7 +156,7 @@ describe('schema app', () => {
         execute: ['enduva_api'],
       },
       {
-        function: 'app.enqueue_activity_import(uuid)',
+        function: 'app.submit_activity_import(uuid)',
         owner: 'postgres',
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 'v',
@@ -308,7 +308,7 @@ describe('runtime role grants', () => {
       'enduva_api SELECT sync_state(*)',
       'enduva_api SELECT user_settings(*)',
       'enduva_api UPDATE activities(avg_cadence, avg_heart_rate, avg_speed_mps, deleted_at, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title)',
-      'enduva_api UPDATE activity_imports(status)',
+      'enduva_api UPDATE activity_imports(error, status)',
       'enduva_api UPDATE activity_streams(channels, duration_s, preview, revision, route_polyline, sample_count, splits)',
       'enduva_api UPDATE apple_tokens(refresh_token_ciphertext)',
       'enduva_api UPDATE consents(revoked_at, revoked_source)',

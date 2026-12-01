@@ -4342,6 +4342,7 @@
               "invalid_file",
               "no_activity",
               "unsupported_sport",
+              "multiple_sessions",
               "too_large",
               "timeout",
               "deleted_duplicate",

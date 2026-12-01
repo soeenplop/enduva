@@ -253,7 +253,8 @@ export const TABLE_CASES: readonly TableCase[] = [
     },
   },
   {
-    // The API submits an import (its status); the worker records the outcome.
+    // The API creates an import, submits it through app.submit_activity_import() and cancels it on a consent
+    // withdrawal; the worker records the outcome.
     name: 'activity_imports',
     newRow: (userId) => sql`(user_id, time_zone) values (${userId}, 'Europe/Berlin')`,
     freshUser: undefined,

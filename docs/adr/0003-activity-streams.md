@@ -154,11 +154,12 @@ through the same code paths as a device's sync push and stream upload.
    **signed upload URL** for `activity-files/<user_id>/<import_id>` (single path, no overwrite, 2 hours). The client
    `PUT`s the raw file there; the private bucket's `file_size_limit` (16 MiB) refuses anything larger. At most 20
    unfinished imports per user (`429 rate_limited`).
-2. **Submit.** `POST /v1/activity-imports/{id}/submit` checks the consent again, sets the row `queued` and calls
-   `app.enqueue_activity_import()` **in the same transaction**: the pg-boss job `activity-import` (`{userId,
-   importId}`) exists exactly when the queued row committed. The API role has no access to `pgboss`; the function
-   (owner postgres, SECURITY DEFINER) inserts the job only for the caller's own `queued` import, with the queue's
-   retry and expiry settings, like pg-boss's own `send()`.
+2. **Submit.** `POST /v1/activity-imports/{id}/submit` checks the consent again and calls
+   `app.submit_activity_import()`, which turns the row `awaiting_upload` → `queued` and inserts the pg-boss job
+   `activity-import` (`{userId, importId}`) **in one statement**: exactly one job per import, and none without the
+   committed transition. The API role has no access to `pgboss`; the function (owner postgres, SECURITY DEFINER) acts
+   only on the caller's own `awaiting_upload` import, with the queue's retry and expiry settings, like pg-boss's own
+   `send()`.
 3. **Parse.** The worker re-checks consent (`withHealthDataConsent`), marks the import `parsing`, downloads the file
    and parses it in a **worker thread** with a heap limit and a 30 s deadline. The format is sniffed from the content
    (FIT header, XML root), never from a name. FIT goes through `fit-file-parser` with CRC checks, GPX and TCX through
@@ -174,6 +175,13 @@ through the same code paths as a device's sync push and stream upload.
    `deleted_duplicate`.
 5. **Status.** `GET /v1/activity-imports/{id}` returns `queued` / `parsing` / `done` (with `activityId`) / `failed`
    (with `error`), polled by the upload UI (1.4b).
+
+**Withdrawal, deletion, abandoned uploads.** A signed upload URL can't be revoked. So withdrawing the health-data
+consent cancels the user's imports that haven't been parsed in the withdrawal's own transaction (`failed`,
+`consent_required`) and removes their files; an import being parsed holds the consent lock, so the withdrawal waits
+for it. A file that still arrives through an old URL belongs to a failed import (or, after an account deletion, to no
+import at all) and is never parsed; the worker's cleanup removes such files within the hour. An import still waiting
+for its file when its URL expires (2 hours) holds no slot of the 20 and is failed with `upload_missing` by that cleanup.
 
 **Retention.** The original file stays in `activity-files` as long as the import row that names it exists. An import
 that created an activity keeps its row while the activity exists (tombstone included); once the tombstone is purged
