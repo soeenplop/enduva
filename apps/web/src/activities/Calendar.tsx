@@ -122,10 +122,16 @@ export function Calendar({
             </h3>
             <ul className="flex flex-col gap-1">
               {chosenActivities.map((a) => (
-                <li key={a.id} className="flex flex-wrap gap-x-2 text-body-md">
-                  <span className="font-semibold tabular-nums">{label(a)}</span>
-                  <span className="text-muted tabular-nums">{formatClock(a.durationS)}</span>
-                  {a.title !== null && <span className="min-w-0 break-words text-muted">{a.title}</span>}
+                <li key={a.id} className="text-body-md">
+                  <Link
+                    to="/endurance/$activityId"
+                    params={{ activityId: a.id }}
+                    className="inline-flex flex-wrap gap-x-2 rounded-sm hover:text-primary hover:underline"
+                  >
+                    <span className="font-semibold tabular-nums">{label(a)}</span>
+                    <span className="text-muted tabular-nums">{formatClock(a.durationS)}</span>
+                    {a.title !== null && <span className="min-w-0 break-words text-muted">{a.title}</span>}
+                  </Link>
                 </li>
               ))}
             </ul>
