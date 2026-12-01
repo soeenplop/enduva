@@ -2,10 +2,10 @@
 import type { LegalTexts } from './types';
 
 const email = { text: 'hello@binda.one', href: 'mailto:hello@binda.one' };
-/** Placeholder until the contact form exists (owner decision: the second contact channel is a contact form). */
+/** Second fast contact channel (§ 5 DDG, #281). */
 const contactForm = {
-  de: { text: 'Kontaktformular (folgt)', href: '#contact' },
-  en: { text: 'Contact form (coming)', href: '#contact' },
+  de: { text: 'Kontaktformular', href: '/de/contact/' },
+  en: { text: 'Contact form', href: '/en/contact/' },
 };
 const address = 'Niedersachsenring 23, 48147 Münster, Deutschland';
 const addressEn = 'Niedersachsenring 23, 48147 Münster, Germany';
@@ -41,7 +41,6 @@ export const imprint: LegalTexts = {
               ['Kontaktformular', contactForm.de],
             ],
           },
-          { todo: 'Das Kontaktformular (#281) muss vor G1 live sein; dann den Platzhalter-Link ersetzen.' },
         ],
       },
       {
@@ -102,7 +101,6 @@ export const imprint: LegalTexts = {
               ['Contact form', contactForm.en],
             ],
           },
-          { todo: 'The contact form (#281) must be live before G1; then replace the placeholder link.' },
         ],
       },
       {
