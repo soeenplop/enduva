@@ -46,4 +46,30 @@ final class ActivityListUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
     }
+
+    @MainActor func testShowsTheRouteMapChartsAndSplits() {
+        let app = launch()
+        let rows = app.buttons.matching(identifier: "activity.row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
+        rows.element(boundBy: 0).tap()
+
+        let any = app.descendants(matching: .any)
+        XCTAssertTrue(any["activity.map"].waitForExistence(timeout: 5))
+        XCTAssertTrue(any["activity.chart.pace"].exists)
+        let split = any.matching(identifier: "activity.split").firstMatch
+        for _ in 0..<5 where !split.exists { app.swipeUp() }
+        XCTAssertTrue(split.exists)
+        XCTAssertTrue(split.label.contains("1.0 km"))
+    }
+
+    @MainActor func testShowsNoMapForAnActivityWithoutAStream() {
+        let app = launch()
+        let rows = app.buttons.matching(identifier: "activity.row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
+        rows.element(boundBy: 1).tap()
+
+        XCTAssertTrue(app.staticTexts["activity.title"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["activity.map"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["activity.chart.speed"].exists)
+    }
 }

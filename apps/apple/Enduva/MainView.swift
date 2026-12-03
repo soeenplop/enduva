@@ -29,7 +29,9 @@ struct MainView: View {
             }
             SwiftUI.Tab("tab.training", systemImage: "figure.run", value: Tab.training) {
                 NavigationStack {
-                    ActivityListView(activities: healthSync.activities, refresh: refreshActivities) {
+                    ActivityListView(
+                        activities: healthSync.activities, refresh: refreshActivities, loadPreview: loadPreview
+                    ) {
                         HealthImportView(auth: auth, consents: consents, healthSync: healthSync)
                     }
                 }
@@ -73,6 +75,11 @@ struct MainView: View {
     private var onboarding: (Profile, String)? {
         guard case .loaded(let profile, let etag) = result, profile.onboardingCompletedAt == nil else { return nil }
         return (profile, etag)
+    }
+
+    /// An activity's stream preview from the server, read on the signed-in session.
+    private func loadPreview(_ id: UUID) async throws -> ActivityStreamPreview? {
+        try await APIActivityDetailSource(client: auth.sessionClient()).preview(activityId: id)
     }
 
     /// The activity list's pull to refresh: a HealthKit catch-up when connected, then a sync with the server.

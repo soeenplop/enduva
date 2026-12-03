@@ -28,6 +28,37 @@
             ]
         }()
 
+        /// A synthetic stream preview for the first activity (a loop, heart rate, speed, altitude and 1 km splits);
+        /// the others have no stream.
+        static func preview(for id: UUID) async throws -> ActivityStreamPreview? {
+            id == items[0].id ? preview : nil
+        }
+
+        static let preview: ActivityStreamPreview = {
+            let route = (0...120).map { step in
+                let angle = Double(step) / 120 * 2 * .pi
+                return RoutePoint(latitude: 52.44 + 0.0203 * sin(angle), longitude: 13.21 + 0.0333 * cos(angle))
+            }
+            let time = (0..<200).map { Double($0) * 3948 / 199 }
+            let channel = { (value: (Double) -> Double) in
+                ActivityStreamPreview.Channel(time: time, values: time.map(value))
+            }
+            let splits = (0..<15).map { index in
+                let distance: Double = index == 14 ? 200 : 1000
+                return ActivityStreamPreview.Split(
+                    index: index, elapsedS: distance / 3.6 + 4, movingS: distance / (3.5 + 0.02 * Double(index)),
+                    distanceM: distance, avgHeartRate: 150 + Double(index))
+            }
+            return ActivityStreamPreview(
+                route: route,
+                channels: [
+                    "speed": channel { 3.6 + 0.3 * sin($0 / 300) },
+                    "heartRate": channel { 140 + 30 * $0 / 3948 },
+                    "altitude": channel { 40 + 10 * sin($0 / 600) },
+                ],
+                splits: splits)
+        }()
+
         private static func item(_ activity: ActivityData, pending: Bool = false) -> SyncItem<ActivityData> {
             SyncItem(id: .v7(), version: 1, payload: activity, pending: pending)
         }
