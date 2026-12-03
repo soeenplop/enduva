@@ -13,9 +13,10 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "oxlint -c node_modules/@enduva/config/oxlint.json --type-aware --deny-warnings src test",
     "test": "vitest run",
-    "test:e2e": "vitest run --no-file-parallelism test/storage.e2e.test.ts test/data-export.e2e.test.ts test/data-export-api.e2e.test.ts test/sync.e2e.test.ts test/activity-sync.e2e.test.ts test/activities.e2e.test.ts test/activity-streams.e2e.test.ts test/activity-imports.e2e.test.ts test/activity-import-job.e2e.test.ts test/e2e-env.e2e.test.ts"
+    "test:e2e": "vitest run --no-file-parallelism test/storage.e2e.test.ts test/data-export.e2e.test.ts test/data-export-api.e2e.test.ts test/sync.e2e.test.ts test/activity-sync.e2e.test.ts test/activities.e2e.test.ts test/activity-streams.e2e.test.ts test/activity-imports.e2e.test.ts test/activity-import-job.e2e.test.ts test/ai-egress.e2e.test.ts test/e2e-env.e2e.test.ts"
   },
   "dependencies": {
+    "@ai-sdk/openai": "4.0.122",
     "@enduva/contracts": "workspace:*",
     "@enduva/db": "workspace:*",
     "@enduva/domain": "workspace:*",
@@ -25,6 +26,7 @@
     "@nestjs/platform-express": "12.6.3",
     "@nestjs/throttler": "6.8.0",
     "@sentry/node": "11.19.0",
+    "ai": "7.0.180",
     "drizzle-orm": "0.45.4",
     "express": "5.3.0",
     "fflate": "0.8.2",
