@@ -1,6 +1,499 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "activities.empty.filtered" : {
+      "comment" : "Activity list: no activity matches the selected sport.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Aktivitäten in dieser Sportart"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No activities for this sport"
+          }
+        }
+      }
+    },
+    "activities.empty.text" : {
+      "comment" : "Activity list: how to get activities when there are none.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importiere Workouts über den Health-Button aus Apple Health oder lade im Web eine Datei hoch."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import workouts from Apple Health with the Health button, or upload a file on the web."
+          }
+        }
+      }
+    },
+    "activities.empty.title" : {
+      "comment" : "Activity list: title when the account has no activities.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Aktivitäten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No activities yet"
+          }
+        }
+      }
+    },
+    "activities.health" : {
+      "comment" : "Activity list: button that opens the Apple Health import.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health"
+          }
+        }
+      }
+    },
+    "activities.pending" : {
+      "comment" : "Activity list: accessibility label of the icon on an activity whose changes are not sent yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht synchronisiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not synced yet"
+          }
+        }
+      }
+    },
+    "activities.rpe %lld" : {
+      "comment" : "Activity badge: rate of perceived exertion (1-10).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPE %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPE %lld"
+          }
+        }
+      }
+    },
+    "activities.sport.all" : {
+      "comment" : "Activity list: sport filter chip that shows every sport.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All"
+          }
+        }
+      }
+    },
+    "activities.sport.label" : {
+      "comment" : "Activity list: accessibility label of the sport filter.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sportart"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sport"
+          }
+        }
+      }
+    },
+    "activities.weekLine %lld %@" : {
+      "comment" : "Activity list header: the ISO week number, then the distance of this week's activities.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KW %1$lld · %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week %1$lld · %2$@"
+          }
+        }
+      }
+    },
+    "activity.chart.elevation" : {
+      "comment" : "Activity detail chart title: altitude over time.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höhenprofil"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elevation"
+          }
+        }
+      }
+    },
+    "activity.chart.heartRate" : {
+      "comment" : "Activity detail chart title: heart rate over time.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herzfrequenz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heart rate"
+          }
+        }
+      }
+    },
+    "activity.chart.pace" : {
+      "comment" : "Activity detail chart title: pace over time.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pace"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pace"
+          }
+        }
+      }
+    },
+    "activity.chart.speed" : {
+      "comment" : "Activity detail chart title: speed over time (rides).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschwindigkeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speed"
+          }
+        }
+      }
+    },
+    "activity.map" : {
+      "comment" : "Activity detail: accessibility label of the route map.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Streckenkarte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route map"
+          }
+        }
+      }
+    },
+    "activity.noData" : {
+      "comment" : "Accessibility label of the dash shown for a figure the activity does not have.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Daten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No data"
+          }
+        }
+      }
+    },
+    "activity.preview.failed" : {
+      "comment" : "Activity detail: the route, charts and splits couldn't be loaded from the server.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strecke, Diagramme und Splits konnten nicht geladen werden. Prüfe deine Verbindung und öffne die Aktivität erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route, charts and splits couldn't be loaded. Check your connection and open the activity again."
+          }
+        }
+      }
+    },
+    "activity.splits" : {
+      "comment" : "Activity detail: title of the 1 km splits table.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1-km-Splits"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 km splits"
+          }
+        }
+      }
+    },
+    "activity.splits.distance" : {
+      "comment" : "Splits table column: the split's distance.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distanz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance"
+          }
+        }
+      }
+    },
+    "activity.splits.heartRate" : {
+      "comment" : "Splits table column: the split's average heart rate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ø HF"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avg HR"
+          }
+        }
+      }
+    },
+    "activity.splits.pace" : {
+      "comment" : "Splits table column: the split's pace.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pace"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pace"
+          }
+        }
+      }
+    },
+    "activity.splits.speed" : {
+      "comment" : "Splits table column: the split's speed (rides).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speed"
+          }
+        }
+      }
+    },
+    "activity.splits.time" : {
+      "comment" : "Splits table column: the split's moving time.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time"
+          }
+        }
+      }
+    },
+    "activity.stat.distance" : {
+      "comment" : "Activity detail figure: distance.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distanz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance"
+          }
+        }
+      }
+    },
+    "activity.stat.duration" : {
+      "comment" : "Activity detail figure: elapsed time.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time"
+          }
+        }
+      }
+    },
+    "activity.stat.elevation" : {
+      "comment" : "Activity detail figure: elevation gain.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höhenmeter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elevation gain"
+          }
+        }
+      }
+    },
+    "activity.stat.heartRate" : {
+      "comment" : "Activity detail figure: average heart rate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ø Herzfrequenz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avg heart rate"
+          }
+        }
+      }
+    },
+    "activity.stat.pace" : {
+      "comment" : "Activity detail figure: average pace.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ø Pace"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avg pace"
+          }
+        }
+      }
+    },
+    "activity.stat.source" : {
+      "comment" : "Activity detail figure: where the activity came from.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quelle"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Source"
+          }
+        }
+      }
+    },
+    "activity.stat.speed" : {
+      "comment" : "Activity detail figure: average speed (rides).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ø Geschwindigkeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avg speed"
+          }
+        }
+      }
+    },
     "comingSoon.title" : {
       "comment" : "Card title on a tab whose feature is being built.",
       "localizations" : {
@@ -2347,6 +2840,91 @@
         }
       }
     },
+    "source.fit" : {
+      "comment" : "Activity source: uploaded FIT file.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT-Upload"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT upload"
+          }
+        }
+      }
+    },
+    "source.gpx" : {
+      "comment" : "Activity source: uploaded GPX file.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPX-Upload"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPX upload"
+          }
+        }
+      }
+    },
+    "source.healthkit" : {
+      "comment" : "Activity source: imported from Apple Health.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health"
+          }
+        }
+      }
+    },
+    "source.manual" : {
+      "comment" : "Activity source: entered by hand.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manuell"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manual"
+          }
+        }
+      }
+    },
+    "source.tcx" : {
+      "comment" : "Activity source: uploaded TCX file.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TCX-Upload"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TCX upload"
+          }
+        }
+      }
+    },
     "sport.hike" : {
       "comment" : "Activity sport: hiking.",
       "localizations" : {
@@ -2479,23 +3057,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Training"
-          }
-        }
-      }
-    },
-    "training.text" : {
-      "comment" : "Training tab: explains what else is coming next.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die vollständige Aktivitätenliste, Streckenkarten, Diagramme, Kraftroutinen und Trainingspläne folgen als Nächstes."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The full activity list, route maps, charts, strength routines and training plans are coming next."
           }
         }
       }

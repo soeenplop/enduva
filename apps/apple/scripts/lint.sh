@@ -8,7 +8,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 code() {
-  swift format lint --strict --recursive Enduva EnduvaWatch EnduvaTests EnduvaKit/Package.swift \
+  swift format lint --strict --recursive Enduva EnduvaWatch EnduvaTests EnduvaUITests EnduvaKit/Package.swift \
     EnduvaKit/Sources EnduvaKit/Tests EnduvaAPIClient/Package.swift EnduvaAPIClient/Tools/Package.swift \
     EnduvaAPIClient/Tests EnduvaAPIClient/Sources/EnduvaAPIClient/*.swift
   "${SWIFTLINT:-swiftlint}" lint --strict --quiet

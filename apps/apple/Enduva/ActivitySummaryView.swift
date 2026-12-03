@@ -1,0 +1,104 @@
+import EnduvaKit
+import SwiftUI
+
+/// An activity's detail, after the Stitch detail screen: title, start, RPE and the key figures, then the route map, the
+/// stream charts and the 1 km splits from the server's stream preview. Without GPS there is no map, an empty series has
+/// no chart, and an activity without a stream (or not yet on the server) shows just its figures.
+struct ActivitySummaryView: View {
+    enum Preview: Equatable {
+        case loading
+        case loaded(ActivityStreamPreview?)
+        case failed
+    }
+
+    let activity: ActivityData
+    let loadPreview: () async throws -> ActivityStreamPreview?
+
+    @State private var preview = Preview.loading
+
+    var body: some View {
+        CardPage {
+            VStack(alignment: .leading, spacing: 4) {
+                activity.displayTitle.font(.manrope(24, relativeTo: .title)).foregroundStyle(Palette.text)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("activity.title")
+                HStack {
+                    Text(verbatim: activity.startedAt.formatted(date: .complete, time: .shortened))
+                        .font(.subheadline).foregroundStyle(Palette.muted)
+                    Spacer()
+                    if let rpe = activity.rpe { StatusBadge(text: "activities.rpe \(rpe)") }
+                }
+            }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+                stat(
+                    "activity.stat.distance",
+                    activity.distanceM.map { ActivityFormat.distance($0, sport: activity.sport) })
+                stat(
+                    activity.sport == .ride ? "activity.stat.speed" : "activity.stat.pace",
+                    ActivityFormat.pace(activity))
+                stat("activity.stat.duration", ActivityFormat.clock(activity.durationS))
+                stat("activity.stat.heartRate", activity.avgHeartRate.map(ActivityFormat.heartRate))
+                stat(
+                    "activity.stat.elevation",
+                    activity.elevationGainM.map { ActivityFormat.elevation($0) })
+                stat("activity.stat.source", nil, label: Text(activity.source.labelKey))
+            }
+            streamSections
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await load() }
+    }
+
+    @ViewBuilder private var streamSections: some View {
+        switch preview {
+        case .loading:
+            ProgressView().frame(maxWidth: .infinity)
+        case .failed:
+            Text("activity.preview.failed").font(.subheadline).foregroundStyle(Palette.muted)
+        case .loaded(let streams):
+            if let streams {
+                if streams.route.count >= 2 { RouteMapCard(route: streams.route) }
+                ForEach(ActivityChartSeries.series(streams, sport: activity.sport)) {
+                    StreamChartCard(series: $0, sport: activity.sport)
+                }
+                let rows = ActivitySplitRow.rows(streams.splits)
+                if !rows.isEmpty { SplitsCard(rows: rows, sport: activity.sport) }
+            }
+        }
+    }
+
+    private func load() async {
+        guard preview == .loading else { return }
+        do {
+            preview = .loaded(try await loadPreview())
+        } catch {
+            preview = .failed
+        }
+    }
+
+    /// One figure on a card; a dash, read as "no data", when the activity doesn't have it.
+    private func stat(_ title: LocalizedStringKey, _ value: String?, label: Text? = nil) -> some View {
+        FjordCard(spacing: 4) {
+            Eyebrow(text: title)
+            Group {
+                if let label {
+                    label
+                } else if let value {
+                    Text(verbatim: value)
+                } else {
+                    Text(verbatim: "—").accessibilityLabel(Text("activity.noData"))
+                }
+            }
+            .font(.manrope(18, relativeTo: .headline)).monospacedDigit().foregroundStyle(Palette.text)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+#if DEBUG
+    #Preview {
+        NavigationStack {
+            ActivitySummaryView(activity: ActivityFixtures.items[0].payload) { ActivityFixtures.preview }
+        }
+    }
+#endif

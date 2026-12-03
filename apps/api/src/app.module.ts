@@ -9,6 +9,7 @@ import type { DestinationStream } from 'pino';
 import type { HttpLogger } from 'pino-http';
 
 import { ActivitiesModule } from './activities/activities.module.js';
+import { AiModule } from './ai/ai.module.js';
 import { AppleModule } from './apple/apple.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import type { Env } from './config/env.js';
@@ -60,6 +61,7 @@ export class AppModule {
         SyncModule.register(options.syncEntities ?? SYNC_ENTITIES),
         ActivitiesModule.register(env),
         TrainingLoadModule,
+        AiModule.register(env),
         ContactModule.register(env),
       ],
       providers: [

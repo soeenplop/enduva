@@ -19,15 +19,21 @@ final class HealthSyncController {
     private(set) var lastCatchUpAt: Date?
     private(set) var workouts: [ImportedWorkoutState] = []
     private(set) var notice: Notice?
+    /// The account's synced activities (imported, uploaded on the web or pulled), as the list shows them.
+    private(set) var activities: [SyncItem<ActivityData>] = []
 
     /// The account whose store and anchors are open, if any.
     @ObservationIgnored private(set) var accountId: UUID?
     @ObservationIgnored private var boundSessionId: UUID?
     @ObservationIgnored private var importer: HealthKitImporter?
+    @ObservationIgnored private var engine: SyncEngine?
     @ObservationIgnored private let healthStore: any HealthKitStoreProtocol
+    /// Replaces the API sync transport (tests); nil uses the account session's API client.
+    @ObservationIgnored private let syncTransport: (any SyncTransport)?
 
-    init(healthStore: any HealthKitStoreProtocol = LiveHealthKitStore()) {
+    init(healthStore: any HealthKitStoreProtocol = LiveHealthKitStore(), syncTransport: (any SyncTransport)? = nil) {
         self.healthStore = healthStore
+        self.syncTransport = syncTransport
         self.authorizationState = healthStore.isAvailable ? .notRequested : .unavailable
     }
 
@@ -35,12 +41,14 @@ final class HealthSyncController {
     func invalidate() async {
         let oldImporter = importer
         importer = nil
+        engine = nil
         accountId = nil
         boundSessionId = nil
         isWorking = false
         lastReport = nil
         lastCatchUpAt = nil
         workouts = []
+        activities = []
         notice = nil
         if let oldImporter { await oldImporter.invalidate() }
     }
@@ -93,6 +101,12 @@ final class HealthSyncController {
 
     func refreshState() async {
         authorizationState = await healthStore.authorizationState()
+        if let engine, let session = boundSessionId {
+            let items = (try? await engine.items(ActivityEntity.self)) ?? []
+            // The read suspends: drop it if the account was invalidated or switched meanwhile.
+            guard boundSessionId == session else { return }
+            activities = items
+        }
         guard let importer else { return }
         workouts = (try? await importer.importedWorkouts()) ?? []
         lastCatchUpAt = try? await importer.lastCatchUpDate()
@@ -156,6 +170,21 @@ final class HealthSyncController {
         await apply(report, auth: auth, expectedSession: session)
     }
 
+    /// The activity list's data on load and pull to refresh: a HealthKit catch-up when connected, then a sync with the
+    /// server. The sync doesn't depend on HealthKit, so activities uploaded on the web show up on a fresh install too.
+    func loadActivities(auth: AuthModel, consents: ConsentsModel) async {
+        await catchUpIfEligible(auth: auth, consents: consents)
+        await syncActivities(auth: auth)
+    }
+
+    /// Sends pending changes and pulls the account's activities from the server.
+    func syncActivities(auth: AuthModel) async {
+        guard let engine, let session = boundSessionId, auth.isSessionActive(session) else { return }
+        _ = await engine.sync()
+        guard auth.isSessionActive(session), boundSessionId == session else { return }
+        await refreshState()
+    }
+
     /// Explicit re-import of a single workout (e.g. checking for a delayed GPS route).
     func reimport(workoutId: UUID, auth: AuthModel, consents: ConsentsModel) async {
         guard !isWorking, let importer, let session = boundSessionId, auth.isSessionActive(session) else { return }
@@ -193,9 +222,11 @@ final class HealthSyncController {
             admit: HealthDataSendGate.admission(isSessionActive: isActive, hasConsent: hasConsent))
         let container = try SyncEngine.container(account: accountId)
         let engine = try SyncEngine(
-            container: container, account: accountId, transport: APISyncTransport(client: client), canPush: canPush)
+            container: container, account: accountId, transport: syncTransport ?? APISyncTransport(client: client),
+            canPush: canPush)
         let stateStore = try FileHealthKitImportStateStore(account: accountId)
         let streamTransport = APIActivityStreamTransport(client: client)
+        self.engine = engine
         return HealthKitImporter(
             healthStore: healthStore,
             syncEngine: engine,

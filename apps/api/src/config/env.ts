@@ -211,6 +211,22 @@ const contactTogether = (env: { TURNSTILE_SECRET?: string | undefined; RESEND_AP
   (env.TURNSTILE_SECRET === undefined) === (env.RESEND_API_KEY === undefined);
 const contactTogetherError = { error: 'must be set together with TURNSTILE_SECRET', path: ['RESEND_API_KEY'] };
 
+/**
+ * The AI provider (T17: OpenAI behind the AI SDK) and the model of each role (src/ai/models.ts). All four are set
+ * together or not at all: without them AI is unavailable and nothing is sent.
+ */
+const AI_GROUP = ['OPENAI_API_KEY', 'AI_MODEL_FAST', 'AI_MODEL_SMART', 'AI_MODEL_VISION'] as const;
+const aiFields = {
+  /** Never logged. */
+  OPENAI_API_KEY: z.string().min(1).optional(),
+  AI_MODEL_FAST: z.string().min(1).optional(),
+  AI_MODEL_SMART: z.string().min(1).optional(),
+  AI_MODEL_VISION: z.string().min(1).optional(),
+};
+const aiTogether = (env: Partial<Record<(typeof AI_GROUP)[number], unknown>>) =>
+  AI_GROUP.every((name) => env[name] === undefined) || AI_GROUP.every((name) => env[name] !== undefined);
+const aiTogetherError = { error: `must be set together: ${AI_GROUP.join(', ')}`, path: ['OPENAI_API_KEY'] };
+
 const APPLE_GROUP = [
   'APPLE_SIGNIN_TEAM_ID',
   'APPLE_SIGNIN_KEY_ID',
@@ -269,11 +285,13 @@ export const envSchema = z
     /** Where Apple returns the web re-auth (apps/web `/auth/apple`): a return URL of the Services ID. */
     APPLE_WEB_REDIRECT_URI: z.url({ protocol: /^https?$/ }).default('https://app.enduva.de/auth/apple'),
     ...contactFields,
+    ...aiFields,
   })
   .refine(supabaseTogether, supabaseTogetherError)
   .refine(appleTogether, appleTogetherError)
   .refine(privacyLogUsable, privacyLogUsableError)
-  .refine(contactTogether, contactTogetherError);
+  .refine(contactTogether, contactTogetherError)
+  .refine(aiTogether, aiTogetherError);
 
 export type Env = z.output<typeof envSchema>;
 
@@ -304,10 +322,12 @@ export const workerEnvSchema = z
       .regex(/^postgres(ql)?:\/\/[^\s]+$/, 'must be a postgresql:// URL')
       .optional(),
     ...appleFields,
+    ...aiFields,
   })
   .refine(supabaseTogether, supabaseTogetherError)
   .refine(appleTogether, appleTogetherError)
-  .refine(privacyLogUsable, privacyLogUsableError);
+  .refine(privacyLogUsable, privacyLogUsableError)
+  .refine(aiTogether, aiTogetherError);
 
 export type WorkerEnv = z.output<typeof workerEnvSchema>;
 
