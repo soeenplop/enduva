@@ -38,6 +38,13 @@ public struct SyncItem<Payload: Sendable>: Sendable, Identifiable {
     public let payload: Payload
     /// True while a change to it waits in the outbox.
     public let pending: Bool
+
+    public init(id: UUID, version: Int, payload: Payload, pending: Bool) {
+        self.id = id
+        self.version = version
+        self.payload = payload
+        self.pending = pending
+    }
 }
 
 public enum SyncStoreError: Error, Equatable {

@@ -17,7 +17,19 @@ struct EnduvaApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(auth: auth).fjordDefaults()
+            #if DEBUG
+                // The UI tests' fixture launch: the activity list on synthetic data, without sign-in or a server.
+                if ProcessInfo.processInfo.arguments.contains(ActivityFixtures.launchArgument) {
+                    NavigationStack {
+                        ActivityListView(activities: ActivityFixtures.items, refresh: {}, healthImport: { EmptyView() })
+                    }
+                    .fjordDefaults()
+                } else {
+                    RootView(auth: auth).fjordDefaults()
+                }
+            #else
+                RootView(auth: auth).fjordDefaults()
+            #endif
         }
     }
 }

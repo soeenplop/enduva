@@ -1,0 +1,8 @@
+// UI tests drive the Enduva app from their own runner process (TEST_TARGET_NAME), launching it on fixture data.
+GENERATE_INFOPLIST_FILE = YES
+PRODUCT_NAME = EnduvaUITests
+PRODUCT_BUNDLE_IDENTIFIER = $(ENDUVA_BUNDLE_ID).uitests
+SDKROOT = iphoneos
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+TARGETED_DEVICE_FAMILY = 1
+TEST_TARGET_NAME = Enduva
