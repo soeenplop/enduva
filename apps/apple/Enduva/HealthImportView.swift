@@ -128,8 +128,10 @@ struct HealthImportView: View {
 
 extension HealthSyncController {
     /// Starts `connect` (the HealthKit OS dialog, then the import) without waiting for it, so a screen can move on.
+    /// The session is captured before the task is queued, so an account switch in between can't redirect it.
     func startConnecting(auth: AuthModel, consents: ConsentsModel) {
-        Task { await connect(auth: auth, consents: consents) }
+        let session = auth.sessionId
+        Task { await connect(auth: auth, consents: consents, expectedSession: session) }
     }
 }
 
