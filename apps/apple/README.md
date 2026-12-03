@@ -4,7 +4,7 @@ Swift 6, SwiftUI, iOS/watchOS 27, Xcode 27.2 ([T6](../../docs/plan/00-decisions.
 
 | Path | What |
 | --- | --- |
-| `Enduva.xcodeproj` | Targets `Enduva` (iPhone), `EnduvaWatch` (watchOS, embedded in the iPhone app, runs on its own), `EnduvaTests`. Scheme `Enduva` runs `EnduvaTests` and `EnduvaKitTests` on iOS, scheme `EnduvaWatch` runs `EnduvaKitTests` on watchOS |
+| `Enduva.xcodeproj` | Targets `Enduva` (iPhone), `EnduvaWatch` (watchOS, embedded in the iPhone app, runs on its own), `EnduvaTests`, `EnduvaUITests` (UI tests on the app's synthetic fixture data). Scheme `Enduva` runs `EnduvaTests`, `EnduvaUITests` and `EnduvaKitTests` on iOS, scheme `EnduvaWatch` runs `EnduvaKitTests` on watchOS |
 | `Config/*.xcconfig` | Every build setting. `project.pbxproj` has none, and its folders are synchronized, so adding a file doesn't touch it |
 | `EnduvaKit` | Local package shared by both apps: API environment, sign-in (`Auth/`: Supabase Auth over REST, tokens in the Keychain), design-token colors, the brand mark. Depends on `EnduvaAPIClient` |
 | `EnduvaAPIClient` | The generated API client ([README](EnduvaAPIClient/README.md)) |

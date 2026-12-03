@@ -1,36 +1,32 @@
 import EnduvaKit
 import SwiftUI
 
-/// Training tab surface for task 1.3a: Apple Health connection, GDPR consent gate, manual & foreground catch-up
+/// Apple Health import, opened from the activity list: connection, GDPR consent gate, manual & foreground catch-up
 /// status, and recently imported workouts (including delayed/missing GPS route states per the Stitch reference).
-/// The full activity list and detail views arrive in task 1.7.
 struct HealthImportView: View {
     let auth: AuthModel
     let consents: ConsentsModel
     let healthSync: HealthSyncController
 
     var body: some View {
-        NavigationStack {
-            CardPage {
-                PageTitle(text: "tab.training")
-                connectionCard
-                if !healthSync.workouts.isEmpty {
-                    ForEach(healthSync.workouts.prefix(10)) { workout in
-                        WorkoutImportCard(workout: workout, isWorking: healthSync.isWorking) {
-                            Task {
-                                await healthSync.reimport(workoutId: workout.workoutId, auth: auth, consents: consents)
-                            }
+        CardPage {
+            connectionCard
+            if !healthSync.workouts.isEmpty {
+                ForEach(healthSync.workouts.prefix(10)) { workout in
+                    WorkoutImportCard(workout: workout, isWorking: healthSync.isWorking) {
+                        Task {
+                            await healthSync.reimport(workoutId: workout.workoutId, auth: auth, consents: consents)
                         }
                     }
                 }
-                comingNextCard
             }
-            .refreshable {
-                await consents.load()
-                await healthSync.catchUpIfEligible(auth: auth, consents: consents)
-            }
-            .toolbar(.hidden, for: .navigationBar)
         }
+        .refreshable {
+            await consents.load()
+            await healthSync.catchUpIfEligible(auth: auth, consents: consents)
+        }
+        .navigationTitle(Text(verbatim: "Apple Health"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private var connectionCard: some View {
@@ -112,18 +108,6 @@ struct HealthImportView: View {
             Text("healthImport.unavailable").font(.footnote).foregroundStyle(Palette.muted)
         case nil:
             EmptyView()
-        }
-    }
-
-    private var comingNextCard: some View {
-        FjordCard(spacing: 8) {
-            HStack(alignment: .top, spacing: 16) {
-                IconTile(systemName: "figure.run")
-                VStack(alignment: .leading, spacing: 4) {
-                    CardTitle(text: "comingSoon.title")
-                    Text("training.text").font(.subheadline).foregroundStyle(Palette.muted)
-                }
-            }
         }
     }
 

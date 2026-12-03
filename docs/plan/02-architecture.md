@@ -214,16 +214,19 @@ Apple's mirroring model: the **Watch owns the primary `HKWorkoutSession`**, and 
 
 ```
 apps/api/src/ai/
-  ai.module.ts          provider setup (AI SDK), model registry from env
+  ai.module.ts          provider setup (AI SDK)
+  models.ts             model registry from env (role → LanguageModel)
+  features.ts           feature → AI consent purpose + model role
+  egress.ts             gate: account + health-data + AI consent, re-checked right before every provider call
+  run.ts                runs a versioned prompt through the gate, structured output, one retry
   usage/                token + cost accounting, per-user quotas, entitlements check
-  consent/              guard: refuses AI calls without consent
   nutrition/            photo + text → items, grams, clarifying questions
   training/             activity analysis, plan generation, plan adaptation
   coach/                chat with tool calling (read-only tools over user data)
   prompts/              versioned prompt templates (de/en), tested with fixtures
 ```
 
-- **Provider abstraction:** AI SDK `LanguageModel` instances are resolved from a model registry (`AI_MODEL_FAST`, `AI_MODEL_SMART`, `AI_MODEL_VISION`). OpenAI is the default provider. Others are a config change away.
+- **Provider abstraction:** AI SDK `LanguageModel` instances are resolved from a model registry (`AI_MODEL_FAST`, `AI_MODEL_SMART`, `AI_MODEL_VISION`). OpenAI is the default provider. Others are a config change away. Without `OPENAI_API_KEY` and all three model IDs, AI is unavailable and nothing is sent. Tests never call a provider: they replay recorded fixtures (`apps/api/test/fixtures/ai`), and a request that differs from its recording, or a recording of another prompt version, fails.
 - **Structured outputs everywhere.** Every response is validated with Zod. Invalid output → one retry → user-facing error.
 - **Nutrition recognition flow:**
   1. Client uploads a photo (to Supabase Storage via a signed URL) and/or text.
@@ -238,7 +241,7 @@ apps/api/src/ai/
 - **Privacy & data processing:**
   - Only feature-relevant data is sent (data-minimised payloads per feature, documented in `docs/privacy/ai-data-flows.md`: which endpoint receives which fields).
   - Consent is purpose-specific (AI nutrition, AI training/coach), stored with timestamp and version, and revocable.
-  - The **worker re-checks consent and account status immediately before calling the provider.** Queued jobs of a revoked or deleted user are dropped, not sent.
+  - The **worker re-checks consent and account status immediately before calling the provider.** Queued jobs of a revoked or deleted user are dropped, not sent. The gate (`egress.ts`) fails closed and holds both consent rows (`for share`) for the duration of the call, so a withdrawal waits for a call in flight and nothing is sent once it has committed. Account deletion is serialized the same way, through a per-user advisory lock the gate holds shared and the deletion-marker writers take exclusively. Calls make no transport retries (at most the one structured-output retry) and ask OpenAI not to store them (`store: false`).
   - **Before the beta gate (see roadmap)**: document the provider terms (OpenAI DPA, no training on API data, retention: default abuse-monitoring retention vs. Zero Data Retention / EU data residency eligibility), the regional processing, and the transfer basis (EU–US Data Privacy Framework / SCCs). Pick the strictest retention setting available to the account.
   - **HealthKit data** is only sent to the AI provider with the user's explicit permission for that purpose, in line with App Review Guideline 5.1.3 (no use for advertising, no sharing beyond the stated purpose). The App Store privacy label lists the AI provider as a processor.
 
