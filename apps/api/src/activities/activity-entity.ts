@@ -2,6 +2,7 @@ import { ActivityData } from '@enduva/contracts';
 
 import { hasActiveConsent } from '../consent/consent.js';
 import type { SyncEntity } from '../sync/entity.js';
+import { refreshActivityLoad } from '../training-load/activity-load.js';
 
 /** Payload field → column of app.activities, for every field of `ActivityData`. */
 export const ACTIVITY_COLUMNS = {
@@ -32,7 +33,7 @@ export const ACTIVITY_COLUMNS = {
 /**
  * The synced entity `activity` (ADR-0003, ADR-0004). Activity data is health data: creating, editing or restoring
  * one needs an active `health_data` consent (task 0.13a); a delete doesn't, so a user who withdrew it can still
- * remove their data.
+ * remove their data. A written activity gets its training load (task 1.12b).
  */
 export const activityEntity: SyncEntity = {
   name: 'activity',
@@ -42,4 +43,6 @@ export const activityEntity: SyncEntity = {
   columns: ACTIVITY_COLUMNS,
   admit: async (tx, op) =>
     op === 'delete' || (await hasActiveConsent(tx, 'health_data')) ? undefined : 'consent_required',
+  // Load on ingest (ADR-0006): from the summary until the stream arrives.
+  afterApply: (tx, row) => refreshActivityLoad(tx, row.id),
 };

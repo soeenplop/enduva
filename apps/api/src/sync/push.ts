@@ -37,7 +37,13 @@ async function pushOne(tx: Transaction, registry: SyncRegistry, m: SyncMutation)
   const entity = registry.get(m.entity);
   try {
     return await tx.transaction(async (sp) => {
-      const outcome = await sp.transaction((inner) => apply(inner, entity, m)).catch(rejection);
+      const outcome = await sp
+        .transaction(async (inner) => {
+          const applied = await apply(inner, entity, m);
+          if (applied.status === 'applied' && applied.row !== undefined) await entity?.afterApply?.(inner, applied.row);
+          return applied;
+        })
+        .catch(rejection);
       const record = entity !== undefined && outcome.row !== undefined ? toRecord(entity, outcome.row) : undefined;
       const version = record?.version ?? null;
       // A parallel delivery of the same id waits here for the other transaction and then finds its row. Only a

@@ -158,6 +158,12 @@ describe.skipIf(auth === undefined)('activity import job (e2e, local Supabase)',
     expect(new Date(activity.startedAt).toISOString()).toBe('2026-06-01T06:00:00.000Z');
     expect(activity.laps).toHaveLength(laps);
     expect(activity.streams?.sampleCount).toBeGreaterThan(400);
+    // The worker computes the load from the stream it wrote (task 1.12b); the fixtures carry no RPE and the user no
+    // thresholds, so no method applies yet.
+    const load = await admin.execute(
+      sql`select stream_revision is not null as from_stream from app.activity_load where activity_id = ${importId}`,
+    );
+    expect(load.rows).toEqual([{ from_stream: true }]);
     expect(activity.streams?.routePolyline).not.toBeNull();
     // A retried job finds the import finished and changes nothing.
     expect(await runImport(deps, { userId: user.userId, importId })).toBe('skipped');

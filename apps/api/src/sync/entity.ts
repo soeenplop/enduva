@@ -19,6 +19,8 @@ export interface SyncEntity {
   readonly columns: Readonly<Record<string, string>>;
   /** Refuses a mutation before it is applied, e.g. without a needed consent: the `rejected` reason, or undefined. */
   readonly admit?: (tx: Transaction, op: SyncOp) => Promise<'consent_required' | undefined>;
+  /** Runs in the mutation's savepoint after it was applied, with the written row (a tombstone after a delete). */
+  readonly afterApply?: (tx: Transaction, row: SyncRow) => Promise<void>;
 }
 
 /** A synced row as `to_jsonb(t)` returns it: column names as keys. */

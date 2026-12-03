@@ -26,6 +26,7 @@ import { type Database, type Transaction, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
 import { ProblemException } from '../problem/problem.js';
+import { refreshActivityLoad } from '../training-load/activity-load.js';
 import type { Storage } from '../storage/storage.js';
 import type { PurgeObjects } from '../sync/purge.js';
 import { activityEntity } from './activity-entity.js';
@@ -189,8 +190,8 @@ export function summarizeStream(stream: ActivityStreamFile, sport: ActivitySport
  * Stores a validated stream of a live activity, as a new revision (ADR-0003 → Revisions): derives the preview, route
  * and splits, takes the per-activity upload lock, uploads the object and points the stream row at it. Runs in the
  * caller's transaction, which has checked the consent and locked the activity row (`for share`) and bounds itself
- * with `STREAM_UPLOAD_TX_TIMEOUT_MS`. Returns the row as `to_jsonb` renders it. `503 storage_unavailable` if the
- * upload fails.
+ * with `STREAM_UPLOAD_TX_TIMEOUT_MS`. Recomputes the activity's training load from the stream (ADR-0006). Returns the
+ * row as `to_jsonb` renders it. `503 storage_unavailable` if the upload fails.
  */
 export async function writeStream(
   tx: Transaction,
@@ -226,6 +227,7 @@ export async function writeStream(
           route_polyline = excluded.route_polyline, splits = excluded.splits, revision = excluded.revision
         returning to_jsonb(s) as row`,
   );
+  await refreshActivityLoad(tx, activity.id, stream as ActivityStream);
   return rows[0]!.row;
 }
 
