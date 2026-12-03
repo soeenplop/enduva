@@ -55,7 +55,10 @@ private struct Fixture {
     private let now = Date(timeIntervalSince1970: 1_800_200_000)
 
     /// A background sync whose observer runs the real importer's catch-up on in-memory HealthKit, sync and streams.
-    private func makeFixture(consent: Bool = true, signedIn: Bool = true) throws -> Fixture {
+    /// `consentReadFails` makes the server consent refresh fail, like a lost connection.
+    private func makeFixture(consent: Bool = true, signedIn: Bool = true, consentReadFails: Bool = false) throws
+        -> Fixture
+    {
         let server = FakeSyncServer()
         let engine = try SyncEngine(
             container: SyncEngine.inMemoryContainer(), account: account, transport: server, now: { now })
@@ -66,6 +69,10 @@ private struct Fixture {
         let importer = HealthKitImporter(
             healthStore: store, syncEngine: engine, streamTransport: streams,
             stateStore: InMemoryHealthKitImportStateStore(), hasHealthDataConsent: { consentFlag.value },
+            refreshHealthDataConsent: {
+                if consentReadFails { throw URLError(.notConnectedToInternet) }
+                return consentFlag.value
+            },
             isSessionActive: { sessionFlag.value }, now: { now })
         let delivery = MockBackgroundDelivery()
         let sync = HealthKitBackgroundSync(delivery: delivery)
@@ -125,6 +132,19 @@ private struct Fixture {
         #expect(await fixture.store.anchoredWorkoutsCallCount == 0)
         #expect(try await fixture.engine.items(ActivityEntity.self).isEmpty)
         #expect(fixture.delivery.deliveryCalls == [false])
+    }
+
+    @Test func unverifiableConsentCompletesWithoutReadingAndKeepsDelivery() async throws {
+        let fixture = try makeFixture(consentReadFails: true)
+        await fixture.sync.enableIfAllowed(authorization: .requested, hasConsent: true)
+        _ = await addRun(to: fixture.store)
+
+        await fixture.delivery.fireChange()
+
+        #expect(await fixture.store.anchoredWorkoutsCallCount == 0)
+        #expect(try await fixture.engine.items(ActivityEntity.self).isEmpty)
+        #expect(await fixture.streams.uploads.isEmpty)
+        #expect(fixture.delivery.deliveryCalls == [true])
     }
 
     @Test func signedOutCompletesWithoutReadingAndStopsDelivery() async throws {

@@ -247,12 +247,14 @@ final class HealthSyncController {
         let hasConsent: @Sendable () async -> Bool = {
             await MainActor.run { auth.isSessionActive(session) && consents.allowsUse(.health_data) }
         }
-        let refreshConsent: @Sendable () async -> Bool = {
-            let active = await MainActor.run { auth.isSessionActive(session) }
-            guard active else { return false }
+        // Throws when the server's answer is missing, so a failed read blocks the pass without counting as a withdrawal.
+        let refreshConsent: @Sendable () async throws -> Bool = {
+            guard await MainActor.run(body: { auth.isSessionActive(session) }) else { return false }
             await consents.load()
-            return await MainActor.run {
-                auth.isSessionActive(session) && consents.failure == nil && consents.allowsUse(.health_data)
+            return try await MainActor.run {
+                guard auth.isSessionActive(session) else { return false }
+                guard consents.failure == nil else { throw ConsentUnverified() }
+                return consents.allowsUse(.health_data)
             }
         }
         let canPush: @Sendable ([SyncMutation]) async -> Bool = { batch in
@@ -310,3 +312,6 @@ final class HealthSyncController {
         }
     }
 }
+
+/// The health-data consent couldn't be read from the server.
+private struct ConsentUnverified: Error {}
