@@ -23,3 +23,4 @@ export {
   userSettings,
 } from './account.js';
 export { syncEntities, syncMutations, syncOps, syncRejectReasons, syncState, syncStatuses } from './sync.js';
+export { activityLoad, loadMethods, thresholdSources, userThresholds } from './load.js';

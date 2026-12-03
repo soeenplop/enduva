@@ -20,6 +20,8 @@ export const EXPORTED_TABLES = [
   'activity_streams',
   // Original files are the `activity-files` objects.
   'activity_imports',
+  'user_thresholds',
+  'activity_load',
 ] as const;
 
 /**

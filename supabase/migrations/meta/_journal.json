@@ -204,6 +204,20 @@
       "when": 1796130003000,
       "tag": "20261201130003_activity_import_worker",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796164007086,
+      "tag": "20261201222647_training_load",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796164009631,
+      "tag": "20261201222649_training_load_security",
+      "breakpoints": true
     }
   ]
 }

@@ -132,4 +132,17 @@ insert into app.activity_streams (activity_id, user_id, sample_count, duration_s
 values ('0000000b-0000-4000-8000-0000000000b4', '0000000b-0000-4000-8000-00000000000b', 2, 1, '{heartRate}',
   '{"heartRate":{"time":[0,1],"values":[120,121]}}');
 
+-- Training load (task 1.12b): a user override and an estimate each, and the load of the activity with a stream.
+insert into app.user_thresholds (user_id, source, valid_from, lthr, hr_max)
+values
+  ('0000000a-0000-4000-8000-00000000000a', 'user', '2026-01-01', 165, null),
+  ('0000000a-0000-4000-8000-00000000000a', 'auto', '2026-01-01', null, 190),
+  ('0000000b-0000-4000-8000-00000000000b', 'user', '2026-01-01', 170, null),
+  ('0000000b-0000-4000-8000-00000000000b', 'auto', '2026-01-01', null, 195);
+insert into app.activity_load (activity_id, user_id, load_value, method, intensity_factor, is_estimate,
+                               activity_version, thresholds_version)
+values
+  ('0000000a-0000-4000-8000-0000000000a4', '0000000a-0000-4000-8000-00000000000a', 40, 'hrtss', 0.8, false, 1, '[]'),
+  ('0000000b-0000-4000-8000-0000000000b4', '0000000b-0000-4000-8000-00000000000b', 35, 'hrtss', 0.75, false, 1, '[]');
+
 select set_config('request.jwt.claims', '', false);

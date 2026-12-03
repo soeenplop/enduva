@@ -6,7 +6,7 @@ import type { Database } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
 /**
- * Inserts an activity with a stream row for `userId` as the migration role (`admin`). Synced rows are written as their
+ * Inserts an activity with a stream row and a load row for `userId` as the migration role (`admin`). Synced rows are written as their
  * own user (the stamp trigger), so the claims are set in the same transaction.
  */
 export async function seedActivity(admin: Database, userId: string): Promise<string> {
@@ -21,9 +21,19 @@ export async function seedActivity(admin: Database, userId: string): Promise<str
       sql`insert into app.activity_streams (activity_id, user_id, sample_count, duration_s, channels, preview)
           values (${id}, ${userId}, 1, 0, '{}', '{}')`,
     );
+    await tx.execute(
+      sql`insert into app.activity_load (activity_id, user_id, activity_version, thresholds_version)
+          values (${id}, ${userId}, 1, '[]')`,
+    );
     return id;
   });
 }
+
+/** Inserts a threshold override for `userId` as the migration role (task 1.12b). */
+export const seedThresholds = (admin: Database, userId: string) =>
+  admin.execute(
+    sql`insert into app.user_thresholds (user_id, source, valid_from, lthr) values (${userId}, 'user', '2026-01-01', 160)`,
+  );
 
 /** A complete, valid activity payload with a fresh external id. */
 export const activityData = (overrides: Partial<ActivityData> = {}): ActivityData => ({
