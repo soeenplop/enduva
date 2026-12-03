@@ -31,7 +31,7 @@ const present = (fields: Record<string, number | null>) =>
  */
 export async function refreshActivityLoad(tx: Transaction, activityId: string, stream?: ActivityStream): Promise<void> {
   const { rows } = await tx.execute<LoadInputs>(
-    sql`select a.sport, (a.started_at at time zone a.time_zone)::date::text as local_date, a.duration_s,
+    sql`select a.sport, app.local_date(a.started_at, a.time_zone)::text as local_date, a.duration_s,
                a.moving_time_s, a.distance_m, a.avg_heart_rate, a.rpe, a.version, s.revision
         from app.activities a left join app.activity_streams s on s.activity_id = a.id
         where a.id = ${activityId} and a.deleted_at is null`,

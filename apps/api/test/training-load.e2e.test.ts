@@ -137,4 +137,20 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     await edit(user, id, { title: 'Renamed' });
     expect(await loadOf(id)).toEqual(uploaded);
   });
+
+  it('takes the thresholds of the local day for a fixed-offset zone and the UTC day for an unknown one', async () => {
+    const user = await newUser();
+    await override(user, '2026-01-01', 150, 50);
+    await override(user, '2026-11-21', 170, 50);
+    // 20:00 UTC on the 20th is 01:30 on the 21st at +05:30; Apple writes that offset as `GMT+0530`.
+    const run = (timeZone: string) => activityData({ startedAt: '2026-11-20T20:00:00.000Z', timeZone, rpe: null });
+    const loads = [];
+    for (const zone of ['GMT+0530', 'Asia/Kolkata', 'UTC', 'Mars/Olympus']) {
+      loads.push((await loadOf(await pushActivity(user, run(zone))))!.load);
+    }
+    const [fixed, kolkata, utc, unknown] = loads;
+    expect(fixed).toBe(kolkata);
+    expect(unknown).toBe(utc);
+    expect(fixed).not.toBe(utc);
+  });
 });
