@@ -2,6 +2,16 @@ import EnduvaKit
 import Foundation
 import Observation
 
+/// How a user's change of an activity went.
+enum ActivityChange: Equatable {
+    /// Stored and sent to the server.
+    case synced
+    /// Stored on this device and waiting to be sent: offline, without health-data consent or the sync failed.
+    case savedOnDevice
+    /// Not stored: nothing changed.
+    case failed
+}
+
 /// App-level coordinator owning the signed-in user's `SyncEngine` and `HealthKitImporter`, pinned to one auth session
 /// generation so sign-out or account switching immediately invalidates in-flight HealthKit, sync, and stream work.
 @MainActor @Observable
@@ -183,6 +193,29 @@ final class HealthSyncController {
         _ = await engine.sync()
         guard auth.isSessionActive(session), boundSessionId == session else { return }
         await refreshState()
+    }
+
+    /// Saves the user's edit of an activity on this device, then syncs it (`syncActivities`).
+    func updateActivity(id: UUID, _ activity: ActivityData, auth: AuthModel) async -> ActivityChange {
+        await change(auth: auth) { try await $0.update(ActivityEntity.self, id: id, activity) }
+    }
+
+    /// Deletes an activity on this device (a tombstone, ADR-0004), then syncs the delete.
+    func deleteActivity(id: UUID, auth: AuthModel) async -> ActivityChange {
+        await change(auth: auth) { try await $0.delete(ActivityEntity.self, id: id) }
+    }
+
+    /// Stores a local change, shows it at once and sends it. A change that isn't sent yet stays in the outbox
+    /// (`.savedOnDevice`); only a change the store refused is lost (`.failed`).
+    private func change(auth: AuthModel, _ write: (SyncEngine) async throws -> Void) async -> ActivityChange {
+        guard let engine, let session = boundSessionId, auth.isSessionActive(session) else { return .failed }
+        do { try await write(engine) } catch { return .failed }
+        await refreshState()
+        let outcome = await engine.sync()
+        guard auth.isSessionActive(session), boundSessionId == session else { return .savedOnDevice }
+        await refreshState()
+        if outcome == .signedOut { auth.sessionRejected() }
+        return outcome == .synced ? .synced : .savedOnDevice
     }
 
     /// Explicit re-import of a single workout (e.g. checking for a delayed GPS route).

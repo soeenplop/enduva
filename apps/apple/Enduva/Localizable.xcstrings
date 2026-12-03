@@ -222,6 +222,346 @@
         }
       }
     },
+    "activity.delete" : {
+      "comment" : "Activity detail: button that asks to delete the activity.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivität löschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete activity"
+          }
+        }
+      }
+    },
+    "activity.delete.confirm" : {
+      "comment" : "Activity detail: destructive button that deletes the activity.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivität löschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete activity"
+          }
+        }
+      }
+    },
+    "activity.delete.confirm.text" : {
+      "comment" : "Activity detail: delete confirmation question.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Möchtest du diese Aktivität wirklich löschen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Are you sure you want to delete this activity?"
+          }
+        }
+      }
+    },
+    "activity.delete.failed" : {
+      "comment" : "Activity detail alert: the delete couldn't be stored; the activity is unchanged.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Aktivität konnte nicht gelöscht werden. Versuch es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This activity couldn't be deleted. Try again."
+          }
+        }
+      }
+    },
+    "activity.delete.text" : {
+      "comment" : "Activity detail: what deleting does.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernt diese Aktivität aus deinem Verlauf und synchronisiert die Löschung auf deine Geräte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removes this activity from your history and syncs the deletion to your devices."
+          }
+        }
+      }
+    },
+    "activity.edit" : {
+      "comment" : "Activity detail: toolbar button that opens the metadata editor.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bearbeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit"
+          }
+        }
+      }
+    },
+    "activity.edit.cancel" : {
+      "comment" : "Activity editor: closes without saving.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "activity.edit.description" : {
+      "comment" : "Activity editor: description field.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschreibung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Description"
+          }
+        }
+      }
+    },
+    "activity.edit.failed" : {
+      "comment" : "Activity editor: the change couldn't be stored on the device; nothing was saved.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Änderungen konnten nicht gespeichert werden. Versuch es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your changes couldn't be saved. Try again."
+          }
+        }
+      }
+    },
+    "activity.edit.heading" : {
+      "comment" : "Activity editor: sheet title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivität bearbeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit activity"
+          }
+        }
+      }
+    },
+    "activity.edit.ok" : {
+      "comment" : "Activity editor alert: dismisses it and closes the editor.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "activity.edit.privateNotes" : {
+      "comment" : "Activity editor: private note field, never shown to others.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Private Notiz (nur für dich)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Private note (only visible to you)"
+          }
+        }
+      }
+    },
+    "activity.edit.rpe" : {
+      "comment" : "Activity editor: rate of perceived exertion picker.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empfundene Belastung (RPE 1–10)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perceived exertion (RPE 1–10)"
+          }
+        }
+      }
+    },
+    "activity.edit.rpe.none" : {
+      "comment" : "Activity editor: RPE picker option for no value.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Angabe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not specified"
+          }
+        }
+      }
+    },
+    "activity.edit.save" : {
+      "comment" : "Activity editor: saves the changes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        }
+      }
+    },
+    "activity.edit.savedOnDevice.text" : {
+      "comment" : "Activity editor alert: why the change isn't synced yet and when it will be.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Änderungen konnten noch nicht synchronisiert werden. Enduva sendet sie automatisch, sobald du online bist und die Verarbeitung von Gesundheitsdaten an ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your changes couldn't be synced yet. Enduva sends them automatically once you're online and health data processing is on."
+          }
+        }
+      }
+    },
+    "activity.edit.savedOnDevice.title" : {
+      "comment" : "Activity editor alert: the change is stored on the iPhone but not sent to the server yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem iPhone gespeichert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved on this iPhone"
+          }
+        }
+      }
+    },
+    "activity.edit.sport" : {
+      "comment" : "Activity editor: sport picker.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sportart"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sport"
+          }
+        }
+      }
+    },
+    "activity.edit.title" : {
+      "comment" : "Activity editor: title field.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Title"
+          }
+        }
+      }
+    },
+    "activity.edit.tooLong %lld" : {
+      "comment" : "Activity editor: a text is longer than the server accepts; the argument is the limit in characters.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höchstens %lld Zeichen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At most %lld characters."
+          }
+        }
+      }
+    },
     "activity.map" : {
       "comment" : "Activity detail: accessibility label of the route map.",
       "localizations" : {

@@ -67,6 +67,30 @@ import Testing
         await controller.invalidate()
     }
 
+    @Test func anEditOrDeleteThatCantBeSentIsKeptOnTheDevice() async throws {
+        let auth = signedInAsA()
+        let consents = ConsentsModel(auth: auth)
+        let activityId = UUID()
+        let controller = HealthSyncController(
+            healthStore: UnavailableHealthStore(), syncTransport: try OneActivityServer(activityId: activityId))
+        _ = await controller.loadAccount(
+            auth: auth, consents: consents, loadProfile: { _ in .loaded(profileA, etag: "\"1-x\"") },
+            loadConsents: {})
+        await controller.loadActivities(auth: auth, consents: consents)
+        var activity = try #require(controller.activities.first).payload
+        activity.title = "Lake loop"
+
+        // The server takes nothing (`OneActivityServer.push`), so both changes wait in the outbox.
+        #expect(await controller.updateActivity(id: activityId, activity, auth: auth) == .savedOnDevice)
+        #expect(controller.activities.map(\.payload.title) == ["Lake loop"])
+        #expect(controller.activities.first?.pending == true)
+        #expect(await controller.deleteActivity(id: activityId, auth: auth) == .savedOnDevice)
+        #expect(controller.activities.isEmpty)
+        // An activity the store doesn't have can't change.
+        #expect(await controller.deleteActivity(id: activityId, auth: auth) == .failed)
+        await controller.invalidate()
+    }
+
     private let profileA = Profile(
         id: UUID().uuidString.lowercased(), goals: [], locale: .en, timeZone: "Europe/Berlin", role: .user, version: 1)
 

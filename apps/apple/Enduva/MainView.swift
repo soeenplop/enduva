@@ -30,10 +30,10 @@ struct MainView: View {
             SwiftUI.Tab("tab.training", systemImage: "figure.run", value: Tab.training) {
                 NavigationStack {
                     ActivityListView(
-                        activities: healthSync.activities, refresh: refreshActivities, loadPreview: loadPreview
-                    ) {
-                        HealthImportView(auth: auth, consents: consents, healthSync: healthSync)
-                    }
+                        activities: healthSync.activities, refresh: refreshActivities, loadPreview: loadPreview,
+                        save: { await healthSync.updateActivity(id: $0, $1, auth: auth) },
+                        delete: { await healthSync.deleteActivity(id: $0, auth: auth) },
+                        healthImport: { HealthImportView(auth: auth, consents: consents, healthSync: healthSync) })
                 }
             }
             SwiftUI.Tab("tab.nutrition", systemImage: "fork.knife", value: Tab.nutrition) {

@@ -9,6 +9,10 @@ struct ActivityListView<HealthImport: View>: View {
     let refresh: () async -> Void
     /// The stream preview of the activity with this id, for its detail.
     let loadPreview: (UUID) async throws -> ActivityStreamPreview?
+    /// Saves an edit of the activity with this id.
+    let save: (UUID, ActivityData) async -> ActivityChange
+    /// Deletes the activity with this id.
+    let delete: (UUID) async -> ActivityChange
     @ViewBuilder let healthImport: () -> HealthImport
 
     @State private var sport: ActivitySport?
@@ -31,7 +35,9 @@ struct ActivityListView<HealthImport: View>: View {
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: UUID.self) { id in
             if let item = activities.first(where: { $0.id == id }) {
-                ActivitySummaryView(activity: item.payload) { try await loadPreview(id) }
+                ActivitySummaryView(
+                    activity: item.payload, loadPreview: { try await loadPreview(id) },
+                    save: { await save(id, $0) }, delete: { await delete(id) })
             }
         }
     }
@@ -174,7 +180,7 @@ extension ActivitySource {
         NavigationStack {
             ActivityListView(
                 activities: ActivityFixtures.items, refresh: {}, loadPreview: ActivityFixtures.preview(for:),
-                healthImport: { Text(verbatim: "Health") })
+                save: { _, _ in .synced }, delete: { _ in .synced }, healthImport: { Text(verbatim: "Health") })
         }
     }
 #endif
