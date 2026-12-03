@@ -32,7 +32,8 @@ grant select on app.daily_training_load to enduva_api;
 grant select, insert (user_id, date, load, ctl, atl, tsb), update (load, ctl, atl, tsb)
   on app.daily_training_load to enduva_worker;
 
--- Backfill: every user with activities gets their loads and series computed from their first activity on.
+-- Backfill: every user with activities gets their loads and series computed from their first activity on; a load
+-- computed before this migration has no local_date, so the job recomputes it.
 insert into app.training_load_recompute (user_id, from_date)
-select user_id, min((started_at at time zone time_zone)::date) from app.activities where deleted_at is null
+select user_id, min(app.local_date(started_at, time_zone)) from app.activities where deleted_at is null
 group by user_id;

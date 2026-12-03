@@ -34,13 +34,13 @@ async function refreshStale(tx: Transaction, storage: Storage, userId: string, f
     stale: boolean;
     thresholds_version: string | null;
   }>(
-    sql`select a.id, (a.started_at at time zone a.time_zone)::date::text as local_date, s.revision,
-               l.activity_id is null or l.activity_version <> a.version
+    sql`select a.id, app.local_date(a.started_at, a.time_zone)::text as local_date, s.revision,
+               l.activity_id is null or l.local_date is null or l.activity_version <> a.version
                  or l.stream_revision is distinct from s.revision as stale,
                l.thresholds_version
         from app.activities a left join app.activity_streams s on s.activity_id = a.id
           left join app.activity_load l on l.activity_id = a.id
-        where a.deleted_at is null and (a.started_at at time zone a.time_zone)::date >= ${from}::date`,
+        where a.deleted_at is null and app.local_date(a.started_at, a.time_zone) >= ${from}::date`,
   );
   const versions = new Map<string, string>();
   for (const row of rows) {
@@ -109,7 +109,7 @@ async function writeSeries(tx: Transaction, from: string, today: string): Promis
 export async function recomputeUserLoad(tx: Transaction, storage: Storage, userId: string): Promise<boolean> {
   const pending = (
     await tx.execute<{ from_date: string; requested_at: string; today: string }>(
-      sql`select r.from_date::text, r.requested_at::text, (now() at time zone p.time_zone)::date::text as today
+      sql`select r.from_date::text, r.requested_at::text, app.local_date(now(), p.time_zone)::text as today
           from app.training_load_recompute r join app.profiles p on p.user_id = r.user_id
           where r.user_id = app.current_user_id()`,
     )
