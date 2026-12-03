@@ -117,6 +117,8 @@ public final class ConsentsModel {
         stateSession = session
     }
 
+    public var activeSession: UUID? { auth.isSessionActive(auth.sessionId) ? auth.sessionId : nil }
+
     /// Whether the server sent this purpose's state. Unknown is never "not given".
     public func isKnown(_ purpose: ConsentPurpose) -> Bool { consents[purpose] != nil }
 

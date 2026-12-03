@@ -13,6 +13,7 @@
             var granted: Set<ConsentPurpose> = []
             func isGranted(_ purpose: ConsentPurpose) -> Bool { granted.contains(purpose) }
             func isKnown(_ purpose: ConsentPurpose) -> Bool { true }
+            let activeSession: UUID? = UUID()
             func set(_ purpose: ConsentPurpose, granted: Bool) async {
                 if granted { self.granted.insert(purpose) } else { self.granted.remove(purpose) }
             }

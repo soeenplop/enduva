@@ -1,19 +1,31 @@
+import Foundation
 import Testing
 
 @testable import EnduvaKit
 
 /// A consent store that records each write and the HealthKit request in one log, and fails the purposes in `failing`.
+/// Like `ConsentsModel`, a failed write (whose recovery read failed too) leaves the purpose unknown.
 @MainActor private final class RecordingStore: ConsentStore {
     var granted: Set<ConsentPurpose> = []
     var failing: Set<ConsentPurpose> = []
+    var unknown: Set<ConsentPurpose> = []
     var log: [String] = []
+    var activeSession: UUID? = UUID()
+    /// Runs after each write, e.g. to switch the session.
+    var afterSet: () -> Void = {}
 
     func isGranted(_ purpose: ConsentPurpose) -> Bool { granted.contains(purpose) }
-    func isKnown(_ purpose: ConsentPurpose) -> Bool { !failing.contains(purpose) }
+    func isKnown(_ purpose: ConsentPurpose) -> Bool { !unknown.contains(purpose) }
 
     func set(_ purpose: ConsentPurpose, granted: Bool) async {
         log.append("\(granted ? "grant" : "withdraw") \(purpose.rawValue)")
-        guard !failing.contains(purpose) else { return }
+        defer { afterSet() }
+        guard !failing.contains(purpose) else {
+            self.granted.remove(purpose)
+            unknown.insert(purpose)
+            return
+        }
+        unknown.remove(purpose)
         if granted { self.granted.insert(purpose) } else { self.granted.remove(purpose) }
     }
 
@@ -79,5 +91,33 @@ import Testing
         store.log = []
         #expect(await store.setup().connectAppleHealth())
         #expect(store.log == ["healthKit"])
+    }
+
+    @Test func anUnknownStateAfterAFailedWithdrawalIsWrittenAgainUntilItSucceeds() async {
+        let store = RecordingStore()
+        store.granted = [.health_data, .ai_coach]
+        store.failing = [.ai_coach]
+        let setup = store.setup()
+        setup.select(.ai_coach, false)
+        #expect(await setup.continueWithSelection() == false)
+        #expect(await setup.continueWithSelection() == false)
+        #expect(setup.failed == [.ai_coach])
+        store.failing = []
+        #expect(await setup.continueWithSelection())
+        #expect(store.log.filter { $0 == "withdraw ai_coach" }.count == 3 && setup.failed.isEmpty)
+    }
+
+    @Test func aSessionChangeStopsTheRunBeforeAnyFurtherRequestOrHealthKit() async {
+        let store = RecordingStore()
+        store.afterSet = { [store] in store.activeSession = UUID() }
+        #expect(await store.setup().allowAll() == false)
+        #expect(store.log == ["grant health_data"])
+    }
+
+    @Test func nothingIsWrittenWhenSignedOut() async {
+        let store = RecordingStore()
+        store.activeSession = nil
+        #expect(await store.setup().allowAll() == false)
+        #expect(store.log.isEmpty)
     }
 }

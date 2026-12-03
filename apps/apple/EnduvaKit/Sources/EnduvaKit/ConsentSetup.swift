@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 /// What the consent screen needs of the user's consents (`ConsentsModel`; a fake in tests and the UI-test fixture).
@@ -6,6 +7,8 @@ public protocol ConsentStore: AnyObject {
     func isGranted(_ purpose: ConsentPurpose) -> Bool
     func isKnown(_ purpose: ConsentPurpose) -> Bool
     func set(_ purpose: ConsentPurpose, granted: Bool) async
+    /// The signed-in session the writes go to; nil when signed out.
+    var activeSession: UUID? { get }
 }
 
 extension ConsentsModel: ConsentStore {}
@@ -55,22 +58,35 @@ public final class ConsentSetupModel {
         return await apply([.health_data])
     }
 
-    /// Writes each purpose whose toggle differs from its grant, then connects Apple Health if health data is selected
-    /// and given. True if every write succeeded; a failed write is in `failed` and never counts as done.
+    /// Writes each purpose whose toggle differs from its grant, or that the user toggled while its state is unknown (a
+    /// failed write may have reached the server), then connects Apple Health if health data is selected and given. True if every write succeeded; a failed write is in `failed` and never counts
+    /// as done. The whole run belongs to the session it started in: if that session ends or changes, it stops.
     private func apply(_ purposes: [ConsentPurpose]) async -> Bool {
-        guard !working else { return false }
+        guard !working, let session = store.activeSession else { return false }
         working = true
         defer { working = false }
         failed = []
         for purpose in purposes {
             let wanted = isSelected(purpose)
-            guard store.isGranted(purpose) != wanted else { continue }
+            guard needsWrite(purpose, wanted) else { continue }
+            guard store.activeSession == session else { return false }
             await store.set(purpose, granted: wanted)
-            if !store.isKnown(purpose) || store.isGranted(purpose) != wanted { failed.insert(purpose) }
+            if !matches(purpose, wanted) { failed.insert(purpose) }
         }
-        if purposes.contains(.health_data), isSelected(.health_data), store.isGranted(.health_data) {
+        guard store.activeSession == session else { return false }
+        if purposes.contains(.health_data), isSelected(.health_data), matches(.health_data, true) {
             await connectHealth()
         }
         return failed.isEmpty
+    }
+
+    /// An untouched purpose of unknown state is left as it is; a toggled one is written until it is known to match.
+    private func needsWrite(_ purpose: ConsentPurpose, _ wanted: Bool) -> Bool {
+        store.isKnown(purpose) || choices[purpose] != nil ? !matches(purpose, wanted) : false
+    }
+
+    /// Whether the purpose is known to be in the wanted state; an unknown state never matches.
+    private func matches(_ purpose: ConsentPurpose, _ wanted: Bool) -> Bool {
+        store.isKnown(purpose) && store.isGranted(purpose) == wanted
     }
 }
