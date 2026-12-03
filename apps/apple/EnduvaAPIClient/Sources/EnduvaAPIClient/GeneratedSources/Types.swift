@@ -88,6 +88,30 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/me/export/download`.
     /// - Remark: Generated from `#/paths//v1/me/export/download/get(downloadDataExport)`.
     func downloadDataExport(_ input: Operations.downloadDataExport.Input) async throws -> Operations.downloadDataExport.Output
+    /// The thresholds on a day, which are estimates, and the user’s overrides
+    ///
+    /// - Remark: HTTP `GET /v1/me/thresholds`.
+    /// - Remark: Generated from `#/paths//v1/me/thresholds/get(getThresholds)`.
+    func getThresholds(_ input: Operations.getThresholds.Input) async throws -> Operations.getThresholds.Output
+    /// Set the user’s thresholds from a day on
+    ///
+    /// Creates or replaces the override starting that day. A user value always wins over an estimate. The loads and the training-load series from that day on are recomputed shortly after.
+    ///
+    /// - Remark: HTTP `PUT /v1/me/thresholds/{validFrom}`.
+    /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/put(putThresholdOverride)`.
+    func putThresholdOverride(_ input: Operations.putThresholdOverride.Input) async throws -> Operations.putThresholdOverride.Output
+    /// Remove the override starting that day
+    ///
+    /// The loads from that day on are recomputed shortly after. Works without consent.
+    ///
+    /// - Remark: HTTP `DELETE /v1/me/thresholds/{validFrom}`.
+    /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/delete(deleteThresholdOverride)`.
+    func deleteThresholdOverride(_ input: Operations.deleteThresholdOverride.Input) async throws -> Operations.deleteThresholdOverride.Output
+    /// Daily load with CTL (fitness), ATL (fatigue) and TSB (form)
+    ///
+    /// - Remark: HTTP `GET /v1/training-load`.
+    /// - Remark: Generated from `#/paths//v1/training-load/get(getTrainingLoad)`.
+    func getTrainingLoad(_ input: Operations.getTrainingLoad.Input) async throws -> Operations.getTrainingLoad.Output
     /// The user’s activities, newest first
     ///
     /// - Remark: HTTP `GET /v1/activities`.
@@ -320,6 +344,64 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//v1/me/export/download/get(downloadDataExport)`.
     public func downloadDataExport(headers: Operations.downloadDataExport.Input.Headers = .init()) async throws -> Operations.downloadDataExport.Output {
         try await downloadDataExport(Operations.downloadDataExport.Input(headers: headers))
+    }
+    /// The thresholds on a day, which are estimates, and the user’s overrides
+    ///
+    /// - Remark: HTTP `GET /v1/me/thresholds`.
+    /// - Remark: Generated from `#/paths//v1/me/thresholds/get(getThresholds)`.
+    public func getThresholds(
+        query: Operations.getThresholds.Input.Query = .init(),
+        headers: Operations.getThresholds.Input.Headers = .init()
+    ) async throws -> Operations.getThresholds.Output {
+        try await getThresholds(Operations.getThresholds.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Set the user’s thresholds from a day on
+    ///
+    /// Creates or replaces the override starting that day. A user value always wins over an estimate. The loads and the training-load series from that day on are recomputed shortly after.
+    ///
+    /// - Remark: HTTP `PUT /v1/me/thresholds/{validFrom}`.
+    /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/put(putThresholdOverride)`.
+    public func putThresholdOverride(
+        path: Operations.putThresholdOverride.Input.Path,
+        headers: Operations.putThresholdOverride.Input.Headers = .init(),
+        body: Operations.putThresholdOverride.Input.Body
+    ) async throws -> Operations.putThresholdOverride.Output {
+        try await putThresholdOverride(Operations.putThresholdOverride.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Remove the override starting that day
+    ///
+    /// The loads from that day on are recomputed shortly after. Works without consent.
+    ///
+    /// - Remark: HTTP `DELETE /v1/me/thresholds/{validFrom}`.
+    /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/delete(deleteThresholdOverride)`.
+    public func deleteThresholdOverride(
+        path: Operations.deleteThresholdOverride.Input.Path,
+        headers: Operations.deleteThresholdOverride.Input.Headers = .init()
+    ) async throws -> Operations.deleteThresholdOverride.Output {
+        try await deleteThresholdOverride(Operations.deleteThresholdOverride.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Daily load with CTL (fitness), ATL (fatigue) and TSB (form)
+    ///
+    /// - Remark: HTTP `GET /v1/training-load`.
+    /// - Remark: Generated from `#/paths//v1/training-load/get(getTrainingLoad)`.
+    public func getTrainingLoad(
+        query: Operations.getTrainingLoad.Input.Query,
+        headers: Operations.getTrainingLoad.Input.Headers = .init()
+    ) async throws -> Operations.getTrainingLoad.Output {
+        try await getTrainingLoad(Operations.getTrainingLoad.Input(
+            query: query,
+            headers: headers
+        ))
     }
     /// The user’s activities, newest first
     ///

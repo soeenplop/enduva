@@ -38,6 +38,7 @@ describe('OpenAPI document', () => {
     expect(operations.map((o) => o.name).sort()).toEqual([
       'DELETE /v1/activities/{id}',
       'DELETE /v1/me',
+      'DELETE /v1/me/thresholds/{validFrom}',
       'GET /v1/activities',
       'GET /v1/activities/{id}',
       'GET /v1/activities/{id}/streams',
@@ -50,8 +51,10 @@ describe('OpenAPI document', () => {
       'GET /v1/me/consents',
       'GET /v1/me/export',
       'GET /v1/me/export/download',
+      'GET /v1/me/thresholds',
       'GET /v1/sync/pull',
       'GET /v1/sync/snapshot',
+      'GET /v1/training-load',
       'PATCH /v1/activities/{id}',
       'PATCH /v1/me',
       'POST /v1/activity-imports',
@@ -63,6 +66,7 @@ describe('OpenAPI document', () => {
       'POST /v1/sync/push',
       'PUT /v1/activities/{id}/streams',
       'PUT /v1/me/consents/{purpose}',
+      'PUT /v1/me/thresholds/{validFrom}',
     ]);
     const ids = operations.map((o) => o.op.operationId);
     expect(new Set(ids).size).toBe(ids.length);

@@ -25,6 +25,13 @@ import {
   SyncSnapshotQuery,
   SyncSnapshotResponse,
 } from './sync.js';
+import {
+  ThresholdOverrideUpdate,
+  Thresholds,
+  ThresholdsQuery,
+  TrainingLoad,
+  TrainingLoadQuery,
+} from './training-load.js';
 
 /** An error answered as problem details; `headers` adds the ones that status always carries. */
 const problem = (description: string, headers?: ZodOpenApiResponseObject['headers']): ZodOpenApiResponseObject => ({
@@ -311,6 +318,57 @@ export const openApiDocument = createDocument(
         },
       },
 
+      '/v1/me/thresholds': {
+        get: {
+          operationId: 'getThresholds',
+          summary: 'The thresholds on a day, which are estimates, and the user’s overrides',
+          requestParams: { query: ThresholdsQuery },
+          responses: {
+            '200': json('The thresholds', Thresholds, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid date'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/me/thresholds/{validFrom}': {
+        put: {
+          operationId: 'putThresholdOverride',
+          summary: 'Set the user’s thresholds from a day on',
+          description:
+            'Creates or replaces the override starting that day. A user value always wins over an estimate. The loads and the training-load series from that day on are recomputed shortly after.',
+          requestParams: { path: z.object({ validFrom: z.iso.date() }) },
+          requestBody: { required: true, content: { 'application/json': { schema: ThresholdOverrideUpdate } } },
+          responses: {
+            '200': json('The thresholds on `validFrom`', Thresholds, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid day or body, or no value set'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            ...authenticatedErrors,
+          },
+        },
+        delete: {
+          operationId: 'deleteThresholdOverride',
+          summary: 'Remove the override starting that day',
+          description: 'The loads from that day on are recomputed shortly after. Works without consent.',
+          requestParams: { path: z.object({ validFrom: z.iso.date() }) },
+          responses: {
+            '204': { description: 'Removed', headers: z.object({ 'Cache-Control': noStore }) },
+            '404': problem('`not_found`: no override starts that day'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/training-load': {
+        get: {
+          operationId: 'getTrainingLoad',
+          summary: 'Daily load with CTL (fitness), ATL (fatigue) and TSB (form)',
+          requestParams: { query: TrainingLoadQuery },
+          responses: {
+            '200': json('The stored days of the range', TrainingLoad, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid range'),
+            ...authenticatedErrors,
+          },
+        },
+      },
       '/v1/activities': {
         get: {
           operationId: 'listActivities',

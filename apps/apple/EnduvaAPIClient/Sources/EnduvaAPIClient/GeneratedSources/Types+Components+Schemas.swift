@@ -356,6 +356,87 @@ extension Components {
             case web = "web"
             case ios = "ios"
         }
+        /// - Remark: Generated from `#/components/schemas/ThresholdOverrideUpdate`.
+        public struct ThresholdOverrideUpdate: Codable, Hashable, Sendable {
+            /// Maximum heart rate, bpm
+            ///
+            /// - Remark: Generated from `#/components/schemas/ThresholdOverrideUpdate/hrMax`.
+            public var hrMax: Swift.Double?
+            /// Resting heart rate, bpm
+            ///
+            /// - Remark: Generated from `#/components/schemas/ThresholdOverrideUpdate/hrRest`.
+            public var hrRest: Swift.Double?
+            /// Lactate threshold heart rate, bpm
+            ///
+            /// - Remark: Generated from `#/components/schemas/ThresholdOverrideUpdate/lthr`.
+            public var lthr: Swift.Double?
+            /// Running threshold pace as a speed, m/s
+            ///
+            /// - Remark: Generated from `#/components/schemas/ThresholdOverrideUpdate/thresholdSpeedMps`.
+            public var thresholdSpeedMps: Swift.Double?
+            /// Critical swim speed, m/s
+            ///
+            /// - Remark: Generated from `#/components/schemas/ThresholdOverrideUpdate/cssMps`.
+            public var cssMps: Swift.Double?
+            /// Creates a new `ThresholdOverrideUpdate`.
+            ///
+            /// - Parameters:
+            ///   - hrMax: Maximum heart rate, bpm
+            ///   - hrRest: Resting heart rate, bpm
+            ///   - lthr: Lactate threshold heart rate, bpm
+            ///   - thresholdSpeedMps: Running threshold pace as a speed, m/s
+            ///   - cssMps: Critical swim speed, m/s
+            public init(
+                hrMax: Swift.Double? = nil,
+                hrRest: Swift.Double? = nil,
+                lthr: Swift.Double? = nil,
+                thresholdSpeedMps: Swift.Double? = nil,
+                cssMps: Swift.Double? = nil
+            ) {
+                self.hrMax = hrMax
+                self.hrRest = hrRest
+                self.lthr = lthr
+                self.thresholdSpeedMps = thresholdSpeedMps
+                self.cssMps = cssMps
+            }
+            public enum CodingKeys: String, CodingKey {
+                case hrMax
+                case hrRest
+                case lthr
+                case thresholdSpeedMps
+                case cssMps
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.hrMax = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .hrMax
+                )
+                self.hrRest = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .hrRest
+                )
+                self.lthr = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .lthr
+                )
+                self.thresholdSpeedMps = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .thresholdSpeedMps
+                )
+                self.cssMps = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .cssMps
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "hrMax",
+                    "hrRest",
+                    "lthr",
+                    "thresholdSpeedMps",
+                    "cssMps"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/ActivitySport`.
         @frozen public enum ActivitySport: String, Codable, Hashable, Sendable, CaseIterable {
             case run = "run"
@@ -1182,6 +1263,225 @@ extension Components {
                 case status
                 case requestedAt
                 case expiresAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/Thresholds`.
+        public struct Thresholds: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Thresholds/date`.
+            public var date: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Thresholds/values`.
+            public struct valuesPayload: Codable, Hashable, Sendable {
+                /// Maximum heart rate, bpm
+                ///
+                /// - Remark: Generated from `#/components/schemas/Thresholds/values/hrMax`.
+                public var hrMax: Swift.Double?
+                /// Resting heart rate, bpm
+                ///
+                /// - Remark: Generated from `#/components/schemas/Thresholds/values/hrRest`.
+                public var hrRest: Swift.Double?
+                /// Lactate threshold heart rate, bpm
+                ///
+                /// - Remark: Generated from `#/components/schemas/Thresholds/values/lthr`.
+                public var lthr: Swift.Double?
+                /// Running threshold pace as a speed, m/s
+                ///
+                /// - Remark: Generated from `#/components/schemas/Thresholds/values/thresholdSpeedMps`.
+                public var thresholdSpeedMps: Swift.Double?
+                /// Critical swim speed, m/s
+                ///
+                /// - Remark: Generated from `#/components/schemas/Thresholds/values/cssMps`.
+                public var cssMps: Swift.Double?
+                /// Creates a new `valuesPayload`.
+                ///
+                /// - Parameters:
+                ///   - hrMax: Maximum heart rate, bpm
+                ///   - hrRest: Resting heart rate, bpm
+                ///   - lthr: Lactate threshold heart rate, bpm
+                ///   - thresholdSpeedMps: Running threshold pace as a speed, m/s
+                ///   - cssMps: Critical swim speed, m/s
+                public init(
+                    hrMax: Swift.Double? = nil,
+                    hrRest: Swift.Double? = nil,
+                    lthr: Swift.Double? = nil,
+                    thresholdSpeedMps: Swift.Double? = nil,
+                    cssMps: Swift.Double? = nil
+                ) {
+                    self.hrMax = hrMax
+                    self.hrRest = hrRest
+                    self.lthr = lthr
+                    self.thresholdSpeedMps = thresholdSpeedMps
+                    self.cssMps = cssMps
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case hrMax
+                    case hrRest
+                    case lthr
+                    case thresholdSpeedMps
+                    case cssMps
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Thresholds/values`.
+            public var values: Components.Schemas.Thresholds.valuesPayload
+            /// - Remark: Generated from `#/components/schemas/Thresholds/estimated`.
+            public var estimated: [Components.Schemas.ThresholdKey]
+            /// Oldest first
+            ///
+            /// - Remark: Generated from `#/components/schemas/Thresholds/overrides`.
+            public var overrides: [Components.Schemas.ThresholdOverride]
+            /// Creates a new `Thresholds`.
+            ///
+            /// - Parameters:
+            ///   - date:
+            ///   - values:
+            ///   - estimated:
+            ///   - overrides: Oldest first
+            public init(
+                date: Swift.String,
+                values: Components.Schemas.Thresholds.valuesPayload,
+                estimated: [Components.Schemas.ThresholdKey],
+                overrides: [Components.Schemas.ThresholdOverride]
+            ) {
+                self.date = date
+                self.values = values
+                self.estimated = estimated
+                self.overrides = overrides
+            }
+            public enum CodingKeys: String, CodingKey {
+                case date
+                case values
+                case estimated
+                case overrides
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ThresholdKey`.
+        @frozen public enum ThresholdKey: String, Codable, Hashable, Sendable, CaseIterable {
+            case hrMax = "hrMax"
+            case hrRest = "hrRest"
+            case lthr = "lthr"
+            case thresholdSpeedMps = "thresholdSpeedMps"
+            case cssMps = "cssMps"
+        }
+        /// - Remark: Generated from `#/components/schemas/ThresholdOverride`.
+        public struct ThresholdOverride: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ThresholdOverride/validFrom`.
+            public var validFrom: Swift.String
+            /// Maximum heart rate, bpm
+            ///
+            /// - Remark: Generated from `#/components/schemas/ThresholdOverride/hrMax`.
+            public var hrMax: Swift.Double?
+            /// Resting heart rate, bpm
+            ///
+            /// - Remark: Generated from `#/components/schemas/ThresholdOverride/hrRest`.
+            public var hrRest: Swift.Double?
+            /// Lactate threshold heart rate, bpm
+            ///
+            /// - Remark: Generated from `#/components/schemas/ThresholdOverride/lthr`.
+            public var lthr: Swift.Double?
+            /// Running threshold pace as a speed, m/s
+            ///
+            /// - Remark: Generated from `#/components/schemas/ThresholdOverride/thresholdSpeedMps`.
+            public var thresholdSpeedMps: Swift.Double?
+            /// Critical swim speed, m/s
+            ///
+            /// - Remark: Generated from `#/components/schemas/ThresholdOverride/cssMps`.
+            public var cssMps: Swift.Double?
+            /// Creates a new `ThresholdOverride`.
+            ///
+            /// - Parameters:
+            ///   - validFrom:
+            ///   - hrMax: Maximum heart rate, bpm
+            ///   - hrRest: Resting heart rate, bpm
+            ///   - lthr: Lactate threshold heart rate, bpm
+            ///   - thresholdSpeedMps: Running threshold pace as a speed, m/s
+            ///   - cssMps: Critical swim speed, m/s
+            public init(
+                validFrom: Swift.String,
+                hrMax: Swift.Double? = nil,
+                hrRest: Swift.Double? = nil,
+                lthr: Swift.Double? = nil,
+                thresholdSpeedMps: Swift.Double? = nil,
+                cssMps: Swift.Double? = nil
+            ) {
+                self.validFrom = validFrom
+                self.hrMax = hrMax
+                self.hrRest = hrRest
+                self.lthr = lthr
+                self.thresholdSpeedMps = thresholdSpeedMps
+                self.cssMps = cssMps
+            }
+            public enum CodingKeys: String, CodingKey {
+                case validFrom
+                case hrMax
+                case hrRest
+                case lthr
+                case thresholdSpeedMps
+                case cssMps
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/TrainingLoad`.
+        public struct TrainingLoad: Codable, Hashable, Sendable {
+            /// Oldest first
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrainingLoad/days`.
+            public var days: [Components.Schemas.TrainingLoadDay]
+            /// - Remark: Generated from `#/components/schemas/TrainingLoad/pending`.
+            public var pending: Swift.Bool
+            /// Creates a new `TrainingLoad`.
+            ///
+            /// - Parameters:
+            ///   - days: Oldest first
+            ///   - pending:
+            public init(
+                days: [Components.Schemas.TrainingLoadDay],
+                pending: Swift.Bool
+            ) {
+                self.days = days
+                self.pending = pending
+            }
+            public enum CodingKeys: String, CodingKey {
+                case days
+                case pending
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/TrainingLoadDay`.
+        public struct TrainingLoadDay: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TrainingLoadDay/date`.
+            public var date: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrainingLoadDay/load`.
+            public var load: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/TrainingLoadDay/ctl`.
+            public var ctl: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/TrainingLoadDay/atl`.
+            public var atl: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/TrainingLoadDay/tsb`.
+            public var tsb: Swift.Double
+            /// Creates a new `TrainingLoadDay`.
+            ///
+            /// - Parameters:
+            ///   - date:
+            ///   - load:
+            ///   - ctl:
+            ///   - atl:
+            ///   - tsb:
+            public init(
+                date: Swift.String,
+                load: Swift.Double,
+                ctl: Swift.Double,
+                atl: Swift.Double,
+                tsb: Swift.Double
+            ) {
+                self.date = date
+                self.load = load
+                self.ctl = ctl
+                self.atl = atl
+                self.tsb = tsb
+            }
+            public enum CodingKeys: String, CodingKey {
+                case date
+                case load
+                case ctl
+                case atl
+                case tsb
             }
         }
         /// - Remark: Generated from `#/components/schemas/ActivityList`.

@@ -8,4 +8,5 @@ export * from './health.js';
 export * from './me.js';
 export * from './problem.js';
 export * from './sync.js';
+export * from './training-load.js';
 export { openApiDocument } from './openapi.js';
