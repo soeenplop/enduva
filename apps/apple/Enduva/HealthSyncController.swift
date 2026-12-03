@@ -101,7 +101,12 @@ final class HealthSyncController {
 
     func refreshState() async {
         authorizationState = await healthStore.authorizationState()
-        if let engine { activities = (try? await engine.items(ActivityEntity.self)) ?? [] }
+        if let engine, let session = boundSessionId {
+            let items = (try? await engine.items(ActivityEntity.self)) ?? []
+            // The read suspends: drop it if the account was invalidated or switched meanwhile.
+            guard boundSessionId == session else { return }
+            activities = items
+        }
         guard let importer else { return }
         workouts = (try? await importer.importedWorkouts()) ?? []
         lastCatchUpAt = try? await importer.lastCatchUpDate()
