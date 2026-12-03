@@ -24,6 +24,7 @@ import { PrivacyLogModule } from './privacy-log/privacy-log.module.js';
 import { ProblemFilter } from './problem/problem.filter.js';
 import { SYNC_ENTITIES, type SyncEntity } from './sync/entity.js';
 import { SyncModule } from './sync/sync.module.js';
+import { TrainingLoadModule } from './training-load/training-load.controller.js';
 
 const HTTP_LOGGER = Symbol('enduva.http-logger');
 
@@ -58,6 +59,7 @@ export class AppModule {
         DataExportModule.register(env),
         SyncModule.register(options.syncEntities ?? SYNC_ENTITIES),
         ActivitiesModule.register(env),
+        TrainingLoadModule,
         ContactModule.register(env),
       ],
       providers: [
