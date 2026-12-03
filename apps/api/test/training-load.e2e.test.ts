@@ -1,15 +1,19 @@
-// Per-activity load on ingest (task 1.12b, ADR-0006) against the LOCAL Supabase stack: computed from the summary on a
-// sync push and an edit, from the stream on its upload, with the thresholds valid on the activity's day.
+// Training load (task 1.12b, ADR-0006) against the LOCAL Supabase stack: the per-activity load, computed from the
+// summary on a sync push and an edit and from the stream on its upload with the thresholds valid on the activity's
+// day, and the recompute job, which refreshes stale loads and the daily CTL/ATL/TSB series.
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 import { type ActivityData, consentVersions, SyncPushResponse } from '@enduva/contracts';
-import { createDatabase, type Database } from '@enduva/db';
+import { createDatabase, type Database, withWorkerTx } from '@enduva/db';
+import { dailyLoadSeries } from '@enduva/domain';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
+import { recomputeUserLoad } from '../src/training-load/recompute.js';
 import { activityData, runStream } from './activity-fixtures.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
 import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
@@ -20,10 +24,21 @@ if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: training load e2e tests need `db:start` + `db:reset`');
 
 const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
+
+/** The day `days` before today (UTC), at noon UTC, which is the same local day in Europe/Berlin. */
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+const noonOf = (date: string) => `${date}T12:00:00.000Z`;
+/** The backfill statement of the series migration. */
+const BACKFILL = readFileSync(
+  new URL('../../../supabase/migrations/20261203111529_training_load_series_security.sql', import.meta.url),
+  'utf8',
+).match(/insert into app\.training_load_recompute[\s\S]*?;/)![0];
 
 describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabase)', () => {
   let app: NestExpressApplication;
   let admin: Database;
+  let worker: Database;
   let storage: Storage;
   const created: string[] = [];
 
@@ -40,6 +55,7 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
       }),
     );
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
+    worker = createDatabase({ connectionString: WORKER_URL, max: 2 });
     storage = supabaseStorage(supabaseUrl, auth.secretKey);
   });
 
@@ -47,7 +63,7 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     await app?.close();
     for (const userId of created) await deleteUserObjects(storage, userId).catch(() => undefined);
     await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
-    await admin?.$client.end();
+    await Promise.all([admin?.$client.end(), worker?.$client.end()]);
   });
 
   const bearer = (user: Session) => `Bearer ${user.accessToken}`;
@@ -75,7 +91,7 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
       .send(body);
     expect(res.status).toBe(200);
   }
-  /** Sets a user override, as the thresholds API (task 1.12b-2) will. */
+  /** Sets a user override, as the thresholds API (task 1.12b-3) will. */
   const override = (user: Session, validFrom: string, lthr: number, hrRest: number) =>
     admin.execute(
       sql`insert into app.user_thresholds (user_id, source, valid_from, lthr, hr_rest)
@@ -138,6 +154,95 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     expect(await loadOf(id)).toEqual(uploaded);
   });
 
+  const recompute = (user: Session) =>
+    withWorkerTx(worker, user.userId, (tx) => recomputeUserLoad(tx, storage, user.userId));
+  const seriesOf = async (user: Session) =>
+    (
+      await admin.execute<{ date: string; load: number; ctl: number; atl: number; tsb: number }>(
+        sql`select date::text, load, ctl, atl, tsb from app.daily_training_load
+            where user_id = ${user.userId} order by date`,
+      )
+    ).rows;
+  const pending = async (user: Session) =>
+    (await admin.execute(sql`select from app.training_load_recompute where user_id = ${user.userId}`)).rows.length;
+  /** 1 h at RPE 8: load 100 (srpe_if, the user has no thresholds). */
+  const session = (date: string) => activityData({ startedAt: noonOf(date), durationS: 3600, rpe: 8 });
+
+  it('recomputes CTL/ATL/TSB after a late import and a delete', async () => {
+    const user = await newUser();
+    const [early, late] = [daysAgo(4), daysAgo(2)];
+    await pushActivity(user, session(late));
+    expect(await pending(user)).toBe(1);
+    expect(await recompute(user)).toBe(true);
+    expect(await pending(user)).toBe(0);
+    const first = await seriesOf(user);
+    const today = first.at(-1)!.date;
+    const expected = dailyLoadSeries([{ date: late, load: 100, method: 'srpe_if', sport: 'run', isEstimate: false }], {
+      to: today,
+    });
+    expect(first.map((d) => d.date)).toEqual(expected.map((d) => d.date));
+    first.forEach((d, i) => {
+      expect(d.ctl).toBeCloseTo(expected[i]!.ctl);
+      expect(d.tsb).toBeCloseTo(expected[i]!.tsb);
+    });
+
+    // A session imported late, two days before: the series starts there, and the later days change.
+    const id = await pushActivity(user, session(early));
+    await recompute(user);
+    const sessions = [early, late].map((date) => ({
+      date,
+      load: 100,
+      method: 'srpe_if' as const,
+      sport: 'run' as const,
+      isEstimate: false,
+    }));
+    const second = await seriesOf(user);
+    expect(second.map((d) => [d.date, d.load])).toEqual(
+      dailyLoadSeries(sessions, { to: today }).map((d) => [d.date, d.load]),
+    );
+    const day = (rows: typeof first, date: string) => rows.find((d) => d.date === date)!;
+    expect(day(second, late).ctl).toBeCloseTo(dailyLoadSeries(sessions, { to: late }).at(-1)!.ctl);
+    expect(day(second, late).ctl).toBeGreaterThan(day(first, late).ctl);
+    expect(day(second, late).tsb).toBeLessThan(0);
+
+    // Deleting it brings its day back to zero and the later days back to the first series.
+    const res = await http(app).delete(`/v1/activities/${id}`).set('authorization', bearer(user));
+    expect(res.status).toBe(204);
+    await recompute(user);
+    const third = await seriesOf(user);
+    expect(day(third, early)).toMatchObject({ load: 0, ctl: 0, atl: 0 });
+    expect(day(third, late).ctl).toBeCloseTo(day(first, late).ctl);
+    expect(day(third, today).tsb).toBeCloseTo(day(first, today).tsb);
+  });
+
+  it('recomputes a stored stream’s load and its days after a threshold change', async () => {
+    const user = await newUser();
+    const date = daysAgo(3);
+    await override(user, '2026-01-01', 150, 50);
+    const id = await pushActivity(user, activityData({ startedAt: noonOf(date), rpe: null }));
+    const res = await http(app)
+      .put(`/v1/activities/${id}/streams`)
+      .set('authorization', bearer(user))
+      .set('content-type', 'application/gzip')
+      .send(gzipSync(JSON.stringify(runStream(1800))));
+    expect(res.status).toBe(200);
+    await recompute(user);
+    const before = (await loadOf(id))!;
+    expect(before).toMatchObject({ method: 'hrtss', stream: true });
+
+    // A higher LTHR from that day on, and the request the thresholds API makes: a lower load on the same day.
+    await override(user, date, 170, 50);
+    await admin.execute(
+      sql`insert into app.training_load_recompute (user_id, from_date) values (${user.userId}, ${date})`,
+    );
+    expect(await recompute(user)).toBe(true);
+    const after = (await loadOf(id))!;
+    expect(after).toMatchObject({ method: 'hrtss', stream: true });
+    expect(after.load).toBeLessThan(before.load!);
+    const series = await seriesOf(user);
+    expect(series.find((d) => d.date === date)!.load).toBeCloseTo(after.load!);
+  });
+
   it('takes the thresholds of the local day for a fixed-offset zone and the UTC day for an unknown one', async () => {
     const user = await newUser();
     await override(user, '2026-01-01', 150, 50);
@@ -152,5 +257,38 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     expect(fixed).toBe(kolkata);
     expect(unknown).toBe(utc);
     expect(fixed).not.toBe(utc);
+  });
+
+  it('upgrades a load stored before the series, in a zone PostgreSQL does not know, on its UTC day', async () => {
+    const user = await newUser();
+    const date = daysAgo(3);
+    const id = await pushActivity(
+      user,
+      activityData({ startedAt: `${date}T23:30:00.000Z`, timeZone: 'Mars/Olympus', durationS: 3600, rpe: 8 }),
+    );
+    // As before the migration: a current load without its day, and no request.
+    await admin.execute(sql`update app.activity_load set local_date = null where activity_id = ${id}`);
+    await admin.execute(sql`delete from app.training_load_recompute where user_id = ${user.userId}`);
+    // The migration's backfill, on an empty request table as at deploy; rolled back to leave other users' requests.
+    let from: string | undefined;
+    await admin
+      .transaction(async (tx) => {
+        await tx.execute(sql`delete from app.training_load_recompute`);
+        await tx.execute(sql.raw(BACKFILL));
+        from = (
+          await tx.execute<{ from: string }>(
+            sql`select from_date::text as from from app.training_load_recompute where user_id = ${user.userId}`,
+          )
+        ).rows[0]?.from;
+        tx.rollback();
+      })
+      .catch(() => undefined);
+    expect(from).toBe(date);
+    await admin.execute(
+      sql`insert into app.training_load_recompute (user_id, from_date) values (${user.userId}, ${from})`,
+    );
+
+    expect(await recompute(user)).toBe(true);
+    expect((await seriesOf(user)).find((d) => d.date === date)?.load).toBe(100);
   });
 });

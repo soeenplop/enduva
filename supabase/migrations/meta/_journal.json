@@ -218,6 +218,20 @@
       "when": 1796164009631,
       "tag": "20261201222649_training_load_security",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796296527446,
+      "tag": "20261203111527_training_load_series",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796296529635,
+      "tag": "20261203111529_training_load_series_security",
+      "breakpoints": true
     }
   ]
 }

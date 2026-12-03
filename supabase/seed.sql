@@ -144,5 +144,13 @@ insert into app.activity_load (activity_id, user_id, load_value, method, intensi
 values
   ('0000000a-0000-4000-8000-0000000000a4', '0000000a-0000-4000-8000-00000000000a', 40, 'hrtss', 0.8, false, 1, '[]'),
   ('0000000b-0000-4000-8000-0000000000b4', '0000000b-0000-4000-8000-00000000000b', 35, 'hrtss', 0.75, false, 1, '[]');
+insert into app.daily_training_load (user_id, date, load, ctl, atl, tsb)
+values
+  ('0000000a-0000-4000-8000-00000000000a', '2026-01-01', 40, 1, 5, 0),
+  ('0000000b-0000-4000-8000-00000000000b', '2026-01-01', 35, 1, 4, 0);
+insert into app.training_load_recompute (user_id, from_date)
+values
+  ('0000000a-0000-4000-8000-00000000000a', '2026-01-01'),
+  ('0000000b-0000-4000-8000-00000000000b', '2026-01-01');
 
 select set_config('request.jwt.claims', '', false);
