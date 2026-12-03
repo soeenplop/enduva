@@ -22,6 +22,7 @@ export const EXPORTED_TABLES = [
   'activity_imports',
   'user_thresholds',
   'activity_load',
+  'daily_training_load',
 ] as const;
 
 /**
@@ -35,6 +36,7 @@ export const OMITTED_COLUMNS: Readonly<Partial<Record<(typeof EXPORTED_TABLES)[n
 /** Tables with a `user_id` that aren't exported, and why. */
 export const NOT_EXPORTED: Readonly<Record<string, string>> = {
   account_deletions: 'Deletion log: an account that can still export has no row in it.',
+  training_load_recompute: 'A pending job marker: the day a recompute starts from, no data about the user.',
   sync_state: 'Change-feed counters of the sync protocol: two numbers, no data about the user.',
 };
 

@@ -81,6 +81,8 @@ export const activityLoad = app.table(
     isEstimate: boolean('is_estimate').notNull().default(false),
     activityVersion: bigint('activity_version', { mode: 'number' }).notNull(),
     streamRevision: uuid('stream_revision'),
+    /** The activity's local start day at the last computation, so a moved or deleted activity marks its old day. */
+    localDate: date('local_date', { mode: 'string' }),
     /** The thresholds the value used, as canonical JSON. */
     thresholdsVersion: text('thresholds_version').notNull(),
     computedAt: timestamptz('computed_at').notNull().defaultNow(),
@@ -99,3 +101,33 @@ export const activityLoad = app.table(
     check('activity_load_thresholds_version_check', sql`length(${t.thresholdsVersion}) <= 1000`),
   ],
 );
+
+/** A user's daily load with CTL, ATL and TSB (ADR-0006), derived from `activity_load` by the recompute job. */
+export const dailyTrainingLoad = app.table(
+  'daily_training_load',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => profiles.userId, { onDelete: 'cascade' }),
+    /** Local calendar day. */
+    date: date('date', { mode: 'string' }).notNull(),
+    load: doublePrecision('load').notNull(),
+    ctl: doublePrecision('ctl').notNull(),
+    atl: doublePrecision('atl').notNull(),
+    tsb: doublePrecision('tsb').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.date] })],
+);
+
+/**
+ * A pending recompute of a user's training load from `from_date` on, requested by every write that changes a load
+ * (an activity, its stream, a threshold). The worker refreshes the stale activity loads and the daily series, then
+ * removes the row unless a newer request (`requested_at`) arrived meanwhile.
+ */
+export const trainingLoadRecompute = app.table('training_load_recompute', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => profiles.userId, { onDelete: 'cascade' }),
+  fromDate: date('from_date', { mode: 'string' }).notNull(),
+  requestedAt: timestamptz('requested_at').notNull().defaultNow(),
+});

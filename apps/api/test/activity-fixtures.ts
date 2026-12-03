@@ -29,11 +29,16 @@ export async function seedActivity(admin: Database, userId: string): Promise<str
   });
 }
 
-/** Inserts a threshold override for `userId` as the migration role (task 1.12b). */
-export const seedThresholds = (admin: Database, userId: string) =>
-  admin.execute(
+/** Inserts a threshold override and a day of the load series for `userId` as the migration role (task 1.12b). */
+export async function seedThresholds(admin: Database, userId: string): Promise<void> {
+  await admin.execute(
     sql`insert into app.user_thresholds (user_id, source, valid_from, lthr) values (${userId}, 'user', '2026-01-01', 160)`,
   );
+  await admin.execute(
+    sql`insert into app.daily_training_load (user_id, date, load, ctl, atl, tsb)
+        values (${userId}, '2026-01-01', 40, 1, 5, 0)`,
+  );
+}
 
 /** A complete, valid activity payload with a fresh external id. */
 export const activityData = (overrides: Partial<ActivityData> = {}): ActivityData => ({

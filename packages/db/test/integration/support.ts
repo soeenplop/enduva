@@ -116,6 +116,8 @@ export interface TableCase {
     | 'activity_imports'
     | 'user_thresholds'
     | 'activity_load'
+    | 'daily_training_load'
+    | 'training_load_recompute'
     | 'profiles'
     | 'user_settings'
     | 'entitlements'
@@ -284,6 +286,26 @@ export const TABLE_CASES: readonly TableCase[] = [
     access: {
       enduva_api: { insert: true, set: 'load_value = load_value', delete: false },
       enduva_worker: { insert: true, set: 'load_value = load_value', delete: false },
+    },
+  },
+  {
+    // Written only by the recompute job; the API reads it.
+    name: 'daily_training_load',
+    newRow: (userId) => sql`(user_id, date, load, ctl, atl, tsb) values (${userId}, '2026-06-01', 0, 0, 0, 0)`,
+    freshUser: undefined,
+    access: {
+      enduva_api: { insert: false, ...NO_UPDATE_OR_DELETE },
+      enduva_worker: { insert: true, set: 'ctl = ctl', delete: false },
+    },
+  },
+  {
+    // Requested wherever a load changes; the worker removes a request it has worked.
+    name: 'training_load_recompute',
+    newRow: (userId) => sql`(user_id, from_date) values (${userId}, '2026-06-01')`,
+    freshUser: USER_D,
+    access: {
+      enduva_api: { insert: true, set: 'from_date = from_date', delete: false },
+      enduva_worker: { insert: true, set: 'from_date = from_date', delete: true },
     },
   },
 ];
