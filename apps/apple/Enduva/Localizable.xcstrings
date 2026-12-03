@@ -1106,6 +1106,57 @@
         }
       }
     },
+    "consent.setup.allowAll" : {
+      "comment" : "Button that gives every consent on the consent screen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle erlauben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow all"
+          }
+        }
+      }
+    },
+    "consent.setup.continue" : {
+      "comment" : "Button that gives only the selected consents on the consent screen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Auswahl fortfahren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue with selection"
+          }
+        }
+      }
+    },
+    "consent.setup.failed" : {
+      "comment" : "Shown under a consent whose change could not be saved.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Auswahl konnte nicht gespeichert werden. Versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This choice couldn't be saved. Try again."
+          }
+        }
+      }
+    },
     "consent.texts" : {
       "comment" : "Settings: open all consent texts.",
       "localizations" : {
@@ -1463,6 +1514,57 @@
         }
       }
     },
+    "healthImport.confirm.allow" : {
+      "comment" : "Connect Apple Health sheet: gives the health-data consent and connects.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einwilligen und verbinden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agree and connect"
+          }
+        }
+      }
+    },
+    "healthImport.confirm.cancel" : {
+      "comment" : "Connect Apple Health sheet: closes it without a decision.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht jetzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        }
+      }
+    },
+    "healthImport.confirm.note" : {
+      "comment" : "Connect Apple Health sheet: what happens after agreeing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach deiner Einwilligung fragt iOS, welche Apple-Health-Daten Enduva lesen darf."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After you agree, iOS asks which Apple Health data Enduva may read."
+          }
+        }
+      }
+    },
     "healthImport.connect" : {
       "comment" : "Health import: button to request Apple Health read permissions.",
       "localizations" : {
@@ -1612,23 +1714,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iOS does not report whether read access was allowed. If no workouts appear, check Settings → Privacy & Security → Health → Enduva."
-          }
-        }
-      }
-    },
-    "healthImport.reviewConsent" : {
-      "comment" : "Health import: button to open consent settings.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Einwilligung prüfen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Review consent"
           }
         }
       }
@@ -2126,57 +2211,6 @@
         }
       }
     },
-    "onboarding.ai.note" : {
-      "comment" : "Onboarding: note under the AI consents.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KI-Ausgaben ersetzen keine medizinische Beratung. Du kannst jede KI-Einwilligung jederzeit in deinem Profil widerrufen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI output doesn't replace medical advice. You can withdraw each AI consent at any time in your profile."
-          }
-        }
-      }
-    },
-    "onboarding.ai.text" : {
-      "comment" : "Onboarding: the AI consents are optional and separate from the health-data consent.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Freiwillig: Jede KI-Funktion hat ihre eigene Einwilligung, getrennt von deiner Einwilligung für Gesundheitsdaten. Jede Einwilligung unten sagt, welche Daten sie übermittelt."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Optional: each AI feature has its own consent, separate from your health-data consent. Each consent below says which data it sends."
-          }
-        }
-      }
-    },
-    "onboarding.ai.title" : {
-      "comment" : "Onboarding step title: the AI consents.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KI-Funktionen aktivieren"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enable AI features"
-          }
-        }
-      }
-    },
     "onboarding.body.text" : {
       "comment" : "Onboarding: why body data is asked for.",
       "localizations" : {
@@ -2211,6 +2245,40 @@
         }
       }
     },
+    "onboarding.consents.text" : {
+      "comment" : "Lead text of the onboarding consent screen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeder Zweck ist eine eigene Entscheidung. Du kannst jede später in deinem Profil ändern. Mit der Einwilligung für Gesundheitsdaten fragt iOS danach, welche Apple-Health-Daten Enduva lesen darf."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each purpose is its own decision. You can change each one later in your profile. With the health-data consent, iOS then asks which Apple Health data Enduva may read."
+          }
+        }
+      }
+    },
+    "onboarding.consents.title" : {
+      "comment" : "Title of the onboarding consent screen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Einwilligungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your consents"
+          }
+        }
+      }
+    },
     "onboarding.finish" : {
       "comment" : "Button that saves onboarding.",
       "localizations" : {
@@ -2224,23 +2292,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Finish"
-          }
-        }
-      }
-    },
-    "onboarding.health.decline" : {
-      "comment" : "Onboarding: go on without giving the health-data consent.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ablehnen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Decline"
           }
         }
       }
@@ -2262,108 +2313,6 @@
         }
       }
     },
-    "onboarding.health.title" : {
-      "comment" : "Onboarding step title: the health-data consent.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gesundheitsdaten verarbeiten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Process your health data"
-          }
-        }
-      }
-    },
-    "onboarding.healthKit.categories" : {
-      "comment" : "Onboarding HealthKit step: explains which categories iOS will ask for.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enduva fragt Lesezugriff für Trainings, Trainingsstrecken, Herzfrequenz, Energie, Distanz, Trittfrequenz, Leistung und Schwimmbahnen an. Du kannst jede Kategorie im iOS-Dialog einzeln wählen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enduva requests read access to workouts, workout routes, heart rate, energy, distance, cadence, power and swim laps. You can toggle each category in the iOS dialog."
-          }
-        }
-      }
-    },
-    "onboarding.healthKit.connect" : {
-      "comment" : "Onboarding HealthKit step: primary button opening the iOS HealthKit permission sheet.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple Health Dialog öffnen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Apple Health dialog"
-          }
-        }
-      }
-    },
-    "onboarding.healthKit.note" : {
-      "comment" : "Onboarding HealthKit step: note explaining the user can connect later.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieser Schritt ist freiwillig und getrennt von deiner DSGVO-Einwilligung. Du kannst Apple Health auch später unter Training oder Profil verbinden."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This step is optional and separate from your GDPR health-data consent. You can also connect or manage Apple Health later in Training or Profile."
-          }
-        }
-      }
-    },
-    "onboarding.healthKit.text" : {
-      "comment" : "Onboarding HealthKit step: lead description.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Im nächsten Schritt öffnet iOS den Systemdialog, damit Enduva deine Ausdauer-Trainings automatisch importieren kann."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In the next step, iOS opens the system dialog so Enduva can import your endurance workouts automatically."
-          }
-        }
-      }
-    },
-    "onboarding.healthKit.title" : {
-      "comment" : "Onboarding HealthKit step: heading.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple Health verbinden"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connect Apple Health"
-          }
-        }
-      }
-    },
     "onboarding.heightNeedsConsent" : {
       "comment" : "Onboarding: why the height field is disabled.",
       "localizations" : {
@@ -2377,23 +2326,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Height is health data: give the health-data consent in step 1 to enter it."
-          }
-        }
-      }
-    },
-    "onboarding.next" : {
-      "comment" : "Onboarding: go to the next step.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Weiter"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continue"
           }
         }
       }
@@ -2449,23 +2381,6 @@
         }
       }
     },
-    "onboarding.tab.ai" : {
-      "comment" : "Onboarding step bar: the AI consents.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KI"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI"
-          }
-        }
-      }
-    },
     "onboarding.tab.body" : {
       "comment" : "Onboarding step bar: body data and goals.",
       "localizations" : {
@@ -2483,36 +2398,19 @@
         }
       }
     },
-    "onboarding.tab.health" : {
-      "comment" : "Onboarding step bar: the health-data consent.",
+    "onboarding.tab.consents" : {
+      "comment" : "Onboarding step bar: the consent step.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gesundheit"
+            "value" : "Einwilligungen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Health data"
-          }
-        }
-      }
-    },
-    "onboarding.tab.healthKit" : {
-      "comment" : "Onboarding step bar: the Apple Health permission.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Health"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Health"
+            "value" : "Consents"
           }
         }
       }

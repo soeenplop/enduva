@@ -130,9 +130,9 @@ final class HealthSyncController {
     }
 
     /// Requests OS HealthKit read access only after verifying active GDPR `health_data` consent, then runs catch-up.
-    func connect(auth: AuthModel, consents: ConsentsModel) async {
-        guard !isWorking else { return }
-        let session = auth.sessionId
+    func connect(auth: AuthModel, consents: ConsentsModel, expectedSession: UUID? = nil) async {
+        let session = expectedSession ?? auth.sessionId
+        guard !isWorking, auth.isSessionActive(session) else { return }
         await consents.load()
         guard auth.isSessionActive(session) else { return }
         guard consents.failure == nil, consents.allowsUse(.health_data) else {

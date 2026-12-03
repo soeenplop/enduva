@@ -6,17 +6,13 @@ public typealias ProfileGoal = Components.Schemas.ProfileGoal
 public typealias ProfileSex = Components.Schemas.MeUpdate.sexPayload
 public typealias ProfileUpdate = Components.Schemas.MeUpdate
 
-/// The steps of onboarding, in order. Each consent is its own step and its own decision; every step can be skipped.
-public enum OnboardingStep: Equatable, Sendable {
-    /// The GDPR health-data consent (Art. 9(2)(a)).
-    case healthData
+/// The steps of onboarding, in order; every step can be skipped.
+public enum OnboardingStep: Equatable, Sendable, CaseIterable {
+    /// One screen for the consents (owner decision 2026-12-03): each purpose with its own toggle, "Allow all" and
+    /// "Continue with selection". The HealthKit OS dialog follows the health-data grant.
+    case consents
     /// Birth date, sex, height (only with the health-data consent) and goals.
     case body
-    /// The iOS HealthKit permission, an OS-level decision. Only after the health-data consent, and only once HealthKit
-    /// import exists (task 1.3a): the system dialog is asked for when the app actually reads Health data.
-    case healthKit
-    /// The optional AI consents.
-    case ai
 }
 
 /// The answers of onboarding (task 0.13a), turned into one `PATCH /v1/me`.
@@ -27,21 +23,12 @@ public final class OnboardingModel {
     public var heightCm: Double?
     public var goals: Set<ProfileGoal> = []
 
-    /// Whether the app can ask for the HealthKit permission yet (task 1.3a).
-    public let healthKitAvailable: Bool
-
-    public init(profile: Profile? = nil, healthKitAvailable: Bool = false) {
-        self.healthKitAvailable = healthKitAvailable
+    public init(profile: Profile? = nil) {
         guard let profile else { return }
         birthDate = profile.birthDate.flatMap(Self.date)
         sex = profile.sex.flatMap { .init(rawValue: $0.rawValue) }
         heightCm = profile.heightCm
         goals = Set(profile.goals)
-    }
-
-    /// The steps for the current consent: HealthKit only after the health-data consent.
-    public func steps(healthDataGranted: Bool) -> [OnboardingStep] {
-        [.healthData, .body] + (healthDataGranted && healthKitAvailable ? [.healthKit] : []) + [.ai]
     }
 
     /// The update that finishes onboarding. Height is health data and is sent only with the health-data consent;
@@ -78,52 +65,58 @@ public final class OnboardingModel {
     }
 }
 
-/// Which onboarding step is shown, and what may happen while the health-data decision is on its way. While that
-/// request runs, nothing else can move on, decline or finish: a later answer would otherwise contradict what the user
-/// saw (a grant landing after "Decline", or a finish sending height while a withdrawal is pending).
+/// Which onboarding step is shown, and what may happen while consents are being written. While that runs, nothing
+/// else can move on or finish: a later answer would otherwise contradict what the user saw (a finish sending height
+/// while a health-data withdrawal is pending).
 @MainActor @Observable
 public final class OnboardingFlow {
     public let consents: ConsentsModel
     public let answers: OnboardingModel
-    private var current = OnboardingStep.healthData
+    public let setup: ConsentSetupModel
+    public private(set) var step = OnboardingStep.consents
 
-    public init(consents: ConsentsModel, answers: OnboardingModel) {
+    /// `connectHealth` asks for the HealthKit permission and starts the import; it runs only after the health-data
+    /// grant succeeded.
+    public init(
+        consents: ConsentsModel, answers: OnboardingModel, connectHealth: @escaping @MainActor () async -> Void = {}
+    ) {
         self.consents = consents
         self.answers = answers
+        setup = ConsentSetupModel(store: consents, connectHealth: connectHealth)
     }
 
-    public var steps: [OnboardingStep] { answers.steps(healthDataGranted: consents.isGranted(.health_data)) }
+    public var steps: [OnboardingStep] { OnboardingStep.allCases }
 
-    /// The shown step; the first one if the shown step went away (HealthKit after a withdrawal).
-    public var step: OnboardingStep { steps.contains(current) ? current : steps[0] }
-
-    /// A health-data grant or withdrawal is on its way.
-    public var deciding: Bool { consents.pending.contains(.health_data) }
+    /// Consents are being written, or a health-data grant or withdrawal is on its way.
+    public var deciding: Bool { setup.working || consents.pending.contains(.health_data) }
 
     public func show(_ step: OnboardingStep) {
-        guard !deciding, steps.contains(step) else { return }
-        current = step
+        guard !deciding else { return }
+        self.step = step
     }
 
-    /// The next step, also for "Decline" on the health-data step.
     public func next() {
         guard !deciding, let index = steps.firstIndex(of: step), index + 1 < steps.count else { return }
-        current = steps[index + 1]
+        step = steps[index + 1]
     }
 
-    /// Gives the health-data consent and moves on once it is given, if the health-data step is still shown.
-    public func grantHealthData() async {
+    /// "Allow all": gives every consent, then moves on if all of them were given.
+    public func allowAll() async {
         guard !deciding else { return }
-        await consents.set(.health_data, granted: true)
-        if consents.isGranted(.health_data) && step == .healthData { next() }
+        if await setup.allowAll() { moveOnFromConsents() }
     }
 
-    public func withdrawHealthData() async {
+    /// "Continue with selection": writes the toggles, then moves on if every write succeeded.
+    public func continueWithSelection() async {
         guard !deciding else { return }
-        await consents.set(.health_data, granted: false)
+        if await setup.continueWithSelection() { moveOnFromConsents() }
     }
 
-    /// The update that finishes onboarding, or nil while the health-data decision is pending.
+    private func moveOnFromConsents() {
+        if step == .consents { next() }
+    }
+
+    /// The update that finishes onboarding, or nil while consents are being written.
     public var finish: ProfileUpdate? {
         deciding ? nil : answers.update(healthDataGranted: consents.isGranted(.health_data))
     }

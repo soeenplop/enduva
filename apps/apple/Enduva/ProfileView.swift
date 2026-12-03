@@ -97,6 +97,9 @@ struct ProfileView: View {
             } label: {
                 Text(verbatim: "Apple Health")
             }
+            if !healthConnected && healthSync.authorizationState != .unavailable {
+                ConnectHealthButton(auth: auth, consents: consents, healthSync: healthSync)
+            }
             Button("settings.devices.manage", action: openTraining).buttonStyle(.fjordSecondary)
             LabeledContent {
                 StatusBadge(text: "home.comingSoon", color: Palette.muted)

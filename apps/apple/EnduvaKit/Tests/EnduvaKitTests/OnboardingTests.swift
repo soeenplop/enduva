@@ -5,13 +5,6 @@ import Testing
 @testable import EnduvaKit
 
 @MainActor @Suite struct OnboardingModelTests {
-    @Test func asksForHealthKitOnlyAfterTheHealthDataConsentAndOnceImportExists() {
-        #expect(OnboardingModel().steps(healthDataGranted: true) == [.healthData, .body, .ai])
-        let withImport = OnboardingModel(healthKitAvailable: true)
-        #expect(withImport.steps(healthDataGranted: false) == [.healthData, .body, .ai])
-        #expect(withImport.steps(healthDataGranted: true) == [.healthData, .body, .healthKit, .ai])
-    }
-
     @Test func sendsTheHeightOnlyWithTheHealthDataConsent() {
         let model = OnboardingModel()
         model.heightCm = 181.5
@@ -296,10 +289,12 @@ extension APIClientTests {
         #expect(result == .consentRequired && server.request?.method == "PATCH")
     }
 
-    /// Starts a health-data decision that the stub answers after 0.5 s, and waits until it is on its way.
+    /// Starts a health-data decision on the consent screen that the stub answers after 0.5 s, and waits until it is on
+    /// its way.
     private func pendingDecision(_ flow: OnboardingFlow, grant: Bool) async throws -> Task<Void, Never> {
         server.delays = ["PUT": 0.5]
-        let decision = Task { grant ? await flow.grantHealthData() : await flow.withdrawHealthData() }
+        flow.setup.select(.health_data, grant)
+        let decision = Task { await flow.continueWithSelection() }
         while !flow.deciding { try await Task.sleep(for: .milliseconds(10)) }
         return decision
     }
@@ -308,10 +303,10 @@ extension APIClientTests {
         server.answer = (200, Self.consent("health_data", granted: true))
         let flow = OnboardingFlow(consents: ConsentsModel(auth: model), answers: OnboardingModel())
         let grant = try await pendingDecision(flow, grant: true)
-        // "Decline", the step bar and "Finish" while the grant runs.
+        // The step bar, "Continue" and "Finish" while the grant runs.
         flow.next()
-        flow.show(.ai)
-        #expect(flow.step == .healthData && flow.finish == nil)
+        flow.show(.body)
+        #expect(flow.step == .consents && flow.finish == nil)
         await grant.value
         #expect(flow.consents.isGranted(.health_data) && flow.step == .body && flow.finish != nil)
     }
@@ -321,8 +316,9 @@ extension APIClientTests {
         let answers = OnboardingModel()
         answers.heightCm = 180
         let flow = OnboardingFlow(consents: ConsentsModel(auth: model), answers: answers)
-        await flow.grantHealthData()
-        flow.show(.ai)
+        flow.setup.select(.health_data, true)
+        await flow.continueWithSelection()
+        flow.show(.consents)
         server.answer = (200, Self.consent("health_data", granted: false))
         let withdrawal = try await pendingDecision(flow, grant: false)
         #expect(flow.finish == nil)

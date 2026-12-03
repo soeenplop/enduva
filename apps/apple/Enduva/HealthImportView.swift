@@ -43,11 +43,8 @@ struct HealthImportView: View {
             }
 
             if !consentGranted {
-                Text("healthImport.consentRequired").font(.footnote).foregroundStyle(Palette.muted)
-                NavigationLink("healthImport.reviewConsent") {
-                    ConsentsView(model: consents)
-                }
-                .buttonStyle(.fjordPrimary)
+                Text("healthImport.connectPrompt").font(.footnote).foregroundStyle(Palette.muted)
+                ConnectHealthButton(auth: auth, consents: consents, healthSync: healthSync)
             } else if healthSync.authorizationState == .unavailable {
                 Text("healthImport.unavailable").font(.footnote).foregroundStyle(Palette.muted)
             } else if !connected {
@@ -126,6 +123,15 @@ struct HealthImportView: View {
         if healthSync.authorizationState == .unavailable { return "healthImport.status.unavailable" }
         if connected { return "healthImport.status.requested" }
         return consentGranted ? "settings.notConnected" : "healthImport.status.consentNeeded"
+    }
+}
+
+extension HealthSyncController {
+    /// Starts `connect` (the HealthKit OS dialog, then the import) without waiting for it, so a screen can move on.
+    /// The session is captured before the task is queued, so an account switch in between can't redirect it.
+    func startConnecting(auth: AuthModel, consents: ConsentsModel) {
+        let session = auth.sessionId
+        Task { await connect(auth: auth, consents: consents, expectedSession: session) }
     }
 }
 
