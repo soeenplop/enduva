@@ -72,4 +72,55 @@ final class ActivityListUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["activity.map"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["activity.chart.speed"].exists)
     }
+
+    @MainActor func testEditsAnActivitysTitle() {
+        let app = launch()
+        let rows = app.buttons.matching(identifier: "activity.row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
+        rows.element(boundBy: 1).tap()
+
+        app.buttons["activity.edit"].tap()
+        let field = app.textFields["activity.edit.title"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.clearAndType("Hill repeats")
+        app.buttons["activity.edit.save"].tap()
+
+        let title = app.staticTexts["activity.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertFalse(field.exists)
+        XCTAssertEqual(title.label, "Hill repeats")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(rows.element(boundBy: 1).label.contains("Hill repeats"))
+    }
+
+    @MainActor func testDeletesAnActivityAfterConfirming() {
+        let app = launch()
+        let rows = app.buttons.matching(identifier: "activity.row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
+        rows.element(boundBy: 1).tap()
+
+        let delete = app.buttons["activity.delete"]
+        for _ in 0..<5 where !delete.isHittable { app.swipeUp() }
+        delete.tap()
+        // The dialog's button nests an element with the same identifier.
+        let confirm = app.buttons["activity.delete.confirm"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(rows.count, 2)
+        for index in 0..<rows.count {
+            XCTAssertFalse(rows.element(boundBy: index).label.contains("Fjord loop endurance ride"))
+        }
+    }
+}
+
+extension XCUIElement {
+    /// Replaces the field's text with `text`: taps its end, deletes what is there and types.
+    fileprivate func clearAndType(_ text: String) {
+        coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        let current = value as? String ?? ""
+        typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + text)
+    }
 }

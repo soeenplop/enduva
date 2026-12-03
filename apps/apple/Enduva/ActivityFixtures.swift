@@ -1,6 +1,6 @@
 #if DEBUG
     import EnduvaKit
-    import Foundation
+    import SwiftUI
 
     /// Synthetic activities for previews and the UI tests' fixture launch (`-ui-test-activity-fixtures`): never real
     /// health data.
@@ -58,6 +58,28 @@
                 ],
                 splits: splits)
         }()
+
+        /// The fixture launch's list: edits and deletes change the fixtures in memory, as a synced change would.
+        struct ListView: View {
+            @State private var activities = ActivityFixtures.items
+
+            var body: some View {
+                ActivityListView(
+                    activities: activities, refresh: {}, loadPreview: ActivityFixtures.preview(for:),
+                    save: { id, activity in
+                        guard let index = activities.firstIndex(where: { $0.id == id }) else { return .failed }
+                        let old = activities[index]
+                        activities[index] = SyncItem(
+                            id: id, version: old.version + 1, payload: activity, pending: old.pending)
+                        return .synced
+                    },
+                    delete: { id in
+                        activities.removeAll { $0.id == id }
+                        return .synced
+                    },
+                    healthImport: { EmptyView() })
+            }
+        }
 
         private static func item(_ activity: ActivityData, pending: Bool = false) -> SyncItem<ActivityData> {
             SyncItem(id: .v7(), version: 1, payload: activity, pending: pending)

@@ -3,7 +3,8 @@ import SwiftUI
 
 /// An activity's detail, after the Stitch detail screen: title, start, RPE and the key figures, then the route map, the
 /// stream charts and the 1 km splits from the server's stream preview. Without GPS there is no map, an empty series has
-/// no chart, and an activity without a stream (or not yet on the server) shows just its figures.
+/// no chart, and an activity without a stream (or not yet on the server) shows just its figures. The toolbar edits
+/// the activity's metadata; the last card deletes it after a confirmation, and the detail closes.
 struct ActivitySummaryView: View {
     enum Preview: Equatable {
         case loading
@@ -13,8 +14,15 @@ struct ActivitySummaryView: View {
 
     let activity: ActivityData
     let loadPreview: () async throws -> ActivityStreamPreview?
+    let save: (ActivityData) async -> ActivityChange
+    let delete: () async -> ActivityChange
 
     @State private var preview = Preview.loading
+    @State private var editing = false
+    @State private var confirmingDelete = false
+    @State private var deleting = false
+    @State private var deleteFailed = false
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         CardPage {
@@ -44,9 +52,43 @@ struct ActivitySummaryView: View {
                 stat("activity.stat.source", nil, label: Text(activity.source.labelKey))
             }
             streamSections
+            deleteCard
         }
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("activity.edit") { editing = true }.accessibilityIdentifier("activity.edit")
+            }
+        }
+        .sheet(isPresented: $editing) { ActivityEditView(activity: activity, save: save) }
+        .confirmationDialog("activity.delete.confirm.text", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("activity.delete.confirm", role: .destructive) { Task { await performDelete() } }
+                .accessibilityIdentifier("activity.delete.confirm")
+        }
+        .alert("activity.delete.failed", isPresented: $deleteFailed) {}
         .task { await load() }
+    }
+
+    private var deleteCard: some View {
+        FjordCard(spacing: 8) {
+            Text("activity.delete.text").font(.subheadline).foregroundStyle(Palette.muted)
+            Button(role: .destructive) {
+                confirmingDelete = true
+            } label: {
+                Text("activity.delete").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .foregroundStyle(Palette.danger)
+            .disabled(deleting)
+            .accessibilityIdentifier("activity.delete")
+        }
+    }
+
+    /// A delete that waits to be sent is already gone here, so the detail closes unless the store refused it.
+    private func performDelete() async {
+        deleting = true
+        let result = await delete()
+        deleting = false
+        if result == .failed { deleteFailed = true } else { dismiss() }
     }
 
     @ViewBuilder private var streamSections: some View {
@@ -98,7 +140,9 @@ struct ActivitySummaryView: View {
 #if DEBUG
     #Preview {
         NavigationStack {
-            ActivitySummaryView(activity: ActivityFixtures.items[0].payload) { ActivityFixtures.preview }
+            ActivitySummaryView(
+                activity: ActivityFixtures.items[0].payload, loadPreview: { ActivityFixtures.preview },
+                save: { _ in .synced }, delete: { .synced })
         }
     }
 #endif
