@@ -8,6 +8,7 @@ import { sql } from 'drizzle-orm';
 
 import { readBinding } from '../privacy-log/binding.js';
 import type { PrivacyLog } from '../privacy-log/log.js';
+import { lockAccountStatus } from './purge.js';
 
 /**
  * Records the user's deletion as `DELETE /v1/me` does: the marker (from which the session check refuses the account)
@@ -15,6 +16,7 @@ import type { PrivacyLog } from '../privacy-log/log.js';
  */
 export async function ensureDeletionMarker(db: Database, userId: string): Promise<boolean> {
   return withWorkerTx(db, userId, async (tx) => {
+    await lockAccountStatus(tx, 'exclusive');
     const { rows } = await tx.execute(
       sql`insert into app.account_deletions (user_id) values (app.current_user_id()) on conflict do nothing
           returning user_id`,

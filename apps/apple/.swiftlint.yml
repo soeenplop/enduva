@@ -4,6 +4,7 @@ included:
   - Enduva
   - EnduvaWatch
   - EnduvaTests
+  - EnduvaUITests
   - EnduvaKit/Sources
   - EnduvaKit/Tests
   - EnduvaAPIClient/Sources
