@@ -115,6 +115,7 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     );
     await seedActivity(admin, session.userId);
     await seedThresholds(admin, session.userId);
+    await admin.execute(sql`insert into app.activity_imports (user_id, time_zone) values (${session.userId}, 'UTC')`);
     await admin.execute(
       sql`insert into app.training_load_recompute (user_id, from_date) values (${session.userId}, '2026-01-01')`,
     );
