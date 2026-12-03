@@ -28,7 +28,7 @@ struct HealthKitImportFlowTests {
     @Test(arguments: [
         "healthImport.connect", "healthImport.consentRequired", "healthImport.permissionsHint",
         "healthImport.route.delayed", "healthImport.route.none", "healthImport.status.requested",
-        "healthImport.syncNow", "onboarding.healthKit.title", "onboarding.healthKit.connect",
+        "healthImport.syncNow", "healthImport.confirm.allow", "consent.setup.allowAll",
         "sport.run", "sport.swimPool",
     ])
     func healthImportStringsAreTranslatedInEnglishAndGerman(key: String) throws {

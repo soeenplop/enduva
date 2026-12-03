@@ -18,9 +18,12 @@ struct EnduvaApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-                // The UI tests' fixture launch: the activity list on synthetic data, without sign-in or a server.
+                // The UI tests' fixture launches: the activity list on synthetic data and the consent screen, without sign-in
+                // or a server.
                 if ProcessInfo.processInfo.arguments.contains(ActivityFixtures.launchArgument) {
                     NavigationStack { ActivityFixtures.ListView() }.fjordDefaults()
+                } else if ProcessInfo.processInfo.arguments.contains(ConsentSetupFixture.launchArgument) {
+                    ConsentSetupFixture.SetupView().fjordDefaults()
                 } else {
                     RootView(auth: auth).fjordDefaults()
                 }

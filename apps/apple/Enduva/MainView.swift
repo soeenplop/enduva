@@ -61,7 +61,7 @@ struct MainView: View {
                 OnboardingView(
                     auth: auth, consents: consents, healthSync: healthSync, etag: etag,
                     onDone: { Task { await load() } },
-                    answers: OnboardingModel(profile: profile, healthKitAvailable: LiveHealthKitStore.isAvailable))
+                    answers: OnboardingModel(profile: profile))
             }
         }
     }

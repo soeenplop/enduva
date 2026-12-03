@@ -2,8 +2,8 @@ import EnduvaKit
 import SwiftUI
 
 /// Onboarding (task 0.13a) after the Stitch "iPhone · Onboarding · Einwilligungen & Health" screen: a step bar, then
-/// one step per page. The health-data consent comes first because height is health data; then body data and goals,
-/// then the optional AI consents. Each consent is its own decision; "Skip for now" only marks onboarding as done.
+/// one step per page. The consents come first on one screen (owner decision 2026-12-03), because height is health data;
+/// then body data and goals. Each consent keeps its own toggle and record; "Skip for now" only marks onboarding as done.
 struct OnboardingView: View {
     let auth: AuthModel
     let consents: ConsentsModel
@@ -29,7 +29,10 @@ struct OnboardingView: View {
         self.healthSync = healthSync
         self.etag = etag
         self.onDone = onDone
-        _flow = State(initialValue: OnboardingFlow(consents: consents, answers: answers))
+        _flow = State(
+            initialValue: OnboardingFlow(
+                consents: consents, answers: answers,
+                connectHealth: { healthSync.startConnecting(auth: auth, consents: consents) }))
     }
 
     var body: some View {
@@ -46,7 +49,7 @@ struct OnboardingView: View {
                         Text(failure == .consentRequired ? "profile.error.consent" : "profile.error.save")
                             .font(.footnote).foregroundStyle(Palette.danger)
                     }
-                    actions(step, steps: steps, healthData: healthData)
+                    actions(step)
                     // Deletion needs no finished onboarding and no profile write (App Review 5.1.1(v)).
                     DeleteAccountButton(auth: auth).font(.footnote).frame(maxWidth: .infinity).padding(.top, 8)
                 }
@@ -96,9 +99,10 @@ struct OnboardingView: View {
     @ViewBuilder
     private func page(_ step: OnboardingStep, healthData: Bool) -> some View {
         switch step {
-        case .healthData:
-            StepIntro(systemImage: "checkmark.shield", title: "onboarding.health.title", text: nil)
-            FjordCard { ConsentCard(model: consents, purpose: .health_data, showsButton: false) }
+        case .consents:
+            StepIntro(
+                systemImage: "checkmark.shield", title: "onboarding.consents.title", text: "onboarding.consents.text")
+            ConsentSetupList(setup: flow.setup)
             NoteBox(text: "onboarding.health.note")
         case .body:
             StepIntro(
@@ -109,36 +113,6 @@ struct OnboardingView: View {
                 @Bindable var answers = flow.answers
                 ForEach(ProfileGoal.allCases, id: \.self) { goal in GoalOption(goal: goal, goals: $answers.goals) }
             }
-        case .healthKit:
-            StepIntro(
-                systemImage: "heart.fill",
-                title: "onboarding.healthKit.title",
-                text: "onboarding.healthKit.text")
-            FjordCard(spacing: 12) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(verbatim: "Apple Health").font(.manrope(18, relativeTo: .headline))
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    StatusBadge(
-                        text: healthSync.authorizationState == .requested
-                            ? "healthImport.status.requested" : "settings.notConnected",
-                        color: healthSync.authorizationState == .requested ? Palette.primary : Palette.muted)
-                }
-                Text("onboarding.healthKit.categories").font(.footnote).foregroundStyle(Palette.muted)
-                if healthSync.authorizationState != .requested {
-                    Button("onboarding.healthKit.connect") {
-                        Task { await healthSync.connect(auth: auth, consents: consents) }
-                    }
-                    .buttonStyle(.fjordPrimary)
-                    .disabled(healthSync.isWorking)
-                }
-            }
-            NoteBox(text: "onboarding.healthKit.note")
-        case .ai:
-            StepIntro(systemImage: "sparkles", title: "onboarding.ai.title", text: "onboarding.ai.text")
-            FjordCard { ConsentCard(model: consents, purpose: .ai_nutrition) }
-            FjordCard { ConsentCard(model: consents, purpose: .ai_coach) }
-            NoteBox(text: "onboarding.ai.note")
         }
     }
 
@@ -170,23 +144,20 @@ struct OnboardingView: View {
         }
     }
 
-    /// The step's buttons: the health-data decision, "Continue", or "Finish" on the last step.
+    /// The step's buttons: "Allow all" and "Continue with selection" on the consents, "Finish" on the last step.
     @ViewBuilder
-    private func actions(_ step: OnboardingStep, steps: [OnboardingStep], healthData: Bool) -> some View {
+    private func actions(_ step: OnboardingStep) -> some View {
         VStack(spacing: 8) {
-            if step == .healthData && !healthData {
-                Button("consent.grant") { Task { await flow.grantHealthData() } }.buttonStyle(.fjordPrimary)
-                Button("onboarding.health.decline") { flow.next() }.buttonStyle(.fjordSecondary)
-            } else if step == steps.last {
+            switch step {
+            case .consents:
+                ConsentSetupButtons(
+                    allowAll: { Task { await flow.allowAll() } },
+                    continueWithSelection: { Task { await flow.continueWithSelection() } })
+            case .body:
                 Button("onboarding.finish") { flow.finish.map(save) }.buttonStyle(.fjordPrimary).disabled(saving)
-            } else {
-                Button("onboarding.next") { flow.next() }.buttonStyle(.fjordPrimary)
-                if step == .healthData {
-                    Button("consent.withdraw") { Task { await flow.withdrawHealthData() } }.buttonStyle(.fjordSecondary)
-                }
             }
         }
-        // While a health-data grant or withdrawal is on its way, no other decision can be made (`OnboardingFlow`).
+        // While consents are being written, no other decision can be made (`OnboardingFlow`).
         .disabled(flow.deciding)
     }
 
@@ -204,10 +175,8 @@ struct OnboardingView: View {
 extension OnboardingStep {
     var tabLabel: Text {
         switch self {
-        case .healthData: Text("onboarding.tab.health")
+        case .consents: Text("onboarding.tab.consents")
         case .body: Text("onboarding.tab.body")
-        case .healthKit: Text("onboarding.tab.healthKit")
-        case .ai: Text("onboarding.tab.ai")
         }
     }
 }

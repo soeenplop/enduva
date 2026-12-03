@@ -164,3 +164,88 @@ struct ConsentSettingsCard: View {
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.border))
     }
 }
+
+/// The one consent screen's purposes (owner decision 2026-12-03): each with its title, its text and its own toggle.
+struct ConsentSetupList: View {
+    let setup: ConsentSetupModel
+
+    var body: some View {
+        ForEach(ConsentSetupModel.purposes, id: \.self) { purpose in
+            FjordCard(spacing: 8) {
+                Toggle(isOn: Binding(get: { setup.isSelected(purpose) }, set: { setup.select(purpose, $0) })) {
+                    purpose.title.font(.manrope(18, relativeTo: .headline))
+                }
+                .accessibilityIdentifier("consent.toggle.\(purpose.rawValue)")
+                purpose.text.font(.footnote).foregroundStyle(Palette.muted)
+                if setup.failed.contains(purpose) {
+                    Text("consent.setup.failed").font(.footnote).foregroundStyle(Palette.danger)
+                }
+            }
+        }
+        .disabled(setup.working)
+    }
+}
+
+/// "Allow all" and the equally visible "Continue with selection".
+struct ConsentSetupButtons: View {
+    let allowAll: () -> Void
+    let continueWithSelection: () -> Void
+
+    var body: some View {
+        Button("consent.setup.allowAll", action: allowAll).buttonStyle(.fjordPrimary)
+            .accessibilityIdentifier("consent.setup.allowAll")
+        Button("consent.setup.continue", action: continueWithSelection).buttonStyle(.fjordSecondary)
+            .accessibilityIdentifier("consent.setup.continue")
+    }
+}
+
+/// One tap to connect Apple Health: without the health-data consent, a sheet shows its text first and gives it on
+/// confirm; then the HealthKit OS dialog and the import follow (`ConsentSetupModel.connectAppleHealth`).
+struct ConnectHealthButton: View {
+    let consents: ConsentsModel
+    @State private var setup: ConsentSetupModel
+    @State private var confirming = false
+
+    init(auth: AuthModel, consents: ConsentsModel, healthSync: HealthSyncController) {
+        self.consents = consents
+        _setup = State(
+            initialValue: ConsentSetupModel(
+                store: consents, connectHealth: { healthSync.startConnecting(auth: auth, consents: consents) }))
+    }
+
+    var body: some View {
+        Button("healthImport.connect") {
+            if consents.isGranted(.health_data) {
+                Task { await setup.connectAppleHealth() }
+            } else {
+                confirming = true
+            }
+        }
+        .buttonStyle(.fjordPrimary)
+        .disabled(setup.working)
+        .sheet(isPresented: $confirming) { confirmation }
+    }
+
+    private var confirmation: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                PageTitle(text: "healthImport.connect")
+                FjordCard(spacing: 8) {
+                    ConsentPurpose.health_data.title.font(.manrope(18, relativeTo: .headline))
+                    ConsentPurpose.health_data.text.font(.footnote).foregroundStyle(Palette.muted)
+                }
+                Text("healthImport.confirm.note").font(.footnote).foregroundStyle(Palette.muted)
+                ConsentFailure(model: consents).font(.footnote)
+                Button("healthImport.confirm.allow") {
+                    Task { if await setup.connectAppleHealth() { confirming = false } }
+                }
+                .buttonStyle(.fjordPrimary)
+                Button("healthImport.confirm.cancel") { confirming = false }.buttonStyle(.fjordSecondary)
+            }
+            .padding(16)
+            .disabled(setup.working)
+        }
+        .background(Palette.background)
+        .presentationDetents([.medium, .large])
+    }
+}
