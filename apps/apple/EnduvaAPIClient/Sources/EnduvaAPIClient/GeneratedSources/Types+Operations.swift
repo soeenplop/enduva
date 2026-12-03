@@ -5548,6 +5548,1853 @@ public enum Operations {
             }
         }
     }
+    /// The thresholds on a day, which are estimates, and the user’s overrides
+    ///
+    /// - Remark: HTTP `GET /v1/me/thresholds`.
+    /// - Remark: Generated from `#/paths//v1/me/thresholds/get(getThresholds)`.
+    public enum getThresholds {
+        public static let id: Swift.String = "getThresholds"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/query`.
+            public struct Query: Sendable, Hashable {
+                /// The day the values apply to; default: today in the user’s time zone
+                ///
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/query/date`.
+                public var date: Swift.String?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - date: The day the values apply to; default: today in the user’s time zone
+                public init(date: Swift.String? = nil) {
+                    self.date = date
+                }
+            }
+            public var query: Operations.getThresholds.Input.Query
+            /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getThresholds.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getThresholds.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.getThresholds.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            public init(
+                query: Operations.getThresholds.Input.Query = .init(),
+                headers: Operations.getThresholds.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/responses/200/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// Always `no-store`
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/responses/200/headers/Cache-Control`.
+                    public var Cache_hyphen_Control: Swift.String?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - Cache_hyphen_Control: Always `no-store`
+                    public init(Cache_hyphen_Control: Swift.String? = nil) {
+                        self.Cache_hyphen_Control = Cache_hyphen_Control
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.getThresholds.Output.Ok.Headers
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.Thresholds)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.Thresholds {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getThresholds.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.getThresholds.Output.Ok.Headers = .init(),
+                    body: Operations.getThresholds.Output.Ok.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// The thresholds
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/thresholds/get(getThresholds)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.getThresholds.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.getThresholds.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/responses/400/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getThresholds.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.getThresholds.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// `bad_request`: invalid date
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/thresholds/get(getThresholds)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.getThresholds.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.getThresholds.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/responses/401/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/responses/401/headers/WWW-Authenticate`.
+                    @frozen public enum WWW_hyphen_AuthenticatePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case Bearer = "Bearer"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/responses/401/headers/WWW-Authenticate`.
+                    public var WWW_hyphen_Authenticate: Operations.getThresholds.Output.Unauthorized.Headers.WWW_hyphen_AuthenticatePayload
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - WWW_hyphen_Authenticate:
+                    public init(WWW_hyphen_Authenticate: Operations.getThresholds.Output.Unauthorized.Headers.WWW_hyphen_AuthenticatePayload) {
+                        self.WWW_hyphen_Authenticate = WWW_hyphen_Authenticate
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.getThresholds.Output.Unauthorized.Headers
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/responses/401/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/responses/401/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getThresholds.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.getThresholds.Output.Unauthorized.Headers,
+                    body: Operations.getThresholds.Output.Unauthorized.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/thresholds/get(getThresholds)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.getThresholds.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            public var unauthorized: Operations.getThresholds.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/responses/429/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// Seconds to wait
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/responses/429/headers/Retry-After`.
+                    public var Retry_hyphen_After: Swift.String
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - Retry_hyphen_After: Seconds to wait
+                    public init(Retry_hyphen_After: Swift.String) {
+                        self.Retry_hyphen_After = Retry_hyphen_After
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.getThresholds.Output.TooManyRequests.Headers
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/responses/429/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/responses/429/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getThresholds.Output.TooManyRequests.Body
+                /// Creates a new `TooManyRequests`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.getThresholds.Output.TooManyRequests.Headers,
+                    body: Operations.getThresholds.Output.TooManyRequests.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `rate_limited`
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/thresholds/get(getThresholds)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Operations.getThresholds.Output.TooManyRequests)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Operations.getThresholds.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/responses/503/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/responses/503/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getThresholds.Output.ServiceUnavailable.Body
+                /// Creates a new `ServiceUnavailable`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.getThresholds.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            /// `database_unavailable` or `auth_unavailable`
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/thresholds/get(getThresholds)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Operations.getThresholds.Output.ServiceUnavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Operations.getThresholds.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Default: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/responses/default/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/GET/responses/default/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getThresholds.Output.Default.Body
+                /// Creates a new `Default`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.getThresholds.Output.Default.Body) {
+                    self.body = body
+                }
+            }
+            /// Any other error, e.g. `internal_error`
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/thresholds/get(getThresholds)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Operations.getThresholds.Output.Default)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            public var `default`: Operations.getThresholds.Output.Default {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case application_problem_plus_json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .application_problem_plus_json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .application_problem_plus_json:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json,
+                    .application_problem_plus_json
+                ]
+            }
+        }
+    }
+    /// Set the user’s thresholds from a day on
+    ///
+    /// Creates or replaces the override starting that day. A user value always wins over an estimate. The loads and the training-load series from that day on are recomputed shortly after.
+    ///
+    /// - Remark: HTTP `PUT /v1/me/thresholds/{validFrom}`.
+    /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/put(putThresholdOverride)`.
+    public enum putThresholdOverride {
+        public static let id: Swift.String = "putThresholdOverride"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/path/validFrom`.
+                public var validFrom: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - validFrom:
+                public init(validFrom: Swift.String) {
+                    self.validFrom = validFrom
+                }
+            }
+            public var path: Operations.putThresholdOverride.Input.Path
+            /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.putThresholdOverride.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.putThresholdOverride.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.putThresholdOverride.Input.Headers
+            /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/requestBody/content/application\/json`.
+                case json(Components.Schemas.ThresholdOverrideUpdate)
+            }
+            public var body: Operations.putThresholdOverride.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            ///   - body:
+            public init(
+                path: Operations.putThresholdOverride.Input.Path,
+                headers: Operations.putThresholdOverride.Input.Headers = .init(),
+                body: Operations.putThresholdOverride.Input.Body
+            ) {
+                self.path = path
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/200/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// Always `no-store`
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/200/headers/Cache-Control`.
+                    public var Cache_hyphen_Control: Swift.String?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - Cache_hyphen_Control: Always `no-store`
+                    public init(Cache_hyphen_Control: Swift.String? = nil) {
+                        self.Cache_hyphen_Control = Cache_hyphen_Control
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.putThresholdOverride.Output.Ok.Headers
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/200/content/application\/json`.
+                    case json(Components.Schemas.Thresholds)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.Thresholds {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.putThresholdOverride.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.putThresholdOverride.Output.Ok.Headers = .init(),
+                    body: Operations.putThresholdOverride.Output.Ok.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// The thresholds on `validFrom`
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/put(putThresholdOverride)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.putThresholdOverride.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.putThresholdOverride.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/400/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.putThresholdOverride.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.putThresholdOverride.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// `bad_request`: invalid day or body, or no value set
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/put(putThresholdOverride)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.putThresholdOverride.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.putThresholdOverride.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/401/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/401/headers/WWW-Authenticate`.
+                    @frozen public enum WWW_hyphen_AuthenticatePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case Bearer = "Bearer"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/401/headers/WWW-Authenticate`.
+                    public var WWW_hyphen_Authenticate: Operations.putThresholdOverride.Output.Unauthorized.Headers.WWW_hyphen_AuthenticatePayload
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - WWW_hyphen_Authenticate:
+                    public init(WWW_hyphen_Authenticate: Operations.putThresholdOverride.Output.Unauthorized.Headers.WWW_hyphen_AuthenticatePayload) {
+                        self.WWW_hyphen_Authenticate = WWW_hyphen_Authenticate
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.putThresholdOverride.Output.Unauthorized.Headers
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/401/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/401/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.putThresholdOverride.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.putThresholdOverride.Output.Unauthorized.Headers,
+                    body: Operations.putThresholdOverride.Output.Unauthorized.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/put(putThresholdOverride)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.putThresholdOverride.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            public var unauthorized: Operations.putThresholdOverride.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Forbidden: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/403/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/403/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.putThresholdOverride.Output.Forbidden.Body
+                /// Creates a new `Forbidden`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.putThresholdOverride.Output.Forbidden.Body) {
+                    self.body = body
+                }
+            }
+            /// `consent_required`: no active `health_data` consent
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/put(putThresholdOverride)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.putThresholdOverride.Output.Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Operations.putThresholdOverride.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/429/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// Seconds to wait
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/429/headers/Retry-After`.
+                    public var Retry_hyphen_After: Swift.String
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - Retry_hyphen_After: Seconds to wait
+                    public init(Retry_hyphen_After: Swift.String) {
+                        self.Retry_hyphen_After = Retry_hyphen_After
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.putThresholdOverride.Output.TooManyRequests.Headers
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/429/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/429/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.putThresholdOverride.Output.TooManyRequests.Body
+                /// Creates a new `TooManyRequests`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.putThresholdOverride.Output.TooManyRequests.Headers,
+                    body: Operations.putThresholdOverride.Output.TooManyRequests.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `rate_limited`
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/put(putThresholdOverride)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Operations.putThresholdOverride.Output.TooManyRequests)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Operations.putThresholdOverride.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/503/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/503/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.putThresholdOverride.Output.ServiceUnavailable.Body
+                /// Creates a new `ServiceUnavailable`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.putThresholdOverride.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            /// `database_unavailable` or `auth_unavailable`
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/put(putThresholdOverride)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Operations.putThresholdOverride.Output.ServiceUnavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Operations.putThresholdOverride.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Default: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/default/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/PUT/responses/default/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.putThresholdOverride.Output.Default.Body
+                /// Creates a new `Default`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.putThresholdOverride.Output.Default.Body) {
+                    self.body = body
+                }
+            }
+            /// Any other error, e.g. `internal_error`
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/put(putThresholdOverride)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Operations.putThresholdOverride.Output.Default)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            public var `default`: Operations.putThresholdOverride.Output.Default {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case application_problem_plus_json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .application_problem_plus_json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .application_problem_plus_json:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json,
+                    .application_problem_plus_json
+                ]
+            }
+        }
+    }
+    /// Remove the override starting that day
+    ///
+    /// The loads from that day on are recomputed shortly after. Works without consent.
+    ///
+    /// - Remark: HTTP `DELETE /v1/me/thresholds/{validFrom}`.
+    /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/delete(deleteThresholdOverride)`.
+    public enum deleteThresholdOverride {
+        public static let id: Swift.String = "deleteThresholdOverride"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/DELETE/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/DELETE/path/validFrom`.
+                public var validFrom: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - validFrom:
+                public init(validFrom: Swift.String) {
+                    self.validFrom = validFrom
+                }
+            }
+            public var path: Operations.deleteThresholdOverride.Input.Path
+            /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/DELETE/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.deleteThresholdOverride.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.deleteThresholdOverride.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.deleteThresholdOverride.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            public init(
+                path: Operations.deleteThresholdOverride.Input.Path,
+                headers: Operations.deleteThresholdOverride.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct NoContent: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/DELETE/responses/204/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// Always `no-store`
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/DELETE/responses/204/headers/Cache-Control`.
+                    public var Cache_hyphen_Control: Swift.String?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - Cache_hyphen_Control: Always `no-store`
+                    public init(Cache_hyphen_Control: Swift.String? = nil) {
+                        self.Cache_hyphen_Control = Cache_hyphen_Control
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.deleteThresholdOverride.Output.NoContent.Headers
+                /// Creates a new `NoContent`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                public init(headers: Operations.deleteThresholdOverride.Output.NoContent.Headers = .init()) {
+                    self.headers = headers
+                }
+            }
+            /// Removed
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/delete(deleteThresholdOverride)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.deleteThresholdOverride.Output.NoContent)
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            public var noContent: Operations.deleteThresholdOverride.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/DELETE/responses/401/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/DELETE/responses/401/headers/WWW-Authenticate`.
+                    @frozen public enum WWW_hyphen_AuthenticatePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case Bearer = "Bearer"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/DELETE/responses/401/headers/WWW-Authenticate`.
+                    public var WWW_hyphen_Authenticate: Operations.deleteThresholdOverride.Output.Unauthorized.Headers.WWW_hyphen_AuthenticatePayload
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - WWW_hyphen_Authenticate:
+                    public init(WWW_hyphen_Authenticate: Operations.deleteThresholdOverride.Output.Unauthorized.Headers.WWW_hyphen_AuthenticatePayload) {
+                        self.WWW_hyphen_Authenticate = WWW_hyphen_Authenticate
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.deleteThresholdOverride.Output.Unauthorized.Headers
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/DELETE/responses/401/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/DELETE/responses/401/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.deleteThresholdOverride.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.deleteThresholdOverride.Output.Unauthorized.Headers,
+                    body: Operations.deleteThresholdOverride.Output.Unauthorized.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/delete(deleteThresholdOverride)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.deleteThresholdOverride.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            public var unauthorized: Operations.deleteThresholdOverride.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/DELETE/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/DELETE/responses/404/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.deleteThresholdOverride.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.deleteThresholdOverride.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// `not_found`: no override starts that day
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/delete(deleteThresholdOverride)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.deleteThresholdOverride.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.deleteThresholdOverride.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/DELETE/responses/429/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// Seconds to wait
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/DELETE/responses/429/headers/Retry-After`.
+                    public var Retry_hyphen_After: Swift.String
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - Retry_hyphen_After: Seconds to wait
+                    public init(Retry_hyphen_After: Swift.String) {
+                        self.Retry_hyphen_After = Retry_hyphen_After
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.deleteThresholdOverride.Output.TooManyRequests.Headers
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/DELETE/responses/429/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/DELETE/responses/429/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.deleteThresholdOverride.Output.TooManyRequests.Body
+                /// Creates a new `TooManyRequests`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.deleteThresholdOverride.Output.TooManyRequests.Headers,
+                    body: Operations.deleteThresholdOverride.Output.TooManyRequests.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `rate_limited`
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/delete(deleteThresholdOverride)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Operations.deleteThresholdOverride.Output.TooManyRequests)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Operations.deleteThresholdOverride.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/DELETE/responses/503/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/DELETE/responses/503/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.deleteThresholdOverride.Output.ServiceUnavailable.Body
+                /// Creates a new `ServiceUnavailable`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.deleteThresholdOverride.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            /// `database_unavailable` or `auth_unavailable`
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/delete(deleteThresholdOverride)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Operations.deleteThresholdOverride.Output.ServiceUnavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Operations.deleteThresholdOverride.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Default: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/DELETE/responses/default/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/thresholds/{validFrom}/DELETE/responses/default/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.deleteThresholdOverride.Output.Default.Body
+                /// Creates a new `Default`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.deleteThresholdOverride.Output.Default.Body) {
+                    self.body = body
+                }
+            }
+            /// Any other error, e.g. `internal_error`
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/delete(deleteThresholdOverride)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Operations.deleteThresholdOverride.Output.Default)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            public var `default`: Operations.deleteThresholdOverride.Output.Default {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case application_problem_plus_json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/problem+json":
+                    self = .application_problem_plus_json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .application_problem_plus_json:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .application_problem_plus_json
+                ]
+            }
+        }
+    }
+    /// Daily load with CTL (fitness), ATL (fatigue) and TSB (form)
+    ///
+    /// - Remark: HTTP `GET /v1/training-load`.
+    /// - Remark: Generated from `#/paths//v1/training-load/get(getTrainingLoad)`.
+    public enum getTrainingLoad {
+        public static let id: Swift.String = "getTrainingLoad"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/training-load/GET/query`.
+            public struct Query: Sendable, Hashable {
+                /// First day (inclusive)
+                ///
+                /// - Remark: Generated from `#/paths/v1/training-load/GET/query/from`.
+                public var from: Swift.String
+                /// Last day (inclusive), at most 731 days after `from`
+                ///
+                /// - Remark: Generated from `#/paths/v1/training-load/GET/query/to`.
+                public var to: Swift.String
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - from: First day (inclusive)
+                ///   - to: Last day (inclusive), at most 731 days after `from`
+                public init(
+                    from: Swift.String,
+                    to: Swift.String
+                ) {
+                    self.from = from
+                    self.to = to
+                }
+            }
+            public var query: Operations.getTrainingLoad.Input.Query
+            /// - Remark: Generated from `#/paths/v1/training-load/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getTrainingLoad.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getTrainingLoad.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.getTrainingLoad.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            public init(
+                query: Operations.getTrainingLoad.Input.Query,
+                headers: Operations.getTrainingLoad.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/training-load/GET/responses/200/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// Always `no-store`
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/training-load/GET/responses/200/headers/Cache-Control`.
+                    public var Cache_hyphen_Control: Swift.String?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - Cache_hyphen_Control: Always `no-store`
+                    public init(Cache_hyphen_Control: Swift.String? = nil) {
+                        self.Cache_hyphen_Control = Cache_hyphen_Control
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.getTrainingLoad.Output.Ok.Headers
+                /// - Remark: Generated from `#/paths/v1/training-load/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/training-load/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.TrainingLoad)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.TrainingLoad {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getTrainingLoad.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.getTrainingLoad.Output.Ok.Headers = .init(),
+                    body: Operations.getTrainingLoad.Output.Ok.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// The stored days of the range
+            ///
+            /// - Remark: Generated from `#/paths//v1/training-load/get(getTrainingLoad)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.getTrainingLoad.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.getTrainingLoad.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/training-load/GET/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/training-load/GET/responses/400/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getTrainingLoad.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.getTrainingLoad.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// `bad_request`: invalid range
+            ///
+            /// - Remark: Generated from `#/paths//v1/training-load/get(getTrainingLoad)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.getTrainingLoad.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.getTrainingLoad.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/training-load/GET/responses/401/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/training-load/GET/responses/401/headers/WWW-Authenticate`.
+                    @frozen public enum WWW_hyphen_AuthenticatePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case Bearer = "Bearer"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/training-load/GET/responses/401/headers/WWW-Authenticate`.
+                    public var WWW_hyphen_Authenticate: Operations.getTrainingLoad.Output.Unauthorized.Headers.WWW_hyphen_AuthenticatePayload
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - WWW_hyphen_Authenticate:
+                    public init(WWW_hyphen_Authenticate: Operations.getTrainingLoad.Output.Unauthorized.Headers.WWW_hyphen_AuthenticatePayload) {
+                        self.WWW_hyphen_Authenticate = WWW_hyphen_Authenticate
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.getTrainingLoad.Output.Unauthorized.Headers
+                /// - Remark: Generated from `#/paths/v1/training-load/GET/responses/401/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/training-load/GET/responses/401/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getTrainingLoad.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.getTrainingLoad.Output.Unauthorized.Headers,
+                    body: Operations.getTrainingLoad.Output.Unauthorized.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data
+            ///
+            /// - Remark: Generated from `#/paths//v1/training-load/get(getTrainingLoad)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.getTrainingLoad.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            public var unauthorized: Operations.getTrainingLoad.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/training-load/GET/responses/429/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// Seconds to wait
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/training-load/GET/responses/429/headers/Retry-After`.
+                    public var Retry_hyphen_After: Swift.String
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - Retry_hyphen_After: Seconds to wait
+                    public init(Retry_hyphen_After: Swift.String) {
+                        self.Retry_hyphen_After = Retry_hyphen_After
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.getTrainingLoad.Output.TooManyRequests.Headers
+                /// - Remark: Generated from `#/paths/v1/training-load/GET/responses/429/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/training-load/GET/responses/429/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getTrainingLoad.Output.TooManyRequests.Body
+                /// Creates a new `TooManyRequests`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.getTrainingLoad.Output.TooManyRequests.Headers,
+                    body: Operations.getTrainingLoad.Output.TooManyRequests.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `rate_limited`
+            ///
+            /// - Remark: Generated from `#/paths//v1/training-load/get(getTrainingLoad)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Operations.getTrainingLoad.Output.TooManyRequests)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Operations.getTrainingLoad.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/training-load/GET/responses/503/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/training-load/GET/responses/503/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getTrainingLoad.Output.ServiceUnavailable.Body
+                /// Creates a new `ServiceUnavailable`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.getTrainingLoad.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            /// `database_unavailable` or `auth_unavailable`
+            ///
+            /// - Remark: Generated from `#/paths//v1/training-load/get(getTrainingLoad)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Operations.getTrainingLoad.Output.ServiceUnavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Operations.getTrainingLoad.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Default: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/training-load/GET/responses/default/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/training-load/GET/responses/default/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getTrainingLoad.Output.Default.Body
+                /// Creates a new `Default`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.getTrainingLoad.Output.Default.Body) {
+                    self.body = body
+                }
+            }
+            /// Any other error, e.g. `internal_error`
+            ///
+            /// - Remark: Generated from `#/paths//v1/training-load/get(getTrainingLoad)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Operations.getTrainingLoad.Output.Default)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            public var `default`: Operations.getTrainingLoad.Output.Default {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case application_problem_plus_json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .application_problem_plus_json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .application_problem_plus_json:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json,
+                    .application_problem_plus_json
+                ]
+            }
+        }
+    }
     /// The user’s activities, newest first
     ///
     /// - Remark: HTTP `GET /v1/activities`.

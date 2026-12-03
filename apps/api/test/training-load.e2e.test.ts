@@ -91,12 +91,14 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
       .send(body);
     expect(res.status).toBe(200);
   }
-  /** Sets a user override, as the thresholds API (task 1.12b-3) will. */
-  const override = (user: Session, validFrom: string, lthr: number, hrRest: number) =>
-    admin.execute(
-      sql`insert into app.user_thresholds (user_id, source, valid_from, lthr, hr_rest)
-          values (${user.userId}, 'user', ${validFrom}, ${lthr}, ${hrRest})`,
-    );
+  /** Sets a user override through the thresholds API. */
+  async function override(user: Session, validFrom: string, lthr: number, hrRest: number) {
+    const res = await http(app)
+      .put(`/v1/me/thresholds/${validFrom}`)
+      .set('authorization', bearer(user))
+      .send({ lthr, hrRest });
+    expect(res.status).toBe(200);
+  }
   const loadOf = async (id: string) =>
     (
       await admin.execute<{
@@ -230,17 +232,68 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     const before = (await loadOf(id))!;
     expect(before).toMatchObject({ method: 'hrtss', stream: true });
 
-    // A higher LTHR from that day on, and the request the thresholds API makes: a lower load on the same day.
+    // A higher LTHR from that day on: a lower load on the same day.
     await override(user, date, 170, 50);
-    await admin.execute(
-      sql`insert into app.training_load_recompute (user_id, from_date) values (${user.userId}, ${date})`,
-    );
     expect(await recompute(user)).toBe(true);
     const after = (await loadOf(id))!;
     expect(after).toMatchObject({ method: 'hrtss', stream: true });
     expect(after.load).toBeLessThan(before.load!);
     const series = await seriesOf(user);
     expect(series.find((d) => d.date === date)!.load).toBeCloseTo(after.load!);
+  });
+
+  it('serves the thresholds, their overrides and the training load', async () => {
+    const user = await newUser();
+    const get = (path: string) => http(app).get(path).set('authorization', bearer(user));
+    // No overrides, no birth date: nothing known yet.
+    const empty = await get('/v1/me/thresholds?date=2026-06-01');
+    expect(empty.status).toBe(200);
+    expect(empty.body).toMatchObject({ date: '2026-06-01', estimated: [], overrides: [], values: { lthr: null } });
+
+    await override(user, '2026-01-01', 160, 50);
+    const put = await http(app)
+      .put('/v1/me/thresholds/2026-06-01')
+      .set('authorization', bearer(user))
+      .send({ hrMax: 190, lthr: null });
+    expect(put.body).toMatchObject({
+      date: '2026-06-01',
+      values: { hrMax: 190, lthr: 160, hrRest: 50 },
+      estimated: [],
+    });
+    expect(put.body.overrides.map((o: { validFrom: string }) => o.validFrom)).toEqual(['2026-01-01', '2026-06-01']);
+    // The day before, the June override doesn't apply yet (and without an age there is no HRmax estimate).
+    expect((await get('/v1/me/thresholds?date=2026-05-31')).body.values).toMatchObject({ hrMax: null, lthr: 160 });
+
+    const bad = (body: object) =>
+      http(app).put('/v1/me/thresholds/2026-06-01').set('authorization', bearer(user)).send(body);
+    expect((await bad({})).status).toBe(400);
+    expect((await bad({ lthr: 400 })).status).toBe(400);
+    expect(
+      (await http(app).put('/v1/me/thresholds/June').set('authorization', bearer(user)).send({ lthr: 150 })).status,
+    ).toBe(400);
+    const noConsent = await createUser(auth!);
+    created.push(noConsent.userId);
+    const refused = await http(app)
+      .put('/v1/me/thresholds/2026-06-01')
+      .set('authorization', bearer(noConsent))
+      .send({ lthr: 150 });
+    expect(refused.body).toMatchObject({ status: 403, code: 'consent_required' });
+
+    const del = () => http(app).delete('/v1/me/thresholds/2026-06-01').set('authorization', bearer(user));
+    expect((await del()).status).toBe(204);
+    expect((await del()).status).toBe(404);
+
+    // The series: pending until the worker ran, then the stored days of the range.
+    const date = daysAgo(1);
+    await pushActivity(user, session(date));
+    const load = (from: string, to: string) => get(`/v1/training-load?from=${from}&to=${to}`);
+    expect((await load(date, date)).body).toEqual({ days: [], pending: true });
+    await recompute(user);
+    const series = await load(daysAgo(10), daysAgo(0));
+    expect(series.body.pending).toBe(false);
+    expect(series.body.days[0]).toMatchObject({ date, load: 100 });
+    expect((await load(date, daysAgo(3))).status).toBe(400);
+    expect((await load('2024-01-01', '2026-01-01')).status).toBe(400);
   });
 
   it('takes the thresholds of the local day for a fixed-offset zone and the UTC day for an unknown one', async () => {
