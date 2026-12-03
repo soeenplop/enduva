@@ -8,8 +8,8 @@ import { addDays, addMonths, type Day, firstDay, isoWeekOf, monthOf, startOfDay,
 import { box, LoadError, useAccountGuard } from './ui';
 
 /**
- * The design's weekly and monthly totals (current ISO week, current month, all sports). The design's fourth card,
- * training load (CTL/ATL/TSB), comes with task 1.12c; until then the fourth card counts the activities.
+ * The design's weekly and monthly totals (current ISO week, current month, all sports). The fourth card counts the
+ * activities; the training load (CTL/ATL/TSB) has its own section below (task 1.12c).
  */
 export function WeekTotals({ userId, timeZone, today }: Readonly<{ userId: string; timeZone: string; today: Day }>) {
   const week = weekStart(today);
