@@ -12,15 +12,9 @@ struct MainView: View {
 
     @State private var tab = Tab.today
     @State private var result: ProfileResult?
-    @State private var consents: ConsentsModel
-    @State private var healthSync = HealthSyncController()
+    let consents: ConsentsModel
+    let healthSync: HealthSyncController
     @Environment(\.scenePhase) private var scenePhase
-
-    init(auth: AuthModel, email: String) {
-        self.auth = auth
-        self.email = email
-        _consents = State(initialValue: ConsentsModel(auth: auth))
-    }
 
     var body: some View {
         TabView(selection: $tab) {

@@ -76,7 +76,9 @@ public actor HealthKitImporter {
     let streamTransport: any ActivityStreamTransport
     let stateStore: any HealthKitImportStateStore
     let hasHealthDataConsent: @Sendable () async -> Bool
-    let refreshHealthDataConsent: (@Sendable () async -> Bool)?
+    /// Reads consent from the server; throws when it can't be verified (e.g. offline), which blocks the pass as
+    /// `.offline` rather than reporting a withdrawal.
+    let refreshHealthDataConsent: (@Sendable () async throws -> Bool)?
     let isSessionActive: @Sendable () async -> Bool
     let options: HealthKitImportOptions
     let now: @Sendable () -> Date
@@ -89,7 +91,7 @@ public actor HealthKitImporter {
         streamTransport: any ActivityStreamTransport,
         stateStore: any HealthKitImportStateStore,
         hasHealthDataConsent: @escaping @Sendable () async -> Bool,
-        refreshHealthDataConsent: (@Sendable () async -> Bool)? = nil,
+        refreshHealthDataConsent: (@Sendable () async throws -> Bool)? = nil,
         isSessionActive: @escaping @Sendable () async -> Bool = { true },
         options: HealthKitImportOptions = HealthKitImportOptions(),
         now: @escaping @Sendable () -> Date = Date.init
@@ -161,7 +163,9 @@ public actor HealthKitImporter {
         guard healthStore.isAvailable else { return .unavailable }
         let consented: Bool
         if refreshConsent, let refreshHealthDataConsent {
-            consented = await refreshHealthDataConsent()
+            // Unverifiable consent blocks reads and uploads like a missing connection, but isn't a withdrawal.
+            guard let refreshed = try? await refreshHealthDataConsent() else { return .offline }
+            consented = refreshed
         } else {
             consented = await hasHealthDataConsent()
         }
