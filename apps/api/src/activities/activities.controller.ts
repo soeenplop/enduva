@@ -42,6 +42,7 @@ import { type IdentifiedRequest, OwnTransactions, RequestTx, withRequestUser } f
 import { resourceEtag } from '../me/etag.js';
 import { ProblemException } from '../problem/problem.js';
 import type { Storage } from '../storage/storage.js';
+import { refreshActivityLoad } from '../training-load/activity-load.js';
 import { ACTIVITY_COLUMNS } from './activity-entity.js';
 import {
   openCurrentStream,
@@ -297,6 +298,7 @@ export class ActivitiesController {
                   returning to_jsonb(a) as row`,
             )
           ).rows[0]!.row;
+    if (changes.length > 0) await refreshActivityLoad(tx, row.id);
     response.setHeader('ETag', detailEtag(row, streams));
     return detail(row, streams);
   }

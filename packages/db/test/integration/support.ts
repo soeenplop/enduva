@@ -114,6 +114,8 @@ export interface TableCase {
     | 'activities'
     | 'activity_streams'
     | 'activity_imports'
+    | 'user_thresholds'
+    | 'activity_load'
     | 'profiles'
     | 'user_settings'
     | 'entitlements'
@@ -261,6 +263,27 @@ export const TABLE_CASES: readonly TableCase[] = [
     access: {
       enduva_api: { insert: true, set: 'status = status', delete: false },
       enduva_worker: { insert: false, set: 'status = status', delete: true },
+    },
+  },
+  {
+    // The API writes the user's overrides, the worker its estimates (`auto`, seeded too): a restrictive policy keeps
+    // each to its source, so the worker can't insert this `user` row.
+    name: 'user_thresholds',
+    newRow: (userId) => sql`(user_id, source, valid_from, lthr) values (${userId}, 'user', '2026-06-01', 160)`,
+    freshUser: undefined,
+    access: {
+      enduva_api: { insert: true, set: 'lthr = lthr', delete: true },
+      enduva_worker: { insert: false, set: 'hr_max = hr_max', delete: false },
+    },
+  },
+  {
+    name: 'activity_load',
+    newRow: (userId) =>
+      sql`(activity_id, user_id, activity_version, thresholds_version) values (${STREAMLESS_ACTIVITY[userId] ?? null}, ${userId}, 1, '[]')`,
+    freshUser: undefined,
+    access: {
+      enduva_api: { insert: true, set: 'load_value = load_value', delete: false },
+      enduva_worker: { insert: true, set: 'load_value = load_value', delete: false },
     },
   },
 ];

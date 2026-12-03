@@ -13,7 +13,7 @@ import { authUserDeleter } from '../src/account-deletion/auth-admin.js';
 import { type ExportDeps, ORPHAN_GRACE_MS, runExports, sweepOrphans } from '../src/data-export/build.js';
 import { EXPORT_BUCKET, EXPORTED_TABLES, exportObjectPath } from '../src/data-export/inventory.js';
 import { deleteUserObjects, supabaseStorage } from '../src/storage/storage.js';
-import { seedActivity } from './activity-fixtures.js';
+import { seedActivity, seedThresholds } from './activity-fixtures.js';
 import { deleteUser, localAuth, newUser } from './local-supabase.js';
 
 const auth = localAuth();
@@ -79,6 +79,7 @@ describe.skipIf(auth === undefined)('data export (e2e, local Supabase)', () => {
           values (${userId}, gen_random_uuid(), gen_random_uuid(), 'delete', 'rejected', 'unknown_entity')`,
     );
     await seedActivity(admin, userId);
+    await seedThresholds(admin, userId);
     await admin.execute(sql`insert into app.activity_imports (user_id, time_zone) values (${userId}, 'UTC')`);
     const encoder = new TextEncoder();
     await deps.storage.upload(FILES_BUCKET, `${userId}/a.txt`, encoder.encode(`a of ${userId}`), 'text/plain');
