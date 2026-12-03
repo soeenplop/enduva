@@ -40,10 +40,17 @@ final class HealthSyncController {
     @ObservationIgnored private let healthStore: any HealthKitStoreProtocol
     /// Replaces the API sync transport (tests); nil uses the account session's API client.
     @ObservationIgnored private let syncTransport: (any SyncTransport)?
+    /// HealthKit's background delivery of new workouts; nil without it (tests).
+    @ObservationIgnored let backgroundSync: HealthKitBackgroundSync?
 
-    init(healthStore: any HealthKitStoreProtocol = LiveHealthKitStore(), syncTransport: (any SyncTransport)? = nil) {
+    init(
+        healthStore: any HealthKitStoreProtocol = LiveHealthKitStore(),
+        syncTransport: (any SyncTransport)? = nil,
+        backgroundDelivery: (any HealthKitBackgroundDelivering)? = nil
+    ) {
         self.healthStore = healthStore
         self.syncTransport = syncTransport
+        self.backgroundSync = backgroundDelivery.map { HealthKitBackgroundSync(delivery: $0) }
         self.authorizationState = healthStore.isAvailable ? .notRequested : .unavailable
     }
 
@@ -160,6 +167,7 @@ final class HealthSyncController {
         }
         isWorking = false
         if auth.isSessionActive(session), authorizationState == .requested {
+            await enableBackgroundSyncIfAllowed(auth: auth, consents: consents)
             await catchUp(auth: auth, consents: consents)
         }
     }
@@ -171,13 +179,15 @@ final class HealthSyncController {
         await catchUp(auth: auth, consents: consents)
     }
 
-    /// Explicit catch-up triggered by the user ("Import now").
-    func catchUp(auth: AuthModel, consents: ConsentsModel) async {
-        guard !isWorking, let importer, let session = boundSessionId, auth.isSessionActive(session) else { return }
+    /// Explicit catch-up triggered by the user ("Import now"). Returns its report, `nil` when it didn't run.
+    @discardableResult
+    func catchUp(auth: AuthModel, consents: ConsentsModel) async -> HealthKitCatchUpReport? {
+        guard !isWorking, let importer, let session = boundSessionId, auth.isSessionActive(session) else { return nil }
         isWorking = true
         let report = await importer.catchUp()
         isWorking = false
-        await apply(report, auth: auth, expectedSession: session)
+        await apply(report, auth: auth, consents: consents, expectedSession: session)
+        return report
     }
 
     /// The activity list's data on load and pull to refresh: a HealthKit catch-up when connected, then a sync with the
@@ -224,7 +234,7 @@ final class HealthSyncController {
         isWorking = true
         let report = await importer.reimport(workoutId: workoutId)
         isWorking = false
-        await apply(report, auth: auth, expectedSession: session)
+        await apply(report, auth: auth, consents: consents, expectedSession: session)
     }
 
     private func makeImporter(
@@ -271,21 +281,27 @@ final class HealthSyncController {
         )
     }
 
-    private func apply(_ report: HealthKitCatchUpReport, auth: AuthModel, expectedSession: UUID) async {
+    private func apply(
+        _ report: HealthKitCatchUpReport, auth: AuthModel, consents: ConsentsModel, expectedSession: UUID
+    ) async {
         guard auth.isSessionActive(expectedSession), boundSessionId == expectedSession else { return }
         lastReport = report
         await refreshState()
         switch report.status {
         case .completed:
             notice = nil
+            await enableBackgroundSyncIfAllowed(auth: auth, consents: consents)
         case .offline:
             notice = .offline
+            await enableBackgroundSyncIfAllowed(auth: auth, consents: consents)
         case .consentRequired:
             notice = .consentRequired
+            await disableBackgroundSync()
         case .unavailable:
             notice = .unavailable
         case .signedOut:
             notice = nil
+            await disableBackgroundSync()
             auth.sessionRejected()
         case .permissionRequired:
             notice = nil

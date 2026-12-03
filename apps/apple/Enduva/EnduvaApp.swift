@@ -4,6 +4,8 @@ import SwiftUI
 @main
 struct EnduvaApp: App {
     @State private var auth: AuthModel
+    @State private var consents: ConsentsModel
+    @State private var healthSync: HealthSyncController
 
     init() {
         // The values come from the build configuration (Config/Debug.xcconfig, Config/Release.xcconfig); a build
@@ -11,7 +13,15 @@ struct EnduvaApp: App {
         guard let config = AppConfig(info: Bundle.main.infoDictionary ?? [:]) else {
             fatalError("The Enduva* keys are missing from Info.plist")
         }
-        _auth = State(initialValue: AuthModel(auth: AuthAPI(config: config), store: KeychainTokenStore()))
+        let auth = AuthModel(auth: AuthAPI(config: config), store: KeychainTokenStore())
+        let consents = ConsentsModel(auth: auth)
+        let healthStore = LiveHealthKitStore()
+        let healthSync = HealthSyncController(healthStore: healthStore, backgroundDelivery: healthStore)
+        _auth = State(initialValue: auth)
+        _consents = State(initialValue: consents)
+        _healthSync = State(initialValue: healthSync)
+        // HealthKit launches the app in the background for new workouts; its observer must exist before launch ends.
+        healthSync.startBackgroundSync(auth: auth, consents: consents)
         FjordStyle.apply()
     }
 
@@ -22,10 +32,10 @@ struct EnduvaApp: App {
                 if ProcessInfo.processInfo.arguments.contains(ActivityFixtures.launchArgument) {
                     NavigationStack { ActivityFixtures.ListView() }.fjordDefaults()
                 } else {
-                    RootView(auth: auth).fjordDefaults()
+                    RootView(auth: auth, consents: consents, healthSync: healthSync).fjordDefaults()
                 }
             #else
-                RootView(auth: auth).fjordDefaults()
+                RootView(auth: auth, consents: consents, healthSync: healthSync).fjordDefaults()
             #endif
         }
     }
