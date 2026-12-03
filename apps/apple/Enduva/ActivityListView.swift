@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The Training tab, after the Stitch "iPhone Ausdauer & Health-Import" list: this week's distance, sport chips and
 /// one card per activity, newest first. A card opens the activity; the Health button opens the Apple Health import.
-/// Lives in a `NavigationStack`.
+/// The training-load card above the chips opens the load chart. Lives in a `NavigationStack`.
 struct ActivityListView<HealthImport: View>: View {
     let activities: [SyncItem<ActivityData>]
     let refresh: () async -> Void
@@ -13,14 +13,18 @@ struct ActivityListView<HealthImport: View>: View {
     let save: (UUID, ActivityData) async -> ActivityChange
     /// Deletes the activity with this id.
     let delete: (UUID) async -> ActivityChange
+    /// The training-load series and methods on the current session.
+    let loadTrainingLoad: TrainingLoadModel.Fetch
     @ViewBuilder let healthImport: () -> HealthImport
 
     @State private var sport: ActivitySport?
+    @State private var trainingLoad = TrainingLoadModel()
 
     var body: some View {
         let visible = ActivityListing.visible(activities, sport: sport)
         CardPage {
             header
+            TrainingLoadCard(model: trainingLoad) { await trainingLoad.load(loadTrainingLoad) }
             SportChips(selection: $sport)
             if visible.isEmpty {
                 emptyCard
@@ -31,7 +35,11 @@ struct ActivityListView<HealthImport: View>: View {
                     .accessibilityIdentifier("activity.row")
             }
         }
-        .refreshable { await refresh() }
+        .refreshable {
+            await refresh()
+            await trainingLoad.load(loadTrainingLoad)
+        }
+        .task { await trainingLoad.loadIfNeeded(loadTrainingLoad) }
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: UUID.self) { id in
             if let item = activities.first(where: { $0.id == id }) {
@@ -180,7 +188,8 @@ extension ActivitySource {
         NavigationStack {
             ActivityListView(
                 activities: ActivityFixtures.items, refresh: {}, loadPreview: ActivityFixtures.preview(for:),
-                save: { _, _ in .synced }, delete: { _ in .synced }, healthImport: { Text(verbatim: "Health") })
+                save: { _, _ in .synced }, delete: { _ in .synced },
+                loadTrainingLoad: { TrainingLoadFixtures.snapshot }, healthImport: { Text(verbatim: "Health") })
         }
     }
 #endif
