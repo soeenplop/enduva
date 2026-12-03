@@ -77,6 +77,7 @@
                         activities.removeAll { $0.id == id }
                         return .synced
                     },
+                    loadTrainingLoad: { TrainingLoadFixtures.snapshot },
                     healthImport: { EmptyView() })
             }
         }
@@ -84,5 +85,28 @@
         private static func item(_ activity: ActivityData, pending: Bool = false) -> SyncItem<ActivityData> {
             SyncItem(id: .v7(), version: 1, payload: activity, pending: pending)
         }
+    }
+
+    /// A synthetic training-load series for previews and the fixture launch: 120 days of a repeating week, with
+    /// CTL and ATL computed as in ADR-0006, and one method of each threshold source.
+    enum TrainingLoadFixtures {
+        static let snapshot: TrainingLoadSnapshot = {
+            let calendar = Calendar.current
+            let today = calendar.startOfDay(for: .now)
+            let week: [Double] = [0, 60, 85, 0, 70, 140, 45]
+            var (ctl, atl) = (35.0, 40.0)
+            let days = (0..<120).reversed().compactMap { offset -> TrainingLoadDay? in
+                guard let date = calendar.date(byAdding: .day, value: -offset, to: today) else { return nil }
+                let load = week[offset % 7]
+                let tsb = ctl - atl
+                ctl += (1 - exp(-1 / 42)) * (load - ctl)
+                atl += (1 - exp(-1 / 7)) * (load - atl)
+                return TrainingLoadDay(date: date, load: load, ctl: ctl, atl: atl, tsb: tsb)
+            }
+            return TrainingLoadSnapshot(
+                days: days, pending: false,
+                methods: TrainingLoadShaping.methods(
+                    values: ["lthr": 168, "thresholdSpeedMps": 3.9], estimated: ["lthr"]))
+        }()
     }
 #endif

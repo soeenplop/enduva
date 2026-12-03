@@ -27,6 +27,7 @@ struct MainView: View {
                         activities: healthSync.activities, refresh: refreshActivities, loadPreview: loadPreview,
                         save: { await healthSync.updateActivity(id: $0, $1, auth: auth) },
                         delete: { await healthSync.deleteActivity(id: $0, auth: auth) },
+                        loadTrainingLoad: loadTrainingLoad, activitySyncs: healthSync.activitySyncs,
                         healthImport: { HealthImportView(auth: auth, consents: consents, healthSync: healthSync) })
                 }
             }
@@ -74,6 +75,15 @@ struct MainView: View {
     /// An activity's stream preview from the server, read on the signed-in session.
     private func loadPreview(_ id: UUID) async throws -> ActivityStreamPreview? {
         try await APIActivityDetailSource(client: auth.sessionClient()).preview(activityId: id)
+    }
+
+    /// The training load from the server, read on the session current at the start; a stale result is dropped.
+    private func loadTrainingLoad() async throws -> TrainingLoadSnapshot {
+        let session = auth.sessionId
+        let snapshot = try await APITrainingLoadSource(client: auth.sessionClient(forSession: session))
+            .snapshot(today: .now, calendar: .current)
+        guard auth.isSessionActive(session) else { throw CancellationError() }
+        return snapshot
     }
 
     /// The activity list's pull to refresh: a HealthKit catch-up when connected, then a sync with the server.

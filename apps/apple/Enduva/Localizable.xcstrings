@@ -3298,6 +3298,499 @@
           }
         }
       }
+    },
+    "trainingLoad.atl" : {
+      "comment" : "Training load: fatigue (ATL, 7-day load average).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ermüdung (ATL)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fatigue (ATL)"
+          }
+        }
+      }
+    },
+    "trainingLoad.chart" : {
+      "comment" : "Training load: the CTL/ATL/TSB line chart's title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness, Ermüdung und Form"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness, fatigue and form"
+          }
+        }
+      }
+    },
+    "trainingLoad.chart.summary %@ %lld %lld %lld" : {
+      "comment" : "Training load chart, VoiceOver: the last day (date), then CTL, ATL and TSB in TSS points.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am %1$@: Fitness %2$lld, Ermüdung %3$lld, Form %4$lld TSS-Punkte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On %1$@: fitness %2$lld, fatigue %3$lld, form %4$lld TSS points"
+          }
+        }
+      }
+    },
+    "trainingLoad.ctl" : {
+      "comment" : "Training load: fitness (CTL, 42-day load average).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness (CTL)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness (CTL)"
+          }
+        }
+      }
+    },
+    "trainingLoad.day" : {
+      "comment" : "Training load chart: the x axis (days).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day"
+          }
+        }
+      }
+    },
+    "trainingLoad.empty" : {
+      "comment" : "Training load: no session with a load yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Trainingsbelastung. Sie erscheint nach deiner ersten Aktivität mit Herzfrequenz, Pace oder RPE."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No training load yet. It appears after your first activity with heart rate, pace or RPE."
+          }
+        }
+      }
+    },
+    "trainingLoad.failed" : {
+      "comment" : "Training load: loading from the server failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Trainingsbelastung konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training load couldn't be loaded. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "trainingLoad.method.hrtss" : {
+      "comment" : "Load method hrTSS: what it uses.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herzfrequenz vs. Schwellenherzfrequenz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heart rate vs. threshold heart rate"
+          }
+        }
+      }
+    },
+    "trainingLoad.method.rtss" : {
+      "comment" : "Load method rTSS: what it uses.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lauftempo vs. Schwellentempo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running pace vs. threshold pace"
+          }
+        }
+      }
+    },
+    "trainingLoad.method.srpe" : {
+      "comment" : "Load method sRPE: what it uses.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empfundene Anstrengung (RPE) und Dauer"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perceived exertion (RPE) and duration"
+          }
+        }
+      }
+    },
+    "trainingLoad.method.stss" : {
+      "comment" : "Load method sTSS: what it uses.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwimmtempo vs. kritische Schwimmgeschwindigkeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swim speed vs. critical swim speed"
+          }
+        }
+      }
+    },
+    "trainingLoad.methods" : {
+      "comment" : "Training load: the load methods card's title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belastungsmethoden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load methods"
+          }
+        }
+      }
+    },
+    "trainingLoad.methods.text" : {
+      "comment" : "Training load: how methods are chosen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede Aktivität nutzt die erste passende Methode. Alle Methoden teilen eine Skala: eine Stunde an der Schwelle ergibt 100."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each activity uses the first method that fits it. All methods share one scale: one hour at threshold is 100."
+          }
+        }
+      }
+    },
+    "trainingLoad.pending" : {
+      "comment" : "Training load: the server is recomputing the series.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird neu berechnet…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recalculating…"
+          }
+        }
+      }
+    },
+    "trainingLoad.range" : {
+      "comment" : "Training load: the range picker's accessibility label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitraum"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Range"
+          }
+        }
+      }
+    },
+    "trainingLoad.range.oneYear" : {
+      "comment" : "Training load range: one year.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Jahr"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 year"
+          }
+        }
+      }
+    },
+    "trainingLoad.range.sixWeeks" : {
+      "comment" : "Training load range: six weeks.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6 Wochen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6 weeks"
+          }
+        }
+      }
+    },
+    "trainingLoad.range.threeMonths" : {
+      "comment" : "Training load range: three months.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 Monate"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 months"
+          }
+        }
+      }
+    },
+    "trainingLoad.retry" : {
+      "comment" : "Training load: retry button after a failed load.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut versuchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        }
+      }
+    },
+    "trainingLoad.series" : {
+      "comment" : "Training load chart: the legend (fitness, fatigue, form).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Value"
+          }
+        }
+      }
+    },
+    "trainingLoad.source.estimated" : {
+      "comment" : "Load method threshold: estimated from the user's activities.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschätzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated"
+          }
+        }
+      }
+    },
+    "trainingLoad.source.missing" : {
+      "comment" : "Load method threshold: not known, so the method isn't used.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Schwelle"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No threshold"
+          }
+        }
+      }
+    },
+    "trainingLoad.source.notNeeded" : {
+      "comment" : "Load method sRPE: needs no threshold, only the activity's RPE.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Schwelle nötig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No threshold needed"
+          }
+        }
+      }
+    },
+    "trainingLoad.source.user" : {
+      "comment" : "Load method threshold: entered by the user.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von dir gesetzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set by you"
+          }
+        }
+      }
+    },
+    "trainingLoad.title" : {
+      "comment" : "Training load: card and screen title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingsbelastung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training load"
+          }
+        }
+      }
+    },
+    "trainingLoad.tsb" : {
+      "comment" : "Training load: form (TSB, fitness minus fatigue).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Form (TSB)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Form (TSB)"
+          }
+        }
+      }
+    },
+    "trainingLoad.week" : {
+      "comment" : "Weekly load chart: the x axis (weeks).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week"
+          }
+        }
+      }
+    },
+    "trainingLoad.weekly" : {
+      "comment" : "Training load: the weekly load bar chart's title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wochenbelastung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly load"
+          }
+        }
+      }
+    },
+    "trainingLoad.weekly.summary %@ %lld" : {
+      "comment" : "Weekly load chart, VoiceOver: the latest week's first day and its load in TSS points.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woche ab %1$@: %2$lld TSS-Punkte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week of %1$@: %2$lld TSS points"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
