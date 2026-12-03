@@ -78,8 +78,7 @@ struct MainView: View {
     /// The activity list's pull to refresh: a HealthKit catch-up when connected, then a sync with the server.
     private func refreshActivities() async {
         await consents.load()
-        await healthSync.catchUpIfEligible(auth: auth, consents: consents)
-        await healthSync.syncActivities(auth: auth)
+        await healthSync.loadActivities(auth: auth, consents: consents)
     }
 
     /// Loads the profile and consents bound to the session current at the start; a stale result is dropped.
@@ -93,7 +92,7 @@ struct MainView: View {
         else { return }
         result = loaded
         if healthSync.accountId != nil {
-            await healthSync.catchUpIfEligible(auth: auth, consents: consents)
+            await healthSync.loadActivities(auth: auth, consents: consents)
         }
     }
 }
