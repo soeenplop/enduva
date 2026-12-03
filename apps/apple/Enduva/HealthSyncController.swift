@@ -31,6 +31,8 @@ final class HealthSyncController {
     private(set) var notice: Notice?
     /// The account's synced activities (imported, uploaded on the web or pulled), as the list shows them.
     private(set) var activities: [SyncItem<ActivityData>] = []
+    /// Counts finished activity syncs and imports, so views can reload what the server derives from activities.
+    private(set) var activitySyncs = 0
 
     /// The account whose store and anchors are open, if any.
     @ObservationIgnored private(set) var accountId: UUID?
@@ -203,16 +205,7 @@ final class HealthSyncController {
         _ = await engine.sync()
         guard auth.isSessionActive(session), boundSessionId == session else { return }
         await refreshState()
-    }
-
-    /// Saves the user's edit of an activity on this device, then syncs it (`syncActivities`).
-    func updateActivity(id: UUID, _ activity: ActivityData, auth: AuthModel) async -> ActivityChange {
-        await change(auth: auth) { try await $0.update(ActivityEntity.self, id: id, activity) }
-    }
-
-    /// Deletes an activity on this device (a tombstone, ADR-0004), then syncs the delete.
-    func deleteActivity(id: UUID, auth: AuthModel) async -> ActivityChange {
-        await change(auth: auth) { try await $0.delete(ActivityEntity.self, id: id) }
+        activitySyncs += 1
     }
 
     /// Stores a local change, shows it at once and sends it. A change that isn't sent yet stays in the outbox
@@ -224,6 +217,7 @@ final class HealthSyncController {
         let outcome = await engine.sync()
         guard auth.isSessionActive(session), boundSessionId == session else { return .savedOnDevice }
         await refreshState()
+        activitySyncs += 1
         if outcome == .signedOut { auth.sessionRejected() }
         return outcome == .synced ? .synced : .savedOnDevice
     }
@@ -292,6 +286,7 @@ final class HealthSyncController {
         switch report.status {
         case .completed:
             notice = nil
+            activitySyncs += 1
             await enableBackgroundSyncIfAllowed(auth: auth, consents: consents)
         case .offline:
             notice = .offline
@@ -310,6 +305,18 @@ final class HealthSyncController {
         case .failed:
             notice = .failed
         }
+    }
+}
+
+extension HealthSyncController {
+    /// Saves the user's edit of an activity on this device, then syncs it (`syncActivities`).
+    func updateActivity(id: UUID, _ activity: ActivityData, auth: AuthModel) async -> ActivityChange {
+        await change(auth: auth) { try await $0.update(ActivityEntity.self, id: id, activity) }
+    }
+
+    /// Deletes an activity on this device (a tombstone, ADR-0004), then syncs the delete.
+    func deleteActivity(id: UUID, auth: AuthModel) async -> ActivityChange {
+        await change(auth: auth) { try await $0.delete(ActivityEntity.self, id: id) }
     }
 }
 

@@ -15,6 +15,8 @@ struct ActivityListView<HealthImport: View>: View {
     let delete: (UUID) async -> ActivityChange
     /// The training-load series and methods on the current session.
     let loadTrainingLoad: TrainingLoadModel.Fetch
+    /// Counts finished activity syncs; the training load reloads when it changes.
+    var activitySyncs = 0
     @ViewBuilder let healthImport: () -> HealthImport
 
     @State private var sport: ActivitySport?
@@ -24,7 +26,7 @@ struct ActivityListView<HealthImport: View>: View {
         let visible = ActivityListing.visible(activities, sport: sport)
         CardPage {
             header
-            TrainingLoadCard(model: trainingLoad) { await trainingLoad.load(loadTrainingLoad) }
+            TrainingLoadCard(model: trainingLoad, fetch: loadTrainingLoad)
             SportChips(selection: $sport)
             if visible.isEmpty {
                 emptyCard
@@ -39,7 +41,7 @@ struct ActivityListView<HealthImport: View>: View {
             await refresh()
             await trainingLoad.load(loadTrainingLoad)
         }
-        .task { await trainingLoad.loadIfNeeded(loadTrainingLoad) }
+        .task(id: activitySyncs) { await trainingLoad.run(activitySyncs: activitySyncs, loadTrainingLoad) }
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: UUID.self) { id in
             if let item = activities.first(where: { $0.id == id }) {

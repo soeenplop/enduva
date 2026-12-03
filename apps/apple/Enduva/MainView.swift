@@ -27,7 +27,7 @@ struct MainView: View {
                         activities: healthSync.activities, refresh: refreshActivities, loadPreview: loadPreview,
                         save: { await healthSync.updateActivity(id: $0, $1, auth: auth) },
                         delete: { await healthSync.deleteActivity(id: $0, auth: auth) },
-                        loadTrainingLoad: loadTrainingLoad,
+                        loadTrainingLoad: loadTrainingLoad, activitySyncs: healthSync.activitySyncs,
                         healthImport: { HealthImportView(auth: auth, consents: consents, healthSync: healthSync) })
                 }
             }

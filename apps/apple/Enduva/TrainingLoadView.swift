@@ -6,12 +6,12 @@ import SwiftUI
 /// failed it says so (with a retry) instead.
 struct TrainingLoadCard: View {
     let model: TrainingLoadModel
-    let reload: () async -> Void
+    let fetch: TrainingLoadModel.Fetch
 
     var body: some View {
         if case .loaded(let snapshot) = model.state, let today = snapshot.days.last, !snapshot.isEmpty {
             NavigationLink {
-                TrainingLoadView(model: model, reload: reload)
+                TrainingLoadView(model: model, fetch: fetch)
             } label: {
                 FjordCard(spacing: 8) {
                     HStack {
@@ -29,7 +29,7 @@ struct TrainingLoadCard: View {
         } else {
             FjordCard(spacing: 8) {
                 Eyebrow(text: "trainingLoad.title")
-                TrainingLoadStatus(state: model.state, reload: reload)
+                TrainingLoadStatus(state: model.state) { await model.load(fetch) }
             }
             .accessibilityIdentifier("trainingLoad.card")
         }
@@ -39,7 +39,7 @@ struct TrainingLoadCard: View {
 /// The training-load detail: fitness, fatigue and form over the chosen range, the weekly load and the load methods.
 struct TrainingLoadView: View {
     let model: TrainingLoadModel
-    let reload: () async -> Void
+    let fetch: TrainingLoadModel.Fetch
 
     @State private var range = TrainingLoadRange.sixWeeks
 
@@ -60,11 +60,12 @@ struct TrainingLoadView: View {
                 WeeklyLoadCard(weeks: TrainingLoadShaping.weekly(days, calendar: .current))
                 MethodsCard(methods: snapshot.methods)
             } else {
-                FjordCard { TrainingLoadStatus(state: model.state, reload: reload) }
+                FjordCard { TrainingLoadStatus(state: model.state) { await model.load(fetch) } }
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await reload() }
+        .refreshable { await model.load(fetch) }
+        .task { await model.pollWhilePending(fetch) }
     }
 }
 
