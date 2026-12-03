@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { consentVersions } from '@enduva/contracts';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { freePort, localStack, newSession, startApi } from './local-stack';
+import { freePort, localStack, newSession, startApi, startWorker } from './local-stack';
 import { startPreview } from './preview';
 
 const stack = localStack();
@@ -44,11 +44,11 @@ afterAll(async () => {
   for (const stop of stops) stop();
 });
 
-const call = async (user: User, method: string, path: string, body: object) => {
+const call = async (user: User, method: string, path: string, body?: object) => {
   const res = await fetch(`${apiUrl}/v1${path}`, {
     method,
     headers: { authorization: `Bearer ${user.accessToken}`, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
+    ...(body && { body: JSON.stringify(body) }),
   });
   expect(res.status, `${method} ${path}`).toBe(200);
   return res.json() as Promise<Record<string, unknown>>;
@@ -192,6 +192,70 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     await page.waitForURL(`${origin}/endurance`);
     // The unfiltered list comes back from the cache with both pages it had loaded.
     await expect.poll(() => items(page).count()).toBe(52);
+    expect(errors).toEqual([]);
+    await close();
+  });
+
+  it('charts the training load once the worker has computed it, with its method and estimate labels', async () => {
+    const user = await newUser();
+    const utcDay = (offsetDays: number) => new Date(Date.now() + offsetDays * DAY).toISOString().slice(0, 10);
+    // The user's own LTHR, resting HR and threshold pace; the maximum heart rate is estimated from the age.
+    const me = await fetch(`${apiUrl}/v1/me`, { headers: { authorization: `Bearer ${user.accessToken}` } });
+    const patched = await fetch(`${apiUrl}/v1/me`, {
+      method: 'PATCH',
+      headers: {
+        authorization: `Bearer ${user.accessToken}`,
+        'content-type': 'application/json',
+        'if-match': me.headers.get('etag') ?? '',
+      },
+      body: JSON.stringify({ birthDate: '1990-05-01' }),
+    });
+    expect(patched.status).toBe(200);
+    await call(user, 'PUT', `/me/thresholds/${utcDay(-60)}`, { lthr: 170, hrRest: 50, thresholdSpeedMps: 3.2 });
+    await seed(
+      user,
+      [20, 10, 3].map((days) => ({
+        sport: 'run',
+        startedAt: new Date(Date.now() - days * DAY),
+        distanceM: 10_000,
+        durationS: 3000,
+      })),
+    );
+    const { page, errors, close } = await open(user);
+    await page.goto(`${origin}/endurance`);
+    const load = page.getByRole('region', { name: 'Training load' });
+    // No worker yet: the recompute is queued and nothing is stored.
+    await load.getByRole('status').getByText('Recalculating…').waitFor();
+    await load.getByText('No training load yet.').waitFor();
+
+    const worker = await startWorker(stack!);
+    try {
+      await expect
+        .poll(
+          async () => {
+            const view = await call(user, 'GET', `/training-load?from=${utcDay(-30)}&to=${utcDay(1)}`);
+            return !view['pending'] && (view['days'] as unknown[]).length > 0;
+          },
+          { timeout: 45_000, interval: 1000 },
+        )
+        .toBe(true);
+    } finally {
+      worker.stop();
+    }
+    // The page polls while pending and settles on the chart.
+    await load.getByRole('img', { name: /^Fitness, fatigue and form/ }).waitFor({ timeout: 15_000 });
+    expect(await load.getByRole('status').count()).toBe(0);
+    const text = await load.textContent();
+    expect(text).toContain('Fitness (CTL)');
+    expect(text).toContain('Weekly load');
+    expect(text).toContain('hrTSS (heart rate), rTSS (running pace)');
+    expect(text).toContain('Estimated thresholds (from your age or sessions, not set by you): max heart rate.');
+    expect(await load.getByRole('listitem').count()).toBeGreaterThanOrEqual(13);
+
+    // A shorter range: fewer weeks.
+    await load.getByRole('button', { name: '6 weeks' }).click();
+    await expect.poll(() => load.getByRole('button', { name: '6 weeks' }).getAttribute('aria-pressed')).toBe('true');
+    await expect.poll(() => load.getByRole('listitem').count()).toBeLessThanOrEqual(7);
     expect(errors).toEqual([]);
     await close();
   });

@@ -1,0 +1,96 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { LoadPanel } from '../src/training-load/LoadPanel';
+import { type LoadDay, loadLines, type LoadView, rangeOf, weeklyLoad } from '../src/training-load/model';
+
+const day = (date: string, load: number, ctl = 0, atl = 0, tsb = 0): LoadDay => ({ date, load, ctl, atl, tsb });
+
+describe('rangeOf', () => {
+  it('ends today and spans the range, both ends inclusive', () => {
+    expect(rangeOf('6w', '2026-12-03')).toEqual({ from: '2026-10-23', to: '2026-12-03' });
+    expect(rangeOf('1y', '2026-12-03')).toEqual({ from: '2025-12-04', to: '2026-12-03' });
+  });
+});
+
+describe('weeklyLoad', () => {
+  it('sums each ISO week (Monday first) and fills weeks without days with 0', () => {
+    // 2026-11-16 and 2026-11-30 are Mondays; 2026-11-22 is the Sunday that closes the first week.
+    const days = [day('2026-11-16', 50), day('2026-11-22', 30.5), day('2026-11-30', 80), day('2026-12-03', 20)];
+    expect(weeklyLoad(days, '2026-11-16', '2026-12-03')).toEqual([
+      { week: '2026-11-16', load: 80.5 },
+      { week: '2026-11-23', load: 0 },
+      { week: '2026-11-30', load: 100 },
+    ]);
+  });
+
+  it('ignores days outside the range', () => {
+    expect(weeklyLoad([day('2026-11-17', 40), day('2026-11-19', 60)], '2026-11-18', '2026-11-20')).toEqual([
+      { week: '2026-11-16', load: 60 },
+    ]);
+  });
+});
+
+describe('loadLines', () => {
+  const box = { width: 110, height: 120, left: 10, right: 0, top: 10, bottom: 10 };
+
+  it('places days by date and shares a niced axis that includes a negative form', () => {
+    const lines = loadLines(
+      [day('2026-11-01', 0, 40, 60, -12), day('2026-11-11', 0, 45, 30, 15)],
+      '2026-11-01',
+      '2026-11-11',
+      box,
+    );
+    expect(lines.xOf('2026-11-01')).toBe(10);
+    expect(lines.xOf('2026-11-06')).toBe(60);
+    expect(lines.yTicks.map((t) => t.value)).toEqual([100, 0, -20]);
+    expect(lines.zeroY).toBe(93.3);
+    expect(lines.paths.ctl.startsWith('M10 ')).toBe(true);
+    expect(lines.paths.atl.split('L')).toHaveLength(2);
+  });
+
+  it('starts the axis at 0 without negative values', () => {
+    const lines = loadLines([day('2026-11-01', 0, 3, 7, 0)], '2026-11-01', '2026-11-02', box);
+    expect(lines.yTicks.map((t) => t.value)).toEqual([10, 5, 0]);
+  });
+});
+
+const view = (overrides: Partial<LoadView> = {}): LoadView => ({
+  days: [day('2026-11-30', 80, 40.4, 55.2, -9.6), day('2026-12-02', 60, 42, 50, -14.8)],
+  pending: false,
+  estimated: [],
+  ...overrides,
+});
+const render = (v: LoadView) =>
+  renderToStaticMarkup(createElement(LoadPanel, { view: v, from: '2026-11-20', to: '2026-12-03' }));
+
+describe('LoadPanel (fixture data)', () => {
+  it('shows the latest CTL/ATL/TSB, the chart, the weekly bars and the method label', () => {
+    const html = render(view());
+    expect(html).toContain('Fitness (CTL)');
+    expect(html).toMatch(/Fatigue \(ATL\)<\/dt><dd[^>]*>50</);
+    expect(html).toMatch(/Form \(TSB\)<\/dt><dd[^>]*>-15</);
+    expect(html).toContain('role="img"');
+    expect(html).toContain('Weekly load');
+    expect(html).toContain('Week of Nov 30: 140');
+    expect(html).toContain('hrTSS (heart rate), rTSS (running pace), sTSS (swim pace) or sRPE');
+    expect(html).toContain('The load uses thresholds you set.');
+    expect(html).not.toContain('role="status"');
+  });
+
+  it('labels estimated thresholds', () => {
+    expect(render(view({ estimated: ['hrMax', 'lthr'] }))).toContain(
+      'Estimated thresholds (from your age or sessions, not set by you): max heart rate, threshold heart rate.',
+    );
+  });
+
+  it('shows the recalculating state while a recompute is queued', () => {
+    expect(render(view({ pending: true }))).toContain('<p role="status"');
+  });
+
+  it('shows the empty state without days', () => {
+    const html = render(view({ days: [] }));
+    expect(html).toContain('No training load yet.');
+    expect(html).not.toContain('role="img"');
+  });
+});

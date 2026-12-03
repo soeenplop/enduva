@@ -15,6 +15,7 @@ import { consentsQuery } from '../consent/queries';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { profileQuery } from '../profile/queries';
+import { TrainingLoadSection } from '../training-load/TrainingLoad';
 
 export const Route = createFileRoute('/endurance')({
   validateSearch,
@@ -40,8 +41,7 @@ export const Route = createFileRoute('/endurance')({
 
 /**
  * "Ausdauer & Aktivitäten" of the Stitch web screens: weekly and monthly totals, the filter bar and the list or the
- * month calendar, from the activities API (task 1.1). Only real data: no training load until 1.12c, no detail link
- * until the detail page (1.6).
+ * month calendar, from the activities API (task 1.1), and the training load (task 1.12c).
  */
 function EndurancePage() {
   // Every hook before the early return: a refetch can turn the profile into null while the page is mounted.
@@ -73,6 +73,7 @@ function EndurancePage() {
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 lg:gap-6">
         <ConsentNotice userId={userId} />
         <WeekTotals userId={userId} timeZone={timeZone} today={today} />
+        <TrainingLoadSection userId={userId} today={today} />
         <Filters search={search} />
         {search.view === 'calendar' ? (
           <Calendar userId={userId} timeZone={timeZone} today={today} search={search} />
