@@ -1,0 +1,147 @@
+import { buffer } from 'node:stream/consumers';
+
+import { type Database, type Transaction, withWorkerScanTx, withWorkerTx } from '@enduva/db';
+import { type ActivityStream, dailyLoadSeries, type DatedLoad } from '@enduva/domain';
+import { sql } from 'drizzle-orm';
+
+import { parseStream, STREAM_BUCKET, streamObjectPath } from '../activities/streams.js';
+import type { Storage } from '../storage/storage.js';
+import { refreshActivityLoad } from './activity-load.js';
+import { thresholdsOn, thresholdsVersion } from './thresholds.js';
+
+// The recompute job (task 1.12b, ADR-0006): drains `app.training_load_recompute`, which every load-changing write
+// fills (an activity, its stream, a threshold). Per user it refreshes the stale activity loads from the requested day
+// on, then rewrites the daily series with CTL, ATL and TSB from that day to today.
+
+/** Users per run; the rest wait for the next. */
+const USERS_PER_RUN = 50;
+
+/** The stored stream of an activity, or undefined if its object is gone. */
+async function readStream(storage: Storage, userId: string, activityId: string, revision: string) {
+  const body = await storage.open(STREAM_BUCKET, streamObjectPath(userId, activityId, revision));
+  return body === undefined ? undefined : (parseStream(await buffer(body)) as ActivityStream);
+}
+
+/**
+ * Recomputes the loads of the live activities from `from` on whose inputs changed: the activity, its stream or the
+ * thresholds valid on its day.
+ */
+async function refreshStale(tx: Transaction, storage: Storage, userId: string, from: string): Promise<void> {
+  const { rows } = await tx.execute<{
+    id: string;
+    local_date: string;
+    revision: string | null;
+    stale: boolean;
+    thresholds_version: string | null;
+  }>(
+    sql`select a.id, (a.started_at at time zone a.time_zone)::date::text as local_date, s.revision,
+               l.activity_id is null or l.activity_version <> a.version
+                 or l.stream_revision is distinct from s.revision as stale,
+               l.thresholds_version
+        from app.activities a left join app.activity_streams s on s.activity_id = a.id
+          left join app.activity_load l on l.activity_id = a.id
+        where a.deleted_at is null and (a.started_at at time zone a.time_zone)::date >= ${from}::date`,
+  );
+  const versions = new Map<string, string>();
+  for (const row of rows) {
+    let version = versions.get(row.local_date);
+    if (version === undefined) {
+      version = thresholdsVersion(await thresholdsOn(tx, row.local_date));
+      versions.set(row.local_date, version);
+    }
+    if (!row.stale && row.thresholds_version === version) continue;
+    const stream = row.revision === null ? undefined : await readStream(storage, userId, row.id, row.revision);
+    await refreshActivityLoad(tx, row.id, stream, false);
+  }
+}
+
+/**
+ * Rewrites the daily series up to the later of `today` and the last session: from the day after the latest stored day
+ * before `from`, seeded with its CTL and ATL; without one, at 0 from the first session (ADR-0006), or from an earlier
+ * stored day that has to go back to zero (a deleted first session).
+ */
+async function writeSeries(tx: Transaction, from: string, today: string): Promise<void> {
+  const seed = (
+    await tx.execute<{ next: string; ctl: number; atl: number }>(
+      sql`select (date + 1)::text as next, ctl, atl from app.daily_training_load
+          where user_id = app.current_user_id() and date < ${from}::date order by date desc limit 1`,
+    )
+  ).rows[0];
+  const { rows: sessions } = await tx.execute<DatedLoad & Record<string, unknown>>(
+    sql`select l.local_date::text as date, l.load_value as load, l.method, a.sport, l.is_estimate as "isEstimate"
+        from app.activity_load l join app.activities a on a.id = l.activity_id
+        where a.deleted_at is null and l.load_value is not null
+          and l.local_date >= ${seed?.next ?? '-infinity'}::date
+        order by l.local_date`,
+  );
+  let start = seed?.next;
+  if (start === undefined) {
+    const stored = (
+      await tx.execute<{ date: string | null }>(
+        sql`select min(date)::text as date from app.daily_training_load where user_id = app.current_user_id()`,
+      )
+    ).rows[0]?.date;
+    start = [sessions[0]?.date, stored ?? undefined].filter((d) => d !== undefined).sort()[0];
+    if (start === undefined) return;
+  }
+  const last = sessions.at(-1)?.date;
+  const to = last !== undefined && last > today ? last : today;
+  if (to < start) return;
+  const days = dailyLoadSeries(sessions, {
+    from: start,
+    to,
+    ...(seed === undefined ? {} : { seed: { ctl: seed.ctl, atl: seed.atl } }),
+  });
+  await tx.execute(
+    sql`insert into app.daily_training_load (user_id, date, load, ctl, atl, tsb)
+        select app.current_user_id(), r.date, r.load, r.ctl, r.atl, r.tsb
+        from jsonb_to_recordset(${JSON.stringify(days)}::jsonb)
+          as r(date date, load double precision, ctl double precision, atl double precision, tsb double precision)
+        on conflict (user_id, date) do update
+          set load = excluded.load, ctl = excluded.ctl, atl = excluded.atl, tsb = excluded.tsb`,
+  );
+}
+
+/**
+ * Works the pending recompute of the transaction's user, if any, and removes the request unless a newer one arrived
+ * meanwhile. Returns whether there was one.
+ */
+export async function recomputeUserLoad(tx: Transaction, storage: Storage, userId: string): Promise<boolean> {
+  const pending = (
+    await tx.execute<{ from_date: string; requested_at: string; today: string }>(
+      sql`select r.from_date::text, r.requested_at::text, (now() at time zone p.time_zone)::date::text as today
+          from app.training_load_recompute r join app.profiles p on p.user_id = r.user_id
+          where r.user_id = app.current_user_id()`,
+    )
+  ).rows[0];
+  if (pending === undefined) return false;
+  await refreshStale(tx, storage, userId, pending.from_date);
+  await writeSeries(tx, pending.from_date, pending.today);
+  await tx.execute(
+    sql`delete from app.training_load_recompute
+        where user_id = app.current_user_id() and requested_at = ${pending.requested_at}::timestamptz`,
+  );
+  return true;
+}
+
+/** One run of the job over the users with a pending recompute; a failing user keeps theirs. Returns the users done. */
+export async function recomputePendingLoads(
+  db: Database,
+  storage: Storage,
+  onError: (error: unknown) => void,
+): Promise<number> {
+  const { rows } = await withWorkerScanTx(db, (tx) =>
+    tx.execute<{ user_id: string }>(
+      sql`select user_id from app.training_load_recompute order by requested_at limit ${USERS_PER_RUN}`,
+    ),
+  );
+  let done = 0;
+  for (const { user_id: userId } of rows) {
+    try {
+      if (await withWorkerTx(db, userId, (tx) => recomputeUserLoad(tx, storage, userId))) done++;
+    } catch (error) {
+      onError(error);
+    }
+  }
+  return done;
+}

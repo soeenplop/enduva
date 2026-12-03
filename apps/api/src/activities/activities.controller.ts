@@ -303,7 +303,10 @@ export class ActivitiesController {
     return detail(row, streams);
   }
 
-  /** Deletes the activity: a tombstone that devices pull (ADR-0004). Works without consent. `204`. */
+  /**
+   * Deletes the activity: a tombstone that devices pull (ADR-0004), and its day's load recomputed. Works without
+   * consent. `204`.
+   */
   @Delete(':id')
   @HttpCode(204)
   @Header('Cache-Control', 'no-store')
@@ -313,5 +316,6 @@ export class ActivitiesController {
       sql`update app.activities set deleted_at = now() where id = ${id} and deleted_at is null`,
     );
     if ((rowCount ?? 0) === 0) throw new ProblemException('not_found');
+    await refreshActivityLoad(tx, id);
   }
 }

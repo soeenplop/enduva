@@ -6,7 +6,8 @@
 // consume work over the pooler. The deploy smoke test looks for that completed job. It also runs requested account
 // deletions (src/account-deletion) and builds and expires data exports (src/data-export) at start and then every
 // `DELETION_INTERVAL_MS`, and purges expired sync tombstones (src/sync/purge.ts) at start and then hourly. With Storage,
-// it works the `activity-import` queue (src/activity-import/job.ts) and cleans up imports past retention hourly.
+// it works the `activity-import` queue (src/activity-import/job.ts), cleans up imports past retention hourly and
+// recomputes pending training loads (src/training-load/recompute.ts) every `LOAD_RECOMPUTE_INTERVAL_MS`.
 import { createDatabase } from '@enduva/db';
 import { type JobWithMetadata, PgBoss } from 'pg-boss';
 import type pg from 'pg';
@@ -14,6 +15,7 @@ import { pino } from 'pino';
 
 import { AuthAdminError, authUserDeleter } from './account-deletion/auth-admin.js';
 import { purgedStreamObjects, sweepStreams } from './activities/streams.js';
+import { recomputePendingLoads } from './training-load/recompute.js';
 import {
   cleanUpImports,
   IMPORT_QUEUE,
@@ -177,6 +179,33 @@ if (streamStorage !== undefined) {
   );
 }
 
+// Training load (ADR-0006): loads and daily series of users whose activities or thresholds changed. A run that is
+// still going skips the next tick. Without Storage (streams) the requests wait.
+const LOAD_RECOMPUTE_INTERVAL_MS = 15_000;
+let loadTimer: NodeJS.Timeout | undefined;
+if (streamStorage !== undefined) {
+  const storage = streamStorage;
+  let running = false;
+  const recomputeLoads = async (): Promise<void> => {
+    if (running) return;
+    running = true;
+    try {
+      const users = await recomputePendingLoads(db, storage, (error) => {
+        logger.error({ err: safeError(error) }, "a user's training load recompute failed, retrying on the next run");
+        captureError(error);
+      });
+      if (users > 0) logger.info({ users }, 'training loads recomputed');
+    } catch (error) {
+      logger.error({ err: safeError(error) }, 'training load recompute failed, retrying on the next run');
+      captureError(error);
+    } finally {
+      running = false;
+    }
+  };
+  await recomputeLoads();
+  loadTimer = setInterval(() => void recomputeLoads(), LOAD_RECOMPUTE_INTERVAL_MS);
+}
+
 // Account deletion needs the Auth Admin API, and it and the data export need Storage. Without the credentials (local
 // image checks) neither runs; requested deletions and exports stay pending, and deleted accounts stay refused.
 const DELETION_INTERVAL_MS = 15_000;
@@ -279,6 +308,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     logger.info({ signal }, 'stopping');
     clearInterval(deletionTimer);
     clearInterval(syncPurgeTimer);
+    clearInterval(loadTimer);
     void boss
       .stop()
       .then(() => pool.end())
