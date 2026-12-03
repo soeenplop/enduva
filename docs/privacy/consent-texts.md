@@ -3,11 +3,16 @@
 > **DRAFT.** The consent texts below are drafts pending owner approval. Legal texts are owner-only decisions (W12), and
 > the wording is confirmed in the legal review (G1.5) before G1.
 
-Enduva asks for three separate decisions and never bundles them (task 0.13a):
+Enduva asks for three separate decisions (task 0.13a). They are shown together on one screen (owner decision,
+2026-12-03): each purpose with its own text and its own toggle, an "Allow all" button and an equally visible
+"Continue with selection". Each purpose is still its own decision and its own record, written one request per purpose,
+and the HealthKit OS dialog is asked for only after the health-data grant succeeded. A "Connect Apple Health" button
+shows the health-data text in a confirmation first if that consent is missing. The iOS app does this; the web
+onboarding follows.
 
 | Decision | Where | Stored |
 | --- | --- | --- |
-| HealthKit permission | iOS system dialog, asked when HealthKit import starts (1.3a), after the health-data consent | No: OS level |
+| HealthKit permission | iOS system dialog, asked right after a successful health-data grant (consent screen or "Connect Apple Health") | No: OS level |
 | Health-data processing, GDPR Art. 9(2)(a) | Onboarding and profile, web + iOS | `app.consents`, purpose `health_data` |
 | AI processing, per feature | Onboarding (optional) and profile, web + iOS | `app.consents`, purposes `ai_nutrition`, `ai_coach` |
 
