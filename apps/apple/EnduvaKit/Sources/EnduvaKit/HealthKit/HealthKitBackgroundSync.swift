@@ -45,10 +45,7 @@ public actor HealthKitBackgroundSync {
         }
         guard first else { return }
         delivery.observeWorkouts { completion in
-            Task {
-                await self.handleChange(work: work)
-                completion()
-            }
+            Task { await self.handleChange(work: work, completion: completion) }
         }
     }
 
@@ -63,10 +60,11 @@ public actor HealthKitBackgroundSync {
         await setDelivery(false)
     }
 
-    /// Runs one import for a change and returns once it finished or `timeout` passed, whichever comes first. A pass
-    /// that found the session ended or consent withdrawn stops background delivery.
-    func handleChange(work: @escaping Work) async {
+    /// Runs one import for a change and calls `completion` once it finished or `timeout` passed, whichever comes first.
+    /// A pass that found the session ended or consent withdrawn then stops background delivery.
+    func handleChange(work: @escaping Work, completion: @Sendable () -> Void) async {
         let status = await Self.run(work, timeout: timeout)
+        completion()
         switch status {
         case .signedOut, .consentRequired:
             await disable()

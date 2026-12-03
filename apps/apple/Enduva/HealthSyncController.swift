@@ -304,7 +304,7 @@ final class HealthSyncController {
         case .signedOut:
             notice = nil
             await disableBackgroundSync()
-            auth.sessionRejected()
+            auth.sessionRejected(expectedSession)
         case .permissionRequired:
             notice = nil
         case .failed:
