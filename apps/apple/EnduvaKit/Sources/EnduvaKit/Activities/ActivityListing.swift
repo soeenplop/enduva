@@ -58,8 +58,12 @@ public enum ActivityFormat {
 
     /// Pace for runs and hikes (`4:38 /km`) and swims (`1:55 /100 m`), speed for rides (`30.4 km/h`).
     public static func pace(_ activity: ActivityData, locale: Locale = .current) -> String? {
-        guard let speed = activity.averageSpeedMps else { return nil }
-        if activity.sport == .ride {
+        activity.averageSpeedMps.map { pace(speedMps: $0, sport: activity.sport, locale: locale) }
+    }
+
+    /// `speed` as `pace(_:locale:)` shows it for `sport`.
+    public static func pace(speedMps speed: Double, sport: ActivitySport, locale: Locale = .current) -> String {
+        if sport == .ride {
             return Measurement(value: speed * 3.6, unit: UnitSpeed.kilometersPerHour)
                 .formatted(
                     .measurement(
@@ -67,7 +71,7 @@ public enum ActivityFormat {
                         numberFormatStyle: .number.precision(.fractionLength(1))
                     ).locale(locale))
         }
-        let unitM: Double = isSwim(activity.sport) ? 100 : 1000
+        let unitM: Double = isSwim(sport) ? 100 : 1000
         return "\(clock(unitM / speed)) /\(unitM == 1000 ? "km" : "100 m")"
     }
 

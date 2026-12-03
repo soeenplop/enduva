@@ -21,7 +21,10 @@ struct EnduvaApp: App {
                 // The UI tests' fixture launch: the activity list on synthetic data, without sign-in or a server.
                 if ProcessInfo.processInfo.arguments.contains(ActivityFixtures.launchArgument) {
                     NavigationStack {
-                        ActivityListView(activities: ActivityFixtures.items, refresh: {}, healthImport: { EmptyView() })
+                        ActivityListView(
+                            activities: ActivityFixtures.items, refresh: {},
+                            loadPreview: ActivityFixtures.preview(for:),
+                            healthImport: { EmptyView() })
                     }
                     .fjordDefaults()
                 } else {

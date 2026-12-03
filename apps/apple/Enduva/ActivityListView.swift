@@ -7,6 +7,8 @@ import SwiftUI
 struct ActivityListView<HealthImport: View>: View {
     let activities: [SyncItem<ActivityData>]
     let refresh: () async -> Void
+    /// The stream preview of the activity with this id, for its detail.
+    let loadPreview: (UUID) async throws -> ActivityStreamPreview?
     @ViewBuilder let healthImport: () -> HealthImport
 
     @State private var sport: ActivitySport?
@@ -29,7 +31,7 @@ struct ActivityListView<HealthImport: View>: View {
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: UUID.self) { id in
             if let item = activities.first(where: { $0.id == id }) {
-                ActivitySummaryView(activity: item.payload)
+                ActivitySummaryView(activity: item.payload) { try await loadPreview(id) }
             }
         }
     }
@@ -171,7 +173,8 @@ extension ActivitySource {
     #Preview {
         NavigationStack {
             ActivityListView(
-                activities: ActivityFixtures.items, refresh: {}, healthImport: { Text(verbatim: "Health") })
+                activities: ActivityFixtures.items, refresh: {}, loadPreview: ActivityFixtures.preview(for:),
+                healthImport: { Text(verbatim: "Health") })
         }
     }
 #endif

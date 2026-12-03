@@ -1,10 +1,20 @@
 import EnduvaKit
 import SwiftUI
 
-/// An activity's header, after the Stitch detail screen: title, start, RPE and the four key figures. The route map,
-/// charts and splits follow in task 1.7b.
+/// An activity's detail, after the Stitch detail screen: title, start, RPE and the key figures, then the route map, the
+/// stream charts and the 1 km splits from the server's stream preview. Without GPS there is no map, an empty series has
+/// no chart, and an activity without a stream (or not yet on the server) shows just its figures.
 struct ActivitySummaryView: View {
+    enum Preview: Equatable {
+        case loading
+        case loaded(ActivityStreamPreview?)
+        case failed
+    }
+
     let activity: ActivityData
+    let loadPreview: () async throws -> ActivityStreamPreview?
+
+    @State private var preview = Preview.loading
 
     var body: some View {
         CardPage {
@@ -33,8 +43,37 @@ struct ActivitySummaryView: View {
                     activity.elevationGainM.map { ActivityFormat.elevation($0) })
                 stat("activity.stat.source", nil, label: Text(activity.source.labelKey))
             }
+            streamSections
         }
         .navigationBarTitleDisplayMode(.inline)
+        .task { await load() }
+    }
+
+    @ViewBuilder private var streamSections: some View {
+        switch preview {
+        case .loading:
+            ProgressView().frame(maxWidth: .infinity)
+        case .failed:
+            Text("activity.preview.failed").font(.subheadline).foregroundStyle(Palette.muted)
+        case .loaded(let streams):
+            if let streams {
+                if streams.route.count >= 2 { RouteMapCard(route: streams.route) }
+                ForEach(ActivityChartSeries.series(streams, sport: activity.sport)) {
+                    StreamChartCard(series: $0, sport: activity.sport)
+                }
+                let rows = ActivitySplitRow.rows(streams.splits)
+                if !rows.isEmpty { SplitsCard(rows: rows, sport: activity.sport) }
+            }
+        }
+    }
+
+    private func load() async {
+        guard preview == .loading else { return }
+        do {
+            preview = .loaded(try await loadPreview())
+        } catch {
+            preview = .failed
+        }
     }
 
     /// One figure on a card; a dash, read as "no data", when the activity doesn't have it.
@@ -58,6 +97,8 @@ struct ActivitySummaryView: View {
 
 #if DEBUG
     #Preview {
-        NavigationStack { ActivitySummaryView(activity: ActivityFixtures.items[0].payload) }
+        NavigationStack {
+            ActivitySummaryView(activity: ActivityFixtures.items[0].payload) { ActivityFixtures.preview }
+        }
     }
 #endif
