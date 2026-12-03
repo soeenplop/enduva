@@ -53,7 +53,7 @@ export async function refreshActivityLoad(
   request = true,
 ): Promise<void> {
   const { rows } = await tx.execute<LoadInputs>(
-    sql`select a.sport, (a.started_at at time zone a.time_zone)::date::text as local_date, a.duration_s,
+    sql`select a.sport, app.local_date(a.started_at, a.time_zone)::text as local_date, a.duration_s,
                a.moving_time_s, a.distance_m, a.avg_heart_rate, a.rpe, a.version, s.revision,
                a.deleted_at is not null as deleted, l.local_date::text as loaded_date
         from app.activities a left join app.activity_streams s on s.activity_id = a.id

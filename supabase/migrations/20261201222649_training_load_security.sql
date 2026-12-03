@@ -1,6 +1,36 @@
 -- Training load (task 1.12b, ADR-0006): ownership, RLS and grants of app.user_thresholds and app.activity_load.
 -- Hand-written.
 
+-- The local day of an instant in a time zone, for the load's thresholds and day. Clients store the zone unchecked:
+-- a fixed offset such as Apple's `GMT+0530` counts east of UTC (PostgreSQL would read it as POSIX, west), and a zone
+-- PostgreSQL doesn't know falls back to the UTC day instead of failing the activity write.
+set role enduva_owner;
+
+create function app.local_date(at pg_catalog.timestamptz, zone pg_catalog.text) returns pg_catalog.date
+  language plpgsql
+  stable
+  set search_path = pg_catalog, pg_temp
+  as $$
+declare
+  fixed pg_catalog.text[] := pg_catalog.regexp_match(zone, '^(?:GMT|UTC)([+-])(\d{1,2}):?(\d{2})?$');
+begin
+  if fixed is not null then
+    return ((at at time zone 'UTC') operator(pg_catalog.+) pg_catalog.make_interval(
+      mins => (fixed[2]::pg_catalog.int4 operator(pg_catalog.*) 60
+               operator(pg_catalog.+) coalesce(fixed[3], '0')::pg_catalog.int4)
+              operator(pg_catalog.*) (case fixed[1] when '-' then -1 else 1 end)))::pg_catalog.date;
+  end if;
+  return (at at time zone zone)::pg_catalog.date;
+exception when invalid_parameter_value then
+  return (at at time zone 'UTC')::pg_catalog.date;
+end
+$$;
+
+revoke all on function app.local_date(pg_catalog.timestamptz, pg_catalog.text) from public;
+grant execute on function app.local_date(pg_catalog.timestamptz, pg_catalog.text) to enduva_api, enduva_worker;
+
+reset role;
+
 -- app.user_thresholds: the user's overrides (`user`, written by the API) and the estimates (`auto`, the worker) -----
 
 alter table app.user_thresholds owner to enduva_owner;
