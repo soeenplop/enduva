@@ -19,6 +19,9 @@
 	<false/>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Enduva reads your workouts, routes, heart rate, and swimming data from Apple Health to import your endurance training.</string>
+	<!-- Required by App Store Connect whenever the HealthKit entitlement is present. Enduva saves workouts it records (watch, phase 2). -->
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Enduva saves workouts you record with Enduva to Apple Health so they count toward your rings and stay in one place.</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
