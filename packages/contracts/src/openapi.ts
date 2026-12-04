@@ -18,6 +18,16 @@ import { HealthStatus } from './health.js';
 import { AccountDeletion, Me, MeUpdate } from './me.js';
 import { Problem, PROBLEM_CONTENT_TYPE } from './problem.js';
 import {
+  ActivityShare,
+  ActivitySharePreview,
+  ActivityShareUpdate,
+  PrivacyZone,
+  PrivacyZoneCreate,
+  PrivacyZoneList,
+  PrivacyZoneUpdate,
+  PublicActivityShare,
+} from './share.js';
+import {
   SyncPullQuery,
   SyncPullResponse,
   SyncPushRequest,
@@ -111,6 +121,8 @@ const authenticatedErrors = {
 const privacyLogUnavailable = problem('`database_unavailable`, `auth_unavailable` or `privacy_log_unavailable`');
 
 const activityId = z.object({ id: z.uuid() });
+const privacyZoneId = z.object({ id: z.uuid() });
+const shareToken = z.object({ token: z.string().min(1).max(128) });
 
 export const openApiDocument = createDocument(
   {
@@ -462,6 +474,126 @@ export const openApiDocument = createDocument(
             '415': problem('`unsupported_media_type`: the body is not `application/gzip`'),
             ...authenticatedErrors,
             '503': problem('`database_unavailable`, `auth_unavailable` or `storage_unavailable`'),
+          },
+        },
+      },
+      '/v1/activities/{id}/share': {
+        get: {
+          operationId: 'getActivityShare',
+          summary: 'The active public share link of an activity',
+          requestParams: { path: activityId },
+          responses: {
+            '200': json('The active share link', ActivityShare, z.object({ 'Cache-Control': noStore })),
+            '404': problem('`not_found`: no active share for this activity'),
+            ...authenticatedErrors,
+          },
+        },
+        put: {
+          operationId: 'putActivityShare',
+          summary: 'Create or update an explicit public share link for an activity',
+          description:
+            'Opt-in per activity; route and heart rate are hidden by default. Needs an active `health_data` consent.',
+          requestParams: { path: activityId },
+          requestBody: { required: true, content: { 'application/json': { schema: ActivityShareUpdate } } },
+          responses: {
+            '200': json('The active share link', ActivityShare, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid body'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            '404': problem('`not_found`: no such live activity'),
+            ...authenticatedErrors,
+          },
+        },
+        delete: {
+          operationId: 'deleteActivityShare',
+          summary: 'Revoke the public share link of an activity immediately',
+          description: 'Deletes the share so the public endpoint returns `404` right away. Works without consent.',
+          requestParams: { path: activityId },
+          responses: {
+            '204': { description: 'Revoked', headers: z.object({ 'Cache-Control': noStore }) },
+            '404': problem('`not_found`: no active share for this activity'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/activities/{id}/share/preview': {
+        post: {
+          operationId: 'previewActivityShare',
+          summary: 'Preview the redacted route for an activity before publishing',
+          description:
+            'Returns only the surviving route segments outside the user’s privacy zones and bounds derived strictly from them. Needs an active `health_data` consent.',
+          requestParams: { path: activityId },
+          requestBody: { required: true, content: { 'application/json': { schema: ActivityShareUpdate } } },
+          responses: {
+            '200': json('The redacted share preview', ActivitySharePreview, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid body'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            '404': problem('`not_found`: no such live activity'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/privacy-zones': {
+        get: {
+          operationId: 'listPrivacyZones',
+          summary: 'The user’s privacy zones',
+          responses: {
+            '200': json('The privacy zones', PrivacyZoneList, z.object({ 'Cache-Control': noStore })),
+            ...authenticatedErrors,
+          },
+        },
+        post: {
+          operationId: 'createPrivacyZone',
+          summary: 'Add a privacy zone (home, work) hidden from shared routes',
+          requestBody: { required: true, content: { 'application/json': { schema: PrivacyZoneCreate } } },
+          responses: {
+            '201': json('The created privacy zone', PrivacyZone, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid coordinates, radius or label'),
+            '409': problem('`privacy_zone_limit`: the user already has the maximum number of privacy zones'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/privacy-zones/{id}': {
+        patch: {
+          operationId: 'updatePrivacyZone',
+          summary: 'Edit a privacy zone',
+          requestParams: { path: privacyZoneId },
+          requestBody: { required: true, content: { 'application/json': { schema: PrivacyZoneUpdate } } },
+          responses: {
+            '200': json('The updated privacy zone', PrivacyZone, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid id or body'),
+            '404': problem('`not_found`'),
+            ...authenticatedErrors,
+          },
+        },
+        delete: {
+          operationId: 'deletePrivacyZone',
+          summary: 'Remove a privacy zone',
+          requestParams: { path: privacyZoneId },
+          responses: {
+            '204': { description: 'Deleted', headers: z.object({ 'Cache-Control': noStore }) },
+            '404': problem('`not_found`'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/shares/{token}': {
+        get: {
+          operationId: 'getPublicActivityShare',
+          summary: 'Read a publicly shared activity by its opaque token',
+          description:
+            'Unauthenticated, strictly allowlisted, rate-limited and always served with `Cache-Control: no-store` (including `404`). Route is redacted dynamically against the owner’s current privacy zones.',
+          security: [],
+          requestParams: { path: shareToken },
+          responses: {
+            '200': json('The shared activity', PublicActivityShare, z.object({ 'Cache-Control': noStore })),
+            '404': problem(
+              '`not_found`: unknown, revoked or unavailable share link',
+              z.object({ 'Cache-Control': noStore }),
+            ),
+            '429': throttled,
+            '503': problem('`database_unavailable`'),
+            default: problem('Any other error'),
           },
         },
       },

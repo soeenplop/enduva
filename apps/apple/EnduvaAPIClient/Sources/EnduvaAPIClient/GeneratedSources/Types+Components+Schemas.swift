@@ -527,6 +527,164 @@ extension Components {
                 ])
             }
         }
+        /// - Remark: Generated from `#/components/schemas/ActivityShareUpdate`.
+        public struct ActivityShareUpdate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ActivityShareUpdate/includeRoute`.
+            public var includeRoute: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/ActivityShareUpdate/includeHeartRate`.
+            public var includeHeartRate: Swift.Bool?
+            /// Creates a new `ActivityShareUpdate`.
+            ///
+            /// - Parameters:
+            ///   - includeRoute:
+            ///   - includeHeartRate:
+            public init(
+                includeRoute: Swift.Bool? = nil,
+                includeHeartRate: Swift.Bool? = nil
+            ) {
+                self.includeRoute = includeRoute
+                self.includeHeartRate = includeHeartRate
+            }
+            public enum CodingKeys: String, CodingKey {
+                case includeRoute
+                case includeHeartRate
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.includeRoute = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .includeRoute
+                )
+                self.includeHeartRate = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .includeHeartRate
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "includeRoute",
+                    "includeHeartRate"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PrivacyZoneCreate`.
+        public struct PrivacyZoneCreate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PrivacyZoneCreate/label`.
+            public var label: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PrivacyZoneCreate/centerLat`.
+            public var centerLat: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/PrivacyZoneCreate/centerLng`.
+            public var centerLng: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/PrivacyZoneCreate/radiusM`.
+            public var radiusM: Swift.Int
+            /// Creates a new `PrivacyZoneCreate`.
+            ///
+            /// - Parameters:
+            ///   - label:
+            ///   - centerLat:
+            ///   - centerLng:
+            ///   - radiusM:
+            public init(
+                label: Swift.String,
+                centerLat: Swift.Double,
+                centerLng: Swift.Double,
+                radiusM: Swift.Int
+            ) {
+                self.label = label
+                self.centerLat = centerLat
+                self.centerLng = centerLng
+                self.radiusM = radiusM
+            }
+            public enum CodingKeys: String, CodingKey {
+                case label
+                case centerLat
+                case centerLng
+                case radiusM
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.label = try container.decode(
+                    Swift.String.self,
+                    forKey: .label
+                )
+                self.centerLat = try container.decode(
+                    Swift.Double.self,
+                    forKey: .centerLat
+                )
+                self.centerLng = try container.decode(
+                    Swift.Double.self,
+                    forKey: .centerLng
+                )
+                self.radiusM = try container.decode(
+                    Swift.Int.self,
+                    forKey: .radiusM
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "label",
+                    "centerLat",
+                    "centerLng",
+                    "radiusM"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PrivacyZoneUpdate`.
+        public struct PrivacyZoneUpdate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PrivacyZoneUpdate/label`.
+            public var label: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PrivacyZoneUpdate/centerLat`.
+            public var centerLat: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/PrivacyZoneUpdate/centerLng`.
+            public var centerLng: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/PrivacyZoneUpdate/radiusM`.
+            public var radiusM: Swift.Int?
+            /// Creates a new `PrivacyZoneUpdate`.
+            ///
+            /// - Parameters:
+            ///   - label:
+            ///   - centerLat:
+            ///   - centerLng:
+            ///   - radiusM:
+            public init(
+                label: Swift.String? = nil,
+                centerLat: Swift.Double? = nil,
+                centerLng: Swift.Double? = nil,
+                radiusM: Swift.Int? = nil
+            ) {
+                self.label = label
+                self.centerLat = centerLat
+                self.centerLng = centerLng
+                self.radiusM = radiusM
+            }
+            public enum CodingKeys: String, CodingKey {
+                case label
+                case centerLat
+                case centerLng
+                case radiusM
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.label = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .label
+                )
+                self.centerLat = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .centerLat
+                )
+                self.centerLng = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .centerLng
+                )
+                self.radiusM = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .radiusM
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "label",
+                    "centerLat",
+                    "centerLng",
+                    "radiusM"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/ActivityImportCreate`.
         public struct ActivityImportCreate: Codable, Hashable, Sendable {
             /// IANA time zone of the activity, usually the device’s; files carry an offset at most
@@ -1015,7 +1173,7 @@ extension Components {
             public var title: Swift.String
             /// - Remark: Generated from `#/components/schemas/Problem/status`.
             public var status: Swift.Int
-            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, forbidden, consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable
+            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, forbidden, consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable
             ///
             /// - Remark: Generated from `#/components/schemas/Problem/code`.
             public var code: Swift.String
@@ -1027,7 +1185,7 @@ extension Components {
             ///   - _type: `about:blank`: `title` is the status phrase and `code` tells errors apart
             ///   - title:
             ///   - status:
-            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, forbidden, consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable
+            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, forbidden, consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable
             ///   - detail:
             public init(
                 _type: Swift.String,
@@ -2160,6 +2318,470 @@ extension Components {
                 case routePolyline
                 case splits
                 case updatedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityShare`.
+        public struct ActivityShare: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ActivityShare/activityId`.
+            public var activityId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ActivityShare/token`.
+            public var token: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ActivityShare/includeRoute`.
+            public var includeRoute: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/ActivityShare/includeHeartRate`.
+            public var includeHeartRate: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/ActivityShare/createdAt`.
+            public var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/ActivityShare/updatedAt`.
+            public var updatedAt: Foundation.Date
+            /// Creates a new `ActivityShare`.
+            ///
+            /// - Parameters:
+            ///   - activityId:
+            ///   - token:
+            ///   - includeRoute:
+            ///   - includeHeartRate:
+            ///   - createdAt:
+            ///   - updatedAt:
+            public init(
+                activityId: Swift.String,
+                token: Swift.String,
+                includeRoute: Swift.Bool,
+                includeHeartRate: Swift.Bool,
+                createdAt: Foundation.Date,
+                updatedAt: Foundation.Date
+            ) {
+                self.activityId = activityId
+                self.token = token
+                self.includeRoute = includeRoute
+                self.includeHeartRate = includeHeartRate
+                self.createdAt = createdAt
+                self.updatedAt = updatedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case activityId
+                case token
+                case includeRoute
+                case includeHeartRate
+                case createdAt
+                case updatedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivitySharePreview`.
+        public struct ActivitySharePreview: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ActivitySharePreview/includeRoute`.
+            public var includeRoute: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/ActivitySharePreview/includeHeartRate`.
+            public var includeHeartRate: Swift.Bool
+            /// Precision-5 encoded polylines of surviving route segments outside all privacy zones
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivitySharePreview/segmentPolylines`.
+            public var segmentPolylines: [Swift.String]
+            /// Bounding box derived strictly from surviving segment points, or null when hidden or empty
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivitySharePreview/redactedBounds`.
+            public struct redactedBoundsPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ActivitySharePreview/redactedBounds/minLat`.
+                public var minLat: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/ActivitySharePreview/redactedBounds/minLng`.
+                public var minLng: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/ActivitySharePreview/redactedBounds/maxLat`.
+                public var maxLat: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/ActivitySharePreview/redactedBounds/maxLng`.
+                public var maxLng: Swift.Double
+                /// Creates a new `redactedBoundsPayload`.
+                ///
+                /// - Parameters:
+                ///   - minLat:
+                ///   - minLng:
+                ///   - maxLat:
+                ///   - maxLng:
+                public init(
+                    minLat: Swift.Double,
+                    minLng: Swift.Double,
+                    maxLat: Swift.Double,
+                    maxLng: Swift.Double
+                ) {
+                    self.minLat = minLat
+                    self.minLng = minLng
+                    self.maxLat = maxLat
+                    self.maxLng = maxLng
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case minLat
+                    case minLng
+                    case maxLat
+                    case maxLng
+                }
+            }
+            /// Bounding box derived strictly from surviving segment points, or null when hidden or empty
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivitySharePreview/redactedBounds`.
+            public var redactedBounds: Components.Schemas.ActivitySharePreview.redactedBoundsPayload?
+            /// Total GPS route points evaluated (0 when route is hidden or absent)
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivitySharePreview/pointCount`.
+            public var pointCount: Swift.Int
+            /// GPS route points removed by privacy zones or dropped as isolated single points
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivitySharePreview/redactedPointCount`.
+            public var redactedPointCount: Swift.Int
+            /// Creates a new `ActivitySharePreview`.
+            ///
+            /// - Parameters:
+            ///   - includeRoute:
+            ///   - includeHeartRate:
+            ///   - segmentPolylines: Precision-5 encoded polylines of surviving route segments outside all privacy zones
+            ///   - redactedBounds: Bounding box derived strictly from surviving segment points, or null when hidden or empty
+            ///   - pointCount: Total GPS route points evaluated (0 when route is hidden or absent)
+            ///   - redactedPointCount: GPS route points removed by privacy zones or dropped as isolated single points
+            public init(
+                includeRoute: Swift.Bool,
+                includeHeartRate: Swift.Bool,
+                segmentPolylines: [Swift.String],
+                redactedBounds: Components.Schemas.ActivitySharePreview.redactedBoundsPayload? = nil,
+                pointCount: Swift.Int,
+                redactedPointCount: Swift.Int
+            ) {
+                self.includeRoute = includeRoute
+                self.includeHeartRate = includeHeartRate
+                self.segmentPolylines = segmentPolylines
+                self.redactedBounds = redactedBounds
+                self.pointCount = pointCount
+                self.redactedPointCount = redactedPointCount
+            }
+            public enum CodingKeys: String, CodingKey {
+                case includeRoute
+                case includeHeartRate
+                case segmentPolylines
+                case redactedBounds
+                case pointCount
+                case redactedPointCount
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PrivacyZoneList`.
+        public struct PrivacyZoneList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PrivacyZoneList/items`.
+            public var items: [Components.Schemas.PrivacyZone]
+            /// Creates a new `PrivacyZoneList`.
+            ///
+            /// - Parameters:
+            ///   - items:
+            public init(items: [Components.Schemas.PrivacyZone]) {
+                self.items = items
+            }
+            public enum CodingKeys: String, CodingKey {
+                case items
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PrivacyZone`.
+        public struct PrivacyZone: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PrivacyZone/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PrivacyZone/label`.
+            public var label: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PrivacyZone/centerLat`.
+            public var centerLat: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/PrivacyZone/centerLng`.
+            public var centerLng: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/PrivacyZone/radiusM`.
+            public var radiusM: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/PrivacyZone/createdAt`.
+            public var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/PrivacyZone/updatedAt`.
+            public var updatedAt: Foundation.Date
+            /// Creates a new `PrivacyZone`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - label:
+            ///   - centerLat:
+            ///   - centerLng:
+            ///   - radiusM:
+            ///   - createdAt:
+            ///   - updatedAt:
+            public init(
+                id: Swift.String,
+                label: Swift.String,
+                centerLat: Swift.Double,
+                centerLng: Swift.Double,
+                radiusM: Swift.Int,
+                createdAt: Foundation.Date,
+                updatedAt: Foundation.Date
+            ) {
+                self.id = id
+                self.label = label
+                self.centerLat = centerLat
+                self.centerLng = centerLng
+                self.radiusM = radiusM
+                self.createdAt = createdAt
+                self.updatedAt = updatedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case label
+                case centerLat
+                case centerLng
+                case radiusM
+                case createdAt
+                case updatedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PublicActivityShare`.
+        public struct PublicActivityShare: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PublicActivityShare/sport`.
+            public var sport: Components.Schemas.ActivitySport
+            /// - Remark: Generated from `#/components/schemas/PublicActivityShare/startedAt`.
+            public var startedAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/PublicActivityShare/timeZone`.
+            public var timeZone: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PublicActivityShare/durationS`.
+            public var durationS: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/PublicActivityShare/movingTimeS`.
+            public var movingTimeS: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/PublicActivityShare/distanceM`.
+            public var distanceM: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/PublicActivityShare/elevationGainM`.
+            public var elevationGainM: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/PublicActivityShare/pace`.
+            public struct pacePayload: Codable, Hashable, Sendable {
+                /// Distance the pace refers to: 1000 (run, hike) or 100 (swim)
+                ///
+                /// - Remark: Generated from `#/components/schemas/PublicActivityShare/pace/unitM`.
+                public var unitM: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/PublicActivityShare/pace/seconds`.
+                public var seconds: Swift.Double
+                /// Creates a new `pacePayload`.
+                ///
+                /// - Parameters:
+                ///   - unitM: Distance the pace refers to: 1000 (run, hike) or 100 (swim)
+                ///   - seconds:
+                public init(
+                    unitM: Swift.Double,
+                    seconds: Swift.Double
+                ) {
+                    self.unitM = unitM
+                    self.seconds = seconds
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case unitM
+                    case seconds
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/PublicActivityShare/pace`.
+            public var pace: Components.Schemas.PublicActivityShare.pacePayload?
+            /// - Remark: Generated from `#/components/schemas/PublicActivityShare/avgSpeedMps`.
+            public var avgSpeedMps: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/PublicActivityShare/title`.
+            public var title: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PublicActivityShare/description`.
+            public var description: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PublicActivityShare/includeRoute`.
+            public var includeRoute: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/PublicActivityShare/includeHeartRate`.
+            public var includeHeartRate: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/PublicActivityShare/splitsPayload`.
+            public struct splitsPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/PublicActivityShare/splitsPayload/index`.
+                public var index: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/PublicActivityShare/splitsPayload/startS`.
+                public var startS: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/PublicActivityShare/splitsPayload/endS`.
+                public var endS: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/PublicActivityShare/splitsPayload/elapsedS`.
+                public var elapsedS: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/PublicActivityShare/splitsPayload/movingS`.
+                public var movingS: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/PublicActivityShare/splitsPayload/distanceM`.
+                public var distanceM: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/PublicActivityShare/splitsPayload/avgHeartRate`.
+                public var avgHeartRate: Swift.Double?
+                /// - Remark: Generated from `#/components/schemas/PublicActivityShare/splitsPayload/maxHeartRate`.
+                public var maxHeartRate: Swift.Double?
+                /// Creates a new `splitsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - index:
+                ///   - startS:
+                ///   - endS:
+                ///   - elapsedS:
+                ///   - movingS:
+                ///   - distanceM:
+                ///   - avgHeartRate:
+                ///   - maxHeartRate:
+                public init(
+                    index: Swift.Int,
+                    startS: Swift.Double,
+                    endS: Swift.Double,
+                    elapsedS: Swift.Double,
+                    movingS: Swift.Double,
+                    distanceM: Swift.Double,
+                    avgHeartRate: Swift.Double? = nil,
+                    maxHeartRate: Swift.Double? = nil
+                ) {
+                    self.index = index
+                    self.startS = startS
+                    self.endS = endS
+                    self.elapsedS = elapsedS
+                    self.movingS = movingS
+                    self.distanceM = distanceM
+                    self.avgHeartRate = avgHeartRate
+                    self.maxHeartRate = maxHeartRate
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case index
+                    case startS
+                    case endS
+                    case elapsedS
+                    case movingS
+                    case distanceM
+                    case avgHeartRate
+                    case maxHeartRate
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/PublicActivityShare/splits`.
+            public typealias splitsPayload = [Components.Schemas.PublicActivityShare.splitsPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/PublicActivityShare/splits`.
+            public var splits: Components.Schemas.PublicActivityShare.splitsPayload
+            /// - Remark: Generated from `#/components/schemas/PublicActivityShare/avgHeartRate`.
+            public var avgHeartRate: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/PublicActivityShare/maxHeartRate`.
+            public var maxHeartRate: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/PublicActivityShare/route`.
+            public var route: Components.Schemas.PublicShareRoute?
+            /// Creates a new `PublicActivityShare`.
+            ///
+            /// - Parameters:
+            ///   - sport:
+            ///   - startedAt:
+            ///   - timeZone:
+            ///   - durationS:
+            ///   - movingTimeS:
+            ///   - distanceM:
+            ///   - elevationGainM:
+            ///   - pace:
+            ///   - avgSpeedMps:
+            ///   - title:
+            ///   - description:
+            ///   - includeRoute:
+            ///   - includeHeartRate:
+            ///   - splits:
+            ///   - avgHeartRate:
+            ///   - maxHeartRate:
+            ///   - route:
+            public init(
+                sport: Components.Schemas.ActivitySport,
+                startedAt: Foundation.Date,
+                timeZone: Swift.String,
+                durationS: Swift.Double,
+                movingTimeS: Swift.Double? = nil,
+                distanceM: Swift.Double? = nil,
+                elevationGainM: Swift.Double? = nil,
+                pace: Components.Schemas.PublicActivityShare.pacePayload? = nil,
+                avgSpeedMps: Swift.Double? = nil,
+                title: Swift.String? = nil,
+                description: Swift.String? = nil,
+                includeRoute: Swift.Bool,
+                includeHeartRate: Swift.Bool,
+                splits: Components.Schemas.PublicActivityShare.splitsPayload,
+                avgHeartRate: Swift.Double? = nil,
+                maxHeartRate: Swift.Double? = nil,
+                route: Components.Schemas.PublicShareRoute? = nil
+            ) {
+                self.sport = sport
+                self.startedAt = startedAt
+                self.timeZone = timeZone
+                self.durationS = durationS
+                self.movingTimeS = movingTimeS
+                self.distanceM = distanceM
+                self.elevationGainM = elevationGainM
+                self.pace = pace
+                self.avgSpeedMps = avgSpeedMps
+                self.title = title
+                self.description = description
+                self.includeRoute = includeRoute
+                self.includeHeartRate = includeHeartRate
+                self.splits = splits
+                self.avgHeartRate = avgHeartRate
+                self.maxHeartRate = maxHeartRate
+                self.route = route
+            }
+            public enum CodingKeys: String, CodingKey {
+                case sport
+                case startedAt
+                case timeZone
+                case durationS
+                case movingTimeS
+                case distanceM
+                case elevationGainM
+                case pace
+                case avgSpeedMps
+                case title
+                case description
+                case includeRoute
+                case includeHeartRate
+                case splits
+                case avgHeartRate
+                case maxHeartRate
+                case route
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PublicShareRoute`.
+        public struct PublicShareRoute: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PublicShareRoute/segmentPolylines`.
+            public var segmentPolylines: [Swift.String]
+            /// - Remark: Generated from `#/components/schemas/PublicShareRoute/bounds`.
+            public struct boundsPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/PublicShareRoute/bounds/minLat`.
+                public var minLat: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/PublicShareRoute/bounds/minLng`.
+                public var minLng: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/PublicShareRoute/bounds/maxLat`.
+                public var maxLat: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/PublicShareRoute/bounds/maxLng`.
+                public var maxLng: Swift.Double
+                /// Creates a new `boundsPayload`.
+                ///
+                /// - Parameters:
+                ///   - minLat:
+                ///   - minLng:
+                ///   - maxLat:
+                ///   - maxLng:
+                public init(
+                    minLat: Swift.Double,
+                    minLng: Swift.Double,
+                    maxLat: Swift.Double,
+                    maxLng: Swift.Double
+                ) {
+                    self.minLat = minLat
+                    self.minLng = minLng
+                    self.maxLat = maxLat
+                    self.maxLng = maxLng
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case minLat
+                    case minLng
+                    case maxLat
+                    case maxLng
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/PublicShareRoute/bounds`.
+            public var bounds: Components.Schemas.PublicShareRoute.boundsPayload?
+            /// Creates a new `PublicShareRoute`.
+            ///
+            /// - Parameters:
+            ///   - segmentPolylines:
+            ///   - bounds:
+            public init(
+                segmentPolylines: [Swift.String],
+                bounds: Components.Schemas.PublicShareRoute.boundsPayload? = nil
+            ) {
+                self.segmentPolylines = segmentPolylines
+                self.bounds = bounds
+            }
+            public enum CodingKeys: String, CodingKey {
+                case segmentPolylines
+                case bounds
             }
         }
         /// - Remark: Generated from `#/components/schemas/ActivityImportList`.

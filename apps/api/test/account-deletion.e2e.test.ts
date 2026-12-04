@@ -113,9 +113,17 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
       sql`insert into app.sync_mutations (user_id, mutation_id, entity_id, op, status, reason)
           values (${session.userId}, gen_random_uuid(), gen_random_uuid(), 'delete', 'rejected', 'unknown_entity')`,
     );
-    await seedActivity(admin, session.userId);
+    const activityId = await seedActivity(admin, session.userId);
     await seedThresholds(admin, session.userId);
     await admin.execute(sql`insert into app.activity_imports (user_id, time_zone) values (${session.userId}, 'UTC')`);
+    await admin.execute(
+      sql`insert into app.privacy_zones (user_id, label, center_lat, center_lng, radius_m)
+          values (${session.userId}, 'Home', 52.52, 13.4, 300)`,
+    );
+    await admin.execute(
+      sql`insert into app.activity_shares (activity_id, user_id, token, include_route, include_heart_rate)
+          values (${activityId}, ${session.userId}, ${`deletion_test_token_${session.userId.replaceAll('-', '')}`}, false, false)`,
+    );
     await admin.execute(
       sql`insert into app.training_load_recompute (user_id, from_date) values (${session.userId}, '2026-01-01')`,
     );
