@@ -1,6 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { getActivityDetail, getMapConfig } from './detail.functions';
-import { getActivityPage, getActivityRange } from './functions';
+import { getActivityPage, getActivityRange, getPersonalRecords } from './functions';
 import type { ActivitySport } from './model';
 
 export interface ActivityFilters {
@@ -33,6 +33,13 @@ export const activityRangeQuery = (
     queryKey: ['activities', userId, 'range', defined(range)],
     queryFn: () =>
       getActivityRange({ data: { userId, ...defined({ sport: range.sport }), from: range.from, to: range.to } }),
+  });
+
+/** Personal records across the user's activities, keyed by account. */
+export const personalRecordsQuery = (userId: string) =>
+  queryOptions({
+    queryKey: ['activities', userId, 'records'],
+    queryFn: () => getPersonalRecords({ data: { userId } }),
   });
 
 /** One activity's full detail and ETag, keyed by account and activity ID. */
