@@ -5249,7 +5249,7 @@ public struct Client: APIProtocol {
     }
     /// Preview the redacted route for an activity before publishing
     ///
-    /// Returns only the surviving route segments outside the user’s privacy zones and bounds derived strictly from them.
+    /// Returns only the surviving route segments outside the user’s privacy zones and bounds derived strictly from them. Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `POST /v1/activities/{id}/share/preview`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/share/preview/post(previewActivityShare)`.
@@ -5368,6 +5368,28 @@ public struct Client: APIProtocol {
                         headers: headers,
                         body: body
                     ))
+                case 403:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.previewActivityShare.Output.Forbidden.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/problem+json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/problem+json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.Problem.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .application_problem_plus_json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .forbidden(.init(body: body))
                 case 404:
                     let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
                     let body: Operations.previewActivityShare.Output.NotFound.Body

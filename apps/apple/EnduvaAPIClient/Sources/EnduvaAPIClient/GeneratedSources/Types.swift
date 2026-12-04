@@ -171,7 +171,7 @@ public protocol APIProtocol: Sendable {
     func deleteActivityShare(_ input: Operations.deleteActivityShare.Input) async throws -> Operations.deleteActivityShare.Output
     /// Preview the redacted route for an activity before publishing
     ///
-    /// Returns only the surviving route segments outside the user’s privacy zones and bounds derived strictly from them.
+    /// Returns only the surviving route segments outside the user’s privacy zones and bounds derived strictly from them. Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `POST /v1/activities/{id}/share/preview`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/share/preview/post(previewActivityShare)`.
@@ -593,7 +593,7 @@ extension APIProtocol {
     }
     /// Preview the redacted route for an activity before publishing
     ///
-    /// Returns only the surviving route segments outside the user’s privacy zones and bounds derived strictly from them.
+    /// Returns only the surviving route segments outside the user’s privacy zones and bounds derived strictly from them. Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `POST /v1/activities/{id}/share/preview`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/share/preview/post(previewActivityShare)`.

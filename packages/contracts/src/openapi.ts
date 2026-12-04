@@ -520,12 +520,13 @@ export const openApiDocument = createDocument(
           operationId: 'previewActivityShare',
           summary: 'Preview the redacted route for an activity before publishing',
           description:
-            'Returns only the surviving route segments outside the user’s privacy zones and bounds derived strictly from them.',
+            'Returns only the surviving route segments outside the user’s privacy zones and bounds derived strictly from them. Needs an active `health_data` consent.',
           requestParams: { path: activityId },
           requestBody: { required: true, content: { 'application/json': { schema: ActivityShareUpdate } } },
           responses: {
             '200': json('The redacted share preview', ActivitySharePreview, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid body'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
             '404': problem('`not_found`: no such live activity'),
             ...authenticatedErrors,
           },

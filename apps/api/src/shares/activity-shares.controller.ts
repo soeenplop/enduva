@@ -66,6 +66,7 @@ export class ActivitySharesController {
   ): Promise<ActivitySharePreview> {
     const parsed = ActivityShareUpdate.safeParse(body ?? {});
     if (!parsed.success) throw new ProblemException('bad_request');
+    await assertHealthDataConsent(tx);
     const { includeRoute, includeHeartRate } = parsed.data;
 
     const { rows: activityRows } = await tx.execute<{ id: string }>(

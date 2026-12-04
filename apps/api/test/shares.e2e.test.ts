@@ -17,7 +17,7 @@ import {
   type SyncMutation,
   SyncPushResponse,
 } from '@enduva/contracts';
-import { decodePolyline, haversineMetres } from '@enduva/domain';
+import { decodePolyline, haversineMetres, segmentIntersectsPrivacyZone } from '@enduva/domain';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -401,6 +401,14 @@ describe.skipIf(auth === undefined)('public share links & privacy zones (e2e, lo
     expect(putNoConsent.status).toBe(403);
     expect(Problem.parse(putNoConsent.body).code).toBe('consent_required');
 
+    const previewNoConsent = await http(app)
+      .post(`/v1/activities/${activityId}/share/preview`)
+      .set('authorization', bearer(owner))
+      .send({ includeRoute: true, includeHeartRate: false });
+    expect(previewNoConsent.status).toBe(403);
+    expect(Problem.parse(previewNoConsent.body).code).toBe('consent_required');
+    expect(previewNoConsent.headers['cache-control']).toBe('no-store');
+
     expect(
       (await http(app).delete(`/v1/activities/${activityId}/share`).set('authorization', bearer(owner))).status,
     ).toBe(204);
@@ -442,5 +450,155 @@ describe.skipIf(auth === undefined)('public share links & privacy zones (e2e, lo
     const afterAccountDelete = await http(app).get(`/v1/shares/${fourth.token}`);
     expect(afterAccountDelete.status).toBe(404);
     expect(afterAccountDelete.headers['cache-control']).toBe('no-store');
+  });
+
+  it('splits polylines when consecutive outside fixes cross a 100 m privacy zone (including after stream thinning)', async () => {
+    const owner = await newUser();
+    const id = randomUUID();
+    const pushed = await http(app)
+      .post('/v1/sync/push')
+      .set('authorization', bearer(owner))
+      .send({
+        mutations: [
+          {
+            mutationId: randomUUID(),
+            entity: 'activity',
+            entityId: id,
+            op: 'upsert',
+            payload: activityData({ title: 'Crossing check' }),
+          },
+        ],
+      });
+    expect(SyncPushResponse.parse(pushed.body).results[0]?.status).toBe('applied');
+
+    // A 100 m privacy zone centered 500 m north of HOME.
+    // Construct a 3,000-sample stream (so summarizeStream thins it to 2,500 points) that jumps cleanly across the
+    // 100 m zone from 350 m south-of-zone-edge to 650 m north-of-zone-edge (zero samples inside the 100 m zone).
+    const zoneCenterLat = offsetNorth(HOME_LAT, 500);
+    const zone = { centerLat: zoneCenterLat, centerLng: HOME_LNG, radiusM: 100 };
+    expect(
+      (
+        await http(app)
+          .post('/v1/privacy-zones')
+          .set('authorization', bearer(owner))
+          .send({ label: 'Small zone', ...zone })
+      ).status,
+    ).toBe(201);
+
+    const half = 1500;
+    const count = half * 2;
+    const time = Array.from({ length: count }, (_, i) => i);
+    const distances = Array.from({ length: count }, (_, i) =>
+      i < half ? (i / (half - 1)) * 350 : 650 + ((i - half) / (half - 1)) * 350,
+    );
+    const lat = distances.map((d) => offsetNorth(HOME_LAT, d));
+    const lng = distances.map(() => HOME_LNG);
+    const stream = gzipSync(JSON.stringify({ format: STREAM_FORMAT, time, lat, lng, distance: distances }));
+    expect(
+      (
+        await http(app)
+          .put(`/v1/activities/${id}/streams`)
+          .set('authorization', bearer(owner))
+          .set('content-type', 'application/gzip')
+          .send(stream)
+      ).status,
+    ).toBe(200);
+
+    const previewRes = await http(app)
+      .post(`/v1/activities/${id}/share/preview`)
+      .set('authorization', bearer(owner))
+      .send({ includeRoute: true, includeHeartRate: false });
+    expect(previewRes.status).toBe(200);
+    const preview = ActivitySharePreview.parse(previewRes.body);
+    expect(preview.segmentPolylines).toHaveLength(2);
+    for (const poly of preview.segmentPolylines) {
+      const decoded = decodePolyline(poly);
+      for (let i = 1; i < decoded.length; i++) {
+        expect(segmentIntersectsPrivacyZone(decoded[i - 1]!, decoded[i]!, [zone])).toBe(false);
+      }
+    }
+
+    const share = ActivityShare.parse(
+      (
+        await http(app)
+          .put(`/v1/activities/${id}/share`)
+          .set('authorization', bearer(owner))
+          .send({ includeRoute: true, includeHeartRate: false })
+      ).body,
+    );
+    const pub = PublicActivityShare.parse((await http(app).get(`/v1/shares/${share.token}`)).body);
+    expect(pub.route?.segmentPolylines).toHaveLength(2);
+    for (const poly of pub.route!.segmentPolylines) {
+      const decoded = decodePolyline(poly);
+      for (let i = 1; i < decoded.length; i++) {
+        expect(segmentIntersectsPrivacyZone(decoded[i - 1]!, decoded[i]!, [zone])).toBe(false);
+      }
+    }
+  });
+
+  it('revokes an active share when an activity is tombstoned via sync push so a later sync restore keeps it 404', async () => {
+    const owner = await newUser();
+    const payload = activityData({ title: 'Synced share' });
+    const id = randomUUID();
+    const createPush = await http(app)
+      .post('/v1/sync/push')
+      .set('authorization', bearer(owner))
+      .send({
+        mutations: [{ mutationId: randomUUID(), entity: 'activity', entityId: id, op: 'upsert', payload }],
+      });
+    const createdResult = SyncPushResponse.parse(createPush.body).results[0]!;
+    expect(createdResult.status).toBe('applied');
+
+    const share = ActivityShare.parse(
+      (
+        await http(app)
+          .put(`/v1/activities/${id}/share`)
+          .set('authorization', bearer(owner))
+          .send({ includeRoute: false, includeHeartRate: false })
+      ).body,
+    );
+    expect((await http(app).get(`/v1/shares/${share.token}`)).status).toBe(200);
+
+    // Tombstone via sync push (op: 'delete').
+    const deletePush = await http(app)
+      .post('/v1/sync/push')
+      .set('authorization', bearer(owner))
+      .send({
+        mutations: [
+          {
+            mutationId: randomUUID(),
+            entity: 'activity',
+            entityId: id,
+            op: 'delete',
+            baseVersion: createdResult.version!,
+          },
+        ],
+      });
+    const deletedResult = SyncPushResponse.parse(deletePush.body).results[0]!;
+    expect(deletedResult.status).toBe('applied');
+    expect((await http(app).get(`/v1/shares/${share.token}`)).status).toBe(404);
+
+    // Restore via sync push (op: 'restore'): the old share token MUST still stay 404.
+    const restorePush = await http(app)
+      .post('/v1/sync/push')
+      .set('authorization', bearer(owner))
+      .send({
+        mutations: [
+          {
+            mutationId: randomUUID(),
+            entity: 'activity',
+            entityId: id,
+            op: 'restore',
+            baseVersion: deletedResult.version!,
+            payload,
+          },
+        ],
+      });
+    expect(SyncPushResponse.parse(restorePush.body).results[0]?.status).toBe('applied');
+
+    const afterRestore = await http(app).get(`/v1/shares/${share.token}`);
+    expect(afterRestore.status).toBe(404);
+    expect(afterRestore.headers['cache-control']).toBe('no-store');
+    expect((await http(app).get(`/v1/activities/${id}/share`).set('authorization', bearer(owner))).status).toBe(404);
   });
 });
