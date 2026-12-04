@@ -1,4 +1,4 @@
-import { cumulativeDistance, type ActivityStream, type EnduranceSport } from './stream.js';
+import { cumulativeDistance, fillGaps, type ActivityStream, type EnduranceSport } from './stream.js';
 
 /** Standard best-effort distance categories per endurance sport. */
 export type BestEffortCategory =
@@ -76,11 +76,16 @@ const SPORT_ORDER: readonly EnduranceSport[] = ['run', 'ride', 'hike', 'swim_poo
 
 /**
  * A backward drop larger than this in a device distance column is treated as a counter reset rather than GPS/sensor
- * jitter — unless the immediately following non-dropped sample jumps back up faster than `GLITCH_RECOVERY_SPEED_MPS`.
+ * jitter — unless the very next observed sample jumps straight back to the prior high-water mark at an implausible
+ * speed (identifying a transient zero/low-value glitch).
  */
 export const DISTANCE_RESET_DROP_M = 50;
-/** Minimum apparent recovery speed (180 km/h) that identifies a transient zero/low-value distance glitch. */
-export const GLITCH_RECOVERY_SPEED_MPS = 50;
+/** Upper bound on plausible single-step recovery speed (90 km/h) when classifying a one-sample drop. */
+export const GLITCH_RECOVERY_SPEED_MPS = 25;
+/** Fallback single-step recovery speed cap when no prior moving speed has been observed yet. */
+const DEFAULT_GLITCH_RECOVERY_SPEED_MPS = 12;
+/** Multiplier on the prior segment's moving speed above which a single-sample bounce back to the peak is a glitch. */
+const GLITCH_SPEED_MULTIPLIER = 1.5;
 
 /** Sport-agnostic best effort for a single distance (persisted in `app.activity_streams.best_efforts`). */
 export interface DistanceBestEffort {
@@ -121,50 +126,102 @@ export interface ComputedPersonalRecord {
 }
 
 /**
- * Unwraps cumulative distance into a monotonically non-decreasing series in O(n):
+ * Resolves a monotonically non-decreasing cumulative distance series in O(n):
+ * - When a device `distance` column has observed values, classifies backward dips strictly on the observed (non-null)
+ *   samples BEFORE filling gaps so a missing sample after a zero glitch cannot be interpolated into a fake reset.
  * - Small backward dips (`<= DISTANCE_RESET_DROP_M`) hold the running total so jitter never adds phantom distance.
- * - Large drops (`> DISTANCE_RESET_DROP_M`) followed by an impossible jump back toward the prior high-water mark
- *   (`> GLITCH_RECOVERY_SPEED_MPS`) are treated as transient sensor glitches and held without adding distance.
- * - Otherwise a large drop is treated as a device counter reset (e.g. lap/sensor reset `[0, 900, 0, 900]` ->
- *   `[0, 900, 900, 1800]`), preserving accumulated distance and counting subsequent progress cleanly.
+ * - Large drops (`> DISTANCE_RESET_DROP_M`) followed on the next observed sample by a jump straight back to the prior
+ *   high-water mark faster than `min(GLITCH_RECOVERY_SPEED_MPS, 1.5 × priorMovingSpeed)` are discarded as transient
+ *   sensor glitches and bridged via linear interpolation across the surrounding valid samples.
+ * - Otherwise a large drop is unwrapped as a device counter reset (e.g. `[0, 900, 0, 900]` -> `[0, 900, 900, 1800]`),
+ *   preserving accumulated distance and counting subsequent progress cleanly.
+ * - When no device distance samples exist, falls back to GPS-derived `cumulativeDistance(stream)` (already monotonic).
  */
-function unwrapDistance(time: readonly number[], values: readonly number[]): number[] {
-  const n = values.length;
-  const out: number[] = [];
-  if (n === 0) return out;
-  let acc = values[0]!;
-  let segmentHigh = values[0]!;
-  out.push(acc);
+function resolvedDistance(stream: ActivityStream): number[] | null {
+  const { time, distance } = stream;
+  const n = time.length;
+  if (n < 2) return null;
 
-  let i = 1;
-  while (i < n) {
-    const v = values[i]!;
-    if (v >= segmentHigh) {
-      acc += v - segmentHigh;
-      segmentHigh = v;
-      out.push(acc);
-      i++;
-    } else if (segmentHigh - v <= DISTANCE_RESET_DROP_M) {
-      out.push(acc);
-      i++;
-    } else {
-      let k = i + 1;
-      while (k < n && values[k]! === v) k++;
-      const next = k < n ? values[k]! : undefined;
-      const dt = k < n ? time[k]! - time[k - 1]! : 0;
-      const isGlitch =
-        next !== undefined &&
-        next >= segmentHigh - DISTANCE_RESET_DROP_M &&
-        dt > 0 &&
-        (next - v) / dt > GLITCH_RECOVERY_SPEED_MPS;
-      if (!isGlitch) segmentHigh = v;
-      while (i < k) {
-        out.push(acc);
-        i++;
+  if (distance !== undefined && distance.length === n) {
+    const obs: { idx: number; t: number; d: number }[] = [];
+    for (let idx = 0; idx < n; idx++) {
+      const v = distance[idx];
+      if (v !== null && v !== undefined && Number.isFinite(v) && v >= 0) {
+        obs.push({ idx, t: time[idx]!, d: v });
       }
     }
+    if (obs.length > 0) {
+      if (obs.length < 2) return null;
+      const unwrapped: (number | null)[] = Array.from({ length: n }, () => null);
+      let acc = obs[0]!.d;
+      let segmentHigh = obs[0]!.d;
+      let segmentDist = 0;
+      let segmentMovingDt = 0;
+      let prevValidT = obs[0]!.t;
+      unwrapped[obs[0]!.idx] = acc;
+
+      let m = 1;
+      while (m < obs.length) {
+        const cur = obs[m]!;
+        if (cur.d >= segmentHigh) {
+          const delta = cur.d - segmentHigh;
+          if (delta > 0) {
+            const stepDt = cur.t - prevValidT;
+            if (stepDt > 0) segmentMovingDt += stepDt;
+            segmentDist += delta;
+          }
+          acc += delta;
+          segmentHigh = cur.d;
+          prevValidT = cur.t;
+          unwrapped[cur.idx] = acc;
+          m++;
+        } else if (segmentHigh - cur.d <= DISTANCE_RESET_DROP_M) {
+          prevValidT = cur.t;
+          unwrapped[cur.idx] = acc;
+          m++;
+        } else {
+          let k = m + 1;
+          while (k < obs.length && obs[k]!.d === cur.d) k++;
+          const next = k < obs.length ? obs[k] : undefined;
+          if (next === undefined) {
+            // Trailing drop at the end of the stream: leave null so fillGaps holds `acc`.
+            m = k;
+          } else if (next.d < segmentHigh - DISTANCE_RESET_DROP_M) {
+            // Confirmed counter reset: the counter stays low and resumes climbing from `cur.d`.
+            segmentHigh = cur.d;
+            segmentDist = 0;
+            segmentMovingDt = 0;
+            prevValidT = obs[k - 1]!.t;
+            for (let j = m; j < k; j++) unwrapped[obs[j]!.idx] = acc;
+            m = k;
+          } else {
+            // Next observed sample jumps straight back to the prior high-water mark: check if recovery speed is plausible.
+            const dt = next.t - obs[k - 1]!.t;
+            const recoverySpeed = dt > 0 ? (next.d - cur.d) / dt : Infinity;
+            const priorMovingSpeed = segmentMovingDt > 0 ? segmentDist / segmentMovingDt : undefined;
+            const maxAllowedRecoverySpeed =
+              priorMovingSpeed !== undefined && priorMovingSpeed > 0
+                ? Math.min(GLITCH_RECOVERY_SPEED_MPS, priorMovingSpeed * GLITCH_SPEED_MULTIPLIER)
+                : DEFAULT_GLITCH_RECOVERY_SPEED_MPS;
+            if (recoverySpeed > maxAllowedRecoverySpeed) {
+              // Single-sample (or flat-zero) glitch: leave null so fillGaps bridges cleanly across valid samples.
+              m = k;
+            } else {
+              segmentHigh = cur.d;
+              segmentDist = 0;
+              segmentMovingDt = 0;
+              prevValidT = obs[k - 1]!.t;
+              for (let j = m; j < k; j++) unwrapped[obs[j]!.idx] = acc;
+              m = k;
+            }
+          }
+        }
+      }
+      return fillGaps(time, unwrapped);
+    }
   }
-  return out;
+
+  return cumulativeDistance(stream);
 }
 
 function bestEffortOnDistance(
@@ -227,9 +284,9 @@ export function bestEffortForDistance(
 ): { readonly elapsedS: number; readonly startS: number; readonly endS: number } | null {
   const { time } = stream;
   if (time.length < 2 || !Number.isFinite(targetDistanceM) || targetDistanceM <= 0) return null;
-  const rawDistance = cumulativeDistance(stream);
-  if (rawDistance === null || rawDistance.length !== time.length) return null;
-  return bestEffortOnDistance(time, unwrapDistance(time, rawDistance), targetDistanceM);
+  const dist = resolvedDistance(stream);
+  if (dist === null || dist.length !== time.length) return null;
+  return bestEffortOnDistance(time, dist, targetDistanceM);
 }
 
 /**
@@ -242,9 +299,8 @@ export function bestEffortsForDistances(
 ): DistanceBestEffort[] {
   const { time } = stream;
   if (time.length < 2) return [];
-  const rawDistance = cumulativeDistance(stream);
-  if (rawDistance === null || rawDistance.length !== time.length) return [];
-  const dist = unwrapDistance(time, rawDistance);
+  const dist = resolvedDistance(stream);
+  if (dist === null || dist.length !== time.length) return [];
   const results: DistanceBestEffort[] = [];
   for (const distanceM of distancesM) {
     const effort = bestEffortOnDistance(time, dist, distanceM);

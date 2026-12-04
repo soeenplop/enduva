@@ -100,6 +100,29 @@ describe('bestEffortForDistance', () => {
       distance: [0, 900, 0, 905],
     };
     expect(bestEffortForDistance(glitchStream, 1_000)).toBeNull();
+
+    // Zero glitch followed by a missing (null) sample must classify on observed samples, not interpolated midpoints.
+    const nullAfterGlitchStream: ActivityStream = {
+      time: [0, 180, 181, 182, 183],
+      distance: [0, 900, 0, null, 905],
+    };
+    expect(bestEffortForDistance(nullAfterGlitchStream, 1_000)).toBeNull();
+
+    // Sparse zero glitch (60 s interval lowering apparent recovery speed to ~15 m/s) must still be rejected.
+    const sparseGlitchStream: ActivityStream = {
+      time: [0, 180, 181, 241],
+      distance: [0, 900, 0, 905],
+    };
+    expect(bestEffortForDistance(sparseGlitchStream, 1_000)).toBeNull();
+
+    // Multi-sample counter reset with speed change (slow warm-up, reset to 0, faster segment climbing from low values).
+    const multiSampleResetStream: ActivityStream = {
+      time: [0, 360, 361, 461, 561],
+      distance: [0, 900, 0, 500, 1_000],
+    };
+    const multiResetEffort = bestEffortForDistance(multiSampleResetStream, 1_000);
+    expect(multiResetEffort).not.toBeNull();
+    expect(multiResetEffort!.elapsedS).toBeCloseTo(200, 6);
   });
 
   it('computes exact full-stream best effort around a pause in a long (>500 sample) stream', () => {
