@@ -51,6 +51,54 @@ describe.each(ROUTES)('public shares via %s', (route) => {
     expect(result.data).not.toHaveProperty('userId');
   });
 
+  it('projects only explicitly allowlisted split keys in SQL', async () => {
+    const splitWithExtra = [
+      {
+        index: 0,
+        startS: 0,
+        endS: 300,
+        elapsedS: 300,
+        movingS: 295,
+        distanceM: 1000,
+        avgHeartRate: 145,
+        maxHeartRate: 162,
+        internalSecret: 'never-expose',
+      },
+    ];
+    const [withoutHr, withHr] = await rolledBack(
+      (fn) => withUserTx(api, claimsFor(USER_A), fn),
+      async (tx) => {
+        await tx.execute(
+          sql`update app.activity_streams set splits = ${JSON.stringify(splitWithExtra)}::jsonb
+              where activity_id = ${SEED_ACTIVITY_A}`,
+        );
+        const resNoHr = await tx.execute<{ data: { splits: Record<string, unknown>[] } }>(
+          sql`select app.public_activity_share(${SEED_TOKEN_A}) as data`,
+        );
+        await tx.execute(
+          sql`update app.activity_shares set include_heart_rate = true where activity_id = ${SEED_ACTIVITY_A}`,
+        );
+        const resWithHr = await tx.execute<{ data: { splits: Record<string, unknown>[] } }>(
+          sql`select app.public_activity_share(${SEED_TOKEN_A}) as data`,
+        );
+        return [resNoHr.rows[0]!.data.splits, resWithHr.rows[0]!.data.splits];
+      },
+    );
+    expect(withoutHr).toEqual([{ index: 0, startS: 0, endS: 300, elapsedS: 300, movingS: 295, distanceM: 1000 }]);
+    expect(withHr).toEqual([
+      {
+        index: 0,
+        startS: 0,
+        endS: 300,
+        elapsedS: 300,
+        movingS: 295,
+        distanceM: 1000,
+        avgHeartRate: 145,
+        maxHeartRate: 162,
+      },
+    ]);
+  });
+
   it('returns null after consent withdrawal, activity deletion, or account deletion request', async () => {
     const withdrawn = await rolledBack(
       (fn) => withUserTx(api, claimsFor(USER_A), fn),

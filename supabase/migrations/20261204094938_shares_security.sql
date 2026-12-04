@@ -69,20 +69,36 @@ create function app.public_activity_share(p_token pg_catalog.text) returns pg_ca
       'description', a.description,
       'avgHeartRate', case when sh.include_heart_rate then a.avg_heart_rate else null end,
       'maxHeartRate', case when sh.include_heart_rate then a.max_heart_rate else null end,
-      'splits', case
-        when sh.include_heart_rate then coalesce(st.splits, '[]'::pg_catalog.jsonb)
-        else coalesce(
-          (
-            select pg_catalog.jsonb_agg(
-              elem.value operator(pg_catalog.-) 'avgHeartRate' operator(pg_catalog.-) 'maxHeartRate'
-              order by elem.ordinality
-            )
-            from pg_catalog.jsonb_array_elements(coalesce(st.splits, '[]'::pg_catalog.jsonb))
-              with ordinality as elem(value, ordinality)
-          ),
-          '[]'::pg_catalog.jsonb
-        )
-      end,
+      'splits', coalesce(
+        (
+          select pg_catalog.jsonb_agg(
+            case
+              when sh.include_heart_rate then pg_catalog.jsonb_build_object(
+                'index', elem.value operator(pg_catalog.->) 'index',
+                'startS', elem.value operator(pg_catalog.->) 'startS',
+                'endS', elem.value operator(pg_catalog.->) 'endS',
+                'elapsedS', elem.value operator(pg_catalog.->) 'elapsedS',
+                'movingS', elem.value operator(pg_catalog.->) 'movingS',
+                'distanceM', elem.value operator(pg_catalog.->) 'distanceM',
+                'avgHeartRate', elem.value operator(pg_catalog.->) 'avgHeartRate',
+                'maxHeartRate', elem.value operator(pg_catalog.->) 'maxHeartRate'
+              )
+              else pg_catalog.jsonb_build_object(
+                'index', elem.value operator(pg_catalog.->) 'index',
+                'startS', elem.value operator(pg_catalog.->) 'startS',
+                'endS', elem.value operator(pg_catalog.->) 'endS',
+                'elapsedS', elem.value operator(pg_catalog.->) 'elapsedS',
+                'movingS', elem.value operator(pg_catalog.->) 'movingS',
+                'distanceM', elem.value operator(pg_catalog.->) 'distanceM'
+              )
+            end
+            order by elem.ordinality
+          )
+          from pg_catalog.jsonb_array_elements(coalesce(st.splits, '[]'::pg_catalog.jsonb))
+            with ordinality as elem(value, ordinality)
+        ),
+        '[]'::pg_catalog.jsonb
+      ),
       'routePolyline', case when sh.include_route then st.route_polyline else null end,
       'privacyZones', case
         when sh.include_route then coalesce(
