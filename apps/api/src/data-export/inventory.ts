@@ -23,6 +23,8 @@ export const EXPORTED_TABLES = [
   'user_thresholds',
   'activity_load',
   'daily_training_load',
+  'privacy_zones',
+  'activity_shares',
 ] as const;
 
 /**
@@ -31,6 +33,8 @@ export const EXPORTED_TABLES = [
  */
 export const OMITTED_COLUMNS: Readonly<Partial<Record<(typeof EXPORTED_TABLES)[number], readonly string[]>>> = {
   apple_tokens: ['refresh_token_ciphertext'],
+  // Live capability URL tokens never go into an export ZIP; the row still records which activities are shared.
+  activity_shares: ['token'],
 };
 
 /** Tables with a `user_id` that aren't exported, and why. */

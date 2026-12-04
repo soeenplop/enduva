@@ -23,6 +23,7 @@ import { createHttpLogger, loggerParams } from './logging/logging.js';
 import { MeModule } from './me/me.module.js';
 import { PrivacyLogModule } from './privacy-log/privacy-log.module.js';
 import { ProblemFilter } from './problem/problem.filter.js';
+import { SharesModule } from './shares/shares.module.js';
 import { SYNC_ENTITIES, type SyncEntity } from './sync/entity.js';
 import { SyncModule } from './sync/sync.module.js';
 import { TrainingLoadModule } from './training-load/training-load.controller.js';
@@ -60,6 +61,7 @@ export class AppModule {
         DataExportModule.register(env),
         SyncModule.register(options.syncEntities ?? SYNC_ENTITIES),
         ActivitiesModule.register(env),
+        SharesModule,
         TrainingLoadModule,
         AiModule.register(env),
         ContactModule.register(env),
