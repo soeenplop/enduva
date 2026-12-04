@@ -48,6 +48,14 @@ export const STANDARD_EFFORT_DISTANCES: Readonly<Record<EnduranceSport, readonly
   ],
 };
 
+/**
+ * All unique standard best-effort distances across all endurance sports, in ascending order. Computing and persisting
+ * these sport-agnostically on stream ingest ensures sport edits never stale stored personal-record efforts.
+ */
+export const ALL_STANDARD_EFFORT_DISTANCES_M: readonly number[] = [
+  400, 1_000, 5_000, 10_000, 20_000, 21_097.5, 40_000, 42_195,
+];
+
 /** Canonical display order of all personal record categories within a sport. */
 export const PERSONAL_RECORD_CATEGORY_ORDER: readonly PersonalRecordCategory[] = [
   'best_1k',
@@ -66,13 +74,25 @@ export const PERSONAL_RECORD_CATEGORY_ORDER: readonly PersonalRecordCategory[] =
 
 const SPORT_ORDER: readonly EnduranceSport[] = ['run', 'ride', 'hike', 'swim_pool', 'swim_open_water'];
 
-export interface BestEffort {
-  readonly category: BestEffortCategory;
+/**
+ * A backward drop larger than this in a device distance column is treated as a counter reset rather than GPS/sensor
+ * jitter — unless the immediately following non-dropped sample jumps back up faster than `GLITCH_RECOVERY_SPEED_MPS`.
+ */
+export const DISTANCE_RESET_DROP_M = 50;
+/** Minimum apparent recovery speed (180 km/h) that identifies a transient zero/low-value distance glitch. */
+export const GLITCH_RECOVERY_SPEED_MPS = 50;
+
+/** Sport-agnostic best effort for a single distance (persisted in `app.activity_streams.best_efforts`). */
+export interface DistanceBestEffort {
   readonly distanceM: number;
   /** Fastest elapsed time in seconds covering `distanceM`. */
   readonly elapsedS: number;
   readonly startS: number;
   readonly endS: number;
+}
+
+export interface BestEffort extends DistanceBestEffort {
+  readonly category: BestEffortCategory;
 }
 
 export interface ActivityRecordInput {
@@ -83,6 +103,9 @@ export interface ActivityRecordInput {
   readonly durationS: number;
   readonly distanceM: number | null;
   readonly elevationGainM: number | null;
+  /** Precomputed full-stream distance efforts (e.g. stored in `app.activity_streams.best_efforts`). */
+  readonly bestEfforts?: readonly DistanceBestEffort[] | undefined;
+  /** Full stream fallback when precomputed `bestEfforts` are absent (e.g. legacy rows). */
   readonly stream?: ActivityStream | undefined;
 }
 
@@ -97,35 +120,60 @@ export interface ComputedPersonalRecord {
   readonly achievedAt: string;
 }
 
-/** Enforces non-decreasing cumulative distance so noisy device samples cannot invert window lengths. */
-function monotonicDistance(values: readonly number[]): number[] {
+/**
+ * Unwraps cumulative distance into a monotonically non-decreasing series in O(n):
+ * - Small backward dips (`<= DISTANCE_RESET_DROP_M`) hold the running total so jitter never adds phantom distance.
+ * - Large drops (`> DISTANCE_RESET_DROP_M`) followed by an impossible jump back toward the prior high-water mark
+ *   (`> GLITCH_RECOVERY_SPEED_MPS`) are treated as transient sensor glitches and held without adding distance.
+ * - Otherwise a large drop is treated as a device counter reset (e.g. lap/sensor reset `[0, 900, 0, 900]` ->
+ *   `[0, 900, 900, 1800]`), preserving accumulated distance and counting subsequent progress cleanly.
+ */
+function unwrapDistance(time: readonly number[], values: readonly number[]): number[] {
+  const n = values.length;
   const out: number[] = [];
-  let max = values[0]!;
-  for (const v of values) {
-    if (v > max) max = v;
-    out.push(max);
+  if (n === 0) return out;
+  let acc = values[0]!;
+  let segmentHigh = values[0]!;
+  out.push(acc);
+
+  let i = 1;
+  while (i < n) {
+    const v = values[i]!;
+    if (v >= segmentHigh) {
+      acc += v - segmentHigh;
+      segmentHigh = v;
+      out.push(acc);
+      i++;
+    } else if (segmentHigh - v <= DISTANCE_RESET_DROP_M) {
+      out.push(acc);
+      i++;
+    } else {
+      let k = i + 1;
+      while (k < n && values[k]! === v) k++;
+      const next = k < n ? values[k]! : undefined;
+      const dt = k < n ? time[k]! - time[k - 1]! : 0;
+      const isGlitch =
+        next !== undefined &&
+        next >= segmentHigh - DISTANCE_RESET_DROP_M &&
+        dt > 0 &&
+        (next - v) / dt > GLITCH_RECOVERY_SPEED_MPS;
+      if (!isGlitch) segmentHigh = v;
+      while (i < k) {
+        out.push(acc);
+        i++;
+      }
+    }
   }
   return out;
 }
 
-/**
- * Fastest elapsed time to cover `targetDistanceM` anywhere inside a stream, using an O(n) two-pointer sliding window
- * with linear interpolation on both endpoints (checking windows anchored at every sample start and every sample end,
- * which covers the exact global optimum for any piecewise-linear distance curve).
- *
- * Elapsed time is used intentionally: pauses inside an effort count against a distance personal record.
- * Returns `null` when the stream has no distance data or does not cover `targetDistanceM`.
- */
-export function bestEffortForDistance(
-  stream: ActivityStream,
+function bestEffortOnDistance(
+  time: readonly number[],
+  dist: readonly number[],
   targetDistanceM: number,
 ): { readonly elapsedS: number; readonly startS: number; readonly endS: number } | null {
-  const { time } = stream;
-  if (time.length < 2 || !Number.isFinite(targetDistanceM) || targetDistanceM <= 0) return null;
-  const rawDistance = cumulativeDistance(stream);
-  if (rawDistance === null || rawDistance.length !== time.length) return null;
-  const dist = monotonicDistance(rawDistance);
   const n = dist.length;
+  if (n < 2 || !Number.isFinite(targetDistanceM) || targetDistanceM <= 0) return null;
   if (dist[n - 1]! - dist[0]! < targetDistanceM) return null;
 
   let best: { elapsedS: number; startS: number; endS: number } | null = null;
@@ -149,7 +197,7 @@ export function bestEffortForDistance(
     consider(time[i]!, tEnd);
   }
 
-  // Backward-anchored pass: window ends at sample `j`, starts at interpolated time `tStart`.
+  // Backward-anchored pass: window ends at sample `endIdx`, starts at interpolated time `tStart`.
   let i = 0;
   for (let endIdx = 1; endIdx < n; endIdx++) {
     const neededStart = dist[endIdx]! - targetDistanceM;
@@ -165,20 +213,61 @@ export function bestEffortForDistance(
   return best;
 }
 
-/** Computes all standard distance best efforts achievable from a single activity stream. */
+/**
+ * Fastest elapsed time to cover `targetDistanceM` anywhere inside a stream, using an O(n) two-pointer sliding window
+ * with linear interpolation on both endpoints (checking windows anchored at every sample start and every sample end,
+ * which covers the exact global optimum for any piecewise-linear distance curve).
+ *
+ * Elapsed time is used intentionally: pauses inside an effort count against a distance personal record.
+ * Returns `null` when the stream has no distance data or does not cover `targetDistanceM`.
+ */
+export function bestEffortForDistance(
+  stream: ActivityStream,
+  targetDistanceM: number,
+): { readonly elapsedS: number; readonly startS: number; readonly endS: number } | null {
+  const { time } = stream;
+  if (time.length < 2 || !Number.isFinite(targetDistanceM) || targetDistanceM <= 0) return null;
+  const rawDistance = cumulativeDistance(stream);
+  if (rawDistance === null || rawDistance.length !== time.length) return null;
+  return bestEffortOnDistance(time, unwrapDistance(time, rawDistance), targetDistanceM);
+}
+
+/**
+ * Computes best efforts for a list of distances in one distance-unwrapping pass over the full stream. Defaults to
+ * `ALL_STANDARD_EFFORT_DISTANCES_M` so results can be persisted sport-agnostically on stream ingest.
+ */
+export function bestEffortsForDistances(
+  stream: ActivityStream,
+  distancesM: readonly number[] = ALL_STANDARD_EFFORT_DISTANCES_M,
+): DistanceBestEffort[] {
+  const { time } = stream;
+  if (time.length < 2) return [];
+  const rawDistance = cumulativeDistance(stream);
+  if (rawDistance === null || rawDistance.length !== time.length) return [];
+  const dist = unwrapDistance(time, rawDistance);
+  const results: DistanceBestEffort[] = [];
+  for (const distanceM of distancesM) {
+    const effort = bestEffortOnDistance(time, dist, distanceM);
+    if (effort !== null) results.push({ distanceM, ...effort });
+  }
+  return results;
+}
+
+/** Computes all standard distance best efforts achievable from a single activity stream for a given sport. */
 export function bestEffortsFromStream(stream: ActivityStream, sport: EnduranceSport): BestEffort[] {
   const specs = STANDARD_EFFORT_DISTANCES[sport];
+  if (specs.length === 0) return [];
+  const byDistance = new Map(
+    bestEffortsForDistances(
+      stream,
+      specs.map((s) => s.distanceM),
+    ).map((effort) => [effort.distanceM, effort]),
+  );
   const results: BestEffort[] = [];
   for (const spec of specs) {
-    const effort = bestEffortForDistance(stream, spec.distanceM);
-    if (effort !== null) {
-      results.push({
-        category: spec.category,
-        distanceM: spec.distanceM,
-        elapsedS: effort.elapsedS,
-        startS: effort.startS,
-        endS: effort.endS,
-      });
+    const effort = byDistance.get(spec.distanceM);
+    if (effort !== null && effort !== undefined) {
+      results.push({ category: spec.category, ...effort });
     }
   }
   return results;
@@ -186,7 +275,8 @@ export function bestEffortsFromStream(stream: ActivityStream, sport: EnduranceSp
 
 /**
  * Aggregates personal records across a set of activities:
- * - Standard distance best efforts from each activity's stream (fastest elapsed time wins).
+ * - Standard distance best efforts from precomputed `bestEfforts` (matching the activity's current `sport`) or a
+ *   full-stream fallback (fastest elapsed time wins).
  * - Summary-level records per sport (`longest_distance`, `longest_duration`, `highest_elevation_gain`) from every
  *   activity, with or without streams (highest positive value wins).
  *
@@ -246,7 +336,24 @@ export function computePersonalRecords(activities: readonly ActivityRecordInput[
       );
     }
 
-    if (activity.stream !== undefined) {
+    if (activity.bestEfforts !== undefined) {
+      const specs = STANDARD_EFFORT_DISTANCES[activity.sport];
+      for (const spec of specs) {
+        const match = activity.bestEfforts.find((e) => Math.abs(e.distanceM - spec.distanceM) < 1e-6);
+        if (match !== undefined && Number.isFinite(match.elapsedS) && match.elapsedS > 0) {
+          consider(
+            {
+              ...base,
+              category: spec.category,
+              unit: 'seconds',
+              value: match.elapsedS,
+              distanceM: spec.distanceM,
+            },
+            true,
+          );
+        }
+      }
+    } else if (activity.stream !== undefined) {
       for (const effort of bestEffortsFromStream(activity.stream, activity.sport)) {
         consider(
           {

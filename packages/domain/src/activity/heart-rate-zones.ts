@@ -79,8 +79,19 @@ export function heartRateZone(boundaries: HeartRateZoneBoundaries, bpm: number):
 }
 
 /**
- * Seconds spent in each zone (`boundaries.length + 1` entries). Each heart-rate sample is held until the next one;
- * spans longer than `maxGapS` (auto-pause, sensor dropout) count towards no zone.
+ * Valid physiological range for an individual heart-rate sample in bpm. Distinct from `PLAUSIBLE_HR_BPM` (which has a
+ * 100 bpm floor for estimating HRmax): easy/recovery efforts legitimately drop to 40–95 bpm, while 0, negatives,
+ * `< 30` and `> 250` bpm are sensor dropouts or spikes and must not contribute to zone time.
+ */
+export const VALID_HR_SAMPLE_BPM = { min: 30, max: 250 } as const;
+
+const isValidHrSample = (bpm: number | null | undefined): bpm is number =>
+  bpm != null && Number.isFinite(bpm) && bpm >= VALID_HR_SAMPLE_BPM.min && bpm <= VALID_HR_SAMPLE_BPM.max;
+
+/**
+ * Seconds spent in each zone (`boundaries.length + 1` entries). Each valid heart-rate sample is held until the next
+ * one; invalid samples outside `VALID_HR_SAMPLE_BPM` are treated as missing (`null`), and spans longer than `maxGapS`
+ * (auto-pause, sensor dropout) count towards no zone.
  */
 export function timeInZones(
   stream: ActivityStream,
@@ -89,7 +100,8 @@ export function timeInZones(
 ): number[] {
   const seconds = Array.from({ length: boundaries.length + 1 }, () => 0);
   if (!stream.heartRate) return seconds;
-  for (const span of heldValues(stream.time, stream.heartRate, maxGapS)) {
+  const filtered = stream.heartRate.map((bpm) => (isValidHrSample(bpm) ? bpm : null));
+  for (const span of heldValues(stream.time, filtered, maxGapS)) {
     seconds[heartRateZone(boundaries, span.value)]! += span.endS - span.startS;
   }
   return seconds;

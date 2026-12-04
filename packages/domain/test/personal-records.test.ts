@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ALL_STANDARD_EFFORT_DISTANCES_M,
   bestEffortForDistance,
+  bestEffortsForDistances,
   bestEffortsFromStream,
   computePersonalRecords,
   type ActivityRecordInput,
@@ -69,6 +71,75 @@ describe('bestEffortForDistance', () => {
     expect(bestEffortForDistance({ time: [0, 100], distance: [0, 999] }, 1_000)).toBeNull();
     expect(bestEffortForDistance({ time: [0, 100] }, 1_000)).toBeNull();
     expect(bestEffortForDistance({ time: [0], distance: [2000] }, 1_000)).toBeNull();
+  });
+
+  it('unwraps device distance counter resets while rejecting small backward jitter and single-sample zero glitches', () => {
+    // True device counter reset: 0..900 m in 180 s (5 m/s), counter resets to 0 at t=181 s, then 0..900 m in 180 s.
+    const resetStream: ActivityStream = {
+      time: [0, 180, 181, 361],
+      distance: [0, 900, 0, 900],
+    };
+    const resetEffort = bestEffortForDistance(resetStream, 1_000);
+    expect(resetEffort).not.toBeNull();
+    // 1000 m across the 1 s reset boundary at 5 m/s takes 200 s moving + 1 s reset = 201 s.
+    expect(resetEffort!.elapsedS).toBeCloseTo(201, 6);
+
+    // Small backward jitter (5 m dip) does not inflate distance beyond the true 1000 m.
+    const jitterStream: ActivityStream = {
+      time: [0, 100, 101, 102, 200],
+      distance: [0, 500, 495, 505, 1000],
+    };
+    const jitterEffort = bestEffortForDistance(jitterStream, 1_000);
+    expect(jitterEffort).not.toBeNull();
+    expect(jitterEffort!.elapsedS).toBeCloseTo(200, 6);
+    expect(bestEffortForDistance(jitterStream, 1_001)).toBeNull();
+
+    // Single-sample zero glitch: [0, 900, 0, 905] at 1 s spacing must NOT become a 900 m teleport.
+    const glitchStream: ActivityStream = {
+      time: [0, 180, 181, 182],
+      distance: [0, 900, 0, 905],
+    };
+    expect(bestEffortForDistance(glitchStream, 1_000)).toBeNull();
+  });
+
+  it('computes exact full-stream best effort around a pause in a long (>500 sample) stream', () => {
+    // 400 s easy (2.5 m/s = 1000 m), 120 s pause (0 m/s), 200 s fast surge (5 m/s = 1000 m), 480 s easy (2.5 m/s = 1200 m).
+    // Total = 1201 samples (> 500 LTTB preview points).
+    const stream = piecewiseStream([
+      [400, 2.5],
+      [120, 0],
+      [200, 5.0],
+      [480, 2.5],
+    ]);
+    expect(stream.time.length).toBe(1201);
+    const effort = bestEffortForDistance(stream, 1_000);
+    expect(effort).not.toBeNull();
+    expect(effort!.elapsedS).toBeCloseTo(200, 6);
+    expect(effort!.startS).toBeCloseTo(520, 6);
+    expect(effort!.endS).toBeCloseTo(720, 6);
+  });
+});
+
+describe('bestEffortsForDistances', () => {
+  it('computes sport-agnostic efforts for ALL_STANDARD_EFFORT_DISTANCES_M and matches current sport on aggregation', () => {
+    const stream: ActivityStream = { time: [0, 2500], distance: [0, 25_000] };
+    const stored = bestEffortsForDistances(stream, ALL_STANDARD_EFFORT_DISTANCES_M);
+    expect(stored.map((e) => e.distanceM)).toEqual([400, 1_000, 5_000, 10_000, 20_000, 21_097.5]);
+
+    const asRide = computePersonalRecords([
+      {
+        id: '00000000-0000-4000-8000-000000000010',
+        sport: 'ride',
+        startedAt: '2026-10-01T08:00:00.000Z',
+        title: 'Reclassified ride',
+        durationS: 2500,
+        distanceM: 25_000,
+        elevationGainM: null,
+        bestEfforts: stored,
+      },
+    ]);
+    expect(asRide.map((r) => r.category)).toEqual(['best_20k', 'longest_distance', 'longest_duration']);
+    expect(asRide[0]!.value).toBeCloseTo(2000, 6);
   });
 });
 

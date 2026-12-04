@@ -109,3 +109,23 @@ test('heartRateZoneDistribution returns null without valid HR data or zoned dura
   // Recording gap exceeds maxGapS -> zero zoned seconds -> null.
   expect(heartRateZoneDistribution({ time: [0, 100], heartRate: [150, 155] }, { hrMax: 190 })).toBeNull();
 });
+
+test('excludes invalid HR samples (0, negative, <30, >250, NaN) while admitting legitimate easy-effort HR', () => {
+  // Exact scenario from review: [0, 300, 150] over [0, 10, 20] leaves only one valid point (150 at t=20), so 0 s total.
+  const onlyTrailingValid = { time: [0, 10, 20], heartRate: [0, 300, 150] };
+  expect(timeInZones(onlyTrailingValid, zonesFromMaxHeartRate(200))).toEqual([0, 0, 0, 0, 0]);
+  expect(heartRateZoneDistribution(onlyTrailingValid, { hrMax: 200 })).toBeNull();
+
+  // Mixed null, invalid (0, -5, 20, 300, NaN), valid easy-effort (55, 85 -> Z1) and hard-effort (180 -> Z4) with HRR.
+  const mixed = {
+    time: [0, 5, 10, 15, 20, 25, 30, 35, 40, 50],
+    heartRate: [0, 55, -5, 20, 85, 300, Number.NaN, null, 180, 180],
+  };
+  const dist = heartRateZoneDistribution(mixed, { hrMax: 200, hrRest: 50 });
+  expect(dist).not.toBeNull();
+  expect(dist!.basis).toBe('hr_reserve');
+  // Valid points: (5, 55), (20, 85), (40, 180), (50, 180).
+  // Spans: 5..20 (15 s @ 55 -> Z1), 20..40 (20 s @ 85 -> Z1), 40..50 (10 s @ 180 -> Z4 [170, 185)).
+  expect(dist!.totalSeconds).toBe(45);
+  expect(dist!.zones.map((z) => z.seconds)).toEqual([35, 0, 0, 10, 0]);
+});
