@@ -2001,6 +2001,113 @@
         }
       }
     },
+    "/v1/activities/records": {
+      "get": {
+        "operationId": "listPersonalRecords",
+        "summary": "Personal records across the user’s activities",
+        "description": "Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "sport",
+            "schema": {
+              "$ref": "#/components/schemas/ActivitySport"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The user’s personal records",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalRecordList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid sport filter",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/activities/{id}": {
       "get": {
         "operationId": "getActivity",
@@ -4823,6 +4930,95 @@
           "updatedAt"
         ]
       },
+      "PersonalRecordList": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonalRecord"
+            }
+          }
+        },
+        "required": [
+          "records"
+        ]
+      },
+      "PersonalRecord": {
+        "type": "object",
+        "properties": {
+          "sport": {
+            "$ref": "#/components/schemas/ActivitySport"
+          },
+          "category": {
+            "$ref": "#/components/schemas/PersonalRecordCategory"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/PersonalRecordUnit"
+          },
+          "value": {
+            "type": "number",
+            "description": "Seconds for duration and best efforts, metres for distance and elevation"
+          },
+          "distanceM": {
+            "description": "Target distance in metres for distance best efforts",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "activityId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "activityTitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "achievedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "sport",
+          "category",
+          "unit",
+          "value",
+          "distanceM",
+          "activityId",
+          "activityTitle",
+          "achievedAt"
+        ]
+      },
+      "PersonalRecordCategory": {
+        "type": "string",
+        "enum": [
+          "best_1k",
+          "best_5k",
+          "best_10k",
+          "best_half_marathon",
+          "best_marathon",
+          "best_20k",
+          "best_40k",
+          "best_400m",
+          "best_1000m",
+          "longest_distance",
+          "longest_duration",
+          "highest_elevation_gain"
+        ]
+      },
+      "PersonalRecordUnit": {
+        "type": "string",
+        "enum": [
+          "seconds",
+          "metres"
+        ]
+      },
       "Activity": {
         "type": "object",
         "properties": {
@@ -5101,6 +5297,9 @@
           },
           "streams": {
             "$ref": "#/components/schemas/ActivityStreams"
+          },
+          "heartRateZones": {
+            "$ref": "#/components/schemas/HeartRateZoneDistribution"
           }
         },
         "required": [
@@ -5259,6 +5458,93 @@
           "routePolyline",
           "splits",
           "updatedAt"
+        ]
+      },
+      "HeartRateZoneDistribution": {
+        "type": "object",
+        "properties": {
+          "basis": {
+            "$ref": "#/components/schemas/HeartRateZoneBasis"
+          },
+          "isEstimate": {
+            "type": "boolean",
+            "description": "True when any threshold used for the boundaries was estimated"
+          },
+          "hrMax": {
+            "type": "number"
+          },
+          "hrRest": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "totalSeconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "zones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeartRateZone"
+            }
+          }
+        },
+        "required": [
+          "basis",
+          "isEstimate",
+          "hrMax",
+          "hrRest",
+          "totalSeconds",
+          "zones"
+        ]
+      },
+      "HeartRateZoneBasis": {
+        "type": "string",
+        "enum": [
+          "hr_reserve",
+          "max_hr",
+          "observed_max_hr"
+        ]
+      },
+      "HeartRateZone": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "minBpm": {
+            "description": "Inclusive lower bound in bpm, or null for zone 1",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "maxBpm": {
+            "description": "Exclusive upper bound in bpm, or null for the top zone",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "share": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "zone",
+          "minBpm",
+          "maxBpm",
+          "seconds",
+          "share"
         ]
       },
       "ActivityImportList": {

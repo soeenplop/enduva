@@ -117,6 +117,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/activities`.
     /// - Remark: Generated from `#/paths//v1/activities/get(listActivities)`.
     func listActivities(_ input: Operations.listActivities.Input) async throws -> Operations.listActivities.Output
+    /// Personal records across the user’s activities
+    ///
+    /// Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport.
+    ///
+    /// - Remark: HTTP `GET /v1/activities/records`.
+    /// - Remark: Generated from `#/paths//v1/activities/records/get(listPersonalRecords)`.
+    func listPersonalRecords(_ input: Operations.listPersonalRecords.Input) async throws -> Operations.listPersonalRecords.Output
     /// One activity with its laps
     ///
     /// - Remark: HTTP `GET /v1/activities/{id}`.
@@ -412,6 +419,21 @@ extension APIProtocol {
         headers: Operations.listActivities.Input.Headers = .init()
     ) async throws -> Operations.listActivities.Output {
         try await listActivities(Operations.listActivities.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Personal records across the user’s activities
+    ///
+    /// Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport.
+    ///
+    /// - Remark: HTTP `GET /v1/activities/records`.
+    /// - Remark: Generated from `#/paths//v1/activities/records/get(listPersonalRecords)`.
+    public func listPersonalRecords(
+        query: Operations.listPersonalRecords.Input.Query = .init(),
+        headers: Operations.listPersonalRecords.Input.Headers = .init()
+    ) async throws -> Operations.listPersonalRecords.Output {
+        try await listPersonalRecords(Operations.listPersonalRecords.Input(
             query: query,
             headers: headers
         ))
