@@ -2,11 +2,13 @@ import { describe, expect, test } from 'vitest';
 
 import {
   decodePolyline,
+  distanceToSegmentMetres,
   haversineMetres,
   isPointInPrivacyZone,
   type LatLng,
   type PrivacyZoneArea,
   redactRoute,
+  segmentIntersectsPrivacyZone,
 } from '../src/index.js';
 
 // Berlin center reference (~52.52 N): 0.001 deg lat ≈ 111.2 m, 0.001 deg lng ≈ 67.7 m.
@@ -178,5 +180,95 @@ describe('redactRoute', () => {
 
     expect(isPointInPrivacyZone(target, [boundaryZone])).toBe(true);
     expect(isPointInPrivacyZone(offsetNorth(target, 1), [boundaryZone])).toBe(false);
+  });
+
+  test('splits when consecutive outside fixes cross a 100 m privacy zone without any point inside', () => {
+    const zoneCenter = offsetNorth(HOME, 500);
+    const smallZone: PrivacyZoneArea = { centerLat: zoneCenter[0], centerLng: zoneCenter[1], radiusM: 100 };
+
+    // South fixes: 200 m and 350 m (150 m from zone center -> outside)
+    // North fixes: 650 m and 800 m (150 m from zone center -> outside)
+    // Edge (350 m -> 650 m) crosses directly through the 100 m zone center!
+    const points = [200, 350, 650, 800].map((d) => offsetNorth(HOME, d));
+    for (const p of points) expect(isPointInPrivacyZone(p, [smallZone])).toBe(false);
+
+    const result = redactRoute(points, [smallZone]);
+
+    expect(result.segments).toEqual([
+      [points[0], points[1]],
+      [points[2], points[3]],
+    ]);
+    expect(result.segmentPolylines).toHaveLength(2);
+    expect(result.pointCount).toBe(4);
+    expect(result.redactedPointCount).toBe(0);
+    // Neither decoded polyline segment crosses the zone.
+    for (const poly of result.segmentPolylines) {
+      const decoded = decodePolyline(poly);
+      for (let i = 1; i < decoded.length; i++) {
+        expect(segmentIntersectsPrivacyZone(decoded[i - 1]!, decoded[i]!, [smallZone])).toBe(false);
+      }
+    }
+  });
+
+  test('drops a 2-point route whose only edge crosses a 100 m privacy zone', () => {
+    const smallZone: PrivacyZoneArea = { centerLat: HOME[0], centerLng: HOME[1], radiusM: 100 };
+    const south = offsetNorth(HOME, -150);
+    const north = offsetNorth(HOME, 150);
+
+    const result = redactRoute([south, north], [smallZone]);
+    expect(result).toEqual({
+      segments: [],
+      segmentPolylines: [],
+      bounds: null,
+      pointCount: 2,
+      redactedPointCount: 2,
+    });
+  });
+
+  test('splits a chord that clips through a zone even though both endpoints are outside', () => {
+    const smallZone: PrivacyZoneArea = { centerLat: HOME[0], centerLng: HOME[1], radiusM: 100 };
+    // Two points at (-80 m E, 80 m N) and (+80 m E, 80 m N): each is ~113 m from HOME (outside),
+    // while the chord passes 80 m north of HOME (inside the 100 m zone).
+    const west = offsetEast(offsetNorth(HOME, 80), -80);
+    const farWest = offsetEast(offsetNorth(HOME, 80), -200);
+    const east = offsetEast(offsetNorth(HOME, 80), 80);
+    const farEast = offsetEast(offsetNorth(HOME, 80), 200);
+
+    expect(haversineMetres(west[0], west[1], HOME[0], HOME[1])).toBeGreaterThan(100);
+    expect(haversineMetres(east[0], east[1], HOME[0], HOME[1])).toBeGreaterThan(100);
+    expect(distanceToSegmentMetres(HOME, west, east)).toBeLessThan(100);
+
+    const result = redactRoute([farWest, west, east, farEast], [smallZone]);
+    expect(result.segments).toEqual([
+      [farWest, west],
+      [east, farEast],
+    ]);
+  });
+
+  test('splits edges grazing within precision-5 rounding margin and handles antimeridian crossings', () => {
+    // Tangent edge passing 100.3 m north of a 100 m zone (within ~0.79 m precision-5 rounding margin).
+    const smallZone: PrivacyZoneArea = { centerLat: HOME[0], centerLng: HOME[1], radiusM: 100 };
+    const p1 = offsetEast(offsetNorth(HOME, 100.3), -200);
+    const p2 = offsetEast(offsetNorth(HOME, 100.3), -100);
+    const p3 = offsetEast(offsetNorth(HOME, 100.3), 100);
+    const p4 = offsetEast(offsetNorth(HOME, 100.3), 200);
+    const grazing = redactRoute([p1, p2, p3, p4], [smallZone]);
+    expect(grazing.segments).toEqual([
+      [p1, p2],
+      [p3, p4],
+    ]);
+
+    // Antimeridian crossing: west of 180° (+179.998) to east of 180° (-179.998) across a 100 m zone at 180°.
+    const antiZone: PrivacyZoneArea = { centerLat: 0, centerLng: 180, radiusM: 100 };
+    const antiPoints: LatLng[] = [
+      [0, 179.996],
+      [0, 179.998],
+      [0, -179.998],
+      [0, -179.996],
+    ];
+    expect(redactRoute(antiPoints, [antiZone]).segments).toEqual([
+      [antiPoints[0], antiPoints[1]],
+      [antiPoints[2], antiPoints[3]],
+    ]);
   });
 });
