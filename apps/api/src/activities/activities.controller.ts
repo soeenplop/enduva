@@ -205,7 +205,7 @@ export class ActivitiesController {
   async records(@RequestTx() tx: Transaction, @Query() query: unknown): Promise<PersonalRecordList> {
     const parsed = PersonalRecordsQuery.safeParse(query);
     if (!parsed.success) throw new ProblemException('bad_request');
-    return listPersonalRecords(tx, parsed.data.sport);
+    return listPersonalRecords(tx, this.storage, parsed.data.sport);
   }
 
   @Get(':id')

@@ -13,9 +13,13 @@ import {
   STREAM_FORMAT,
   SyncPushResponse,
 } from '@enduva/contracts';
+import { createDatabase, type Database } from '@enduva/db';
+import { bestEffortForDistance } from '@enduva/domain';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { PREVIEW_POINTS } from '../src/activities/streams.js';
 import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
 import { activityData } from './activity-fixtures.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
@@ -44,30 +48,81 @@ function steadyStream(distanceM: number, speedMps: number, hrAt?: (t: number) =>
   return gzipSync(JSON.stringify({ format: STREAM_FORMAT, time, distance, ...(heartRate ? { heartRate } : {}) }));
 }
 
+const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+
+/** Builds a 1 Hz stream with piecewise-constant speed segments `[durationS, speedMps]`. */
+function piecewiseStream(segments: readonly (readonly [number, number])[]) {
+  const time: number[] = [0];
+  const distance: number[] = [0];
+  let t = 0;
+  let d = 0;
+  for (const [durationS, speedMps] of segments) {
+    for (let s = 0; s < durationS; s++) {
+      t += 1;
+      d += speedMps;
+      time.push(t);
+      distance.push(d);
+    }
+  }
+  return { format: STREAM_FORMAT, time, distance };
+}
+
+/** Builds a 1 Hz GPS-only stream (heading due north) with piecewise-constant speed segments `[durationS, speedMps]`. */
+function piecewiseGpsStream(segments: readonly (readonly [number, number])[]) {
+  const time: number[] = [0];
+  const lat: number[] = [52.5];
+  const lng: number[] = [13.4];
+  let t = 0;
+  let d = 0;
+  for (const [durationS, speedMps] of segments) {
+    for (let s = 0; s < durationS; s++) {
+      t += 1;
+      d += speedMps;
+      time.push(t);
+      lat.push(52.5 + d / 111_195);
+      lng.push(13.4);
+    }
+  }
+  return { format: STREAM_FORMAT, time, lat, lng };
+}
+
 describe.skipIf(auth === undefined)('personal records & HR zones (e2e, local Supabase)', () => {
   let app: NestExpressApplication;
+  let appNoStorage: NestExpressApplication;
+  let admin: Database;
   let storage: Storage;
   const created: string[] = [];
 
   beforeAll(async () => {
     if (auth === undefined) return;
     const supabaseUrl = auth.issuer.replace(/\/auth\/v1$/, '');
+    const privacyLogUrl = await sharedPrivacyLogUrl();
     app = await createTestApp(
       testEnv({
         DATABASE_URL: LOCAL_POOLER_URL,
         AUTH_ISSUER: auth.issuer,
         SUPABASE_URL: supabaseUrl,
         SUPABASE_SECRET_KEY: auth.secretKey,
-        PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
+        PRIVACY_LOG_DATABASE_URL: privacyLogUrl,
       }),
     );
+    appNoStorage = await createTestApp(
+      testEnv({
+        DATABASE_URL: LOCAL_POOLER_URL,
+        AUTH_ISSUER: auth.issuer,
+        PRIVACY_LOG_DATABASE_URL: privacyLogUrl,
+      }),
+    );
+    admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
     storage = supabaseStorage(supabaseUrl, auth.secretKey);
   });
 
   afterAll(async () => {
     await app?.close();
+    await appNoStorage?.close();
     for (const userId of created) await deleteUserObjects(storage, userId).catch(() => undefined);
     await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
+    await admin?.$client.end();
   });
 
   const bearer = (user: Session) => `Bearer ${user.accessToken}`;
@@ -355,5 +410,87 @@ describe.skipIf(auth === undefined)('personal records & HR zones (e2e, local Sup
       .send({ title: 'Renamed HR run' });
     expect(patched.status).toBe(200);
     expect(Activity.parse(patched.body).heartRateZones?.basis).toBe('hr_reserve');
+
+    // 5. Without Storage configured, detail still succeeds and omits heartRateZones (never fabricates from preview).
+    const noStorageRes = await http(appNoStorage)
+      .get(`/v1/activities/${activityId}`)
+      .set('authorization', bearer(user));
+    expect(noStorageRes.status).toBe(200);
+    const noStorageBody = Activity.parse(noStorageRes.body);
+    expect(noStorageBody.streams?.preview['heartRate']).toBeDefined();
+    expect(noStorageBody.heartRateZones).toBeUndefined();
+  });
+
+  it('persists full-stream best efforts across pauses (>500 samples), GPS-only streams, stream replacement, and legacy null rows', async () => {
+    const user = await newUser();
+
+    // 1. Long stream (> PREVIEW_POINTS = 500 samples) with a 120 s pause right before a 200 s 1 km surge.
+    const longPauseStream = piecewiseStream([
+      [400, 2.5],
+      [120, 0],
+      [200, 5.0],
+      [480, 2.5],
+    ]);
+    expect(longPauseStream.time.length).toBeGreaterThan(PREVIEW_POINTS);
+    const exact1k = bestEffortForDistance(longPauseStream, 1_000)!;
+
+    const pauseRunId = await seed(
+      user,
+      activityData({
+        sport: 'run',
+        startedAt: '2026-10-01T08:00:00.000Z',
+        durationS: 1200,
+        distanceM: 3200,
+        title: 'Long stream with pause',
+      }),
+    );
+    await uploadStream(user, pauseRunId, gzipSync(JSON.stringify(longPauseStream)));
+
+    const afterPause = PersonalRecordList.parse(
+      (await http(app).get('/v1/activities/records').query({ sport: 'run' }).set('authorization', bearer(user))).body,
+    );
+    expect(afterPause.records.find((r) => r.category === 'best_1k')?.value).toBeCloseTo(exact1k.elapsedS, 6);
+
+    // 2. Replace the stream revision with a slower steady stream (250 s/km) and verify stored best_efforts update.
+    await uploadStream(user, pauseRunId, steadyStream(3200, 4.0));
+    const afterReplace = PersonalRecordList.parse(
+      (await http(app).get('/v1/activities/records').query({ sport: 'run' }).set('authorization', bearer(user))).body,
+    );
+    expect(afterReplace.records.find((r) => r.category === 'best_1k')?.value).toBeCloseTo(250, 6);
+
+    // 3. GPS-only stream (no distance channel) with fast 1 km surge straddling fixed 1 km split boundary (~200 s vs 300 s splits).
+    const gpsRunId = await seed(
+      user,
+      activityData({
+        sport: 'run',
+        startedAt: '2026-10-02T08:00:00.000Z',
+        durationS: 600,
+        distanceM: 2000,
+        title: 'GPS-only surge',
+      }),
+    );
+    const gpsStream = piecewiseGpsStream([
+      [200, 2.5],
+      [200, 5.0],
+      [200, 2.5],
+    ]);
+    await uploadStream(user, gpsRunId, gzipSync(JSON.stringify(gpsStream)));
+
+    const afterGps = PersonalRecordList.parse(
+      (await http(app).get('/v1/activities/records').query({ sport: 'run' }).set('authorization', bearer(user))).body,
+    );
+    const gpsBest1k = afterGps.records.find((r) => r.category === 'best_1k');
+    expect(gpsBest1k?.activityId).toBe(gpsRunId);
+    expect(gpsBest1k!.value).toBeGreaterThan(195);
+    expect(gpsBest1k!.value).toBeLessThan(205);
+
+    // 4. Legacy pre-migration row (`best_efforts IS NULL`): falls back to opening the full stream from Storage.
+    await admin.execute(sql`update app.activity_streams set best_efforts = null where activity_id = ${gpsRunId}`);
+    const afterLegacyNull = PersonalRecordList.parse(
+      (await http(app).get('/v1/activities/records').query({ sport: 'run' }).set('authorization', bearer(user))).body,
+    );
+    const legacyBest1k = afterLegacyNull.records.find((r) => r.category === 'best_1k');
+    expect(legacyBest1k?.activityId).toBe(gpsRunId);
+    expect(legacyBest1k!.value).toBeCloseTo(gpsBest1k!.value, 6);
   });
 });
