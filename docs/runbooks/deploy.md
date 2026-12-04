@@ -131,9 +131,13 @@ Traefik's address on the server with
 the whole network's subnet. If it's empty, every request appears to come from Traefik, so all clients share one
 throttle bucket. That is acceptable while only synthetic accounts exist, but set it before real users arrive.
 
-**Ingress logs:** Traefik's access log must stay off for these hosts, because `/auth/confirm` carries a single-use
-token in its query string (deploy README). Check under Dokploy → Web Server → Traefik that the configuration has no
-`accessLog` section, or one without query strings.
+**Ingress logs:** Traefik's access log must stay **off** for these hosts — never merely stripping query strings —
+because `/auth/confirm` carries a single-use token in its query string, public share URLs (`/s/<token>` on
+`app.enduva.de` and `/v1/shares/<token>` on `api.enduva.de`) carry the bearer share token in the request path, and
+`tiles.enduva.de` carries map viewport coordinates in the path (deploy README). Check under Dokploy → Web Server →
+Traefik that the configuration has no `accessLog` section (there is no field-exclusion or query-stripping fallback).
+On deploy, send a synthetic public share request (`GET https://api.enduva.de/v1/shares/<synthetic-token>`) and confirm
+Traefik's logs contain no line with the share path or token.
 
 ### Tile proxy
 
