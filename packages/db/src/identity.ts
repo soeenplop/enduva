@@ -37,6 +37,19 @@ export async function withUserTx<T>(
   return withIdentityTx(db, 'enduva_api', claims, fn, config);
 }
 
+/**
+ * Runs `fn` in one transaction as the API role, acting for **no** user (`request.jwt.claims` has no `sub`): every
+ * `own_rows` policy matches nothing, so only narrowly scoped public lookup functions granted to `enduva_api` (such as
+ * `app.public_activity_share`) can return data.
+ */
+export async function withPublicApiTx<T>(
+  db: Database,
+  fn: (tx: Transaction) => Promise<T>,
+  config?: PgTransactionConfig,
+): Promise<T> {
+  return withIdentityTx(db, 'enduva_api', { role: 'enduva_api' }, fn, config);
+}
+
 /** Runs `fn` in one transaction as the worker role, acting for the user a job belongs to. */
 export async function withWorkerTx<T>(
   db: Database,

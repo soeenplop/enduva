@@ -153,4 +153,16 @@ values
   ('0000000a-0000-4000-8000-00000000000a', '2026-01-01'),
   ('0000000b-0000-4000-8000-00000000000b', '2026-01-01');
 
+-- Privacy zones and public shares (task 1.10a): one zone and one share each (the second activity stays unshared).
+insert into app.privacy_zones (user_id, label, center_lat, center_lng, radius_m)
+values
+  ('0000000a-0000-4000-8000-00000000000a', 'Home A', 52.52, 13.4, 300),
+  ('0000000b-0000-4000-8000-00000000000b', 'Home B', 51.5074, -0.1278, 300);
+insert into app.activity_shares (activity_id, user_id, token, include_route, include_heart_rate)
+values
+  ('0000000a-0000-4000-8000-0000000000a4', '0000000a-0000-4000-8000-00000000000a',
+    'seed_share_token_user_a_0000000000000000001', false, false),
+  ('0000000b-0000-4000-8000-0000000000b4', '0000000b-0000-4000-8000-00000000000b',
+    'seed_share_token_user_b_0000000000000000002', false, false);
+
 select set_config('request.jwt.claims', '', false);

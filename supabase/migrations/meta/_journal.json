@@ -232,6 +232,20 @@
       "when": 1796296529635,
       "tag": "20261203111529_training_load_series_security",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796377776892,
+      "tag": "20261204094936_shares",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796377778342,
+      "tag": "20261204094938_shares_security",
+      "breakpoints": true
     }
   ]
 }

@@ -31,3 +31,4 @@ export {
   trainingLoadRecompute,
   userThresholds,
 } from './load.js';
+export { activityShares, privacyZones } from './share.js';
