@@ -157,6 +157,59 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PUT /v1/activities/{id}/streams`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/streams/put(putActivityStreams)`.
     func putActivityStreams(_ input: Operations.putActivityStreams.Input) async throws -> Operations.putActivityStreams.Output
+    /// The active public share link of an activity
+    ///
+    /// - Remark: HTTP `GET /v1/activities/{id}/share`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/share/get(getActivityShare)`.
+    func getActivityShare(_ input: Operations.getActivityShare.Input) async throws -> Operations.getActivityShare.Output
+    /// Create or update an explicit public share link for an activity
+    ///
+    /// Opt-in per activity; route and heart rate are hidden by default. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `PUT /v1/activities/{id}/share`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/share/put(putActivityShare)`.
+    func putActivityShare(_ input: Operations.putActivityShare.Input) async throws -> Operations.putActivityShare.Output
+    /// Revoke the public share link of an activity immediately
+    ///
+    /// Deletes the share so the public endpoint returns `404` right away. Works without consent.
+    ///
+    /// - Remark: HTTP `DELETE /v1/activities/{id}/share`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/share/delete(deleteActivityShare)`.
+    func deleteActivityShare(_ input: Operations.deleteActivityShare.Input) async throws -> Operations.deleteActivityShare.Output
+    /// Preview the redacted route for an activity before publishing
+    ///
+    /// Returns only the surviving route segments outside the user’s privacy zones and bounds derived strictly from them. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `POST /v1/activities/{id}/share/preview`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/share/preview/post(previewActivityShare)`.
+    func previewActivityShare(_ input: Operations.previewActivityShare.Input) async throws -> Operations.previewActivityShare.Output
+    /// The user’s privacy zones
+    ///
+    /// - Remark: HTTP `GET /v1/privacy-zones`.
+    /// - Remark: Generated from `#/paths//v1/privacy-zones/get(listPrivacyZones)`.
+    func listPrivacyZones(_ input: Operations.listPrivacyZones.Input) async throws -> Operations.listPrivacyZones.Output
+    /// Add a privacy zone (home, work) hidden from shared routes
+    ///
+    /// - Remark: HTTP `POST /v1/privacy-zones`.
+    /// - Remark: Generated from `#/paths//v1/privacy-zones/post(createPrivacyZone)`.
+    func createPrivacyZone(_ input: Operations.createPrivacyZone.Input) async throws -> Operations.createPrivacyZone.Output
+    /// Edit a privacy zone
+    ///
+    /// - Remark: HTTP `PATCH /v1/privacy-zones/{id}`.
+    /// - Remark: Generated from `#/paths//v1/privacy-zones/{id}/patch(updatePrivacyZone)`.
+    func updatePrivacyZone(_ input: Operations.updatePrivacyZone.Input) async throws -> Operations.updatePrivacyZone.Output
+    /// Remove a privacy zone
+    ///
+    /// - Remark: HTTP `DELETE /v1/privacy-zones/{id}`.
+    /// - Remark: Generated from `#/paths//v1/privacy-zones/{id}/delete(deletePrivacyZone)`.
+    func deletePrivacyZone(_ input: Operations.deletePrivacyZone.Input) async throws -> Operations.deletePrivacyZone.Output
+    /// Read a publicly shared activity by its opaque token
+    ///
+    /// Unauthenticated, strictly allowlisted, rate-limited and always served with `Cache-Control: no-store` (including `404`). Route is redacted dynamically against the owner’s current privacy zones.
+    ///
+    /// - Remark: HTTP `GET /v1/shares/{token}`.
+    /// - Remark: Generated from `#/paths//v1/shares/{token}/get(getPublicActivityShare)`.
+    func getPublicActivityShare(_ input: Operations.getPublicActivityShare.Input) async throws -> Operations.getPublicActivityShare.Output
     /// The user’s latest file imports
     ///
     /// - Remark: HTTP `GET /v1/activity-imports`.
@@ -513,6 +566,131 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// The active public share link of an activity
+    ///
+    /// - Remark: HTTP `GET /v1/activities/{id}/share`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/share/get(getActivityShare)`.
+    public func getActivityShare(
+        path: Operations.getActivityShare.Input.Path,
+        headers: Operations.getActivityShare.Input.Headers = .init()
+    ) async throws -> Operations.getActivityShare.Output {
+        try await getActivityShare(Operations.getActivityShare.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Create or update an explicit public share link for an activity
+    ///
+    /// Opt-in per activity; route and heart rate are hidden by default. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `PUT /v1/activities/{id}/share`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/share/put(putActivityShare)`.
+    public func putActivityShare(
+        path: Operations.putActivityShare.Input.Path,
+        headers: Operations.putActivityShare.Input.Headers = .init(),
+        body: Operations.putActivityShare.Input.Body
+    ) async throws -> Operations.putActivityShare.Output {
+        try await putActivityShare(Operations.putActivityShare.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Revoke the public share link of an activity immediately
+    ///
+    /// Deletes the share so the public endpoint returns `404` right away. Works without consent.
+    ///
+    /// - Remark: HTTP `DELETE /v1/activities/{id}/share`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/share/delete(deleteActivityShare)`.
+    public func deleteActivityShare(
+        path: Operations.deleteActivityShare.Input.Path,
+        headers: Operations.deleteActivityShare.Input.Headers = .init()
+    ) async throws -> Operations.deleteActivityShare.Output {
+        try await deleteActivityShare(Operations.deleteActivityShare.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Preview the redacted route for an activity before publishing
+    ///
+    /// Returns only the surviving route segments outside the user’s privacy zones and bounds derived strictly from them. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `POST /v1/activities/{id}/share/preview`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/share/preview/post(previewActivityShare)`.
+    public func previewActivityShare(
+        path: Operations.previewActivityShare.Input.Path,
+        headers: Operations.previewActivityShare.Input.Headers = .init(),
+        body: Operations.previewActivityShare.Input.Body
+    ) async throws -> Operations.previewActivityShare.Output {
+        try await previewActivityShare(Operations.previewActivityShare.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// The user’s privacy zones
+    ///
+    /// - Remark: HTTP `GET /v1/privacy-zones`.
+    /// - Remark: Generated from `#/paths//v1/privacy-zones/get(listPrivacyZones)`.
+    public func listPrivacyZones(headers: Operations.listPrivacyZones.Input.Headers = .init()) async throws -> Operations.listPrivacyZones.Output {
+        try await listPrivacyZones(Operations.listPrivacyZones.Input(headers: headers))
+    }
+    /// Add a privacy zone (home, work) hidden from shared routes
+    ///
+    /// - Remark: HTTP `POST /v1/privacy-zones`.
+    /// - Remark: Generated from `#/paths//v1/privacy-zones/post(createPrivacyZone)`.
+    public func createPrivacyZone(
+        headers: Operations.createPrivacyZone.Input.Headers = .init(),
+        body: Operations.createPrivacyZone.Input.Body
+    ) async throws -> Operations.createPrivacyZone.Output {
+        try await createPrivacyZone(Operations.createPrivacyZone.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Edit a privacy zone
+    ///
+    /// - Remark: HTTP `PATCH /v1/privacy-zones/{id}`.
+    /// - Remark: Generated from `#/paths//v1/privacy-zones/{id}/patch(updatePrivacyZone)`.
+    public func updatePrivacyZone(
+        path: Operations.updatePrivacyZone.Input.Path,
+        headers: Operations.updatePrivacyZone.Input.Headers = .init(),
+        body: Operations.updatePrivacyZone.Input.Body
+    ) async throws -> Operations.updatePrivacyZone.Output {
+        try await updatePrivacyZone(Operations.updatePrivacyZone.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Remove a privacy zone
+    ///
+    /// - Remark: HTTP `DELETE /v1/privacy-zones/{id}`.
+    /// - Remark: Generated from `#/paths//v1/privacy-zones/{id}/delete(deletePrivacyZone)`.
+    public func deletePrivacyZone(
+        path: Operations.deletePrivacyZone.Input.Path,
+        headers: Operations.deletePrivacyZone.Input.Headers = .init()
+    ) async throws -> Operations.deletePrivacyZone.Output {
+        try await deletePrivacyZone(Operations.deletePrivacyZone.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Read a publicly shared activity by its opaque token
+    ///
+    /// Unauthenticated, strictly allowlisted, rate-limited and always served with `Cache-Control: no-store` (including `404`). Route is redacted dynamically against the owner’s current privacy zones.
+    ///
+    /// - Remark: HTTP `GET /v1/shares/{token}`.
+    /// - Remark: Generated from `#/paths//v1/shares/{token}/get(getPublicActivityShare)`.
+    public func getPublicActivityShare(
+        path: Operations.getPublicActivityShare.Input.Path,
+        headers: Operations.getPublicActivityShare.Input.Headers = .init()
+    ) async throws -> Operations.getPublicActivityShare.Output {
+        try await getPublicActivityShare(Operations.getPublicActivityShare.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// The user’s latest file imports

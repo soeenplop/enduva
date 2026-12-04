@@ -350,6 +350,7 @@ export class ActivitiesController {
       sql`update app.activities set deleted_at = now() where id = ${id} and deleted_at is null`,
     );
     if ((rowCount ?? 0) === 0) throw new ProblemException('not_found');
+    await tx.execute(sql`delete from app.activity_shares where activity_id = ${id}`);
     await refreshActivityLoad(tx, id);
   }
 }

@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   ApiResponseError,
   createActivityImport,
+  deleteActivityShare,
   deleteMe,
+  deletePrivacyZone,
   downloadDataExport,
   getHealth,
   getMe,
@@ -82,6 +84,33 @@ describe('generated client', () => {
     expect(calls[0]?.method).toBe('DELETE');
     expect(await calls[0]?.text()).toBe('{"confirmation":"DELETE"}');
     expect(res).toMatchObject({ status: 202, data: undefined });
+  });
+
+  it('returns no body for empty 204 DELETE responses (deletePrivacyZone, deleteActivityShare)', async () => {
+    const zoneId = '0b5f8f6e-6c1e-4b7a-9d6a-3d1f1f3b2c4a';
+    const activityId = '1b5f8f6e-6c1e-4b7a-9d6a-3d1f1f3b2c4b';
+
+    const zoneStub = stub(204, undefined, { 'cache-control': 'no-store' });
+    const zoneRes = await deletePrivacyZone(zoneId, {
+      baseUrl: 'http://h',
+      accessToken: 'token',
+      fetch: zoneStub.fetch,
+    });
+    expect(zoneStub.calls[0]?.method).toBe('DELETE');
+    expect(zoneStub.calls[0]?.url).toBe(`http://h/v1/privacy-zones/${zoneId}`);
+    expect(zoneRes).toMatchObject({ status: 204, data: undefined });
+    expect(zoneRes.headers.get('cache-control')).toBe('no-store');
+
+    const shareStub = stub(204, undefined, { 'cache-control': 'no-store' });
+    const shareRes = await deleteActivityShare(activityId, {
+      baseUrl: 'http://h',
+      accessToken: 'token',
+      fetch: shareStub.fetch,
+    });
+    expect(shareStub.calls[0]?.method).toBe('DELETE');
+    expect(shareStub.calls[0]?.url).toBe(`http://h/v1/activities/${activityId}/share`);
+    expect(shareRes).toMatchObject({ status: 204, data: undefined });
+    expect(shareRes.headers.get('cache-control')).toBe('no-store');
   });
 
   it('returns the JSON body of a 201 POST (createActivityImport)', async () => {

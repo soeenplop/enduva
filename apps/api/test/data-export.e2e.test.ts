@@ -78,9 +78,17 @@ describe.skipIf(auth === undefined)('data export (e2e, local Supabase)', () => {
       sql`insert into app.sync_mutations (user_id, mutation_id, entity_id, op, status, reason)
           values (${userId}, gen_random_uuid(), gen_random_uuid(), 'delete', 'rejected', 'unknown_entity')`,
     );
-    await seedActivity(admin, userId);
+    const activityId = await seedActivity(admin, userId);
     await seedThresholds(admin, userId);
     await admin.execute(sql`insert into app.activity_imports (user_id, time_zone) values (${userId}, 'UTC')`);
+    await admin.execute(
+      sql`insert into app.privacy_zones (user_id, label, center_lat, center_lng, radius_m)
+          values (${userId}, 'Home', 52.52, 13.4, 300)`,
+    );
+    await admin.execute(
+      sql`insert into app.activity_shares (activity_id, user_id, token, include_route, include_heart_rate)
+          values (${activityId}, ${userId}, ${`secret_share_token_${userId.replaceAll('-', '')}`}, false, false)`,
+    );
     const encoder = new TextEncoder();
     await deps.storage.upload(FILES_BUCKET, `${userId}/a.txt`, encoder.encode(`a of ${userId}`), 'text/plain');
     await deps.storage.upload(
@@ -139,6 +147,8 @@ describe.skipIf(auth === undefined)('data export (e2e, local Supabase)', () => {
     const appleRows = JSON.parse(strFromU8(entries['data/apple_tokens.json']!)) as Record<string, unknown>[];
     expect(appleRows.map((row) => row['client_id'])).toEqual(['de.enduva.web']);
     expect(strFromU8(entries['data/apple_tokens.json']!)).not.toContain('secret-ciphertext');
+    // The activity share row is exported, its live capability URL token isn't.
+    expect(strFromU8(entries['data/activity_shares.json']!)).not.toContain('secret_share_token_');
     expect(strFromU8(entries[`files/${FILES_BUCKET}/a.txt`]!)).toBe(`a of ${user}`);
     expect(entries[`files/${FILES_BUCKET}/run/1.fit`]).toEqual(new Uint8Array([1, 2, 3]));
     expect(strFromU8(entries['manifest.json']!)).not.toContain(other);

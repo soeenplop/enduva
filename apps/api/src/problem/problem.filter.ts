@@ -56,6 +56,8 @@ export class ProblemFilter implements ExceptionFilter {
     }
     // RFC 6750: a 401 names the scheme the client must authenticate with, and no more.
     if (body.status === 401) response.setHeader('WWW-Authenticate', 'Bearer');
+    // Error responses (including 404 on revoked public share links and private media) must never be cached.
+    response.setHeader('Cache-Control', 'no-store');
     response.status(body.status).type(PROBLEM_CONTENT_TYPE).send(JSON.stringify(body));
   }
 

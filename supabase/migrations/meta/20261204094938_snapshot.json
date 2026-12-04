@@ -1,6 +1,6 @@
 {
-  "id": "5ad42495-9602-41fc-8185-8cbc7090d58d",
-  "prevId": "6af9a4f2-cb8d-4335-be2e-b08fdd4fb5e0",
+  "id": "ca413439-914b-4b32-8e91-690ab2c19703",
+  "prevId": "e6d402b8-b5f1-4871-b850-1ff194488efa",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -666,6 +666,132 @@
       },
       "isRLSEnabled": false
     },
+    "app.activity_shares": {
+      "name": "activity_shares",
+      "schema": "app",
+      "columns": {
+        "activity_id": {
+          "name": "activity_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "include_route": {
+          "name": "include_route",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "include_heart_rate": {
+          "name": "include_heart_rate",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "activity_shares_token_key": {
+          "name": "activity_shares_token_key",
+          "columns": [
+            {
+              "expression": "token",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "activity_shares_user_id_idx": {
+          "name": "activity_shares_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "activity_shares_user_id_profiles_user_id_fk": {
+          "name": "activity_shares_user_id_profiles_user_id_fk",
+          "tableFrom": "activity_shares",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "profiles",
+          "schemaTo": "app",
+          "columnsTo": [
+            "user_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "activity_shares_activity_id_user_id_activities_id_user_id_fk": {
+          "name": "activity_shares_activity_id_user_id_activities_id_user_id_fk",
+          "tableFrom": "activity_shares",
+          "columnsFrom": [
+            "activity_id",
+            "user_id"
+          ],
+          "tableTo": "activities",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "activity_shares_token_check": {
+          "name": "activity_shares_token_check",
+          "value": "length(\"app\".\"activity_shares\".\"token\") between 32 and 128 and \"app\".\"activity_shares\".\"token\" ~ '^[A-Za-z0-9_-]+$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "app.activity_streams": {
       "name": "activity_streams",
       "schema": "app",
@@ -718,12 +844,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'[]'::jsonb"
-        },
-        "best_efforts": {
-          "name": "best_efforts",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
         },
         "revision": {
           "name": "revision",
@@ -799,10 +919,6 @@
         "activity_streams_splits_check": {
           "name": "activity_streams_splits_check",
           "value": "jsonb_typeof(\"app\".\"activity_streams\".\"splits\") = 'array'"
-        },
-        "activity_streams_best_efforts_check": {
-          "name": "activity_streams_best_efforts_check",
-          "value": "\"app\".\"activity_streams\".\"best_efforts\" is null or jsonb_typeof(\"app\".\"activity_streams\".\"best_efforts\") = 'array'"
         }
       },
       "isRLSEnabled": false
@@ -1477,6 +1593,124 @@
         "privacy_log_binding_singleton_check": {
           "name": "privacy_log_binding_singleton_check",
           "value": "\"app\".\"privacy_log_binding\".\"singleton\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.privacy_zones": {
+      "name": "privacy_zones",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "center_lat": {
+          "name": "center_lat",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "center_lng": {
+          "name": "center_lng",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "radius_m": {
+          "name": "radius_m",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "privacy_zones_user_id_idx": {
+          "name": "privacy_zones_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "privacy_zones_user_id_profiles_user_id_fk": {
+          "name": "privacy_zones_user_id_profiles_user_id_fk",
+          "tableFrom": "privacy_zones",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "profiles",
+          "schemaTo": "app",
+          "columnsTo": [
+            "user_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "privacy_zones_label_check": {
+          "name": "privacy_zones_label_check",
+          "value": "length(btrim(\"app\".\"privacy_zones\".\"label\")) between 1 and 80 and length(\"app\".\"privacy_zones\".\"label\") <= 80"
+        },
+        "privacy_zones_lat_check": {
+          "name": "privacy_zones_lat_check",
+          "value": "\"app\".\"privacy_zones\".\"center_lat\" between -90 and 90"
+        },
+        "privacy_zones_lng_check": {
+          "name": "privacy_zones_lng_check",
+          "value": "\"app\".\"privacy_zones\".\"center_lng\" between -180 and 180"
+        },
+        "privacy_zones_radius_m_check": {
+          "name": "privacy_zones_radius_m_check",
+          "value": "\"app\".\"privacy_zones\".\"radius_m\" between 100 and 5000"
         }
       },
       "isRLSEnabled": false

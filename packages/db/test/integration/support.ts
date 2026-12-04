@@ -112,8 +112,10 @@ export interface Access {
 export interface TableCase {
   readonly name:
     | 'activities'
+    | 'activity_shares'
     | 'activity_streams'
     | 'activity_imports'
+    | 'privacy_zones'
     | 'user_thresholds'
     | 'activity_load'
     | 'daily_training_load'
@@ -306,6 +308,27 @@ export const TABLE_CASES: readonly TableCase[] = [
     access: {
       enduva_api: { insert: true, set: 'from_date = from_date', delete: false },
       enduva_worker: { insert: true, set: 'from_date = from_date', delete: true },
+    },
+  },
+  {
+    name: 'privacy_zones',
+    newRow: (userId) =>
+      sql`(user_id, label, center_lat, center_lng, radius_m) values (${userId}, 'Work', 52.5, 13.4, 250)`,
+    freshUser: undefined,
+    access: {
+      enduva_api: { insert: true, set: 'label = label', delete: true },
+      enduva_worker: { insert: false, ...NO_UPDATE_OR_DELETE },
+    },
+  },
+  {
+    name: 'activity_shares',
+    newRow: (userId) =>
+      sql`(activity_id, user_id, token, include_route, include_heart_rate)
+          values (${STREAMLESS_ACTIVITY[userId] ?? null}, ${userId}, replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), false, false)`,
+    freshUser: undefined,
+    access: {
+      enduva_api: { insert: true, set: 'include_route = include_route', delete: true },
+      enduva_worker: { insert: false, ...NO_UPDATE_OR_DELETE },
     },
   },
 ];

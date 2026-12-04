@@ -10,6 +10,7 @@ export * from './activity/moving-time.js';
 export * from './activity/pace.js';
 export * from './activity/personal-records.js';
 export * from './activity/polyline.js';
+export * from './activity/privacy-zones.js';
 export * from './activity/splits.js';
 export * from './activity/stream.js';
 export * from './load/methods.js';

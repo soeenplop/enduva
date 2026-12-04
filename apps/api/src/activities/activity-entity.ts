@@ -1,4 +1,5 @@
 import { ActivityData } from '@enduva/contracts';
+import { sql } from 'drizzle-orm';
 
 import { hasActiveConsent } from '../consent/consent.js';
 import type { SyncEntity } from '../sync/entity.js';
@@ -43,6 +44,11 @@ export const activityEntity: SyncEntity = {
   columns: ACTIVITY_COLUMNS,
   admit: async (tx, op) =>
     op === 'delete' || (await hasActiveConsent(tx, 'health_data')) ? undefined : 'consent_required',
-  // Load on ingest (ADR-0006): from the summary until the stream arrives.
-  afterApply: (tx, row) => refreshActivityLoad(tx, row.id),
+  // Revoke any active share when tombstoned so a later sync restore never silently re-exposes it, and refresh load.
+  afterApply: async (tx, row) => {
+    if (row.deleted_at !== null) {
+      await tx.execute(sql`delete from app.activity_shares where activity_id = ${row.id}`);
+    }
+    await refreshActivityLoad(tx, row.id);
+  },
 };
