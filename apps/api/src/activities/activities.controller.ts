@@ -27,6 +27,9 @@ import {
   type ActivityStreams,
   type ActivitySummary,
   ActivityUpdate,
+  type HeartRateZoneDistribution,
+  type PersonalRecordList,
+  PersonalRecordsQuery,
   STREAM_MAX_UPLOAD_BYTES,
 } from '@enduva/contracts';
 import type { Database, Transaction } from '@enduva/db';
@@ -44,6 +47,7 @@ import { ProblemException } from '../problem/problem.js';
 import type { Storage } from '../storage/storage.js';
 import { refreshActivityLoad } from '../training-load/activity-load.js';
 import { ACTIVITY_COLUMNS } from './activity-entity.js';
+import { listPersonalRecords, loadHeartRateZones } from './records.js';
 import {
   openCurrentStream,
   parseStream,
@@ -118,10 +122,11 @@ const streamsOf = (row: StreamRow): ActivityStreams => ({
   updatedAt: row.updated_at,
 });
 
-const detail = (row: Row, streams?: StreamRow | null): Activity => ({
+const detail = (row: Row, streams?: StreamRow | null, heartRateZones?: HeartRateZoneDistribution): Activity => ({
   ...summary(row),
   laps: row['laps'] as Activity['laps'],
   ...(streams ? { streams: streamsOf(streams) } : {}),
+  ...(heartRateZones ? { heartRateZones } : {}),
 });
 
 async function streamRow(tx: Transaction, id: string): Promise<StreamRow | undefined> {
@@ -150,12 +155,18 @@ function decodeCursor(token: string): z.output<typeof CursorWire> {
 
 const encodeCursor = (row: Row) => Buffer.from(JSON.stringify({ s: row.started_at, i: row.id })).toString('base64url');
 
-async function liveRow(tx: Transaction, id: string, lock = false): Promise<Row | undefined> {
-  const { rows } = await tx.execute<{ row: Row }>(
-    sql`select to_jsonb(a) as row from app.activities a where a.id = ${id} and a.deleted_at is null
+async function liveRow(
+  tx: Transaction,
+  id: string,
+  lock = false,
+): Promise<{ readonly row: Row; readonly localDate: string } | undefined> {
+  const { rows } = await tx.execute<{ row: Row; local_date: string }>(
+    sql`select to_jsonb(a) as row, app.local_date(a.started_at, a.time_zone)::text as local_date
+        from app.activities a where a.id = ${id} and a.deleted_at is null
         ${lock ? sql`for update` : sql``}`,
   );
-  return rows[0]?.row;
+  const found = rows[0];
+  return found === undefined ? undefined : { row: found.row, localDate: found.local_date };
 }
 
 @Controller('activities')
@@ -188,6 +199,15 @@ export class ActivitiesController {
     return { items: page.map(summary), nextCursor: rows.length > limit && last ? encodeCursor(last) : null };
   }
 
+  /** Personal records across the user's live activities (best efforts from streams + summary records). */
+  @Get('records')
+  @Header('Cache-Control', 'no-store')
+  async records(@RequestTx() tx: Transaction, @Query() query: unknown): Promise<PersonalRecordList> {
+    const parsed = PersonalRecordsQuery.safeParse(query);
+    if (!parsed.success) throw new ProblemException('bad_request');
+    return listPersonalRecords(tx, parsed.data.sport);
+  }
+
   @Get(':id')
   @Header('Cache-Control', 'no-store')
   async get(
@@ -195,11 +215,18 @@ export class ActivitiesController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Res({ passthrough: true }) response: Response,
   ): Promise<Activity> {
-    const row = await liveRow(tx, id);
-    if (row === undefined) throw new ProblemException('not_found');
+    const found = await liveRow(tx, id);
+    if (found === undefined) throw new ProblemException('not_found');
+    const { row, localDate } = found;
     const streams = await streamRow(tx, row.id);
+    const heartRateZones = await loadHeartRateZones(
+      tx,
+      this.storage,
+      { id: row.id, localDate, maxHeartRate: (row['max_heart_rate'] as number | null) ?? null },
+      streams,
+    );
     response.setHeader('ETag', detailEtag(row, streams));
-    return detail(row, streams);
+    return detail(row, streams, heartRateZones);
   }
 
   /**
@@ -280,8 +307,9 @@ export class ActivitiesController {
     if (!parsed.success) throw new ProblemException('bad_request');
     await assertHealthDataConsent(tx);
     await tx.execute(sql`select app.sync_begin()`);
-    const current = await liveRow(tx, id, true);
-    if (current === undefined) throw new ProblemException('not_found');
+    const found = await liveRow(tx, id, true);
+    if (found === undefined) throw new ProblemException('not_found');
+    const { row: current, localDate } = found;
     const streams = await streamRow(tx, current.id);
     if (ifMatch.trim() !== detailEtag(current, streams)) throw new ProblemException('precondition_failed');
     const changes = Object.entries(parsed.data).map(
@@ -299,8 +327,14 @@ export class ActivitiesController {
             )
           ).rows[0]!.row;
     if (changes.length > 0) await refreshActivityLoad(tx, row.id);
+    const heartRateZones = await loadHeartRateZones(
+      tx,
+      this.storage,
+      { id: row.id, localDate, maxHeartRate: (row['max_heart_rate'] as number | null) ?? null },
+      streams,
+    );
     response.setHeader('ETag', detailEtag(row, streams));
-    return detail(row, streams);
+    return detail(row, streams, heartRateZones);
   }
 
   /**
