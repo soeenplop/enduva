@@ -3,6 +3,7 @@ import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import type { Outcome, StrengthError } from './outcome';
 import { getExerciseDetail, searchExercises } from './exercises.functions';
 import { getRoutineDetail, getRoutineOverview } from './routines.functions';
+import { getWorkoutDetail, getWorkoutPage } from './workouts.functions';
 
 /**
  * A read's answer for a page: the data, `not_found`, or what `useAccountGuard` follows (null when signed out,
@@ -71,4 +72,21 @@ export const routineQuery = (userId: string, id: string) =>
   queryOptions({
     queryKey: ['routines', userId, 'detail', id],
     queryFn: () => read(getRoutineDetail({ data: { userId, id } })),
+  });
+
+/** The workout history, page by page. */
+export const workoutPagesQuery = (userId: string) =>
+  infiniteQueryOptions({
+    queryKey: ['workouts', userId, 'pages'],
+    queryFn: ({ pageParam }) =>
+      read(getWorkoutPage({ data: { userId, ...(pageParam !== undefined && { offset: pageParam }) } })),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (last) =>
+      typeof last === 'object' && last !== null ? (last.nextOffset ?? undefined) : undefined,
+  });
+
+export const workoutQuery = (userId: string, id: string) =>
+  queryOptions({
+    queryKey: ['workouts', userId, 'detail', id],
+    queryFn: () => read(getWorkoutDetail({ data: { userId, id } })),
   });

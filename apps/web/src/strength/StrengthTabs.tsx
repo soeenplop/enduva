@@ -10,6 +10,7 @@ export function StrengthTabs() {
     <nav aria-label={m.strength_tabs()} className="mx-auto flex w-full max-w-4xl flex-wrap gap-2">
       {(
         [
+          ['/strength/workouts', m.workouts_title()],
           ['/strength/routines', m.routines_title()],
           ['/strength/exercises', m.exercises_title()],
         ] as const
