@@ -1173,7 +1173,7 @@ extension Components {
             public var title: Swift.String
             /// - Remark: Generated from `#/components/schemas/Problem/status`.
             public var status: Swift.Int
-            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, forbidden, consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable
+            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable
             ///
             /// - Remark: Generated from `#/components/schemas/Problem/code`.
             public var code: Swift.String
@@ -1185,7 +1185,7 @@ extension Components {
             ///   - _type: `about:blank`: `title` is the status phrase and `code` tells errors apart
             ///   - title:
             ///   - status:
-            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, forbidden, consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable
+            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable
             ///   - detail:
             public init(
                 _type: Swift.String,
@@ -2577,6 +2577,101 @@ extension Components {
                 case maxBpm
                 case seconds
                 case share
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityAnalysis`.
+        public struct ActivityAnalysis: Codable, Hashable, Sendable {
+            /// `none`: never requested. `pending`: being written. `ready`: `text` is set. `failed`: the model gave no usable answer; regenerate to retry. `unavailable`: see `reason`
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityAnalysis/status`.
+            @frozen public enum statusPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case none = "none"
+                case pending = "pending"
+                case ready = "ready"
+                case failed = "failed"
+                case unavailable = "unavailable"
+            }
+            /// `none`: never requested. `pending`: being written. `ready`: `text` is set. `failed`: the model gave no usable answer; regenerate to retry. `unavailable`: see `reason`
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityAnalysis/status`.
+            public var status: Components.Schemas.ActivityAnalysis.statusPayload
+            /// Why it is `unavailable`: `not_configured` (AI is switched off on the server) or `ai_consent_required` (no active AI training/coach consent)
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityAnalysis/reason`.
+            @frozen public enum reasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case not_configured = "not_configured"
+                case ai_consent_required = "ai_consent_required"
+            }
+            /// Why it is `unavailable`: `not_configured` (AI is switched off on the server) or `ai_consent_required` (no active AI training/coach consent)
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityAnalysis/reason`.
+            public var reason: Components.Schemas.ActivityAnalysis.reasonPayload?
+            /// The analysis, when `ready`. Plain text, not medical advice
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityAnalysis/text`.
+            public var text: Swift.String?
+            /// The language it was written in
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityAnalysis/locale`.
+            @frozen public enum localePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case de = "de"
+                case en = "en"
+            }
+            /// The language it was written in
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityAnalysis/locale`.
+            public var locale: Components.Schemas.ActivityAnalysis.localePayload?
+            /// The prompt that wrote it, `<id>@<version>`
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityAnalysis/prompt`.
+            public var prompt: Swift.String?
+            /// The model that wrote it
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityAnalysis/model`.
+            public var model: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ActivityAnalysis/requestedAt`.
+            public var requestedAt: Foundation.Date?
+            /// - Remark: Generated from `#/components/schemas/ActivityAnalysis/completedAt`.
+            public var completedAt: Foundation.Date?
+            /// Creates a new `ActivityAnalysis`.
+            ///
+            /// - Parameters:
+            ///   - status: `none`: never requested. `pending`: being written. `ready`: `text` is set. `failed`: the model gave no usable answer; regenerate to retry. `unavailable`: see `reason`
+            ///   - reason: Why it is `unavailable`: `not_configured` (AI is switched off on the server) or `ai_consent_required` (no active AI training/coach consent)
+            ///   - text: The analysis, when `ready`. Plain text, not medical advice
+            ///   - locale: The language it was written in
+            ///   - prompt: The prompt that wrote it, `<id>@<version>`
+            ///   - model: The model that wrote it
+            ///   - requestedAt:
+            ///   - completedAt:
+            public init(
+                status: Components.Schemas.ActivityAnalysis.statusPayload,
+                reason: Components.Schemas.ActivityAnalysis.reasonPayload? = nil,
+                text: Swift.String? = nil,
+                locale: Components.Schemas.ActivityAnalysis.localePayload? = nil,
+                prompt: Swift.String? = nil,
+                model: Swift.String? = nil,
+                requestedAt: Foundation.Date? = nil,
+                completedAt: Foundation.Date? = nil
+            ) {
+                self.status = status
+                self.reason = reason
+                self.text = text
+                self.locale = locale
+                self.prompt = prompt
+                self.model = model
+                self.requestedAt = requestedAt
+                self.completedAt = completedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case status
+                case reason
+                case text
+                case locale
+                case prompt
+                case model
+                case requestedAt
+                case completedAt
             }
         }
         /// - Remark: Generated from `#/components/schemas/ActivityShare`.

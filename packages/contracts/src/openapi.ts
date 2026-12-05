@@ -11,6 +11,7 @@ import {
   PersonalRecordList,
   PersonalRecordsQuery,
 } from './activity.js';
+import { ActivityAnalysis } from './ai.js';
 import { ActivityImport, ActivityImportCreate, ActivityImportList, ActivityImportUpload } from './activity-import.js';
 import { AppleStatus, AppleTokenGrant } from './apple.js';
 import { Consent, ConsentList, ConsentPurpose, ConsentUpdate } from './consent.js';
@@ -465,6 +466,40 @@ export const openApiDocument = createDocument(
             '204': { description: 'Deleted', headers: z.object({ 'Cache-Control': noStore }) },
             '404': problem('`not_found`'),
             ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/activities/{id}/analysis': {
+        get: {
+          operationId: 'getActivityAnalysis',
+          summary: 'The AI analysis of an activity',
+          description:
+            'Written by the worker after ingest (activities that started in the last few days, with the AI training/coach consent) or on regenerate, in the user’s language. Poll while `pending`. Needs an active `health_data` consent.',
+          requestParams: { path: activityId },
+          responses: {
+            '200': json('Its state, and the text once ready', ActivityAnalysis, z.object({ 'Cache-Control': noStore })),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            '404': problem('`not_found`: no such live activity'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/activities/{id}/analysis/regenerate': {
+        post: {
+          operationId: 'regenerateActivityAnalysis',
+          summary: 'Write the AI analysis (again)',
+          description:
+            'Queues a new analysis, replacing the current one when it is done. Idempotent while one is `pending`. Counts towards the daily AI quota. Needs the `health_data` and the AI training/coach consent.',
+          requestParams: { path: activityId },
+          responses: {
+            '202': json('The analysis, `pending`', ActivityAnalysis, z.object({ 'Cache-Control': noStore })),
+            '403': problem(
+              '`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_coach` consent',
+            ),
+            '404': problem('`not_found`: no such live activity'),
+            ...authenticatedErrors,
+            '429': problem('`rate_limited`, or `ai_quota_exceeded`: today’s AI quota is used up'),
+            '503': problem('`database_unavailable`, `auth_unavailable`, or `ai_unavailable`: AI is switched off'),
           },
         },
       },

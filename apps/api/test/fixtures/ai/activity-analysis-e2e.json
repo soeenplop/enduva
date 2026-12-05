@@ -1,0 +1,15 @@
+{
+  "prompt": "activity-analysis@1",
+  "modelId": "fixture-model",
+  "request": {
+    "system": "Du bist Ausdauertrainer. Schreibe eine kurze Analyse einer Trainingseinheit anhand ihrer Daten, auf Deutsch:\nwas gut lief und worauf beim nächsten Mal zu achten ist. Höchstens 4 Sätze, Fließtext, keine Überschriften oder\nListen. Stütze jede Aussage auf die Daten; fehlen Daten, rate sie nicht. Keine medizinischen Ratschläge oder Diagnosen.",
+    "prompt": "Session data (SI units: seconds, metres, m/s, bpm):\n{\"sport\":\"run\",\"subType\":\"trail\",\"durationS\":3600,\"movingTimeS\":3450,\"distanceM\":10000,\"elevationGainM\":120.5,\"avgHeartRate\":148,\"maxHeartRate\":171,\"avgSpeedMps\":2.9,\"avgCadence\":172,\"energyKcal\":690,\"rpe\":6,\"load\":{\"value\":76.6,\"method\":\"srpe_if\"},\"laps\":[{\"durationS\":345,\"distanceM\":1000,\"avgHeartRate\":140,\"avgSpeedMps\":2.9},{\"durationS\":350,\"distanceM\":1000,\"avgHeartRate\":null,\"avgSpeedMps\":null}]}"
+  },
+  "responses": [
+    {
+      "text": "{\"analysis\": \"Ein gleichmäßiger 10-km-Traillauf mit moderater Belastung (RPE 6): Der erste Kilometer war locker, die Herzfrequenz blieb im Schnitt bei 148. Gut war das ruhige, kontrollierte Tempo über die gesamte Strecke. Achte beim nächsten Mal darauf, die Herzfrequenz auch für die späteren Kilometer aufzuzeichnen, damit sich dein Pacing besser beurteilen lässt.\"}",
+      "inputTokens": 398,
+      "outputTokens": 88
+    }
+  ]
+}

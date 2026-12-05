@@ -150,6 +150,20 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/activities/{id}`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/delete(deleteActivity)`.
     func deleteActivity(_ input: Operations.deleteActivity.Input) async throws -> Operations.deleteActivity.Output
+    /// The AI analysis of an activity
+    ///
+    /// Written by the worker after ingest (activities that started in the last few days, with the AI training/coach consent) or on regenerate, in the user’s language. Poll while `pending`. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `GET /v1/activities/{id}/analysis`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/analysis/get(getActivityAnalysis)`.
+    func getActivityAnalysis(_ input: Operations.getActivityAnalysis.Input) async throws -> Operations.getActivityAnalysis.Output
+    /// Write the AI analysis (again)
+    ///
+    /// Queues a new analysis, replacing the current one when it is done. Idempotent while one is `pending`. Counts towards the daily AI quota. Needs the `health_data` and the AI training/coach consent.
+    ///
+    /// - Remark: HTTP `POST /v1/activities/{id}/analysis/regenerate`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/analysis/regenerate/post(regenerateActivityAnalysis)`.
+    func regenerateActivityAnalysis(_ input: Operations.regenerateActivityAnalysis.Input) async throws -> Operations.regenerateActivityAnalysis.Output
     /// The full stream of an activity
     ///
     /// The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`.
@@ -554,6 +568,36 @@ extension APIProtocol {
         headers: Operations.deleteActivity.Input.Headers = .init()
     ) async throws -> Operations.deleteActivity.Output {
         try await deleteActivity(Operations.deleteActivity.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// The AI analysis of an activity
+    ///
+    /// Written by the worker after ingest (activities that started in the last few days, with the AI training/coach consent) or on regenerate, in the user’s language. Poll while `pending`. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `GET /v1/activities/{id}/analysis`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/analysis/get(getActivityAnalysis)`.
+    public func getActivityAnalysis(
+        path: Operations.getActivityAnalysis.Input.Path,
+        headers: Operations.getActivityAnalysis.Input.Headers = .init()
+    ) async throws -> Operations.getActivityAnalysis.Output {
+        try await getActivityAnalysis(Operations.getActivityAnalysis.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Write the AI analysis (again)
+    ///
+    /// Queues a new analysis, replacing the current one when it is done. Idempotent while one is `pending`. Counts towards the daily AI quota. Needs the `health_data` and the AI training/coach consent.
+    ///
+    /// - Remark: HTTP `POST /v1/activities/{id}/analysis/regenerate`.
+    /// - Remark: Generated from `#/paths//v1/activities/{id}/analysis/regenerate/post(regenerateActivityAnalysis)`.
+    public func regenerateActivityAnalysis(
+        path: Operations.regenerateActivityAnalysis.Input.Path,
+        headers: Operations.regenerateActivityAnalysis.Input.Headers = .init()
+    ) async throws -> Operations.regenerateActivityAnalysis.Output {
+        try await regenerateActivityAnalysis(Operations.regenerateActivityAnalysis.Input(
             path: path,
             headers: headers
         ))
