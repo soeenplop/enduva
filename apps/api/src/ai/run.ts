@@ -1,6 +1,7 @@
 // Runs a versioned prompt for a user through the egress gate (task 1.8): resolves the feature's model from the
 // registry, sends the rendered prompt and validates the structured output. Invalid output is retried once, then
-// `AiOutputInvalid` is thrown (02-architecture → AI architecture → Structured outputs).
+// `AiOutputInvalid` is thrown (02-architecture → AI architecture → Structured outputs). A call that returns is recorded
+// in `app.ai_usage` in the same transaction.
 import type { Database } from '@enduva/db';
 import { generateText, type LanguageModel, type LanguageModelUsage, NoObjectGeneratedError, Output } from 'ai';
 import { sql } from 'drizzle-orm';
@@ -9,6 +10,7 @@ import type * as z from 'zod';
 import { withAiEgress } from './egress.js';
 import { AI_FEATURES } from './features.js';
 import type { ModelRegistry } from './models.js';
+import { recordUsage } from './usage.js';
 import { type AiLocale, type Prompt, promptRef, type RenderedPrompt } from './prompts/prompt.js';
 
 /** Longest one provider call may take. */
@@ -62,7 +64,14 @@ export async function runPrompt<Input, Output>(
   const messages = prompt.render(call.input, call.locale);
   const result = await withAiEgress(deps.db, call.userId, prompt.feature, async (tx) => {
     await tx.execute(sql`select set_config('transaction_timeout', ${`${AI_EGRESS_TX_TIMEOUT_MS}ms`}, true)`);
-    return generate(model, messages, prompt.output);
+    const generated = await generate(model, messages, prompt.output);
+    await recordUsage(tx, {
+      feature: prompt.feature,
+      prompt: promptRef(prompt),
+      modelId: generated.modelId,
+      ...generated.usage,
+    });
+    return generated;
   });
   if (result === undefined) return { status: 'refused' };
   return { status: 'done', prompt: promptRef(prompt), ...result };

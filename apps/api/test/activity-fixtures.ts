@@ -6,9 +6,9 @@ import type { Database } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
 /**
- * Inserts an activity with a stream row, a load row and a VO2max estimate, and a VO2max reading, for `userId` as the
- * migration role (`admin`). Synced rows are written as their own user (the stamp trigger), so the claims are set in
- * the same transaction.
+ * Inserts an activity with a stream row, a load row, a VO2max estimate and an AI analysis, a VO2max reading and an AI
+ * usage record, for `userId` as the migration role (`admin`). Synced rows are written as their own user (the stamp
+ * trigger), so the claims are set in the same transaction.
  */
 export async function seedActivity(admin: Database, userId: string): Promise<string> {
   return admin.transaction(async (tx) => {
@@ -34,6 +34,15 @@ export async function seedActivity(admin: Database, userId: string): Promise<str
     await tx.execute(
       sql`insert into app.vo2max_readings (id, user_id, measured_at, time_zone, value, source, external_id)
           values (gen_random_uuid(), ${userId}, now(), 'Europe/Berlin', 51, 'apple_health', gen_random_uuid()::text)`,
+    );
+    // AI (task 1.9): the activity's analysis and the call that wrote it.
+    await tx.execute(
+      sql`insert into app.activity_analyses (activity_id, user_id, status, text, prompt, model_id, locale)
+          values (${id}, ${userId}, 'ready', 'A steady run.', 'activity-analysis@1', 'fixture-model', 'en')`,
+    );
+    await tx.execute(
+      sql`insert into app.ai_usage (user_id, feature, prompt, model_id, input_tokens, output_tokens)
+          values (${userId}, 'activity_analysis', 'activity-analysis@1', 'fixture-model', 100, 20)`,
     );
     return id;
   });

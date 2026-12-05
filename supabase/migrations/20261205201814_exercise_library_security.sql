@@ -1,6 +1,6 @@
 -- Exercise library (task 2.1): ownership, RLS, grants and triggers of app.exercises and app.exercise_translations.
 -- Global exercises (owner_user_id null) are readable by every signed-in user and written only by migrations (the
--- seed is 20261205200417_exercise_library_seed.sql); custom exercises are their owner's alone. Hand-written.
+-- seed is 20261205201817_exercise_library_seed.sql); custom exercises are their owner's alone. Hand-written.
 
 -- app.exercises ------------------------------------------------------------------------------------------------------
 
