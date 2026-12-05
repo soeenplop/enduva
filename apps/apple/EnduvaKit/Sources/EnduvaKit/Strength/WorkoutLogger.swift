@@ -65,10 +65,11 @@ public struct WorkoutLogger: Sendable {
     /// Adds a catalog exercise at the end, with one empty set.
     @discardableResult
     public func addExercise(_ exerciseId: UUID, to workoutId: UUID) async throws -> UUID {
-        let count = try await workout(workoutId)?.exercises.count ?? 0
+        // After the highest sort order, not the count: a removed exercise leaves a gap.
+        let last = try await workout(workoutId)?.exercises.map(\.data.sortOrder).max() ?? -1
         let id = try await engine.create(
             WorkoutExerciseEntity.self,
-            WorkoutExerciseData(workoutId: workoutId.wire, exerciseId: exerciseId.wire, sortOrder: count))
+            WorkoutExerciseData(workoutId: workoutId.wire, exerciseId: exerciseId.wire, sortOrder: last + 1))
         try await addSet(to: id)
         return id
     }
