@@ -309,6 +309,20 @@
       "when": 1796501897268,
       "tag": "20261205201817_exercise_library_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796505049450,
+      "tag": "20261205211049_strength",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796505053666,
+      "tag": "20261205211053_strength_security",
+      "breakpoints": true
     }
   ]
 }

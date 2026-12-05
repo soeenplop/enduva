@@ -122,6 +122,11 @@ export interface TableCase {
     | 'training_load_recompute'
     | 'vo2max_readings'
     | 'vo2max_estimates'
+    | 'routine_folders'
+    | 'routines'
+    | 'workouts'
+    | 'workout_exercises'
+    | 'workout_sets'
     | 'profiles'
     | 'user_settings'
     | 'entitlements'
@@ -150,6 +155,18 @@ const STREAMLESS_ACTIVITY: Readonly<Record<string, string>> = {
   [USER_A]: '0000000a-0000-4000-8000-0000000000a5',
   [USER_B]: '0000000b-0000-4000-8000-0000000000b5',
 };
+
+/** The seeded workout and its exercise of each full user (supabase/seed.sql). */
+const SEEDED_WORKOUT: Readonly<Record<string, readonly [workout: string, exercise: string]>> = {
+  [USER_A]: ['0000000a-0000-4000-8000-0000000000aa', '0000000a-0000-4000-8000-0000000000ab'],
+  [USER_B]: ['0000000b-0000-4000-8000-0000000000ba', '0000000b-0000-4000-8000-0000000000bb'],
+};
+
+/** A synced table (ADR-0004), written by the sync push; the worker only purges expired tombstones. */
+const SYNCED_ACCESS = {
+  enduva_api: { insert: true, set: 'sort_order = sort_order', delete: false },
+  enduva_worker: { insert: false, set: undefined, delete: 'expired' },
+} as const;
 
 export const TABLE_CASES: readonly TableCase[] = [
   {
@@ -333,6 +350,40 @@ export const TABLE_CASES: readonly TableCase[] = [
       enduva_api: { insert: true, set: 'value = value', delete: true },
       enduva_worker: { insert: true, set: 'value = value', delete: true },
     },
+  },
+  // Strength (task 2.2): synced tables. A child row names a parent of the same user (composite foreign keys).
+  {
+    name: 'routine_folders',
+    newRow: (userId) => sql`(id, user_id, name) values (gen_random_uuid(), ${userId}, 'Folder')`,
+    freshUser: undefined,
+    access: SYNCED_ACCESS,
+  },
+  {
+    name: 'routines',
+    newRow: (userId) => sql`(id, user_id, name) values (gen_random_uuid(), ${userId}, 'Routine')`,
+    freshUser: undefined,
+    access: SYNCED_ACCESS,
+  },
+  {
+    name: 'workouts',
+    newRow: (userId) =>
+      sql`(id, user_id, title, started_at, time_zone, source, recording_mode, healthkit_save_owner) values (gen_random_uuid(), ${userId}, 'Workout', now(), 'Europe/Berlin', 'web', 'none', 'none')`,
+    freshUser: undefined,
+    access: { ...SYNCED_ACCESS, enduva_api: { ...SYNCED_ACCESS.enduva_api, set: 'title = title' } },
+  },
+  {
+    name: 'workout_exercises',
+    newRow: (userId) =>
+      sql`(id, user_id, workout_id, exercise_id, sort_order) values (gen_random_uuid(), ${userId}, ${SEEDED_WORKOUT[userId]?.[0] ?? null}, gen_random_uuid(), 1)`,
+    freshUser: undefined,
+    access: SYNCED_ACCESS,
+  },
+  {
+    name: 'workout_sets',
+    newRow: (userId) =>
+      sql`(id, user_id, workout_exercise_id, sort_order, kind) values (gen_random_uuid(), ${userId}, ${SEEDED_WORKOUT[userId]?.[1] ?? null}, 1, 'normal')`,
+    freshUser: undefined,
+    access: SYNCED_ACCESS,
   },
   {
     name: 'privacy_zones',

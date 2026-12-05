@@ -117,3 +117,31 @@ export function runStream(samples: number) {
     heartRate: time.map((t) => (t % 100 === 7 ? null : 120 + (t % 30))),
   };
 }
+
+/**
+ * Inserts a routine folder, a routine and a workout with one exercise and set for `userId` as the migration role
+ * (task 2.2). Synced rows, so written as their own user like `seedActivity`.
+ */
+export async function seedStrength(admin: Database, userId: string): Promise<void> {
+  await admin.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: userId })}, true)`);
+    const [folder, routine, workout, exercise] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    await tx.execute(sql`insert into app.routine_folders (id, user_id, name) values (${folder}, ${userId}, 'Push')`);
+    await tx.execute(
+      sql`insert into app.routines (id, user_id, folder_id, name) values (${routine}, ${userId}, ${folder}, 'Push A')`,
+    );
+    await tx.execute(
+      sql`insert into app.workouts (id, user_id, routine_id, title, started_at, time_zone, source, recording_mode,
+            healthkit_save_owner)
+          values (${workout}, ${userId}, ${routine}, 'Push A', now(), 'Europe/Berlin', 'web', 'none', 'none')`,
+    );
+    await tx.execute(
+      sql`insert into app.workout_exercises (id, user_id, workout_id, exercise_id, sort_order)
+          values (${exercise}, ${userId}, ${workout}, gen_random_uuid(), 0)`,
+    );
+    await tx.execute(
+      sql`insert into app.workout_sets (id, user_id, workout_exercise_id, sort_order, kind, weight_kg, reps)
+          values (gen_random_uuid(), ${userId}, ${exercise}, 0, 'normal', 60, 5)`,
+    );
+  });
+}

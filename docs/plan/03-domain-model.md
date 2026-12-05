@@ -69,12 +69,18 @@ Full streams live in Storage, one object per activity; the database keeps only w
 | `exercises` | owner_user_id (null = global), slug, equipment, primary/secondary muscles, mechanic, force, type (`weight_reps`/`bodyweight_reps`/`weighted_bodyweight`/`assisted_bodyweight`/`duration`/`distance_duration`), source + source_id |
 | `exercise_translations` | exercise_id, locale, name, aliases[], instructions |
 | `routine_folders` | name, sort_order |
-| `routines` | folder_id, name, notes, sort_order |
-| `routine_exercises` | routine_id, exercise_id, sort_order, superset_group, rest_s, notes, target_sets (JSON: type, reps range, weight, RPE) |
+| `routines` | folder_id, name, notes, sort_order, `exercises` (jsonb, ordered: exercise_id, superset_group, rest_s, notes, target sets with kind, reps/reps_max, weight, duration, distance, RPE) |
 | `workouts` | routine_id?, title, started_at, ended_at, time_zone, notes, source (`ios`/`watch`/`web`), recording_mode (`watch_only`/`mirrored`/`phone_only`/`none`), healthkit_save_owner (`watch`/`iphone`/`none`), healthkit_status (`recording`/`saved`/`lost`), healthkit_workout_uuid, avg/max HR, energy_kcal, rpe |
 | `workout_exercises` | workout_id, exercise_id, sort_order, superset_group, notes |
-| `workout_sets` | workout_exercise_id, index, kind (`normal`/`warmup`/`drop`/`failure`), weight_kg, reps, duration_s, distance_m, rpe, rir, completed_at |
+| `workout_sets` | workout_exercise_id, sort_order, kind (`normal`/`warmup`/`drop`/`failure`), weight_kg, reps, duration_s, distance_m, rpe, rir, completed_at |
 | `personal_records` | (derived) exercise_id, kind (`max_weight`/`est_1rm`/`max_volume_set`/`max_reps`), value, workout_set_id, achieved_at |
+
+Routine folders, routines, workouts, workout exercises and workout sets are synced entities (task 2.2). A routine is
+one entity with its exercises as jsonb, because the editor saves it as a whole. A workout's exercises and sets are
+entities of their own, so the Watch and the iPhone can log sets of the same workout concurrently without conflicts.
+Their parents are composite foreign keys `(parent_id, user_id)`, so a child always belongs to a parent of the same
+user. Exercise, routine and folder ids are plain references without a foreign key: a custom exercise can be deleted
+and a routine or folder purged while the workouts and routines that name them stay.
 
 ## Nutrition
 

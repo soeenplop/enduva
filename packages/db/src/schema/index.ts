@@ -45,3 +45,16 @@ export {
   exerciseTypes,
 } from './exercise.js';
 export { activityAnalyses, activityAnalysisStatuses, aiUsage } from './ai.js';
+export {
+  routineFolders,
+  routines,
+  STRENGTH_MAX_EXERCISES,
+  workoutExercises,
+  workoutHealthkitSaveOwners,
+  workoutHealthkitStatuses,
+  workoutRecordingModes,
+  workouts,
+  workoutSets,
+  workoutSetKinds,
+  workoutSources,
+} from './strength.js';

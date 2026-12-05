@@ -189,4 +189,34 @@ values
   ('0000000a-0000-4000-8000-0000000000a7', 'de', 'Seed-Übung A'),
   ('0000000b-0000-4000-8000-0000000000b7', 'en', 'Seed exercise B');
 
+
+-- Strength (task 2.2): a folder with a routine and a finished workout with one exercise and set each (synced, written
+-- as their own user).
+select set_config('request.jwt.claims', '{"sub":"0000000a-0000-4000-8000-00000000000a"}', false);
+insert into app.routine_folders (id, user_id, name) values ('0000000a-0000-4000-8000-0000000000a8', '0000000a-0000-4000-8000-00000000000a', 'Seed folder A');
+insert into app.routines (id, user_id, folder_id, name, exercises)
+values ('0000000a-0000-4000-8000-0000000000a9', '0000000a-0000-4000-8000-00000000000a', '0000000a-0000-4000-8000-0000000000a8', 'Seed routine A',
+  '[{"exerciseId":"0000000a-0000-4000-8000-0000000000a7","supersetGroup":null,"restS":120,"notes":null,"sets":[{"kind":"normal","reps":5,"repsMax":null,"weightKg":60,"durationS":null,"distanceM":null,"rpe":null}]}]');
+insert into app.workouts (id, user_id, routine_id, title, started_at, ended_at, time_zone, source, recording_mode,
+  healthkit_save_owner)
+values ('0000000a-0000-4000-8000-0000000000aa', '0000000a-0000-4000-8000-00000000000a', '0000000a-0000-4000-8000-0000000000a9', 'Seed workout A', '2026-11-02T17:00:00Z',
+  '2026-11-02T18:00:00Z', 'Europe/Berlin', 'web', 'none', 'none');
+insert into app.workout_exercises (id, user_id, workout_id, exercise_id, sort_order)
+values ('0000000a-0000-4000-8000-0000000000ab', '0000000a-0000-4000-8000-00000000000a', '0000000a-0000-4000-8000-0000000000aa', '0000000a-0000-4000-8000-0000000000a7', 0);
+insert into app.workout_sets (id, user_id, workout_exercise_id, sort_order, kind, weight_kg, reps, completed_at)
+values ('0000000a-0000-4000-8000-0000000000ac', '0000000a-0000-4000-8000-00000000000a', '0000000a-0000-4000-8000-0000000000ab', 0, 'normal', 60, 5, '2026-11-02T17:10:00Z');
+select set_config('request.jwt.claims', '{"sub":"0000000b-0000-4000-8000-00000000000b"}', false);
+insert into app.routine_folders (id, user_id, name) values ('0000000b-0000-4000-8000-0000000000b8', '0000000b-0000-4000-8000-00000000000b', 'Seed folder B');
+insert into app.routines (id, user_id, folder_id, name, exercises)
+values ('0000000b-0000-4000-8000-0000000000b9', '0000000b-0000-4000-8000-00000000000b', '0000000b-0000-4000-8000-0000000000b8', 'Seed routine B',
+  '[{"exerciseId":"0000000b-0000-4000-8000-0000000000b7","supersetGroup":null,"restS":120,"notes":null,"sets":[{"kind":"normal","reps":5,"repsMax":null,"weightKg":60,"durationS":null,"distanceM":null,"rpe":null}]}]');
+insert into app.workouts (id, user_id, routine_id, title, started_at, ended_at, time_zone, source, recording_mode,
+  healthkit_save_owner)
+values ('0000000b-0000-4000-8000-0000000000ba', '0000000b-0000-4000-8000-00000000000b', '0000000b-0000-4000-8000-0000000000b9', 'Seed workout B', '2026-11-02T17:00:00Z',
+  '2026-11-02T18:00:00Z', 'Europe/Berlin', 'web', 'none', 'none');
+insert into app.workout_exercises (id, user_id, workout_id, exercise_id, sort_order)
+values ('0000000b-0000-4000-8000-0000000000bb', '0000000b-0000-4000-8000-00000000000b', '0000000b-0000-4000-8000-0000000000ba', '0000000b-0000-4000-8000-0000000000b7', 0);
+insert into app.workout_sets (id, user_id, workout_exercise_id, sort_order, kind, weight_kg, reps, completed_at)
+values ('0000000b-0000-4000-8000-0000000000bc', '0000000b-0000-4000-8000-00000000000b', '0000000b-0000-4000-8000-0000000000bb', 0, 'normal', 60, 5, '2026-11-02T17:10:00Z');
+
 select set_config('request.jwt.claims', '', false);
