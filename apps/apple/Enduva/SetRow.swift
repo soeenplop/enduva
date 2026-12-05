@@ -120,7 +120,6 @@ struct SetRow: View {
     /// Hands the typed values to the model, which saves them before any action that reads the sets.
     private func draft() {
         let data = values()
-        guard data.weightKg != set.data.weightKg || data.reps != set.data.reps else { return }
         model.draft(set, weightKg: data.weightKg, reps: data.reps)
     }
 

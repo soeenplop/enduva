@@ -26,6 +26,8 @@ final class WorkoutModel {
     /// Weight and reps typed into a set row but not saved yet, by set id. Actions that read or copy sets save them
     /// first (`saveDrafts`), so they never work on stale values.
     @ObservationIgnored private var drafts: [UUID: (weightKg: Double?, reps: Int?)] = [:]
+    /// The latest draft save; the next one, and every action waiting for drafts, runs after it.
+    @ObservationIgnored private var savingDrafts: Task<Void, Never>?
     @ObservationIgnored let catalog: ExerciseCatalog
     /// Sends the outbox and pulls; returns once the sync is done or gave up (offline).
     @ObservationIgnored private let sync: @MainActor () async -> Void
@@ -73,20 +75,34 @@ final class WorkoutModel {
     }
     func remove(_ set: LoggedSet) async { await change { try await $0.removeSet(set.id) } }
 
-    /// Notes the weight and reps typed into a set row; saved on focus loss or before the next action.
+    /// Notes the weight and reps typed into a set row, replacing its earlier draft; typed back to the stored values,
+    /// the set has none. Saved on focus loss or before the next action.
     func draft(_ set: LoggedSet, weightKg: Double?, reps: Int?) {
-        drafts[set.id] = (weightKg, reps)
+        let unchanged = weightKg == set.data.weightKg && reps == set.data.reps
+        drafts[set.id] = unchanged ? nil : (weightKg, reps)
     }
 
-    /// Saves every typed weight and reps onto the set as the store has it now.
+    /// Saves every typed weight and reps onto the set as the store has it now. Joins a save already running (e.g.
+    /// from focus loss), so a caller never proceeds before it is written.
     func saveDrafts() async {
+        let previous = savingDrafts
+        let task = Task {
+            await previous?.value
+            await writeDrafts()
+        }
+        savingDrafts = task
+        await task.value
+    }
+
+    private func writeDrafts() async {
         let pending = drafts
         drafts = [:]
         for (id, typed) in pending {
             guard let set = active?.sets.first(where: { $0.id == id }) else { continue }
             var data = set.data
             (data.weightKg, data.reps) = (typed.weightKg, typed.reps)
-            await update(set, data)
+            guard data != set.data else { continue }
+            await change { try await $0.updateSet(id, data) }
         }
     }
 
