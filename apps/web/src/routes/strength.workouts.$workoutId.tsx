@@ -2,7 +2,6 @@ import type { Workout, WorkoutExercise } from '@enduva/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { formatFullStart } from '../activities/format';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { card, secondaryButton } from '../components/form';
 import { Icon } from '../components/icons';
@@ -13,7 +12,13 @@ import { HealthConsentNotice } from '../strength/HealthConsentNotice';
 import { setKindName } from '../strength/labels';
 import { exerciseQuery, leaveOnSessionError, settle, workoutQuery } from '../strength/queries';
 import { dangerButton } from '../strength/ui';
-import { formatKg, summarizeExercise, workoutDuration, workoutVolumeKg } from '../strength/workout-summary';
+import {
+  formatKg,
+  formatWorkoutStart,
+  summarizeExercise,
+  workoutDuration,
+  workoutVolumeKg,
+} from '../strength/workout-summary';
 import { removeWorkout } from '../strength/workouts.functions';
 
 export const Route = createFileRoute('/strength/workouts/$workoutId')({
@@ -54,7 +59,7 @@ function WorkoutPage() {
       <PageHeader
         id="workout-title"
         title={workout.title}
-        subtitle={formatFullStart(workout.startedAt, locale, workout.timeZone)}
+        subtitle={formatWorkoutStart(workout.startedAt, locale, workout.timeZone)}
         actions={back}
       />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">

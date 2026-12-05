@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatKg, summarizeExercise, workoutVolumeKg } from '../src/strength/workout-summary';
+import { formatKg, formatWorkoutStart, summarizeExercise, workoutVolumeKg } from '../src/strength/workout-summary';
 
 const done = '2026-12-01T10:00:00Z';
 const set = (
@@ -40,5 +40,11 @@ describe('workout summary', () => {
   it('formats kilograms for the locale', () => {
     expect(formatKg(1320, 'de')).toBe('1.320 kg');
     expect(formatKg(42.25, 'en')).toBe('42.3 kg');
+  });
+
+  it('formats the start in an unknown time zone as UTC', () => {
+    const start = '2026-12-01T10:00:00Z';
+    expect(formatWorkoutStart(start, 'en', 'Mars/Olympus_Mons')).toBe(formatWorkoutStart(start, 'en', 'UTC'));
+    expect(formatWorkoutStart(start, 'en', 'Europe/Berlin')).toContain('11:00');
   });
 });

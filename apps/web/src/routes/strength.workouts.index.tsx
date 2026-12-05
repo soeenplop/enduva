@@ -1,6 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { formatFullStart } from '../activities/format';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { secondaryButton } from '../components/form';
 import { PageHeader } from '../components/PageHeader';
@@ -9,7 +8,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { HealthConsentNotice } from '../strength/HealthConsentNotice';
 import { workoutPagesQuery } from '../strength/queries';
 import { StrengthTabs } from '../strength/StrengthTabs';
-import { workoutDuration } from '../strength/workout-summary';
+import { formatWorkoutStart, workoutDuration } from '../strength/workout-summary';
 
 export const Route = createFileRoute('/strength/workouts/')({
   head: () => ({ meta: [{ title: `${m.workouts_title()} · ${m.meta_title()}` }] }),
@@ -47,7 +46,7 @@ function WorkoutsPage() {
                       <span className="flex min-w-0 flex-col">
                         <span className="truncate font-semibold">{workout.title}</span>
                         <span className="text-small text-muted">
-                          {formatFullStart(workout.startedAt, getLocale(), workout.timeZone)}
+                          {formatWorkoutStart(workout.startedAt, getLocale(), workout.timeZone)}
                         </span>
                       </span>
                       <span className="text-small text-muted">

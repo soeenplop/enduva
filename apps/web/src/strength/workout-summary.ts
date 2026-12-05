@@ -1,6 +1,6 @@
 import { estimateOneRepMax, isWorkingSet, totalVolumeKg } from '@enduva/domain';
 import type { WorkoutExercise, WorkoutSummary } from '@enduva/contracts';
-import { formatClock } from '../activities/format';
+import { formatClock, formatFullStart } from '../activities/format';
 import { m } from '../paraglide/messages.js';
 
 // Strength figures for the workout history (task 2.4e), from the domain functions (task 2.3): volume counts completed
@@ -35,3 +35,16 @@ export const workoutDuration = (workout: Pick<WorkoutSummary, 'startedAt' | 'end
   workout.endedAt === null
     ? m.workouts_in_progress()
     : formatClock((Date.parse(workout.endedAt) - Date.parse(workout.startedAt)) / 1000);
+
+/**
+ * The workout's start in its own time zone. The zone is a device's free-text IANA name; one this browser or server
+ * doesn't know falls back to UTC instead of failing the page.
+ */
+export function formatWorkoutStart(startedAt: string, locale: string, timeZone: string): string {
+  try {
+    return formatFullStart(startedAt, locale, timeZone);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return formatFullStart(startedAt, locale, 'UTC');
+  }
+}
