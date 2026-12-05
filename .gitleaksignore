@@ -4,3 +4,7 @@
 # tools/supabase-auth-bootstrap.mjs self-test (#229): synthetic credential-shaped strings that check
 # error messages never echo them.
 3a2a7466f78e7b18447913aa8b4754250c4651e2:tools/supabase-auth-bootstrap.mjs:generic-api-key:364
+
+# apps/web/test/ssr-share.test.ts (#47): synthetic share tokens for a stubbed API, never real links.
+c0cba4d01c9a69c07996768bc769e1d86cb3726a:apps/web/test/ssr-share.test.ts:generic-api-key:10
+c0cba4d01c9a69c07996768bc769e1d86cb3726a:apps/web/test/ssr-share.test.ts:generic-api-key:11
