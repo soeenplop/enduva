@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { type AnalysisInput, activityAnalysisPrompt } from '../src/ai/prompts/activity-analysis.js';
 import { runPrompt } from '../src/ai/run.js';
+import { analysisInput, type StoredActivity } from '../src/ai/training/analysis.js';
 import { fixtureModels, loadRecording, replay } from './ai-fixtures.js';
 
 const recorded = vi.hoisted(() => ({ usage: [] as unknown[] }));
@@ -58,5 +59,39 @@ describe('activity analysis prompt', () => {
     const { prompt } = activityAnalysisPrompt.render(ANALYSIS_INPUT, 'en');
     for (const field of ['title', 'description', 'privateNotes', 'startedAt', 'timeZone', 'device', 'externalId'])
       expect(prompt).not.toContain(field);
+  });
+
+  describe('input from a stored activity', () => {
+    const stored = (subType: string | null): StoredActivity => ({
+      sport: 'run',
+      sub_type: subType,
+      duration_s: 3600,
+      moving_time_s: 3450,
+      distance_m: 10_000,
+      elevation_gain_m: 120.5,
+      avg_heart_rate: 148,
+      max_heart_rate: 171,
+      avg_speed_mps: 2.9,
+      avg_cadence: 172,
+      energy_kcal: 690,
+      rpe: 6,
+      load_value: 72.4,
+      load_method: 'hr_tss',
+      laps: [
+        { kind: 'auto_km', durationS: 345, distanceM: 1000, avgHeartRate: 140, avgSpeedMps: 2.9 },
+        { kind: 'auto_km', durationS: 338, distanceM: 1000, avgHeartRate: 151, avgSpeedMps: 2.96 },
+        { kind: 'pool_length', durationS: 30, distanceM: 25, avgHeartRate: null, avgSpeedMps: null },
+      ],
+    });
+
+    it('is the recorded input for a known sub-type, without pool lengths or lap details', () => {
+      expect(analysisInput(stored('trail'))).toEqual(ANALYSIS_INPUT);
+    });
+
+    it.each(['anna_birthday_run', 'with_my_coach', 'kliniktest'])('leaves out the unknown sub-type %s', (subType) => {
+      const input = analysisInput(stored(subType));
+      expect(input.subType).toBeNull();
+      expect(activityAnalysisPrompt.render(input, 'en').prompt).not.toContain(subType);
+    });
   });
 });

@@ -9,6 +9,7 @@ import { hasActiveConsent } from '../../consent/consent.js';
 import { AI_FEATURES } from '../features.js';
 import {
   ANALYSIS_MAX_LAPS,
+  ANALYSIS_SUB_TYPES,
   type AnalysisInput,
   type AnalysisLap,
   activityAnalysisPrompt,
@@ -59,45 +60,37 @@ interface Job {
   readonly input: AnalysisInput | undefined;
 }
 
-/** The pending job of an activity: its request time, the user's language and the prompt's input (none if deleted). */
-async function loadJob(tx: Transaction, activityId: string): Promise<Job | undefined> {
-  type N = number | null;
-  const row = (
-    await tx.execute<{
-      requested_at: string;
-      locale: 'de' | 'en';
-      deleted: boolean;
-      sport: string;
-      sub_type: string | null;
-      duration_s: number;
-      moving_time_s: N;
-      distance_m: N;
-      elevation_gain_m: N;
-      avg_heart_rate: N;
-      max_heart_rate: N;
-      avg_speed_mps: N;
-      avg_cadence: N;
-      energy_kcal: N;
-      rpe: N;
-      load_value: N;
-      load_method: string | null;
-      laps: (AnalysisLap & { kind: string })[];
-    }>(
-      sql`select x.requested_at::text, p.locale, a.deleted_at is not null as deleted, a.sport, a.sub_type,
-                 a.duration_s, a.moving_time_s, a.distance_m, a.elevation_gain_m, a.avg_heart_rate, a.max_heart_rate,
-                 a.avg_speed_mps, a.avg_cadence, a.energy_kcal, a.rpe, round(l.load_value::numeric, 1)::float8 as load_value,
-                 l.method as load_method, a.laps
-          from app.activity_analyses x join app.activities a on a.id = x.activity_id
-            join app.profiles p on p.user_id = x.user_id left join app.activity_load l on l.activity_id = a.id
-          where x.activity_id = ${activityId} and x.status = 'pending'`,
-    )
-  ).rows[0];
-  if (row === undefined) return undefined;
-  // Fixed key order, so the same activity always renders the same request. Device laps and kilometre splits only
-  // (pool lengths say little), each without its index, kind or offset.
-  const input: AnalysisInput = {
+type N = number | null;
+
+/** An activity as stored, with its load: what the analysis's input is built from. */
+export type StoredActivity = {
+  sport: string;
+  sub_type: string | null;
+  duration_s: number;
+  moving_time_s: N;
+  distance_m: N;
+  elevation_gain_m: N;
+  avg_heart_rate: N;
+  max_heart_rate: N;
+  avg_speed_mps: N;
+  avg_cadence: N;
+  energy_kcal: N;
+  rpe: N;
+  load_value: N;
+  load_method: string | null;
+  laps: (AnalysisLap & { kind: string })[];
+};
+
+/**
+ * The prompt's input from a stored activity. `subType` is a client-chosen slug, so only known sport variants are
+ * sent; any other (it may be a personal label) is left out. Fixed key order, so the same activity always renders the
+ * same request. Device laps and kilometre splits only (pool lengths say little), each without its index, kind or
+ * offset.
+ */
+export function analysisInput(row: StoredActivity): AnalysisInput {
+  return {
     sport: row.sport,
-    subType: row.sub_type,
+    subType: row.sub_type !== null && ANALYSIS_SUB_TYPES.has(row.sub_type) ? row.sub_type : null,
     durationS: row.duration_s,
     movingTimeS: row.moving_time_s,
     distanceM: row.distance_m,
@@ -120,7 +113,23 @@ async function loadJob(tx: Transaction, activityId: string): Promise<Job | undef
         avgSpeedMps,
       })),
   };
-  return { requestedAt: row.requested_at, locale: row.locale, input: row.deleted ? undefined : input };
+}
+
+/** The pending job of an activity: its request time, the user's language and the prompt's input (none if deleted). */
+async function loadJob(tx: Transaction, activityId: string): Promise<Job | undefined> {
+  const row = (
+    await tx.execute<StoredActivity & { requested_at: string; locale: 'de' | 'en'; deleted: boolean }>(
+      sql`select x.requested_at::text, p.locale, a.deleted_at is not null as deleted, a.sport, a.sub_type,
+                 a.duration_s, a.moving_time_s, a.distance_m, a.elevation_gain_m, a.avg_heart_rate, a.max_heart_rate,
+                 a.avg_speed_mps, a.avg_cadence, a.energy_kcal, a.rpe, round(l.load_value::numeric, 1)::float8 as load_value,
+                 l.method as load_method, a.laps
+          from app.activity_analyses x join app.activities a on a.id = x.activity_id
+            join app.profiles p on p.user_id = x.user_id left join app.activity_load l on l.activity_id = a.id
+          where x.activity_id = ${activityId} and x.status = 'pending'`,
+    )
+  ).rows[0];
+  if (row === undefined) return undefined;
+  return { requestedAt: row.requested_at, locale: row.locale, input: row.deleted ? undefined : analysisInput(row) };
 }
 
 /** The request is still the one the job loaded: a newer one (regenerate) is left alone. */

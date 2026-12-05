@@ -5,6 +5,27 @@ import * as z from 'zod';
 
 import { definePrompt } from './prompt.js';
 
+/**
+ * The sport variants sent to the model: the ones the iOS app and the file import set (HealthKit, FIT sub-sports). Any
+ * other `subType` is a client-chosen slug that may be a personal label, so it is never sent.
+ */
+export const ANALYSIS_SUB_TYPES: ReadonlySet<string> = new Set([
+  'indoor',
+  'outdoor',
+  'trail',
+  'road',
+  'track',
+  'treadmill',
+  'walking',
+  'mountain',
+  'gravel_cycling',
+  'indoor_cycling',
+  'virtual_activity',
+  'cyclocross',
+  'lap_swimming',
+  'open_water',
+]);
+
 /** Most laps sent: enough to read pacing, bounded for long sessions. */
 export const ANALYSIS_MAX_LAPS = 30;
 
