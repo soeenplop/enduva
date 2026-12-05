@@ -4,6 +4,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import type * as z from 'zod';
 
 import { activityEntity } from '../activities/activity-entity.js';
+import { vo2maxReadingEntity } from '../vo2max/reading-entity.js';
 
 /**
  * A synced entity (ADR-0004 → Entity registry). Its table follows the synced-table checklist in packages/db/README.md,
@@ -75,4 +76,4 @@ export class SyncRegistry {
  * The entities the API syncs in production. Entity tasks (2.2 workouts, …) add theirs here; each one's migration
  * registers its name in app.sync_entities. Tests register their own through `AppOptions.syncEntities`.
  */
-export const SYNC_ENTITIES: readonly SyncEntity[] = [activityEntity];
+export const SYNC_ENTITIES: readonly SyncEntity[] = [activityEntity, vo2maxReadingEntity];
