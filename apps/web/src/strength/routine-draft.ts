@@ -1,7 +1,7 @@
 import type { RoutineData, RoutineTargetSet, WorkoutSetKind } from '@enduva/contracts';
 
-// The routine editor's working copy (task 2.4c): inputs as text, a superset as a chain of exercises each linked to the
-// next, and stable keys for React and drag and drop. `toRoutineData` turns it back into the API's whole state.
+// The routine editor's working copy (task 2.4d): inputs as text, superset groups as stored (so a save keeps groups the
+// editor didn't touch, adjacent or not), and stable keys for React and drag and drop. `toRoutineData` turns it back into the API's whole state.
 
 export interface DraftSet {
   readonly key: string;
@@ -18,8 +18,8 @@ export interface DraftExercise {
   readonly exerciseId: string;
   readonly restS: string;
   readonly notes: string | null;
-  /** Forms a superset with the next exercise. */
-  readonly linkedToNext: boolean;
+  /** As stored: exercises with the same group form a superset, adjacent or not. */
+  readonly supersetGroup: number | null;
   readonly sets: readonly DraftSet[];
 }
 
@@ -50,7 +50,7 @@ export const newExercise = (exerciseId: string): DraftExercise => ({
   exerciseId,
   restS: '90',
   notes: null,
-  linkedToNext: false,
+  supersetGroup: null,
   sets: [newSet(), newSet(), newSet()],
 });
 
@@ -69,12 +69,12 @@ export function fromRoutine(routine: RoutineData): Draft {
     folderId: routine.folderId,
     notes: routine.notes ?? '',
     sortOrder: routine.sortOrder,
-    exercises: exercises.map((exercise, index) => ({
+    exercises: exercises.map((exercise) => ({
       key: newKey(),
       exerciseId: exercise.exerciseId,
       restS: text(exercise.restS),
       notes: exercise.notes,
-      linkedToNext: exercise.supersetGroup !== null && exercises[index + 1]?.supersetGroup === exercise.supersetGroup,
+      supersetGroup: exercise.supersetGroup,
       sets: exercise.sets.map((set) => ({
         key: newKey(),
         kind: set.kind,
@@ -94,24 +94,17 @@ const number = (value: string, integer: boolean) => {
   return integer ? Math.round(parsed) : parsed;
 };
 
-/** The routine as the API takes it. Each chain of linked exercises gets one superset group, numbered from 0. */
+/** The routine as the API takes it. */
 export function toRoutineData(draft: Draft): RoutineData {
-  let group = -1;
-  let inChain = false;
   return {
     name: draft.name.trim(),
     folderId: draft.folderId,
     notes: draft.notes.trim() === '' ? null : draft.notes.trim(),
     sortOrder: draft.sortOrder,
-    exercises: draft.exercises.map((exercise, index) => {
-      // The last exercise has no next one to link to.
-      const linksNext = exercise.linkedToNext && index < draft.exercises.length - 1;
-      const linked = linksNext || inChain;
-      if (linked && !inChain) group++;
-      inChain = linksNext;
+    exercises: draft.exercises.map((exercise) => {
       return {
         exerciseId: exercise.exerciseId,
-        supersetGroup: linked ? group : null,
+        supersetGroup: exercise.supersetGroup,
         restS: number(exercise.restS, true),
         notes: exercise.notes,
         sets: exercise.sets.map((set) => ({
@@ -133,4 +126,48 @@ export function move<T>(list: readonly T[], from: number, to: number): T[] {
   const [item] = next.splice(from, 1);
   next.splice(to, 0, item as T);
   return next;
+}
+
+const groupOf = (exercises: readonly DraftExercise[], index: number) => exercises[index]?.supersetGroup ?? null;
+
+/** Whether another exercise shares this one's superset group. */
+export const inSuperset = (exercises: readonly DraftExercise[], index: number) => {
+  const group = groupOf(exercises, index);
+  return group !== null && exercises.some((e, i) => i !== index && e.supersetGroup === group);
+};
+
+/** Whether the next exercise is in this one's superset group. */
+export const linkedToNext = (exercises: readonly DraftExercise[], index: number) => {
+  const group = groupOf(exercises, index);
+  return group !== null && groupOf(exercises, index + 1) === group;
+};
+
+/**
+ * Links the exercise at `index` with the next one (the next joins its group, a new one if it has none) or unlinks
+ * them: the run of the group's exercises right after it moves to a new group (or none, if just one). Other groups and
+ * members elsewhere in the routine keep their group; a group left with one member is dropped.
+ */
+export function linkWithNext(exercises: readonly DraftExercise[], index: number, on: boolean): DraftExercise[] {
+  const next = [...exercises];
+  const used = new Set(exercises.map((e) => e.supersetGroup));
+  const fresh = () => {
+    let group = 0;
+    while (used.has(group)) group++;
+    used.add(group);
+    return group;
+  };
+  const current = next[index];
+  if (current === undefined || next[index + 1] === undefined) return next;
+  let group = current.supersetGroup;
+  if (on) {
+    if (group === null) next[index] = { ...current, supersetGroup: (group = fresh()) };
+    next[index + 1] = { ...next[index + 1]!, supersetGroup: group };
+  } else if (group !== null) {
+    let end = index + 1;
+    while (next[end]?.supersetGroup === group) end++;
+    const moved = end - (index + 1) > 1 ? fresh() : null;
+    for (let i = index + 1; i < end; i++) next[i] = { ...next[i]!, supersetGroup: moved };
+  }
+  // A group with a single member is no superset.
+  return next.map((e, i) => (e.supersetGroup !== null && !inSuperset(next, i) ? { ...e, supersetGroup: null } : e));
 }
