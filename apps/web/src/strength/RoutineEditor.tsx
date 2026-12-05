@@ -21,6 +21,9 @@ import {
   type DraftExercise,
   emptyDraft,
   fromRoutine,
+  inSuperset,
+  linkedToNext,
+  linkWithNext,
   move,
   newExercise,
   newSet,
@@ -108,8 +111,9 @@ export function RoutineEditor({
       .fetchQuery({ ...routineQuery(userId, routine.id), staleTime: 0 })
       .catch(() => undefined);
     if (typeof latest !== 'object' || latest === null) return setStatus('failed');
-    setVersion(latest.version);
+    // The latest version becomes the editor's only once the reload is shown or the overwrite saved (save sets it).
     if (choice === 'overwrite') return save(latest.version);
+    setVersion(latest.version);
     setDraft(fromRoutine(latest));
     setStatus('idle');
   }
@@ -169,8 +173,7 @@ export function RoutineEditor({
       </p>
       <ol aria-label={m.routine_exercises()} className="flex flex-col gap-3">
         {draft.exercises.map((exercise, index) => {
-          const previous = draft.exercises[index - 1];
-          const inSuperset = exercise.linkedToNext || previous?.linkedToNext === true;
+          const superset = inSuperset(draft.exercises, index);
           const name = nameOf(exercise);
           const onHandleKey = (event: KeyboardEvent) => {
             const to = { ArrowUp: index - 1, ArrowDown: index + 1 }[event.key];
@@ -182,7 +185,7 @@ export function RoutineEditor({
             <li
               key={exercise.key}
               aria-label={name}
-              className={`${box} flex flex-col gap-3 p-4 ${inSuperset ? 'border-l-4 border-l-secondary' : ''}`}
+              className={`${box} flex flex-col gap-3 p-4 ${superset ? 'border-l-4 border-l-secondary' : ''}`}
               onDragOver={(event) => event.preventDefault()}
               onDrop={(event) => {
                 event.preventDefault();
@@ -206,7 +209,7 @@ export function RoutineEditor({
                   <span aria-hidden="true">⠿</span>
                 </button>
                 <h3 className="min-w-0 flex-1 truncate font-bold">{name}</h3>
-                {inSuperset && (
+                {superset && (
                   <span className="text-caption font-semibold text-secondary uppercase">{m.routine_superset()}</span>
                 )}
                 <button
@@ -239,6 +242,8 @@ export function RoutineEditor({
                 exercise={exercise}
                 name={name}
                 isLast={index === draft.exercises.length - 1}
+                linked={linkedToNext(draft.exercises, index)}
+                onLink={(on) => edit({ exercises: linkWithNext(draft.exercises, index, on) })}
                 onChange={(change) => editExercise(exercise.key, change)}
               />
             </li>
@@ -296,11 +301,15 @@ function ExerciseSets({
   exercise,
   name,
   isLast,
+  linked,
+  onLink,
   onChange,
 }: Readonly<{
   exercise: DraftExercise;
   name: string;
   isLast: boolean;
+  linked: boolean;
+  onLink: (on: boolean) => void;
   onChange: (change: (exercise: DraftExercise) => DraftExercise) => void;
 }>) {
   const setField = (key: string, field: 'kind' | 'reps' | 'repsMax' | 'weightKg', value: string) =>
@@ -391,14 +400,7 @@ function ExerciseSets({
         </label>
         {!isLast && (
           <label className="flex min-h-11 items-center gap-2 text-small font-semibold">
-            <input
-              type="checkbox"
-              checked={exercise.linkedToNext}
-              onChange={(event) => {
-                const linkedToNext = event.currentTarget.checked;
-                onChange((e) => ({ ...e, linkedToNext }));
-              }}
-            />
+            <input type="checkbox" checked={linked} onChange={(event) => onLink(event.currentTarget.checked)} />
             {m.routine_superset_next()}
           </label>
         )}

@@ -1,43 +1,76 @@
 import { describe, expect, it } from 'vitest';
-import { fromRoutine, move, newExercise, toRoutineData } from '../src/strength/routine-draft';
+import {
+  fromRoutine,
+  inSuperset,
+  linkedToNext,
+  linkWithNext,
+  move,
+  newExercise,
+  toRoutineData,
+} from '../src/strength/routine-draft';
 
 const ids = ['a', 'b', 'c', 'd'].map((c) => `00000000-0000-4000-8000-00000000000${c}`);
 const set = { kind: 'normal' as const, reps: 8, repsMax: 12, weightKg: 60, durationS: null, distanceM: null, rpe: 8 };
+const exercise = (i: number, supersetGroup: number | null) => ({
+  exerciseId: ids[i]!,
+  supersetGroup,
+  restS: 60,
+  notes: null,
+  sets: [set],
+});
 const routine = {
   name: 'Push',
   folderId: null,
   notes: null,
   sortOrder: 2,
-  exercises: [
-    { exerciseId: ids[0]!, supersetGroup: 4, restS: 60, notes: null, sets: [set] },
-    { exerciseId: ids[1]!, supersetGroup: 4, restS: null, notes: 'slow', sets: [] },
-    { exerciseId: ids[2]!, supersetGroup: null, restS: 90, notes: null, sets: [set, set] },
-  ],
+  exercises: [{ ...exercise(0, 4), notes: 'slow' }, { ...exercise(1, 4), restS: null, sets: [] }, exercise(2, null)],
 };
+const groups = (exercises: readonly { supersetGroup: number | null }[]) => exercises.map((e) => e.supersetGroup);
 
 describe('routine draft', () => {
-  it('round-trips a routine, renumbering superset groups and keeping hidden set fields', () => {
+  it('round-trips a routine with its superset groups and hidden set fields', () => {
     const draft = fromRoutine(routine);
-    expect(draft.exercises.map((e) => e.linkedToNext)).toEqual([true, false, false]);
-    expect(toRoutineData(draft)).toEqual({
-      ...routine,
-      exercises: routine.exercises.map((e, i) => ({ ...e, supersetGroup: i < 2 ? 0 : null })),
-    });
+    expect(draft.exercises.map((_, i) => linkedToNext(draft.exercises, i))).toEqual([true, false, false]);
+    expect(toRoutineData(draft)).toEqual(routine);
   });
 
-  it('numbers separate chains and drops a link from the last exercise', () => {
-    const draft = fromRoutine({ ...routine, exercises: [] });
-    const exercises = ids.map((id, i) => ({ ...newExercise(id), linkedToNext: i !== 1 }));
-    const data = toRoutineData({ ...draft, exercises });
-    expect(data.exercises.map((e) => e.supersetGroup)).toEqual([0, 0, 1, 1]);
-    expect(toRoutineData({ ...draft, exercises: exercises.slice(3) }).exercises[0]?.supersetGroup).toBeNull();
+  it('keeps a nonadjacent group through a rename and a reorder', () => {
+    const spread = { ...routine, exercises: [exercise(0, 7), exercise(1, null), exercise(2, 7)] };
+    const draft = { ...fromRoutine(spread), name: 'Push B' };
+    expect(toRoutineData(draft)).toEqual({ ...spread, name: 'Push B' });
+    expect(draft.exercises.map((_, i) => inSuperset(draft.exercises, i))).toEqual([true, false, true]);
+    expect(groups(toRoutineData({ ...draft, exercises: move(draft.exercises, 2, 1) }).exercises)).toEqual([7, 7, null]);
+  });
+
+  it('links and unlinks the next exercise without touching other groups', () => {
+    const draft = fromRoutine({
+      ...routine,
+      exercises: [exercise(0, null), exercise(1, null), exercise(2, 0), exercise(3, 0)],
+    });
+    // A new group for the first two: 1, as 0 is taken.
+    const linked = linkWithNext(draft.exercises, 0, true);
+    expect(groups(linked)).toEqual([1, 1, 0, 0]);
+    // Joining the next one into a group pulls it out of its old one, which keeps its other member only: dropped.
+    expect(groups(linkWithNext(linked, 1, true))).toEqual([1, 1, 1, null]);
+    // Unlinking leaves both alone again.
+    expect(groups(linkWithNext(linked, 0, false))).toEqual([null, null, 0, 0]);
+    // Unlinking in the middle of a run of three splits off the tail as its own group.
+    const three = linkWithNext(linkWithNext(draft.exercises, 0, true), 1, true);
+    expect(groups(three)).toEqual([1, 1, 1, null]);
+    expect(groups(linkWithNext(three, 0, false))).toEqual([null, 0, 0, null]);
+    // The last exercise has no next one.
+    expect(groups(linkWithNext(draft.exercises, 3, true))).toEqual([null, null, 0, 0]);
   });
 
   it('reads inputs as numbers and empty ones as null', () => {
-    const exercise = newExercise(ids[0]!);
-    const sets = [{ ...exercise.sets[0]!, reps: ' 5 ', repsMax: '', weightKg: '42,5' }];
-    const data = toRoutineData({ ...fromRoutine(routine), exercises: [{ ...exercise, restS: '', sets }] });
-    expect(data.exercises[0]).toMatchObject({ restS: null, sets: [{ reps: 5, repsMax: null, weightKg: 42.5 }] });
+    const added = newExercise(ids[0]!);
+    const sets = [{ ...added.sets[0]!, reps: ' 5 ', repsMax: '', weightKg: '42,5' }];
+    const data = toRoutineData({ ...fromRoutine(routine), exercises: [{ ...added, restS: '', sets }] });
+    expect(data.exercises[0]).toMatchObject({
+      supersetGroup: null,
+      restS: null,
+      sets: [{ reps: 5, repsMax: null, weightKg: 42.5 }],
+    });
   });
 
   it('moves items within bounds only', () => {
