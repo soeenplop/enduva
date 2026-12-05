@@ -372,6 +372,8 @@ describe.skipIf(stack === undefined)(
       await zonesSection.getByRole('button', { name: 'Create zone' }).click();
       await zonesSection.getByText('Temp work zone').waitFor();
       await zonesSection.locator('li', { hasText: 'Temp work zone' }).getByRole('button', { name: 'Delete' }).click();
+      // Deleting asks first (#343): only the confirm button sends the DELETE.
+      await zonesSection.getByRole('button', { name: 'Delete zone' }).click();
       await zonesSection.getByRole('status').filter({ hasText: 'Privacy zone removed.' }).waitFor();
       expect(await zonesSection.getByText('Temp work zone').count()).toBe(0);
 
