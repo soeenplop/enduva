@@ -72,10 +72,13 @@ actor MockHealthKitStore: HealthKitStoreProtocol {
             routes: slice, newAnchorData: Self.encodeOffset(nextOffset), rawCount: slice.count)
     }
 
+    private var failVo2maxQuery = false
+    func setFailVo2maxQuery(_ fail: Bool) { failVo2maxQuery = fail }
     func addVo2max(_ sample: HealthKitVo2maxSample) { vo2maxChanges.append(.added(sample)) }
     func deleteVo2max(_ id: UUID) { vo2maxChanges.append(.deleted(id)) }
 
     func anchoredVo2max(anchor: Data?, limit: Int) async throws -> HealthKitAnchoredVo2maxPage {
+        if failVo2maxQuery { throw URLError(.cannotLoadFromNetwork) }
         let offset = Self.decodeOffset(anchor)
         let slice = Array(vo2maxChanges.dropFirst(offset).prefix(limit))
         var samples: [HealthKitVo2maxSample] = []
