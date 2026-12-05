@@ -13,7 +13,10 @@ import {
 } from '@enduva/contracts';
 import {
   type ActivityStream,
+  ALL_STANDARD_EFFORT_DISTANCES_M,
+  bestEffortsForDistances,
   cumulativeDistance,
+  type DistanceBestEffort,
   encodePolyline,
   KILOMETRE_M,
   lttb,
@@ -140,7 +143,9 @@ function thin<T>(points: readonly T[], max: number): T[] {
   return Array.from({ length: max }, (_, k) => points[Math.round(k * step)]!);
 }
 
-export type StreamSummary = Omit<ActivityStreams, 'updatedAt'>;
+export type StreamSummary = Omit<ActivityStreams, 'updatedAt'> & {
+  readonly bestEfforts: readonly DistanceBestEffort[];
+};
 
 /**
  * Whether 1 km splits are derived on upload: not in the pool, and within the bound on split count and work. The
@@ -176,6 +181,7 @@ export function summarizeStream(stream: ActivityStreamFile, sport: ActivitySport
         }),
       )
     : [];
+  const bestEfforts = bestEffortsForDistances(domainStream, ALL_STANDARD_EFFORT_DISTANCES_M);
   return {
     sampleCount: time.length,
     durationS: time.at(-1)!,
@@ -183,6 +189,7 @@ export function summarizeStream(stream: ActivityStreamFile, sport: ActivitySport
     preview,
     routePolyline: route.length < 2 ? null : encodePolyline(route),
     splits,
+    bestEfforts,
   };
 }
 
@@ -218,13 +225,14 @@ export async function writeStream(
     });
   const { rows } = await tx.execute<{ row: Record<string, unknown> }>(
     sql`insert into app.activity_streams as s
-          (activity_id, user_id, sample_count, duration_s, channels, preview, route_polyline, splits, revision)
+          (activity_id, user_id, sample_count, duration_s, channels, preview, route_polyline, splits, best_efforts, revision)
         values (${activity.id}, app.current_user_id(), ${derived.sampleCount}, ${derived.durationS},
                 ${`{${derived.channels.join(',')}}`}, ${JSON.stringify(derived.preview)}, ${derived.routePolyline},
-                ${JSON.stringify(derived.splits)}, ${revision})
+                ${JSON.stringify(derived.splits)}, ${JSON.stringify(derived.bestEfforts)}::jsonb, ${revision})
         on conflict (activity_id) do update set sample_count = excluded.sample_count,
           duration_s = excluded.duration_s, channels = excluded.channels, preview = excluded.preview,
-          route_polyline = excluded.route_polyline, splits = excluded.splits, revision = excluded.revision
+          route_polyline = excluded.route_polyline, splits = excluded.splits, best_efforts = excluded.best_efforts,
+          revision = excluded.revision
         returning to_jsonb(s) as row`,
   );
   await refreshActivityLoad(tx, activity.id, stream as ActivityStream);

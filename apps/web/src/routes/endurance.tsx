@@ -3,6 +3,7 @@ import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { ActivityList } from '../activities/ActivityList';
 import { Calendar } from '../activities/Calendar';
 import { Filters } from '../activities/Filters';
+import { PersonalRecordsSection } from '../activities/PersonalRecords';
 import { validateSearch } from '../activities/search';
 import { dayDate, dayOf, isoWeekOf } from '../activities/time';
 import { WeekTotals } from '../activities/Totals';
@@ -74,6 +75,7 @@ function EndurancePage() {
         <ConsentNotice userId={userId} />
         <WeekTotals userId={userId} timeZone={timeZone} today={today} />
         <TrainingLoadSection userId={userId} today={today} />
+        <PersonalRecordsSection userId={userId} timeZone={timeZone} />
         <Filters search={search} />
         {search.view === 'calendar' ? (
           <Calendar userId={userId} timeZone={timeZone} today={today} search={search} />

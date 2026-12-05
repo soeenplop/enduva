@@ -77,6 +77,7 @@ export function ActivityEditPanel({
       queryClient.setQueryData(activityDetailQuery(userId, activity.id).queryKey, saved.detail);
       void queryClient.invalidateQueries({ queryKey: ['activities', userId, 'pages'] });
       void queryClient.invalidateQueries({ queryKey: ['activities', userId, 'range'] });
+      void queryClient.invalidateQueries({ queryKey: ['activities', userId, 'records'] });
       setStatus('saved');
       return;
     }

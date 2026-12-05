@@ -402,6 +402,12 @@ describe.skipIf(stack === undefined)(`activity detail (local Supabase${stack ? '
     expect(await charts.getByRole('heading', { name: /Power/i }).count()).toBe(0);
     expect(await charts.locator('svg[role="img"]').count()).toBe(3);
 
+    // Verify heart-rate zone distribution card (5 zones + transparent basis label).
+    const hrZones = page.getByRole('region', { name: 'Heart rate zones' });
+    await hrZones.getByText('Z1 · Recovery').waitFor();
+    expect(await hrZones.getByRole('listitem').count()).toBe(5);
+    expect(await hrZones.textContent()).toContain('Estimated from recorded max heart rate');
+
     // Verify splits table (4 splits for 3.2 km) and laps toggle (2 laps).
     const splits = page.getByRole('region', { name: 'Splits' });
     expect(await splits.locator('tbody tr').count()).toBe(4);
@@ -466,6 +472,7 @@ describe.skipIf(stack === undefined)(`activity detail (local Supabase${stack ? '
     await page.getByRole('heading', { level: 1, name: 'Indoor treadmill run' }).waitFor();
     await page.getByText('No GPS route was recorded for this activity.').waitFor();
     await page.getByText('No time-series sensor data was recorded for this activity.').waitFor();
+    await page.getByText('No heart-rate time series was recorded for this activity.').waitFor();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
     await page.emulateMedia({ colorScheme: 'dark' });

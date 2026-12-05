@@ -1,4 +1,9 @@
-import { listActivities, type ListActivitiesParams } from '@enduva/api-client';
+import {
+  listActivities,
+  type ListActivitiesParams,
+  listPersonalRecords,
+  type PersonalRecord,
+} from '@enduva/api-client';
 import { ActivitySport } from '@enduva/contracts';
 import { createServerFn } from '@tanstack/react-start';
 import * as z from 'zod';
@@ -81,4 +86,24 @@ export const getActivityRange = createServerFn({ method: 'GET' })
     }
     // Totals from a partial range would look complete: a range this large fails instead (the page shows an error).
     throw new Error('Activity range too large');
+  });
+
+const RecordsInput = z.object({ userId: z.uuid(), sport: ActivitySport.optional() });
+
+/** Personal records across the user's live activities (`GET /v1/activities/records`). */
+export const getPersonalRecords = createServerFn({ method: 'GET' })
+  .middleware([sessionMiddleware])
+  .validator((input: z.input<typeof RecordsInput>) => RecordsInput.parse(input))
+  .handler(async ({ context, data: { userId, sport } }): Promise<Outcome<PersonalRecord[]>> => {
+    if (context.session === null) return null;
+    const { accessToken } = context.session;
+    if (readClaims(accessToken)?.sub !== userId) return 'account_changed';
+    const res = await listPersonalRecords(sport === undefined ? undefined : { sport }, api(accessToken));
+    if (res.status === 200) return res.data.records;
+    if (res.status === 401) {
+      await dropSession();
+      return null;
+    }
+    console.error('GET /v1/activities/records failed', res.status);
+    throw new Error('Personal records unavailable');
   });
