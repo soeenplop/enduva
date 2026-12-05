@@ -274,6 +274,27 @@
       "when": 1796467806774,
       "tag": "20261205105006_vo2max_security",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796501052665,
+      "tag": "20261205200412_exercise_library",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796501055034,
+      "tag": "20261205200415_exercise_library_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796501057396,
+      "tag": "20261205200417_exercise_library_seed",
+      "breakpoints": true
     }
   ]
 }

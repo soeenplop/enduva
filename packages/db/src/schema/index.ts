@@ -33,3 +33,14 @@ export {
 } from './load.js';
 export { activityShares, privacyZones } from './share.js';
 export { vo2maxEstimates, vo2maxMethods, vo2maxReadings, vo2maxSources } from './vo2max.js';
+export {
+  exerciseEquipment,
+  exerciseForces,
+  exerciseLocales,
+  exerciseMechanics,
+  exerciseMuscles,
+  exercises,
+  exerciseSources,
+  exerciseTranslations,
+  exerciseTypes,
+} from './exercise.js';
