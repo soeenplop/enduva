@@ -2,11 +2,14 @@ import type { ExerciseSummary } from '@enduva/api-client';
 import { ExerciseEquipment, ExerciseMuscle } from '@enduva/contracts';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
-import { controlClass, secondaryButton, selectControl } from '../components/form';
+import { controlClass, primaryButton, secondaryButton, selectControl } from '../components/form';
+import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { ExerciseForm } from '../strength/ExerciseForm';
 import { equipmentName, keysOf, muscleName } from '../strength/labels';
 import { exercisePagesQuery, type ExerciseFilters } from '../strength/queries';
 import { CustomBadge } from '../strength/ui';
@@ -32,10 +35,34 @@ export const Route = createFileRoute('/strength/exercises/')({
 function ExercisesPage() {
   const { userId } = Route.useRouteContext();
   const search = Route.useSearch();
+  const navigate = useNavigate();
+  const [creating, setCreating] = useState(false);
   return (
     <>
-      <PageHeader id="exercises-title" title={m.exercises_title()} subtitle={m.exercises_subtitle()} />
+      <PageHeader
+        id="exercises-title"
+        title={m.exercises_title()}
+        subtitle={m.exercises_subtitle()}
+        actions={
+          !creating && (
+            <button type="button" className={`${primaryButton} min-h-11 gap-2`} onClick={() => setCreating(true)}>
+              <Icon name="add" size={18} />
+              {m.exercise_new()}
+            </button>
+          )
+        }
+      />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+        {creating && (
+          <ExerciseForm
+            userId={userId}
+            locale={getLocale()}
+            onCancel={() => setCreating(false)}
+            onSaved={(exercise) =>
+              void navigate({ to: '/strength/exercises/$exerciseId', params: { exerciseId: exercise.id } })
+            }
+          />
+        )}
         <SearchBar key={JSON.stringify(search)} search={search} />
         <Results userId={userId} search={search} />
       </div>

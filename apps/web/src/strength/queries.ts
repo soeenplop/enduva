@@ -1,6 +1,6 @@
 import type { ExerciseEquipment, ExerciseLocale, ExerciseMuscle } from '@enduva/api-client';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
-import type { Outcome } from './outcome';
+import type { Outcome, StrengthError } from './outcome';
 import { getExerciseDetail, searchExercises } from './exercises.functions';
 
 /**
@@ -15,6 +15,18 @@ export async function read<T>(call: Promise<Outcome<T>>): Promise<Read<T>> {
   if (outcome.error === 'signed_out') return null;
   if (outcome.error === 'account_changed' || outcome.error === 'not_found') return outcome.error;
   throw new Error(`Strength API ${outcome.error}`);
+}
+
+/** A failed server function call (network, refused input) counts as `unavailable`. */
+export const settle = <T>(call: Promise<Outcome<T>>): Promise<Outcome<T>> =>
+  call.catch((): Outcome<T> => ({ ok: false, error: 'unavailable' }));
+
+/** Follows a write's session error like `useAccountGuard` does for reads; true if the page is leaving. */
+export function leaveOnSessionError(error: StrengthError, redirectTo: string): boolean {
+  if (error === 'account_changed') window.location.reload();
+  else if (error === 'signed_out') window.location.assign(`/sign-in?redirect=${encodeURIComponent(redirectTo)}`);
+  else return false;
+  return true;
 }
 
 export interface ExerciseFilters {

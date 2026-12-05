@@ -575,5 +575,20 @@
   "exercise_mechanic_isolation": "Isolation",
   "exercise_force_push": "Push",
   "exercise_force_pull": "Pull",
-  "exercise_force_static": "Static"
+  "exercise_force_static": "Static",
+  "exercise_new": "New exercise",
+  "exercise_edit": "Edit",
+  "exercise_delete_title": "Delete exercise",
+  "exercise_delete_text": "Routines and workouts that use it keep their entries.",
+  "exercise_new_title": "New exercise",
+  "exercise_edit_title": "Edit exercise",
+  "exercise_name": "Name",
+  "exercise_type": "Logged as",
+  "exercise_unset": "Not set",
+  "exercise_invalid": "Please enter a name.",
+  "strength_save": "Save",
+  "strength_save_error": "Couldn't save. Please try again.",
+  "strength_cancel": "Cancel",
+  "strength_delete": "Delete",
+  "strength_delete_confirm": "Delete for good"
 }

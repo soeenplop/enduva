@@ -1,15 +1,18 @@
 import type { Exercise } from '@enduva/api-client';
-import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
-import { card, secondaryButton } from '../components/form';
+import { card, secondaryButton, useHydrated } from '../components/form';
 import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { ExerciseForm } from '../strength/ExerciseForm';
+import { deleteCustomExercise } from '../strength/exercises.functions';
 import { equipmentName, exerciseTypeName, forceName, mechanicName, muscleName } from '../strength/labels';
-import { exerciseQuery } from '../strength/queries';
-import { CustomBadge } from '../strength/ui';
+import { exerciseQuery, leaveOnSessionError, settle } from '../strength/queries';
+import { CustomBadge, dangerButton } from '../strength/ui';
 
 export const Route = createFileRoute('/strength/exercises/$exerciseId')({
   head: () => ({ meta: [{ title: `${m.exercise_detail_title()} · ${m.meta_title()}` }] }),
@@ -23,11 +26,13 @@ const back = (
   </Link>
 );
 
-/** One exercise: how it is logged, its muscles, aliases and instructions. */
+/** One exercise: how it is logged, muscles, aliases and instructions; the user's own can be edited and deleted. */
 function ExercisePage() {
   const { userId } = Route.useRouteContext();
   const { exerciseId } = Route.useParams();
   const query = useQuery(exerciseQuery(userId, getLocale(), exerciseId));
+  const [editing, setEditing] = useState(false);
+  const queryClient = useQueryClient();
   useAccountGuard([query.data], `/strength/exercises/${exerciseId}`);
   if (query.isError) return <LoadError onRetry={() => void query.refetch()} />;
   if (query.isPending) return <p className="text-muted">{m.strength_loading()}</p>;
@@ -45,10 +50,34 @@ function ExercisePage() {
         id="exercise-title"
         title={exercise.name}
         subtitle={exerciseTypeName[exercise.type]()}
-        actions={back}
+        actions={
+          <>
+            {exercise.custom && !editing && (
+              <button type="button" className={`${secondaryButton} min-h-11 gap-2`} onClick={() => setEditing(true)}>
+                <Icon name="edit" size={18} />
+                {m.exercise_edit()}
+              </button>
+            )}
+            {back}
+          </>
+        }
       />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
-        <Facts exercise={exercise} />
+        {editing ? (
+          <ExerciseForm
+            userId={userId}
+            locale={exercise.locale}
+            exercise={exercise}
+            onCancel={() => setEditing(false)}
+            onSaved={(saved) => {
+              queryClient.setQueryData(exerciseQuery(userId, getLocale(), exerciseId).queryKey, saved);
+              setEditing(false);
+            }}
+          />
+        ) : (
+          <Facts exercise={exercise} />
+        )}
+        {exercise.custom && <DeleteExercise userId={userId} exerciseId={exerciseId} />}
       </div>
     </>
   );
@@ -100,5 +129,58 @@ function Facts({ exercise }: Readonly<{ exercise: Exercise }>) {
         </section>
       )}
     </>
+  );
+}
+
+/** Two-step delete of the user's own exercise; routines and workouts that use it keep their entries. */
+function DeleteExercise({ userId, exerciseId }: Readonly<{ userId: string; exerciseId: string }>) {
+  const hydrated = useHydrated();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [step, setStep] = useState<'idle' | 'confirm' | 'pending' | 'failed'>('idle');
+  async function confirm() {
+    setStep('pending');
+    const result = await settle(deleteCustomExercise({ data: { userId, id: exerciseId } }));
+    if (!result.ok && leaveOnSessionError(result.error, `/strength/exercises/${exerciseId}`)) return;
+    if (!result.ok && result.error !== 'not_found') return setStep('failed');
+    queryClient.removeQueries({ queryKey: ['exercises', userId] });
+    await navigate({ to: '/strength/exercises' });
+  }
+  return (
+    <section aria-labelledby="exercise-delete-title" className={`${box} flex flex-col gap-3 border-danger p-4`}>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 id="exercise-delete-title" className="text-lead text-danger">
+            {m.exercise_delete_title()}
+          </h2>
+          <p className="text-small text-muted">{m.exercise_delete_text()}</p>
+        </div>
+        {step === 'idle' && (
+          <button type="button" className={dangerButton} disabled={!hydrated} onClick={() => setStep('confirm')}>
+            {m.strength_delete()}
+          </button>
+        )}
+      </div>
+      {step !== 'idle' && (
+        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
+          {step === 'failed' && (
+            <p role="alert" className="w-full text-danger">
+              {m.strength_save_error()}
+            </p>
+          )}
+          <button type="button" className={dangerButton} disabled={step === 'pending'} onClick={() => void confirm()}>
+            {m.strength_delete_confirm()}
+          </button>
+          <button
+            type="button"
+            className={secondaryButton}
+            disabled={step === 'pending'}
+            onClick={() => setStep('idle')}
+          >
+            {m.strength_cancel()}
+          </button>
+        </div>
+      )}
+    </section>
   );
 }

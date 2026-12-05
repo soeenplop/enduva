@@ -575,5 +575,20 @@
   "exercise_mechanic_isolation": "Isoliert",
   "exercise_force_push": "Drücken",
   "exercise_force_pull": "Ziehen",
-  "exercise_force_static": "Statisch"
+  "exercise_force_static": "Statisch",
+  "exercise_new": "Neue Übung",
+  "exercise_edit": "Bearbeiten",
+  "exercise_delete_title": "Übung löschen",
+  "exercise_delete_text": "Routinen und Workouts, die sie nutzen, behalten ihre Einträge.",
+  "exercise_new_title": "Neue Übung",
+  "exercise_edit_title": "Übung bearbeiten",
+  "exercise_name": "Name",
+  "exercise_type": "Erfasst als",
+  "exercise_unset": "Nicht festgelegt",
+  "exercise_invalid": "Bitte gib einen Namen ein.",
+  "strength_save": "Speichern",
+  "strength_save_error": "Speichern fehlgeschlagen. Bitte versuche es erneut.",
+  "strength_cancel": "Abbrechen",
+  "strength_delete": "Löschen",
+  "strength_delete_confirm": "Endgültig löschen"
 }
