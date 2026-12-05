@@ -4,6 +4,7 @@ import { type Database, type Transaction, withWorkerScanTx, withWorkerTx } from 
 import { type ActivityStream, dailyLoadSeries, type DatedLoad } from '@enduva/domain';
 import { sql } from 'drizzle-orm';
 
+import { hasActiveConsent } from '../consent/consent.js';
 import { parseStream, STREAM_BUCKET, streamObjectPath } from '../activities/streams.js';
 import type { Storage } from '../storage/storage.js';
 import { refreshActivityLoad } from './activity-load.js';
@@ -124,6 +125,22 @@ export async function recomputeUserLoad(tx: Transaction, storage: Storage, userI
   return true;
 }
 
+/**
+ * The job's work for one user, in its own transaction. Health data (task 0.13a): nothing is recomputed without an
+ * active `health_data` consent, which stays locked while it runs. Without one the request stays, moved to the back of
+ * the queue so it doesn't hold up other users, and is worked after a new grant. Returns whether it was worked.
+ */
+export function recomputeConsentedUserLoad(db: Database, storage: Storage, userId: string): Promise<boolean> {
+  return withWorkerTx(db, userId, async (tx) => {
+    if (await hasActiveConsent(tx, 'health_data')) return recomputeUserLoad(tx, storage, userId);
+    await tx.execute(
+      sql`update app.training_load_recompute set requested_at = clock_timestamp()
+          where user_id = app.current_user_id()`,
+    );
+    return false;
+  });
+}
+
 /** One run of the job over the users with a pending recompute; a failing user keeps theirs. Returns the users done. */
 export async function recomputePendingLoads(
   db: Database,
@@ -138,7 +155,7 @@ export async function recomputePendingLoads(
   let done = 0;
   for (const { user_id: userId } of rows) {
     try {
-      if (await withWorkerTx(db, userId, (tx) => recomputeUserLoad(tx, storage, userId))) done++;
+      if (await recomputeConsentedUserLoad(db, storage, userId)) done++;
     } catch (error) {
       onError(error);
     }
