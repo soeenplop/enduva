@@ -61,6 +61,7 @@ describe('OpenAPI document', () => {
       'GET /v1/sync/pull',
       'GET /v1/sync/snapshot',
       'GET /v1/training-load',
+      'GET /v1/vo2max',
       'PATCH /v1/activities/{id}',
       'PATCH /v1/me',
       'PATCH /v1/privacy-zones/{id}',

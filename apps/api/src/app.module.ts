@@ -28,6 +28,7 @@ import { SharesModule } from './shares/shares.module.js';
 import { SYNC_ENTITIES, type SyncEntity } from './sync/entity.js';
 import { SyncModule } from './sync/sync.module.js';
 import { TrainingLoadModule } from './training-load/training-load.controller.js';
+import { Vo2maxModule } from './vo2max/vo2max.controller.js';
 
 const HTTP_LOGGER = Symbol('enduva.http-logger');
 
@@ -65,6 +66,7 @@ export class AppModule {
         ActivitiesModule.register(env),
         SharesModule,
         TrainingLoadModule,
+        Vo2maxModule,
         AiModule.register(env),
         ContactModule.register(env),
       ],

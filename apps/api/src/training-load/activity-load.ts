@@ -3,6 +3,7 @@ import type { Transaction } from '@enduva/db';
 import { type ActivityStream, sessionLoad } from '@enduva/domain';
 import { sql } from 'drizzle-orm';
 
+import { refreshVo2maxEstimate } from '../vo2max/estimate.js';
 import { thresholdsOn, thresholdsVersion } from './thresholds.js';
 
 // Per-activity load on ingest (task 1.12b, ADR-0006): computed in the transaction that writes an activity or its
@@ -66,22 +67,22 @@ export async function refreshActivityLoad(
     const days = [activity.loaded_date, activity.deleted ? null : activity.local_date].filter((d) => d !== null);
     if (days.length > 0) await requestRecompute(tx, days.sort()[0]!);
   }
-  if (activity.deleted || (activity.revision !== null && stream === undefined)) return;
+  if (activity.deleted) return;
   const thresholds = await thresholdsOn(tx, activity.local_date);
-  const load = sessionLoad(
-    {
-      sport: activity.sport,
-      durationS: activity.duration_s,
-      ...present({
-        movingTimeS: activity.moving_time_s,
-        distanceM: activity.distance_m,
-        avgHeartRate: activity.avg_heart_rate,
-        rpe: activity.rpe,
-      }),
-      ...(stream === undefined ? {} : { stream }),
-    },
-    thresholds,
-  );
+  const summary = {
+    sport: activity.sport,
+    durationS: activity.duration_s,
+    ...present({
+      movingTimeS: activity.moving_time_s,
+      distanceM: activity.distance_m,
+      avgHeartRate: activity.avg_heart_rate,
+      rpe: activity.rpe,
+    }),
+  };
+  // The VO2max estimate needs only the summary (task 1.13), so it is current even while the load waits for its stream.
+  await refreshVo2maxEstimate(tx, activityId, activity.version, summary, thresholds);
+  if (activity.revision !== null && stream === undefined) return;
+  const load = sessionLoad({ ...summary, ...(stream === undefined ? {} : { stream }) }, thresholds);
   await tx.execute(
     sql`insert into app.activity_load as l (activity_id, user_id, load_value, method, intensity_factor, is_estimate,
                                             activity_version, stream_revision, local_date, thresholds_version,
