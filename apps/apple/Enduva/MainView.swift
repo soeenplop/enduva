@@ -28,7 +28,7 @@ struct MainView: View {
                         save: { await healthSync.updateActivity(id: $0, $1, auth: auth) },
                         delete: { await healthSync.deleteActivity(id: $0, auth: auth) },
                         loadTrainingLoad: loadTrainingLoad, activitySyncs: healthSync.activitySyncs,
-                        loadVo2max: loadVo2max,
+                        loadVo2max: loadVo2max, analysis: analysisRequests,
                         healthImport: { HealthImportView(auth: auth, consents: consents, healthSync: healthSync) })
                 }
             }
@@ -85,6 +85,24 @@ struct MainView: View {
             .snapshot(today: .now, calendar: .current)
         guard auth.isSessionActive(session) else { throw CancellationError() }
         return snapshot
+    }
+
+    /// The activity detail's AI analysis, read and requested on the session current at the start; a stale result is
+    /// dropped.
+    private var analysisRequests: ActivityAnalysisCard.Requests {
+        ActivityAnalysisCard.Requests(
+            fetch: { id in try await onAnalysisSession { try await $0.analysis(activityId: id) } },
+            regenerate: { id in try await onAnalysisSession { try await $0.regenerate(activityId: id) } },
+            consents: consents)
+    }
+
+    private func onAnalysisSession(
+        _ request: (APIActivityAnalysisSource) async throws -> ActivityAnalysisStatus
+    ) async throws -> ActivityAnalysisStatus {
+        let session = auth.sessionId
+        let result = try await request(APIActivityAnalysisSource(client: auth.sessionClient(forSession: session)))
+        guard auth.isSessionActive(session) else { throw CancellationError() }
+        return result
     }
 
     /// The VO2max trend from the server, read on the session current at the start; a stale result is dropped.
