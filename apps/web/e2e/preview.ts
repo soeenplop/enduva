@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { onFreePort } from './local-stack';
 
 const READY = /Local:\s+(http:\/\/127\.0\.0\.1:\d+)\//;
 
@@ -39,4 +40,12 @@ export function startPreview(env: NodeJS.ProcessEnv = {}, port = 0) {
       reject(new Error(`vite preview exited with code ${String(code)} before it was ready:\n${output}`));
     });
   });
+}
+
+/**
+ * startPreview on a fixed free port, for previews whose environment must name their own origin (ENDUVA_WEB_ORIGIN).
+ * Retries on a new port if the preview exits before it is ready, e.g. because another process took the port.
+ */
+export function startPreviewOnFreePort(env: (origin: string) => NodeJS.ProcessEnv) {
+  return onFreePort((port) => startPreview(env(`http://127.0.0.1:${port}`), port));
 }

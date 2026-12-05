@@ -9,8 +9,8 @@ import { gzipSync } from 'node:zlib';
 import { consentVersions, STREAM_FORMAT } from '@enduva/contracts';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { freePort, localStack, newSession, startApi } from './local-stack';
-import { startPreview } from './preview';
+import { localStack, newSession, startApi } from './local-stack';
+import { startPreviewOnFreePort } from './preview';
 
 const stack = localStack();
 if (stack === undefined && process.env['CI'] === 'true') throw new Error('CI must run the local Supabase stack');
@@ -183,18 +183,14 @@ beforeAll(async () => {
   tileProxy = await startTileProxy(thirdPartyTrap.origin);
   stops.push(tileProxy.stop);
 
-  const port = await freePort();
-  const preview = await startPreview(
-    {
-      ENDUVA_API_URL: api.url,
-      ENDUVA_AUTH_URL: stack.authUrl,
-      ENDUVA_AUTH_PUBLISHABLE_KEY: stack.publishableKey,
-      ENDUVA_WEB_ORIGIN: `http://127.0.0.1:${port}`,
-      ENDUVA_TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
-      ENDUVA_MAP_STYLE_URL: tileProxy.styleUrl,
-    },
-    port,
-  );
+  const preview = await startPreviewOnFreePort((webOrigin) => ({
+    ENDUVA_API_URL: api.url,
+    ENDUVA_AUTH_URL: stack.authUrl,
+    ENDUVA_AUTH_PUBLISHABLE_KEY: stack.publishableKey,
+    ENDUVA_WEB_ORIGIN: webOrigin,
+    ENDUVA_TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+    ENDUVA_MAP_STYLE_URL: tileProxy.styleUrl,
+  }));
   origin = preview.origin;
   stops.push(preview.stop);
   browser = await chromium.launch();

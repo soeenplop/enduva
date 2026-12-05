@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { consentVersions } from '@enduva/contracts';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { freePort, localStack, newSession, startApi, startWorker } from './local-stack';
-import { startPreview } from './preview';
+import { localStack, newSession, startApi, startWorker } from './local-stack';
+import { startPreviewOnFreePort } from './preview';
 
 const stack = localStack();
 if (stack === undefined && process.env['CI'] === 'true') throw new Error('CI must run the local Supabase stack');
@@ -30,17 +30,13 @@ beforeAll(async () => {
   stops.push(api.stop);
   const worker = await startWorker(stack);
   stops.push(worker.stop);
-  const port = await freePort();
-  const preview = await startPreview(
-    {
-      ENDUVA_API_URL: api.url,
-      ENDUVA_AUTH_URL: stack.authUrl,
-      ENDUVA_AUTH_PUBLISHABLE_KEY: stack.publishableKey,
-      ENDUVA_WEB_ORIGIN: `http://127.0.0.1:${port}`,
-      ENDUVA_TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
-    },
-    port,
-  );
+  const preview = await startPreviewOnFreePort((webOrigin) => ({
+    ENDUVA_API_URL: api.url,
+    ENDUVA_AUTH_URL: stack.authUrl,
+    ENDUVA_AUTH_PUBLISHABLE_KEY: stack.publishableKey,
+    ENDUVA_WEB_ORIGIN: webOrigin,
+    ENDUVA_TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+  }));
   origin = preview.origin;
   stops.push(preview.stop);
   browser = await chromium.launch();
