@@ -29,6 +29,7 @@ struct MainView: View {
                         delete: { await healthSync.deleteActivity(id: $0, auth: auth) },
                         loadTrainingLoad: loadTrainingLoad, activitySyncs: healthSync.activitySyncs,
                         loadVo2max: loadVo2max, analysis: analysisRequests,
+                        strength: healthSync.strength.map { model in { AnyView(StrengthView(model: model)) } },
                         healthImport: { HealthImportView(auth: auth, consents: consents, healthSync: healthSync) })
                 }
             }

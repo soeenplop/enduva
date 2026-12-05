@@ -125,6 +125,16 @@ import Testing
         #expect(summary.volumeKg == 980 && summary.completedSets == 4 && summary.duration == 60)
     }
 
+    @Test func addsAnExerciseAfterTheLastOneEvenAfterARemoval() async throws {
+        let id = try await logger.start(title: "Mixed")
+        let first = try await logger.addExercise(squat, to: id)
+        try await logger.addExercise(bench, to: id)
+        try await logger.removeExercise(first)
+        try await logger.addExercise(squat, to: id)
+        let exercises = try #require(try await logger.workout(id)?.exercises)
+        #expect(exercises.map(\.exerciseId) == [bench, squat] && exercises.map(\.data.sortOrder) == [1, 2])
+    }
+
     @Test func discardDeletesTheWorkoutWithItsChildren() async throws {
         let id = try await logger.start(title: "Legs", routine: routine())
         try await logger.discard(id)

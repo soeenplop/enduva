@@ -1,0 +1,129 @@
+import EnduvaKit
+import Foundation
+import Observation
+
+/// The strength screens' state: the workout in progress, the history, the routines and the exercise names. Every
+/// change is written to the sync store first (offline-first) and then sent with a sync that doesn't block the UI.
+@MainActor @Observable
+final class WorkoutModel {
+    private(set) var active: LoggedWorkout?
+    private(set) var history: [LoggedWorkout] = []
+    private(set) var routines: [SyncItem<RoutineData>] = []
+    private(set) var names: [UUID: String] = [:]
+    /// A change the store refused; shown until the next one succeeds.
+    private(set) var failed = false
+
+    @ObservationIgnored let logger: WorkoutLogger
+    /// Weight and reps typed into a set row but not saved yet, by set id. Actions that read or copy sets save them
+    /// first (`saveDrafts`), so they never work on stale values.
+    @ObservationIgnored private var drafts: [UUID: (weightKg: Double?, reps: Int?)] = [:]
+    /// The latest draft save; the next one, and every action waiting for drafts, runs after it.
+    @ObservationIgnored private var savingDrafts: Task<Void, Never>?
+    @ObservationIgnored let catalog: ExerciseCatalog
+    /// Sends the outbox and pulls; returns once the sync is done or gave up (offline).
+    @ObservationIgnored private let sync: @MainActor () async -> Void
+
+    init(logger: WorkoutLogger, catalog: ExerciseCatalog, sync: @escaping @MainActor () async -> Void) {
+        self.logger = logger
+        self.catalog = catalog
+        self.sync = sync
+    }
+
+    func load() async {
+        active = try? await logger.activeWorkout()
+        history = (try? await logger.history()) ?? []
+        routines = (try? await logger.routines()) ?? []
+        names = await catalog.names()
+    }
+
+    /// Syncs, then shows what the server has (e.g. a workout logged on another device).
+    func refresh() async {
+        await sync()
+        await load()
+    }
+
+    func name(of exercise: LoggedExercise) -> String? { exercise.exerciseId.flatMap { names[$0] } }
+
+    func start(_ routine: SyncItem<RoutineData>?, title: String) async {
+        await change { _ = try await $0.start(title: routine?.payload.name ?? title, routine: routine) }
+    }
+
+    func add(_ exercise: ExerciseInfo) async {
+        guard let id = active?.id else { return }
+        await catalog.remember([exercise])
+        await change { _ = try await $0.addExercise(exercise.id, to: id) }
+    }
+
+    func remove(_ exercise: LoggedExercise) async { await change { try await $0.removeExercise(exercise.id) } }
+    func addSet(to exercise: LoggedExercise) async {
+        await saveDrafts()
+        await change { _ = try await $0.addSet(to: exercise.id) }
+    }
+    func remove(_ set: LoggedSet) async { await change { try await $0.removeSet(set.id) } }
+
+    /// Notes the weight and reps typed into a set row, replacing its earlier draft; typed back to the stored values,
+    /// the set has none. Saved on focus loss or before the next action.
+    func draft(_ set: LoggedSet, weightKg: Double?, reps: Int?) {
+        let unchanged = weightKg == set.data.weightKg && reps == set.data.reps
+        drafts[set.id] = unchanged ? nil : (weightKg, reps)
+    }
+
+    /// Saves every typed weight and reps onto the set as the store has it now. Joins a save already running (e.g.
+    /// from focus loss), so a caller never proceeds before it is written.
+    func saveDrafts() async {
+        let previous = savingDrafts
+        let task = Task {
+            await previous?.value
+            await writeDrafts()
+        }
+        savingDrafts = task
+        await task.value
+    }
+
+    private func writeDrafts() async {
+        let pending = drafts
+        drafts = [:]
+        for (id, typed) in pending {
+            guard let set = active?.sets.first(where: { $0.id == id }) else { continue }
+            var data = set.data
+            (data.weightKg, data.reps) = (typed.weightKg, typed.reps)
+            guard data != set.data else { continue }
+            await change { try await $0.updateSet(id, data) }
+        }
+    }
+
+    /// Saves a set with all its values, typed ones included.
+    func update(_ set: LoggedSet, _ data: WorkoutSetData) async {
+        drafts[set.id] = nil
+        guard data != set.data else { return }
+        await change { try await $0.updateSet(set.id, data) }
+    }
+
+    func toggle(_ set: LoggedSet) async { await change { try await $0.setCompleted(set.id, !set.isCompleted) } }
+
+    /// Ends the workout and returns it as finished, for the summary.
+    func finish() async -> LoggedWorkout? {
+        await saveDrafts()
+        guard let id = active?.id else { return nil }
+        await change { try await $0.finish(id) }
+        return history.first { $0.id == id }
+    }
+
+    func discard() async {
+        drafts = [:]
+        guard let id = active?.id else { return }
+        await change { try await $0.discard(id) }
+    }
+
+    /// Writes locally, shows the result at once, then syncs in the background.
+    private func change(_ write: (WorkoutLogger) async throws -> Void) async {
+        do {
+            try await write(logger)
+            failed = false
+        } catch {
+            failed = true
+        }
+        await load()
+        Task { await refresh() }
+    }
+}

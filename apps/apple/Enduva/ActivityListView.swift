@@ -21,6 +21,8 @@ struct ActivityListView<HealthImport: View>: View {
     var loadVo2max: Vo2maxCard.Fetch = { [] }
     /// The AI analysis requests for the detail; without them the detail has no analysis card.
     var analysis: ActivityAnalysisCard.Requests?
+    /// The strength screens; without them the header has no workout button.
+    var strength: (() -> AnyView)?
     @ViewBuilder let healthImport: () -> HealthImport
 
     @State private var sport: ActivitySport?
@@ -68,6 +70,19 @@ struct ActivityListView<HealthImport: View>: View {
                 PageTitle(text: "tab.training")
             }
             Spacer()
+            if let strength {
+                NavigationLink {
+                    strength()
+                } label: {
+                    Label("activities.strength", systemImage: "dumbbell.fill").labelStyle(.iconOnly)
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minWidth: 44, minHeight: 44)
+                        .background(Palette.surface, in: .rect(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.border))
+                }
+                .foregroundStyle(Palette.primary)
+                .accessibilityIdentifier("activities.strength")
+            }
             NavigationLink {
                 healthImport()
             } label: {
