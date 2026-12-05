@@ -1,24 +1,36 @@
 import {
+  createRoutine,
   createRoutineFolder,
+  deleteRoutine,
   deleteRoutineFolder,
+  getRoutine,
   listRoutineFolders,
   listRoutines,
+  replaceRoutine,
+  type Routine,
+  type RoutineData as RoutineBody,
   type RoutineFolder,
   type RoutineFolderList,
   type RoutineList,
 } from '@enduva/api-client';
-import { RoutineFolderData } from '@enduva/contracts';
+import { RoutineData, RoutineFolderData } from '@enduva/contracts';
 import { createServerFn } from '@tanstack/react-start';
 import * as z from 'zod';
 import { sessionMiddleware } from '../auth/middleware';
 import { callApi } from './api.server';
 
-// Routines and folders over REST (task 2.2d) for the routine pages (task 2.4c). A write replaces the whole state; a
-// delete sends the version it read as `If-Match`, and a `412` (`conflict`) means a device or another tab saved
-// meanwhile. Routines are plans, not health data: no consent needed.
+// Routines and folders over REST (task 2.2d) for the routine editor (task 2.4c). A write replaces the whole state; an
+// edit or delete sends the version it started from as `If-Match`, and a `412` (`conflict`) means a device or another
+// tab saved meanwhile. Routines are plans, not health data: no consent needed.
 
 const UserInput = z.object({ userId: z.uuid() });
-const VersionedInput = UserInput.extend({ id: z.uuid(), version: z.int().min(1) });
+const IdInput = UserInput.extend({ id: z.uuid() });
+const VersionedInput = IdInput.extend({ version: z.int().min(1) });
+const SaveInput = UserInput.extend({
+  id: z.uuid().optional(),
+  version: z.int().min(1).optional(),
+  routine: RoutineData,
+});
 const FolderInput = UserInput.extend({ folder: RoutineFolderData });
 
 const ifMatch = (version: number) => ({ 'If-Match': `"${version}"` });
@@ -43,6 +55,59 @@ export const getRoutineOverview = createServerFn({ method: 'GET' })
     if (!routines.ok) return routines;
     return { ok: true as const, data: { folders: folders.data.items, routines: routines.data.items } };
   });
+
+export const getRoutineDetail = createServerFn({ method: 'GET' })
+  .middleware([sessionMiddleware])
+  .validator((input: z.input<typeof IdInput>) => IdInput.parse(input))
+  .handler(({ context, data: { userId, id } }) =>
+    callApi(
+      context.session,
+      userId,
+      'GET /v1/routines/{id}',
+      (o) => getRoutine(id, o),
+      200,
+      (res) => res.data as Routine,
+    ),
+  );
+
+/** Creates the routine (no `id`) or replaces it if it is still at `version`. */
+export const saveRoutine = createServerFn({ method: 'POST' })
+  .middleware([sessionMiddleware])
+  .validator((input: z.input<typeof SaveInput>) => SaveInput.parse(input))
+  .handler(({ context, data: { userId, id, version, routine } }) => {
+    const body = routine as RoutineBody;
+    if (id === undefined)
+      return callApi(
+        context.session,
+        userId,
+        'POST /v1/routines',
+        (o) => createRoutine(body, o),
+        201,
+        (res) => res.data as Routine,
+      );
+    return callApi(
+      context.session,
+      userId,
+      'PUT /v1/routines/{id}',
+      (o) => replaceRoutine(id, body, ifMatch(version ?? 1), o),
+      200,
+      (res) => res.data as Routine,
+    );
+  });
+
+export const removeRoutine = createServerFn({ method: 'POST' })
+  .middleware([sessionMiddleware])
+  .validator((input: z.input<typeof VersionedInput>) => VersionedInput.parse(input))
+  .handler(({ context, data: { userId, id, version } }) =>
+    callApi(
+      context.session,
+      userId,
+      'DELETE /v1/routines/{id}',
+      (o) => deleteRoutine(id, ifMatch(version), o),
+      204,
+      () => true as const,
+    ),
+  );
 
 export const addRoutineFolder = createServerFn({ method: 'POST' })
   .middleware([sessionMiddleware])
