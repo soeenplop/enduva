@@ -1,5 +1,6 @@
 export * from './activity.js';
 export * from './activity-import.js';
+export * from './ai.js';
 export * from './apple.js';
 export * from './consent.js';
 export * from './contact.js';

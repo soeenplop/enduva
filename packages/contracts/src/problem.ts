@@ -16,6 +16,8 @@ export const problemStatus = {
   forbidden: 403,
   /** The request processes health data, but the user has no active `health_data` consent (task 0.13a). */
   consent_required: 403,
+  /** The request sends data to the AI provider, but the user has no active consent for that AI feature. */
+  ai_consent_required: 403,
   not_found: 404,
   method_not_allowed: 405,
   /** The client took too long to send the request body (stream uploads). */
@@ -37,6 +39,8 @@ export const problemStatus = {
   /** The write needs `If-Match` with the resource's ETag. */
   precondition_required: 428,
   rate_limited: 429,
+  /** The user's AI quota for today is used up. */
+  ai_quota_exceeded: 429,
   internal_error: 500,
   database_unavailable: 503,
   /** Sign in with Apple isn't configured on the server, or Apple can't be reached. */
@@ -49,6 +53,8 @@ export const problemStatus = {
   privacy_log_unavailable: 503,
   /** The contact form can't deliver right now (not configured, or the mail provider failed): write an email instead. */
   contact_unavailable: 503,
+  /** AI is switched off on the server (no provider configured). */
+  ai_unavailable: 503,
 } as const satisfies Record<string, number>;
 
 export type ProblemCode = keyof typeof problemStatus;
