@@ -6,6 +6,8 @@ import { Test } from '@nestjs/testing';
 import type { DestinationStream } from 'pino';
 import request from 'supertest';
 
+import type { ModelRegistry } from '../src/ai/models.js';
+import { AI_MODELS } from '../src/ai/tokens.js';
 import { AppModule, configureApp } from '../src/app.module.js';
 import { type Env, loadEnv } from '../src/config/env.js';
 import type { PrivacyLog } from '../src/privacy-log/log.js';
@@ -36,11 +38,13 @@ export interface TestAppOptions {
   /** Replaces the privacy event log the env would configure. */
   readonly privacyLog?: PrivacyLog;
   readonly syncEntities?: readonly SyncEntity[];
+  /** Replaces the AI models the env would configure (recorded fixtures). */
+  readonly models?: ModelRegistry;
 }
 
 /** Boots the real AppModule, compiled by SWC through the Vitest preset, with the same HTTP setup as `main.ts`. */
 export async function createTestApp(env: Env, options: TestAppOptions = {}): Promise<NestExpressApplication> {
-  const { logDestination, controllers = [], providers = [], privacyLog, syncEntities } = options;
+  const { logDestination, controllers = [], providers = [], privacyLog, syncEntities, models } = options;
   const builder = Test.createTestingModule({
     imports: [
       AppModule.register(env, {
@@ -52,6 +56,7 @@ export async function createTestApp(env: Env, options: TestAppOptions = {}): Pro
     providers,
   });
   if (privacyLog !== undefined) builder.overrideProvider(PRIVACY_LOG).useValue(privacyLog);
+  if (models !== undefined) builder.overrideProvider(AI_MODELS).useValue(models);
   const moduleRef = await builder.compile();
   const app = configureApp(moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true }), env);
   await app.init();
