@@ -266,6 +266,34 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     await close();
   });
 
+  it('charts the VO2max trend, Apple values filled and estimates marked', async () => {
+    const user = await newUser();
+    const utcDay = (offsetDays: number) => new Date(Date.now() + offsetDays * DAY).toISOString().slice(0, 10);
+    await call(user, 'PUT', `/me/thresholds/${utcDay(-60)}`, { hrMax: 190, hrRest: 50 });
+    const reading = {
+      measuredAt: new Date(Date.now() - 10 * DAY).toISOString(),
+      timeZone: 'Europe/Berlin',
+      value: 48.5,
+      source: 'apple_health',
+      externalId: randomUUID().toUpperCase(),
+    };
+    const mutation = { mutationId: randomUUID(), entity: 'vo2max_reading', entityId: randomUUID(), op: 'upsert' };
+    await call(user, 'POST', '/sync/push', { mutations: [{ ...mutation, payload: reading }] });
+    // A steady 50-minute run three days ago: estimated on ingest.
+    await seed(user, [{ sport: 'run', startedAt: new Date(Date.now() - 3 * DAY), distanceM: 10_000, durationS: 3000 }]);
+    const { page, errors, close } = await open(user);
+    await page.goto(`${origin}/endurance`);
+    const vo2max = page.getByRole('region', { name: 'VO2max' });
+    await vo2max.getByRole('img', { name: /^VO2max over the selected range, 2 days with a value/ }).waitFor();
+    const text = await vo2max.textContent();
+    expect(text).toContain('(estimate)');
+    expect(text).toContain('Apple Health');
+    expect(text).toContain('Hollow points are estimates');
+    expect(await vo2max.locator('circle').count()).toBe(2);
+    expect(errors).toEqual([]);
+    await close();
+  });
+
   it('shows the month calendar with today marked', async () => {
     const user = await newUser();
     await seed(user, [{ sport: 'run', startedAt: new Date(Date.now() - 1000), distanceM: 8200, durationS: 2700 }]);
@@ -320,7 +348,11 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     await page.getByRole('heading', { name: 'No endurance activities yet' }).waitFor();
     await page.getByRole('region', { name: 'Personal records' }).getByText('No personal records yet.').waitFor();
     await page.getByRole('status').filter({ hasText: 'Health data processing is off' }).waitFor();
-    expect(await page.getByRole('link', { name: 'Manage consent' }).getAttribute('href')).toBe(
+    await page
+      .getByRole('region', { name: 'VO2max' })
+      .getByText("Health data processing is off, so your VO2max isn't shown.")
+      .waitFor();
+    expect(await page.getByRole('link', { name: 'Manage consent' }).first().getAttribute('href')).toBe(
       '/profile#consent-title',
     );
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
