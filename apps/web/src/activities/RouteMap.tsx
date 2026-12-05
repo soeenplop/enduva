@@ -4,10 +4,9 @@ import { tokens } from '@enduva/ui/tokens';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import {
+  acquireFirstPartyProtocol,
   buildFirstPartyMapRequest,
   decodeRoute,
-  fetchFirstPartyMapResource,
-  FIRST_PARTY_MAP_PROTOCOL,
   isAbortError,
   type LngLat,
   MAP_REQUEST_TIMEOUT_MS,
@@ -18,36 +17,6 @@ import { box } from './ui';
 
 const ROUTE_SOURCE = 'activity-route';
 const ENDPOINTS_SOURCE = 'activity-endpoints';
-
-// Ref-counted registry of active first-party tile proxy origins for the MapLibre custom protocol.
-const activeOriginRefs = new Map<string, number>();
-let protocolRegistered = false;
-
-function acquireFirstPartyProtocol(
-  maplibregl: typeof import('maplibre-gl'),
-  allowedOrigin: string,
-  timeoutMs: number,
-): () => void {
-  activeOriginRefs.set(allowedOrigin, (activeOriginRefs.get(allowedOrigin) ?? 0) + 1);
-  if (!protocolRegistered) {
-    maplibregl.addProtocol(FIRST_PARTY_MAP_PROTOCOL, (params, abortController) =>
-      fetchFirstPartyMapResource(params, abortController, new Set(activeOriginRefs.keys()), fetch, timeoutMs),
-    );
-    protocolRegistered = true;
-  }
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    const next = (activeOriginRefs.get(allowedOrigin) ?? 1) - 1;
-    if (next <= 0) activeOriginRefs.delete(allowedOrigin);
-    else activeOriginRefs.set(allowedOrigin, next);
-    if (activeOriginRefs.size === 0 && protocolRegistered) {
-      maplibregl.removeProtocol(FIRST_PARTY_MAP_PROTOCOL);
-      protocolRegistered = false;
-    }
-  };
-}
 
 /**
  * Interactive MapLibre route map backed exclusively by the first-party tile proxy (`styleUrl`).
