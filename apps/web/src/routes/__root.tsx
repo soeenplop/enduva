@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts, useRouterState } from '@tanstack/react-router';
 import { tokens } from '@enduva/ui/tokens';
+import { isPublicSharePath } from '@enduva/error-tracking';
 import manrope from '@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?url';
 import sourceSans from '@fontsource-variable/source-sans-3/files/source-sans-3-latin-wght-normal.woff2?url';
 import { viewerQuery } from '../auth/queries';
@@ -15,8 +16,6 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { RouterContext } from '../router';
 import stylesheet from '../styles.css?url';
-
-const isPublicSharePath = (pathname: string) => pathname === '/s' || pathname.startsWith('/s/');
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   // Every page knows whether someone is signed in; public share routes stay strictly unauthenticated so they never
@@ -49,6 +48,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
+  const isPublicShare = useRouterState({ select: (state) => isPublicSharePath(state.location.pathname) });
   return (
     <html lang={getLocale()}>
       <head>
@@ -65,7 +65,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
           {m.skip_to_content()}
         </a>
         <Shell>{children}</Shell>
-        <ErrorTracking />
+        <ErrorTracking anonymous={isPublicShare} />
         <Scripts />
       </body>
     </html>

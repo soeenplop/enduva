@@ -23,6 +23,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { activityData } from './activity-fixtures.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import { PUBLIC_SHARE_LIMIT } from '../src/shares/public-shares.controller.js';
 import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
 import { createTestApp, http, testEnv } from './support.js';
 
@@ -30,6 +31,8 @@ const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: shares e2e tests need `db:start` + `db:reset`');
 
+/** The web server's SSR calls forward the visitor IP with this shared secret (src/client-ip.ts). */
+const INTERNAL_SECRET = 'internal-client-ip-secret-for-tests-0123456789';
 const HOME_LAT = 52.52;
 const HOME_LNG = 13.4;
 const offsetNorth = (lat: number, metres: number) => lat + metres / 111_195;
@@ -58,6 +61,7 @@ describe.skipIf(auth === undefined)('public share links & privacy zones (e2e, lo
         SUPABASE_URL: auth.issuer.replace(/\/auth\/v1$/, ''),
         SUPABASE_SECRET_KEY: auth.secretKey,
         PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
+        INTERNAL_CLIENT_IP_SECRET: INTERNAL_SECRET,
       }),
     );
   });
@@ -600,5 +604,37 @@ describe.skipIf(auth === undefined)('public share links & privacy zones (e2e, lo
     expect(afterRestore.status).toBe(404);
     expect(afterRestore.headers['cache-control']).toBe('no-store');
     expect((await http(app).get(`/v1/activities/${id}/share`).set('authorization', bearer(owner))).status).toBe(404);
+  });
+
+  it('throttles public share reads per forwarded visitor, so one visitor never blocks another', async () => {
+    const owner = await newUser();
+    const share = async (activityId: string) =>
+      ActivityShare.parse(
+        (
+          await http(app)
+            .put(`/v1/activities/${activityId}/share`)
+            .set('authorization', bearer(owner))
+            .send({ includeRoute: false, includeHeartRate: false })
+        ).body,
+      ).token;
+    const valid = await share(await seedActivityWithStream(owner));
+    const revokedActivity = await seedActivityWithStream(owner);
+    const revoked = await share(revokedActivity);
+    expect(
+      (await http(app).delete(`/v1/activities/${revokedActivity}/share`).set('authorization', bearer(owner))).status,
+    ).toBe(204);
+
+    // As the web server's SSR: every request comes from one peer and carries the visitor IP.
+    const visit = (ip: string, token: string) =>
+      http(app)
+        .get(`/v1/shares/${token}`)
+        .set('x-enduva-client-ip', ip)
+        .set('x-enduva-internal-secret', INTERNAL_SECRET);
+
+    for (let i = 0; i < PUBLIC_SHARE_LIMIT; i++) expect((await visit('203.0.113.10', valid)).status).toBe(200);
+    expect((await visit('203.0.113.10', valid)).status).toBe(429);
+
+    expect((await visit('203.0.113.11', valid)).status).toBe(200);
+    expect((await visit('203.0.113.11', revoked)).status).toBe(404);
   });
 });

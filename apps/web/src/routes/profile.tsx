@@ -39,7 +39,10 @@ export const Route = createFileRoute('/profile')({
         ? [null, null]
         : await Promise.all([
             context.queryClient.fetchQuery({ ...consentsQuery(profile.me.id), staleTime: 0 }),
-            context.queryClient.fetchQuery({ ...privacyZonesQuery(profile.me.id), staleTime: 0 }),
+            // A failed zones fetch only affects their card, which shows its own error; the rest of the profile loads.
+            context.queryClient
+              .fetchQuery({ ...privacyZonesQuery(profile.me.id), staleTime: 0 })
+              .catch(() => undefined),
           ]);
     if (consents === 'account_changed' || zones === 'account_changed') throw redirect({ href: location.href });
     if (profile === null || consents === null || zones === null) {
@@ -124,7 +127,9 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
   const hydrated = useHydrated();
   const [pending, setPending] = useState(false);
   const [status, setStatus] = useState<'saved' | 'conflict' | 'invalid' | 'consent_required' | 'unavailable'>();
-  const consentList = useQuery(consentsQuery(profile.me.id)).data;
+  // The loader fetched them on entering the page: no second fetch while it hydrates, which could already run with
+  // another account's session (another tab signed in) and empty the cards of the account this page still shows.
+  const consentList = useQuery({ ...consentsQuery(profile.me.id), staleTime: 30_000 }).data;
   const consents = Array.isArray(consentList) ? consentList : [];
 
   async function save(event: FormEvent<HTMLFormElement>) {

@@ -11,10 +11,21 @@ const VALID_TOKEN = 'share-token-valid-'.padEnd(43, 'a');
 const MISSING_TOKEN = 'share-token-missing-'.padEnd(43, 'b');
 
 let activeShare: PublicActivityShare | null = null;
-const apiCalls: { path: string; authorization?: string | undefined }[] = [];
+const INTERNAL_SECRET = 'internal-client-ip-secret-for-tests-0123456789';
+const apiCalls: {
+  path: string;
+  authorization?: string | undefined;
+  clientIp?: string | string[] | undefined;
+  secret?: string | string[] | undefined;
+}[] = [];
 
 const stub = createServer((req, res) => {
-  apiCalls.push({ path: req.url ?? '', authorization: req.headers.authorization });
+  apiCalls.push({
+    path: req.url ?? '',
+    authorization: req.headers.authorization,
+    clientIp: req.headers['x-enduva-client-ip'],
+    secret: req.headers['x-enduva-internal-secret'],
+  });
   const json = (status: number, body: object, contentType = 'application/json') =>
     res.writeHead(status, { 'content-type': contentType, 'cache-control': 'no-store' }).end(JSON.stringify(body));
 
@@ -38,6 +49,7 @@ beforeAll(async () => {
   Object.assign(process.env, {
     ENDUVA_API_URL: stubUrl,
     ENDUVA_MAP_STYLE_URL: 'https://tiles.example/styles/liberty',
+    ENDUVA_INTERNAL_CLIENT_IP_SECRET: INTERNAL_SECRET,
   });
   ({ default: server } = (await import(new URL('../dist/server/server.js', import.meta.url).href)) as {
     default: Server;
@@ -88,7 +100,8 @@ describe('SSR public share route (/s/$token)', () => {
 
     const res = await server.fetch(
       new Request(`https://app.example/s/${VALID_TOKEN}`, {
-        headers: { cookie, 'accept-language': 'en' },
+        // Traefik appends the peer it saw; anything to its left came from the client.
+        headers: { cookie, 'accept-language': 'en', 'x-forwarded-for': '198.51.100.1, 203.0.113.7' },
       }),
     );
     expect(res.status).toBe(200);
@@ -103,7 +116,15 @@ describe('SSR public share route (/s/$token)', () => {
     expect(html).toContain('name="robots" content="noindex, nofollow"');
     expect(html).not.toContain('private-viewer@example.com');
     expect(html).not.toContain('Sign out');
-    expect(apiCalls).toEqual([{ path: `/v1/shares/${VALID_TOKEN}`, authorization: undefined }]);
+    // The visitor's IP reaches the API with the shared secret, so throttling stays per visitor.
+    expect(apiCalls).toEqual([
+      {
+        path: `/v1/shares/${VALID_TOKEN}`,
+        authorization: undefined,
+        clientIp: '203.0.113.7',
+        secret: INTERNAL_SECRET,
+      },
+    ]);
   });
 
   it('returns genuine HTTP 404 with no-store headers immediately after revocation and for missing/invalid tokens', async () => {

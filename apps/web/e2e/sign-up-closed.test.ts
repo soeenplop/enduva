@@ -5,8 +5,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { freePort } from './local-stack';
-import { startPreview } from './preview';
+import { startPreviewOnFreePort } from './preview';
 
 let auth: Server;
 let origin = '';
@@ -30,17 +29,13 @@ beforeAll(async () => {
     res.end('{}');
   }).listen(0, '127.0.0.1');
   await once(auth, 'listening');
-  const port = await freePort();
-  const preview = await startPreview(
-    {
-      ENDUVA_AUTH_URL: `http://127.0.0.1:${(auth.address() as AddressInfo).port}`,
-      ENDUVA_AUTH_PUBLISHABLE_KEY: 'stub',
-      ENDUVA_WEB_ORIGIN: `http://127.0.0.1:${port}`,
-      // Cloudflare's always-passing test site key.
-      ENDUVA_TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
-    },
-    port,
-  );
+  const preview = await startPreviewOnFreePort((webOrigin) => ({
+    ENDUVA_AUTH_URL: `http://127.0.0.1:${(auth.address() as AddressInfo).port}`,
+    ENDUVA_AUTH_PUBLISHABLE_KEY: 'stub',
+    ENDUVA_WEB_ORIGIN: webOrigin,
+    // Cloudflare's always-passing test site key.
+    ENDUVA_TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+  }));
   origin = preview.origin;
   stopPreview = preview.stop;
   browser = await chromium.launch();

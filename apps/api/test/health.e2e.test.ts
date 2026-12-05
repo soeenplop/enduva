@@ -275,6 +275,34 @@ describe('client IPs for throttling (e2e)', () => {
     expect((await from('203.0.113.2')).status).toBe(429);
   });
 
+  describe('visitor IP forwarded by the web server', () => {
+    const secret = 'internal-client-ip-secret-for-tests-0123456789';
+    const boot = async (configured: string) => {
+      const app = await createTestApp(testEnv({ THROTTLE_LIMIT: '1', INTERNAL_CLIENT_IP_SECRET: configured }));
+      apps.push(app);
+      return (ip: string, given: string) =>
+        http(app).get('/v1/health').set('x-enduva-client-ip', ip).set('x-enduva-internal-secret', given);
+    };
+
+    it('counts each forwarded visitor separately with the shared secret', async () => {
+      const from = await boot(secret);
+      expect((await from('203.0.113.1', secret)).status).toBe(200);
+      expect((await from('203.0.113.1', secret)).status).toBe(429);
+      expect((await from('203.0.113.2', secret)).status).toBe(200);
+    });
+
+    it('ignores the forwarded IP with a wrong secret or none configured', async () => {
+      for (const [configured, given] of [
+        [secret, 'wrong-secret'],
+        ['', secret],
+      ] as const) {
+        const from = await boot(configured);
+        expect((await from('203.0.113.1', given)).status).toBe(200);
+        expect((await from('203.0.113.2', given)).status).toBe(429);
+      }
+    });
+  });
+
   it('stops at the first untrusted hop in a forwarded chain', async () => {
     const from = await boot('127.0.0.1, ::1, 10.0.0.0/8');
     // The client spoofs a leftmost entry; the trusted chain ends at 198.51.100.7, the IP the ingress saw.
