@@ -7,8 +7,8 @@ import type { AddressInfo } from 'node:net';
 import type { PublicActivityShare } from '@enduva/api-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-const VALID_TOKEN = 'A1B2C3D4E5F6G7H8I9J0K1L2M3N4O5P6Q7R8S9T0U1V';
-const MISSING_TOKEN = 'Z9Y8X7W6V5U4T3S2R1Q0P9O8N7M6L5K4J3I2H1G0F9E';
+const VALID_TOKEN = 'share-token-valid-'.padEnd(43, 'a');
+const MISSING_TOKEN = 'share-token-missing-'.padEnd(43, 'b');
 
 let activeShare: PublicActivityShare | null = null;
 const apiCalls: { path: string; authorization?: string | undefined }[] = [];
