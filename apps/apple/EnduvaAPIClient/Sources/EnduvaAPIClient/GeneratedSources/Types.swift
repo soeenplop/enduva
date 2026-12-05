@@ -204,6 +204,31 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/activities/{id}/share/preview`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/share/preview/post(previewActivityShare)`.
     func previewActivityShare(_ input: Operations.previewActivityShare.Input) async throws -> Operations.previewActivityShare.Output
+    /// Search the exercise library and the user’s custom exercises
+    ///
+    /// - Remark: HTTP `GET /v1/exercises`.
+    /// - Remark: Generated from `#/paths//v1/exercises/get(listExercises)`.
+    func listExercises(_ input: Operations.listExercises.Input) async throws -> Operations.listExercises.Output
+    /// Add a private custom exercise
+    ///
+    /// - Remark: HTTP `POST /v1/exercises`.
+    /// - Remark: Generated from `#/paths//v1/exercises/post(createExercise)`.
+    func createExercise(_ input: Operations.createExercise.Input) async throws -> Operations.createExercise.Output
+    /// A library or custom exercise with its instructions
+    ///
+    /// - Remark: HTTP `GET /v1/exercises/{id}`.
+    /// - Remark: Generated from `#/paths//v1/exercises/{id}/get(getExercise)`.
+    func getExercise(_ input: Operations.getExercise.Input) async throws -> Operations.getExercise.Output
+    /// Edit a custom exercise
+    ///
+    /// - Remark: HTTP `PATCH /v1/exercises/{id}`.
+    /// - Remark: Generated from `#/paths//v1/exercises/{id}/patch(updateExercise)`.
+    func updateExercise(_ input: Operations.updateExercise.Input) async throws -> Operations.updateExercise.Output
+    /// Remove a custom exercise
+    ///
+    /// - Remark: HTTP `DELETE /v1/exercises/{id}`.
+    /// - Remark: Generated from `#/paths//v1/exercises/{id}/delete(deleteExercise)`.
+    func deleteExercise(_ input: Operations.deleteExercise.Input) async throws -> Operations.deleteExercise.Output
     /// The user’s privacy zones
     ///
     /// - Remark: HTTP `GET /v1/privacy-zones`.
@@ -694,6 +719,75 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// Search the exercise library and the user’s custom exercises
+    ///
+    /// - Remark: HTTP `GET /v1/exercises`.
+    /// - Remark: Generated from `#/paths//v1/exercises/get(listExercises)`.
+    public func listExercises(
+        query: Operations.listExercises.Input.Query = .init(),
+        headers: Operations.listExercises.Input.Headers = .init()
+    ) async throws -> Operations.listExercises.Output {
+        try await listExercises(Operations.listExercises.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Add a private custom exercise
+    ///
+    /// - Remark: HTTP `POST /v1/exercises`.
+    /// - Remark: Generated from `#/paths//v1/exercises/post(createExercise)`.
+    public func createExercise(
+        headers: Operations.createExercise.Input.Headers = .init(),
+        body: Operations.createExercise.Input.Body
+    ) async throws -> Operations.createExercise.Output {
+        try await createExercise(Operations.createExercise.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// A library or custom exercise with its instructions
+    ///
+    /// - Remark: HTTP `GET /v1/exercises/{id}`.
+    /// - Remark: Generated from `#/paths//v1/exercises/{id}/get(getExercise)`.
+    public func getExercise(
+        path: Operations.getExercise.Input.Path,
+        query: Operations.getExercise.Input.Query = .init(),
+        headers: Operations.getExercise.Input.Headers = .init()
+    ) async throws -> Operations.getExercise.Output {
+        try await getExercise(Operations.getExercise.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Edit a custom exercise
+    ///
+    /// - Remark: HTTP `PATCH /v1/exercises/{id}`.
+    /// - Remark: Generated from `#/paths//v1/exercises/{id}/patch(updateExercise)`.
+    public func updateExercise(
+        path: Operations.updateExercise.Input.Path,
+        headers: Operations.updateExercise.Input.Headers = .init(),
+        body: Operations.updateExercise.Input.Body
+    ) async throws -> Operations.updateExercise.Output {
+        try await updateExercise(Operations.updateExercise.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Remove a custom exercise
+    ///
+    /// - Remark: HTTP `DELETE /v1/exercises/{id}`.
+    /// - Remark: Generated from `#/paths//v1/exercises/{id}/delete(deleteExercise)`.
+    public func deleteExercise(
+        path: Operations.deleteExercise.Input.Path,
+        headers: Operations.deleteExercise.Input.Headers = .init()
+    ) async throws -> Operations.deleteExercise.Output {
+        try await deleteExercise(Operations.deleteExercise.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// The user’s privacy zones

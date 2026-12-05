@@ -565,6 +565,280 @@ extension Components {
                 ])
             }
         }
+        /// - Remark: Generated from `#/components/schemas/ExerciseLocale`.
+        @frozen public enum ExerciseLocale: String, Codable, Hashable, Sendable, CaseIterable {
+            case de = "de"
+            case en = "en"
+        }
+        /// - Remark: Generated from `#/components/schemas/ExerciseMuscle`.
+        @frozen public enum ExerciseMuscle: String, Codable, Hashable, Sendable, CaseIterable {
+            case abdominals = "abdominals"
+            case abductors = "abductors"
+            case adductors = "adductors"
+            case biceps = "biceps"
+            case calves = "calves"
+            case chest = "chest"
+            case forearms = "forearms"
+            case glutes = "glutes"
+            case hamstrings = "hamstrings"
+            case lats = "lats"
+            case lower_back = "lower_back"
+            case middle_back = "middle_back"
+            case neck = "neck"
+            case quadriceps = "quadriceps"
+            case shoulders = "shoulders"
+            case traps = "traps"
+            case triceps = "triceps"
+        }
+        /// - Remark: Generated from `#/components/schemas/ExerciseEquipment`.
+        @frozen public enum ExerciseEquipment: String, Codable, Hashable, Sendable, CaseIterable {
+            case none = "none"
+            case barbell = "barbell"
+            case dumbbell = "dumbbell"
+            case kettlebell = "kettlebell"
+            case machine = "machine"
+            case cable = "cable"
+            case bands = "bands"
+            case ez_bar = "ez_bar"
+            case exercise_ball = "exercise_ball"
+            case medicine_ball = "medicine_ball"
+            case foam_roll = "foam_roll"
+            case other = "other"
+        }
+        /// - Remark: Generated from `#/components/schemas/ExerciseCreate`.
+        public struct ExerciseCreate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ExerciseCreate/locale`.
+            public var locale: Components.Schemas.ExerciseLocale
+            /// - Remark: Generated from `#/components/schemas/ExerciseCreate/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ExerciseCreate/type`.
+            public var _type: Components.Schemas.ExerciseType
+            /// - Remark: Generated from `#/components/schemas/ExerciseCreate/equipment`.
+            public var equipment: Components.Schemas.ExerciseEquipment
+            /// - Remark: Generated from `#/components/schemas/ExerciseCreate/primaryMuscles`.
+            public var primaryMuscles: [Components.Schemas.ExerciseMuscle]
+            /// - Remark: Generated from `#/components/schemas/ExerciseCreate/secondaryMuscles`.
+            public var secondaryMuscles: [Components.Schemas.ExerciseMuscle]?
+            /// - Remark: Generated from `#/components/schemas/ExerciseCreate/mechanic`.
+            @frozen public enum mechanicPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case compound = "compound"
+                case isolation = "isolation"
+                case _empty = ""
+            }
+            /// - Remark: Generated from `#/components/schemas/ExerciseCreate/mechanic`.
+            public var mechanic: Components.Schemas.ExerciseCreate.mechanicPayload?
+            /// - Remark: Generated from `#/components/schemas/ExerciseCreate/force`.
+            @frozen public enum forcePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case push = "push"
+                case pull = "pull"
+                case _static = "static"
+                case _empty = ""
+            }
+            /// - Remark: Generated from `#/components/schemas/ExerciseCreate/force`.
+            public var force: Components.Schemas.ExerciseCreate.forcePayload?
+            /// Creates a new `ExerciseCreate`.
+            ///
+            /// - Parameters:
+            ///   - locale:
+            ///   - name:
+            ///   - _type:
+            ///   - equipment:
+            ///   - primaryMuscles:
+            ///   - secondaryMuscles:
+            ///   - mechanic:
+            ///   - force:
+            public init(
+                locale: Components.Schemas.ExerciseLocale,
+                name: Swift.String,
+                _type: Components.Schemas.ExerciseType,
+                equipment: Components.Schemas.ExerciseEquipment,
+                primaryMuscles: [Components.Schemas.ExerciseMuscle],
+                secondaryMuscles: [Components.Schemas.ExerciseMuscle]? = nil,
+                mechanic: Components.Schemas.ExerciseCreate.mechanicPayload? = nil,
+                force: Components.Schemas.ExerciseCreate.forcePayload? = nil
+            ) {
+                self.locale = locale
+                self.name = name
+                self._type = _type
+                self.equipment = equipment
+                self.primaryMuscles = primaryMuscles
+                self.secondaryMuscles = secondaryMuscles
+                self.mechanic = mechanic
+                self.force = force
+            }
+            public enum CodingKeys: String, CodingKey {
+                case locale
+                case name
+                case _type = "type"
+                case equipment
+                case primaryMuscles
+                case secondaryMuscles
+                case mechanic
+                case force
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.locale = try container.decode(
+                    Components.Schemas.ExerciseLocale.self,
+                    forKey: .locale
+                )
+                self.name = try container.decode(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self._type = try container.decode(
+                    Components.Schemas.ExerciseType.self,
+                    forKey: ._type
+                )
+                self.equipment = try container.decode(
+                    Components.Schemas.ExerciseEquipment.self,
+                    forKey: .equipment
+                )
+                self.primaryMuscles = try container.decode(
+                    [Components.Schemas.ExerciseMuscle].self,
+                    forKey: .primaryMuscles
+                )
+                self.secondaryMuscles = try container.decodeIfPresent(
+                    [Components.Schemas.ExerciseMuscle].self,
+                    forKey: .secondaryMuscles
+                )
+                self.mechanic = try container.decodeIfPresent(
+                    Components.Schemas.ExerciseCreate.mechanicPayload.self,
+                    forKey: .mechanic
+                )
+                self.force = try container.decodeIfPresent(
+                    Components.Schemas.ExerciseCreate.forcePayload.self,
+                    forKey: .force
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "locale",
+                    "name",
+                    "type",
+                    "equipment",
+                    "primaryMuscles",
+                    "secondaryMuscles",
+                    "mechanic",
+                    "force"
+                ])
+            }
+        }
+        /// How a set of the exercise is logged
+        ///
+        /// - Remark: Generated from `#/components/schemas/ExerciseType`.
+        @frozen public enum ExerciseType: String, Codable, Hashable, Sendable, CaseIterable {
+            case weight_reps = "weight_reps"
+            case bodyweight_reps = "bodyweight_reps"
+            case weighted_bodyweight = "weighted_bodyweight"
+            case assisted_bodyweight = "assisted_bodyweight"
+            case duration = "duration"
+            case distance_duration = "distance_duration"
+        }
+        /// - Remark: Generated from `#/components/schemas/ExerciseUpdate`.
+        public struct ExerciseUpdate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ExerciseUpdate/name`.
+            public var name: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ExerciseUpdate/type`.
+            public var _type: Components.Schemas.ExerciseType?
+            /// - Remark: Generated from `#/components/schemas/ExerciseUpdate/equipment`.
+            public var equipment: Components.Schemas.ExerciseEquipment?
+            /// - Remark: Generated from `#/components/schemas/ExerciseUpdate/primaryMuscles`.
+            public var primaryMuscles: [Components.Schemas.ExerciseMuscle]?
+            /// - Remark: Generated from `#/components/schemas/ExerciseUpdate/secondaryMuscles`.
+            public var secondaryMuscles: [Components.Schemas.ExerciseMuscle]?
+            /// - Remark: Generated from `#/components/schemas/ExerciseUpdate/mechanic`.
+            @frozen public enum mechanicPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case compound = "compound"
+                case isolation = "isolation"
+                case _empty = ""
+            }
+            /// - Remark: Generated from `#/components/schemas/ExerciseUpdate/mechanic`.
+            public var mechanic: Components.Schemas.ExerciseUpdate.mechanicPayload?
+            /// - Remark: Generated from `#/components/schemas/ExerciseUpdate/force`.
+            @frozen public enum forcePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case push = "push"
+                case pull = "pull"
+                case _static = "static"
+                case _empty = ""
+            }
+            /// - Remark: Generated from `#/components/schemas/ExerciseUpdate/force`.
+            public var force: Components.Schemas.ExerciseUpdate.forcePayload?
+            /// Creates a new `ExerciseUpdate`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - _type:
+            ///   - equipment:
+            ///   - primaryMuscles:
+            ///   - secondaryMuscles:
+            ///   - mechanic:
+            ///   - force:
+            public init(
+                name: Swift.String? = nil,
+                _type: Components.Schemas.ExerciseType? = nil,
+                equipment: Components.Schemas.ExerciseEquipment? = nil,
+                primaryMuscles: [Components.Schemas.ExerciseMuscle]? = nil,
+                secondaryMuscles: [Components.Schemas.ExerciseMuscle]? = nil,
+                mechanic: Components.Schemas.ExerciseUpdate.mechanicPayload? = nil,
+                force: Components.Schemas.ExerciseUpdate.forcePayload? = nil
+            ) {
+                self.name = name
+                self._type = _type
+                self.equipment = equipment
+                self.primaryMuscles = primaryMuscles
+                self.secondaryMuscles = secondaryMuscles
+                self.mechanic = mechanic
+                self.force = force
+            }
+            public enum CodingKeys: String, CodingKey {
+                case name
+                case _type = "type"
+                case equipment
+                case primaryMuscles
+                case secondaryMuscles
+                case mechanic
+                case force
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.name = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self._type = try container.decodeIfPresent(
+                    Components.Schemas.ExerciseType.self,
+                    forKey: ._type
+                )
+                self.equipment = try container.decodeIfPresent(
+                    Components.Schemas.ExerciseEquipment.self,
+                    forKey: .equipment
+                )
+                self.primaryMuscles = try container.decodeIfPresent(
+                    [Components.Schemas.ExerciseMuscle].self,
+                    forKey: .primaryMuscles
+                )
+                self.secondaryMuscles = try container.decodeIfPresent(
+                    [Components.Schemas.ExerciseMuscle].self,
+                    forKey: .secondaryMuscles
+                )
+                self.mechanic = try container.decodeIfPresent(
+                    Components.Schemas.ExerciseUpdate.mechanicPayload.self,
+                    forKey: .mechanic
+                )
+                self.force = try container.decodeIfPresent(
+                    Components.Schemas.ExerciseUpdate.forcePayload.self,
+                    forKey: .force
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "name",
+                    "type",
+                    "equipment",
+                    "primaryMuscles",
+                    "secondaryMuscles",
+                    "mechanic",
+                    "force"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/PrivacyZoneCreate`.
         public struct PrivacyZoneCreate: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/PrivacyZoneCreate/label`.
@@ -2811,6 +3085,211 @@ extension Components {
                 case redactedBounds
                 case pointCount
                 case redactedPointCount
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ExerciseList`.
+        public struct ExerciseList: Codable, Hashable, Sendable {
+            /// Sorted by name
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExerciseList/items`.
+            public var items: [Components.Schemas.ExerciseSummary]
+            /// - Remark: Generated from `#/components/schemas/ExerciseList/nextOffset`.
+            public var nextOffset: Swift.Int?
+            /// Creates a new `ExerciseList`.
+            ///
+            /// - Parameters:
+            ///   - items: Sorted by name
+            ///   - nextOffset:
+            public init(
+                items: [Components.Schemas.ExerciseSummary],
+                nextOffset: Swift.Int? = nil
+            ) {
+                self.items = items
+                self.nextOffset = nextOffset
+            }
+            public enum CodingKeys: String, CodingKey {
+                case items
+                case nextOffset
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ExerciseSummary`.
+        public struct ExerciseSummary: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ExerciseSummary/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ExerciseSummary/custom`.
+            public var custom: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/ExerciseSummary/locale`.
+            public var locale: Components.Schemas.ExerciseLocale
+            /// - Remark: Generated from `#/components/schemas/ExerciseSummary/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ExerciseSummary/type`.
+            public var _type: Components.Schemas.ExerciseType
+            /// - Remark: Generated from `#/components/schemas/ExerciseSummary/equipment`.
+            public var equipment: Components.Schemas.ExerciseEquipment
+            /// - Remark: Generated from `#/components/schemas/ExerciseSummary/primaryMuscles`.
+            public var primaryMuscles: [Components.Schemas.ExerciseMuscle]
+            /// - Remark: Generated from `#/components/schemas/ExerciseSummary/secondaryMuscles`.
+            public var secondaryMuscles: [Components.Schemas.ExerciseMuscle]
+            /// - Remark: Generated from `#/components/schemas/ExerciseSummary/mechanic`.
+            @frozen public enum mechanicPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case compound = "compound"
+                case isolation = "isolation"
+                case _empty = ""
+            }
+            /// - Remark: Generated from `#/components/schemas/ExerciseSummary/mechanic`.
+            public var mechanic: Components.Schemas.ExerciseSummary.mechanicPayload?
+            /// - Remark: Generated from `#/components/schemas/ExerciseSummary/force`.
+            @frozen public enum forcePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case push = "push"
+                case pull = "pull"
+                case _static = "static"
+                case _empty = ""
+            }
+            /// - Remark: Generated from `#/components/schemas/ExerciseSummary/force`.
+            public var force: Components.Schemas.ExerciseSummary.forcePayload?
+            /// Creates a new `ExerciseSummary`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - custom:
+            ///   - locale:
+            ///   - name:
+            ///   - _type:
+            ///   - equipment:
+            ///   - primaryMuscles:
+            ///   - secondaryMuscles:
+            ///   - mechanic:
+            ///   - force:
+            public init(
+                id: Swift.String,
+                custom: Swift.Bool,
+                locale: Components.Schemas.ExerciseLocale,
+                name: Swift.String,
+                _type: Components.Schemas.ExerciseType,
+                equipment: Components.Schemas.ExerciseEquipment,
+                primaryMuscles: [Components.Schemas.ExerciseMuscle],
+                secondaryMuscles: [Components.Schemas.ExerciseMuscle],
+                mechanic: Components.Schemas.ExerciseSummary.mechanicPayload? = nil,
+                force: Components.Schemas.ExerciseSummary.forcePayload? = nil
+            ) {
+                self.id = id
+                self.custom = custom
+                self.locale = locale
+                self.name = name
+                self._type = _type
+                self.equipment = equipment
+                self.primaryMuscles = primaryMuscles
+                self.secondaryMuscles = secondaryMuscles
+                self.mechanic = mechanic
+                self.force = force
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case custom
+                case locale
+                case name
+                case _type = "type"
+                case equipment
+                case primaryMuscles
+                case secondaryMuscles
+                case mechanic
+                case force
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/Exercise`.
+        public struct Exercise: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Exercise/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Exercise/custom`.
+            public var custom: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/Exercise/locale`.
+            public var locale: Components.Schemas.ExerciseLocale
+            /// - Remark: Generated from `#/components/schemas/Exercise/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Exercise/type`.
+            public var _type: Components.Schemas.ExerciseType
+            /// - Remark: Generated from `#/components/schemas/Exercise/equipment`.
+            public var equipment: Components.Schemas.ExerciseEquipment
+            /// - Remark: Generated from `#/components/schemas/Exercise/primaryMuscles`.
+            public var primaryMuscles: [Components.Schemas.ExerciseMuscle]
+            /// - Remark: Generated from `#/components/schemas/Exercise/secondaryMuscles`.
+            public var secondaryMuscles: [Components.Schemas.ExerciseMuscle]
+            /// - Remark: Generated from `#/components/schemas/Exercise/mechanic`.
+            @frozen public enum mechanicPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case compound = "compound"
+                case isolation = "isolation"
+                case _empty = ""
+            }
+            /// - Remark: Generated from `#/components/schemas/Exercise/mechanic`.
+            public var mechanic: Components.Schemas.Exercise.mechanicPayload?
+            /// - Remark: Generated from `#/components/schemas/Exercise/force`.
+            @frozen public enum forcePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case push = "push"
+                case pull = "pull"
+                case _static = "static"
+                case _empty = ""
+            }
+            /// - Remark: Generated from `#/components/schemas/Exercise/force`.
+            public var force: Components.Schemas.Exercise.forcePayload?
+            /// - Remark: Generated from `#/components/schemas/Exercise/aliases`.
+            public var aliases: [Swift.String]
+            /// - Remark: Generated from `#/components/schemas/Exercise/instructions`.
+            public var instructions: [Swift.String]
+            /// Creates a new `Exercise`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - custom:
+            ///   - locale:
+            ///   - name:
+            ///   - _type:
+            ///   - equipment:
+            ///   - primaryMuscles:
+            ///   - secondaryMuscles:
+            ///   - mechanic:
+            ///   - force:
+            ///   - aliases:
+            ///   - instructions:
+            public init(
+                id: Swift.String,
+                custom: Swift.Bool,
+                locale: Components.Schemas.ExerciseLocale,
+                name: Swift.String,
+                _type: Components.Schemas.ExerciseType,
+                equipment: Components.Schemas.ExerciseEquipment,
+                primaryMuscles: [Components.Schemas.ExerciseMuscle],
+                secondaryMuscles: [Components.Schemas.ExerciseMuscle],
+                mechanic: Components.Schemas.Exercise.mechanicPayload? = nil,
+                force: Components.Schemas.Exercise.forcePayload? = nil,
+                aliases: [Swift.String],
+                instructions: [Swift.String]
+            ) {
+                self.id = id
+                self.custom = custom
+                self.locale = locale
+                self.name = name
+                self._type = _type
+                self.equipment = equipment
+                self.primaryMuscles = primaryMuscles
+                self.secondaryMuscles = secondaryMuscles
+                self.mechanic = mechanic
+                self.force = force
+                self.aliases = aliases
+                self.instructions = instructions
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case custom
+                case locale
+                case name
+                case _type = "type"
+                case equipment
+                case primaryMuscles
+                case secondaryMuscles
+                case mechanic
+                case force
+                case aliases
+                case instructions
             }
         }
         /// - Remark: Generated from `#/components/schemas/PrivacyZoneList`.

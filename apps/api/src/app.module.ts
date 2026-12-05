@@ -19,6 +19,7 @@ import { ContactModule } from './contact/contact.module.js';
 import { contactCors } from './contact/cors.js';
 import { DataExportModule } from './data-export/data-export.module.js';
 import { DatabaseModule } from './db/database.module.js';
+import { ExercisesModule } from './exercises/exercises.module.js';
 import { HealthModule } from './health/health.module.js';
 import { createHttpLogger, loggerParams } from './logging/logging.js';
 import { MeModule } from './me/me.module.js';
@@ -69,6 +70,7 @@ export class AppModule {
         ),
         ActivitiesModule.register(env),
         SharesModule,
+        ExercisesModule,
         TrainingLoadModule,
         Vo2maxModule,
         AiModule.register(env),
