@@ -1,0 +1,37 @@
+// AI usage and quotas (02-architecture → Cost control): every provider call that was sent is recorded in
+// `app.ai_usage`; a user's calls in any 24 hours are limited by `AI_DAILY_QUOTA` (P20). Tiers come with entitlements.
+import type { Transaction } from '@enduva/db';
+import { sql } from 'drizzle-orm';
+
+import type { AiFeature } from './features.js';
+
+export interface AiUsageRecord {
+  readonly feature: AiFeature;
+  readonly prompt: string;
+  readonly modelId: string;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+}
+
+/** Records a call of the transaction's user. */
+export async function recordUsage(tx: Transaction, usage: AiUsageRecord): Promise<void> {
+  await tx.execute(
+    sql`insert into app.ai_usage (user_id, feature, prompt, model_id, input_tokens, output_tokens)
+        values (app.current_user_id(), ${usage.feature}, ${usage.prompt}, ${usage.modelId}, ${usage.inputTokens},
+                ${usage.outputTokens})`,
+  );
+}
+
+/**
+ * Whether the transaction's user may queue one more call: their calls of the last 24 hours plus the analyses still
+ * queued stay below `quota`.
+ */
+export async function withinQuota(tx: Transaction, quota: number): Promise<boolean> {
+  const { rows } = await tx.execute<{ used: number }>(
+    sql`select (select count(*) from app.ai_usage
+                where user_id = app.current_user_id() and created_at > now() - interval '24 hours')
+             + (select count(*) from app.activity_analyses
+                where user_id = app.current_user_id() and status = 'pending') as used`,
+  );
+  return Number(rows[0]!.used) < quota;
+}
