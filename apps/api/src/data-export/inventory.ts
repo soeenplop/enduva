@@ -30,6 +30,12 @@ export const EXPORTED_TABLES = [
   'activity_shares',
   'activity_analyses',
   'ai_usage',
+  // Tombstones included, like activities.
+  'routine_folders',
+  'routines',
+  'workouts',
+  'workout_exercises',
+  'workout_sets',
   // Custom exercises only: the global library rows (owner_user_id null) are nobody's data.
   'exercises',
   'exercise_translations',

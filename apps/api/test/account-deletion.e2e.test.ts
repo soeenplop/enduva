@@ -23,7 +23,7 @@ import pg from 'pg';
 import { PrivacyLogMismatchError } from '../src/privacy-log/binding.js';
 import { accountDeletionEventId, type PrivacyLog, postgresPrivacyLog } from '../src/privacy-log/log.js';
 import { deleteUserObjects, supabaseStorage } from '../src/storage/storage.js';
-import { seedActivity, seedThresholds } from './activity-fixtures.js';
+import { seedActivity, seedStrength, seedThresholds } from './activity-fixtures.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
 import { privacyLogStandIn, type StandIn } from './privacy-log-standin.js';
 import { createTestApp, http, testEnv, UNREACHABLE_DATABASE_URL } from './support.js';
@@ -115,6 +115,7 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     );
     const activityId = await seedActivity(admin, session.userId);
     await seedThresholds(admin, session.userId);
+    await seedStrength(admin, session.userId);
     await admin.execute(sql`insert into app.activity_imports (user_id, time_zone) values (${session.userId}, 'UTC')`);
     await admin.execute(
       sql`insert into app.privacy_zones (user_id, label, center_lat, center_lng, radius_m)
