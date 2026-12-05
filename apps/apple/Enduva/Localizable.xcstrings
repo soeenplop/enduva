@@ -834,6 +834,244 @@
         }
       }
     },
+    "analysis.aiGenerated" : {
+      "comment" : "AI analysis card: note under the generated text.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-generiert. Keine medizinische Beratung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI-generated. Not medical advice."
+          }
+        }
+      }
+    },
+    "analysis.consentLink" : {
+      "comment" : "AI analysis card: link to the consents.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einwilligungen öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open consents"
+          }
+        }
+      }
+    },
+    "analysis.consentRequired" : {
+      "comment" : "AI analysis card: the AI training/coach consent isn't given.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für KI-Analysen brauchst du die Einwilligung „KI-Trainingsanalyse und Coach“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI analyses need the “AI training analysis and coach” consent."
+          }
+        }
+      }
+    },
+    "analysis.failed" : {
+      "comment" : "AI analysis card: writing the analysis failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Analyse konnte nicht erstellt werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The analysis couldn’t be written."
+          }
+        }
+      }
+    },
+    "analysis.loadFailed" : {
+      "comment" : "AI analysis card: loading failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die KI-Analyse konnte nicht geladen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The AI analysis couldn’t be loaded."
+          }
+        }
+      }
+    },
+    "analysis.none" : {
+      "comment" : "AI analysis card: no analysis yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diese Aktivität gibt es noch keine KI-Analyse."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There’s no AI analysis for this activity yet."
+          }
+        }
+      }
+    },
+    "analysis.notConfigured" : {
+      "comment" : "AI analysis card: AI is switched off on the server.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Analysen sind derzeit nicht verfügbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI analyses aren’t available right now."
+          }
+        }
+      }
+    },
+    "analysis.pending" : {
+      "comment" : "AI analysis card: the analysis is being written.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Analyse wird erstellt …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Writing the analysis…"
+          }
+        }
+      }
+    },
+    "analysis.quotaExceeded" : {
+      "comment" : "AI analysis card: today's AI limit is used up.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Tageslimit für KI-Analysen ist erreicht. Morgen geht es weiter."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’ve reached today’s limit for AI analyses. Try again tomorrow."
+          }
+        }
+      }
+    },
+    "analysis.regenerate" : {
+      "comment" : "AI analysis card: button to write the analysis again.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regenerate"
+          }
+        }
+      }
+    },
+    "analysis.request" : {
+      "comment" : "AI analysis card: button to ask for an analysis.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analysieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyse"
+          }
+        }
+      }
+    },
+    "analysis.requestFailed" : {
+      "comment" : "AI analysis card: the request for a new analysis failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anfrage ist fehlgeschlagen. Bitte versuche es später erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The request failed. Please try again later."
+          }
+        }
+      }
+    },
+    "analysis.retry" : {
+      "comment" : "AI analysis card: retry button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut versuchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        }
+      }
+    },
+    "analysis.title" : {
+      "comment" : "Activity detail, AI analysis card: title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Analyse"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI analysis"
+          }
+        }
+      }
+    },
     "comingSoon.title" : {
       "comment" : "Card title on a tab whose feature is being built.",
       "localizations" : {
