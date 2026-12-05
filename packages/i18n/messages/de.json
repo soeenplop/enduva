@@ -438,5 +438,17 @@
   "privacy_zones_error_limit": "Du hast das Maximum von {max} Privatzonen erreicht.",
   "privacy_zones_error_not_found": "Diese Privatzone existiert nicht mehr.",
   "privacy_zones_error_unavailable": "Privatzonen sind gerade nicht verfügbar. Versuch es später noch einmal.",
-  "privacy_zones_limit_reached": "Maximum von {max} Privatzonen erreicht."
+  "privacy_zones_limit_reached": "Maximum von {max} Privatzonen erreicht.",
+  "public_share_badge": "Geteilte Aktivität",
+  "public_share_route_hidden_badge": "Route verborgen",
+  "public_share_route_hidden_title": "Streckenkarte verborgen",
+  "public_share_route_hidden_body": "Die GPS-Strecke ist in dieser Freigabe nicht enthalten.",
+  "public_share_route_empty_body": "Für diese geteilte Aktivität sind keine sichtbaren Streckenabschnitte verfügbar.",
+  "public_share_hr_hidden_note": "Herzfrequenzdaten sind in dieser Freigabe ausgeblendet.",
+  "public_share_map_aria": "Streckenkarte der geteilten Aktivität",
+  "public_share_footer": "Geteilt über Enduva",
+  "public_share_not_found_title": "Geteilte Aktivität nicht verfügbar",
+  "public_share_not_found_body": "Dieser Freigabe-Link existiert nicht oder wurde widerrufen.",
+  "public_share_unavailable_title": "Geteilte Aktivität konnte nicht geladen werden",
+  "public_share_unavailable_body": "Bitte versuch es in einem Moment noch einmal."
 }

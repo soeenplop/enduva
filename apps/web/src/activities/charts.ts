@@ -1,4 +1,4 @@
-import type { Activity, ActivityStreams } from '@enduva/api-client';
+import type { Activity, ActivityStreams, PublicActivityShare } from '@enduva/api-client';
 import { speedMps, speedToPace } from '@enduva/domain';
 import { paceUnitM } from './format';
 import type { ActivitySport } from './model';
@@ -299,15 +299,17 @@ function attachSpeedBars(
   });
 }
 
+export type SplitInput = ActivityStreams['splits'][number] | PublicActivityShare['splits'][number];
+
 /** Normalizes derived 1 km stream splits into table rows with relative speed bars and fastest highlight. */
-export function buildSplitRows(splits: readonly ActivityStreams['splits'][number][]): SegmentRow[] {
+export function buildSplitRows(splits: readonly SplitInput[]): SegmentRow[] {
   const base = splits.map((s) => ({
     key: `split-${s.index}`,
     index: s.index + 1,
     distanceM: s.distanceM,
     durationS: s.movingS > 0 ? s.movingS : s.elapsedS,
     speedMpsValue: speedMps(s.distanceM, s.movingS > 0 ? s.movingS : s.elapsedS),
-    avgHeartRate: s.avgHeartRate,
+    avgHeartRate: s.avgHeartRate ?? null,
   }));
   return attachSpeedBars(base, 800);
 }

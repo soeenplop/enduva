@@ -26,6 +26,9 @@ services:
       # Traefik's own address(es) only, never the dokploy-network subnet (apps/api README, Client IPs). Required so
       # public per-IP rate limits (e.g. POST /v1/contact) bucket each visitor separately instead of Traefik's peer IP.
       TRUST_PROXY: ${TRUST_PROXY:?}
+      # Shared with `web`: its SSR calls (public share page) forward the visitor IP with it, so the per-IP throttle
+      # buckets visitors, not the web container (apps/api src/client-ip.ts).
+      INTERNAL_CLIENT_IP_SECRET: ${INTERNAL_CLIENT_IP_SECRET:?}
       # GlitchTip DSN of the `api` project; empty turns error tracking off (apps/api README, Error tracking).
       GLITCHTIP_DSN: ${API_GLITCHTIP_DSN:-}
       # Storage, server side only: the API streams private files (data exports) to their owner (apps/api README,
@@ -127,6 +130,8 @@ services:
     image: '@IMAGE_WEB@'
     environment:
       ENDUVA_API_URL: http://api:3000
+      # Same value as the API's: sent with the visitor IP on SSR calls to it.
+      ENDUVA_INTERNAL_CLIENT_IP_SECRET: ${INTERNAL_CLIENT_IP_SECRET:?}
       ENDUVA_AUTH_URL: ${SUPABASE_URL:?}
       ENDUVA_AUTH_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?}
       ENDUVA_WEB_ORIGIN: https://app.enduva.de
