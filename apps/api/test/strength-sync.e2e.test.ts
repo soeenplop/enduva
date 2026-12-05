@@ -1,0 +1,247 @@
+// Strength sync (task 2.2) against the LOCAL Supabase stack: routine folders, routines, workouts, workout exercises
+// and sets through push and pull (ADR-0004), the health-data consent of workouts, deletes that take the children
+// with them, and two devices logging sets of one workout at the same time.
+import { randomUUID } from 'node:crypto';
+
+import {
+  consentVersions,
+  type RoutineData,
+  SyncPullResponse,
+  type SyncMutationResult,
+  SyncPushResponse,
+  type WorkoutData,
+  type WorkoutSetData,
+} from '@enduva/contracts';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import { createTestApp, http, testEnv } from './support.js';
+
+const auth = localAuth();
+if (auth === undefined)
+  console.warn('[skipped] local Supabase is not running: strength sync e2e tests need `db:start` + `db:reset`');
+
+const BENCH_PRESS = '00000000-0000-4000-8000-000000000001';
+
+const routine = (overrides: Partial<RoutineData> = {}): RoutineData => ({
+  folderId: null,
+  name: 'Push A',
+  notes: null,
+  sortOrder: 0,
+  exercises: [
+    {
+      exerciseId: BENCH_PRESS,
+      supersetGroup: 1,
+      restS: 90,
+      notes: null,
+      sets: [
+        { kind: 'warmup', reps: 10, repsMax: null, weightKg: 40, durationS: null, distanceM: null, rpe: null },
+        { kind: 'normal', reps: 6, repsMax: 8, weightKg: 80, durationS: null, distanceM: null, rpe: 8.5 },
+      ],
+    },
+  ],
+  ...overrides,
+});
+const workout = (overrides: Partial<WorkoutData> = {}): WorkoutData => ({
+  routineId: null,
+  title: 'Push A',
+  startedAt: '2026-11-20T17:00:00.000Z',
+  endedAt: null,
+  timeZone: 'Europe/Berlin',
+  notes: null,
+  source: 'watch',
+  recordingMode: 'mirrored',
+  healthkitSaveOwner: 'watch',
+  healthkitStatus: 'recording',
+  healthkitWorkoutUuid: null,
+  avgHeartRate: null,
+  maxHeartRate: null,
+  energyKcal: null,
+  rpe: null,
+  ...overrides,
+});
+const set = (workoutExerciseId: string, overrides: Partial<WorkoutSetData> = {}): WorkoutSetData => ({
+  workoutExerciseId,
+  sortOrder: 0,
+  kind: 'normal',
+  weightKg: 80,
+  reps: 8,
+  durationS: null,
+  distanceM: null,
+  rpe: 8,
+  rir: 2,
+  completedAt: null,
+  ...overrides,
+});
+
+interface Mutation {
+  readonly entity: string;
+  readonly entityId?: string;
+  readonly op?: 'upsert' | 'delete' | 'restore';
+  readonly baseVersion?: number;
+  readonly payload?: unknown;
+}
+
+describe.skipIf(auth === undefined)('strength sync (e2e, local Supabase)', () => {
+  let app: NestExpressApplication;
+  const created: string[] = [];
+
+  beforeAll(async () => {
+    if (auth === undefined) return;
+    app = await createTestApp(
+      testEnv({
+        DATABASE_URL: LOCAL_POOLER_URL,
+        AUTH_ISSUER: auth.issuer,
+        SUPABASE_URL: auth.issuer.replace(/\/auth\/v1$/, ''),
+        SUPABASE_SECRET_KEY: auth.secretKey,
+        PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
+      }),
+    );
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
+  });
+
+  const bearer = (user: Session) => `Bearer ${user.accessToken}`;
+  async function newUser(consent = true): Promise<Session> {
+    const session = await createUser(auth!);
+    created.push(session.userId);
+    if (!consent) return session;
+    const body = { granted: true, consentVersion: consentVersions.health_data, source: 'ios' };
+    const res = await http(app).put('/v1/me/consents/health_data').set('authorization', bearer(session)).send(body);
+    expect(res.status).toBe(200);
+    return session;
+  }
+  async function push(user: Session, ...mutations: Mutation[]): Promise<SyncMutationResult[]> {
+    const body = {
+      mutations: mutations.map((m) => ({
+        mutationId: randomUUID(),
+        entityId: randomUUID(),
+        op: 'upsert',
+        ...m,
+      })),
+    };
+    const res = await http(app).post('/v1/sync/push').set('authorization', bearer(user)).send(body);
+    expect(res.status).toBe(200);
+    return SyncPushResponse.parse(res.body).results;
+  }
+  async function pull(user: Session) {
+    const res = await http(app).get('/v1/sync/pull').query({ limit: 1000 }).set('authorization', bearer(user));
+    expect(res.status).toBe(200);
+    return SyncPullResponse.parse(res.body).changes;
+  }
+  /** A workout with one exercise and one set, pushed in one batch: their ids. */
+  async function loggedWorkout(user: Session) {
+    const [w, e, s] = [randomUUID(), randomUUID(), randomUUID()];
+    const results = await push(
+      user,
+      { entity: 'workout', entityId: w, payload: workout() },
+      { entity: 'workout_exercise', entityId: e, payload: { workoutId: w, exerciseId: BENCH_PRESS, sortOrder: 0 } },
+      { entity: 'workout_set', entityId: s, payload: set(e) },
+    );
+    expect(results.map((r) => r.status)).toEqual(['applied', 'applied', 'applied']);
+    return { w, e, s };
+  }
+
+  it('syncs a folder, a routine with its exercises and a logged workout', async () => {
+    const user = await newUser();
+    const folder = randomUUID();
+    const results = await push(
+      user,
+      { entity: 'routine_folder', entityId: folder, payload: { name: 'Upper body' } },
+      { entity: 'routine', payload: routine({ folderId: folder }) },
+    );
+    expect(results.map((r) => r.status)).toEqual(['applied', 'applied']);
+    const { w, e, s } = await loggedWorkout(user);
+
+    const changes = await pull(user);
+    expect(changes.map((c) => c.entity).sort()).toEqual(
+      ['routine', 'routine_folder', 'workout', 'workout_exercise', 'workout_set'].sort(),
+    );
+    const data = (entity: string) => changes.find((c) => c.entity === entity)?.data;
+    expect(data('routine_folder')).toEqual({ name: 'Upper body', sortOrder: 0 });
+    expect(data('routine')).toEqual(routine({ folderId: folder }));
+    expect(data('workout')).toMatchObject({ title: 'Push A', startedAt: expect.any(String), endedAt: null });
+    expect(data('workout_exercise')).toEqual({
+      workoutId: w,
+      exerciseId: BENCH_PRESS,
+      sortOrder: 0,
+      supersetGroup: null,
+      notes: null,
+    });
+    expect(data('workout_set')).toEqual(set(e));
+    expect(changes.find((c) => c.entity === 'workout_set')?.id).toBe(s);
+  });
+
+  it('needs the health-data consent for workouts, not for routines', async () => {
+    const user = await newUser(false);
+    const results = await push(
+      user,
+      { entity: 'routine', payload: routine() },
+      { entity: 'workout', payload: workout() },
+    );
+    expect(results.map((r) => [r.status, r.reason])).toEqual([
+      ['applied', null],
+      ['rejected', 'consent_required'],
+    ]);
+  });
+
+  it('lets two devices log different sets of one workout, and conflicts on the same set', async () => {
+    const user = await newUser();
+    const { e, s } = await loggedWorkout(user);
+    // The Watch adds a set while the iPhone completes the first one; both against what they last saw.
+    const watch = await push(user, { entity: 'workout_set', payload: set(e, { sortOrder: 1, reps: 6 }) });
+    const phone = await push(user, {
+      entity: 'workout_set',
+      entityId: s,
+      baseVersion: 1,
+      payload: set(e, { completedAt: '2026-11-20T17:05:00.000Z' }),
+    });
+    expect([watch[0]!.status, phone[0]!.status]).toEqual(['applied', 'applied']);
+    // The Watch's late edit of the first set, made against version 1, loses to the iPhone's.
+    const late = await push(user, { entity: 'workout_set', entityId: s, baseVersion: 1, payload: set(e, { reps: 9 }) });
+    expect(late[0]).toMatchObject({ status: 'conflict', record: { version: 2, data: { reps: 8 } } });
+  });
+
+  it('tombstones a deleted workout’s exercises and sets', async () => {
+    const user = await newUser();
+    const { w, e, s } = await loggedWorkout(user);
+    expect((await push(user, { entity: 'workout', entityId: w, op: 'delete', baseVersion: 1 }))[0]!.status).toBe(
+      'applied',
+    );
+    const changes = await pull(user);
+    expect(
+      changes
+        .filter((c) => c.deleted)
+        .map((c) => c.id)
+        .sort(),
+    ).toEqual([w, e, s].sort());
+    // The other device's own delete of the set finds the tombstone: a conflict it drops.
+    const late = await push(user, { entity: 'workout_set', entityId: s, op: 'delete', baseVersion: 1 });
+    expect(late[0]).toMatchObject({ status: 'conflict', record: { deleted: true } });
+  });
+
+  it('rejects a child without a parent of the user and invalid payloads', async () => {
+    const [user, other] = [await newUser(), await newUser()];
+    const { w } = await loggedWorkout(other);
+    const results = await push(
+      user,
+      { entity: 'workout_exercise', payload: { workoutId: w, exerciseId: BENCH_PRESS } },
+      { entity: 'workout_set', payload: set(randomUUID()) },
+      { entity: 'workout', payload: workout({ endedAt: '2026-11-20T16:00:00.000Z' }) },
+      { entity: 'workout_set', payload: { ...set(randomUUID()), rpe: 8.3 } },
+      { entity: 'routine', payload: routine({ name: '   ' }) },
+    );
+    expect(results.map((r) => r.reason)).toEqual([
+      'constraint_violation',
+      'constraint_violation',
+      'invalid_payload',
+      'invalid_payload',
+      'invalid_payload',
+    ]);
+  });
+});

@@ -46,6 +46,7 @@ import {
   TrainingLoad,
   TrainingLoadQuery,
 } from './training-load.js';
+import { RoutineData, RoutineFolderData, WorkoutData, WorkoutExerciseData, WorkoutSetData } from './strength.js';
 import { Vo2maxQuery, Vo2maxReadingData, Vo2maxTrend } from './vo2max.js';
 
 /** An error answered as problem details; `headers` adds the ones that status always carries. */
@@ -837,7 +838,15 @@ export const openApiDocument = createDocument(
     },
     components: {
       // Payloads of the synced entities: `data` of a sync record and `payload` of an upsert, per `entity`.
-      schemas: { ActivityData, Vo2maxReadingData },
+      schemas: {
+        ActivityData,
+        Vo2maxReadingData,
+        RoutineFolderData,
+        RoutineData,
+        WorkoutData,
+        WorkoutExerciseData,
+        WorkoutSetData,
+      },
       securitySchemes: {
         bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Supabase access token' },
       },

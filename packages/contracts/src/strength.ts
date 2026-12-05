@@ -1,0 +1,113 @@
+import * as z from 'zod';
+
+// Strength training (task 2.2, 03-domain-model → Strength). Each `…Data` schema is the payload of a synced entity
+// (ADR-0004): the whole state a sync upsert sends and a pull returns. SI units: kilograms, seconds, metres.
+// Exercise, routine and folder ids are references without a guarantee: the target can be deleted meanwhile.
+
+export const workoutSetKinds = ['normal', 'warmup', 'drop', 'failure'] as const;
+export const WorkoutSetKind = z.enum(workoutSetKinds).meta({ id: 'WorkoutSetKind' });
+export type WorkoutSetKind = z.output<typeof WorkoutSetKind>;
+
+/** Most exercises per routine; most target sets per routine exercise. */
+export const ROUTINE_MAX_EXERCISES = 50;
+export const ROUTINE_MAX_SETS = 50;
+
+const text = (max: number) => z.string().trim().min(1).max(max);
+/** A nullable field that may also be left out: absent means `null`, so an upsert stays the whole state. */
+const orNull = <T extends z.ZodType>(schema: T) => schema.nullable().default(null);
+const sortOrder = z.int().min(0).max(1_000_000).default(0);
+const kilograms = z.number().min(0).max(1000);
+const seconds = z.number().min(0).max(1e6);
+const metres = z.number().min(0).max(1e6);
+const setRpe = z.number().min(1).max(10).multipleOf(0.5);
+const supersetGroup = z.int().min(0).max(100).meta({ description: 'Exercises with the same group form a superset' });
+
+export const RoutineFolderData = z.strictObject({ name: text(100), sortOrder }).meta({ id: 'RoutineFolderData' });
+export type RoutineFolderData = z.output<typeof RoutineFolderData>;
+
+export const RoutineTargetSet = z
+  .strictObject({
+    kind: WorkoutSetKind,
+    reps: orNull(z.int().min(0).max(10_000)).meta({ description: 'Target reps, or the lower end of a range' }),
+    repsMax: orNull(z.int().min(0).max(10_000)).meta({ description: 'Upper end of a rep range' }),
+    weightKg: orNull(kilograms),
+    durationS: orNull(seconds),
+    distanceM: orNull(metres),
+    rpe: orNull(setRpe),
+  })
+  .meta({ description: 'A target set of a routine exercise' });
+export type RoutineTargetSet = z.output<typeof RoutineTargetSet>;
+
+export const RoutineExercise = z
+  .strictObject({
+    exerciseId: z.uuid(),
+    supersetGroup: orNull(supersetGroup),
+    restS: orNull(z.int().min(0).max(3600)).meta({ description: 'Rest after each set' }),
+    notes: orNull(text(1000)),
+    sets: z.array(RoutineTargetSet).max(ROUTINE_MAX_SETS),
+  })
+  .meta({ description: 'An exercise of a routine, in routine order' });
+export type RoutineExercise = z.output<typeof RoutineExercise>;
+
+export const RoutineData = z
+  .strictObject({
+    folderId: orNull(z.uuid()).meta({ description: 'A routine folder; null: not in a folder' }),
+    name: text(100),
+    notes: orNull(text(4000)),
+    sortOrder,
+    exercises: z.array(RoutineExercise).max(ROUTINE_MAX_EXERCISES),
+  })
+  .meta({ id: 'RoutineData' });
+export type RoutineData = z.output<typeof RoutineData>;
+
+export const WorkoutData = z
+  .strictObject({
+    routineId: orNull(z.uuid()).meta({ description: 'The routine it was started from' }),
+    title: text(200),
+    startedAt: z.iso.datetime({ offset: true }),
+    endedAt: orNull(z.iso.datetime({ offset: true })).meta({ description: 'Null while in progress' }),
+    timeZone: text(64).meta({ example: 'Europe/Berlin' }),
+    notes: orNull(text(4000)),
+    source: z.enum(['ios', 'watch', 'web']),
+    recordingMode: z.enum(['watch_only', 'mirrored', 'phone_only', 'none']),
+    healthkitSaveOwner: z.enum(['watch', 'iphone', 'none']),
+    healthkitStatus: orNull(z.enum(['recording', 'saved', 'lost'])),
+    healthkitWorkoutUuid: orNull(z.uuid()),
+    avgHeartRate: orNull(z.number().min(0).max(300)),
+    maxHeartRate: orNull(z.number().min(0).max(300)),
+    energyKcal: orNull(z.number().min(0).max(1e5)),
+    rpe: orNull(z.int().min(1).max(10)).meta({ description: 'Session RPE (CR10)' }),
+  })
+  .refine((w) => w.endedAt === null || Date.parse(w.endedAt) >= Date.parse(w.startedAt), {
+    message: 'endedAt before startedAt',
+    path: ['endedAt'],
+  })
+  .meta({ id: 'WorkoutData' });
+export type WorkoutData = z.output<typeof WorkoutData>;
+
+export const WorkoutExerciseData = z
+  .strictObject({
+    workoutId: z.uuid(),
+    exerciseId: z.uuid(),
+    sortOrder,
+    supersetGroup: orNull(supersetGroup),
+    notes: orNull(text(4000)),
+  })
+  .meta({ id: 'WorkoutExerciseData' });
+export type WorkoutExerciseData = z.output<typeof WorkoutExerciseData>;
+
+export const WorkoutSetData = z
+  .strictObject({
+    workoutExerciseId: z.uuid(),
+    sortOrder,
+    kind: WorkoutSetKind,
+    weightKg: orNull(kilograms).meta({ description: 'For assisted bodyweight exercises: the assistance' }),
+    reps: orNull(z.int().min(0).max(10_000)),
+    durationS: orNull(seconds),
+    distanceM: orNull(metres),
+    rpe: orNull(setRpe),
+    rir: orNull(z.int().min(0).max(20)).meta({ description: 'Reps in reserve' }),
+    completedAt: orNull(z.iso.datetime({ offset: true })).meta({ description: 'Null while not done' }),
+  })
+  .meta({ id: 'WorkoutSetData' });
+export type WorkoutSetData = z.output<typeof WorkoutSetData>;

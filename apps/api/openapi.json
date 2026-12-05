@@ -6456,6 +6456,15 @@
           "pool_length"
         ]
       },
+      "WorkoutSetKind": {
+        "type": "string",
+        "enum": [
+          "normal",
+          "warmup",
+          "drop",
+          "failure"
+        ]
+      },
       "HealthStatus": {
         "type": "object",
         "properties": {
@@ -9031,6 +9040,494 @@
           "value",
           "source",
           "externalId"
+        ]
+      },
+      "RoutineFolderData": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "sortOrder": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        "required": [
+          "name",
+          "sortOrder"
+        ]
+      },
+      "RoutineData": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "default": null,
+            "description": "A routine folder; null: not in a folder",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "notes": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "sortOrder": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "exercises": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "exerciseId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "supersetGroup": {
+                  "default": null,
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "Exercises with the same group form a superset"
+                },
+                "restS": {
+                  "default": null,
+                  "description": "Rest after each set",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 3600
+                },
+                "notes": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "sets": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "$ref": "#/components/schemas/WorkoutSetKind"
+                      },
+                      "reps": {
+                        "default": null,
+                        "description": "Target reps, or the lower end of a range",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 10000
+                      },
+                      "repsMax": {
+                        "default": null,
+                        "description": "Upper end of a rep range",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 10000
+                      },
+                      "weightKg": {
+                        "default": null,
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 1000
+                      },
+                      "durationS": {
+                        "default": null,
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 1000000
+                      },
+                      "distanceM": {
+                        "default": null,
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 1000000
+                      },
+                      "rpe": {
+                        "default": null,
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 10,
+                        "multipleOf": 0.5
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "reps",
+                      "repsMax",
+                      "weightKg",
+                      "durationS",
+                      "distanceM",
+                      "rpe"
+                    ],
+                    "description": "A target set of a routine exercise"
+                  }
+                }
+              },
+              "required": [
+                "exerciseId",
+                "supersetGroup",
+                "restS",
+                "notes",
+                "sets"
+              ],
+              "description": "An exercise of a routine, in routine order"
+            }
+          }
+        },
+        "required": [
+          "folderId",
+          "name",
+          "notes",
+          "sortOrder",
+          "exercises"
+        ]
+      },
+      "WorkoutData": {
+        "type": "object",
+        "properties": {
+          "routineId": {
+            "default": null,
+            "description": "The routine it was started from",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "endedAt": {
+            "default": null,
+            "description": "Null while in progress",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "timeZone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "example": "Europe/Berlin"
+          },
+          "notes": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "watch",
+              "web"
+            ]
+          },
+          "recordingMode": {
+            "type": "string",
+            "enum": [
+              "watch_only",
+              "mirrored",
+              "phone_only",
+              "none"
+            ]
+          },
+          "healthkitSaveOwner": {
+            "type": "string",
+            "enum": [
+              "watch",
+              "iphone",
+              "none"
+            ]
+          },
+          "healthkitStatus": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "recording",
+              "saved",
+              "lost",
+              null
+            ]
+          },
+          "healthkitWorkoutUuid": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "avgHeartRate": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 300
+          },
+          "maxHeartRate": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 300
+          },
+          "energyKcal": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "rpe": {
+            "default": null,
+            "description": "Session RPE (CR10)",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 10
+          }
+        },
+        "required": [
+          "routineId",
+          "title",
+          "startedAt",
+          "endedAt",
+          "timeZone",
+          "notes",
+          "source",
+          "recordingMode",
+          "healthkitSaveOwner",
+          "healthkitStatus",
+          "healthkitWorkoutUuid",
+          "avgHeartRate",
+          "maxHeartRate",
+          "energyKcal",
+          "rpe"
+        ]
+      },
+      "WorkoutExerciseData": {
+        "type": "object",
+        "properties": {
+          "workoutId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "exerciseId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "sortOrder": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "supersetGroup": {
+            "default": null,
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Exercises with the same group form a superset"
+          },
+          "notes": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "workoutId",
+          "exerciseId",
+          "sortOrder",
+          "supersetGroup",
+          "notes"
+        ]
+      },
+      "WorkoutSetData": {
+        "type": "object",
+        "properties": {
+          "workoutExerciseId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "sortOrder": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "kind": {
+            "$ref": "#/components/schemas/WorkoutSetKind"
+          },
+          "weightKg": {
+            "default": null,
+            "description": "For assisted bodyweight exercises: the assistance",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "reps": {
+            "default": null,
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "durationS": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "distanceM": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "rpe": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 10,
+            "multipleOf": 0.5
+          },
+          "rir": {
+            "default": null,
+            "description": "Reps in reserve",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 20
+          },
+          "completedAt": {
+            "default": null,
+            "description": "Null while not done",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "workoutExerciseId",
+          "sortOrder",
+          "kind",
+          "weightKg",
+          "reps",
+          "durationS",
+          "distanceM",
+          "rpe",
+          "rir",
+          "completedAt"
         ]
       }
     },
