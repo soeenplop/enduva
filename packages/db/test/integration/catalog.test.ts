@@ -451,7 +451,7 @@ describe('runtime role grants', () => {
     expect(rows).toEqual([]);
   });
 
-  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports, expired sync log rows, threshold overrides, privacy zones, revoked shares, done load recomputes and stale VO2max estimates', async () => {
+  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports, expired sync log rows, threshold overrides, privacy zones, revoked shares, custom exercises, done load recomputes and stale VO2max estimates', async () => {
     const rows = await query(
       sql`select c.relname::text as table, r.role from pg_class c, unnest(array['enduva_api', 'enduva_worker']) r(role)
           where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p')
@@ -464,6 +464,9 @@ describe('runtime role grants', () => {
       { table: 'activity_imports', role: 'enduva_worker' },
       // The user revoking a public share link (shares_security migration).
       { table: 'activity_shares', role: 'enduva_api' },
+      // The user deleting a custom exercise or its names; RLS leaves the library alone (exercise_library_security).
+      { table: 'exercise_translations', role: 'enduva_api' },
+      { table: 'exercises', role: 'enduva_api' },
       // The user deleting one of their privacy zones (shares_security migration).
       { table: 'privacy_zones', role: 'enduva_api' },
       { table: 'profiles', role: 'enduva_worker' },
