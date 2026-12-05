@@ -19,6 +19,8 @@ struct ActivityListView<HealthImport: View>: View {
     var activitySyncs = 0
     /// The VO2max trend on the current session.
     var loadVo2max: Vo2maxCard.Fetch = { [] }
+    /// The AI analysis requests for the detail; without them the detail has no analysis card.
+    var analysis: ActivityAnalysisCard.Requests?
     @ViewBuilder let healthImport: () -> HealthImport
 
     @State private var sport: ActivitySport?
@@ -50,7 +52,8 @@ struct ActivityListView<HealthImport: View>: View {
             if let item = activities.first(where: { $0.id == id }) {
                 ActivitySummaryView(
                     activity: item.payload, loadPreview: { try await loadPreview(id) },
-                    save: { await save(id, $0) }, delete: { await delete(id) })
+                    save: { await save(id, $0) }, delete: { await delete(id) },
+                    analysis: analysis?.model(activityId: id), consents: analysis?.consents)
             }
         }
     }
