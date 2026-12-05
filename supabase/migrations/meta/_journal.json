@@ -264,15 +264,15 @@
     {
       "idx": 37,
       "version": "7",
-      "when": 1796466387177,
-      "tag": "20261205102627_vo2max",
+      "when": 1796467801052,
+      "tag": "20261205105001_vo2max",
       "breakpoints": true
     },
     {
       "idx": 38,
       "version": "7",
-      "when": 1796466398581,
-      "tag": "20261205102638_vo2max_security",
+      "when": 1796467806774,
+      "tag": "20261205105006_vo2max_security",
       "breakpoints": true
     }
   ]
