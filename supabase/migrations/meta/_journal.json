@@ -274,6 +274,20 @@
       "when": 1796467806774,
       "tag": "20261205105006_vo2max_security",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796500767285,
+      "tag": "20261205195927_ai_analysis",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796500775649,
+      "tag": "20261205195935_ai_analysis_security",
+      "breakpoints": true
     }
   ]
 }
