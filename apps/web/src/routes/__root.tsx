@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
+import { createRootRouteWithContext, HeadContent, Outlet, Scripts, useRouterState } from '@tanstack/react-router';
 import { tokens } from '@enduva/ui/tokens';
 import manrope from '@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?url';
 import sourceSans from '@fontsource-variable/source-sans-3/files/source-sans-3-latin-wght-normal.woff2?url';
@@ -7,6 +7,8 @@ import { viewerQuery } from '../auth/queries';
 import { useQuery } from '@tanstack/react-query';
 import { AppHeader } from '../components/AppHeader';
 import { AppSidebar } from '../components/AppSidebar';
+import { BrandMark } from '../components/BrandMark';
+import { LanguageSwitch } from '../components/LanguageSwitch';
 import { useSignOut } from '../auth/useSignOut';
 import { ErrorTracking, errorTrackingQuery } from '../error-tracking/client';
 import { m } from '../paraglide/messages.js';
@@ -14,9 +16,14 @@ import { getLocale } from '../paraglide/runtime.js';
 import type { RouterContext } from '../router';
 import stylesheet from '../styles.css?url';
 
+const isPublicSharePath = (pathname: string) => pathname === '/s' || pathname.startsWith('/s/');
+
 export const Route = createRootRouteWithContext<RouterContext>()({
-  // Every page knows whether someone is signed in; the session itself stays on the server.
-  beforeLoad: async ({ context }) => ({ viewer: await context.queryClient.ensureQueryData(viewerQuery) }),
+  // Every page knows whether someone is signed in; public share routes stay strictly unauthenticated so they never
+  // read/refresh session cookies or leak authenticated user state into SSR HTML.
+  beforeLoad: async ({ context, location }) => ({
+    viewer: isPublicSharePath(location.pathname) ? null : await context.queryClient.ensureQueryData(viewerQuery),
+  }),
   // The error-tracking DSN, fetched once with the first page (SSR) and then cached.
   loader: ({ context }) => context.queryClient.ensureQueryData(errorTrackingQuery),
   head: () => ({
@@ -71,8 +78,38 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
  * deletion) keeps the page mounted, with its state, instead of remounting it.
  */
 function Shell({ children }: Readonly<{ children: ReactNode }>) {
-  const { data: viewer } = useQuery(viewerQuery);
+  const isPublicShare = useRouterState({ select: (state) => isPublicSharePath(state.location.pathname) });
+  const { data: viewerData } = useQuery({ ...viewerQuery, enabled: !isPublicShare });
+  const viewer = isPublicShare ? null : viewerData;
   const signOut = useSignOut();
+
+  if (isPublicShare) {
+    return (
+      <div className="flex flex-1 flex-col">
+        <header className="sticky top-0 z-20 border-b border-border bg-surface">
+          <div className="mx-auto flex min-h-14 w-full max-w-[1040px] flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
+            <a
+              href="/"
+              className="flex min-h-10 items-center gap-2 font-headline text-lead font-bold"
+              aria-label={m.home_link_label()}
+            >
+              <BrandMark className="size-7 lg:size-8" />
+              <span aria-hidden="true">Enduva</span>
+            </a>
+            <LanguageSwitch />
+          </div>
+        </header>
+        <main
+          id="main"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[1040px] min-w-0 flex-1 px-4 py-4 sm:px-6 sm:py-8 lg:py-10"
+        >
+          {children}
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className={`flex flex-1 flex-col ${viewer ? 'lg:flex-row' : ''}`}>
       {viewer && <AppSidebar email={viewer.email} signOut={signOut} />}
