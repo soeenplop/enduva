@@ -19,3 +19,7 @@ export * from './load/session.js';
 export * from './load/series.js';
 export * from './load/thresholds.js';
 export * from './vo2max/estimate.js';
+export * from './strength/one-rep-max.js';
+export * from './strength/previous-values.js';
+export * from './strength/records.js';
+export * from './strength/sets.js';

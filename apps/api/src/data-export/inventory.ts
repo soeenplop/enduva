@@ -2,8 +2,9 @@
 // takes every table with the cascade from `app.profiles` and every object under `<user_id>/` in every bucket; the
 // export reads the tables listed here and the objects under `<user_id>/` in every bucket but `exports`.
 //
-// A new table with a `user_id` must be added to EXPORTED_TABLES or, with a reason, to NOT_EXPORTED: a test compares
-// both lists with the catalog and fails otherwise (test/data-export-inventory.test.ts).
+// A new user-owned table (a `user_id` column, or a foreign key to a user-owned table such as `owner_user_id` or a
+// child table) must be added to EXPORTED_TABLES or, with a reason, to NOT_EXPORTED: a test compares both lists with
+// the catalog and fails otherwise (test/data-export-inventory.test.ts). One without `user_id` needs an OWNED_ROWS filter.
 
 /** User-owned tables in `app`, exported with the user's rows only (RLS), one JSON file each. */
 export const EXPORTED_TABLES = [
@@ -35,7 +36,19 @@ export const EXPORTED_TABLES = [
   'workouts',
   'workout_exercises',
   'workout_sets',
+  // Custom exercises only: the global library rows (owner_user_id null) are nobody's data.
+  'exercises',
+  'exercise_translations',
 ] as const;
+
+/**
+ * Row filters of exported tables without a `user_id` column, in a worker transaction of the user. RLS alone also
+ * shows rows shared with every user (the global exercise library), so these tables are read with their filter.
+ */
+export const OWNED_ROWS: Readonly<Partial<Record<(typeof EXPORTED_TABLES)[number], string>>> = {
+  exercises: 'owner_user_id = app.current_user_id()',
+  exercise_translations: 'exercise_id in (select id from app.exercises where owner_user_id = app.current_user_id())',
+};
 
 /**
  * Columns left out of a table's export: secrets, even encrypted ones, never go into a ZIP the user may pass around.
