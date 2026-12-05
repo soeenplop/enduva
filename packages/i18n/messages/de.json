@@ -590,5 +590,15 @@
   "strength_save_error": "Speichern fehlgeschlagen. Bitte versuche es erneut.",
   "strength_cancel": "Abbrechen",
   "strength_delete": "Löschen",
-  "strength_delete_confirm": "Endgültig löschen"
+  "strength_delete_confirm": "Endgültig löschen",
+  "strength_tabs": "Kraft",
+  "routines_title": "Routinen",
+  "routines_subtitle": "Deine Trainingspläne, in Ordnern sortiert",
+  "routines_unfiled": "Ohne Ordner",
+  "routines_folder_delete": "Ordner löschen",
+  "routines_folder_empty": "Keine Routinen in diesem Ordner.",
+  "routines_exercise_count": "{count} Übungen",
+  "routines_folder_name": "Neuer Ordner",
+  "routines_folder_add": "Ordner anlegen",
+  "routines_empty": "Noch keine Routinen. Leg eine an, um deine Einheiten zu planen."
 }

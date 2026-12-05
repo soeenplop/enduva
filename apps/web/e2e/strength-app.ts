@@ -41,6 +41,7 @@ export function strengthApp() {
 
   return {
     origin: () => origin,
+    apiUrl: () => apiUrl,
     newUser: () => newSession(stack!),
     /** An API call as `user` that must answer `status`; returns the JSON body (or null for 204). */
     async call(user: User, method: string, path: string, body?: object, status = 200) {

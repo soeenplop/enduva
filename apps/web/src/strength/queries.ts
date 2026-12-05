@@ -2,6 +2,7 @@ import type { ExerciseEquipment, ExerciseLocale, ExerciseMuscle } from '@enduva/
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import type { Outcome, StrengthError } from './outcome';
 import { getExerciseDetail, searchExercises } from './exercises.functions';
+import { getRoutineOverview } from './routines.functions';
 
 /**
  * A read's answer for a page: the data, `not_found`, or what `useAccountGuard` follows (null when signed out,
@@ -57,4 +58,11 @@ export const exerciseQuery = (userId: string, locale: ExerciseLocale, id: string
   queryOptions({
     queryKey: ['exercises', userId, locale, 'detail', id],
     queryFn: () => read(getExerciseDetail({ data: { userId, id, locale } })),
+  });
+
+/** The user's routine folders and routines. */
+export const routineOverviewQuery = (userId: string) =>
+  queryOptions({
+    queryKey: ['routines', userId, 'overview'],
+    queryFn: () => read(getRoutineOverview({ data: { userId } })),
   });
