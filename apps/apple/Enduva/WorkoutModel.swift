@@ -23,6 +23,9 @@ final class WorkoutModel {
     static let defaultRest: TimeInterval = 90
 
     @ObservationIgnored let logger: WorkoutLogger
+    /// Weight and reps typed into a set row but not saved yet, by set id. Actions that read or copy sets save them
+    /// first (`saveDrafts`), so they never work on stale values.
+    @ObservationIgnored private var drafts: [UUID: (weightKg: Double?, reps: Int?)] = [:]
     @ObservationIgnored let catalog: ExerciseCatalog
     /// Sends the outbox and pulls; returns once the sync is done or gave up (offline).
     @ObservationIgnored private let sync: @MainActor () async -> Void
@@ -64,10 +67,32 @@ final class WorkoutModel {
     }
 
     func remove(_ exercise: LoggedExercise) async { await change { try await $0.removeExercise(exercise.id) } }
-    func addSet(to exercise: LoggedExercise) async { await change { _ = try await $0.addSet(to: exercise.id) } }
+    func addSet(to exercise: LoggedExercise) async {
+        await saveDrafts()
+        await change { _ = try await $0.addSet(to: exercise.id) }
+    }
     func remove(_ set: LoggedSet) async { await change { try await $0.removeSet(set.id) } }
 
+    /// Notes the weight and reps typed into a set row; saved on focus loss or before the next action.
+    func draft(_ set: LoggedSet, weightKg: Double?, reps: Int?) {
+        drafts[set.id] = (weightKg, reps)
+    }
+
+    /// Saves every typed weight and reps onto the set as the store has it now.
+    func saveDrafts() async {
+        let pending = drafts
+        drafts = [:]
+        for (id, typed) in pending {
+            guard let set = active?.sets.first(where: { $0.id == id }) else { continue }
+            var data = set.data
+            (data.weightKg, data.reps) = (typed.weightKg, typed.reps)
+            await update(set, data)
+        }
+    }
+
+    /// Saves a set with all its values, typed ones included.
     func update(_ set: LoggedSet, _ data: WorkoutSetData) async {
+        drafts[set.id] = nil
         guard data != set.data else { return }
         await change { try await $0.updateSet(set.id, data) }
     }
@@ -103,6 +128,7 @@ final class WorkoutModel {
 
     /// Ends the workout and returns it as finished, for the summary.
     func finish() async -> LoggedWorkout? {
+        await saveDrafts()
         guard let id = active?.id else { return nil }
         await change { try await $0.finish(id) }
         restEnds = nil
@@ -111,6 +137,7 @@ final class WorkoutModel {
     }
 
     func discard() async {
+        drafts = [:]
         guard let id = active?.id else { return }
         await change { try await $0.discard(id) }
         restEnds = nil
