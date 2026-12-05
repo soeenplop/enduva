@@ -1,4 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import { analysisPollInterval } from './analysis';
+import { getActivityAnalysisState } from './analysis.functions';
 import { getActivityDetail, getMapConfig } from './detail.functions';
 import { getActivityPage, getActivityRange, getPersonalRecords } from './functions';
 import type { ActivitySport } from './model';
@@ -55,3 +57,11 @@ export const mapConfigQuery = queryOptions({
   queryFn: () => getMapConfig(),
   staleTime: Number.POSITIVE_INFINITY,
 });
+
+/** The activity's AI analysis, polled while it is being written (task 1.9). */
+export const activityAnalysisQuery = (userId: string, activityId: string) =>
+  queryOptions({
+    queryKey: ['activities', userId, 'analysis', activityId],
+    queryFn: () => getActivityAnalysisState({ data: { userId, activityId } }),
+    refetchInterval: (query) => analysisPollInterval(query.state.data),
+  });
