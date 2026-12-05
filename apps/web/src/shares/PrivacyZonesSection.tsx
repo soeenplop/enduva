@@ -63,7 +63,8 @@ export function PrivacyZonesSection({ userId }: Readonly<{ userId: string }>) {
   const queryClient = useQueryClient();
   const hydrated = useHydrated();
   const query = privacyZonesQuery(userId);
-  const zonesQuery = useQuery(query);
+  // The page's loader fetched them on entering: no second fetch while it hydrates (see the consents in profile.tsx).
+  const zonesQuery = useQuery({ ...query, staleTime: 30_000 });
   const zones = Array.isArray(zonesQuery.data) ? zonesQuery.data : [];
 
   // Editing keeps the zone as it was when the form opened: the uncontrolled fields start from it, so Save compares
