@@ -3,7 +3,7 @@ import type { Transaction } from '@enduva/db';
 import { sql, type SQL } from 'drizzle-orm';
 
 import { ProblemException } from '../problem/problem.js';
-import { type SyncRegistry, type SyncRow, tableOf, toRecord } from './entity.js';
+import { healthDataVisible, type SyncRegistry, type SyncRow, tableOf, toRecord } from './entity.js';
 import { type Cursor, decodeCursor, decodePage, encodeCursor, encodePage } from './tokens.js';
 
 // Pull and snapshot (ADR-0004). Both read every registered entity table in one query; entity names compare in the
@@ -15,12 +15,16 @@ interface FeedRow extends Record<string, unknown> {
   readonly row: SyncRow;
 }
 
-/** One `select` per entity, `union all`, each with the given condition on its table `t`. */
-function union(registry: SyncRegistry, where: SQL): SQL | undefined {
+/**
+ * One `select` per entity, `union all`, each with the given condition on its table `t`. Without `health`, health-data
+ * entities contribute their tombstones only.
+ */
+function union(registry: SyncRegistry, where: SQL, health: boolean): SQL | undefined {
   const parts = registry.all().map(
     (entity) =>
       sql`select ${entity.name}::text collate "C" as entity, t.id, t.change_seq, to_jsonb(t) as row
-            from ${tableOf(entity)} t where t.user_id = app.current_user_id() and ${where}`,
+            from ${tableOf(entity)} t where t.user_id = app.current_user_id() and ${where}
+            ${health || entity.healthData !== true ? sql`` : sql`and t.deleted_at is not null`}`,
   );
   return parts.length === 0 ? undefined : sql.join(parts, sql` union all `);
 }
@@ -40,11 +44,14 @@ export async function pull(
   limit: number,
 ): Promise<SyncPullResponse> {
   const cursor: Cursor = token === undefined ? { seq: 0 } : decodeCursor(token);
+  // A cursor that went past hidden health data can't continue once it is visible: the client resyncs.
+  const health = await healthDataVisible(tx);
+  if (cursor.hidden === true && health) throw new ProblemException('sync_cursor_expired');
   const after =
     cursor.entity === undefined || cursor.id === undefined
       ? sql`f.change_seq > ${cursor.seq}`
       : sql`(f.change_seq, f.entity, f.id) > (${cursor.seq}, ${cursor.entity}::text collate "C", ${cursor.id}::uuid)`;
-  const all = union(registry, sql`t.change_seq >= ${cursor.seq}`);
+  const all = union(registry, sql`t.change_seq >= ${cursor.seq}`, health);
   const rows =
     all === undefined
       ? []
@@ -68,7 +75,10 @@ export async function pull(
 
   const page = rows.slice(0, limit);
   const last = page.at(-1);
-  const next = last === undefined ? cursor : { seq: Number(last.change_seq), entity: last.entity, id: last.row.id };
+  const next = {
+    ...(last === undefined ? cursor : { seq: Number(last.change_seq), entity: last.entity, id: last.row.id }),
+    ...(health ? {} : { hidden: true }),
+  };
   return { changes: records(registry, page), cursor: encodeCursor(next), hasMore: rows.length > limit };
 }
 
@@ -95,7 +105,9 @@ export async function snapshotPage(
     position === undefined
       ? sql`true`
       : sql`(f.entity, f.id) > (${position.entity}::text collate "C", ${position.id}::uuid)`;
-  const all = union(registry, sql`t.deleted_at is null and t.change_seq <= ${watermark}`);
+  // Hidden from the first page on stays hidden on the later ones; the final cursor then expires on a new grant.
+  const health = position?.hidden !== true && (await healthDataVisible(tx));
+  const all = union(registry, sql`t.deleted_at is null and t.change_seq <= ${watermark}`, health);
   const rows =
     all === undefined
       ? []
@@ -111,7 +123,7 @@ export async function snapshotPage(
   const more = rows.length > limit && last !== undefined;
   return {
     records: records(registry, page),
-    nextPage: more ? encodePage({ watermark, entity: last.entity, id: last.row.id }) : null,
-    cursor: more ? null : encodeCursor({ seq: watermark }),
+    nextPage: more ? encodePage({ watermark, entity: last.entity, id: last.row.id, hidden: !health }) : null,
+    cursor: more ? null : encodeCursor({ seq: watermark, hidden: !health }),
   };
 }

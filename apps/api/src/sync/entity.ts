@@ -18,6 +18,11 @@ export interface SyncEntity {
   readonly payload: z.ZodType<Record<string, unknown>>;
   /** Payload field → column, for every field the client writes and reads. */
   readonly columns: Readonly<Record<string, string>>;
+  /**
+   * Health data: while the user has no active `health_data` consent, pull, snapshot and push results return none of
+   * its live rows, only its tombstones (task 0.13a, see `healthDataVisible`).
+   */
+  readonly healthData?: boolean;
   /** Refuses a mutation before it is applied, e.g. without a needed consent: the `rejected` reason, or undefined. */
   readonly admit?: (tx: Transaction, op: SyncOp) => Promise<'consent_required' | undefined>;
   /** Runs in the mutation's savepoint after it was applied, with the written row (a tombstone after a delete). */
@@ -46,6 +51,23 @@ export function toRecord(entity: SyncEntity, row: SyncRow): SyncRecord {
       : Object.fromEntries(Object.entries(entity.columns).map(([field, column]) => [field, row[column] ?? null])),
   };
 }
+
+/**
+ * Whether sync responses may carry live health-data rows: only with an active `health_data` consent. Without it,
+ * deletes still flow, and a cursor issued meanwhile expires once consent is granted again, so the client's full
+ * resync returns the rows it missed. A plain read, not `hasActiveConsent`'s lock: the snapshot runs read-only.
+ */
+export async function healthDataVisible(tx: Transaction): Promise<boolean> {
+  const { rows } = await tx.execute(
+    sql`select 1 from app.consents
+        where user_id = app.current_user_id() and purpose = 'health_data' and revoked_at is null`,
+  );
+  return rows.length > 0;
+}
+
+/** The row may be returned: not live health data, or the user has consented. */
+export const visible = (entity: SyncEntity, row: SyncRow, health: boolean): boolean =>
+  health || entity.healthData !== true || row.deleted_at !== null;
 
 const entityName = /^[a-z][a-z0-9_]{0,62}$/;
 

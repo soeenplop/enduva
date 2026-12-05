@@ -20,6 +20,7 @@ export const vo2maxReadingEntity: SyncEntity = {
     source: 'source',
     externalId: 'external_id',
   } satisfies Record<keyof Vo2maxReadingData, string>,
+  healthData: true,
   admit: async (tx, op) =>
     op === 'delete' || (await hasActiveConsent(tx, 'health_data')) ? undefined : 'consent_required',
 };

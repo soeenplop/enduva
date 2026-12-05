@@ -2,7 +2,15 @@ import type { SyncMutation, SyncMutationResult, SyncRecord, SyncStatus } from '@
 import { DatabaseError, type syncRejectReasons, type Transaction } from '@enduva/db';
 import { DrizzleQueryError, sql } from 'drizzle-orm';
 
-import { type SyncEntity, type SyncRegistry, type SyncRow, tableOf, toRecord } from './entity.js';
+import {
+  healthDataVisible,
+  type SyncEntity,
+  type SyncRegistry,
+  type SyncRow,
+  tableOf,
+  toRecord,
+  visible,
+} from './entity.js';
 
 // Push (ADR-0004 → Push): mutations applied in order in the request transaction, each in a savepoint, and logged in
 // app.sync_mutations so a mutation id takes effect at most once.
@@ -28,12 +36,19 @@ export async function push(
 ): Promise<SyncMutationResult[]> {
   // Lock the user's feed before any entity row, as every writer does, so two pushes can't deadlock.
   await tx.execute(sql`select app.sync_begin()`);
+  // Without consent, results echo no live health-data row (a conflict or duplicate could carry one).
+  const health = await healthDataVisible(tx);
   const results: SyncMutationResult[] = [];
-  for (const mutation of mutations) results.push(await pushOne(tx, registry, mutation));
+  for (const mutation of mutations) results.push(await pushOne(tx, registry, mutation, health));
   return results;
 }
 
-async function pushOne(tx: Transaction, registry: SyncRegistry, m: SyncMutation): Promise<SyncMutationResult> {
+async function pushOne(
+  tx: Transaction,
+  registry: SyncRegistry,
+  m: SyncMutation,
+  health: boolean,
+): Promise<SyncMutationResult> {
   const entity = registry.get(m.entity);
   try {
     return await tx.transaction(async (sp) => {
@@ -44,8 +59,10 @@ async function pushOne(tx: Transaction, registry: SyncRegistry, m: SyncMutation)
           return applied;
         })
         .catch(rejection);
-      const record = entity !== undefined && outcome.row !== undefined ? toRecord(entity, outcome.row) : undefined;
-      const version = record?.version ?? null;
+      const row = outcome.row;
+      const version = row?.version ?? null;
+      const record =
+        entity !== undefined && row !== undefined && visible(entity, row, health) ? toRecord(entity, row) : undefined;
       // A parallel delivery of the same id waits here for the other transaction and then finds its row. Only a
       // registered entity's key is logged, never the name a client sent.
       const logged = await sp.execute(
@@ -60,7 +77,7 @@ async function pushOne(tx: Transaction, registry: SyncRegistry, m: SyncMutation)
     });
   } catch (error) {
     if (!(error instanceof Duplicate)) throw error;
-    return duplicate(tx, registry, m);
+    return duplicate(tx, registry, m, health);
   }
 }
 
@@ -150,7 +167,12 @@ export async function currentRow(
  * The stored result of an earlier delivery. The record is the current state of the **logged** target, not the retry's
  * (a client could reuse a mutation id for another row), and only for results that carry one (`applied`, `conflict`).
  */
-async function duplicate(tx: Transaction, registry: SyncRegistry, m: SyncMutation): Promise<SyncMutationResult> {
+async function duplicate(
+  tx: Transaction,
+  registry: SyncRegistry,
+  m: SyncMutation,
+  health: boolean,
+): Promise<SyncMutationResult> {
   const { rows } = await tx.execute<{
     entity: string | null;
     entity_id: string;
@@ -167,7 +189,7 @@ async function duplicate(tx: Transaction, registry: SyncRegistry, m: SyncMutatio
   const carriesRecord = stored.status === 'applied' || stored.status === 'conflict';
   const row = entity !== undefined && carriesRecord ? await currentRow(tx, entity, stored.entity_id) : undefined;
   const version = stored.result_version === null ? null : Number(stored.result_version);
-  const record = row && entity && toRecord(entity, row);
+  const record = row && entity && visible(entity, row, health) ? toRecord(entity, row) : undefined;
   return result(m, stored.status, true, version, record, stored.reason ?? undefined);
 }
 

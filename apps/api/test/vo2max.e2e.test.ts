@@ -5,7 +5,9 @@ import { randomUUID } from 'node:crypto';
 import {
   type ActivityData,
   consentVersions,
+  SyncPullResponse,
   SyncPushResponse,
+  SyncSnapshotResponse,
   type Vo2maxReadingData,
   Vo2maxTrend,
 } from '@enduva/contracts';
@@ -170,6 +172,50 @@ describe.skipIf(auth === undefined)('VO2max (e2e, local Supabase)', () => {
       reason: 'consent_required',
     });
     expect(await readingRows(user.userId)).toEqual([]);
+  });
+
+  it('returns no live reading through sync while the consent is withdrawn, and all of it after a new grant', async () => {
+    const user = await newUser();
+    const id = randomUUID();
+    const mutationId = randomUUID();
+    const data = reading();
+    expect((await push(user, 'vo2max_reading', data, id, mutationId)).status).toBe('applied');
+    const setConsent = async (granted: boolean) => {
+      const body = granted ? { granted, consentVersion: consentVersions.health_data, source: 'ios' } : { granted };
+      const res = await http(app)
+        .put('/v1/me/consents/health_data')
+        .set('authorization', bearer(user))
+        .send({ source: 'ios', ...body });
+      expect(res.status).toBe(200);
+    };
+    const get = (path: string, query: Record<string, string> = {}) =>
+      http(app).get(path).query(query).set('authorization', bearer(user));
+    const readings = (records: readonly { entity: string; id: string }[]) =>
+      records.filter((r) => r.entity === 'vo2max_reading').map((r) => r.id);
+    await setConsent(false);
+
+    const pulled = SyncPullResponse.parse((await get('/v1/sync/pull')).body);
+    expect(readings(pulled.changes)).toEqual([]);
+    const snapshot = SyncSnapshotResponse.parse((await get('/v1/sync/snapshot')).body);
+    expect(readings(snapshot.records)).toEqual([]);
+    // Nor do a duplicate delivery and a stale delete's conflict, which would otherwise echo the live row.
+    expect((await push(user, 'vo2max_reading', data, id, mutationId)).record).toBeUndefined();
+    const mutations = [
+      { mutationId: randomUUID(), entity: 'vo2max_reading', entityId: id, op: 'delete', baseVersion: 9 },
+    ];
+    const stale = await http(app).post('/v1/sync/push').set('authorization', bearer(user)).send({ mutations });
+    const [conflict] = SyncPushResponse.parse(stale.body).results;
+    expect(conflict).toMatchObject({ status: 'conflict', version: 1 });
+    expect(conflict!.record).toBeUndefined();
+
+    // After a new grant, a cursor issued meanwhile expires, and the full resync returns the reading.
+    await setConsent(true);
+    for (const cursor of [pulled.cursor, snapshot.cursor!]) {
+      const res = await get('/v1/sync/pull', { cursor });
+      expect(res.status).toBe(410);
+      expect(res.body).toMatchObject({ code: 'sync_cursor_expired' });
+    }
+    expect(readings(SyncSnapshotResponse.parse((await get('/v1/sync/snapshot')).body).records)).toEqual([id]);
   });
 
   it('refuses an invalid range', async () => {
