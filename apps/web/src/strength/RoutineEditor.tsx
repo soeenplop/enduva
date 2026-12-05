@@ -116,8 +116,9 @@ export function RoutineEditor({
       .fetchQuery({ ...routineQuery(userId, routine.id), staleTime: 0 })
       .catch(() => undefined);
     if (typeof latest !== 'object' || latest === null) return setStatus('failed');
-    setVersion(latest.version);
+    // The latest version becomes the editor's only once the reload is shown or the overwrite saved (save sets it).
     if (choice === 'overwrite') return save(latest.version);
+    setVersion(latest.version);
     setDraft(fromRoutine(latest));
     setStatus('idle');
   }
