@@ -127,6 +127,6 @@ public struct APISyncTransport: SyncTransport {
 }
 
 extension UUID {
-    /// The lowercase form the API sends and compares.
-    fileprivate var wire: String { uuidString.lowercased() }
+    /// The lowercase form the API sends and compares, also in payload ids.
+    var wire: String { uuidString.lowercased() }
 }
