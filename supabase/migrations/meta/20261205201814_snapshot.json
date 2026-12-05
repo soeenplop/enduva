@@ -1,6 +1,6 @@
 {
-  "id": "a96655ff-cce1-4c8a-8fed-fb0e72cec354",
-  "prevId": "631c29b8-972a-4dc1-9d9a-eadcc29f1d1f",
+  "id": "1da81abc-a81b-4285-99ab-3c635634569d",
+  "prevId": "abcb30cd-63c1-4887-8f15-15ac0319af5a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -405,6 +405,131 @@
         "activities_laps_check": {
           "name": "activities_laps_check",
           "value": "jsonb_typeof(\"app\".\"activities\".\"laps\") = 'array' and jsonb_array_length(\"app\".\"activities\".\"laps\") <= 2000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.activity_analyses": {
+      "name": "activity_analyses",
+      "schema": "app",
+      "columns": {
+        "activity_id": {
+          "name": "activity_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prompt": {
+          "name": "prompt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model_id": {
+          "name": "model_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "locale": {
+          "name": "locale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "activity_analyses_pending_idx": {
+          "name": "activity_analyses_pending_idx",
+          "columns": [
+            {
+              "expression": "requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"app\".\"activity_analyses\".\"status\" = 'pending'",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "activity_analyses_user_id_profiles_user_id_fk": {
+          "name": "activity_analyses_user_id_profiles_user_id_fk",
+          "tableFrom": "activity_analyses",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "profiles",
+          "schemaTo": "app",
+          "columnsTo": [
+            "user_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "activity_analyses_activity_id_user_id_activities_id_user_id_fk": {
+          "name": "activity_analyses_activity_id_user_id_activities_id_user_id_fk",
+          "tableFrom": "activity_analyses",
+          "columnsFrom": [
+            "activity_id",
+            "user_id"
+          ],
+          "tableTo": "activities",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "activity_analyses_status_check": {
+          "name": "activity_analyses_status_check",
+          "value": "\"app\".\"activity_analyses\".\"status\" in ('pending', 'ready', 'failed')"
+        },
+        "activity_analyses_ready_check": {
+          "name": "activity_analyses_ready_check",
+          "value": "\"app\".\"activity_analyses\".\"status\" <> 'ready' or \"app\".\"activity_analyses\".\"text\" is not null"
         }
       },
       "isRLSEnabled": false
@@ -931,6 +1056,106 @@
           "value": "\"app\".\"activity_streams\".\"best_efforts\" is null or jsonb_typeof(\"app\".\"activity_streams\".\"best_efforts\") = 'array'"
         }
       },
+      "isRLSEnabled": false
+    },
+    "app.ai_usage": {
+      "name": "ai_usage",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "feature": {
+          "name": "feature",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "prompt": {
+          "name": "prompt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model_id": {
+          "name": "model_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input_tokens": {
+          "name": "input_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "output_tokens": {
+          "name": "output_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ai_usage_quota_idx": {
+          "name": "ai_usage_quota_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "ai_usage_user_id_profiles_user_id_fk": {
+          "name": "ai_usage_user_id_profiles_user_id_fk",
+          "tableFrom": "ai_usage",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "profiles",
+          "schemaTo": "app",
+          "columnsTo": [
+            "user_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "app.apple_tokens": {

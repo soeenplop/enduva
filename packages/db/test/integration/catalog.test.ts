@@ -83,10 +83,12 @@ describe('schema app', () => {
     expect(rows.map((row) => row.table)).toEqual([
       'account_deletions',
       'activities',
+      'activity_analyses',
       'activity_imports',
       'activity_load',
       'activity_shares',
       'activity_streams',
+      'ai_usage',
       'apple_tokens',
       'consents',
       'daily_training_load',
@@ -302,6 +304,7 @@ describe('runtime role grants', () => {
           from grants group by role, privilege, "table" order by 1`,
     );
     expect(rows.map((row) => row.grant)).toEqual([
+      'enduva_api DELETE activity_analyses(*)',
       'enduva_api DELETE activity_shares(*)',
       'enduva_api DELETE exercise_translations(*)',
       'enduva_api DELETE exercises(*)',
@@ -310,10 +313,12 @@ describe('runtime role grants', () => {
       'enduva_api DELETE vo2max_estimates(*)',
       'enduva_api INSERT account_deletions(user_id)',
       'enduva_api INSERT activities(avg_cadence, avg_heart_rate, avg_speed_mps, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title, user_id)',
+      'enduva_api INSERT activity_analyses(activity_id, requested_at, status, user_id)',
       'enduva_api INSERT activity_imports(time_zone, user_id)',
       'enduva_api INSERT activity_load(activity_id, activity_version, computed_at, intensity_factor, is_estimate, load_value, local_date, method, stream_revision, thresholds_version, user_id)',
       'enduva_api INSERT activity_shares(activity_id, include_heart_rate, include_route, token, user_id)',
       'enduva_api INSERT activity_streams(activity_id, best_efforts, channels, duration_s, preview, revision, route_polyline, sample_count, splits, user_id)',
+      'enduva_api INSERT ai_usage(feature, input_tokens, model_id, output_tokens, prompt, user_id)',
       'enduva_api INSERT apple_tokens(client_id, refresh_token_ciphertext, user_id)',
       'enduva_api INSERT consents(consent_version, granted_source, purpose, user_id)',
       'enduva_api INSERT data_exports(user_id)',
@@ -330,10 +335,12 @@ describe('runtime role grants', () => {
       'enduva_api INSERT vo2max_readings(external_id, id, measured_at, source, time_zone, user_id, value)',
       'enduva_api SELECT account_deletions(*)',
       'enduva_api SELECT activities(*)',
+      'enduva_api SELECT activity_analyses(*)',
       'enduva_api SELECT activity_imports(*)',
       'enduva_api SELECT activity_load(*)',
       'enduva_api SELECT activity_shares(*)',
       'enduva_api SELECT activity_streams(*)',
+      'enduva_api SELECT ai_usage(*)',
       'enduva_api SELECT apple_tokens(*)',
       'enduva_api SELECT consents(*)',
       'enduva_api SELECT daily_training_load(*)',
@@ -354,6 +361,7 @@ describe('runtime role grants', () => {
       'enduva_api SELECT vo2max_estimates(*)',
       'enduva_api SELECT vo2max_readings(*)',
       'enduva_api UPDATE activities(avg_cadence, avg_heart_rate, avg_speed_mps, deleted_at, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title)',
+      'enduva_api UPDATE activity_analyses(completed_at, locale, model_id, prompt, requested_at, status, text)',
       'enduva_api UPDATE activity_imports(error, status)',
       'enduva_api UPDATE activity_load(activity_version, computed_at, intensity_factor, is_estimate, load_value, local_date, method, stream_revision, thresholds_version)',
       'enduva_api UPDATE activity_shares(include_heart_rate, include_route)',
@@ -371,6 +379,7 @@ describe('runtime role grants', () => {
       'enduva_api UPDATE vo2max_estimates(activity_version, computed_at, method, value)',
       'enduva_api UPDATE vo2max_readings(deleted_at, external_id, measured_at, source, time_zone, value)',
       'enduva_worker DELETE activities(*)',
+      'enduva_worker DELETE activity_analyses(*)',
       'enduva_worker DELETE activity_imports(*)',
       'enduva_worker DELETE profiles(*)',
       'enduva_worker DELETE sync_mutations(*)',
@@ -379,8 +388,10 @@ describe('runtime role grants', () => {
       'enduva_worker DELETE vo2max_readings(*)',
       'enduva_worker INSERT account_deletions(user_id)',
       'enduva_worker INSERT activities(avg_cadence, avg_heart_rate, avg_speed_mps, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title, user_id)',
+      'enduva_worker INSERT activity_analyses(activity_id, requested_at, status, user_id)',
       'enduva_worker INSERT activity_load(activity_id, activity_version, computed_at, intensity_factor, is_estimate, load_value, local_date, method, stream_revision, thresholds_version, user_id)',
       'enduva_worker INSERT activity_streams(activity_id, best_efforts, channels, duration_s, preview, revision, route_polyline, sample_count, splits, user_id)',
+      'enduva_worker INSERT ai_usage(feature, input_tokens, model_id, output_tokens, prompt, user_id)',
       'enduva_worker INSERT daily_training_load(atl, ctl, date, load, tsb, user_id)',
       'enduva_worker INSERT entitlements(external_id, source, tier, user_id, valid_from, valid_until)',
       'enduva_worker INSERT privacy_log_binding(log_instance)',
@@ -390,10 +401,12 @@ describe('runtime role grants', () => {
       'enduva_worker INSERT vo2max_estimates(activity_id, activity_version, computed_at, method, user_id, value)',
       'enduva_worker SELECT account_deletions(*)',
       'enduva_worker SELECT activities(*)',
+      'enduva_worker SELECT activity_analyses(*)',
       'enduva_worker SELECT activity_imports(*)',
       'enduva_worker SELECT activity_load(*)',
       'enduva_worker SELECT activity_shares(*)',
       'enduva_worker SELECT activity_streams(*)',
+      'enduva_worker SELECT ai_usage(*)',
       'enduva_worker SELECT apple_tokens(*)',
       'enduva_worker SELECT consents(*)',
       'enduva_worker SELECT daily_training_load(*)',
@@ -415,6 +428,7 @@ describe('runtime role grants', () => {
       'enduva_worker SELECT vo2max_readings(*)',
       'enduva_worker UPDATE account_deletions(completed_at)',
       'enduva_worker UPDATE activities(deleted_at)',
+      'enduva_worker UPDATE activity_analyses(completed_at, locale, model_id, prompt, requested_at, status, text)',
       'enduva_worker UPDATE activity_imports(activity_id, duplicate, error, format, status)',
       'enduva_worker UPDATE activity_load(activity_version, computed_at, intensity_factor, is_estimate, load_value, local_date, method, stream_revision, thresholds_version)',
       'enduva_worker UPDATE activity_streams(best_efforts, channels, duration_s, preview, revision, route_polyline, sample_count, splits)',
@@ -451,7 +465,7 @@ describe('runtime role grants', () => {
     expect(rows).toEqual([]);
   });
 
-  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports, expired sync log rows, threshold overrides, privacy zones, revoked shares, custom exercises, done load recomputes and stale VO2max estimates', async () => {
+  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports, expired sync log rows, threshold overrides, privacy zones, revoked shares, custom exercises, done load recomputes, stale VO2max estimates and activity analyses', async () => {
     const rows = await query(
       sql`select c.relname::text as table, r.role from pg_class c, unnest(array['enduva_api', 'enduva_worker']) r(role)
           where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p')
@@ -460,6 +474,9 @@ describe('runtime role grants', () => {
     expect(rows).toEqual([
       // The sync purge of expired tombstones, limited by a restrictive policy (activities_security migration).
       { table: 'activities', role: 'enduva_worker' },
+      // A deleted activity's analysis, a regenerate and a dropped analysis job (ai_analysis_security migration).
+      { table: 'activity_analyses', role: 'enduva_api' },
+      { table: 'activity_analyses', role: 'enduva_worker' },
       // The import retention cleanup (activity_import_worker migration).
       { table: 'activity_imports', role: 'enduva_worker' },
       // The user revoking a public share link (shares_security migration).

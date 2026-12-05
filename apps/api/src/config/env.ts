@@ -233,6 +233,8 @@ const aiFields = {
   AI_MODEL_FAST: z.string().min(1).optional(),
   AI_MODEL_SMART: z.string().min(1).optional(),
   AI_MODEL_VISION: z.string().min(1).optional(),
+  /** AI calls per user in any 24 hours (P20): a regenerate past it is refused, an ingest queues none. */
+  AI_DAILY_QUOTA: z.coerce.number().int().min(0).default(20),
 };
 const aiTogether = (env: Partial<Record<(typeof AI_GROUP)[number], unknown>>) =>
   AI_GROUP.every((name) => env[name] === undefined) || AI_GROUP.every((name) => env[name] !== undefined);

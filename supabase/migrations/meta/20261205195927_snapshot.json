@@ -1,6 +1,6 @@
 {
-  "id": "9b704c5a-c6c7-490b-b32b-35808d449c9d",
-  "prevId": "a96655ff-cce1-4c8a-8fed-fb0e72cec354",
+  "id": "3c00bcf4-8a37-4c64-a875-db61ea743922",
+  "prevId": "0f6cd31d-f3a3-43b2-9a18-3001152ace64",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -405,6 +405,131 @@
         "activities_laps_check": {
           "name": "activities_laps_check",
           "value": "jsonb_typeof(\"app\".\"activities\".\"laps\") = 'array' and jsonb_array_length(\"app\".\"activities\".\"laps\") <= 2000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.activity_analyses": {
+      "name": "activity_analyses",
+      "schema": "app",
+      "columns": {
+        "activity_id": {
+          "name": "activity_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prompt": {
+          "name": "prompt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model_id": {
+          "name": "model_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "locale": {
+          "name": "locale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "activity_analyses_pending_idx": {
+          "name": "activity_analyses_pending_idx",
+          "columns": [
+            {
+              "expression": "requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"app\".\"activity_analyses\".\"status\" = 'pending'",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "activity_analyses_user_id_profiles_user_id_fk": {
+          "name": "activity_analyses_user_id_profiles_user_id_fk",
+          "tableFrom": "activity_analyses",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "profiles",
+          "schemaTo": "app",
+          "columnsTo": [
+            "user_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "activity_analyses_activity_id_user_id_activities_id_user_id_fk": {
+          "name": "activity_analyses_activity_id_user_id_activities_id_user_id_fk",
+          "tableFrom": "activity_analyses",
+          "columnsFrom": [
+            "activity_id",
+            "user_id"
+          ],
+          "tableTo": "activities",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "activity_analyses_status_check": {
+          "name": "activity_analyses_status_check",
+          "value": "\"app\".\"activity_analyses\".\"status\" in ('pending', 'ready', 'failed')"
+        },
+        "activity_analyses_ready_check": {
+          "name": "activity_analyses_ready_check",
+          "value": "\"app\".\"activity_analyses\".\"status\" <> 'ready' or \"app\".\"activity_analyses\".\"text\" is not null"
         }
       },
       "isRLSEnabled": false
@@ -931,6 +1056,106 @@
           "value": "\"app\".\"activity_streams\".\"best_efforts\" is null or jsonb_typeof(\"app\".\"activity_streams\".\"best_efforts\") = 'array'"
         }
       },
+      "isRLSEnabled": false
+    },
+    "app.ai_usage": {
+      "name": "ai_usage",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "feature": {
+          "name": "feature",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "prompt": {
+          "name": "prompt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model_id": {
+          "name": "model_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input_tokens": {
+          "name": "input_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "output_tokens": {
+          "name": "output_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ai_usage_quota_idx": {
+          "name": "ai_usage_quota_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "ai_usage_user_id_profiles_user_id_fk": {
+          "name": "ai_usage_user_id_profiles_user_id_fk",
+          "tableFrom": "ai_usage",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "profiles",
+          "schemaTo": "app",
+          "columnsTo": [
+            "user_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "app.apple_tokens": {
@@ -1565,264 +1790,6 @@
         "entitlements_validity_check": {
           "name": "entitlements_validity_check",
           "value": "\"app\".\"entitlements\".\"valid_until\" is null or \"app\".\"entitlements\".\"valid_until\" > \"app\".\"entitlements\".\"valid_from\""
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "app.exercise_translations": {
-      "name": "exercise_translations",
-      "schema": "app",
-      "columns": {
-        "exercise_id": {
-          "name": "exercise_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "locale": {
-          "name": "locale",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "aliases": {
-          "name": "aliases",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
-        "instructions": {
-          "name": "instructions",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "exercise_translations_exercise_id_exercises_id_fk": {
-          "name": "exercise_translations_exercise_id_exercises_id_fk",
-          "tableFrom": "exercise_translations",
-          "columnsFrom": [
-            "exercise_id"
-          ],
-          "tableTo": "exercises",
-          "schemaTo": "app",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {
-        "exercise_translations_exercise_id_locale_pk": {
-          "name": "exercise_translations_exercise_id_locale_pk",
-          "columns": [
-            "exercise_id",
-            "locale"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "exercise_translations_locale_check": {
-          "name": "exercise_translations_locale_check",
-          "value": "\"app\".\"exercise_translations\".\"locale\" in ('de', 'en')"
-        },
-        "exercise_translations_name_check": {
-          "name": "exercise_translations_name_check",
-          "value": "length(btrim(\"app\".\"exercise_translations\".\"name\")) between 1 and 120 and length(\"app\".\"exercise_translations\".\"name\") <= 120"
-        },
-        "exercise_translations_size_check": {
-          "name": "exercise_translations_size_check",
-          "value": "cardinality(\"app\".\"exercise_translations\".\"aliases\") <= 20 and cardinality(\"app\".\"exercise_translations\".\"instructions\") <= 50"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "app.exercises": {
-      "name": "exercises",
-      "schema": "app",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "owner_user_id": {
-          "name": "owner_user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "slug": {
-          "name": "slug",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "equipment": {
-          "name": "equipment",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "primary_muscles": {
-          "name": "primary_muscles",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
-        "secondary_muscles": {
-          "name": "secondary_muscles",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
-        "mechanic": {
-          "name": "mechanic",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "force": {
-          "name": "force",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'custom'"
-        },
-        "source_id": {
-          "name": "source_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "exercises_slug_key": {
-          "name": "exercises_slug_key",
-          "columns": [
-            {
-              "expression": "slug",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "where": "\"app\".\"exercises\".\"owner_user_id\" is null",
-          "concurrently": false
-        },
-        "exercises_owner_user_id_idx": {
-          "name": "exercises_owner_user_id_idx",
-          "columns": [
-            {
-              "expression": "owner_user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "exercises_owner_user_id_profiles_user_id_fk": {
-          "name": "exercises_owner_user_id_profiles_user_id_fk",
-          "tableFrom": "exercises",
-          "columnsFrom": [
-            "owner_user_id"
-          ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
-          "columnsTo": [
-            "user_id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "exercises_type_check": {
-          "name": "exercises_type_check",
-          "value": "\"app\".\"exercises\".\"type\" in ('weight_reps', 'bodyweight_reps', 'weighted_bodyweight', 'assisted_bodyweight', 'duration', 'distance_duration')"
-        },
-        "exercises_equipment_check": {
-          "name": "exercises_equipment_check",
-          "value": "\"app\".\"exercises\".\"equipment\" in ('none', 'barbell', 'dumbbell', 'kettlebell', 'machine', 'cable', 'bands', 'ez_bar', 'exercise_ball', 'medicine_ball', 'foam_roll', 'other')"
-        },
-        "exercises_muscles_check": {
-          "name": "exercises_muscles_check",
-          "value": "\"app\".\"exercises\".\"primary_muscles\" <@ array['abdominals', 'abductors', 'adductors', 'biceps', 'calves', 'chest', 'forearms', 'glutes', 'hamstrings', 'lats', 'lower_back', 'middle_back', 'neck', 'quadriceps', 'shoulders', 'traps', 'triceps']::text[] and \"app\".\"exercises\".\"secondary_muscles\" <@ array['abdominals', 'abductors', 'adductors', 'biceps', 'calves', 'chest', 'forearms', 'glutes', 'hamstrings', 'lats', 'lower_back', 'middle_back', 'neck', 'quadriceps', 'shoulders', 'traps', 'triceps']::text[] and cardinality(\"app\".\"exercises\".\"primary_muscles\") <= 17 and cardinality(\"app\".\"exercises\".\"secondary_muscles\") <= 17"
-        },
-        "exercises_mechanic_check": {
-          "name": "exercises_mechanic_check",
-          "value": "\"app\".\"exercises\".\"mechanic\" in ('compound', 'isolation')"
-        },
-        "exercises_force_check": {
-          "name": "exercises_force_check",
-          "value": "\"app\".\"exercises\".\"force\" in ('push', 'pull', 'static')"
-        },
-        "exercises_source_check": {
-          "name": "exercises_source_check",
-          "value": "\"app\".\"exercises\".\"source\" in ('custom', 'free_exercise_db')"
-        },
-        "exercises_owner_check": {
-          "name": "exercises_owner_check",
-          "value": "case when \"app\".\"exercises\".\"source\" = 'custom' then \"app\".\"exercises\".\"owner_user_id\" is not null and \"app\".\"exercises\".\"slug\" is null and \"app\".\"exercises\".\"source_id\" is null\n          else \"app\".\"exercises\".\"owner_user_id\" is null and \"app\".\"exercises\".\"slug\" is not null and \"app\".\"exercises\".\"source_id\" is not null end"
-        },
-        "exercises_slug_check": {
-          "name": "exercises_slug_check",
-          "value": "\"app\".\"exercises\".\"slug\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and length(\"app\".\"exercises\".\"slug\") <= 120"
         }
       },
       "isRLSEnabled": false

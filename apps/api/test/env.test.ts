@@ -28,6 +28,7 @@ describe('loadEnv', () => {
       CONTACT_TO: 'hello@binda.one',
       CONTACT_FROM: 'Enduva <noreply@enduva.de>',
       CONTACT_ORIGINS: ['https://enduva.de'],
+      AI_DAILY_QUOTA: 20,
     });
   });
 
@@ -198,6 +199,7 @@ describe('loadWorkerEnv', () => {
       DATABASE_POOL_MAX: 5,
       PRIVACY_LOG_ENABLED: true,
       APPLE_AUTH_URL: 'https://appleid.apple.com',
+      AI_DAILY_QUOTA: 20,
       ...auth,
     });
   });
