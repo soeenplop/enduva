@@ -246,6 +246,20 @@
       "when": 1796377778342,
       "tag": "20261204094938_shares_security",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796379655100,
+      "tag": "20261204102055_activity_stream_best_efforts",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796379658245,
+      "tag": "20261204102058_activity_stream_best_efforts_security",
+      "breakpoints": true
     }
   ]
 }

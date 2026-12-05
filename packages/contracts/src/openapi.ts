@@ -8,6 +8,8 @@ import {
   ActivityListQuery,
   ActivityStreams,
   ActivityUpdate,
+  PersonalRecordList,
+  PersonalRecordsQuery,
 } from './activity.js';
 import { ActivityImport, ActivityImportCreate, ActivityImportList, ActivityImportUpload } from './activity-import.js';
 import { AppleStatus, AppleTokenGrant } from './apple.js';
@@ -389,6 +391,20 @@ export const openApiDocument = createDocument(
           responses: {
             '200': json('A page of activities', ActivityList, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid filter, cursor or limit'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/activities/records': {
+        get: {
+          operationId: 'listPersonalRecords',
+          summary: 'Personal records across the user’s activities',
+          description:
+            'Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport.',
+          requestParams: { query: PersonalRecordsQuery },
+          responses: {
+            '200': json('The user’s personal records', PersonalRecordList, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid sport filter'),
             ...authenticatedErrors,
           },
         },
