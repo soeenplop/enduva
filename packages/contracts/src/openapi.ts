@@ -46,7 +46,16 @@ import {
   TrainingLoad,
   TrainingLoadQuery,
 } from './training-load.js';
-import { RoutineData, RoutineFolderData, WorkoutData, WorkoutExerciseData, WorkoutSetData } from './strength.js';
+import {
+  RoutineData,
+  RoutineFolderData,
+  Workout,
+  WorkoutData,
+  WorkoutExerciseData,
+  WorkoutList,
+  WorkoutListQuery,
+  WorkoutSetData,
+} from './strength.js';
 import { Vo2maxQuery, Vo2maxReadingData, Vo2maxTrend } from './vo2max.js';
 
 /** An error answered as problem details; `headers` adds the ones that status always carries. */
@@ -129,6 +138,7 @@ const privacyLogUnavailable = problem('`database_unavailable`, `auth_unavailable
 const activityId = z.object({ id: z.uuid() });
 const privacyZoneId = z.object({ id: z.uuid() });
 const exerciseId = z.object({ id: z.uuid() });
+const workoutId = z.object({ id: z.uuid() });
 const shareToken = z.object({ token: z.string().min(1).max(128) });
 
 export const openApiDocument = createDocument(
@@ -655,6 +665,41 @@ export const openApiDocument = createDocument(
           responses: {
             '204': { description: 'Deleted', headers: z.object({ 'Cache-Control': noStore }) },
             '404': problem('`not_found`: no such custom exercise of the user'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/workouts': {
+        get: {
+          operationId: 'listWorkouts',
+          summary: 'The user’s strength workouts, newest first',
+          requestParams: { query: WorkoutListQuery },
+          responses: {
+            '200': json('A page of workouts', WorkoutList, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid query'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/workouts/{id}': {
+        get: {
+          operationId: 'getWorkout',
+          summary: 'A workout with its exercises and sets',
+          requestParams: { path: workoutId },
+          responses: {
+            '200': json('The workout', Workout, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid id'),
+            '404': problem('`not_found`: no such live workout of the user'),
+            ...authenticatedErrors,
+          },
+        },
+        delete: {
+          operationId: 'deleteWorkout',
+          summary: 'Delete a workout with its exercises and sets (tombstones that devices pull)',
+          requestParams: { path: workoutId },
+          responses: {
+            '204': { description: 'Deleted', headers: z.object({ 'Cache-Control': noStore }) },
+            '404': problem('`not_found`: no such live workout of the user'),
             ...authenticatedErrors,
           },
         },

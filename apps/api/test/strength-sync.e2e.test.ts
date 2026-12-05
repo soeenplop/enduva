@@ -1,6 +1,6 @@
 // Strength sync (task 2.2) against the LOCAL Supabase stack: routine folders, routines, workouts, workout exercises
 // and sets through push and pull (ADR-0004), the health-data consent of workouts, deletes that take the children
-// with them, and two devices logging sets of one workout at the same time.
+// with them, two devices logging sets of one workout at the same time, and the REST view of workouts.
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -9,7 +9,9 @@ import {
   SyncPullResponse,
   type SyncMutationResult,
   SyncPushResponse,
+  Workout,
   type WorkoutData,
+  WorkoutList,
   type WorkoutSetData,
 } from '@enduva/contracts';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -243,5 +245,41 @@ describe.skipIf(auth === undefined)('strength sync (e2e, local Supabase)', () =>
       'invalid_payload',
       'invalid_payload',
     ]);
+  });
+
+  // REST view (task 2.2): the web history and detail, and a delete devices pull.
+  it('lists and shows workouts with their live exercises and sets, without another user’s, and deletes one', async () => {
+    const [user, other] = [await newUser(), await newUser()];
+    const { w, e, s } = await loggedWorkout(user);
+    const removed = randomUUID();
+    await push(
+      user,
+      { entity: 'workout_set', payload: set(e, { sortOrder: 1, kind: 'drop', weightKg: 60 }) },
+      { entity: 'workout_set', entityId: removed, payload: set(e, { sortOrder: 2 }) },
+      { entity: 'workout', payload: workout({ title: 'Older', startedAt: '2026-11-01T17:00:00.000Z' }) },
+    );
+    await push(user, { entity: 'workout_set', entityId: removed, op: 'delete', baseVersion: 1 });
+    await loggedWorkout(other);
+    const get = (path: string, who = user) => http(app).get(path).set('authorization', bearer(who));
+
+    const list = WorkoutList.parse((await get('/v1/workouts?limit=1')).body);
+    expect(list).toMatchObject({ items: [{ id: w, title: 'Push A', exerciseCount: 1, setCount: 2 }], nextOffset: 1 });
+    const next = WorkoutList.parse((await get('/v1/workouts?offset=1')).body);
+    expect(next.items.map((item) => item.title)).toEqual(['Older']);
+
+    const detail = Workout.parse((await get(`/v1/workouts/${w}`)).body);
+    expect(detail.exercises).toHaveLength(1);
+    expect(detail.exercises[0]).toMatchObject({ id: e, exerciseId: BENCH_PRESS, version: 1 });
+    expect(detail.exercises[0]!.sets.map((x) => [x.id === s, x.kind])).toEqual([
+      [true, 'normal'],
+      [false, 'drop'],
+    ]);
+    expect((await get(`/v1/workouts/${w}`, other)).status).toBe(404);
+    expect((await http(app).delete(`/v1/workouts/${w}`).set('authorization', bearer(other))).status).toBe(404);
+
+    expect((await http(app).delete(`/v1/workouts/${w}`).set('authorization', bearer(user))).status).toBe(204);
+    expect((await get(`/v1/workouts/${w}`)).status).toBe(404);
+    const tombstones = (await pull(user)).filter((c) => c.deleted).map((c) => c.id);
+    expect(tombstones).toEqual(expect.arrayContaining([w, e, s]));
   });
 });

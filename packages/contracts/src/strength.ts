@@ -111,3 +111,46 @@ export const WorkoutSetData = z
   })
   .meta({ id: 'WorkoutSetData' });
 export type WorkoutSetData = z.output<typeof WorkoutSetData>;
+
+// REST view of the synced workouts (task 2.2): reads and deletes. Devices write through the sync push.
+
+const synced = { id: z.uuid(), version: z.int().min(1) };
+const { workoutExerciseId: _parentOfSet, ...setFields } = WorkoutSetData.shape;
+const { workoutId: _parentOfExercise, ...exerciseFields } = WorkoutExerciseData.shape;
+
+export const WorkoutSet = z.object({ ...synced, ...setFields }).meta({ id: 'WorkoutSet' });
+export type WorkoutSet = z.output<typeof WorkoutSet>;
+
+export const WorkoutExercise = z
+  .object({ ...synced, ...exerciseFields, sets: z.array(WorkoutSet).meta({ description: 'In set order' }) })
+  .meta({ id: 'WorkoutExercise' });
+export type WorkoutExercise = z.output<typeof WorkoutExercise>;
+
+export const WorkoutSummary = z
+  .object({
+    ...synced,
+    ...WorkoutData.shape,
+    exerciseCount: z.int().min(0),
+    setCount: z.int().min(0),
+  })
+  .meta({ id: 'WorkoutSummary' });
+export type WorkoutSummary = z.output<typeof WorkoutSummary>;
+
+/** `GET /v1/workouts/{id}`: the workout with its live exercises and sets. */
+export const Workout = z
+  .object({ ...synced, ...WorkoutData.shape, exercises: z.array(WorkoutExercise).meta({ description: 'In order' }) })
+  .meta({ id: 'Workout' });
+export type Workout = z.output<typeof Workout>;
+
+export const WORKOUT_LIST_MAX_LIMIT = 100;
+
+export const WorkoutListQuery = z.strictObject({
+  offset: z.coerce.number().int().min(0).max(100_000).optional(),
+  limit: z.coerce.number().int().min(1).max(WORKOUT_LIST_MAX_LIMIT).optional(),
+});
+export type WorkoutListQuery = z.output<typeof WorkoutListQuery>;
+
+export const WorkoutList = z
+  .object({ items: z.array(WorkoutSummary).meta({ description: 'Newest first' }), nextOffset: z.int().nullable() })
+  .meta({ id: 'WorkoutList' });
+export type WorkoutList = z.output<typeof WorkoutList>;
