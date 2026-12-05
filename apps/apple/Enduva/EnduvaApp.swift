@@ -34,6 +34,8 @@ struct EnduvaApp: App {
                     NavigationStack { ActivityFixtures.ListView() }.fjordDefaults()
                 } else if ProcessInfo.processInfo.arguments.contains(ConsentSetupFixture.launchArgument) {
                     ConsentSetupFixture.SetupView().fjordDefaults()
+                } else if ProcessInfo.processInfo.arguments.contains(WorkoutFixtures.launchArgument) {
+                    WorkoutFixtures.StrengthFixtureView().fjordDefaults()
                 } else {
                     RootView(auth: auth, consents: consents, healthSync: healthSync).fjordDefaults()
                 }

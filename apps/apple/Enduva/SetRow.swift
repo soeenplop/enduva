@@ -2,10 +2,14 @@ import EnduvaKit
 import SwiftUI
 
 /// One set while logging: kind, weight, reps, RPE, RIR and done. Typed values are saved when the field loses focus
-/// or the set is checked off.
+/// or the set is checked off. The previous workout's values of this set are the fields' placeholders, and checking
+/// off a set with empty fields takes them.
 struct SetRow: View {
     let number: Int
     let set: LoggedSet
+    let exercise: LoggedExercise
+    /// The same set in the last finished workout with this exercise.
+    let previous: WorkoutSetData?
     let model: WorkoutModel
 
     @State private var weight: Double?
@@ -17,12 +21,16 @@ struct SetRow: View {
     var body: some View {
         HStack(spacing: 8) {
             kindMenu
-            TextField("workout.set.kg", value: $weight, format: .number)
-                .keyboardType(.decimalPad).frame(minWidth: 56).focused($focus, equals: .weight)
-                .accessibilityIdentifier("workout.set.weight")
-            TextField("workout.set.reps", value: $reps, format: .number)
-                .keyboardType(.numberPad).frame(minWidth: 44).focused($focus, equals: .reps)
-                .accessibilityIdentifier("workout.set.reps")
+            TextField(
+                "workout.set.kg", value: $weight, format: .number, prompt: prompt(previous?.weightKg, "workout.set.kg")
+            )
+            .keyboardType(.decimalPad).frame(minWidth: 56).focused($focus, equals: .weight)
+            .accessibilityIdentifier("workout.set.weight")
+            TextField(
+                "workout.set.reps", value: $reps, format: .number, prompt: prompt(previous?.reps, "workout.set.reps")
+            )
+            .keyboardType(.numberPad).frame(minWidth: 44).focused($focus, equals: .reps)
+            .accessibilityIdentifier("workout.set.reps")
             effortMenu
             Button {
                 save(completed: !set.isCompleted)
@@ -93,8 +101,18 @@ struct SetRow: View {
             set: { value in
                 var data = values()
                 data[keyPath: path] = value
-                Task { await model.update(set, data) }
+                Task { await model.save(set, data, in: exercise) }
             })
+    }
+
+    /// The previous value as the placeholder, else the field's name.
+    private func prompt(_ value: Int?, _ name: LocalizedStringKey) -> Text {
+        prompt(value.map(Double.init), name)
+    }
+
+    private func prompt(_ value: Double?, _ name: LocalizedStringKey) -> Text {
+        guard let value else { return Text(name) }
+        return Text(verbatim: value.formatted())
     }
 
     private func reset() {
@@ -112,8 +130,12 @@ struct SetRow: View {
 
     private func save(completed: Bool) {
         var data = values()
+        if completed, !set.isCompleted {
+            data.weightKg = data.weightKg ?? previous?.weightKg
+            data.reps = data.reps ?? previous?.reps
+        }
         data.completedAt = completed ? (set.data.completedAt ?? .now) : nil
-        Task { await model.update(set, data) }
+        Task { await model.save(set, data, in: exercise) }
     }
 }
 
