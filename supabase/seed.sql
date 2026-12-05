@@ -165,4 +165,18 @@ values
   ('0000000b-0000-4000-8000-0000000000b4', '0000000b-0000-4000-8000-00000000000b',
     'seed_share_token_user_b_0000000000000000002', false, false);
 
+-- VO2max (task 1.13): an Apple Health reading (synced, written as its own user) and the estimate of the first run each.
+select set_config('request.jwt.claims', '{"sub":"0000000a-0000-4000-8000-00000000000a"}', false);
+insert into app.vo2max_readings (id, user_id, measured_at, time_zone, value, source, external_id)
+values ('0000000a-0000-4000-8000-0000000000a6', '0000000a-0000-4000-8000-00000000000a', '2026-11-01T09:00:00Z',
+  'Europe/Berlin', 48.5, 'apple_health', 'SEED-VO2MAX-A');
+select set_config('request.jwt.claims', '{"sub":"0000000b-0000-4000-8000-00000000000b"}', false);
+insert into app.vo2max_readings (id, user_id, measured_at, time_zone, value, source, external_id)
+values ('0000000b-0000-4000-8000-0000000000b6', '0000000b-0000-4000-8000-00000000000b', '2026-11-01T09:00:00Z',
+  'Europe/Berlin', 44.0, 'apple_health', 'SEED-VO2MAX-B');
+insert into app.vo2max_estimates (activity_id, user_id, value, method, activity_version)
+values
+  ('0000000a-0000-4000-8000-0000000000a4', '0000000a-0000-4000-8000-00000000000a', 47.2, 'acsm_hrr', 1),
+  ('0000000b-0000-4000-8000-0000000000b4', '0000000b-0000-4000-8000-00000000000b', 43.1, 'acsm_hrr', 1);
+
 select set_config('request.jwt.claims', '', false);

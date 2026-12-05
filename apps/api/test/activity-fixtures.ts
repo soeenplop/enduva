@@ -6,8 +6,9 @@ import type { Database } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
 /**
- * Inserts an activity with a stream row and a load row for `userId` as the migration role (`admin`). Synced rows are written as their
- * own user (the stamp trigger), so the claims are set in the same transaction.
+ * Inserts an activity with a stream row, a load row and a VO2max estimate, and a VO2max reading, for `userId` as the
+ * migration role (`admin`). Synced rows are written as their own user (the stamp trigger), so the claims are set in
+ * the same transaction.
  */
 export async function seedActivity(admin: Database, userId: string): Promise<string> {
   return admin.transaction(async (tx) => {
@@ -24,6 +25,15 @@ export async function seedActivity(admin: Database, userId: string): Promise<str
     await tx.execute(
       sql`insert into app.activity_load (activity_id, user_id, activity_version, thresholds_version)
           values (${id}, ${userId}, 1, '[]')`,
+    );
+    // VO2max (task 1.13): the activity's estimate and a synced Apple Health reading.
+    await tx.execute(
+      sql`insert into app.vo2max_estimates (activity_id, user_id, value, method, activity_version)
+          values (${id}, ${userId}, 50, 'acsm_hrr', 1)`,
+    );
+    await tx.execute(
+      sql`insert into app.vo2max_readings (id, user_id, measured_at, time_zone, value, source, external_id)
+          values (gen_random_uuid(), ${userId}, now(), 'Europe/Berlin', 51, 'apple_health', gen_random_uuid()::text)`,
     );
     return id;
   });
