@@ -666,7 +666,8 @@ describe.skipIf(stack === undefined)('account deletion', () => {
     await page.getByRole('status').filter({ hasText: 'Your export is being prepared.' }).waitFor();
     expect(await page.getByRole('button', { name: 'Request data export' }).count()).toBe(0);
 
-    // Nothing is ready yet (no worker here): the download route sends the browser back to the profile.
+    // Nothing is ready yet: no worker runs beside this file, and turbo runs the API's e2e suites, which build every
+    // pending export, before this one (README → E2E). The download route sends the browser back to the profile.
     const { sub } = JSON.parse(Buffer.from(user.accessToken.split('.')[1] ?? '', 'base64url').toString()) as {
       sub: string;
     };

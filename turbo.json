@@ -74,7 +74,7 @@
       "passThroughEnv": ["E2E_REQUIRE_SUPABASE"]
     },
     "@enduva/web#test:e2e": {
-      "dependsOn": ["build", "@enduva/api#build"],
+      "dependsOn": ["build", "@enduva/api#build", "@enduva/api#test:e2e"],
       "cache": false
     },
     "//#format:check": {

@@ -469,6 +469,9 @@ describe.skipIf(stack === undefined)(`activity detail (local Supabase${stack ? '
     await page.getByText('No GPS route was recorded for this activity.').waitFor();
     await page.getByText('No time-series sensor data was recorded for this activity.').waitFor();
     await page.getByText('No heart-rate time series was recorded for this activity.').waitFor();
+    // No AI provider on the local stack: the analysis section says so quietly.
+    await page.getByRole('heading', { level: 2, name: 'AI analysis' }).waitFor();
+    await page.getByText("AI analysis isn't available right now.").waitFor();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
     await page.emulateMedia({ colorScheme: 'dark' });
