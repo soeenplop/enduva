@@ -130,6 +130,8 @@ export const activityStreams = app.table(
     splits: jsonb('splits')
       .notNull()
       .default(sql`'[]'::jsonb`),
+    /** Sport-agnostic full-stream best efforts for standard distances (`{ distanceM, elapsedS, startS, endS }[]`). */
+    bestEfforts: jsonb('best_efforts'),
     /** Names the current object; every upload writes a new one (ADR-0003 → Revisions). */
     revision: uuid('revision').notNull().defaultRandom(),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
@@ -144,6 +146,10 @@ export const activityStreams = app.table(
     check('activity_streams_duration_check', sql`${t.durationS} >= 0`),
     check('activity_streams_preview_check', sql`jsonb_typeof(${t.preview}) = 'object'`),
     check('activity_streams_splits_check', sql`jsonb_typeof(${t.splits}) = 'array'`),
+    check(
+      'activity_streams_best_efforts_check',
+      sql`${t.bestEfforts} is null or jsonb_typeof(${t.bestEfforts}) = 'array'`,
+    ),
   ],
 );
 

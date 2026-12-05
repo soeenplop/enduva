@@ -16,6 +16,7 @@ import {
   paceUnitM,
 } from '../activities/format';
 import { activityDetailQuery, mapConfigQuery } from '../activities/queries';
+import { HeartRateZonesCard } from '../activities/HeartRateZonesCard';
 import { RouteMap } from '../activities/RouteMap';
 import { SplitsTable } from '../activities/SplitsTable';
 import { StreamCharts } from '../activities/StreamCharts';
@@ -343,6 +344,8 @@ function ActivityDetailPage() {
         <RouteMap routePolyline={activity.streams?.routePolyline} styleUrl={styleUrl} />
 
         <StreamCharts preview={activity.streams?.preview} sport={activity.sport} summary={activity} />
+
+        <HeartRateZonesCard zones={activity.heartRateZones} />
 
         <SplitsTable splits={activity.streams?.splits ?? []} laps={activity.laps} sport={activity.sport} />
 
