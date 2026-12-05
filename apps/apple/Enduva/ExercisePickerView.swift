@@ -30,7 +30,10 @@ struct ExercisePickerView: View {
             .task(id: query) {
                 try? await Task.sleep(for: .milliseconds(250))
                 guard !Task.isCancelled else { return }
-                results = await catalog.search(query)
+                let found = await catalog.search(query)
+                // A newer query cancelled this search while it ran: its results are stale.
+                guard !Task.isCancelled else { return }
+                results = found
             }
             .navigationTitle(Text("exercisePicker.title"))
             .navigationBarTitleDisplayMode(.inline)

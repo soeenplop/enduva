@@ -38,8 +38,10 @@ struct SetRow: View {
         .textFieldStyle(.roundedBorder)
         .onAppear(perform: reset)
         .onChange(of: set.data) { reset() }
+        .onChange(of: weight) { draft() }
+        .onChange(of: reps) { draft() }
         .onChange(of: focus) { _, field in
-            if field == nil { save(completed: set.isCompleted) }
+            if field == nil { Task { await model.saveDrafts() } }
         }
     }
 
@@ -95,6 +97,13 @@ struct SetRow: View {
                 data[keyPath: path] = value
                 Task { await model.update(set, data) }
             })
+    }
+
+    /// Hands the typed values to the model, which saves them before any action that reads the sets.
+    private func draft() {
+        let data = values()
+        guard data.weightKg != set.data.weightKg || data.reps != set.data.reps else { return }
+        model.draft(set, weightKg: data.weightKg, reps: data.reps)
     }
 
     private func reset() {
