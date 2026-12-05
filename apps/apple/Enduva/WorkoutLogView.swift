@@ -18,7 +18,8 @@ struct WorkoutLogView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            if let ends = model.restEnds { RestTimerBar(ends: ends, model: model) }
+            // A rest that ended while the screen was closed isn't shown again.
+            if let ends = model.restEnds, ends > .now { RestTimerBar(ends: ends, model: model) }
         }
         .navigationTitle(Text(verbatim: model.active?.workout.title ?? ""))
         .navigationBarTitleDisplayMode(.inline)

@@ -45,8 +45,10 @@ final class WorkoutLoggingUITests: XCTestCase {
 
         // Offline: the workout waits in the outbox; reconnecting sends it.
         let pending = app.staticTexts["fixture.pending"]
-        XCTAssertNotEqual(pending.label, "pending 0")
-        XCTAssertTrue(pending.label.hasPrefix("pending "), pending.label)
+        // A positive count: not 0 (synced) and not -1 (the fixture couldn't read the outbox).
+        let queued = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label MATCHES 'pending [1-9][0-9]*'"), object: pending)
+        XCTAssertEqual(XCTWaiter.wait(for: [queued], timeout: 10), .completed, pending.label)
         app.buttons["fixture.reconnect"].tap()
         let synced = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'pending 0'"), object: pending)
         XCTAssertEqual(XCTWaiter.wait(for: [synced], timeout: 10), .completed, pending.label)
