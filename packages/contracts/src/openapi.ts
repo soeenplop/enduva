@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { createDocument, type ZodOpenApiResponseObject } from 'zod-openapi';
+import { createDocument, type ZodOpenApiPathItemObject, type ZodOpenApiResponseObject } from 'zod-openapi';
 
 import {
   Activity,
@@ -47,8 +47,12 @@ import {
   TrainingLoadQuery,
 } from './training-load.js';
 import {
+  Routine,
   RoutineData,
+  RoutineFolder,
   RoutineFolderData,
+  RoutineFolderList,
+  RoutineList,
   Workout,
   WorkoutData,
   WorkoutExerciseData,
@@ -139,6 +143,77 @@ const activityId = z.object({ id: z.uuid() });
 const privacyZoneId = z.object({ id: z.uuid() });
 const exerciseId = z.object({ id: z.uuid() });
 const workoutId = z.object({ id: z.uuid() });
+
+const versionTag = z.string().meta({ description: 'The version as a strong tag', example: '"3"' });
+const ifMatchVersion = z.object({
+  'If-Match': z.string().meta({ description: 'The current version as a strong tag: `"<version>"`', example: '"3"' }),
+});
+
+/**
+ * Create, read, replace and delete of a synced strength entity over REST (task 2.2): `name` as in `listRoutines`,
+ * e.g. `Routine`. Writes take the whole payload, like a sync upsert; edits and deletes need `If-Match`.
+ */
+function syncedCrudPaths(name: string, data: z.ZodType, one: z.ZodType, list: z.ZodType) {
+  const tagged = (description: string) => json(description, one, cacheHeaders(versionTag));
+  const precondition = {
+    '412': problem('`precondition_failed`: `If-Match` names another version. Reload, then retry'),
+    '428': problem('`precondition_required`: `If-Match` is missing'),
+  };
+  const body = { required: true, content: { 'application/json': { schema: data } } };
+  const path = { id: z.uuid() };
+  return {
+    collection: {
+      get: {
+        operationId: `list${name}s`,
+        summary: `The user’s ${name.toLowerCase()}s`,
+        responses: {
+          '200': json('All live ones', list, z.object({ 'Cache-Control': noStore })),
+          ...authenticatedErrors,
+        },
+      },
+      post: {
+        operationId: `create${name}`,
+        summary: `Create a ${name.toLowerCase()}`,
+        requestBody: body,
+        responses: { '201': tagged('Created'), '400': problem('`bad_request`: invalid body'), ...authenticatedErrors },
+      },
+    },
+    item: {
+      get: {
+        operationId: `get${name}`,
+        summary: `A ${name.toLowerCase()}`,
+        requestParams: { path: z.object(path) },
+        responses: { '200': tagged('Found'), '404': problem('`not_found`'), ...authenticatedErrors },
+      },
+      put: {
+        operationId: `replace${name}`,
+        summary: `Replace a ${name.toLowerCase()}`,
+        requestParams: { path: z.object(path), header: ifMatchVersion },
+        requestBody: body,
+        responses: {
+          '200': tagged('Replaced'),
+          '400': problem('`bad_request`: invalid id or body'),
+          '404': problem('`not_found`'),
+          ...precondition,
+          ...authenticatedErrors,
+        },
+      },
+      delete: {
+        operationId: `delete${name}`,
+        summary: `Delete a ${name.toLowerCase()} (a tombstone that devices pull)`,
+        requestParams: { path: z.object(path), header: ifMatchVersion },
+        responses: {
+          '204': { description: 'Deleted', headers: z.object({ 'Cache-Control': noStore }) },
+          '404': problem('`not_found`'),
+          ...precondition,
+          ...authenticatedErrors,
+        },
+      },
+    },
+  } satisfies Record<string, ZodOpenApiPathItemObject>;
+}
+const routineFolderPaths = syncedCrudPaths('RoutineFolder', RoutineFolderData, RoutineFolder, RoutineFolderList);
+const routinePaths = syncedCrudPaths('Routine', RoutineData, Routine, RoutineList);
 const shareToken = z.object({ token: z.string().min(1).max(128) });
 
 export const openApiDocument = createDocument(
@@ -669,6 +744,10 @@ export const openApiDocument = createDocument(
           },
         },
       },
+      '/v1/routine-folders': routineFolderPaths.collection,
+      '/v1/routine-folders/{id}': routineFolderPaths.item,
+      '/v1/routines': routinePaths.collection,
+      '/v1/routines/{id}': routinePaths.item,
       '/v1/workouts': {
         get: {
           operationId: 'listWorkouts',
