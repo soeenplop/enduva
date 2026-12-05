@@ -42,6 +42,7 @@ export const activityEntity: SyncEntity = {
   // `laps` goes to a jsonb column as JSON text: a JavaScript array would be sent as a Postgres array.
   payload: ActivityData.transform((data) => ({ ...data, laps: JSON.stringify(data.laps) })),
   columns: ACTIVITY_COLUMNS,
+  healthData: true,
   admit: async (tx, op) =>
     op === 'delete' || (await hasActiveConsent(tx, 'health_data')) ? undefined : 'consent_required',
   // Revoke any active share when tombstoned so a later sync restore never silently re-exposes it, and refresh load.

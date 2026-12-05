@@ -13,7 +13,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
-import { recomputeUserLoad } from '../src/training-load/recompute.js';
+import { recomputeConsentedUserLoad, recomputeUserLoad } from '../src/training-load/recompute.js';
 import { activityData, runStream } from './activity-fixtures.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
 import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
@@ -240,6 +240,45 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     expect(after.load).toBeLessThan(before.load!);
     const series = await seriesOf(user);
     expect(series.find((d) => d.date === date)!.load).toBeCloseTo(after.load!);
+  });
+
+  it('works a recompute queued before a consent withdrawal only after a new grant', async () => {
+    const user = await newUser();
+    const date = daysAgo(3);
+    const thresholds = await http(app)
+      .put('/v1/me/thresholds/2026-01-01')
+      .set('authorization', bearer(user))
+      .send({ hrMax: 190, hrRest: 50 });
+    expect(thresholds.status).toBe(200);
+    const id = await pushActivity(
+      user,
+      activityData({ startedAt: noonOf(date), movingTimeS: 3000, avgHeartRate: 160, rpe: null }),
+    );
+    // The derived rows the push wrote go, so only the queued recompute could write them again.
+    await admin.execute(sql`delete from app.activity_load where activity_id = ${id}`);
+    await admin.execute(sql`delete from app.vo2max_estimates where activity_id = ${id}`);
+    const estimate = async () =>
+      (await admin.execute(sql`select from app.vo2max_estimates where activity_id = ${id}`)).rows.length;
+    const withdraw = await http(app)
+      .put('/v1/me/consents/health_data')
+      .set('authorization', bearer(user))
+      .send({ granted: false, source: 'ios' });
+    expect(withdraw.status).toBe(200);
+
+    expect(await recomputeConsentedUserLoad(worker, storage, user.userId)).toBe(false);
+    expect(await loadOf(id)).toBeUndefined();
+    expect(await estimate()).toBe(0);
+    expect(await seriesOf(user)).toEqual([]);
+    expect(await pending(user)).toBe(1);
+
+    const grant = { granted: true, consentVersion: consentVersions.health_data, source: 'ios' };
+    expect(
+      (await http(app).put('/v1/me/consents/health_data').set('authorization', bearer(user)).send(grant)).status,
+    ).toBe(200);
+    expect(await recomputeConsentedUserLoad(worker, storage, user.userId)).toBe(true);
+    expect(await loadOf(id)).toBeDefined();
+    expect(await estimate()).toBe(1);
+    expect(await pending(user)).toBe(0);
   });
 
   it('serves the thresholds, their overrides and the training load', async () => {

@@ -44,6 +44,7 @@ import {
   TrainingLoad,
   TrainingLoadQuery,
 } from './training-load.js';
+import { Vo2maxQuery, Vo2maxReadingData, Vo2maxTrend } from './vo2max.js';
 
 /** An error answered as problem details; `headers` adds the ones that status always carries. */
 const problem = (description: string, headers?: ZodOpenApiResponseObject['headers']): ZodOpenApiResponseObject => ({
@@ -379,6 +380,21 @@ export const openApiDocument = createDocument(
           responses: {
             '200': json('The stored days of the range', TrainingLoad, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid range'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/vo2max': {
+        get: {
+          operationId: 'getVo2maxTrend',
+          summary: 'Daily VO2max: device values, else the server’s estimates',
+          description:
+            'Each day shows its device value (Apple Health) if it has one; an estimate from a run fills only days without one and never replaces a device value.',
+          requestParams: { query: Vo2maxQuery },
+          responses: {
+            '200': json('The days of the range that have a value', Vo2maxTrend, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid range'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
             ...authenticatedErrors,
           },
         },
@@ -727,7 +743,7 @@ export const openApiDocument = createDocument(
     },
     components: {
       // Payloads of the synced entities: `data` of a sync record and `payload` of an upsert, per `entity`.
-      schemas: { ActivityData },
+      schemas: { ActivityData, Vo2maxReadingData },
       securitySchemes: {
         bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Supabase access token' },
       },

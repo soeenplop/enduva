@@ -1642,6 +1642,61 @@ extension Components {
                 case tsb
             }
         }
+        /// - Remark: Generated from `#/components/schemas/Vo2maxTrend`.
+        public struct Vo2maxTrend: Codable, Hashable, Sendable {
+            /// Oldest first
+            ///
+            /// - Remark: Generated from `#/components/schemas/Vo2maxTrend/days`.
+            public var days: [Components.Schemas.Vo2maxDay]
+            /// Creates a new `Vo2maxTrend`.
+            ///
+            /// - Parameters:
+            ///   - days: Oldest first
+            public init(days: [Components.Schemas.Vo2maxDay]) {
+                self.days = days
+            }
+            public enum CodingKeys: String, CodingKey {
+                case days
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/Vo2maxDay`.
+        public struct Vo2maxDay: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Vo2maxDay/date`.
+            public var date: Swift.String
+            /// ml/kg/min
+            ///
+            /// - Remark: Generated from `#/components/schemas/Vo2maxDay/value`.
+            public var value: Swift.Double
+            /// A day with a device value shows it (the last of the day); estimates fill only days without one (their mean)
+            ///
+            /// - Remark: Generated from `#/components/schemas/Vo2maxDay/source`.
+            public var source: Components.Schemas.Vo2maxSource
+            /// Creates a new `Vo2maxDay`.
+            ///
+            /// - Parameters:
+            ///   - date:
+            ///   - value: ml/kg/min
+            ///   - source: A day with a device value shows it (the last of the day); estimates fill only days without one (their mean)
+            public init(
+                date: Swift.String,
+                value: Swift.Double,
+                source: Components.Schemas.Vo2maxSource
+            ) {
+                self.date = date
+                self.value = value
+                self.source = source
+            }
+            public enum CodingKeys: String, CodingKey {
+                case date
+                case value
+                case source
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/Vo2maxSource`.
+        @frozen public enum Vo2maxSource: String, Codable, Hashable, Sendable, CaseIterable {
+            case apple_health = "apple_health"
+            case estimate = "estimate"
+        }
         /// - Remark: Generated from `#/components/schemas/ActivityList`.
         public struct ActivityList: Codable, Hashable, Sendable {
             /// Newest first
@@ -3566,6 +3621,57 @@ extension Components {
                 case externalId
                 case device
                 case laps
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/Vo2maxReadingData`.
+        public struct Vo2maxReadingData: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Vo2maxReadingData/measuredAt`.
+            public var measuredAt: Foundation.Date
+            /// IANA time zone of the measurement
+            ///
+            /// - Remark: Generated from `#/components/schemas/Vo2maxReadingData/timeZone`.
+            public var timeZone: Swift.String
+            /// ml/kg/min
+            ///
+            /// - Remark: Generated from `#/components/schemas/Vo2maxReadingData/value`.
+            public var value: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/Vo2maxReadingData/source`.
+            @frozen public enum sourcePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case apple_health = "apple_health"
+            }
+            /// - Remark: Generated from `#/components/schemas/Vo2maxReadingData/source`.
+            public var source: Components.Schemas.Vo2maxReadingData.sourcePayload
+            /// The source’s sample id (HealthKit UUID). One reading per source and id: a second one is rejected.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Vo2maxReadingData/externalId`.
+            public var externalId: Swift.String
+            /// Creates a new `Vo2maxReadingData`.
+            ///
+            /// - Parameters:
+            ///   - measuredAt:
+            ///   - timeZone: IANA time zone of the measurement
+            ///   - value: ml/kg/min
+            ///   - source:
+            ///   - externalId: The source’s sample id (HealthKit UUID). One reading per source and id: a second one is rejected.
+            public init(
+                measuredAt: Foundation.Date,
+                timeZone: Swift.String,
+                value: Swift.Double,
+                source: Components.Schemas.Vo2maxReadingData.sourcePayload,
+                externalId: Swift.String
+            ) {
+                self.measuredAt = measuredAt
+                self.timeZone = timeZone
+                self.value = value
+                self.source = source
+                self.externalId = externalId
+            }
+            public enum CodingKeys: String, CodingKey {
+                case measuredAt
+                case timeZone
+                case value
+                case source
+                case externalId
             }
         }
     }
