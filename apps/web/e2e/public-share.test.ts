@@ -535,18 +535,20 @@ describe.skipIf(stack === undefined)(
       // Fail the share-state lookup (the GET whose answer carries `not_shared`) and control the preview POST.
       let failLookup = true;
       let previewMode: 'pass' | 'fail' | 'hold' = 'pass';
-      let releasePreview = () => {};
+      let previewGate: Promise<void> | undefined;
       await owner.page.route('**/_serverFn/**', async (route) => {
         const req = route.request();
         if (req.method() === 'GET') {
-          const response = await route.fetch();
+          // Chromium adds `Sec-Fetch-Site` only after interception, so a bare `route.fetch()` replay lacks it and Start's
+          // CSRF middleware answers every replayed server-function call with 403. Send what the browser would send.
+          const response = await route.fetch({ headers: { ...req.headers(), 'sec-fetch-site': 'same-origin' } });
           if (failLookup && (await response.text()).includes('not_shared')) {
             return route.fulfill({ status: 500, body: 'unavailable' });
           }
           return route.fulfill({ response });
         }
         if (previewMode === 'fail') return route.fulfill({ status: 500, body: 'unavailable' });
-        if (previewMode === 'hold') await new Promise<void>((resolve) => (releasePreview = resolve));
+        if (previewMode === 'hold') await previewGate;
         return route.continue();
       });
 
@@ -574,6 +576,8 @@ describe.skipIf(stack === undefined)(
       expect(await createButton.isDisabled()).toBe(true);
 
       // A pending preview keeps publishing blocked until the redacted route has loaded.
+      let releasePreview = () => {};
+      previewGate = new Promise<void>((resolve) => (releasePreview = resolve));
       previewMode = 'hold';
       await previewAlert.getByRole('button', { name: 'Try again' }).click();
       await sharePanel.getByRole('status').filter({ hasText: 'Loading redacted route preview' }).waitFor();
