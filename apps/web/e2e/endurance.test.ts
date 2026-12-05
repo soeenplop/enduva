@@ -230,7 +230,7 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     const { page, errors, close } = await open(user);
     await page.goto(`${origin}/endurance`);
     const load = page.getByRole('region', { name: 'Training load' });
-    // No worker yet: the recompute is queued and nothing is stored.
+    // No worker yet (no other file's worker runs beside this one): the recompute is queued and nothing is stored.
     await load.getByRole('status').getByText('Recalculating…').waitFor();
     await load.getByText('No training load yet.').waitFor();
 
@@ -246,7 +246,7 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
         )
         .toBe(true);
     } finally {
-      worker.stop();
+      await worker.stop();
     }
     // The page polls while pending and settles on the chart.
     await load.getByRole('img', { name: /^Fitness, fatigue and form/ }).waitFor({ timeout: 15_000 });
