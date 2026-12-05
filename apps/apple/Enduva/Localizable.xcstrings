@@ -3791,6 +3791,176 @@
           }
         }
       }
+    },
+    "vo2max.chart.summary %@ %@ %@" : {
+      "comment" : "VO2max chart, VoiceOver: date, value in ml/kg/min and its source.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt am %1$@: %2$@ ml/kg/min (%3$@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Latest on %1$@: %2$@ ml/kg/min (%3$@)"
+          }
+        }
+      }
+    },
+    "vo2max.day" : {
+      "comment" : "VO2max chart: the date axis.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day"
+          }
+        }
+      }
+    },
+    "vo2max.empty" : {
+      "comment" : "VO2max card: no value yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch kein VO2max. Er erscheint mit Werten aus Apple Health oder nach einem gleichmäßigen Lauf mit Herzfrequenz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No VO2max yet. It appears with values from Apple Health or after a steady run with heart rate."
+          }
+        }
+      }
+    },
+    "vo2max.estimate.note" : {
+      "comment" : "VO2max card: explains the estimated values.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schätzungen berechnet Enduva aus Läufen mit Herzfrequenz; sie sind ungenauer als Werte aus Apple Health."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimates are calculated by Enduva from runs with heart rate and are less precise than Apple Health values."
+          }
+        }
+      }
+    },
+    "vo2max.failed" : {
+      "comment" : "VO2max card: loading failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO2max konnte nicht geladen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO2max couldn’t be loaded."
+          }
+        }
+      }
+    },
+    "vo2max.source" : {
+      "comment" : "VO2max chart: the series (where a value comes from).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quelle"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Source"
+          }
+        }
+      }
+    },
+    "vo2max.source.apple" : {
+      "comment" : "VO2max chart: a value measured by Apple Health.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health"
+          }
+        }
+      }
+    },
+    "vo2max.source.estimate" : {
+      "comment" : "VO2max: a value Enduva estimated from a run, not a measurement.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schätzung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimate"
+          }
+        }
+      }
+    },
+    "vo2max.title" : {
+      "comment" : "VO2max card: title and chart value axis.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO2max"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO2max"
+          }
+        }
+      }
+    },
+    "vo2max.unit" : {
+      "comment" : "VO2max card: unit after the latest value.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ml/kg/min"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ml/kg/min"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
