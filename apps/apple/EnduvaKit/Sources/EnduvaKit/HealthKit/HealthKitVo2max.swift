@@ -1,5 +1,9 @@
 import EnduvaAPIClient
 import Foundation
+import os
+
+/// Only outcomes: never VO2max values or sample ids.
+private let log = Logger(subsystem: "de.enduva", category: "healthkit")
 
 public typealias Vo2maxReadingData = Components.Schemas.Vo2maxReadingData
 
@@ -57,11 +61,20 @@ enum HealthKitVo2maxMapper {
 
 extension HealthKitImporter {
     /// Imports new and deleted `vo2Max` samples page by page, moving the anchor only past samples stored in the outbox.
+    /// A failed VO2max query ends only this step: the workout sync goes on and the next pass retries from the anchor.
     func importAnchoredVo2max(_ session: inout CatchUpSession) async throws {
         for _ in 0..<options.maxPages {
             try await ensureActiveAndConsented()
-            let page = try await healthStore.anchoredVo2max(
-                anchor: session.state.vo2maxAnchorData, limit: options.pageSize)
+            let page: HealthKitAnchoredVo2maxPage
+            do {
+                page = try await healthStore.anchoredVo2max(
+                    anchor: session.state.vo2maxAnchorData, limit: options.pageSize)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                log.error("vo2max query failed")
+                return
+            }
             try await ensureActiveAndConsented()
             try await storeVo2max(page)
             session.state.vo2maxAnchorData = page.newAnchorData
@@ -71,16 +84,19 @@ extension HealthKitImporter {
     }
 
     /// Creates a reading per new sample and deletes the readings of deleted samples. Idempotent: a sample whose id is
-    /// already known (stored here, pulled from another install, or deleted) is skipped.
+    /// already known (stored here, pulled from another install, or deleted) is skipped. Session and consent are checked
+    /// again right before each write, so a withdrawal during a page stops it.
     func storeVo2max(_ page: HealthKitAnchoredVo2maxPage) async throws {
         for sample in page.samples {
             guard try await syncEngine.rowState(Vo2maxReadingEntity.self, id: sample.id) == .absent,
                 let reading = HealthKitVo2maxMapper.reading(sample)
             else { continue }
+            try await ensureActiveAndConsented()
             try await syncEngine.create(Vo2maxReadingEntity.self, id: sample.id, reading)
         }
         for id in page.deletedIds {
             guard try await syncEngine.rowState(Vo2maxReadingEntity.self, id: id) == .live else { continue }
+            try await ensureActiveAndConsented()
             try await syncEngine.delete(Vo2maxReadingEntity.self, id: id)
         }
     }

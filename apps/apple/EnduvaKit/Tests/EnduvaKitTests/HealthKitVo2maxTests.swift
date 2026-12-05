@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import os
 
 @testable import EnduvaKit
 
@@ -84,6 +85,56 @@ import Testing
 
         #expect(await importer.catchUp().status == .consentRequired)
         #expect(try await engine.items(Vo2maxReadingEntity.self).isEmpty)
+    }
+
+    @Test func stopsAPageOnceConsentIsWithdrawn() async throws {
+        let engine = try SyncEngine(
+            container: SyncEngine.inMemoryContainer(), account: account, transport: FakeSyncServer(),
+            now: { baseNow })
+        // Consent holds for the first write only: withdrawn while the page is being stored.
+        let checks = OSAllocatedUnfairLock(initialState: 0)
+        let importer = HealthKitImporter(
+            healthStore: MockHealthKitStore(), syncEngine: engine, streamTransport: MockActivityStreamTransport(),
+            stateStore: InMemoryHealthKitImportStateStore(),
+            hasHealthDataConsent: {
+                checks.withLock { count in
+                    count += 1
+                    return count == 1
+                }
+            }, now: { baseNow })
+        let page = HealthKitAnchoredVo2maxPage(samples: [sample(45), sample(46), sample(47)], newAnchorData: nil)
+
+        await #expect(throws: HealthKitImportError.consentRequired) { try await importer.storeVo2max(page) }
+        #expect(try await engine.items(Vo2maxReadingEntity.self).map(\.payload.value) == [45])
+        #expect(try await engine.pendingCount() == 1)
+    }
+
+    @Test func keepsSyncingWorkoutsWhenTheVo2maxQueryFails() async throws {
+        let store = MockHealthKitStore()
+        let stateStore = InMemoryHealthKitImportStateStore()
+        let engine = try SyncEngine(
+            container: SyncEngine.inMemoryContainer(), account: account, transport: FakeSyncServer(),
+            now: { baseNow })
+        let importer = HealthKitImporter(
+            healthStore: store, syncEngine: engine, streamTransport: MockActivityStreamTransport(),
+            stateStore: stateStore, hasHealthDataConsent: { true }, now: { baseNow })
+        await store.addWorkout(
+            HealthKitWorkoutRecord(
+                id: UUID(), sportKind: .running, isIndoor: false, startedAt: baseNow.addingTimeInterval(-7200),
+                endedAt: baseNow.addingTimeInterval(-5400), activeDurationS: 1800, timeZoneIdentifier: "Europe/Berlin",
+                totalDistanceM: 5000, totalEnergyKcal: 360, deviceName: "Apple Watch"))
+        await store.addVo2max(sample(50))
+        await store.setFailVo2maxQuery(true)
+
+        #expect(await importer.catchUp().status == .completed)
+        #expect(try await engine.items(ActivityEntity.self).count == 1)
+        #expect(try await engine.pendingCount() == 0)
+        #expect(try stateStore.load().vo2maxAnchorData == nil)
+
+        // The next pass retries from the unchanged anchor.
+        await store.setFailVo2maxQuery(false)
+        #expect(await importer.catchUp().status == .completed)
+        #expect(try await engine.items(Vo2maxReadingEntity.self).count == 1)
     }
 
     @Test func treatsVo2maxWritesAsHealthData() {
