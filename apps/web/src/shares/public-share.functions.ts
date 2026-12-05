@@ -39,6 +39,8 @@ export const getPublicShare = createServerFn({ method: 'GET' })
       const res = await getPublicActivityShare(token, {
         baseUrl: apiBaseUrl(),
         cache: 'no-store',
+        // Never follow a redirect: it could carry the internal secret header to another origin.
+        redirect: 'error',
         headers: visitorHeaders(),
         signal: AbortSignal.timeout(API_TIMEOUT_MS),
       });
