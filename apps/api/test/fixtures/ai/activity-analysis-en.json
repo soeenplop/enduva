@@ -1,0 +1,15 @@
+{
+  "prompt": "activity-analysis@1",
+  "modelId": "fixture-model",
+  "request": {
+    "system": "You are an endurance coach. Write a short analysis of one training session from its data, in English:\nwhat went well and what to watch next time. At most 4 sentences, plain text, no headings or lists. Base every\nstatement on the data; if data is missing, don't guess it. No medical advice or diagnoses.",
+    "prompt": "Session data (SI units: seconds, metres, m/s, bpm):\n{\"sport\":\"run\",\"subType\":\"trail\",\"durationS\":3600,\"movingTimeS\":3450,\"distanceM\":10000,\"elevationGainM\":120.5,\"avgHeartRate\":148,\"maxHeartRate\":171,\"avgSpeedMps\":2.9,\"avgCadence\":172,\"energyKcal\":690,\"rpe\":6,\"load\":{\"value\":72.4,\"method\":\"hr_tss\"},\"laps\":[{\"durationS\":345,\"distanceM\":1000,\"avgHeartRate\":140,\"avgSpeedMps\":2.9},{\"durationS\":338,\"distanceM\":1000,\"avgHeartRate\":151,\"avgSpeedMps\":2.96}]}"
+  },
+  "responses": [
+    {
+      "text": "{\"analysis\":\"A steady 10 km trail run at an even effort: your splits stayed within a few seconds and your heart rate rose only gradually, a sign of good pacing. With an RPE of 6 and a load of 72 it was a solid moderate session. Next time, watch the late rise in heart rate on the climbs and keep the first kilometres as relaxed as the second.\"}",
+      "inputTokens": 412,
+      "outputTokens": 78
+    }
+  ]
+}
