@@ -36,6 +36,14 @@ export function draftFromShare(share: ActivityShare | null): ShareDraft {
   return { includeRoute: share.includeRoute, includeHeartRate: share.includeHeartRate };
 }
 
+/**
+ * True when saving `draft` would publish the GPS route where it isn't public yet (a new link with route on, or an
+ * update that turns route on). Such saves need a successful redacted preview first.
+ */
+export function needsRoutePreview(share: ActivityShare | null, draft: ShareDraft): boolean {
+  return draft.includeRoute && !(share?.includeRoute ?? false);
+}
+
 /** True when an existing share differs from the edited toggles and needs an update call. */
 export function isShareDirty(share: ActivityShare | null, draft: ShareDraft): boolean {
   if (share === null) return true;
@@ -78,6 +86,9 @@ export function ActivitySharePanel({
   const shareQuery = useQuery(shareQueryOpt);
 
   const shareState = shareQuery.data;
+  // Draft and save controls stay disabled until the current share state is known; otherwise a Create click on a slow
+  // lookup could overwrite an existing link's settings.
+  const shareLoaded = shareState !== undefined && shareState !== null && shareState !== 'account_changed';
   const activeShare =
     shareState !== null && shareState !== 'account_changed' && shareState?.status === 'shared'
       ? shareState.share
@@ -205,6 +216,10 @@ export function ActivitySharePanel({
     activeShare === null ? null : buildShareUrl(activeShare.token, hydrated ? window.location.origin : undefined);
   const dirty = isShareDirty(activeShare, draft);
   const previewResult = previewQuery.data;
+  const previewLoading = previewQuery.isPending || previewQuery.isFetching;
+  const previewReady = !previewLoading && previewResult?.ok === true;
+  const previewBlocksSave = needsRoutePreview(activeShare, draft) && !previewReady;
+  const controlsDisabled = !hydrated || !shareLoaded || saving || !consentGranted;
 
   const statusMessages = {
     published: m.activity_share_published,
@@ -295,135 +310,166 @@ export function ActivitySharePanel({
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="flex flex-col gap-4 lg:col-span-5">
-          <label className="flex items-start justify-between gap-4 border-b border-border pb-3">
-            <span className="flex min-w-0 flex-col gap-1">
-              <span className="text-label font-semibold text-text">{m.activity_share_include_route()}</span>
-              <span className="text-small text-muted">{m.activity_share_include_route_hint()}</span>
-              <Link
-                to="/profile"
-                hash="privacy-zones-title"
-                className="self-start text-caption font-semibold text-primary underline"
-              >
-                {m.activity_share_manage_zones()}
-              </Link>
-            </span>
-            <input
-              type="checkbox"
-              checked={draft.includeRoute}
-              disabled={!hydrated || saving || !consentGranted}
-              onChange={(event) => {
-                setFeedback(undefined);
-                setDraftOverride({
-                  baseKey: activeShareKey,
-                  draft: { ...draft, includeRoute: event.currentTarget.checked },
-                });
-              }}
-              className="mt-1 size-5 shrink-0 accent-primary"
-            />
-          </label>
-
-          <label className="flex items-start justify-between gap-4 border-b border-border pb-3">
-            <span className="flex min-w-0 flex-col gap-1">
-              <span className="text-label font-semibold text-text">{m.activity_share_include_hr()}</span>
-              <span className="text-small text-muted">{m.activity_share_include_hr_hint()}</span>
-            </span>
-            <input
-              type="checkbox"
-              checked={draft.includeHeartRate}
-              disabled={!hydrated || saving || !consentGranted}
-              onChange={(event) => {
-                setFeedback(undefined);
-                setDraftOverride({
-                  baseKey: activeShareKey,
-                  draft: { ...draft, includeHeartRate: event.currentTarget.checked },
-                });
-              }}
-              className="mt-1 size-5 shrink-0 accent-primary"
-            />
-          </label>
-
-          {feedback?.kind === 'status' && (
-            <p role="status" className="text-small font-semibold text-success">
-              {statusMessages[feedback.code]()}
-            </p>
-          )}
-          {feedback?.kind === 'error' && (
-            <p role="alert" className="text-small font-semibold text-danger">
-              {errorMessages[feedback.code]()}
-            </p>
-          )}
-
-          <div className="flex flex-wrap gap-3 pt-1">
-            <button
-              type="button"
-              className={primaryButton}
-              disabled={!hydrated || saving || revoking || !consentGranted || (activeShare !== null && !dirty)}
-              onClick={() => void publishOrUpdate()}
-            >
-              {activeShare === null ? m.activity_share_publish() : m.activity_share_update()}
+      {!shareLoaded ? (
+        shareQuery.isError && !shareQuery.isFetching ? (
+          <div
+            role="alert"
+            className="flex flex-col items-start gap-3 rounded-md border border-border bg-surface-muted p-4 text-small text-danger"
+          >
+            <p>{m.activity_share_state_error()}</p>
+            <button type="button" className={secondaryButton} onClick={() => void shareQuery.refetch()}>
+              {m.activity_share_retry()}
             </button>
           </div>
-        </div>
-
-        <div className="flex flex-col gap-3 lg:col-span-7">
-          <h3 className="text-label font-semibold text-text">{m.activity_share_preview_title()}</h3>
-
-          {!draft.includeRoute ? (
-            <div className="flex min-h-48 flex-col items-center justify-center gap-2 rounded-md border border-border bg-surface-muted p-6 text-center">
-              <span className="text-label font-semibold text-text">{m.activity_share_preview_hidden_title()}</span>
-              <p className="max-w-sm text-small text-muted">{m.activity_share_preview_hidden_body()}</p>
-            </div>
-          ) : !consentGranted ? (
-            <p className="rounded-md border border-border bg-surface-muted p-4 text-small text-muted">
-              {m.activity_share_error_consent()}
-            </p>
-          ) : previewQuery.isPending ? (
-            <p role="status" className="rounded-md border border-border bg-surface-muted p-6 text-small text-muted">
-              {m.activity_share_preview_loading()}
-            </p>
-          ) : previewResult === undefined || !previewResult.ok ? (
-            <p role="alert" className="rounded-md border border-border bg-surface-muted p-4 text-small text-danger">
-              {previewResult?.ok === false && previewResult.error === 'consent_required'
-                ? m.activity_share_error_consent()
-                : m.activity_share_preview_error()}
-            </p>
-          ) : previewResult.preview.pointCount === 0 ? (
-            <p className="rounded-md border border-border bg-surface-muted p-4 text-small text-muted">
-              {m.activity_share_preview_no_gps()}
-            </p>
-          ) : previewResult.preview.segmentPolylines.length === 0 ? (
-            <p
-              role="status"
-              className="rounded-md border border-border bg-surface-muted p-4 text-small font-semibold text-text"
-            >
-              {m.activity_share_preview_all_redacted()}
-            </p>
-          ) : (
-            <div className="flex flex-col gap-3">
-              <p role="status" className="text-small text-muted">
-                {previewResult.preview.redactedPointCount > 0
-                  ? m.activity_share_preview_summary({
-                      redacted: String(previewResult.preview.redactedPointCount),
-                      total: String(previewResult.preview.pointCount),
-                      segments: String(previewResult.preview.segmentPolylines.length),
-                    })
-                  : m.activity_share_preview_summary_clean({
-                      segments: String(previewResult.preview.segmentPolylines.length),
-                    })}
-              </p>
-              <RedactedRouteMap
-                segmentPolylines={previewResult.preview.segmentPolylines}
-                styleUrl={styleUrl}
-                ariaLabel={m.activity_share_preview_title()}
-                heightClass="h-64 sm:h-72"
-                testId="share-preview-map"
+        ) : (
+          <p role="status" className="rounded-md border border-border bg-surface-muted p-4 text-small text-muted">
+            {m.activity_share_state_loading()}
+          </p>
+        )
+      ) : (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="flex flex-col gap-4 lg:col-span-5">
+            <label className="flex items-start justify-between gap-4 border-b border-border pb-3">
+              <span className="flex min-w-0 flex-col gap-1">
+                <span className="text-label font-semibold text-text">{m.activity_share_include_route()}</span>
+                <span className="text-small text-muted">{m.activity_share_include_route_hint()}</span>
+                <Link
+                  to="/profile"
+                  hash="privacy-zones-title"
+                  className="self-start text-caption font-semibold text-primary underline"
+                >
+                  {m.activity_share_manage_zones()}
+                </Link>
+              </span>
+              <input
+                type="checkbox"
+                checked={draft.includeRoute}
+                disabled={controlsDisabled}
+                onChange={(event) => {
+                  setFeedback(undefined);
+                  setDraftOverride({
+                    baseKey: activeShareKey,
+                    draft: { ...draft, includeRoute: event.currentTarget.checked },
+                  });
+                }}
+                className="mt-1 size-5 shrink-0 accent-primary"
               />
+            </label>
+
+            <label className="flex items-start justify-between gap-4 border-b border-border pb-3">
+              <span className="flex min-w-0 flex-col gap-1">
+                <span className="text-label font-semibold text-text">{m.activity_share_include_hr()}</span>
+                <span className="text-small text-muted">{m.activity_share_include_hr_hint()}</span>
+              </span>
+              <input
+                type="checkbox"
+                checked={draft.includeHeartRate}
+                disabled={controlsDisabled}
+                onChange={(event) => {
+                  setFeedback(undefined);
+                  setDraftOverride({
+                    baseKey: activeShareKey,
+                    draft: { ...draft, includeHeartRate: event.currentTarget.checked },
+                  });
+                }}
+                className="mt-1 size-5 shrink-0 accent-primary"
+              />
+            </label>
+
+            {feedback?.kind === 'status' && (
+              <p role="status" className="text-small font-semibold text-success">
+                {statusMessages[feedback.code]()}
+              </p>
+            )}
+            {feedback?.kind === 'error' && (
+              <p role="alert" className="text-small font-semibold text-danger">
+                {errorMessages[feedback.code]()}
+              </p>
+            )}
+
+            <div className="flex flex-wrap gap-3 pt-1">
+              <button
+                type="button"
+                className={primaryButton}
+                disabled={controlsDisabled || revoking || previewBlocksSave || (activeShare !== null && !dirty)}
+                onClick={() => void publishOrUpdate()}
+              >
+                {activeShare === null ? m.activity_share_publish() : m.activity_share_update()}
+              </button>
             </div>
-          )}
+            {consentGranted && previewBlocksSave && (
+              <p className="text-small text-muted">{m.activity_share_preview_required()}</p>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-3 lg:col-span-7">
+            <h3 className="text-label font-semibold text-text">{m.activity_share_preview_title()}</h3>
+
+            {!draft.includeRoute ? (
+              <div className="flex min-h-48 flex-col items-center justify-center gap-2 rounded-md border border-border bg-surface-muted p-6 text-center">
+                <span className="text-label font-semibold text-text">{m.activity_share_preview_hidden_title()}</span>
+                <p className="max-w-sm text-small text-muted">{m.activity_share_preview_hidden_body()}</p>
+              </div>
+            ) : !consentGranted ? (
+              <p className="rounded-md border border-border bg-surface-muted p-4 text-small text-muted">
+                {m.activity_share_error_consent()}
+              </p>
+            ) : previewLoading ? (
+              <p role="status" className="rounded-md border border-border bg-surface-muted p-6 text-small text-muted">
+                {m.activity_share_preview_loading()}
+              </p>
+            ) : previewResult === undefined || !previewResult.ok ? (
+              <div
+                role="alert"
+                className="flex flex-col items-start gap-3 rounded-md border border-border bg-surface-muted p-4 text-small text-danger"
+              >
+                {previewResult?.ok === false && previewResult.error === 'consent_required' ? (
+                  <p>{m.activity_share_error_consent()}</p>
+                ) : (
+                  <>
+                    <p>{m.activity_share_preview_error()}</p>
+                    <button type="button" className={secondaryButton} onClick={() => void previewQuery.refetch()}>
+                      {m.activity_share_retry()}
+                    </button>
+                  </>
+                )}
+              </div>
+            ) : previewResult.preview.pointCount === 0 ? (
+              <p className="rounded-md border border-border bg-surface-muted p-4 text-small text-muted">
+                {m.activity_share_preview_no_gps()}
+              </p>
+            ) : previewResult.preview.segmentPolylines.length === 0 ? (
+              <p
+                role="status"
+                className="rounded-md border border-border bg-surface-muted p-4 text-small font-semibold text-text"
+              >
+                {m.activity_share_preview_all_redacted()}
+              </p>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <p role="status" className="text-small text-muted">
+                  {previewResult.preview.redactedPointCount > 0
+                    ? m.activity_share_preview_summary({
+                        redacted: String(previewResult.preview.redactedPointCount),
+                        total: String(previewResult.preview.pointCount),
+                        segments: String(previewResult.preview.segmentPolylines.length),
+                      })
+                    : m.activity_share_preview_summary_clean({
+                        segments: String(previewResult.preview.segmentPolylines.length),
+                      })}
+                </p>
+                <RedactedRouteMap
+                  segmentPolylines={previewResult.preview.segmentPolylines}
+                  styleUrl={styleUrl}
+                  ariaLabel={m.activity_share_preview_title()}
+                  heightClass="h-64 sm:h-72"
+                  testId="share-preview-map"
+                />
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }

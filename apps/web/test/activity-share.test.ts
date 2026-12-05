@@ -1,6 +1,12 @@
 import type { ActivityShare } from '@enduva/api-client';
 import { describe, expect, it } from 'vitest';
-import { buildShareUrl, DEFAULT_SHARE_DRAFT, draftFromShare, isShareDirty } from '../src/shares/ActivitySharePanel';
+import {
+  buildShareUrl,
+  DEFAULT_SHARE_DRAFT,
+  draftFromShare,
+  isShareDirty,
+  needsRoutePreview,
+} from '../src/shares/ActivitySharePanel';
 
 describe('activity share state helpers', () => {
   const activeShare: ActivityShare = {
@@ -21,6 +27,16 @@ describe('activity share state helpers', () => {
     expect(isShareDirty(activeShare, { includeRoute: true, includeHeartRate: false })).toBe(false);
     expect(isShareDirty(activeShare, { includeRoute: true, includeHeartRate: true })).toBe(true);
     expect(isShareDirty(activeShare, { includeRoute: false, includeHeartRate: false })).toBe(true);
+  });
+
+  it('requires a redacted preview only when a save would newly publish the route', () => {
+    const routeOn = { includeRoute: true, includeHeartRate: false };
+    const routeOff = { includeRoute: false, includeHeartRate: true };
+    expect(needsRoutePreview(null, routeOn)).toBe(true);
+    expect(needsRoutePreview(null, routeOff)).toBe(false);
+    expect(needsRoutePreview({ ...activeShare, includeRoute: false }, routeOn)).toBe(true);
+    expect(needsRoutePreview(activeShare, routeOn)).toBe(false);
+    expect(needsRoutePreview(activeShare, routeOff)).toBe(false);
   });
 
   it('builds public share URLs cleanly with or without browser origin', () => {

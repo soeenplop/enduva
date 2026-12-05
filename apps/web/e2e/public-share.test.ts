@@ -527,6 +527,72 @@ describe.skipIf(stack === undefined)(
       await owner.close();
     }, 90_000);
 
+    it('keeps share controls disabled until the share state loads and gates route publishing on the preview', async () => {
+      const user = await newUser();
+      const activityId = await seedShareableActivity(user, 'Gated share run');
+      const owner = await openSignedIn(user);
+
+      // Fail the share-state lookup (the GET whose answer carries `not_shared`) and control the preview POST.
+      let failLookup = true;
+      let previewMode: 'pass' | 'fail' | 'hold' = 'pass';
+      let releasePreview = () => {};
+      await owner.page.route('**/_serverFn/**', async (route) => {
+        const req = route.request();
+        if (req.method() === 'GET') {
+          const response = await route.fetch();
+          if (failLookup && (await response.text()).includes('not_shared')) {
+            return route.fulfill({ status: 500, body: 'unavailable' });
+          }
+          return route.fulfill({ response });
+        }
+        if (previewMode === 'fail') return route.fulfill({ status: 500, body: 'unavailable' });
+        if (previewMode === 'hold') await new Promise<void>((resolve) => (releasePreview = resolve));
+        return route.continue();
+      });
+
+      await owner.page.goto(`${origin}/endurance/${activityId}`);
+      await owner.page.getByRole('heading', { level: 1, name: 'Gated share run' }).waitFor();
+      await owner.page.getByRole('button', { name: 'Share' }).click();
+      const sharePanel = owner.page.getByRole('region', { name: 'Share activity' });
+
+      // A failed lookup shows an error with retry, never the "create" draft.
+      const lookupAlert = sharePanel.getByRole('alert').filter({ hasText: 'Could not load the share status.' });
+      await lookupAlert.waitFor({ timeout: 20_000 });
+      expect(await sharePanel.getByRole('button', { name: 'Create share link' }).count()).toBe(0);
+      expect(await sharePanel.getByRole('checkbox').count()).toBe(0);
+      failLookup = false;
+      await lookupAlert.getByRole('button', { name: 'Try again' }).click();
+      const createButton = sharePanel.getByRole('button', { name: 'Create share link' });
+      await expect.poll(() => createButton.isEnabled(), { timeout: 15_000 }).toBe(true);
+
+      // A failed preview blocks publishing the route and offers a retry.
+      previewMode = 'fail';
+      const routeToggle = sharePanel.getByRole('checkbox', { name: /Include GPS route/ });
+      await routeToggle.check();
+      const previewAlert = sharePanel.getByRole('alert').filter({ hasText: 'Could not load the route preview.' });
+      await previewAlert.waitFor();
+      expect(await createButton.isDisabled()).toBe(true);
+
+      // A pending preview keeps publishing blocked until the redacted route has loaded.
+      previewMode = 'hold';
+      await previewAlert.getByRole('button', { name: 'Try again' }).click();
+      await sharePanel.getByRole('status').filter({ hasText: 'Loading redacted route preview' }).waitFor();
+      expect(await createButton.isDisabled()).toBe(true);
+      previewMode = 'pass';
+      releasePreview();
+      await sharePanel.locator('[data-testid="share-preview-map"]').waitFor({ timeout: 15_000 });
+      await expect.poll(() => createButton.isEnabled()).toBe(true);
+
+      // Route-off saves never wait for a preview.
+      previewMode = 'fail';
+      await routeToggle.uncheck();
+      expect(await createButton.isEnabled()).toBe(true);
+      await owner.page.unroute('**/_serverFn/**');
+
+      expect(owner.errors).toEqual([]);
+      await owner.close();
+    }, 60_000);
+
     it('makes zero map or tile requests on /s/$token when route is hidden by default', async () => {
       const user = await newUser();
       const activityId = await seedShareableActivity(user, 'Route-hidden public run');
