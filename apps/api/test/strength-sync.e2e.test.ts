@@ -1,11 +1,15 @@
 // Strength sync (task 2.2) against the LOCAL Supabase stack: routine folders, routines, workouts, workout exercises
 // and sets through push and pull (ADR-0004), the health-data consent of workouts, deletes that take the children
-// with them, two devices logging sets of one workout at the same time, and the REST view of workouts.
+// with them, two devices logging sets of one workout at the same time, and the REST views.
 import { randomUUID } from 'node:crypto';
 
 import {
   consentVersions,
+  Routine,
   type RoutineData,
+  RoutineFolder,
+  RoutineFolderList,
+  RoutineList,
   SyncPullResponse,
   type SyncMutationResult,
   SyncPushResponse,
@@ -281,5 +285,44 @@ describe.skipIf(auth === undefined)('strength sync (e2e, local Supabase)', () =>
     expect((await get(`/v1/workouts/${w}`)).status).toBe(404);
     const tombstones = (await pull(user)).filter((c) => c.deleted).map((c) => c.id);
     expect(tombstones).toEqual(expect.arrayContaining([w, e, s]));
+  });
+
+  it('creates, reads, replaces and deletes folders and routines over REST, seen by the sync pull', async () => {
+    const [user, other] = [await newUser(false), await newUser(false)];
+    const as = (who: Session) => ({ authorization: bearer(who) });
+    const created = await http(app).post('/v1/routine-folders').set(as(user)).send({ name: 'Legs' });
+    expect(created.status).toBe(201);
+    const folder = RoutineFolder.parse(created.body);
+    expect(created.headers['etag']).toBe('"1"');
+
+    const made = await http(app)
+      .post('/v1/routines')
+      .set(as(user))
+      .send(routine({ folderId: folder.id }));
+    const first = Routine.parse(made.body);
+    expect(first).toEqual({ id: first.id, version: 1, ...routine({ folderId: folder.id }) });
+    expect((await http(app).post('/v1/routines').set(as(user)).send({ name: 'No exercises' })).status).toBe(400);
+
+    const path = `/v1/routines/${first.id}`;
+    const edit = routine({ name: 'Legs A', exercises: [] });
+    expect((await http(app).put(path).set(as(user)).send(edit)).status).toBe(428);
+    expect((await http(app).put(path).set(as(user)).set('if-match', '"2"').send(edit)).status).toBe(412);
+    expect((await http(app).put(path).set(as(other)).set('if-match', '"1"').send(edit)).status).toBe(404);
+    const replaced = await http(app).put(path).set(as(user)).set('if-match', '"1"').send(edit);
+    expect(replaced.status).toBe(200);
+    expect(Routine.parse(replaced.body)).toMatchObject({ version: 2, name: 'Legs A', folderId: null, exercises: [] });
+
+    const lists = await Promise.all(
+      ['/v1/routines', '/v1/routine-folders'].map(async (p) => (await http(app).get(p).set(as(user))).body),
+    );
+    expect(RoutineList.parse(lists[0]).items.map((r) => r.id)).toEqual([first.id]);
+    expect(RoutineFolderList.parse(lists[1]).items.map((f) => f.name)).toEqual(['Legs']);
+    expect(RoutineList.parse((await http(app).get('/v1/routines').set(as(other))).body).items).toEqual([]);
+
+    expect((await http(app).delete(path).set(as(user)).set('if-match', '"2"')).status).toBe(204);
+    expect((await http(app).get(path).set(as(user))).status).toBe(404);
+    const changes = await pull(user);
+    expect(changes.find((c) => c.id === first.id)).toMatchObject({ deleted: true, version: 3 });
+    expect(changes.find((c) => c.id === folder.id)).toMatchObject({ deleted: false, data: { name: 'Legs' } });
   });
 });

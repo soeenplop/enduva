@@ -839,6 +839,13 @@ extension Components {
                 ])
             }
         }
+        /// - Remark: Generated from `#/components/schemas/WorkoutSetKind`.
+        @frozen public enum WorkoutSetKind: String, Codable, Hashable, Sendable, CaseIterable {
+            case normal = "normal"
+            case warmup = "warmup"
+            case drop = "drop"
+            case failure = "failure"
+        }
         /// - Remark: Generated from `#/components/schemas/PrivacyZoneCreate`.
         public struct PrivacyZoneCreate: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/PrivacyZoneCreate/label`.
@@ -1404,12 +1411,296 @@ extension Components {
             case auto_km = "auto_km"
             case pool_length = "pool_length"
         }
-        /// - Remark: Generated from `#/components/schemas/WorkoutSetKind`.
-        @frozen public enum WorkoutSetKind: String, Codable, Hashable, Sendable, CaseIterable {
-            case normal = "normal"
-            case warmup = "warmup"
-            case drop = "drop"
-            case failure = "failure"
+        /// - Remark: Generated from `#/components/schemas/RoutineFolderData`.
+        public struct RoutineFolderData: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/RoutineFolderData/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RoutineFolderData/sortOrder`.
+            public var sortOrder: Swift.Int?
+            /// Creates a new `RoutineFolderData`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - sortOrder:
+            public init(
+                name: Swift.String,
+                sortOrder: Swift.Int? = nil
+            ) {
+                self.name = name
+                self.sortOrder = sortOrder
+            }
+            public enum CodingKeys: String, CodingKey {
+                case name
+                case sortOrder
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.name = try container.decode(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self.sortOrder = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .sortOrder
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "name",
+                    "sortOrder"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/RoutineData`.
+        public struct RoutineData: Codable, Hashable, Sendable {
+            /// A routine folder; null: not in a folder
+            ///
+            /// - Remark: Generated from `#/components/schemas/RoutineData/folderId`.
+            public var folderId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/RoutineData/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RoutineData/notes`.
+            public var notes: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/RoutineData/sortOrder`.
+            public var sortOrder: Swift.Int?
+            /// An exercise of a routine, in routine order
+            ///
+            /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload`.
+            public struct exercisesPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/exerciseId`.
+                public var exerciseId: Swift.String
+                /// Exercises with the same group form a superset
+                ///
+                /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/supersetGroup`.
+                public var supersetGroup: Swift.Int?
+                /// Rest after each set
+                ///
+                /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/restS`.
+                public var restS: Swift.Int?
+                /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/notes`.
+                public var notes: Swift.String?
+                /// A target set of a routine exercise
+                ///
+                /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/setsPayload`.
+                public struct setsPayloadPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/setsPayload/kind`.
+                    public var kind: Components.Schemas.WorkoutSetKind
+                    /// Target reps, or the lower end of a range
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/setsPayload/reps`.
+                    public var reps: Swift.Int?
+                    /// Upper end of a rep range
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/setsPayload/repsMax`.
+                    public var repsMax: Swift.Int?
+                    /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/setsPayload/weightKg`.
+                    public var weightKg: Swift.Double?
+                    /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/setsPayload/durationS`.
+                    public var durationS: Swift.Double?
+                    /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/setsPayload/distanceM`.
+                    public var distanceM: Swift.Double?
+                    /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/setsPayload/rpe`.
+                    public var rpe: Swift.Double?
+                    /// Creates a new `setsPayloadPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - kind:
+                    ///   - reps: Target reps, or the lower end of a range
+                    ///   - repsMax: Upper end of a rep range
+                    ///   - weightKg:
+                    ///   - durationS:
+                    ///   - distanceM:
+                    ///   - rpe:
+                    public init(
+                        kind: Components.Schemas.WorkoutSetKind,
+                        reps: Swift.Int? = nil,
+                        repsMax: Swift.Int? = nil,
+                        weightKg: Swift.Double? = nil,
+                        durationS: Swift.Double? = nil,
+                        distanceM: Swift.Double? = nil,
+                        rpe: Swift.Double? = nil
+                    ) {
+                        self.kind = kind
+                        self.reps = reps
+                        self.repsMax = repsMax
+                        self.weightKg = weightKg
+                        self.durationS = durationS
+                        self.distanceM = distanceM
+                        self.rpe = rpe
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case kind
+                        case reps
+                        case repsMax
+                        case weightKg
+                        case durationS
+                        case distanceM
+                        case rpe
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.kind = try container.decode(
+                            Components.Schemas.WorkoutSetKind.self,
+                            forKey: .kind
+                        )
+                        self.reps = try container.decodeIfPresent(
+                            Swift.Int.self,
+                            forKey: .reps
+                        )
+                        self.repsMax = try container.decodeIfPresent(
+                            Swift.Int.self,
+                            forKey: .repsMax
+                        )
+                        self.weightKg = try container.decodeIfPresent(
+                            Swift.Double.self,
+                            forKey: .weightKg
+                        )
+                        self.durationS = try container.decodeIfPresent(
+                            Swift.Double.self,
+                            forKey: .durationS
+                        )
+                        self.distanceM = try container.decodeIfPresent(
+                            Swift.Double.self,
+                            forKey: .distanceM
+                        )
+                        self.rpe = try container.decodeIfPresent(
+                            Swift.Double.self,
+                            forKey: .rpe
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "kind",
+                            "reps",
+                            "repsMax",
+                            "weightKg",
+                            "durationS",
+                            "distanceM",
+                            "rpe"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/sets`.
+                public typealias setsPayload = [Components.Schemas.RoutineData.exercisesPayloadPayload.setsPayloadPayload]
+                /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/sets`.
+                public var sets: Components.Schemas.RoutineData.exercisesPayloadPayload.setsPayload
+                /// Creates a new `exercisesPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - exerciseId:
+                ///   - supersetGroup: Exercises with the same group form a superset
+                ///   - restS: Rest after each set
+                ///   - notes:
+                ///   - sets:
+                public init(
+                    exerciseId: Swift.String,
+                    supersetGroup: Swift.Int? = nil,
+                    restS: Swift.Int? = nil,
+                    notes: Swift.String? = nil,
+                    sets: Components.Schemas.RoutineData.exercisesPayloadPayload.setsPayload
+                ) {
+                    self.exerciseId = exerciseId
+                    self.supersetGroup = supersetGroup
+                    self.restS = restS
+                    self.notes = notes
+                    self.sets = sets
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case exerciseId
+                    case supersetGroup
+                    case restS
+                    case notes
+                    case sets
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.exerciseId = try container.decode(
+                        Swift.String.self,
+                        forKey: .exerciseId
+                    )
+                    self.supersetGroup = try container.decodeIfPresent(
+                        Swift.Int.self,
+                        forKey: .supersetGroup
+                    )
+                    self.restS = try container.decodeIfPresent(
+                        Swift.Int.self,
+                        forKey: .restS
+                    )
+                    self.notes = try container.decodeIfPresent(
+                        Swift.String.self,
+                        forKey: .notes
+                    )
+                    self.sets = try container.decode(
+                        Components.Schemas.RoutineData.exercisesPayloadPayload.setsPayload.self,
+                        forKey: .sets
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "exerciseId",
+                        "supersetGroup",
+                        "restS",
+                        "notes",
+                        "sets"
+                    ])
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/RoutineData/exercises`.
+            public typealias exercisesPayload = [Components.Schemas.RoutineData.exercisesPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/RoutineData/exercises`.
+            public var exercises: Components.Schemas.RoutineData.exercisesPayload
+            /// Creates a new `RoutineData`.
+            ///
+            /// - Parameters:
+            ///   - folderId: A routine folder; null: not in a folder
+            ///   - name:
+            ///   - notes:
+            ///   - sortOrder:
+            ///   - exercises:
+            public init(
+                folderId: Swift.String? = nil,
+                name: Swift.String,
+                notes: Swift.String? = nil,
+                sortOrder: Swift.Int? = nil,
+                exercises: Components.Schemas.RoutineData.exercisesPayload
+            ) {
+                self.folderId = folderId
+                self.name = name
+                self.notes = notes
+                self.sortOrder = sortOrder
+                self.exercises = exercises
+            }
+            public enum CodingKeys: String, CodingKey {
+                case folderId
+                case name
+                case notes
+                case sortOrder
+                case exercises
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.folderId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .folderId
+                )
+                self.name = try container.decode(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self.notes = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .notes
+                )
+                self.sortOrder = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .sortOrder
+                )
+                self.exercises = try container.decode(
+                    Components.Schemas.RoutineData.exercisesPayload.self,
+                    forKey: .exercises
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "folderId",
+                    "name",
+                    "notes",
+                    "sortOrder",
+                    "exercises"
+                ])
+            }
         }
         /// - Remark: Generated from `#/components/schemas/HealthStatus`.
         public struct HealthStatus: Codable, Hashable, Sendable {
@@ -3299,6 +3590,240 @@ extension Components {
                 case instructions
             }
         }
+        /// - Remark: Generated from `#/components/schemas/RoutineFolderList`.
+        public struct RoutineFolderList: Codable, Hashable, Sendable {
+            /// By sort order, then name
+            ///
+            /// - Remark: Generated from `#/components/schemas/RoutineFolderList/items`.
+            public var items: [Components.Schemas.RoutineFolder]
+            /// Creates a new `RoutineFolderList`.
+            ///
+            /// - Parameters:
+            ///   - items: By sort order, then name
+            public init(items: [Components.Schemas.RoutineFolder]) {
+                self.items = items
+            }
+            public enum CodingKeys: String, CodingKey {
+                case items
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/RoutineFolder`.
+        public struct RoutineFolder: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/RoutineFolder/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RoutineFolder/version`.
+            public var version: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/RoutineFolder/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RoutineFolder/sortOrder`.
+            public var sortOrder: Swift.Int
+            /// Creates a new `RoutineFolder`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - version:
+            ///   - name:
+            ///   - sortOrder:
+            public init(
+                id: Swift.String,
+                version: Swift.Int,
+                name: Swift.String,
+                sortOrder: Swift.Int
+            ) {
+                self.id = id
+                self.version = version
+                self.name = name
+                self.sortOrder = sortOrder
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case version
+                case name
+                case sortOrder
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/RoutineList`.
+        public struct RoutineList: Codable, Hashable, Sendable {
+            /// By sort order, then name
+            ///
+            /// - Remark: Generated from `#/components/schemas/RoutineList/items`.
+            public var items: [Components.Schemas.Routine]
+            /// Creates a new `RoutineList`.
+            ///
+            /// - Parameters:
+            ///   - items: By sort order, then name
+            public init(items: [Components.Schemas.Routine]) {
+                self.items = items
+            }
+            public enum CodingKeys: String, CodingKey {
+                case items
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/Routine`.
+        public struct Routine: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Routine/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Routine/version`.
+            public var version: Swift.Int
+            /// A routine folder; null: not in a folder
+            ///
+            /// - Remark: Generated from `#/components/schemas/Routine/folderId`.
+            public var folderId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Routine/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Routine/notes`.
+            public var notes: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Routine/sortOrder`.
+            public var sortOrder: Swift.Int
+            /// An exercise of a routine, in routine order
+            ///
+            /// - Remark: Generated from `#/components/schemas/Routine/exercisesPayload`.
+            public struct exercisesPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Routine/exercisesPayload/exerciseId`.
+                public var exerciseId: Swift.String
+                /// Exercises with the same group form a superset
+                ///
+                /// - Remark: Generated from `#/components/schemas/Routine/exercisesPayload/supersetGroup`.
+                public var supersetGroup: Swift.Int?
+                /// Rest after each set
+                ///
+                /// - Remark: Generated from `#/components/schemas/Routine/exercisesPayload/restS`.
+                public var restS: Swift.Int?
+                /// - Remark: Generated from `#/components/schemas/Routine/exercisesPayload/notes`.
+                public var notes: Swift.String?
+                /// A target set of a routine exercise
+                ///
+                /// - Remark: Generated from `#/components/schemas/Routine/exercisesPayload/setsPayload`.
+                public struct setsPayloadPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/Routine/exercisesPayload/setsPayload/kind`.
+                    public var kind: Components.Schemas.WorkoutSetKind
+                    /// Target reps, or the lower end of a range
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/Routine/exercisesPayload/setsPayload/reps`.
+                    public var reps: Swift.Int?
+                    /// Upper end of a rep range
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/Routine/exercisesPayload/setsPayload/repsMax`.
+                    public var repsMax: Swift.Int?
+                    /// - Remark: Generated from `#/components/schemas/Routine/exercisesPayload/setsPayload/weightKg`.
+                    public var weightKg: Swift.Double?
+                    /// - Remark: Generated from `#/components/schemas/Routine/exercisesPayload/setsPayload/durationS`.
+                    public var durationS: Swift.Double?
+                    /// - Remark: Generated from `#/components/schemas/Routine/exercisesPayload/setsPayload/distanceM`.
+                    public var distanceM: Swift.Double?
+                    /// - Remark: Generated from `#/components/schemas/Routine/exercisesPayload/setsPayload/rpe`.
+                    public var rpe: Swift.Double?
+                    /// Creates a new `setsPayloadPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - kind:
+                    ///   - reps: Target reps, or the lower end of a range
+                    ///   - repsMax: Upper end of a rep range
+                    ///   - weightKg:
+                    ///   - durationS:
+                    ///   - distanceM:
+                    ///   - rpe:
+                    public init(
+                        kind: Components.Schemas.WorkoutSetKind,
+                        reps: Swift.Int? = nil,
+                        repsMax: Swift.Int? = nil,
+                        weightKg: Swift.Double? = nil,
+                        durationS: Swift.Double? = nil,
+                        distanceM: Swift.Double? = nil,
+                        rpe: Swift.Double? = nil
+                    ) {
+                        self.kind = kind
+                        self.reps = reps
+                        self.repsMax = repsMax
+                        self.weightKg = weightKg
+                        self.durationS = durationS
+                        self.distanceM = distanceM
+                        self.rpe = rpe
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case kind
+                        case reps
+                        case repsMax
+                        case weightKg
+                        case durationS
+                        case distanceM
+                        case rpe
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/Routine/exercisesPayload/sets`.
+                public typealias setsPayload = [Components.Schemas.Routine.exercisesPayloadPayload.setsPayloadPayload]
+                /// - Remark: Generated from `#/components/schemas/Routine/exercisesPayload/sets`.
+                public var sets: Components.Schemas.Routine.exercisesPayloadPayload.setsPayload
+                /// Creates a new `exercisesPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - exerciseId:
+                ///   - supersetGroup: Exercises with the same group form a superset
+                ///   - restS: Rest after each set
+                ///   - notes:
+                ///   - sets:
+                public init(
+                    exerciseId: Swift.String,
+                    supersetGroup: Swift.Int? = nil,
+                    restS: Swift.Int? = nil,
+                    notes: Swift.String? = nil,
+                    sets: Components.Schemas.Routine.exercisesPayloadPayload.setsPayload
+                ) {
+                    self.exerciseId = exerciseId
+                    self.supersetGroup = supersetGroup
+                    self.restS = restS
+                    self.notes = notes
+                    self.sets = sets
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case exerciseId
+                    case supersetGroup
+                    case restS
+                    case notes
+                    case sets
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Routine/exercises`.
+            public typealias exercisesPayload = [Components.Schemas.Routine.exercisesPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/Routine/exercises`.
+            public var exercises: Components.Schemas.Routine.exercisesPayload
+            /// Creates a new `Routine`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - version:
+            ///   - folderId: A routine folder; null: not in a folder
+            ///   - name:
+            ///   - notes:
+            ///   - sortOrder:
+            ///   - exercises:
+            public init(
+                id: Swift.String,
+                version: Swift.Int,
+                folderId: Swift.String? = nil,
+                name: Swift.String,
+                notes: Swift.String? = nil,
+                sortOrder: Swift.Int,
+                exercises: Components.Schemas.Routine.exercisesPayload
+            ) {
+                self.id = id
+                self.version = version
+                self.folderId = folderId
+                self.name = name
+                self.notes = notes
+                self.sortOrder = sortOrder
+                self.exercises = exercises
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case version
+                case folderId
+                case name
+                case notes
+                case sortOrder
+                case exercises
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/WorkoutList`.
         public struct WorkoutList: Codable, Hashable, Sendable {
             /// Newest first
@@ -4728,182 +5253,6 @@ extension Components {
                 case value
                 case source
                 case externalId
-            }
-        }
-        /// - Remark: Generated from `#/components/schemas/RoutineFolderData`.
-        public struct RoutineFolderData: Codable, Hashable, Sendable {
-            /// - Remark: Generated from `#/components/schemas/RoutineFolderData/name`.
-            public var name: Swift.String
-            /// - Remark: Generated from `#/components/schemas/RoutineFolderData/sortOrder`.
-            public var sortOrder: Swift.Int
-            /// Creates a new `RoutineFolderData`.
-            ///
-            /// - Parameters:
-            ///   - name:
-            ///   - sortOrder:
-            public init(
-                name: Swift.String,
-                sortOrder: Swift.Int
-            ) {
-                self.name = name
-                self.sortOrder = sortOrder
-            }
-            public enum CodingKeys: String, CodingKey {
-                case name
-                case sortOrder
-            }
-        }
-        /// - Remark: Generated from `#/components/schemas/RoutineData`.
-        public struct RoutineData: Codable, Hashable, Sendable {
-            /// A routine folder; null: not in a folder
-            ///
-            /// - Remark: Generated from `#/components/schemas/RoutineData/folderId`.
-            public var folderId: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/RoutineData/name`.
-            public var name: Swift.String
-            /// - Remark: Generated from `#/components/schemas/RoutineData/notes`.
-            public var notes: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/RoutineData/sortOrder`.
-            public var sortOrder: Swift.Int
-            /// An exercise of a routine, in routine order
-            ///
-            /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload`.
-            public struct exercisesPayloadPayload: Codable, Hashable, Sendable {
-                /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/exerciseId`.
-                public var exerciseId: Swift.String
-                /// Exercises with the same group form a superset
-                ///
-                /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/supersetGroup`.
-                public var supersetGroup: Swift.Int?
-                /// Rest after each set
-                ///
-                /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/restS`.
-                public var restS: Swift.Int?
-                /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/notes`.
-                public var notes: Swift.String?
-                /// A target set of a routine exercise
-                ///
-                /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/setsPayload`.
-                public struct setsPayloadPayload: Codable, Hashable, Sendable {
-                    /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/setsPayload/kind`.
-                    public var kind: Components.Schemas.WorkoutSetKind
-                    /// Target reps, or the lower end of a range
-                    ///
-                    /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/setsPayload/reps`.
-                    public var reps: Swift.Int?
-                    /// Upper end of a rep range
-                    ///
-                    /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/setsPayload/repsMax`.
-                    public var repsMax: Swift.Int?
-                    /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/setsPayload/weightKg`.
-                    public var weightKg: Swift.Double?
-                    /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/setsPayload/durationS`.
-                    public var durationS: Swift.Double?
-                    /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/setsPayload/distanceM`.
-                    public var distanceM: Swift.Double?
-                    /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/setsPayload/rpe`.
-                    public var rpe: Swift.Double?
-                    /// Creates a new `setsPayloadPayload`.
-                    ///
-                    /// - Parameters:
-                    ///   - kind:
-                    ///   - reps: Target reps, or the lower end of a range
-                    ///   - repsMax: Upper end of a rep range
-                    ///   - weightKg:
-                    ///   - durationS:
-                    ///   - distanceM:
-                    ///   - rpe:
-                    public init(
-                        kind: Components.Schemas.WorkoutSetKind,
-                        reps: Swift.Int? = nil,
-                        repsMax: Swift.Int? = nil,
-                        weightKg: Swift.Double? = nil,
-                        durationS: Swift.Double? = nil,
-                        distanceM: Swift.Double? = nil,
-                        rpe: Swift.Double? = nil
-                    ) {
-                        self.kind = kind
-                        self.reps = reps
-                        self.repsMax = repsMax
-                        self.weightKg = weightKg
-                        self.durationS = durationS
-                        self.distanceM = distanceM
-                        self.rpe = rpe
-                    }
-                    public enum CodingKeys: String, CodingKey {
-                        case kind
-                        case reps
-                        case repsMax
-                        case weightKg
-                        case durationS
-                        case distanceM
-                        case rpe
-                    }
-                }
-                /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/sets`.
-                public typealias setsPayload = [Components.Schemas.RoutineData.exercisesPayloadPayload.setsPayloadPayload]
-                /// - Remark: Generated from `#/components/schemas/RoutineData/exercisesPayload/sets`.
-                public var sets: Components.Schemas.RoutineData.exercisesPayloadPayload.setsPayload
-                /// Creates a new `exercisesPayloadPayload`.
-                ///
-                /// - Parameters:
-                ///   - exerciseId:
-                ///   - supersetGroup: Exercises with the same group form a superset
-                ///   - restS: Rest after each set
-                ///   - notes:
-                ///   - sets:
-                public init(
-                    exerciseId: Swift.String,
-                    supersetGroup: Swift.Int? = nil,
-                    restS: Swift.Int? = nil,
-                    notes: Swift.String? = nil,
-                    sets: Components.Schemas.RoutineData.exercisesPayloadPayload.setsPayload
-                ) {
-                    self.exerciseId = exerciseId
-                    self.supersetGroup = supersetGroup
-                    self.restS = restS
-                    self.notes = notes
-                    self.sets = sets
-                }
-                public enum CodingKeys: String, CodingKey {
-                    case exerciseId
-                    case supersetGroup
-                    case restS
-                    case notes
-                    case sets
-                }
-            }
-            /// - Remark: Generated from `#/components/schemas/RoutineData/exercises`.
-            public typealias exercisesPayload = [Components.Schemas.RoutineData.exercisesPayloadPayload]
-            /// - Remark: Generated from `#/components/schemas/RoutineData/exercises`.
-            public var exercises: Components.Schemas.RoutineData.exercisesPayload
-            /// Creates a new `RoutineData`.
-            ///
-            /// - Parameters:
-            ///   - folderId: A routine folder; null: not in a folder
-            ///   - name:
-            ///   - notes:
-            ///   - sortOrder:
-            ///   - exercises:
-            public init(
-                folderId: Swift.String? = nil,
-                name: Swift.String,
-                notes: Swift.String? = nil,
-                sortOrder: Swift.Int,
-                exercises: Components.Schemas.RoutineData.exercisesPayload
-            ) {
-                self.folderId = folderId
-                self.name = name
-                self.notes = notes
-                self.sortOrder = sortOrder
-                self.exercises = exercises
-            }
-            public enum CodingKeys: String, CodingKey {
-                case folderId
-                case name
-                case notes
-                case sortOrder
-                case exercises
             }
         }
         /// - Remark: Generated from `#/components/schemas/WorkoutData`.

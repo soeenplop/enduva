@@ -154,3 +154,20 @@ export const WorkoutList = z
   .object({ items: z.array(WorkoutSummary).meta({ description: 'Newest first' }), nextOffset: z.int().nullable() })
   .meta({ id: 'WorkoutList' });
 export type WorkoutList = z.output<typeof WorkoutList>;
+
+// REST view of routines and folders (task 2.2), for the web routine editor. A write replaces the whole state, like a
+// sync upsert, and an edit or delete needs `If-Match: "<version>"`.
+
+export const RoutineFolder = z.object({ ...synced, ...RoutineFolderData.shape }).meta({ id: 'RoutineFolder' });
+export type RoutineFolder = z.output<typeof RoutineFolder>;
+export const RoutineFolderList = z
+  .object({ items: z.array(RoutineFolder).meta({ description: 'By sort order, then name' }) })
+  .meta({ id: 'RoutineFolderList' });
+export type RoutineFolderList = z.output<typeof RoutineFolderList>;
+
+export const Routine = z.object({ ...synced, ...RoutineData.shape }).meta({ id: 'Routine' });
+export type Routine = z.output<typeof Routine>;
+export const RoutineList = z
+  .object({ items: z.array(Routine).meta({ description: 'By sort order, then name' }) })
+  .meta({ id: 'RoutineList' });
+export type RoutineList = z.output<typeof RoutineList>;

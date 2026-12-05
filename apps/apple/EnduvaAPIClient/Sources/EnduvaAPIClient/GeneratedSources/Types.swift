@@ -229,6 +229,56 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/exercises/{id}`.
     /// - Remark: Generated from `#/paths//v1/exercises/{id}/delete(deleteExercise)`.
     func deleteExercise(_ input: Operations.deleteExercise.Input) async throws -> Operations.deleteExercise.Output
+    /// The user’s routinefolders
+    ///
+    /// - Remark: HTTP `GET /v1/routine-folders`.
+    /// - Remark: Generated from `#/paths//v1/routine-folders/get(listRoutineFolders)`.
+    func listRoutineFolders(_ input: Operations.listRoutineFolders.Input) async throws -> Operations.listRoutineFolders.Output
+    /// Create a routinefolder
+    ///
+    /// - Remark: HTTP `POST /v1/routine-folders`.
+    /// - Remark: Generated from `#/paths//v1/routine-folders/post(createRoutineFolder)`.
+    func createRoutineFolder(_ input: Operations.createRoutineFolder.Input) async throws -> Operations.createRoutineFolder.Output
+    /// A routinefolder
+    ///
+    /// - Remark: HTTP `GET /v1/routine-folders/{id}`.
+    /// - Remark: Generated from `#/paths//v1/routine-folders/{id}/get(getRoutineFolder)`.
+    func getRoutineFolder(_ input: Operations.getRoutineFolder.Input) async throws -> Operations.getRoutineFolder.Output
+    /// Replace a routinefolder
+    ///
+    /// - Remark: HTTP `PUT /v1/routine-folders/{id}`.
+    /// - Remark: Generated from `#/paths//v1/routine-folders/{id}/put(replaceRoutineFolder)`.
+    func replaceRoutineFolder(_ input: Operations.replaceRoutineFolder.Input) async throws -> Operations.replaceRoutineFolder.Output
+    /// Delete a routinefolder (a tombstone that devices pull)
+    ///
+    /// - Remark: HTTP `DELETE /v1/routine-folders/{id}`.
+    /// - Remark: Generated from `#/paths//v1/routine-folders/{id}/delete(deleteRoutineFolder)`.
+    func deleteRoutineFolder(_ input: Operations.deleteRoutineFolder.Input) async throws -> Operations.deleteRoutineFolder.Output
+    /// The user’s routines
+    ///
+    /// - Remark: HTTP `GET /v1/routines`.
+    /// - Remark: Generated from `#/paths//v1/routines/get(listRoutines)`.
+    func listRoutines(_ input: Operations.listRoutines.Input) async throws -> Operations.listRoutines.Output
+    /// Create a routine
+    ///
+    /// - Remark: HTTP `POST /v1/routines`.
+    /// - Remark: Generated from `#/paths//v1/routines/post(createRoutine)`.
+    func createRoutine(_ input: Operations.createRoutine.Input) async throws -> Operations.createRoutine.Output
+    /// A routine
+    ///
+    /// - Remark: HTTP `GET /v1/routines/{id}`.
+    /// - Remark: Generated from `#/paths//v1/routines/{id}/get(getRoutine)`.
+    func getRoutine(_ input: Operations.getRoutine.Input) async throws -> Operations.getRoutine.Output
+    /// Replace a routine
+    ///
+    /// - Remark: HTTP `PUT /v1/routines/{id}`.
+    /// - Remark: Generated from `#/paths//v1/routines/{id}/put(replaceRoutine)`.
+    func replaceRoutine(_ input: Operations.replaceRoutine.Input) async throws -> Operations.replaceRoutine.Output
+    /// Delete a routine (a tombstone that devices pull)
+    ///
+    /// - Remark: HTTP `DELETE /v1/routines/{id}`.
+    /// - Remark: Generated from `#/paths//v1/routines/{id}/delete(deleteRoutine)`.
+    func deleteRoutine(_ input: Operations.deleteRoutine.Input) async throws -> Operations.deleteRoutine.Output
     /// The user’s strength workouts, newest first
     ///
     /// - Remark: HTTP `GET /v1/workouts`.
@@ -801,6 +851,128 @@ extension APIProtocol {
         headers: Operations.deleteExercise.Input.Headers = .init()
     ) async throws -> Operations.deleteExercise.Output {
         try await deleteExercise(Operations.deleteExercise.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// The user’s routinefolders
+    ///
+    /// - Remark: HTTP `GET /v1/routine-folders`.
+    /// - Remark: Generated from `#/paths//v1/routine-folders/get(listRoutineFolders)`.
+    public func listRoutineFolders(headers: Operations.listRoutineFolders.Input.Headers = .init()) async throws -> Operations.listRoutineFolders.Output {
+        try await listRoutineFolders(Operations.listRoutineFolders.Input(headers: headers))
+    }
+    /// Create a routinefolder
+    ///
+    /// - Remark: HTTP `POST /v1/routine-folders`.
+    /// - Remark: Generated from `#/paths//v1/routine-folders/post(createRoutineFolder)`.
+    public func createRoutineFolder(
+        headers: Operations.createRoutineFolder.Input.Headers = .init(),
+        body: Operations.createRoutineFolder.Input.Body
+    ) async throws -> Operations.createRoutineFolder.Output {
+        try await createRoutineFolder(Operations.createRoutineFolder.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// A routinefolder
+    ///
+    /// - Remark: HTTP `GET /v1/routine-folders/{id}`.
+    /// - Remark: Generated from `#/paths//v1/routine-folders/{id}/get(getRoutineFolder)`.
+    public func getRoutineFolder(
+        path: Operations.getRoutineFolder.Input.Path,
+        headers: Operations.getRoutineFolder.Input.Headers = .init()
+    ) async throws -> Operations.getRoutineFolder.Output {
+        try await getRoutineFolder(Operations.getRoutineFolder.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Replace a routinefolder
+    ///
+    /// - Remark: HTTP `PUT /v1/routine-folders/{id}`.
+    /// - Remark: Generated from `#/paths//v1/routine-folders/{id}/put(replaceRoutineFolder)`.
+    public func replaceRoutineFolder(
+        path: Operations.replaceRoutineFolder.Input.Path,
+        headers: Operations.replaceRoutineFolder.Input.Headers,
+        body: Operations.replaceRoutineFolder.Input.Body
+    ) async throws -> Operations.replaceRoutineFolder.Output {
+        try await replaceRoutineFolder(Operations.replaceRoutineFolder.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete a routinefolder (a tombstone that devices pull)
+    ///
+    /// - Remark: HTTP `DELETE /v1/routine-folders/{id}`.
+    /// - Remark: Generated from `#/paths//v1/routine-folders/{id}/delete(deleteRoutineFolder)`.
+    public func deleteRoutineFolder(
+        path: Operations.deleteRoutineFolder.Input.Path,
+        headers: Operations.deleteRoutineFolder.Input.Headers
+    ) async throws -> Operations.deleteRoutineFolder.Output {
+        try await deleteRoutineFolder(Operations.deleteRoutineFolder.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// The user’s routines
+    ///
+    /// - Remark: HTTP `GET /v1/routines`.
+    /// - Remark: Generated from `#/paths//v1/routines/get(listRoutines)`.
+    public func listRoutines(headers: Operations.listRoutines.Input.Headers = .init()) async throws -> Operations.listRoutines.Output {
+        try await listRoutines(Operations.listRoutines.Input(headers: headers))
+    }
+    /// Create a routine
+    ///
+    /// - Remark: HTTP `POST /v1/routines`.
+    /// - Remark: Generated from `#/paths//v1/routines/post(createRoutine)`.
+    public func createRoutine(
+        headers: Operations.createRoutine.Input.Headers = .init(),
+        body: Operations.createRoutine.Input.Body
+    ) async throws -> Operations.createRoutine.Output {
+        try await createRoutine(Operations.createRoutine.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// A routine
+    ///
+    /// - Remark: HTTP `GET /v1/routines/{id}`.
+    /// - Remark: Generated from `#/paths//v1/routines/{id}/get(getRoutine)`.
+    public func getRoutine(
+        path: Operations.getRoutine.Input.Path,
+        headers: Operations.getRoutine.Input.Headers = .init()
+    ) async throws -> Operations.getRoutine.Output {
+        try await getRoutine(Operations.getRoutine.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Replace a routine
+    ///
+    /// - Remark: HTTP `PUT /v1/routines/{id}`.
+    /// - Remark: Generated from `#/paths//v1/routines/{id}/put(replaceRoutine)`.
+    public func replaceRoutine(
+        path: Operations.replaceRoutine.Input.Path,
+        headers: Operations.replaceRoutine.Input.Headers,
+        body: Operations.replaceRoutine.Input.Body
+    ) async throws -> Operations.replaceRoutine.Output {
+        try await replaceRoutine(Operations.replaceRoutine.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete a routine (a tombstone that devices pull)
+    ///
+    /// - Remark: HTTP `DELETE /v1/routines/{id}`.
+    /// - Remark: Generated from `#/paths//v1/routines/{id}/delete(deleteRoutine)`.
+    public func deleteRoutine(
+        path: Operations.deleteRoutine.Input.Path,
+        headers: Operations.deleteRoutine.Input.Headers
+    ) async throws -> Operations.deleteRoutine.Output {
+        try await deleteRoutine(Operations.deleteRoutine.Input(
             path: path,
             headers: headers
         ))
