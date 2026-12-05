@@ -82,6 +82,17 @@ const glitchtipDsn = z
   .transform((value) => (value === '' ? undefined : value))
   .optional();
 
+/**
+ * Shared secret of the web server's SSR calls (public share page): with it, the API buckets throttling by the visitor
+ * IP the web server forwards instead of the web container's own address (`src/client-ip.ts`). Empty or unset: the
+ * forwarded IP is ignored.
+ */
+const internalClientIpSecret = z
+  .string()
+  .refine((value) => value === '' || value.length >= 32, { error: 'must be at least 32 characters, or empty' })
+  .transform((value) => (value === '' ? undefined : value))
+  .optional();
+
 const loopbackHosts = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 /** An exact issuer or project URL: https (plain http only on a loopback host), no trailing slash, query, fragment or credentials. */
@@ -261,6 +272,8 @@ export const envSchema = z
     AUTH_JWT_ALGORITHM: z.enum(['ES256', 'RS256']).default('ES256'),
     /** Trusted ingress proxies (addresses/CIDRs). Empty: `X-Forwarded-For` is ignored and the socket peer is the client. */
     TRUST_PROXY: trustedProxies.default([]),
+    /** Never logged. */
+    INTERNAL_CLIENT_IP_SECRET: internalClientIpSecret,
     /** Requests per client IP, endpoint and window. */
     THROTTLE_LIMIT: positiveInt.default(100),
     THROTTLE_TTL_SECONDS: positiveInt.default(60),

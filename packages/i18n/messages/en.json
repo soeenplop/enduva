@@ -438,5 +438,17 @@
   "privacy_zones_error_limit": "You have reached the maximum of {max} privacy zones.",
   "privacy_zones_error_not_found": "This privacy zone no longer exists.",
   "privacy_zones_error_unavailable": "Privacy zones are unavailable right now. Try again later.",
-  "privacy_zones_limit_reached": "Maximum of {max} privacy zones reached."
+  "privacy_zones_limit_reached": "Maximum of {max} privacy zones reached.",
+  "public_share_badge": "Shared activity",
+  "public_share_route_hidden_badge": "Route hidden",
+  "public_share_route_hidden_title": "Route map hidden",
+  "public_share_route_hidden_body": "The GPS route is not included in this shared activity.",
+  "public_share_route_empty_body": "No visible route segments are available for this shared activity.",
+  "public_share_hr_hidden_note": "Heart rate data is hidden in this share.",
+  "public_share_map_aria": "Shared activity route map",
+  "public_share_footer": "Shared via Enduva",
+  "public_share_not_found_title": "Shared activity unavailable",
+  "public_share_not_found_body": "This share link does not exist or has been revoked.",
+  "public_share_unavailable_title": "Couldn't load shared activity",
+  "public_share_unavailable_body": "Please try again in a moment."
 }

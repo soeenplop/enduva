@@ -67,3 +67,11 @@ export function glitchtipDsn(): string | undefined {
 export function appleWebClientId(): string {
   return env('ENDUVA_APPLE_CLIENT_ID') ?? 'de.enduva.web';
 }
+
+/**
+ * Shared secret with the API (`INTERNAL_CLIENT_IP_SECRET` there): SSR calls that the API throttles per client (public
+ * share page) send the visitor's IP with it, so visitors don't share the web container's bucket. Unset: not sent.
+ */
+export function internalClientIpSecret(): string | undefined {
+  return env('ENDUVA_INTERNAL_CLIENT_IP_SECRET');
+}

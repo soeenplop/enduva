@@ -14,6 +14,17 @@ export function decodeRoute(encoded: string | null | undefined): LngLat[] {
   }
 }
 
+/** Decodes multiple precision-5 encoded segment polylines, dropping empty or single-point segments. */
+export function decodeRouteSegments(encoded: readonly string[] | null | undefined): LngLat[][] {
+  if (encoded === null || encoded === undefined || encoded.length === 0) return [];
+  const segments: LngLat[][] = [];
+  for (const polyline of encoded) {
+    const coords = decodeRoute(polyline);
+    if (coords.length >= 2) segments.push(coords);
+  }
+  return segments;
+}
+
 /** Bounding box `[[minLng, minLat], [maxLng, maxLat]]` for MapLibre `fitBounds`, or `null` when empty. */
 export function routeBounds(coords: readonly LngLat[]): [[number, number], [number, number]] | null {
   const first = coords[0];
@@ -32,6 +43,64 @@ export function routeBounds(coords: readonly LngLat[]): [[number, number], [numb
     [minLng, minLat],
     [maxLng, maxLat],
   ];
+}
+
+/** Bounding box derived strictly from surviving redacted route segments, or `null` when empty. */
+export function multiSegmentBounds(
+  segments: readonly (readonly LngLat[])[],
+): [[number, number], [number, number]] | null {
+  let minLng = Number.POSITIVE_INFINITY;
+  let maxLng = Number.NEGATIVE_INFINITY;
+  let minLat = Number.POSITIVE_INFINITY;
+  let maxLat = Number.NEGATIVE_INFINITY;
+  let count = 0;
+  for (const segment of segments) {
+    if (segment.length < 2) continue;
+    for (const [lng, lat] of segment) {
+      if (lng < minLng) minLng = lng;
+      if (lng > maxLng) maxLng = lng;
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+      count += 1;
+    }
+  }
+  if (count === 0) return null;
+  return [
+    [minLng, minLat],
+    [maxLng, maxLat],
+  ];
+}
+
+export interface RouteSegmentsGeoJson {
+  readonly type: 'FeatureCollection';
+  readonly features: {
+    readonly type: 'Feature';
+    readonly properties: { readonly segmentIndex: number };
+    readonly geometry: {
+      readonly type: 'LineString';
+      readonly coordinates: [number, number][];
+    };
+  }[];
+}
+
+/**
+ * Builds a GeoJSON FeatureCollection of disjoint `LineString` features, one per surviving segment, so MapLibre never
+ * draws a connecting line across a redacted privacy zone.
+ */
+export function buildRouteSegmentsGeoJson(segments: readonly (readonly LngLat[])[]): RouteSegmentsGeoJson {
+  const features: RouteSegmentsGeoJson['features'] = [];
+  for (const segment of segments) {
+    if (segment.length < 2) continue;
+    features.push({
+      type: 'Feature',
+      properties: { segmentIndex: features.length },
+      geometry: {
+        type: 'LineString',
+        coordinates: segment.map(([lng, lat]) => [lng, lat]),
+      },
+    });
+  }
+  return { type: 'FeatureCollection', features };
 }
 
 export const FIRST_PARTY_MAP_PROTOCOL = 'enduva-tile';
@@ -191,4 +260,77 @@ export function projectRouteSvg(
   const projected = coords.map(project);
   const path = projected.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x} ${p.y}`).join(' ');
   return { path, start: projected[0]!, finish: projected.at(-1)! };
+}
+
+export interface SvgMultiSegmentProjection {
+  readonly paths: readonly string[];
+}
+
+/**
+ * Equirectangular projection for multi-segment redacted routes (SVG fallback when WebGL or the tile proxy is
+ * unavailable). Projects strictly from surviving segments and emits one disjoint SVG path per segment.
+ */
+export function projectRouteSegmentsSvg(
+  segments: readonly (readonly LngLat[])[],
+  width: number,
+  height: number,
+  padding = 24,
+): SvgMultiSegmentProjection | null {
+  const valid = segments.filter((segment) => segment.length >= 2);
+  const bounds = multiSegmentBounds(valid);
+  if (bounds === null) return null;
+  const [[minLng, minLat], [maxLng, maxLat]] = bounds;
+  const midLatRad = (((minLat + maxLat) / 2) * Math.PI) / 180;
+  const cosLat = Math.max(0.1, Math.cos(midLatRad));
+  const spanX = Math.max((maxLng - minLng) * cosLat, 1e-6);
+  const spanY = Math.max(maxLat - minLat, 1e-6);
+  const innerW = Math.max(1, width - padding * 2);
+  const innerH = Math.max(1, height - padding * 2);
+  const scale = Math.min(innerW / spanX, innerH / spanY);
+  const offsetX = padding + (innerW - spanX * scale) / 2;
+  const offsetY = padding + (innerH - spanY * scale) / 2;
+
+  const project = ([lng, lat]: LngLat) => ({
+    x: Number((offsetX + (lng - minLng) * cosLat * scale).toFixed(1)),
+    y: Number((offsetY + (maxLat - lat) * scale).toFixed(1)),
+  });
+
+  const paths = valid.map((segment) =>
+    segment
+      .map(project)
+      .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x} ${p.y}`)
+      .join(' '),
+  );
+  return { paths };
+}
+
+// Ref-counted registry of active first-party tile proxy origins shared across concurrent MapLibre instances
+// (e.g. activity detail map + share preview map mounted on the same page).
+const activeOriginRefs = new Map<string, number>();
+let protocolRegistered = false;
+
+export function acquireFirstPartyProtocol(
+  maplibregl: typeof import('maplibre-gl'),
+  allowedOrigin: string,
+  timeoutMs: number,
+): () => void {
+  activeOriginRefs.set(allowedOrigin, (activeOriginRefs.get(allowedOrigin) ?? 0) + 1);
+  if (!protocolRegistered) {
+    maplibregl.addProtocol(FIRST_PARTY_MAP_PROTOCOL, (params, abortController) =>
+      fetchFirstPartyMapResource(params, abortController, new Set(activeOriginRefs.keys()), fetch, timeoutMs),
+    );
+    protocolRegistered = true;
+  }
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const next = (activeOriginRefs.get(allowedOrigin) ?? 1) - 1;
+    if (next <= 0) activeOriginRefs.delete(allowedOrigin);
+    else activeOriginRefs.set(allowedOrigin, next);
+    if (activeOriginRefs.size === 0 && protocolRegistered) {
+      maplibregl.removeProtocol(FIRST_PARTY_MAP_PROTOCOL);
+      protocolRegistered = false;
+    }
+  };
 }

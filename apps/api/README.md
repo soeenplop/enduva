@@ -34,6 +34,7 @@ process with exit code 1 and a list of the offending variable names (never their
 | `NODE_ENV` | `development` | `development`, `test` or `production` |
 | `HOST` / `PORT` | `0.0.0.0` / `3000` | |
 | `LOG_LEVEL` | `info` | pino level, or `silent` |
+| `INTERNAL_CLIENT_IP_SECRET` | empty | Shared with the web server (32+ characters): with it, a forwarded visitor IP counts for throttling (see Client IPs). Empty ignores forwarded IPs. Never logged |
 | `TRUST_PROXY` | empty | Comma-separated IPs/CIDRs of the ingress peers whose `X-Forwarded-For` is honoured: Traefik's own address(es), or a subnet that only trusted proxies can join. **Not** the subnet of Dokploy's `dokploy-network`, `uniquelocal` or `linklocal` (see Client IPs). Empty trusts none. No hop counts |
 | `THROTTLE_LIMIT` / `THROTTLE_TTL_SECONDS` | `100` / `60` | Requests per client IP **and endpoint** per window (see Throttling) |
 | `AUTH_ISSUER` | required | Supabase Auth issuer, compared exactly with a token's `iss`: `https://<project-ref>.supabase.co/auth/v1`, locally `http://127.0.0.1:54321/auth/v1`. https only, except on a loopback host; no trailing slash. The JWKS comes from `<issuer>/.well-known/jwks.json` |
@@ -181,6 +182,9 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   Traefik's address(es) on the network it shares with the API, pinned so a recreated container keeps them, or a
   dedicated subnet that only Traefik is attached to besides the API. The production value is set with the deploy
   (0.12c).
+  The web server's SSR calls (public share page) come from the web container, so it forwards the visitor's IP in
+  `x-enduva-client-ip` with `x-enduva-internal-secret`; the throttler uses that IP only when the secret matches
+  `INTERNAL_CLIENT_IP_SECRET` ([`src/client-ip.ts`](src/client-ip.ts)).
 - **Database:** one pg pool on `DATABASE_URL` ([ADR-0002](../../docs/adr/0002-db-access-and-rls.md)). It connects
   lazily, so the API starts and stays live while the database is down. A request whose `claims` were set by the
   auth guard runs its handler in **one** `withUserTx` transaction as `enduva_api`, with the claims set

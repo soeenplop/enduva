@@ -1,7 +1,7 @@
 import type { ErrorEvent } from '@sentry/core';
 import { describe, expect, test } from 'vitest';
 
-import { FILTERED, privacyOptions, scrubBreadcrumb, scrubEvent, scrubUrl } from '../src/index.js';
+import { FILTERED, isPublicSharePath, privacyOptions, scrubBreadcrumb, scrubEvent, scrubUrl } from '../src/index.js';
 
 const jwt = 'eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJhYmMifQ.c2lnbmF0dXJl';
 const userId = '6f1c2b8e-5a4d-4c3b-9e2f-1a2b3c4d5e6f';
@@ -145,6 +145,49 @@ describe('scrubEvent', () => {
     );
   });
 
+  test('redacts public share tokens in the request URL and transaction', () => {
+    const token = 'a'.repeat(43);
+    const scrubbed = scrubEvent({
+      type: undefined,
+      transaction: `/s/${token}`,
+      request: { method: 'GET', url: `https://app.enduva.de/s/${token}?ref=x` },
+    });
+    expect(scrubbed.transaction).toBe('/s/[redacted]');
+    expect(scrubbed.request).toEqual({ method: 'GET', url: 'https://app.enduva.de/s/[redacted]' });
+    expect(scrubUrl(`http://api:3000/v1/shares/${token}`)).toBe('http://api:3000/v1/shares/[redacted]');
+    // Route templates and other paths stay readable.
+    expect(scrubUrl('/v1/shares/:token')).toBe('/v1/shares/:token');
+    expect(scrubUrl('/s/$token')).toBe('/s/$token');
+    expect(scrubUrl('/settings/sharing')).toBe('/settings/sharing');
+  });
+
+  test('redacts share tokens in case and percent-encoded route variants, like the router matches them', () => {
+    const token = 'c'.repeat(43);
+    const scrubbed = scrubEvent({
+      type: undefined,
+      transaction: `/%73/${token}`,
+      request: { method: 'GET', url: `https://app.enduva.de/S/${token}` },
+    });
+    expect(scrubbed.transaction).toBe('/%73/[redacted]');
+    expect(scrubbed.request).toEqual({ method: 'GET', url: 'https://app.enduva.de/S/[redacted]' });
+    expect(scrubUrl(`/%53/${token}/`)).toBe('/%53/[redacted]/');
+    expect(scrubUrl(`//s//${token}`)).toBe('//s//[redacted]');
+    expect(scrubUrl(`/s%2F${token}`)).toBe('/[redacted]');
+    expect(scrubUrl(`/s/%${token}`)).toBe('/s/[redacted]');
+    expect(scrubUrl(`https://api.enduva.de/V1/%53hares/${token}`)).toBe('https://api.enduva.de/V1/%53hares/[redacted]');
+    expect(scrubUrl(`/v1%2Fshares%2F${token}`)).toBe('/[redacted]');
+    // A host named `s` is not a path segment.
+    expect(scrubUrl('https://s/settings')).toBe('https://s/settings');
+    expect(scrubUrl('/S/$token')).toBe('/S/$token');
+  });
+
+  test('isPublicSharePath matches the share route like the router', () => {
+    for (const path of ['/s', '/s/', '/s/abc', '/S/abc', '/%73/abc', '/%53', '//s/abc', '/s%2Fabc'])
+      expect(isPublicSharePath(path), path).toBe(true);
+    for (const path of ['/', '/settings', '/sessions/abc', '/%zz/abc', '/x/s/abc'])
+      expect(isPublicSharePath(path), path).toBe(false);
+  });
+
   test('does not change the input event', () => {
     expect(apiEvent.request?.data).toBe(JSON.stringify(health));
   });
@@ -165,6 +208,33 @@ describe('scrubBreadcrumb', () => {
     expect(
       scrubBreadcrumb({ category: 'navigation', data: { from: '/auth/callback#access_token=x', to: '/?code=y' } }),
     ).toEqual({ category: 'navigation', data: { from: '/auth/callback', to: '/' } });
+  });
+
+  test('redacts share tokens in navigation and fetch breadcrumbs', () => {
+    const token = 'b'.repeat(43);
+    expect(scrubBreadcrumb({ category: 'navigation', data: { from: '/', to: `/s/${token}` } })).toEqual({
+      category: 'navigation',
+      data: { from: '/', to: '/s/[redacted]' },
+    });
+    expect(
+      scrubBreadcrumb({ category: 'fetch', data: { method: 'GET', url: `/_serverFn/x?payload=/s/${token}` } }),
+    ).toEqual({ category: 'fetch', data: { method: 'GET', url: '/_serverFn/x' } });
+    expect(scrubBreadcrumb({ category: 'fetch', data: { url: `https://api.enduva.de/v1/shares/${token}` } })).toEqual({
+      category: 'fetch',
+      data: { url: 'https://api.enduva.de/v1/shares/[redacted]' },
+    });
+  });
+
+  test('redacts share tokens in case and percent-encoded breadcrumb URLs', () => {
+    const token = 'd'.repeat(43);
+    expect(scrubBreadcrumb({ category: 'navigation', data: { from: `/S/${token}`, to: `/%73/${token}` } })).toEqual({
+      category: 'navigation',
+      data: { from: '/S/[redacted]', to: '/%73/[redacted]' },
+    });
+    expect(scrubBreadcrumb({ category: 'fetch', data: { url: `http://api:3000/V1/SHARES/${token}` } })).toEqual({
+      category: 'fetch',
+      data: { url: 'http://api:3000/V1/SHARES/[redacted]' },
+    });
   });
 });
 

@@ -1,8 +1,8 @@
-import type { Activity, ActivityStreams } from '@enduva/api-client';
+import type { Activity } from '@enduva/api-client';
 import { useMemo, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { buildLapRows, buildSplitRows } from './charts';
+import { buildLapRows, buildSplitRows, type SplitInput } from './charts';
 import { formatClock, formatDistance, formatSpeedForSport, paceUnitM } from './format';
 import type { ActivitySport } from './model';
 import { box } from './ui';
@@ -12,10 +12,12 @@ export function SplitsTable({
   splits,
   laps,
   sport,
+  showHeartRate = true,
 }: Readonly<{
-  splits: readonly ActivityStreams['splits'][number][];
+  splits: readonly SplitInput[];
   laps: readonly Activity['laps'][number][];
   sport: ActivitySport;
+  showHeartRate?: boolean;
 }>) {
   const locale = getLocale();
   const hasSplits = splits.length > 0;
@@ -79,9 +81,11 @@ export function SplitsTable({
                 <th scope="col" className="py-2 pr-3">
                   {isRide ? m.activity_splits_col_speed() : m.activity_splits_col_pace()}
                 </th>
-                <th scope="col" className="py-2 text-right">
-                  {m.activity_splits_col_hr()}
-                </th>
+                {showHeartRate && (
+                  <th scope="col" className="py-2 text-right">
+                    {m.activity_splits_col_hr()}
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-border text-body-md tabular-nums">
@@ -113,9 +117,11 @@ export function SplitsTable({
                         )}
                       </div>
                     </td>
-                    <td className="py-2 text-right">
-                      {row.avgHeartRate === null ? '—' : `${Math.round(row.avgHeartRate)} bpm`}
-                    </td>
+                    {showHeartRate && (
+                      <td className="py-2 text-right">
+                        {row.avgHeartRate === null ? '—' : `${Math.round(row.avgHeartRate)} bpm`}
+                      </td>
+                    )}
                   </tr>
                 );
               })}
