@@ -179,4 +179,14 @@ values
   ('0000000a-0000-4000-8000-0000000000a4', '0000000a-0000-4000-8000-00000000000a', 47.2, 'acsm_hrr', 1),
   ('0000000b-0000-4000-8000-0000000000b4', '0000000b-0000-4000-8000-00000000000b', 43.1, 'acsm_hrr', 1);
 
+-- Exercise library (task 2.1): one private custom exercise each, next to the seeded global library.
+insert into app.exercises (id, owner_user_id, type, equipment, primary_muscles)
+values
+  ('0000000a-0000-4000-8000-0000000000a7', '0000000a-0000-4000-8000-00000000000a', 'weight_reps', 'barbell', '{quadriceps}'),
+  ('0000000b-0000-4000-8000-0000000000b7', '0000000b-0000-4000-8000-00000000000b', 'weight_reps', 'dumbbell', '{chest}');
+insert into app.exercise_translations (exercise_id, locale, name)
+values
+  ('0000000a-0000-4000-8000-0000000000a7', 'de', 'Seed-Übung A'),
+  ('0000000b-0000-4000-8000-0000000000b7', 'en', 'Seed exercise B');
+
 select set_config('request.jwt.claims', '', false);

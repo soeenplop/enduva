@@ -90,6 +90,21 @@ example; it is test-only and lives outside the migrations.
 
 `pnpm --filter @enduva/db db:generate` printing "No schema changes" means the schema and the migrations agree.
 
+## Exercise library seed
+
+The global exercise library (`app.exercises` with `owner_user_id` null, task 2.1) is seeded by a generated
+migration, so every environment gets it through the normal migration flow. Source: free-exercise-db
+(Unlicense) at a pinned commit and SHA-256; German names are our own, in
+[`seed/free-exercise-db.de.json`](seed/free-exercise-db.de.json).
+
+```sh
+pnpm --filter @enduva/db db:custom --name=exercise_library_update   # a new, empty migration
+node packages/db/scripts/import-exercises.mjs supabase/migrations/<that file>.sql
+```
+
+The script refuses a download whose hash differs and any exercise without a German name. Its SQL upserts by `slug`,
+so a newer dataset version (bump `COMMIT` and `SHA256` in the script) becomes a new migration; never edit a merged one.
+
 ## Querying
 
 ```ts

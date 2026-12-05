@@ -288,6 +288,27 @@
       "when": 1796500775649,
       "tag": "20261205195935_ai_analysis_security",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796501892520,
+      "tag": "20261205201812_exercise_library",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796501894898,
+      "tag": "20261205201814_exercise_library_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796501897268,
+      "tag": "20261205201817_exercise_library_seed",
+      "breakpoints": true
     }
   ]
 }
