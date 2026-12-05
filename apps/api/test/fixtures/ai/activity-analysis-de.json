@@ -1,0 +1,15 @@
+{
+  "prompt": "activity-analysis@1",
+  "modelId": "fixture-model",
+  "request": {
+    "system": "Du bist Ausdauertrainer. Schreibe eine kurze Analyse einer Trainingseinheit anhand ihrer Daten, auf Deutsch:\nwas gut lief und worauf beim nächsten Mal zu achten ist. Höchstens 4 Sätze, Fließtext, keine Überschriften oder\nListen. Stütze jede Aussage auf die Daten; fehlen Daten, rate sie nicht. Keine medizinischen Ratschläge oder Diagnosen.",
+    "prompt": "Session data (SI units: seconds, metres, m/s, bpm):\n{\"sport\":\"run\",\"subType\":\"trail\",\"durationS\":3600,\"movingTimeS\":3450,\"distanceM\":10000,\"elevationGainM\":120.5,\"avgHeartRate\":148,\"maxHeartRate\":171,\"avgSpeedMps\":2.9,\"avgCadence\":172,\"energyKcal\":690,\"rpe\":6,\"load\":{\"value\":72.4,\"method\":\"hr_tss\"},\"laps\":[{\"durationS\":345,\"distanceM\":1000,\"avgHeartRate\":140,\"avgSpeedMps\":2.9},{\"durationS\":338,\"distanceM\":1000,\"avgHeartRate\":151,\"avgSpeedMps\":2.96}]}"
+  },
+  "responses": [
+    {
+      "text": "{\"analysis\":\"Ein gleichmäßiger 10-km-Traillauf: Die Kilometerzeiten lagen nur wenige Sekunden auseinander und die Herzfrequenz stieg nur langsam an, ein Zeichen für gutes Pacing. Mit RPE 6 und einer Belastung von 72 war es eine solide, moderate Einheit. Achte beim nächsten Mal auf den Anstieg der Herzfrequenz an den Steigungen und laufe den ersten Kilometer so locker wie den zweiten.\"}",
+      "inputTokens": 436,
+      "outputTokens": 96
+    }
+  ]
+}

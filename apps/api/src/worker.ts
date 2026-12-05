@@ -7,7 +7,8 @@
 // deletions (src/account-deletion) and builds and expires data exports (src/data-export) at start and then every
 // `DELETION_INTERVAL_MS`, and purges expired sync tombstones (src/sync/purge.ts) at start and then hourly. With Storage,
 // it works the `activity-import` queue (src/activity-import/job.ts), cleans up imports past retention hourly and
-// recomputes pending training loads (src/training-load/recompute.ts) every `LOAD_RECOMPUTE_INTERVAL_MS`.
+// recomputes pending training loads (src/training-load/recompute.ts) every `LOAD_RECOMPUTE_INTERVAL_MS`. With an AI
+// provider, it writes the pending activity analyses (src/ai/training/analysis.ts) every `ANALYSIS_INTERVAL_MS`.
 import { createDatabase } from '@enduva/db';
 import { type JobWithMetadata, PgBoss } from 'pg-boss';
 import type pg from 'pg';
@@ -38,7 +39,9 @@ import { safeError } from './logging/safe-error.js';
 import { PrivacyLogMismatchError, PrivacyLogUnboundError } from './privacy-log/binding.js';
 import { postgresPrivacyLog } from './privacy-log/log.js';
 import { deleteUserObjects, StorageError, supabaseStorage } from './storage/storage.js';
-import { SYNC_ENTITIES, SyncRegistry } from './sync/entity.js';
+import { SyncRegistry, syncEntities } from './sync/entity.js';
+import { openAiModels } from './ai/models.js';
+import { analysePending } from './ai/training/analysis.js';
 import { allObjects, purgeSync } from './sync/purge.js';
 
 export const SMOKE_QUEUE = 'smoke';
@@ -108,7 +111,9 @@ logger.info({ jobId: await boss.send(SMOKE_QUEUE, {}) }, 'smoke job enqueued');
 
 // Sync retention (ADR-0004): tombstones and delivery-log rows older than 90 days. Counts only in the log.
 const SYNC_PURGE_INTERVAL_MS = 60 * 60 * 1000;
-const syncRegistry = new SyncRegistry(SYNC_ENTITIES);
+// With AI configured, imported activities queue their analysis like pushed ones (task 1.9).
+const aiModels = openAiModels(env);
+const syncRegistry = new SyncRegistry(syncEntities(aiModels === undefined ? undefined : { quota: env.AI_DAILY_QUOTA }));
 // Purged activity tombstones take their stream objects along after the commit, and the stream sweep removes objects no
 // row names (superseded revisions, failed uploads, a failed removal). Without Storage both wait (ADR-0003).
 const streamStorage =
@@ -205,6 +210,33 @@ if (streamStorage !== undefined) {
   await recomputeLoads();
   loadTimer = setInterval(() => void recomputeLoads(), LOAD_RECOMPUTE_INTERVAL_MS);
 }
+
+// AI activity analyses (task 1.9): the pending ones, through the egress gate. Without a provider none is queued, so
+// the job doesn't run. One run at a time; no user or activity id in the log.
+const ANALYSIS_INTERVAL_MS = 15_000;
+let analysisTimer: NodeJS.Timeout | undefined;
+if (aiModels !== undefined) {
+  const aiDeps = { db, models: aiModels };
+  let running = false;
+  const analyse = async (): Promise<void> => {
+    if (running) return;
+    running = true;
+    try {
+      const jobs = await analysePending(aiDeps, (error) => {
+        logger.error({ err: safeError(error) }, 'an activity analysis failed');
+        captureError(error);
+      });
+      if (jobs > 0) logger.info({ jobs }, 'activity analyses worked');
+    } catch (error) {
+      logger.error({ err: safeError(error) }, 'listing activity analyses failed, retrying on the next run');
+      captureError(error);
+    } finally {
+      running = false;
+    }
+  };
+  await analyse();
+  analysisTimer = setInterval(() => void analyse(), ANALYSIS_INTERVAL_MS);
+} else logger.info('AI not configured: activity analyses disabled');
 
 // Account deletion needs the Auth Admin API, and it and the data export need Storage. Without the credentials (local
 // image checks) neither runs; requested deletions and exports stay pending, and deleted accounts stay refused.
@@ -309,6 +341,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     clearInterval(deletionTimer);
     clearInterval(syncPurgeTimer);
     clearInterval(loadTimer);
+    clearInterval(analysisTimer);
     void boss
       .stop()
       .then(() => pool.end())
