@@ -66,9 +66,14 @@ export function PrivacyZonesSection({ userId }: Readonly<{ userId: string }>) {
   const zonesQuery = useQuery(query);
   const zones = Array.isArray(zonesQuery.data) ? zonesQuery.data : [];
 
-  const [mode, setMode] = useState<'idle' | 'create' | { readonly editId: string }>('idle');
+  // Editing keeps the zone as it was when the form opened: the uncontrolled fields start from it, so Save compares
+  // against it and a refetch in between (another tab) is never reverted by unchanged fields.
+  const [mode, setMode] = useState<'idle' | 'create' | { readonly editId: string; readonly snapshot: PrivacyZone }>(
+    'idle',
+  );
   const [pending, setPending] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback>();
 
   const atLimit = zones.length >= PRIVACY_ZONE_MAX_PER_USER;
@@ -136,6 +141,7 @@ export function PrivacyZonesSection({ userId }: Readonly<{ userId: string }>) {
   }
 
   async function onDelete(zoneId: string) {
+    setConfirmDeleteId(null);
     setDeletingId(zoneId);
     setFeedback(undefined);
     const result = await removePrivacyZone({ data: { userId, zoneId } }).catch((): PrivacyZoneDeleteResult => ({
@@ -253,6 +259,7 @@ export function PrivacyZonesSection({ userId }: Readonly<{ userId: string }>) {
             {zones.map((zone) => {
               const isEditing = typeof mode === 'object' && mode.editId === zone.id;
               const isDeleting = deletingId === zone.id;
+              const isConfirmingDelete = confirmDeleteId === zone.id;
               return (
                 <li
                   key={zone.id}
@@ -260,11 +267,11 @@ export function PrivacyZonesSection({ userId }: Readonly<{ userId: string }>) {
                 >
                   {isEditing ? (
                     <PrivacyZoneForm
-                      initial={zone}
+                      initial={mode.snapshot}
                       submitLabel={m.privacy_zones_save()}
                       pending={pending}
                       hydrated={hydrated}
-                      onSubmit={(event) => void onUpdate(event, zone)}
+                      onSubmit={(event) => void onUpdate(event, mode.snapshot)}
                       onCancel={() => {
                         setFeedback(undefined);
                         setMode('idle');
@@ -286,7 +293,8 @@ export function PrivacyZonesSection({ userId }: Readonly<{ userId: string }>) {
                           disabled={!hydrated || pending || isDeleting}
                           onClick={() => {
                             setFeedback(undefined);
-                            setMode({ editId: zone.id });
+                            setConfirmDeleteId(null);
+                            setMode({ editId: zone.id, snapshot: zone });
                           }}
                         >
                           {m.privacy_zones_edit()}
@@ -294,13 +302,24 @@ export function PrivacyZonesSection({ userId }: Readonly<{ userId: string }>) {
                         <button
                           type="button"
                           className={dangerGhostButton}
-                          disabled={!hydrated || pending || isDeleting}
-                          onClick={() => void onDelete(zone.id)}
+                          disabled={!hydrated || pending || isDeleting || isConfirmingDelete}
+                          onClick={() => {
+                            setFeedback(undefined);
+                            setConfirmDeleteId(zone.id);
+                          }}
                         >
                           {m.privacy_zones_delete()}
                         </button>
                       </div>
                     </div>
+                  )}
+                  {isConfirmingDelete && !isEditing && (
+                    <PrivacyZoneDeleteConfirm
+                      zone={zone}
+                      pending={isDeleting}
+                      onConfirm={() => void onDelete(zone.id)}
+                      onCancel={() => setConfirmDeleteId(null)}
+                    />
                   )}
                 </li>
               );
@@ -309,6 +328,39 @@ export function PrivacyZonesSection({ userId }: Readonly<{ userId: string }>) {
         )
       )}
     </section>
+  );
+}
+
+/**
+ * Asks before a zone is deleted: it names the zone and warns that existing public links with routes may then show
+ * the locations it hid. Only the confirm button sends the DELETE.
+ */
+export function PrivacyZoneDeleteConfirm({
+  zone,
+  pending,
+  onConfirm,
+  onCancel,
+}: Readonly<{ zone: PrivacyZone; pending: boolean; onConfirm: () => void; onCancel: () => void }>) {
+  const titleId = `privacy-zone-delete-${zone.id}`;
+  return (
+    <div
+      role="alertdialog"
+      aria-labelledby={titleId}
+      className="flex flex-col gap-3 rounded-md border border-danger bg-surface p-3 text-small"
+    >
+      <p id={titleId} className="font-semibold">
+        {m.privacy_zones_delete_confirm_title({ label: zone.label })}
+      </p>
+      <p className="text-muted">{m.privacy_zones_delete_confirm_text()}</p>
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" className={secondaryButton} disabled={pending} onClick={onCancel}>
+          {m.privacy_zones_cancel()}
+        </button>
+        <button type="button" className={dangerGhostButton} disabled={pending} onClick={onConfirm}>
+          {m.privacy_zones_delete_confirm()}
+        </button>
+      </div>
+    </div>
   );
 }
 
