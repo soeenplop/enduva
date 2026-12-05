@@ -12,6 +12,8 @@ describe.skipIf(stack === undefined)(
       const user = await app.newUser();
       const { page, errors, close } = await app.open(user);
       await page.goto(`${app.origin()}/strength`);
+      await page.waitForURL('**/strength/routines');
+      await page.getByRole('navigation', { name: 'Strength' }).getByRole('link', { name: 'Exercises' }).click();
       await page.waitForURL('**/strength/exercises');
       await page.getByRole('heading', { level: 1, name: 'Exercises' }).waitFor();
 

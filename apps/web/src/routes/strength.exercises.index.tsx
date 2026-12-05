@@ -12,6 +12,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { ExerciseForm } from '../strength/ExerciseForm';
 import { equipmentName, keysOf, muscleName } from '../strength/labels';
 import { exercisePagesQuery, type ExerciseFilters } from '../strength/queries';
+import { StrengthTabs } from '../strength/StrengthTabs';
 import { CustomBadge } from '../strength/ui';
 
 const validateSearch = (search: Record<string, unknown>): ExerciseFilters => {
@@ -53,6 +54,7 @@ function ExercisesPage() {
         }
       />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+        <StrengthTabs />
         {creating && (
           <ExerciseForm
             userId={userId}

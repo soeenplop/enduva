@@ -590,5 +590,15 @@
   "strength_save_error": "Couldn't save. Please try again.",
   "strength_cancel": "Cancel",
   "strength_delete": "Delete",
-  "strength_delete_confirm": "Delete for good"
+  "strength_delete_confirm": "Delete for good",
+  "strength_tabs": "Strength",
+  "routines_title": "Routines",
+  "routines_subtitle": "Your training plans, sorted into folders",
+  "routines_unfiled": "No folder",
+  "routines_folder_delete": "Delete folder",
+  "routines_folder_empty": "No routines in this folder.",
+  "routines_exercise_count": "{count} exercises",
+  "routines_folder_name": "New folder",
+  "routines_folder_add": "Add folder",
+  "routines_empty": "No routines yet. Create one to plan your sessions."
 }
