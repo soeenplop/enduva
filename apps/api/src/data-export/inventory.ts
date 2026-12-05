@@ -27,6 +27,8 @@ export const EXPORTED_TABLES = [
   'vo2max_estimates',
   'privacy_zones',
   'activity_shares',
+  'activity_analyses',
+  'ai_usage',
 ] as const;
 
 /**
