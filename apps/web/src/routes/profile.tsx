@@ -39,7 +39,10 @@ export const Route = createFileRoute('/profile')({
         ? [null, null]
         : await Promise.all([
             context.queryClient.fetchQuery({ ...consentsQuery(profile.me.id), staleTime: 0 }),
-            context.queryClient.fetchQuery({ ...privacyZonesQuery(profile.me.id), staleTime: 0 }),
+            // A failed zones fetch only affects their card, which shows its own error; the rest of the profile loads.
+            context.queryClient
+              .fetchQuery({ ...privacyZonesQuery(profile.me.id), staleTime: 0 })
+              .catch(() => undefined),
           ]);
     if (consents === 'account_changed' || zones === 'account_changed') throw redirect({ href: location.href });
     if (profile === null || consents === null || zones === null) {
