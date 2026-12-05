@@ -180,9 +180,13 @@ export async function startWorker(stack: LocalStack) {
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
+  // SIGTERM lets the worker finish its job; if it hasn't exited after 10 s, SIGKILL it so it can't outlive the file.
   const stop = async () => {
-    if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    child.kill('SIGTERM');
+    const timer = setTimeout(() => child.kill('SIGKILL'), 10_000);
     await exited;
+    clearTimeout(timer);
   };
   await new Promise<void>((resolve, reject) => {
     let output = '';
