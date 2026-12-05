@@ -13,4 +13,5 @@ export * from './share.js';
 export * from './sync.js';
 export * from './training-load.js';
 export * from './vo2max.js';
+export * from './strength.js';
 export { openApiDocument } from './openapi.js';

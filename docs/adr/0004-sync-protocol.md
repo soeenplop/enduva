@@ -167,11 +167,18 @@ and columns. Push, pull and snapshot are generic over it. An entity task adds it
 payload contract and one registry entry. Entity-specific rules (e.g. the health-data consent check for activities,
 0.13a) are hooks of that entry and answer `rejected` with a reason.
 
-An entry flagged as health data (activities, VO2max readings) is hidden while the user has no active `health_data`
+An entry flagged as health data (activities, VO2max readings, workouts with their exercises and sets) is hidden while the user has no active `health_data`
 consent: pull and snapshot return only its tombstones, and push results carry none of its live rows (a duplicate's or
 a conflict's record is left out). Deletes keep working. A pull cursor or snapshot page token issued while it was
 hidden carries a flag; once consent is active again, a pull with such a cursor is `410 sync_cursor_expired`, so the
 client's full resync returns the rows it skipped.
+
+**Parent and child entities** (task 2.2: a workout, its exercises, their sets) are separate entries, so two devices
+can edit different children of one parent without a conflict. A child names its parent in its payload, and a
+composite foreign key `(parent_id, user_id)` makes a child of a parent the user doesn't have `rejected`
+(`constraint_violation`): clients push a parent's create before its children's, as their outbox order does anyway.
+Deleting a parent tombstones its live children in the same transaction (an `afterApply` hook), and purging it removes
+them. A restore brings back only the parent.
 
 ### Not synced
 
