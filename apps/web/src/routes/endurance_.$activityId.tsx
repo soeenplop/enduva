@@ -3,6 +3,7 @@ import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useState } from 'react';
 import { ActivityEditPanel } from '../activities/ActivityEditPanel';
+import { AnalysisCard } from '../activities/AnalysisCard';
 import { DeleteActivityCard } from '../activities/DeleteActivityCard';
 import {
   formatCadence,
@@ -203,8 +204,8 @@ function KeyMetrics({ activity }: Readonly<{ activity: Activity }>) {
 
 /**
  * Activity detail page (task 1.6): route map via the first-party tile proxy, downsampled stream charts, splits/laps
- * table, metadata editing (`If-Match` ETag) and deletion. Power data, AI analysis (1.9), training load (1.12c),
- * VO2max (1.13) and sharing (1.10) are out of scope for this task.
+ * table, metadata editing (`If-Match` ETag) and deletion, plus the AI analysis (1.9b). Power data, training load
+ * (1.12c) and VO2max (1.13) are out of scope for this page so far.
  */
 function ActivityDetailPage() {
   const { activityId } = Route.useParams();
@@ -340,6 +341,8 @@ function ActivityDetailPage() {
         )}
 
         <KeyMetrics activity={activity} />
+
+        <AnalysisCard userId={profile.me.id} activityId={activity.id} />
 
         <RouteMap routePolyline={activity.streams?.routePolyline} styleUrl={styleUrl} />
 
