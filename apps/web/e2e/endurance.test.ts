@@ -175,6 +175,16 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     expect(text).toContain('2 h 10 min');
     expect(text).toContain('420 m');
 
+    // Personal records section: shows records across sports and links to activity detail.
+    const records = page.getByRole('region', { name: 'Personal records' });
+    await expect.poll(() => records.getAttribute('aria-busy')).toBe('false');
+    const recordsText = await records.textContent();
+    expect(recordsText).toContain('Longest distance');
+    expect(recordsText).toContain('40.0 km');
+    expect(recordsText).toContain('10.0 km');
+    const runRecordLink = records.getByRole('link', { name: /Longest distance \(Run\)/ });
+    expect(await runRecordLink.getAttribute('href')).toMatch(/^\/endurance\/[0-9a-f-]+$/);
+
     // The sport filter is a link that changes the URL.
     const sportFilters = page.getByRole('list', { name: 'Sport' });
     await sportFilters.getByRole('link', { name: 'Ride' }).click();
@@ -312,6 +322,7 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     const { page, errors, close } = await open(user, { width: 320, height: 640 });
     await page.goto(`${origin}/endurance`);
     await page.getByRole('heading', { name: 'No endurance activities yet' }).waitFor();
+    await page.getByRole('region', { name: 'Personal records' }).getByText('No personal records yet.').waitFor();
     await page.getByRole('status').filter({ hasText: 'Health data processing is off' }).waitFor();
     expect(await page.getByRole('link', { name: 'Manage consent' }).getAttribute('href')).toBe(
       '/profile#consent-title',

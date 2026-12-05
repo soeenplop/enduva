@@ -1,0 +1,2 @@
+ALTER TABLE "app"."activity_streams" ADD COLUMN "best_efforts" jsonb;--> statement-breakpoint
+ALTER TABLE "app"."activity_streams" ADD CONSTRAINT "activity_streams_best_efforts_check" CHECK ("app"."activity_streams"."best_efforts" is null or jsonb_typeof("app"."activity_streams"."best_efforts") = 'array');

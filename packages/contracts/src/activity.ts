@@ -111,6 +111,10 @@ export const Activity = ActivitySummary.extend({
   get streams() {
     return ActivityStreams.optional();
   },
+  /** Absent without heart-rate stream data (optional, not nullable: the Swift generator drops a nullable `$ref`). */
+  get heartRateZones() {
+    return HeartRateZoneDistribution.optional();
+  },
 }).meta({ id: 'Activity' });
 export type Activity = z.output<typeof Activity>;
 
@@ -210,3 +214,79 @@ export const ActivityStreams = z
   })
   .meta({ id: 'ActivityStreams' });
 export type ActivityStreams = z.output<typeof ActivityStreams>;
+
+// Heart-rate zone distribution and personal records (task 1.11).
+
+export const heartRateZoneBases = ['hr_reserve', 'max_hr', 'observed_max_hr'] as const;
+export const HeartRateZoneBasis = z.enum(heartRateZoneBases).meta({ id: 'HeartRateZoneBasis' });
+export type HeartRateZoneBasis = z.output<typeof HeartRateZoneBasis>;
+
+export const HeartRateZone = z
+  .object({
+    zone: z.int().min(1).max(10),
+    minBpm: z.number().nullable().meta({ description: 'Inclusive lower bound in bpm, or null for zone 1' }),
+    maxBpm: z.number().nullable().meta({ description: 'Exclusive upper bound in bpm, or null for the top zone' }),
+    seconds: z.number().min(0),
+    share: z.number().min(0).max(1),
+  })
+  .meta({ id: 'HeartRateZone' });
+export type HeartRateZone = z.output<typeof HeartRateZone>;
+
+export const HeartRateZoneDistribution = z
+  .object({
+    basis: HeartRateZoneBasis,
+    isEstimate: z.boolean().meta({ description: 'True when any threshold used for the boundaries was estimated' }),
+    hrMax: z.number(),
+    hrRest: z.number().nullable(),
+    totalSeconds: z.number().min(0),
+    zones: z.array(HeartRateZone),
+  })
+  .meta({ id: 'HeartRateZoneDistribution' });
+export type HeartRateZoneDistribution = z.output<typeof HeartRateZoneDistribution>;
+
+export const personalRecordCategories = [
+  'best_1k',
+  'best_5k',
+  'best_10k',
+  'best_half_marathon',
+  'best_marathon',
+  'best_20k',
+  'best_40k',
+  'best_400m',
+  'best_1000m',
+  'longest_distance',
+  'longest_duration',
+  'highest_elevation_gain',
+] as const;
+export const PersonalRecordCategory = z.enum(personalRecordCategories).meta({ id: 'PersonalRecordCategory' });
+export type PersonalRecordCategory = z.output<typeof PersonalRecordCategory>;
+
+export const personalRecordUnits = ['seconds', 'metres'] as const;
+export const PersonalRecordUnit = z.enum(personalRecordUnits).meta({ id: 'PersonalRecordUnit' });
+export type PersonalRecordUnit = z.output<typeof PersonalRecordUnit>;
+
+export const PersonalRecord = z
+  .object({
+    sport: ActivitySport,
+    category: PersonalRecordCategory,
+    unit: PersonalRecordUnit,
+    value: z.number().meta({ description: 'Seconds for duration and best efforts, metres for distance and elevation' }),
+    distanceM: z.number().nullable().meta({ description: 'Target distance in metres for distance best efforts' }),
+    activityId: z.uuid(),
+    activityTitle: z.string().nullable(),
+    achievedAt: z.iso.datetime({ offset: true }),
+  })
+  .meta({ id: 'PersonalRecord' });
+export type PersonalRecord = z.output<typeof PersonalRecord>;
+
+export const PersonalRecordsQuery = z.strictObject({
+  sport: ActivitySport.optional(),
+});
+export type PersonalRecordsQuery = z.output<typeof PersonalRecordsQuery>;
+
+export const PersonalRecordList = z
+  .object({
+    records: z.array(PersonalRecord),
+  })
+  .meta({ id: 'PersonalRecordList' });
+export type PersonalRecordList = z.output<typeof PersonalRecordList>;

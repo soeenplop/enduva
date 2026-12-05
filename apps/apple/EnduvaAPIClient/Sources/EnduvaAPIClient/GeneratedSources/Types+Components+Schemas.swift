@@ -1871,6 +1871,104 @@ extension Components {
                 case updatedAt
             }
         }
+        /// - Remark: Generated from `#/components/schemas/PersonalRecordList`.
+        public struct PersonalRecordList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PersonalRecordList/records`.
+            public var records: [Components.Schemas.PersonalRecord]
+            /// Creates a new `PersonalRecordList`.
+            ///
+            /// - Parameters:
+            ///   - records:
+            public init(records: [Components.Schemas.PersonalRecord]) {
+                self.records = records
+            }
+            public enum CodingKeys: String, CodingKey {
+                case records
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PersonalRecord`.
+        public struct PersonalRecord: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PersonalRecord/sport`.
+            public var sport: Components.Schemas.ActivitySport
+            /// - Remark: Generated from `#/components/schemas/PersonalRecord/category`.
+            public var category: Components.Schemas.PersonalRecordCategory
+            /// - Remark: Generated from `#/components/schemas/PersonalRecord/unit`.
+            public var unit: Components.Schemas.PersonalRecordUnit
+            /// Seconds for duration and best efforts, metres for distance and elevation
+            ///
+            /// - Remark: Generated from `#/components/schemas/PersonalRecord/value`.
+            public var value: Swift.Double
+            /// Target distance in metres for distance best efforts
+            ///
+            /// - Remark: Generated from `#/components/schemas/PersonalRecord/distanceM`.
+            public var distanceM: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/PersonalRecord/activityId`.
+            public var activityId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PersonalRecord/activityTitle`.
+            public var activityTitle: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PersonalRecord/achievedAt`.
+            public var achievedAt: Foundation.Date
+            /// Creates a new `PersonalRecord`.
+            ///
+            /// - Parameters:
+            ///   - sport:
+            ///   - category:
+            ///   - unit:
+            ///   - value: Seconds for duration and best efforts, metres for distance and elevation
+            ///   - distanceM: Target distance in metres for distance best efforts
+            ///   - activityId:
+            ///   - activityTitle:
+            ///   - achievedAt:
+            public init(
+                sport: Components.Schemas.ActivitySport,
+                category: Components.Schemas.PersonalRecordCategory,
+                unit: Components.Schemas.PersonalRecordUnit,
+                value: Swift.Double,
+                distanceM: Swift.Double? = nil,
+                activityId: Swift.String,
+                activityTitle: Swift.String? = nil,
+                achievedAt: Foundation.Date
+            ) {
+                self.sport = sport
+                self.category = category
+                self.unit = unit
+                self.value = value
+                self.distanceM = distanceM
+                self.activityId = activityId
+                self.activityTitle = activityTitle
+                self.achievedAt = achievedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case sport
+                case category
+                case unit
+                case value
+                case distanceM
+                case activityId
+                case activityTitle
+                case achievedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PersonalRecordCategory`.
+        @frozen public enum PersonalRecordCategory: String, Codable, Hashable, Sendable, CaseIterable {
+            case best_1k = "best_1k"
+            case best_5k = "best_5k"
+            case best_10k = "best_10k"
+            case best_half_marathon = "best_half_marathon"
+            case best_marathon = "best_marathon"
+            case best_20k = "best_20k"
+            case best_40k = "best_40k"
+            case best_400m = "best_400m"
+            case best_1000m = "best_1000m"
+            case longest_distance = "longest_distance"
+            case longest_duration = "longest_duration"
+            case highest_elevation_gain = "highest_elevation_gain"
+        }
+        /// - Remark: Generated from `#/components/schemas/PersonalRecordUnit`.
+        @frozen public enum PersonalRecordUnit: String, Codable, Hashable, Sendable, CaseIterable {
+            case seconds = "seconds"
+            case metres = "metres"
+        }
         /// - Remark: Generated from `#/components/schemas/Activity`.
         public struct Activity: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Activity/id`.
@@ -2025,6 +2123,8 @@ extension Components {
             public var laps: Components.Schemas.Activity.lapsPayload
             /// - Remark: Generated from `#/components/schemas/Activity/streams`.
             public var streams: Components.Schemas.ActivityStreams?
+            /// - Remark: Generated from `#/components/schemas/Activity/heartRateZones`.
+            public var heartRateZones: Components.Schemas.HeartRateZoneDistribution?
             /// Creates a new `Activity`.
             ///
             /// - Parameters:
@@ -2056,6 +2156,7 @@ extension Components {
             ///   - updatedAt:
             ///   - laps:
             ///   - streams:
+            ///   - heartRateZones:
             public init(
                 id: Swift.String,
                 version: Swift.Int,
@@ -2084,7 +2185,8 @@ extension Components {
                 createdAt: Foundation.Date,
                 updatedAt: Foundation.Date,
                 laps: Components.Schemas.Activity.lapsPayload,
-                streams: Components.Schemas.ActivityStreams? = nil
+                streams: Components.Schemas.ActivityStreams? = nil,
+                heartRateZones: Components.Schemas.HeartRateZoneDistribution? = nil
             ) {
                 self.id = id
                 self.version = version
@@ -2114,6 +2216,7 @@ extension Components {
                 self.updatedAt = updatedAt
                 self.laps = laps
                 self.streams = streams
+                self.heartRateZones = heartRateZones
             }
             public enum CodingKeys: String, CodingKey {
                 case id
@@ -2144,6 +2247,7 @@ extension Components {
                 case updatedAt
                 case laps
                 case streams
+                case heartRateZones
             }
         }
         /// - Remark: Generated from `#/components/schemas/ActivityStreams`.
@@ -2318,6 +2422,106 @@ extension Components {
                 case routePolyline
                 case splits
                 case updatedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/HeartRateZoneDistribution`.
+        public struct HeartRateZoneDistribution: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/HeartRateZoneDistribution/basis`.
+            public var basis: Components.Schemas.HeartRateZoneBasis
+            /// True when any threshold used for the boundaries was estimated
+            ///
+            /// - Remark: Generated from `#/components/schemas/HeartRateZoneDistribution/isEstimate`.
+            public var isEstimate: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/HeartRateZoneDistribution/hrMax`.
+            public var hrMax: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/HeartRateZoneDistribution/hrRest`.
+            public var hrRest: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/HeartRateZoneDistribution/totalSeconds`.
+            public var totalSeconds: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/HeartRateZoneDistribution/zones`.
+            public var zones: [Components.Schemas.HeartRateZone]
+            /// Creates a new `HeartRateZoneDistribution`.
+            ///
+            /// - Parameters:
+            ///   - basis:
+            ///   - isEstimate: True when any threshold used for the boundaries was estimated
+            ///   - hrMax:
+            ///   - hrRest:
+            ///   - totalSeconds:
+            ///   - zones:
+            public init(
+                basis: Components.Schemas.HeartRateZoneBasis,
+                isEstimate: Swift.Bool,
+                hrMax: Swift.Double,
+                hrRest: Swift.Double? = nil,
+                totalSeconds: Swift.Double,
+                zones: [Components.Schemas.HeartRateZone]
+            ) {
+                self.basis = basis
+                self.isEstimate = isEstimate
+                self.hrMax = hrMax
+                self.hrRest = hrRest
+                self.totalSeconds = totalSeconds
+                self.zones = zones
+            }
+            public enum CodingKeys: String, CodingKey {
+                case basis
+                case isEstimate
+                case hrMax
+                case hrRest
+                case totalSeconds
+                case zones
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/HeartRateZoneBasis`.
+        @frozen public enum HeartRateZoneBasis: String, Codable, Hashable, Sendable, CaseIterable {
+            case hr_reserve = "hr_reserve"
+            case max_hr = "max_hr"
+            case observed_max_hr = "observed_max_hr"
+        }
+        /// - Remark: Generated from `#/components/schemas/HeartRateZone`.
+        public struct HeartRateZone: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/HeartRateZone/zone`.
+            public var zone: Swift.Int
+            /// Inclusive lower bound in bpm, or null for zone 1
+            ///
+            /// - Remark: Generated from `#/components/schemas/HeartRateZone/minBpm`.
+            public var minBpm: Swift.Double?
+            /// Exclusive upper bound in bpm, or null for the top zone
+            ///
+            /// - Remark: Generated from `#/components/schemas/HeartRateZone/maxBpm`.
+            public var maxBpm: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/HeartRateZone/seconds`.
+            public var seconds: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/HeartRateZone/share`.
+            public var share: Swift.Double
+            /// Creates a new `HeartRateZone`.
+            ///
+            /// - Parameters:
+            ///   - zone:
+            ///   - minBpm: Inclusive lower bound in bpm, or null for zone 1
+            ///   - maxBpm: Exclusive upper bound in bpm, or null for the top zone
+            ///   - seconds:
+            ///   - share:
+            public init(
+                zone: Swift.Int,
+                minBpm: Swift.Double? = nil,
+                maxBpm: Swift.Double? = nil,
+                seconds: Swift.Double,
+                share: Swift.Double
+            ) {
+                self.zone = zone
+                self.minBpm = minBpm
+                self.maxBpm = maxBpm
+                self.seconds = seconds
+                self.share = share
+            }
+            public enum CodingKeys: String, CodingKey {
+                case zone
+                case minBpm
+                case maxBpm
+                case seconds
+                case share
             }
         }
         /// - Remark: Generated from `#/components/schemas/ActivityShare`.

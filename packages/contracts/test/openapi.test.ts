@@ -42,6 +42,7 @@ describe('OpenAPI document', () => {
       'DELETE /v1/me/thresholds/{validFrom}',
       'DELETE /v1/privacy-zones/{id}',
       'GET /v1/activities',
+      'GET /v1/activities/records',
       'GET /v1/activities/{id}',
       'GET /v1/activities/{id}/share',
       'GET /v1/activities/{id}/streams',
