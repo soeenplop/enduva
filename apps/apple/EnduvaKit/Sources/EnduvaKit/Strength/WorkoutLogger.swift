@@ -1,0 +1,128 @@
+import Foundation
+
+/// Logs strength workouts on this device: every change goes to the sync store and its outbox (offline-first,
+/// ADR-0004) and is sent with the next sync. A child is always created after its parent, so the push sends the
+/// parent first.
+public struct WorkoutLogger: Sendable {
+    let engine: SyncEngine
+    let now: @Sendable () -> Date
+    let timeZone: @Sendable () -> TimeZone
+
+    public init(
+        engine: SyncEngine, now: @escaping @Sendable () -> Date = Date.init,
+        timeZone: @escaping @Sendable () -> TimeZone = { .current }
+    ) {
+        self.engine = engine
+        self.now = now
+        self.timeZone = timeZone
+    }
+
+    // MARK: Workouts
+
+    /// Starts a workout on the iPhone, empty or with a routine's exercises and target sets (not yet done).
+    @discardableResult
+    public func start(title: String, routine: SyncItem<RoutineData>? = nil) async throws -> UUID {
+        let workout = WorkoutData(
+            routineId: routine?.id.wire, title: title, startedAt: now(), timeZone: timeZone().identifier,
+            source: .ios, recordingMode: .none, healthkitSaveOwner: .none)
+        let id = try await engine.create(WorkoutEntity.self, workout)
+        for (index, planned) in (routine?.payload.exercises ?? []).enumerated() {
+            let exercise = try await engine.create(
+                WorkoutExerciseEntity.self,
+                WorkoutExerciseData(
+                    workoutId: id.wire, exerciseId: planned.exerciseId, sortOrder: index,
+                    supersetGroup: planned.supersetGroup, notes: planned.notes))
+            for (setIndex, target) in planned.sets.enumerated() {
+                try await engine.create(
+                    WorkoutSetEntity.self,
+                    WorkoutSetData(
+                        workoutExerciseId: exercise.wire, sortOrder: setIndex, kind: target.kind,
+                        weightKg: target.weightKg, reps: target.reps, durationS: target.durationS,
+                        distanceM: target.distanceM, rpe: target.rpe))
+            }
+        }
+        return id
+    }
+
+    /// Ends the workout now.
+    public func finish(_ id: UUID) async throws {
+        guard var workout = try await engine.item(WorkoutEntity.self, id: id)?.payload else {
+            throw SyncStoreError.notFound
+        }
+        workout.endedAt = now()
+        try await engine.update(WorkoutEntity.self, id: id, workout)
+    }
+
+    /// Deletes the workout with its exercises and sets.
+    public func discard(_ id: UUID) async throws {
+        guard let workout = try await workout(id) else { return }
+        for exercise in workout.exercises { try await delete(exercise) }
+        try await engine.delete(WorkoutEntity.self, id: id)
+    }
+
+    // MARK: Exercises and sets
+
+    /// Adds a catalog exercise at the end, with one empty set.
+    @discardableResult
+    public func addExercise(_ exerciseId: UUID, to workoutId: UUID) async throws -> UUID {
+        let count = try await workout(workoutId)?.exercises.count ?? 0
+        let id = try await engine.create(
+            WorkoutExerciseEntity.self,
+            WorkoutExerciseData(workoutId: workoutId.wire, exerciseId: exerciseId.wire, sortOrder: count))
+        try await addSet(to: id)
+        return id
+    }
+
+    public func removeExercise(_ id: UUID) async throws {
+        guard let exercise = try await exercise(id) else { return }
+        try await delete(exercise)
+    }
+
+    /// Adds a set at the end, with the last set's kind, weight and reps, or a normal empty set.
+    @discardableResult
+    public func addSet(to exerciseId: UUID) async throws -> UUID {
+        let sets = try await sets(of: exerciseId)
+        let last = sets.last?.data
+        return try await engine.create(
+            WorkoutSetEntity.self,
+            WorkoutSetData(
+                workoutExerciseId: exerciseId.wire, sortOrder: (sets.map(\.data.sortOrder).max() ?? -1) + 1,
+                kind: last?.kind == .warmup ? .warmup : .normal, weightKg: last?.weightKg, reps: last?.reps,
+                durationS: last?.durationS, distanceM: last?.distanceM))
+    }
+
+    /// Replaces a set's values (weight, reps, RPE, RIR, kind or done).
+    public func updateSet(_ id: UUID, _ data: WorkoutSetData) async throws {
+        try await engine.update(WorkoutSetEntity.self, id: id, data)
+    }
+
+    /// Marks a set done now, or not done.
+    public func setCompleted(_ id: UUID, _ completed: Bool) async throws {
+        guard var data = try await engine.item(WorkoutSetEntity.self, id: id)?.payload else {
+            throw SyncStoreError.notFound
+        }
+        data.completedAt = completed ? now() : nil
+        try await engine.update(WorkoutSetEntity.self, id: id, data)
+    }
+
+    public func removeSet(_ id: UUID) async throws {
+        try await engine.delete(WorkoutSetEntity.self, id: id)
+    }
+
+    private func delete(_ exercise: LoggedExercise) async throws {
+        for set in exercise.sets { try await engine.delete(WorkoutSetEntity.self, id: set.id) }
+        try await engine.delete(WorkoutExerciseEntity.self, id: exercise.id)
+    }
+
+    private func exercise(_ id: UUID) async throws -> LoggedExercise? {
+        guard let item = try await engine.item(WorkoutExerciseEntity.self, id: id) else { return nil }
+        return LoggedExercise(id: id, data: item.payload, sets: try await sets(of: id))
+    }
+
+    private func sets(of exerciseId: UUID) async throws -> [LoggedSet] {
+        try await engine.items(WorkoutSetEntity.self)
+            .filter { $0.payload.workoutExerciseId.refers(to: exerciseId) }
+            .map { LoggedSet(id: $0.id, data: $0.payload) }
+            .sorted { $0.data.sortOrder < $1.data.sortOrder }
+    }
+}
