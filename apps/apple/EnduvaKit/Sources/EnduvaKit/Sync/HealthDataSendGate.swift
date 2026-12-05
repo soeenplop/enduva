@@ -11,12 +11,15 @@ public enum HealthDataSendGate {
     /// The sync batch the current task is sending, so `admission` can tell whether that push carries health data.
     @TaskLocal public static var pushingBatch: [SyncMutation]?
 
-    /// Whether a sync batch writes activities (health data). Deletes need no consent.
+    /// The synced entities that are health data.
+    static let healthEntityKeys: Set<String> = [ActivityEntity.key, Vo2maxReadingEntity.key]
+
+    /// Whether a sync batch writes activities or VO2max readings (health data). Deletes need no consent.
     public static func carriesHealthData(_ batch: [SyncMutation]) -> Bool {
-        batch.contains { $0.entity == ActivityEntity.key && $0.op != .delete }
+        batch.contains { healthEntityKeys.contains($0.entity) && $0.op != .delete }
     }
 
-    /// Whether the request carries health data: a stream upload, or a sync push that writes activities.
+    /// Whether the request carries health data: a stream upload, or a sync push that writes health data.
     public static func carriesHealthData(operationID: String, batch: [SyncMutation]?) -> Bool {
         operationID == Operations.putActivityStreams.id || carriesHealthData(batch ?? [])
     }
