@@ -23,6 +23,8 @@ export const EXPORTED_TABLES = [
   'user_thresholds',
   'activity_load',
   'daily_training_load',
+  'vo2max_readings',
+  'vo2max_estimates',
   'privacy_zones',
   'activity_shares',
 ] as const;

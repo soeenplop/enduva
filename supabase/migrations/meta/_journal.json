@@ -260,6 +260,20 @@
       "when": 1796379658245,
       "tag": "20261204102058_activity_stream_best_efforts_security",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796467801052,
+      "tag": "20261205105001_vo2max",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796467806774,
+      "tag": "20261205105006_vo2max_security",
+      "breakpoints": true
     }
   ]
 }

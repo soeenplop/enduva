@@ -120,6 +120,8 @@ export interface TableCase {
     | 'activity_load'
     | 'daily_training_load'
     | 'training_load_recompute'
+    | 'vo2max_readings'
+    | 'vo2max_estimates'
     | 'profiles'
     | 'user_settings'
     | 'entitlements'
@@ -308,6 +310,28 @@ export const TABLE_CASES: readonly TableCase[] = [
     access: {
       enduva_api: { insert: true, set: 'from_date = from_date', delete: false },
       enduva_worker: { insert: true, set: 'from_date = from_date', delete: true },
+    },
+  },
+  {
+    // A synced table (ADR-0004), written by the sync push; the worker only purges expired tombstones.
+    name: 'vo2max_readings',
+    newRow: (userId) =>
+      sql`(id, user_id, measured_at, time_zone, value, source, external_id) values (gen_random_uuid(), ${userId}, now(), 'Europe/Berlin', 50, 'apple_health', gen_random_uuid()::text)`,
+    freshUser: undefined,
+    access: {
+      enduva_api: { insert: true, set: 'value = value', delete: false },
+      enduva_worker: { insert: false, set: undefined, delete: 'expired' },
+    },
+  },
+  {
+    // Written with the activity's load (API, import and recompute worker), removed when no estimate applies.
+    name: 'vo2max_estimates',
+    newRow: (userId) =>
+      sql`(activity_id, user_id, value, method, activity_version) values (${STREAMLESS_ACTIVITY[userId] ?? null}, ${userId}, 50, 'acsm_hrr', 1)`,
+    freshUser: undefined,
+    access: {
+      enduva_api: { insert: true, set: 'value = value', delete: true },
+      enduva_worker: { insert: true, set: 'value = value', delete: true },
     },
   },
   {
