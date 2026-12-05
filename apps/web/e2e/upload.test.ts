@@ -20,7 +20,7 @@ type User = Awaited<ReturnType<typeof newSession>>;
 
 let origin = '';
 let apiUrl = '';
-const stops: (() => void)[] = [];
+const stops: (() => unknown)[] = [];
 let browser: Browser;
 
 beforeAll(async () => {
@@ -44,7 +44,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close();
-  for (const stop of stops) stop();
+  // The worker's stop waits for its exit (local-stack.ts).
+  await Promise.all(stops.map((stop) => stop()));
 });
 
 async function newUser({ consent = true } = {}) {

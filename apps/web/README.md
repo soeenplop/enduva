@@ -206,7 +206,10 @@ tests can never reach another server. The landing page's reflow check lives in [
 It needs `ENDUVA_WEB_ORIGIN` before the preview starts, so it picks a free port first; `--strictPort` makes the
 preview fail rather than share it. Without a running stack the suite is skipped locally (`CI=true` fails instead).
 `ENDUVA_SUPABASE_WORKDIR` points it at a stack started from another directory. The files run one after another:
-Vite allows one preview server per project.
+Vite allows one preview server per project. Only the files that start the worker (`startWorker`) have one, and it has
+exited before the next file starts: the other files rely on requested work (a data export, a training load) staying
+pending. For the same reason turbo runs the API's e2e suites before this one, never beside it: they build every pending
+export and claim queued imports on the shared stack.
 
 We use the library, not `@playwright/test`: its runner (`playwright`) bundles a Babel TypeScript loader for test
 files, and `playwright-core` contains neither a loader nor TypeScript compiler code. Vitest transforms the tests with
