@@ -57,7 +57,7 @@ describe.skipIf(auth === undefined)('data export (e2e, local Supabase)', () => {
     await Promise.all([admin?.$client.end(), deps?.db.$client.end()]);
   });
 
-  /** A user with a row in every exported table and two Storage objects. */
+  /** A user with a row in every exported table (a custom exercise among them) and two Storage objects. */
   async function fullUser(): Promise<string> {
     const { userId, sessionId } = await newUser(auth!);
     users.push(userId);
@@ -88,6 +88,14 @@ describe.skipIf(auth === undefined)('data export (e2e, local Supabase)', () => {
     await admin.execute(
       sql`insert into app.activity_shares (activity_id, user_id, token, include_route, include_heart_rate)
           values (${activityId}, ${userId}, ${`secret_share_token_${userId.replaceAll('-', '')}`}, false, false)`,
+    );
+    const { rows: exercise } = await admin.execute<{ id: string }>(
+      sql`insert into app.exercises (owner_user_id, type, equipment) values (${userId}, 'weight_reps', 'none')
+          returning id`,
+    );
+    await admin.execute(
+      sql`insert into app.exercise_translations (exercise_id, locale, name)
+          values (${exercise[0]!.id}, 'de', 'Eigene Übung')`,
     );
     const encoder = new TextEncoder();
     await deps.storage.upload(FILES_BUCKET, `${userId}/a.txt`, encoder.encode(`a of ${userId}`), 'text/plain');
@@ -134,15 +142,34 @@ describe.skipIf(auth === undefined)('data export (e2e, local Supabase)', () => {
         `files/${FILES_BUCKET}/run/1.fit`,
       ].sort(),
     );
+    // The user's rows of each table, by its owner column; exercise translations by their exercise.
+    const ownerColumn = (table: string) => (table === 'exercises' ? 'owner_user_id' : 'user_id');
+    const owned = (table: string) =>
+      table === 'exercise_translations'
+        ? sql`exercise_id in (select id from app.exercises where owner_user_id = ${user})`
+        : sql`${sql.identifier(ownerColumn(table))} = ${user}`;
     for (const table of EXPORTED_TABLES) {
-      const rows = JSON.parse(strFromU8(entries[`data/${table}.json`]!)) as { user_id: string }[];
+      const rows = JSON.parse(strFromU8(entries[`data/${table}.json`]!)) as Record<string, unknown>[];
       const { rows: count } = await admin.execute<{ n: number }>(
-        sql`select count(*)::int as n from ${sql.identifier('app')}.${sql.identifier(table)} where user_id = ${user}`,
+        sql`select count(*)::int as n from ${sql.identifier('app')}.${sql.identifier(table)} where ${owned(table)}`,
       );
       expect(rows.length, table).toBe(count[0]!.n);
       expect(rows.length, table).toBeGreaterThan(0);
-      expect(new Set(rows.map((row) => row.user_id)), table).toEqual(new Set([user]));
+      if (table !== 'exercise_translations')
+        expect(new Set(rows.map((row) => row[ownerColumn(table)])), table).toEqual(new Set([user]));
     }
+    // Only the custom exercise and its translation, although the worker can read the global library too.
+    const { rows: library } = await admin.execute<{ n: number }>(
+      sql`select count(*)::int as n from app.exercises where owner_user_id is null`,
+    );
+    expect(library[0]!.n).toBeGreaterThan(0);
+    const exercises = JSON.parse(strFromU8(entries['data/exercises.json']!)) as { id: string }[];
+    const translations = JSON.parse(strFromU8(entries['data/exercise_translations.json']!)) as Record<
+      string,
+      unknown
+    >[];
+    expect(exercises).toHaveLength(1);
+    expect(translations.map((row) => [row['exercise_id'], row['name']])).toEqual([[exercises[0]!.id, 'Eigene Übung']]);
     // The Apple token row is exported, its ciphertext isn't.
     const appleRows = JSON.parse(strFromU8(entries['data/apple_tokens.json']!)) as Record<string, unknown>[];
     expect(appleRows.map((row) => row['client_id'])).toEqual(['de.enduva.web']);
