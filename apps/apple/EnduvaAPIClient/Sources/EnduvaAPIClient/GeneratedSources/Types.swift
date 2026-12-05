@@ -229,6 +229,21 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/exercises/{id}`.
     /// - Remark: Generated from `#/paths//v1/exercises/{id}/delete(deleteExercise)`.
     func deleteExercise(_ input: Operations.deleteExercise.Input) async throws -> Operations.deleteExercise.Output
+    /// The user’s strength workouts, newest first
+    ///
+    /// - Remark: HTTP `GET /v1/workouts`.
+    /// - Remark: Generated from `#/paths//v1/workouts/get(listWorkouts)`.
+    func listWorkouts(_ input: Operations.listWorkouts.Input) async throws -> Operations.listWorkouts.Output
+    /// A workout with its exercises and sets
+    ///
+    /// - Remark: HTTP `GET /v1/workouts/{id}`.
+    /// - Remark: Generated from `#/paths//v1/workouts/{id}/get(getWorkout)`.
+    func getWorkout(_ input: Operations.getWorkout.Input) async throws -> Operations.getWorkout.Output
+    /// Delete a workout with its exercises and sets (tombstones that devices pull)
+    ///
+    /// - Remark: HTTP `DELETE /v1/workouts/{id}`.
+    /// - Remark: Generated from `#/paths//v1/workouts/{id}/delete(deleteWorkout)`.
+    func deleteWorkout(_ input: Operations.deleteWorkout.Input) async throws -> Operations.deleteWorkout.Output
     /// The user’s privacy zones
     ///
     /// - Remark: HTTP `GET /v1/privacy-zones`.
@@ -786,6 +801,45 @@ extension APIProtocol {
         headers: Operations.deleteExercise.Input.Headers = .init()
     ) async throws -> Operations.deleteExercise.Output {
         try await deleteExercise(Operations.deleteExercise.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// The user’s strength workouts, newest first
+    ///
+    /// - Remark: HTTP `GET /v1/workouts`.
+    /// - Remark: Generated from `#/paths//v1/workouts/get(listWorkouts)`.
+    public func listWorkouts(
+        query: Operations.listWorkouts.Input.Query = .init(),
+        headers: Operations.listWorkouts.Input.Headers = .init()
+    ) async throws -> Operations.listWorkouts.Output {
+        try await listWorkouts(Operations.listWorkouts.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// A workout with its exercises and sets
+    ///
+    /// - Remark: HTTP `GET /v1/workouts/{id}`.
+    /// - Remark: Generated from `#/paths//v1/workouts/{id}/get(getWorkout)`.
+    public func getWorkout(
+        path: Operations.getWorkout.Input.Path,
+        headers: Operations.getWorkout.Input.Headers = .init()
+    ) async throws -> Operations.getWorkout.Output {
+        try await getWorkout(Operations.getWorkout.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Delete a workout with its exercises and sets (tombstones that devices pull)
+    ///
+    /// - Remark: HTTP `DELETE /v1/workouts/{id}`.
+    /// - Remark: Generated from `#/paths//v1/workouts/{id}/delete(deleteWorkout)`.
+    public func deleteWorkout(
+        path: Operations.deleteWorkout.Input.Path,
+        headers: Operations.deleteWorkout.Input.Headers = .init()
+    ) async throws -> Operations.deleteWorkout.Output {
+        try await deleteWorkout(Operations.deleteWorkout.Input(
             path: path,
             headers: headers
         ))

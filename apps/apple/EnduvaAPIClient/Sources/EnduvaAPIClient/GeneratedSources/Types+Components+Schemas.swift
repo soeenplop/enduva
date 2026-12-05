@@ -3299,6 +3299,481 @@ extension Components {
                 case instructions
             }
         }
+        /// - Remark: Generated from `#/components/schemas/WorkoutList`.
+        public struct WorkoutList: Codable, Hashable, Sendable {
+            /// Newest first
+            ///
+            /// - Remark: Generated from `#/components/schemas/WorkoutList/items`.
+            public var items: [Components.Schemas.WorkoutSummary]
+            /// - Remark: Generated from `#/components/schemas/WorkoutList/nextOffset`.
+            public var nextOffset: Swift.Int?
+            /// Creates a new `WorkoutList`.
+            ///
+            /// - Parameters:
+            ///   - items: Newest first
+            ///   - nextOffset:
+            public init(
+                items: [Components.Schemas.WorkoutSummary],
+                nextOffset: Swift.Int? = nil
+            ) {
+                self.items = items
+                self.nextOffset = nextOffset
+            }
+            public enum CodingKeys: String, CodingKey {
+                case items
+                case nextOffset
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/WorkoutSummary`.
+        public struct WorkoutSummary: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/version`.
+            public var version: Swift.Int
+            /// The routine it was started from
+            ///
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/routineId`.
+            public var routineId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/title`.
+            public var title: Swift.String
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/startedAt`.
+            public var startedAt: Foundation.Date
+            /// Null while in progress
+            ///
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/endedAt`.
+            public var endedAt: Foundation.Date?
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/timeZone`.
+            public var timeZone: Swift.String
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/notes`.
+            public var notes: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/source`.
+            @frozen public enum sourcePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case ios = "ios"
+                case watch = "watch"
+                case web = "web"
+            }
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/source`.
+            public var source: Components.Schemas.WorkoutSummary.sourcePayload
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/recordingMode`.
+            @frozen public enum recordingModePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case watch_only = "watch_only"
+                case mirrored = "mirrored"
+                case phone_only = "phone_only"
+                case none = "none"
+            }
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/recordingMode`.
+            public var recordingMode: Components.Schemas.WorkoutSummary.recordingModePayload
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/healthkitSaveOwner`.
+            @frozen public enum healthkitSaveOwnerPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case watch = "watch"
+                case iphone = "iphone"
+                case none = "none"
+            }
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/healthkitSaveOwner`.
+            public var healthkitSaveOwner: Components.Schemas.WorkoutSummary.healthkitSaveOwnerPayload
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/healthkitStatus`.
+            @frozen public enum healthkitStatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case recording = "recording"
+                case saved = "saved"
+                case lost = "lost"
+                case _empty = ""
+            }
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/healthkitStatus`.
+            public var healthkitStatus: Components.Schemas.WorkoutSummary.healthkitStatusPayload?
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/healthkitWorkoutUuid`.
+            public var healthkitWorkoutUuid: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/avgHeartRate`.
+            public var avgHeartRate: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/maxHeartRate`.
+            public var maxHeartRate: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/energyKcal`.
+            public var energyKcal: Swift.Double?
+            /// Session RPE (CR10)
+            ///
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/rpe`.
+            public var rpe: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/exerciseCount`.
+            public var exerciseCount: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/WorkoutSummary/setCount`.
+            public var setCount: Swift.Int
+            /// Creates a new `WorkoutSummary`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - version:
+            ///   - routineId: The routine it was started from
+            ///   - title:
+            ///   - startedAt:
+            ///   - endedAt: Null while in progress
+            ///   - timeZone:
+            ///   - notes:
+            ///   - source:
+            ///   - recordingMode:
+            ///   - healthkitSaveOwner:
+            ///   - healthkitStatus:
+            ///   - healthkitWorkoutUuid:
+            ///   - avgHeartRate:
+            ///   - maxHeartRate:
+            ///   - energyKcal:
+            ///   - rpe: Session RPE (CR10)
+            ///   - exerciseCount:
+            ///   - setCount:
+            public init(
+                id: Swift.String,
+                version: Swift.Int,
+                routineId: Swift.String? = nil,
+                title: Swift.String,
+                startedAt: Foundation.Date,
+                endedAt: Foundation.Date? = nil,
+                timeZone: Swift.String,
+                notes: Swift.String? = nil,
+                source: Components.Schemas.WorkoutSummary.sourcePayload,
+                recordingMode: Components.Schemas.WorkoutSummary.recordingModePayload,
+                healthkitSaveOwner: Components.Schemas.WorkoutSummary.healthkitSaveOwnerPayload,
+                healthkitStatus: Components.Schemas.WorkoutSummary.healthkitStatusPayload? = nil,
+                healthkitWorkoutUuid: Swift.String? = nil,
+                avgHeartRate: Swift.Double? = nil,
+                maxHeartRate: Swift.Double? = nil,
+                energyKcal: Swift.Double? = nil,
+                rpe: Swift.Int? = nil,
+                exerciseCount: Swift.Int,
+                setCount: Swift.Int
+            ) {
+                self.id = id
+                self.version = version
+                self.routineId = routineId
+                self.title = title
+                self.startedAt = startedAt
+                self.endedAt = endedAt
+                self.timeZone = timeZone
+                self.notes = notes
+                self.source = source
+                self.recordingMode = recordingMode
+                self.healthkitSaveOwner = healthkitSaveOwner
+                self.healthkitStatus = healthkitStatus
+                self.healthkitWorkoutUuid = healthkitWorkoutUuid
+                self.avgHeartRate = avgHeartRate
+                self.maxHeartRate = maxHeartRate
+                self.energyKcal = energyKcal
+                self.rpe = rpe
+                self.exerciseCount = exerciseCount
+                self.setCount = setCount
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case version
+                case routineId
+                case title
+                case startedAt
+                case endedAt
+                case timeZone
+                case notes
+                case source
+                case recordingMode
+                case healthkitSaveOwner
+                case healthkitStatus
+                case healthkitWorkoutUuid
+                case avgHeartRate
+                case maxHeartRate
+                case energyKcal
+                case rpe
+                case exerciseCount
+                case setCount
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/Workout`.
+        public struct Workout: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Workout/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Workout/version`.
+            public var version: Swift.Int
+            /// The routine it was started from
+            ///
+            /// - Remark: Generated from `#/components/schemas/Workout/routineId`.
+            public var routineId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Workout/title`.
+            public var title: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Workout/startedAt`.
+            public var startedAt: Foundation.Date
+            /// Null while in progress
+            ///
+            /// - Remark: Generated from `#/components/schemas/Workout/endedAt`.
+            public var endedAt: Foundation.Date?
+            /// - Remark: Generated from `#/components/schemas/Workout/timeZone`.
+            public var timeZone: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Workout/notes`.
+            public var notes: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Workout/source`.
+            @frozen public enum sourcePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case ios = "ios"
+                case watch = "watch"
+                case web = "web"
+            }
+            /// - Remark: Generated from `#/components/schemas/Workout/source`.
+            public var source: Components.Schemas.Workout.sourcePayload
+            /// - Remark: Generated from `#/components/schemas/Workout/recordingMode`.
+            @frozen public enum recordingModePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case watch_only = "watch_only"
+                case mirrored = "mirrored"
+                case phone_only = "phone_only"
+                case none = "none"
+            }
+            /// - Remark: Generated from `#/components/schemas/Workout/recordingMode`.
+            public var recordingMode: Components.Schemas.Workout.recordingModePayload
+            /// - Remark: Generated from `#/components/schemas/Workout/healthkitSaveOwner`.
+            @frozen public enum healthkitSaveOwnerPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case watch = "watch"
+                case iphone = "iphone"
+                case none = "none"
+            }
+            /// - Remark: Generated from `#/components/schemas/Workout/healthkitSaveOwner`.
+            public var healthkitSaveOwner: Components.Schemas.Workout.healthkitSaveOwnerPayload
+            /// - Remark: Generated from `#/components/schemas/Workout/healthkitStatus`.
+            @frozen public enum healthkitStatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case recording = "recording"
+                case saved = "saved"
+                case lost = "lost"
+                case _empty = ""
+            }
+            /// - Remark: Generated from `#/components/schemas/Workout/healthkitStatus`.
+            public var healthkitStatus: Components.Schemas.Workout.healthkitStatusPayload?
+            /// - Remark: Generated from `#/components/schemas/Workout/healthkitWorkoutUuid`.
+            public var healthkitWorkoutUuid: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Workout/avgHeartRate`.
+            public var avgHeartRate: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/Workout/maxHeartRate`.
+            public var maxHeartRate: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/Workout/energyKcal`.
+            public var energyKcal: Swift.Double?
+            /// Session RPE (CR10)
+            ///
+            /// - Remark: Generated from `#/components/schemas/Workout/rpe`.
+            public var rpe: Swift.Int?
+            /// In order
+            ///
+            /// - Remark: Generated from `#/components/schemas/Workout/exercises`.
+            public var exercises: [Components.Schemas.WorkoutExercise]
+            /// Creates a new `Workout`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - version:
+            ///   - routineId: The routine it was started from
+            ///   - title:
+            ///   - startedAt:
+            ///   - endedAt: Null while in progress
+            ///   - timeZone:
+            ///   - notes:
+            ///   - source:
+            ///   - recordingMode:
+            ///   - healthkitSaveOwner:
+            ///   - healthkitStatus:
+            ///   - healthkitWorkoutUuid:
+            ///   - avgHeartRate:
+            ///   - maxHeartRate:
+            ///   - energyKcal:
+            ///   - rpe: Session RPE (CR10)
+            ///   - exercises: In order
+            public init(
+                id: Swift.String,
+                version: Swift.Int,
+                routineId: Swift.String? = nil,
+                title: Swift.String,
+                startedAt: Foundation.Date,
+                endedAt: Foundation.Date? = nil,
+                timeZone: Swift.String,
+                notes: Swift.String? = nil,
+                source: Components.Schemas.Workout.sourcePayload,
+                recordingMode: Components.Schemas.Workout.recordingModePayload,
+                healthkitSaveOwner: Components.Schemas.Workout.healthkitSaveOwnerPayload,
+                healthkitStatus: Components.Schemas.Workout.healthkitStatusPayload? = nil,
+                healthkitWorkoutUuid: Swift.String? = nil,
+                avgHeartRate: Swift.Double? = nil,
+                maxHeartRate: Swift.Double? = nil,
+                energyKcal: Swift.Double? = nil,
+                rpe: Swift.Int? = nil,
+                exercises: [Components.Schemas.WorkoutExercise]
+            ) {
+                self.id = id
+                self.version = version
+                self.routineId = routineId
+                self.title = title
+                self.startedAt = startedAt
+                self.endedAt = endedAt
+                self.timeZone = timeZone
+                self.notes = notes
+                self.source = source
+                self.recordingMode = recordingMode
+                self.healthkitSaveOwner = healthkitSaveOwner
+                self.healthkitStatus = healthkitStatus
+                self.healthkitWorkoutUuid = healthkitWorkoutUuid
+                self.avgHeartRate = avgHeartRate
+                self.maxHeartRate = maxHeartRate
+                self.energyKcal = energyKcal
+                self.rpe = rpe
+                self.exercises = exercises
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case version
+                case routineId
+                case title
+                case startedAt
+                case endedAt
+                case timeZone
+                case notes
+                case source
+                case recordingMode
+                case healthkitSaveOwner
+                case healthkitStatus
+                case healthkitWorkoutUuid
+                case avgHeartRate
+                case maxHeartRate
+                case energyKcal
+                case rpe
+                case exercises
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/WorkoutExercise`.
+        public struct WorkoutExercise: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/WorkoutExercise/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/WorkoutExercise/version`.
+            public var version: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/WorkoutExercise/exerciseId`.
+            public var exerciseId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/WorkoutExercise/sortOrder`.
+            public var sortOrder: Swift.Int
+            /// Exercises with the same group form a superset
+            ///
+            /// - Remark: Generated from `#/components/schemas/WorkoutExercise/supersetGroup`.
+            public var supersetGroup: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/WorkoutExercise/notes`.
+            public var notes: Swift.String?
+            /// In set order
+            ///
+            /// - Remark: Generated from `#/components/schemas/WorkoutExercise/sets`.
+            public var sets: [Components.Schemas.WorkoutSet]
+            /// Creates a new `WorkoutExercise`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - version:
+            ///   - exerciseId:
+            ///   - sortOrder:
+            ///   - supersetGroup: Exercises with the same group form a superset
+            ///   - notes:
+            ///   - sets: In set order
+            public init(
+                id: Swift.String,
+                version: Swift.Int,
+                exerciseId: Swift.String,
+                sortOrder: Swift.Int,
+                supersetGroup: Swift.Int? = nil,
+                notes: Swift.String? = nil,
+                sets: [Components.Schemas.WorkoutSet]
+            ) {
+                self.id = id
+                self.version = version
+                self.exerciseId = exerciseId
+                self.sortOrder = sortOrder
+                self.supersetGroup = supersetGroup
+                self.notes = notes
+                self.sets = sets
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case version
+                case exerciseId
+                case sortOrder
+                case supersetGroup
+                case notes
+                case sets
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/WorkoutSet`.
+        public struct WorkoutSet: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/WorkoutSet/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/WorkoutSet/version`.
+            public var version: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/WorkoutSet/sortOrder`.
+            public var sortOrder: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/WorkoutSet/kind`.
+            public var kind: Components.Schemas.WorkoutSetKind
+            /// For assisted bodyweight exercises: the assistance
+            ///
+            /// - Remark: Generated from `#/components/schemas/WorkoutSet/weightKg`.
+            public var weightKg: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/WorkoutSet/reps`.
+            public var reps: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/WorkoutSet/durationS`.
+            public var durationS: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/WorkoutSet/distanceM`.
+            public var distanceM: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/WorkoutSet/rpe`.
+            public var rpe: Swift.Double?
+            /// Reps in reserve
+            ///
+            /// - Remark: Generated from `#/components/schemas/WorkoutSet/rir`.
+            public var rir: Swift.Int?
+            /// Null while not done
+            ///
+            /// - Remark: Generated from `#/components/schemas/WorkoutSet/completedAt`.
+            public var completedAt: Foundation.Date?
+            /// Creates a new `WorkoutSet`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - version:
+            ///   - sortOrder:
+            ///   - kind:
+            ///   - weightKg: For assisted bodyweight exercises: the assistance
+            ///   - reps:
+            ///   - durationS:
+            ///   - distanceM:
+            ///   - rpe:
+            ///   - rir: Reps in reserve
+            ///   - completedAt: Null while not done
+            public init(
+                id: Swift.String,
+                version: Swift.Int,
+                sortOrder: Swift.Int,
+                kind: Components.Schemas.WorkoutSetKind,
+                weightKg: Swift.Double? = nil,
+                reps: Swift.Int? = nil,
+                durationS: Swift.Double? = nil,
+                distanceM: Swift.Double? = nil,
+                rpe: Swift.Double? = nil,
+                rir: Swift.Int? = nil,
+                completedAt: Foundation.Date? = nil
+            ) {
+                self.id = id
+                self.version = version
+                self.sortOrder = sortOrder
+                self.kind = kind
+                self.weightKg = weightKg
+                self.reps = reps
+                self.durationS = durationS
+                self.distanceM = distanceM
+                self.rpe = rpe
+                self.rir = rir
+                self.completedAt = completedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case version
+                case sortOrder
+                case kind
+                case weightKg
+                case reps
+                case durationS
+                case distanceM
+                case rpe
+                case rir
+                case completedAt
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/PrivacyZoneList`.
         public struct PrivacyZoneList: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/PrivacyZoneList/items`.
