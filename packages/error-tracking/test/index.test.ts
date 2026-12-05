@@ -145,6 +145,22 @@ describe('scrubEvent', () => {
     );
   });
 
+  test('redacts public share tokens in the request URL and transaction', () => {
+    const token = 'a'.repeat(43);
+    const scrubbed = scrubEvent({
+      type: undefined,
+      transaction: `/s/${token}`,
+      request: { method: 'GET', url: `https://app.enduva.de/s/${token}?ref=x` },
+    });
+    expect(scrubbed.transaction).toBe('/s/[redacted]');
+    expect(scrubbed.request).toEqual({ method: 'GET', url: 'https://app.enduva.de/s/[redacted]' });
+    expect(scrubUrl(`http://api:3000/v1/shares/${token}`)).toBe('http://api:3000/v1/shares/[redacted]');
+    // Route templates and other paths stay readable.
+    expect(scrubUrl('/v1/shares/:token')).toBe('/v1/shares/:token');
+    expect(scrubUrl('/s/$token')).toBe('/s/$token');
+    expect(scrubUrl('/settings/sharing')).toBe('/settings/sharing');
+  });
+
   test('does not change the input event', () => {
     expect(apiEvent.request?.data).toBe(JSON.stringify(health));
   });
@@ -165,6 +181,21 @@ describe('scrubBreadcrumb', () => {
     expect(
       scrubBreadcrumb({ category: 'navigation', data: { from: '/auth/callback#access_token=x', to: '/?code=y' } }),
     ).toEqual({ category: 'navigation', data: { from: '/auth/callback', to: '/' } });
+  });
+
+  test('redacts share tokens in navigation and fetch breadcrumbs', () => {
+    const token = 'b'.repeat(43);
+    expect(scrubBreadcrumb({ category: 'navigation', data: { from: '/', to: `/s/${token}` } })).toEqual({
+      category: 'navigation',
+      data: { from: '/', to: '/s/[redacted]' },
+    });
+    expect(
+      scrubBreadcrumb({ category: 'fetch', data: { method: 'GET', url: `/_serverFn/x?payload=/s/${token}` } }),
+    ).toEqual({ category: 'fetch', data: { method: 'GET', url: '/_serverFn/x' } });
+    expect(scrubBreadcrumb({ category: 'fetch', data: { url: `https://api.enduva.de/v1/shares/${token}` } })).toEqual({
+      category: 'fetch',
+      data: { url: 'https://api.enduva.de/v1/shares/[redacted]' },
+    });
   });
 });
 

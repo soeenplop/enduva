@@ -49,6 +49,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
+  const isPublicShare = useRouterState({ select: (state) => isPublicSharePath(state.location.pathname) });
   return (
     <html lang={getLocale()}>
       <head>
@@ -65,7 +66,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
           {m.skip_to_content()}
         </a>
         <Shell>{children}</Shell>
-        <ErrorTracking />
+        <ErrorTracking anonymous={isPublicShare} />
         <Scripts />
       </body>
     </html>

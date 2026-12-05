@@ -68,14 +68,19 @@ function pick<T extends object>(source: T, fields: Iterable<keyof T>): Partial<T
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
+/** The bearer token of a public share link (`/s/<token>` on the web, `/v1/shares/<token>` on the API). */
+const SHARE_TOKEN = /(\/(?:s|v1\/shares)\/)(?![:$])[^/?#]+/g;
+const REDACTED = '[redacted]';
+
 /**
  * A URL or path without credentials, query string and fragment, with UUIDs replaced by `:id` (e.g. the Auth Admin
- * URL of a deleted account must not outlive it in a breadcrumb).
+ * URL of a deleted account must not outlive it in a breadcrumb) and share tokens by `[redacted]` (a working link).
  */
 export function scrubUrl(value: string): string {
   return value
     .replace(/[?#].*$/s, '')
     .replace(/(\/\/)[^/@]+@/, '$1')
+    .replace(SHARE_TOKEN, `$1${REDACTED}`)
     .replace(UUID, ':id');
 }
 

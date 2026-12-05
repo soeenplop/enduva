@@ -33,17 +33,21 @@ export const errorTrackingQuery = queryOptions({
   staleTime: Number.POSITIVE_INFINITY,
 });
 
-/** Starts the browser SDK and keeps its user ID (our internal account ID, never the email) current. */
-export function ErrorTracking() {
+/**
+ * Starts the browser SDK and keeps its user ID (our internal account ID, never the email) current. Public share pages
+ * pass `anonymous`: they never look up the session, so no user ID is set there.
+ */
+export function ErrorTracking({ anonymous = false }: Readonly<{ anonymous?: boolean }>) {
   const dsn = useQuery(errorTrackingQuery).data?.dsn;
-  const userId = useQuery(viewerQuery).data?.id;
+  const userId = useQuery({ ...viewerQuery, enabled: !anonymous }).data?.id;
+  const trackedUserId = anonymous ? undefined : userId;
   useEffect(() => {
     if (dsn === undefined || dsn === null || Sentry.isInitialized()) return;
     Sentry.init(browserOptions(dsn));
   }, [dsn]);
   useEffect(() => {
-    if (Sentry.isInitialized()) Sentry.setUser(userId === undefined ? null : { id: userId });
-  }, [dsn, userId]);
+    if (Sentry.isInitialized()) Sentry.setUser(trackedUserId === undefined ? null : { id: trackedUserId });
+  }, [dsn, trackedUserId]);
   return null;
 }
 
