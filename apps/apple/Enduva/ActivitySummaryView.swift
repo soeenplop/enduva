@@ -16,6 +16,9 @@ struct ActivitySummaryView: View {
     let loadPreview: () async throws -> ActivityStreamPreview?
     let save: (ActivityData) async -> ActivityChange
     let delete: () async -> ActivityChange
+    /// The AI analysis card's model, when the detail shows one.
+    @State private var analysis: ActivityAnalysisModel?
+    let consents: ConsentsModel?
 
     @State private var preview = Preview.loading
     @State private var editing = false
@@ -23,6 +26,19 @@ struct ActivitySummaryView: View {
     @State private var deleting = false
     @State private var deleteFailed = false
     @Environment(\.dismiss) private var dismiss
+
+    init(
+        activity: ActivityData, loadPreview: @escaping () async throws -> ActivityStreamPreview?,
+        save: @escaping (ActivityData) async -> ActivityChange, delete: @escaping () async -> ActivityChange,
+        analysis: ActivityAnalysisModel? = nil, consents: ConsentsModel? = nil
+    ) {
+        self.activity = activity
+        self.loadPreview = loadPreview
+        self.save = save
+        self.delete = delete
+        _analysis = State(initialValue: analysis)
+        self.consents = consents
+    }
 
     var body: some View {
         CardPage {
@@ -51,6 +67,7 @@ struct ActivitySummaryView: View {
                     activity.elevationGainM.map { ActivityFormat.elevation($0) })
                 stat("activity.stat.source", nil, label: Text(activity.source.labelKey))
             }
+            if let analysis { ActivityAnalysisCard(model: analysis, consents: consents) }
             streamSections
             deleteCard
         }
