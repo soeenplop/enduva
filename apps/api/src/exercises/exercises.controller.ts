@@ -32,22 +32,27 @@ const localeOf = (requested: string | undefined) =>
   sql`coalesce(${requested ?? null}::text, (select p.locale from app.profiles p where p.user_id = app.current_user_id()), 'en')`;
 
 /**
- * One JSON object per exercise, in the shape of `Exercise`: the translation in `locale`, else English, else any.
- * Row-level security limits `app.exercises` to the library and the user's own custom exercises.
+ * Selects one JSON object per exercise as `row`, in the shape of `Exercise`: the translation in `locale`, else
+ * English, else any. Callers append `where`/`order by`. Row-level security limits `app.exercises` to the library and
+ * the user's own custom exercises.
  */
-const exerciseJson = (locale: SQL) => sql`jsonb_build_object(
+const selectExercises = (locale: SQL) => sql`select jsonb_build_object(
     'id', e.id, 'custom', e.owner_user_id is not null, 'locale', t.locale, 'name', t.name,
     'type', e.type, 'equipment', e.equipment, 'primaryMuscles', to_jsonb(e.primary_muscles),
     'secondaryMuscles', to_jsonb(e.secondary_muscles), 'mechanic', e.mechanic, 'force', e.force,
     'aliases', to_jsonb(t.aliases),
     'instructions', to_jsonb(case when cardinality(t.instructions) > 0 then t.instructions else
       coalesce((select en.instructions from app.exercise_translations en
-                where en.exercise_id = e.id and en.locale = 'en'), '{}') end))
+                where en.exercise_id = e.id and en.locale = 'en'), '{}') end)) as row
   from app.exercises e
   cross join lateral (
     select * from app.exercise_translations t where t.exercise_id = e.id
     order by t.locale = ${locale} desc, t.locale = 'en' desc, t.locale limit 1
   ) t`;
+
+/** A `text[]` bound as one parameter: Drizzle would expand a JS array into a parameter list. */
+const textArray = (values: readonly string[]) =>
+  sql`array(select jsonb_array_elements_text(${JSON.stringify(values)}::jsonb))`;
 
 const summary = ({ aliases: _aliases, instructions: _instructions, ...rest }: Exercise): ExerciseSummary => rest;
 
@@ -72,7 +77,7 @@ export class ExercisesController {
     if (muscle !== undefined) filters.push(sql`${muscle} = any(e.primary_muscles)`);
     if (equipment !== undefined) filters.push(sql`e.equipment = ${equipment}`);
     const { rows } = await tx.execute<{ row: Exercise }>(
-      sql`select ${exerciseJson(localeOf(locale))} as row
+      sql`${selectExercises(localeOf(locale))}
           where ${sql.join(filters, sql` and `)}
           order by lower(t.name), e.id
           offset ${offset} limit ${limit + 1}`,
@@ -102,7 +107,7 @@ export class ExercisesController {
     const { locale, name, type, equipment, primaryMuscles, secondaryMuscles, mechanic, force } = parsed.data;
     const { rows } = await tx.execute<{ id: string }>(
       sql`insert into app.exercises (owner_user_id, type, equipment, primary_muscles, secondary_muscles, mechanic, force)
-          values (app.current_user_id(), ${type}, ${equipment}, ${primaryMuscles}::text[], ${secondaryMuscles}::text[],
+          values (app.current_user_id(), ${type}, ${equipment}, ${textArray(primaryMuscles)}, ${textArray(secondaryMuscles)},
                   ${mechanic}, ${force})
           returning id`,
     );
@@ -126,8 +131,8 @@ export class ExercisesController {
     const changes: SQL[] = [];
     if (type !== undefined) changes.push(sql`type = ${type}`);
     if (equipment !== undefined) changes.push(sql`equipment = ${equipment}`);
-    if (primaryMuscles !== undefined) changes.push(sql`primary_muscles = ${primaryMuscles}::text[]`);
-    if (secondaryMuscles !== undefined) changes.push(sql`secondary_muscles = ${secondaryMuscles}::text[]`);
+    if (primaryMuscles !== undefined) changes.push(sql`primary_muscles = ${textArray(primaryMuscles)}`);
+    if (secondaryMuscles !== undefined) changes.push(sql`secondary_muscles = ${textArray(secondaryMuscles)}`);
     if (mechanic !== undefined) changes.push(sql`mechanic = ${mechanic}`);
     if (force !== undefined) changes.push(sql`force = ${force}`);
     // Only the user's own exercise: the library has no owner, and RLS hides other users' rows.
@@ -153,9 +158,7 @@ export class ExercisesController {
   }
 
   private async read(tx: Transaction, id: string, locale: string | undefined): Promise<Exercise> {
-    const { rows } = await tx.execute<{ row: Exercise }>(
-      sql`select ${exerciseJson(localeOf(locale))} as row where e.id = ${id}`,
-    );
+    const { rows } = await tx.execute<{ row: Exercise }>(sql`${selectExercises(localeOf(locale))} where e.id = ${id}`);
     const row = rows[0]?.row;
     if (row === undefined) throw new ProblemException('not_found');
     return row;
