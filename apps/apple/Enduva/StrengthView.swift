@@ -28,6 +28,9 @@ struct StrengthView: View {
         .navigationTitle(Text("strength.title"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $logging) { WorkoutLogView(model: model) }
+        .sheet(item: Binding(get: { model.finished }, set: { model.finished = $0 })) { workout in
+            WorkoutSummaryView(workout: workout)
+        }
         .refreshable { await model.refresh() }
         .task {
             await model.load()

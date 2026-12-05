@@ -17,6 +17,10 @@ struct WorkoutLogView: View {
                 ContentUnavailableView("workout.none", systemImage: "dumbbell")
             }
         }
+        .safeAreaInset(edge: .bottom) {
+            // A rest that ended while the screen was closed isn't shown again.
+            if let ends = model.restEnds, ends > .now { RestTimerBar(ends: ends, model: model) }
+        }
         .navigationTitle(Text(verbatim: model.active?.workout.title ?? ""))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $picking) {
@@ -48,7 +52,9 @@ struct WorkoutLogView: View {
             ForEach(workout.exercises) { exercise in
                 Section {
                     ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
-                        SetRow(number: index + 1, set: set, model: model)
+                        SetRow(
+                            number: index + 1, set: set, exercise: exercise,
+                            previous: model.previousSets(of: exercise)[safe: index], model: model)
                     }
                     .onDelete { offsets in
                         Task { for index in offsets { await model.remove(exercise.sets[index]) } }

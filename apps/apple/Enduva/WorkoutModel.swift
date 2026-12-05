@@ -12,6 +12,15 @@ final class WorkoutModel {
     private(set) var names: [UUID: String] = [:]
     /// A change the store refused; shown until the next one succeeds.
     private(set) var failed = false
+    /// Each exercise's sets in its latest finished workout, by catalog exercise id: the "previous" values.
+    private(set) var previous: [UUID: [WorkoutSetData]] = [:]
+    /// When the running rest ends; nil without one.
+    private(set) var restEnds: Date?
+    /// The workout just finished, for the summary.
+    var finished: LoggedWorkout?
+
+    /// The rest after a set when the routine names none.
+    static let defaultRest: TimeInterval = 90
 
     @ObservationIgnored let logger: WorkoutLogger
     /// Weight and reps typed into a set row but not saved yet, by set id. Actions that read or copy sets save them
@@ -31,6 +40,11 @@ final class WorkoutModel {
 
     func load() async {
         active = try? await logger.activeWorkout()
+        var previous: [UUID: [WorkoutSetData]] = [:]
+        for id in active?.exercises.compactMap(\.exerciseId) ?? [] where previous[id] == nil {
+            previous[id] = try? await logger.previousSets(of: id)
+        }
+        self.previous = previous
         history = (try? await logger.history()) ?? []
         routines = (try? await logger.routines()) ?? []
         names = await catalog.names()
@@ -99,20 +113,50 @@ final class WorkoutModel {
         await change { try await $0.updateSet(set.id, data) }
     }
 
-    func toggle(_ set: LoggedSet) async { await change { try await $0.setCompleted(set.id, !set.isCompleted) } }
+    /// Saves a set; checking it off starts the rest timer.
+    func save(_ set: LoggedSet, _ data: WorkoutSetData, in exercise: LoggedExercise) async {
+        if !set.isCompleted, data.completedAt != nil { startRest(rest(for: exercise)) }
+        await update(set, data)
+    }
+
+    /// The sets of `exercise`'s catalog exercise in the last finished workout.
+    func previousSets(of exercise: LoggedExercise) -> [WorkoutSetData] {
+        exercise.exerciseId.flatMap { previous[$0] } ?? []
+    }
+
+    func startRest(_ duration: TimeInterval) { restEnds = .now.addingTimeInterval(duration) }
+
+    /// Moves the end of the running rest, e.g. by ±15 s.
+    func extendRest(by seconds: TimeInterval) {
+        guard let restEnds else { return }
+        self.restEnds = max(.now, restEnds.addingTimeInterval(seconds))
+    }
+
+    func skipRest() { restEnds = nil }
+
+    /// The rest the workout's routine sets for this exercise, or the default.
+    func rest(for exercise: LoggedExercise) -> TimeInterval {
+        let routineId = active?.workout.routineId.flatMap(UUID.init(uuidString:))
+        let routine = routines.first { $0.id == routineId }
+        let planned = routine?.payload.exercises.first { UUID(uuidString: $0.exerciseId) == exercise.exerciseId }
+        return planned?.restS.map(TimeInterval.init) ?? Self.defaultRest
+    }
 
     /// Ends the workout and returns it as finished, for the summary.
     func finish() async -> LoggedWorkout? {
         await saveDrafts()
         guard let id = active?.id else { return nil }
         await change { try await $0.finish(id) }
-        return history.first { $0.id == id }
+        restEnds = nil
+        finished = history.first { $0.id == id }
+        return finished
     }
 
     func discard() async {
         drafts = [:]
         guard let id = active?.id else { return }
         await change { try await $0.discard(id) }
+        restEnds = nil
     }
 
     /// Writes locally, shows the result at once, then syncs in the background.
