@@ -12,6 +12,7 @@ import { ActivitiesModule } from './activities/activities.module.js';
 import { AiModule } from './ai/ai.module.js';
 import { AppleModule } from './apple/apple.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { clientIpTracker } from './client-ip.js';
 import type { Env } from './config/env.js';
 import { ConsentModule } from './consent/consent.module.js';
 import { ContactModule } from './contact/contact.module.js';
@@ -49,6 +50,7 @@ export class AppModule {
         // body parsing and routing, so unmatched routes and rejected bodies are not counted.
         ThrottlerModule.forRoot({
           throttlers: [{ ttl: seconds(env.THROTTLE_TTL_SECONDS), limit: env.THROTTLE_LIMIT }],
+          getTracker: clientIpTracker(env.INTERNAL_CLIENT_IP_SECRET),
         }),
         DatabaseModule.register(env),
         // After the throttler, so its guard runs first and unauthenticated floods are limited before verification.
