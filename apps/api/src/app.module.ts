@@ -25,7 +25,8 @@ import { MeModule } from './me/me.module.js';
 import { PrivacyLogModule } from './privacy-log/privacy-log.module.js';
 import { ProblemFilter } from './problem/problem.filter.js';
 import { SharesModule } from './shares/shares.module.js';
-import { SYNC_ENTITIES, type SyncEntity } from './sync/entity.js';
+import { openAiModels } from './ai/models.js';
+import { type SyncEntity, syncEntities } from './sync/entity.js';
 import { SyncModule } from './sync/sync.module.js';
 import { TrainingLoadModule } from './training-load/training-load.controller.js';
 import { Vo2maxModule } from './vo2max/vo2max.controller.js';
@@ -62,7 +63,10 @@ export class AppModule {
         ConsentModule.register(env),
         AppleModule.register(env),
         DataExportModule.register(env),
-        SyncModule.register(options.syncEntities ?? SYNC_ENTITIES),
+        SyncModule.register(
+          options.syncEntities ??
+            syncEntities(openAiModels(env) === undefined ? undefined : { quota: env.AI_DAILY_QUOTA }),
+        ),
         ActivitiesModule.register(env),
         SharesModule,
         TrainingLoadModule,

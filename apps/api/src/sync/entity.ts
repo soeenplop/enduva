@@ -3,7 +3,7 @@ import type { Transaction } from '@enduva/db';
 import { sql, type SQL } from 'drizzle-orm';
 import type * as z from 'zod';
 
-import { activityEntity } from '../activities/activity-entity.js';
+import { activityEntity, analysedActivityEntity } from '../activities/activity-entity.js';
 import { vo2maxReadingEntity } from '../vo2max/reading-entity.js';
 
 /**
@@ -99,3 +99,7 @@ export class SyncRegistry {
  * registers its name in app.sync_entities. Tests register their own through `AppOptions.syncEntities`.
  */
 export const SYNC_ENTITIES: readonly SyncEntity[] = [activityEntity, vo2maxReadingEntity];
+
+/** The production entities; with AI configured, a new activity also queues its analysis (task 1.9). */
+export const syncEntities = (ai: { readonly quota: number } | undefined): readonly SyncEntity[] =>
+  ai === undefined ? SYNC_ENTITIES : [analysedActivityEntity(ai.quota), vo2maxReadingEntity];
