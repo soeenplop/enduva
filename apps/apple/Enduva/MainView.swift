@@ -28,6 +28,7 @@ struct MainView: View {
                         save: { await healthSync.updateActivity(id: $0, $1, auth: auth) },
                         delete: { await healthSync.deleteActivity(id: $0, auth: auth) },
                         loadTrainingLoad: loadTrainingLoad, activitySyncs: healthSync.activitySyncs,
+                        loadVo2max: loadVo2max,
                         healthImport: { HealthImportView(auth: auth, consents: consents, healthSync: healthSync) })
                 }
             }
@@ -84,6 +85,15 @@ struct MainView: View {
             .snapshot(today: .now, calendar: .current)
         guard auth.isSessionActive(session) else { throw CancellationError() }
         return snapshot
+    }
+
+    /// The VO2max trend from the server, read on the session current at the start; a stale result is dropped.
+    private func loadVo2max() async throws -> [Vo2maxPoint] {
+        let session = auth.sessionId
+        let points = try await APIVo2maxSource(client: auth.sessionClient(forSession: session))
+            .trend(today: .now, calendar: .current)
+        guard auth.isSessionActive(session) else { throw CancellationError() }
+        return points
     }
 
     /// The activity list's pull to refresh: a HealthKit catch-up when connected, then a sync with the server.

@@ -17,6 +17,8 @@ struct ActivityListView<HealthImport: View>: View {
     let loadTrainingLoad: TrainingLoadModel.Fetch
     /// Counts finished activity syncs; the training load reloads when it changes.
     var activitySyncs = 0
+    /// The VO2max trend on the current session.
+    var loadVo2max: Vo2maxCard.Fetch = { [] }
     @ViewBuilder let healthImport: () -> HealthImport
 
     @State private var sport: ActivitySport?
@@ -27,6 +29,7 @@ struct ActivityListView<HealthImport: View>: View {
         CardPage {
             header
             TrainingLoadCard(model: trainingLoad, fetch: loadTrainingLoad)
+            Vo2maxCard(fetch: loadVo2max, activitySyncs: activitySyncs)
             SportChips(selection: $sport)
             if visible.isEmpty {
                 emptyCard
