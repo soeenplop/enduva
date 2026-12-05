@@ -1,4 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
+import { getActivityShareState } from './activity-share.functions';
 import { getPrivacyZones } from './privacy-zones.functions';
 import { getPublicShare } from './public-share.functions';
 
@@ -7,6 +8,13 @@ export const privacyZonesQuery = (userId: string) =>
   queryOptions({
     queryKey: ['privacy-zones', userId],
     queryFn: () => getPrivacyZones({ data: { userId } }),
+  });
+
+/** Active public share state for one activity, keyed by account and activity ID. */
+export const activityShareQuery = (userId: string, activityId: string) =>
+  queryOptions({
+    queryKey: ['activities', userId, 'share', activityId],
+    queryFn: () => getActivityShareState({ data: { userId, activityId } }),
   });
 
 /** Unauthenticated public share lookup; always fetched fresh so revocation takes effect immediately. */

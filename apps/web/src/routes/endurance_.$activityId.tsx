@@ -27,6 +27,8 @@ import { consentsQuery } from '../consent/queries';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { profileQuery } from '../profile/queries';
+import { ActivitySharePanel } from '../shares/ActivitySharePanel';
+import { activityShareQuery } from '../shares/queries';
 
 export const Route = createFileRoute('/endurance_/$activityId')({
   // Prevent Referer headers on map tile requests during both direct SSR loads and client-side navigation.
@@ -216,9 +218,14 @@ function ActivityDetailPage() {
     ...consentsQuery(userId),
     enabled: profile !== null,
   }).data;
+  const shareState = useQuery({
+    ...activityShareQuery(userId, activityId),
+    enabled: profile !== null,
+  }).data;
   const [editing, setEditing] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
-  useAccountGuard([profile, detailQuery.data], `/endurance/${activityId}`);
+  useAccountGuard([profile, detailQuery.data, shareState], `/endurance/${activityId}`);
 
   if (profile === null) return null;
   const detail = detailQuery.data;
@@ -233,6 +240,7 @@ function ActivityDetailPage() {
     : true;
   const title = activity.title ?? sportName[activity.sport]();
   const subtitle = `${formatFullStart(activity.startedAt, locale, timeZone)} · ${activity.device ?? sourceName[activity.source]()}`;
+  const isShared = shareState !== null && shareState !== 'account_changed' && shareState?.status === 'shared';
 
   return (
     <>
@@ -256,15 +264,37 @@ function ActivityDetailPage() {
           </div>
         </div>
 
-        <button
-          type="button"
-          aria-expanded={editing}
-          onClick={() => setEditing((open) => !open)}
-          className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-md border border-primary bg-surface px-4 py-2 text-label font-semibold text-primary hover:bg-primary hover:text-on-primary"
-        >
-          <Icon name="edit" size={18} />
-          {m.activity_edit_open()}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-expanded={sharing}
+            onClick={() => {
+              setSharing((open) => !open);
+              setEditing(false);
+            }}
+            className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-md border border-border bg-surface px-4 py-2 text-label font-semibold text-text hover:bg-surface-muted"
+          >
+            <span>{m.activity_share_open()}</span>
+            {isShared && (
+              <span className="rounded-pill bg-surface-muted px-2 py-0.5 text-caption font-semibold text-primary">
+                {m.activity_share_active_badge()}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            aria-expanded={editing}
+            onClick={() => {
+              setEditing((open) => !open);
+              setSharing(false);
+            }}
+            className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-md border border-primary bg-surface px-4 py-2 text-label font-semibold text-primary hover:bg-primary hover:text-on-primary"
+          >
+            <Icon name="edit" size={18} />
+            {m.activity_edit_open()}
+          </button>
+        </div>
       </header>
 
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 lg:gap-6">
@@ -287,6 +317,16 @@ function ActivityDetailPage() {
             <span className="text-caption font-semibold text-muted">{m.activity_private_notes_label()}</span>
             <p className="text-body-md text-pretty">{activity.privateNotes}</p>
           </aside>
+        )}
+
+        {sharing && (
+          <ActivitySharePanel
+            userId={profile.me.id}
+            activityId={activity.id}
+            styleUrl={styleUrl}
+            consentGranted={consentGranted}
+            onClose={() => setSharing(false)}
+          />
         )}
 
         {editing && (
