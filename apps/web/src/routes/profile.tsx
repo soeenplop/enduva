@@ -23,6 +23,8 @@ import { consentsQuery } from '../consent/queries';
 import { formGoals, GoalsField } from '../profile/GoalsField';
 import { dataSourcesUrl } from '../components/AppNav';
 import { PageHeader } from '../components/PageHeader';
+import { PrivacyZonesSection } from '../shares/PrivacyZonesSection';
+import { privacyZonesQuery } from '../shares/queries';
 
 export const Route = createFileRoute('/profile')({
   beforeLoad: ({ context, location }) => {
@@ -31,11 +33,16 @@ export const Route = createFileRoute('/profile')({
   // Always asks again on entering: a cached profile may belong to a session that was revoked, or to another account.
   loader: async ({ context, location }) => {
     const profile = await context.queryClient.fetchQuery({ ...profileQuery, staleTime: 0 });
-    // The consents of the account the profile belongs to; another tab may have switched accounts in between.
-    const consents =
-      profile === null ? null : await context.queryClient.fetchQuery({ ...consentsQuery(profile.me.id), staleTime: 0 });
-    if (consents === 'account_changed') throw redirect({ href: location.href });
-    if (profile === null || consents === null) {
+    // The consents and privacy zones of the account the profile belongs to; another tab may have switched accounts in between.
+    const [consents, zones] =
+      profile === null
+        ? [null, null]
+        : await Promise.all([
+            context.queryClient.fetchQuery({ ...consentsQuery(profile.me.id), staleTime: 0 }),
+            context.queryClient.fetchQuery({ ...privacyZonesQuery(profile.me.id), staleTime: 0 }),
+          ]);
+    if (consents === 'account_changed' || zones === 'account_changed') throw redirect({ href: location.href });
+    if (profile === null || consents === null || zones === null) {
       // The API refused the session and the server dropped it. The cached viewer must go too, or /sign-in would
       // send the browser straight back here.
       context.queryClient.setQueryData(viewerQuery.queryKey, null);
@@ -270,6 +277,7 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
             <ConsentCards consents={consents} purposes={['health_data', 'ai_nutrition', 'ai_coach']} userId={me.id} />
           </div>
         </section>
+        <PrivacyZonesSection key={`zones-${me.id}`} userId={me.id} />
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">
           <DataExportSection key={`export-${me.id}`} userId={me.id} />
           {/* Keyed by account: a refetch that brings another account (another tab signed in) closes an open confirmation,
