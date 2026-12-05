@@ -107,6 +107,8 @@ public struct ImportedWorkoutState: Codable, Equatable, Identifiable, Sendable {
 public struct HealthKitImportState: Codable, Equatable, Sendable {
     public var workoutAnchorData: Data?
     public var routeAnchorData: Data?
+    /// The anchored `vo2Max` query's position (task 1.13b).
+    public var vo2maxAnchorData: Data?
     public var importedWorkouts: [UUID: ImportedWorkoutState]
     /// Workouts matched by an anchored route page whose refresh has not finished yet (survives crashes/failures).
     public var pendingRouteWorkoutIds: Set<UUID>
@@ -117,6 +119,7 @@ public struct HealthKitImportState: Codable, Equatable, Sendable {
     public init(
         workoutAnchorData: Data? = nil,
         routeAnchorData: Data? = nil,
+        vo2maxAnchorData: Data? = nil,
         importedWorkouts: [UUID: ImportedWorkoutState] = [:],
         pendingRouteWorkoutIds: Set<UUID> = [],
         pendingRetryWorkoutIds: Set<UUID> = [],
@@ -124,6 +127,7 @@ public struct HealthKitImportState: Codable, Equatable, Sendable {
     ) {
         self.workoutAnchorData = workoutAnchorData
         self.routeAnchorData = routeAnchorData
+        self.vo2maxAnchorData = vo2maxAnchorData
         self.importedWorkouts = importedWorkouts
         self.pendingRouteWorkoutIds = pendingRouteWorkoutIds
         self.pendingRetryWorkoutIds = pendingRetryWorkoutIds
@@ -134,6 +138,7 @@ public struct HealthKitImportState: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         workoutAnchorData = try container.decodeIfPresent(Data.self, forKey: .workoutAnchorData)
         routeAnchorData = try container.decodeIfPresent(Data.self, forKey: .routeAnchorData)
+        vo2maxAnchorData = try container.decodeIfPresent(Data.self, forKey: .vo2maxAnchorData)
         importedWorkouts =
             try container.decodeIfPresent([UUID: ImportedWorkoutState].self, forKey: .importedWorkouts)
             ?? [:]

@@ -14,6 +14,12 @@ actor MockHealthKitStore: HealthKitStoreProtocol {
 
     private var workouts: [HealthKitWorkoutRecord] = []
     private var routes: [HealthKitRouteRef] = []
+    /// VO2max changes in HealthKit's order: a sample, or the id of a deleted one.
+    private var vo2maxChanges: [Vo2maxChange] = []
+    enum Vo2maxChange: Sendable {
+        case added(HealthKitVo2maxSample)
+        case deleted(UUID)
+    }
     private var samplesByWorkout: [UUID: HealthKitWorkoutSamples] = [:]
     private var failNextWorkoutLookup = false
     private var onSamplesFetch: (@Sendable () async -> Void)?
@@ -64,6 +70,24 @@ actor MockHealthKitStore: HealthKitStoreProtocol {
         let nextOffset = offset + slice.count
         return HealthKitAnchoredRoutesPage(
             routes: slice, newAnchorData: Self.encodeOffset(nextOffset), rawCount: slice.count)
+    }
+
+    func addVo2max(_ sample: HealthKitVo2maxSample) { vo2maxChanges.append(.added(sample)) }
+    func deleteVo2max(_ id: UUID) { vo2maxChanges.append(.deleted(id)) }
+
+    func anchoredVo2max(anchor: Data?, limit: Int) async throws -> HealthKitAnchoredVo2maxPage {
+        let offset = Self.decodeOffset(anchor)
+        let slice = Array(vo2maxChanges.dropFirst(offset).prefix(limit))
+        var samples: [HealthKitVo2maxSample] = []
+        var deleted: [UUID] = []
+        for change in slice {
+            switch change {
+            case .added(let sample): samples.append(sample)
+            case .deleted(let id): deleted.append(id)
+            }
+        }
+        return HealthKitAnchoredVo2maxPage(
+            samples: samples, deletedIds: deleted, newAnchorData: Self.encodeOffset(offset + slice.count))
     }
 
     func workout(by id: UUID) async throws -> HealthKitWorkoutRecord? {

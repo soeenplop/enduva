@@ -245,9 +245,16 @@ public protocol HealthKitStoreProtocol: Sendable {
         for workout: HealthKitWorkoutRecord,
         checkpoint: @escaping HealthKitReadCheckpoint
     ) async throws -> HealthKitWorkoutSamples
+    /// One page of new and deleted VO2max samples after `anchor`.
+    func anchoredVo2max(anchor: Data?, limit: Int) async throws -> HealthKitAnchoredVo2maxPage
 }
 
 extension HealthKitStoreProtocol {
+    /// A store without VO2max samples (e.g. a simulator stand-in) reports none.
+    public func anchoredVo2max(anchor: Data?, limit: Int) async throws -> HealthKitAnchoredVo2maxPage {
+        HealthKitAnchoredVo2maxPage(samples: [], newAnchorData: anchor)
+    }
+
     public func samples(for workout: HealthKitWorkoutRecord) async throws -> HealthKitWorkoutSamples {
         try await samples(for: workout, checkpoint: {})
     }

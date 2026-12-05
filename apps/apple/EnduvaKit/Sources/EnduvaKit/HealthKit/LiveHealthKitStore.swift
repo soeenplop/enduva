@@ -28,6 +28,7 @@ public final class LiveHealthKitStore: HealthKitStoreProtocol, @unchecked Sendab
             .cyclingPower,
             .runningPower,
             .stepCount,
+            .vo2Max,
         ]
         for identifier in quantityIds {
             types.insert(HKQuantityType(identifier))

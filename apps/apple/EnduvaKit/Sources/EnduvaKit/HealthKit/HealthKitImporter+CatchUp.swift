@@ -45,6 +45,7 @@ extension HealthKitImporter {
             try await reconcileTrackedStates(&session)
             try await retryPendingWorkouts(&session)
             try await importAnchoredWorkouts(&session)
+            try await importAnchoredVo2max(&session)
             try await consumeAnchoredRoutes(&session)
             try await refreshLateArrivals(&session)
             return try await pushAndUpload(&session)
