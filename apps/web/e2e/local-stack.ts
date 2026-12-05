@@ -1,6 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
@@ -51,13 +50,41 @@ export function localStack(): LocalStack | undefined {
   }
 }
 
-/** A free TCP port on the loopback interface, for servers that need their URL before they start. */
+/**
+ * A TCP port on the loopback interface that is free right now, for servers that need their URL before they start.
+ * Drawn at random from 20000-29999, below the OS ephemeral ranges (Linux 32768+, macOS 49152+), so the test's own
+ * outgoing connections (fetch, the browser, the database) can never take it between this probe and the server's bind.
+ * Another server may still bind it first; startApi and startPreviewOnFreePort retry with a new port then.
+ */
 export async function freePort(): Promise<number> {
-  const server = createServer().listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const { port } = server.address() as { port: number };
-  server.close();
-  return port;
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const port = 20_000 + Math.floor(Math.random() * 10_000);
+    const server = createServer();
+    const bound = await new Promise<boolean>((resolve) => {
+      server.once('error', () => resolve(false));
+      server.listen(port, '127.0.0.1', () => resolve(true));
+    });
+    if (bound) {
+      await new Promise((resolve) => server.close(resolve));
+      return port;
+    }
+  }
+  throw new Error('No free port in 20000-29999');
+}
+
+/**
+ * Runs `start` on a fresh free port. If the server exits before it is ready (as when another process took the port
+ * meanwhile), retries twice on a new port; other failures, such as a timeout, throw at once.
+ */
+export async function onFreePort<T>(start: (port: number) => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await start(await freePort());
+    } catch (error) {
+      if (attempt >= 3 || !/exited with code/.test(String(error))) throw error;
+      console.warn(`Retrying on another port: ${String(error)}`);
+    }
+  }
 }
 
 /** Local runtime password of the shared privacy-log stand-in (apps/api test/privacy-log-standin.ts). Not a secret. */
@@ -93,8 +120,11 @@ function privacyLogUrl(stack: LocalStack): string {
 
 /** Starts the built API (apps/api/dist) against the local stack and waits until it is ready. */
 export async function startApi(stack: LocalStack) {
-  const port = await freePort();
   const privacyLog = privacyLogUrl(stack);
+  return onFreePort((port) => startApiOn(stack, privacyLog, port));
+}
+
+async function startApiOn(stack: LocalStack, privacyLog: string, port: number) {
   const child = spawn('node', ['dist/main.js'], {
     cwd: new URL('../../api/', import.meta.url),
     env: {
