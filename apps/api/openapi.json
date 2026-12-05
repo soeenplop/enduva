@@ -1853,6 +1853,140 @@
         }
       }
     },
+    "/v1/vo2max": {
+      "get": {
+        "operationId": "getVo2maxTrend",
+        "summary": "Daily VO2max: device values, else the server’s estimates",
+        "description": "Each day shows its device value (Apple Health) if it has one; an estimate from a run fills only days without one and never replaces a device value.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "description": "First day (inclusive)"
+            },
+            "required": true,
+            "description": "First day (inclusive)"
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "description": "Last day (inclusive), at most 731 days after `from`"
+            },
+            "required": true,
+            "description": "Last day (inclusive), at most 731 days after `from`"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The days of the range that have a value",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vo2maxTrend"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid range",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/activities": {
       "get": {
         "operationId": "listActivities",
@@ -5760,6 +5894,51 @@
           "tsb"
         ]
       },
+      "Vo2maxTrend": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Vo2maxDay"
+            },
+            "description": "Oldest first"
+          }
+        },
+        "required": [
+          "days"
+        ]
+      },
+      "Vo2maxDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "value": {
+            "type": "number",
+            "description": "ml/kg/min"
+          },
+          "source": {
+            "description": "A day with a device value shows it (the last of the day); estimates fill only days without one (their mean)",
+            "$ref": "#/components/schemas/Vo2maxSource"
+          }
+        },
+        "required": [
+          "date",
+          "value",
+          "source"
+        ]
+      },
+      "Vo2maxSource": {
+        "type": "string",
+        "enum": [
+          "apple_health",
+          "estimate"
+        ]
+      },
       "ActivityList": {
         "type": "object",
         "properties": {
@@ -7556,6 +7735,46 @@
           "externalId",
           "device",
           "laps"
+        ]
+      },
+      "Vo2maxReadingData": {
+        "type": "object",
+        "properties": {
+          "measuredAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "timeZone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "IANA time zone of the measurement",
+            "example": "Europe/Berlin"
+          },
+          "value": {
+            "type": "number",
+            "minimum": 10,
+            "maximum": 100,
+            "description": "ml/kg/min"
+          },
+          "source": {
+            "type": "string",
+            "const": "apple_health"
+          },
+          "externalId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The source’s sample id (HealthKit UUID). One reading per source and id: a second one is rejected."
+          }
+        },
+        "required": [
+          "measuredAt",
+          "timeZone",
+          "value",
+          "source",
+          "externalId"
         ]
       }
     },

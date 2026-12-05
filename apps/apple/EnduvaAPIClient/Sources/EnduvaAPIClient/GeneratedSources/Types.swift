@@ -112,6 +112,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/training-load`.
     /// - Remark: Generated from `#/paths//v1/training-load/get(getTrainingLoad)`.
     func getTrainingLoad(_ input: Operations.getTrainingLoad.Input) async throws -> Operations.getTrainingLoad.Output
+    /// Daily VO2max: device values, else the server’s estimates
+    ///
+    /// Each day shows its device value (Apple Health) if it has one; an estimate from a run fills only days without one and never replaces a device value.
+    ///
+    /// - Remark: HTTP `GET /v1/vo2max`.
+    /// - Remark: Generated from `#/paths//v1/vo2max/get(getVo2maxTrend)`.
+    func getVo2maxTrend(_ input: Operations.getVo2maxTrend.Input) async throws -> Operations.getVo2maxTrend.Output
     /// The user’s activities, newest first
     ///
     /// - Remark: HTTP `GET /v1/activities`.
@@ -459,6 +466,21 @@ extension APIProtocol {
         headers: Operations.getTrainingLoad.Input.Headers = .init()
     ) async throws -> Operations.getTrainingLoad.Output {
         try await getTrainingLoad(Operations.getTrainingLoad.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Daily VO2max: device values, else the server’s estimates
+    ///
+    /// Each day shows its device value (Apple Health) if it has one; an estimate from a run fills only days without one and never replaces a device value.
+    ///
+    /// - Remark: HTTP `GET /v1/vo2max`.
+    /// - Remark: Generated from `#/paths//v1/vo2max/get(getVo2maxTrend)`.
+    public func getVo2maxTrend(
+        query: Operations.getVo2maxTrend.Input.Query,
+        headers: Operations.getVo2maxTrend.Input.Headers = .init()
+    ) async throws -> Operations.getVo2maxTrend.Output {
+        try await getVo2maxTrend(Operations.getVo2maxTrend.Input(
             query: query,
             headers: headers
         ))
