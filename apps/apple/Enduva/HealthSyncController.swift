@@ -33,6 +33,8 @@ final class HealthSyncController {
     private(set) var activities: [SyncItem<ActivityData>] = []
     /// Counts finished activity syncs and imports, so views can reload what the server derives from activities.
     private(set) var activitySyncs = 0
+    /// The account's strength workouts, on the same sync store.
+    private(set) var strength: WorkoutModel?
 
     /// The account whose store and anchors are open, if any.
     @ObservationIgnored private(set) var accountId: UUID?
@@ -68,6 +70,7 @@ final class HealthSyncController {
         lastCatchUpAt = nil
         workouts = []
         activities = []
+        strength = nil
         notice = nil
         if let oldImporter { await oldImporter.invalidate() }
     }
@@ -222,15 +225,6 @@ final class HealthSyncController {
         return outcome == .synced ? .synced : .savedOnDevice
     }
 
-    /// Explicit re-import of a single workout (e.g. checking for a delayed GPS route).
-    func reimport(workoutId: UUID, auth: AuthModel, consents: ConsentsModel) async {
-        guard !isWorking, let importer, let session = boundSessionId, auth.isSessionActive(session) else { return }
-        isWorking = true
-        let report = await importer.reimport(workoutId: workoutId)
-        isWorking = false
-        await apply(report, auth: auth, consents: consents, expectedSession: session)
-    }
-
     private func makeImporter(
         accountId: UUID,
         session: UUID,
@@ -266,6 +260,8 @@ final class HealthSyncController {
         let stateStore = try FileHealthKitImportStateStore(account: accountId)
         let streamTransport = APIActivityStreamTransport(client: client)
         self.engine = engine
+        strength = makeStrength(
+            engine: engine, search: APIExerciseSearch(client: client), accountId: accountId, auth: auth)
         return HealthKitImporter(
             healthStore: healthStore,
             syncEngine: engine,
@@ -309,6 +305,26 @@ final class HealthSyncController {
 }
 
 extension HealthSyncController {
+    /// Explicit re-import of a single workout (e.g. checking for a delayed GPS route).
+    func reimport(workoutId: UUID, auth: AuthModel, consents: ConsentsModel) async {
+        guard !isWorking, let importer, let session = boundSessionId, auth.isSessionActive(session) else { return }
+        isWorking = true
+        let report = await importer.reimport(workoutId: workoutId)
+        isWorking = false
+        await apply(report, auth: auth, consents: consents, expectedSession: session)
+    }
+
+    /// The strength screens' model on the account's sync store; exercise search uses the session's client.
+    private func makeStrength(
+        engine: SyncEngine, search: any ExerciseSearching, accountId: UUID, auth: AuthModel
+    ) -> WorkoutModel {
+        WorkoutModel(
+            logger: WorkoutLogger(engine: engine),
+            catalog: ExerciseCatalog(
+                remote: search, file: try? ExerciseCatalog.file(account: accountId)),
+            sync: { [weak self] in await self?.syncActivities(auth: auth) })
+    }
+
     /// Saves the user's edit of an activity on this device, then syncs it (`syncActivities`).
     func updateActivity(id: UUID, _ activity: ActivityData, auth: AuthModel) async -> ActivityChange {
         await change(auth: auth) { try await $0.update(ActivityEntity.self, id: id, activity) }
