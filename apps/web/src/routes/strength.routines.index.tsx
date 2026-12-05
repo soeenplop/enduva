@@ -1,9 +1,10 @@
 import type { Routine, RoutineFolder } from '@enduva/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
-import { controlClass, formText, secondaryButton, useHydrated } from '../components/form';
+import { controlClass, formText, primaryButton, secondaryButton, useHydrated } from '../components/form';
+import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { m } from '../paraglide/messages.js';
 import { leaveOnSessionError, routineOverviewQuery, settle } from '../strength/queries';
@@ -28,7 +29,21 @@ function RoutinesPage() {
     ) ?? [];
   return (
     <>
-      <PageHeader id="routines-title" title={m.routines_title()} subtitle={m.routines_subtitle()} />
+      <PageHeader
+        id="routines-title"
+        title={m.routines_title()}
+        subtitle={m.routines_subtitle()}
+        actions={
+          <Link
+            to="/strength/routines/$routineId"
+            params={{ routineId: 'new' }}
+            className={`${primaryButton} min-h-11 gap-2`}
+          >
+            <Icon name="add" size={18} />
+            {m.routine_new()}
+          </Link>
+        }
+      />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
         <StrengthTabs />
         {query.isError && <LoadError onRetry={() => void query.refetch()} />}
@@ -84,12 +99,16 @@ function FolderSection({
         <ul className="divide-y divide-border">
           {routines.map((routine) => (
             <li key={routine.id}>
-              <div className="flex min-h-14 items-center justify-between gap-4 px-4 py-2">
+              <Link
+                to="/strength/routines/$routineId"
+                params={{ routineId: routine.id }}
+                className="flex min-h-14 items-center justify-between gap-4 px-4 py-2 hover:bg-surface-muted"
+              >
                 <span className="truncate font-semibold">{routine.name}</span>
                 <span className="shrink-0 text-small text-muted">
                   {m.routines_exercise_count({ count: String(routine.exercises.length) })}
                 </span>
-              </div>
+              </Link>
             </li>
           ))}
         </ul>
