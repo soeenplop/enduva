@@ -37,7 +37,7 @@ function NavLink({
   to,
   icon,
   label,
-}: Readonly<{ to: '/' | '/endurance' | '/profile'; icon: IconName; label: string }>) {
+}: Readonly<{ to: '/' | '/endurance' | '/strength' | '/profile'; icon: IconName; label: string }>) {
   return (
     <li>
       <Link
@@ -72,14 +72,14 @@ function Soon({ icon, label }: Readonly<{ icon: IconName; label: string }>) {
 
 /**
  * The signed-in sections after the Stitch web app: Today, the four training pillars (marked as coming until their
- * features ship; Endurance has its activities) and the account page.
+ * features ship; Endurance has its activities, Strength its exercises) and the account page.
  */
 export function AppNavItems() {
   return (
     <>
       <NavLink to="/" icon="today" label={m.nav_today()} />
       <NavLink to="/endurance" icon="directionsRun" label={m.nav_endurance()} />
-      <Soon icon="fitnessCenter" label={m.nav_strength()} />
+      <NavLink to="/strength" icon="fitnessCenter" label={m.nav_strength()} />
       <Soon icon="restaurant" label={m.nav_nutrition()} />
       <Soon icon="calendarMonth" label={m.nav_week()} />
       <NavLink to="/profile" icon="settings" label={m.nav_account()} />
