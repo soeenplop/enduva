@@ -16,6 +16,7 @@ import { AppleStatus, AppleTokenGrant } from './apple.js';
 import { Consent, ConsentList, ConsentPurpose, ConsentUpdate } from './consent.js';
 import { ContactMessage } from './contact.js';
 import { DataExport } from './data-export.js';
+import { Exercise, ExerciseCreate, ExerciseList, ExerciseListQuery, ExerciseUpdate } from './exercise.js';
 import { HealthStatus } from './health.js';
 import { AccountDeletion, Me, MeUpdate } from './me.js';
 import { Problem, PROBLEM_CONTENT_TYPE } from './problem.js';
@@ -125,6 +126,7 @@ const privacyLogUnavailable = problem('`database_unavailable`, `auth_unavailable
 
 const activityId = z.object({ id: z.uuid() });
 const privacyZoneId = z.object({ id: z.uuid() });
+const exerciseId = z.object({ id: z.uuid() });
 const shareToken = z.object({ token: z.string().min(1).max(128) });
 
 export const openApiDocument = createDocument(
@@ -560,6 +562,63 @@ export const openApiDocument = createDocument(
             '400': problem('`bad_request`: invalid body'),
             '403': problem('`consent_required`: no active `health_data` consent'),
             '404': problem('`not_found`: no such live activity'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/exercises': {
+        get: {
+          operationId: 'listExercises',
+          summary: 'Search the exercise library and the user’s custom exercises',
+          requestParams: { query: ExerciseListQuery },
+          responses: {
+            '200': json('A page of exercises', ExerciseList, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid query'),
+            ...authenticatedErrors,
+          },
+        },
+        post: {
+          operationId: 'createExercise',
+          summary: 'Add a private custom exercise',
+          requestBody: { required: true, content: { 'application/json': { schema: ExerciseCreate } } },
+          responses: {
+            '201': json('The created exercise', Exercise, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid body'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/exercises/{id}': {
+        get: {
+          operationId: 'getExercise',
+          summary: 'A library or custom exercise with its instructions',
+          requestParams: { path: exerciseId, query: z.strictObject({ locale: ExerciseListQuery.shape.locale }) },
+          responses: {
+            '200': json('The exercise', Exercise, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid id or query'),
+            '404': problem('`not_found`: no such exercise visible to the user'),
+            ...authenticatedErrors,
+          },
+        },
+        patch: {
+          operationId: 'updateExercise',
+          summary: 'Edit a custom exercise',
+          requestParams: { path: exerciseId },
+          requestBody: { required: true, content: { 'application/json': { schema: ExerciseUpdate } } },
+          responses: {
+            '200': json('The updated exercise', Exercise, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid id or body'),
+            '404': problem('`not_found`: no such custom exercise of the user (library exercises are read-only)'),
+            ...authenticatedErrors,
+          },
+        },
+        delete: {
+          operationId: 'deleteExercise',
+          summary: 'Remove a custom exercise',
+          requestParams: { path: exerciseId },
+          responses: {
+            '204': { description: 'Deleted', headers: z.object({ 'Cache-Control': noStore }) },
+            '404': problem('`not_found`: no such custom exercise of the user'),
             ...authenticatedErrors,
           },
         },
