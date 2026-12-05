@@ -4,6 +4,7 @@ import type {
   ExerciseEquipment,
   ExerciseMuscle,
   ExerciseType,
+  WorkoutSetKind,
 } from '@enduva/api-client';
 import { m } from '../paraglide/messages.js';
 
@@ -62,6 +63,13 @@ export const forceName: Record<NonNullable<ExerciseCreateForce>, () => string> =
   push: m.exercise_force_push,
   pull: m.exercise_force_pull,
   static: m.exercise_force_static,
+};
+
+export const setKindName: Record<WorkoutSetKind, () => string> = {
+  normal: m.set_kind_normal,
+  warmup: m.set_kind_warmup,
+  drop: m.set_kind_drop,
+  failure: m.set_kind_failure,
 };
 
 export const keysOf = <K extends string>(record: Record<K, unknown>) => Object.keys(record) as K[];

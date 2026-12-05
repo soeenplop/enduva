@@ -33,8 +33,7 @@ describe.skipIf(stack === undefined)(`routine list (local Supabase${stack ? '' :
   it('lists routines by folder and manages folders', async () => {
     const user = await app.newUser();
     const { page, errors, close } = await app.open(user);
-    await page.goto(`${app.origin()}/strength`);
-    await page.waitForURL('**/strength/routines');
+    await page.goto(`${app.origin()}/strength/routines`);
     await page.getByText('No routines yet.', { exact: false }).waitFor();
 
     await page.getByLabel('New folder').fill('Upper body');
@@ -67,8 +66,7 @@ describe.skipIf(stack === undefined)(`routine list (local Supabase${stack ? '' :
   it('builds a routine in a folder, reorders exercises and links a superset', async () => {
     const user = await app.newUser();
     const { page, errors, close } = await app.open(user);
-    await page.goto(`${app.origin()}/strength`);
-    await page.waitForURL('**/strength/routines');
+    await page.goto(`${app.origin()}/strength/routines`);
     await page.getByText('No routines yet.', { exact: false }).waitFor();
     await page.getByLabel('New folder').fill('Upper body');
     await page.getByRole('button', { name: 'Add folder' }).click();

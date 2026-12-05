@@ -30,14 +30,9 @@ import {
   toRoutineData,
 } from './routine-draft';
 import { removeRoutine, saveRoutine } from './routines.functions';
+import { setKindName } from './labels';
 import { dangerButton } from './ui';
 
-const setKindName = {
-  normal: m.set_kind_normal,
-  warmup: m.set_kind_warmup,
-  drop: m.set_kind_drop,
-  failure: m.set_kind_failure,
-};
 const small = `${controlClass} w-20`;
 const iconButton =
   'inline-flex size-11 items-center justify-center rounded-md border border-border hover:bg-surface-muted';
