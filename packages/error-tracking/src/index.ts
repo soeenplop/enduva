@@ -68,20 +68,63 @@ function pick<T extends object>(source: T, fields: Iterable<keyof T>): Partial<T
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
-/** The bearer token of a public share link (`/s/<token>` on the web, `/v1/shares/<token>` on the API). */
-const SHARE_TOKEN = /(\/(?:s|v1\/shares)\/)(?![:$])[^/?#]+/g;
 const REDACTED = '[redacted]';
+
+/** A path segment as the router sees it: percent-decoded (malformed sequences stay as they are) and lowercased. */
+function routerSegment(segment: string): string {
+  let decoded = segment;
+  try {
+    decoded = decodeURIComponent(segment);
+  } catch {
+    // A malformed escape: the router cannot decode it either, so compare the raw text.
+  }
+  return decoded.toLowerCase();
+}
+
+/**
+ * The bearer token of a public share link (`/s/<token>` on the web, `/v1/shares/<token>` on the API) is redacted
+ * the way the router matches it: case-insensitively and after percent-decoding, so `/S/<token>` or `/%73/<token>`
+ * lose their token too. The whole original segment that holds the token is replaced. Route templates
+ * (`/s/$token`, `/v1/shares/:token`) stay readable.
+ */
+function redactShareTokens(path: string): string {
+  const segments = path.split('/');
+  // Decoded parts with the index of the original segment they came from; an encoded `/` splits a segment.
+  const parts = segments.flatMap((segment, index) =>
+    routerSegment(segment)
+      .split('/')
+      .filter((part) => part !== '')
+      .map((part) => ({ part, index })),
+  );
+  const redact = new Set<number>();
+  parts.forEach(({ part }, i) => {
+    const token =
+      part === 's' ? parts[i + 1] : part === 'v1' && parts[i + 1]?.part === 'shares' ? parts[i + 2] : undefined;
+    if (token !== undefined && !/^[:$]/.test(token.part)) redact.add(token.index);
+  });
+  return segments.map((segment, index) => (redact.has(index) ? REDACTED : segment)).join('/');
+}
+
+/**
+ * Whether a pathname is a public share page (`/s` or `/s/<token>`), matched like the router: case-insensitively
+ * and percent-decoded. Such pages must never look up the signed-in viewer.
+ */
+export function isPublicSharePath(pathname: string): boolean {
+  const first = pathname
+    .split('/')
+    .flatMap((segment) => routerSegment(segment).split('/'))
+    .find((part) => part !== '');
+  return first === 's';
+}
 
 /**
  * A URL or path without credentials, query string and fragment, with UUIDs replaced by `:id` (e.g. the Auth Admin
  * URL of a deleted account must not outlive it in a breadcrumb) and share tokens by `[redacted]` (a working link).
  */
 export function scrubUrl(value: string): string {
-  return value
-    .replace(/[?#].*$/s, '')
-    .replace(/(\/\/)[^/@]+@/, '$1')
-    .replace(SHARE_TOKEN, `$1${REDACTED}`)
-    .replace(UUID, ':id');
+  const url = value.replace(/[?#].*$/s, '').replace(/(\/\/)[^/@]+@/, '$1');
+  const origin = /^[a-z][a-z\d+.-]*:\/\/[^/]*/i.exec(url)?.[0] ?? '';
+  return (origin + redactShareTokens(url.slice(origin.length))).replace(UUID, ':id');
 }
 
 function scrubUser(user: User | undefined): User {
