@@ -4055,7 +4055,7 @@ extension Components {
         public struct ExerciseProgressionSuggestion: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ExerciseProgressionSuggestion/exerciseId`.
             public var exerciseId: Swift.String
-            /// Double progression from the last finished workout with the exercise: `increase_weight` (every working set reached the top of the rep range), `add_reps` (within the range, or bodyweight), `hold` (below the range), `no_history`
+            /// Double progression from the last finished workout with the exercise: `increase_weight` (every working set reached the top of the rep range; for an assisted exercise, less assistance), `add_reps` (within the range, or bodyweight), `hold` (below the range), `no_history`
             ///
             /// - Remark: Generated from `#/components/schemas/ExerciseProgressionSuggestion/action`.
             @frozen public enum actionPayload: String, Codable, Hashable, Sendable, CaseIterable {
@@ -4064,11 +4064,11 @@ extension Components {
                 case hold = "hold"
                 case no_history = "no_history"
             }
-            /// Double progression from the last finished workout with the exercise: `increase_weight` (every working set reached the top of the rep range), `add_reps` (within the range, or bodyweight), `hold` (below the range), `no_history`
+            /// Double progression from the last finished workout with the exercise: `increase_weight` (every working set reached the top of the rep range; for an assisted exercise, less assistance), `add_reps` (within the range, or bodyweight), `hold` (below the range), `no_history`
             ///
             /// - Remark: Generated from `#/components/schemas/ExerciseProgressionSuggestion/action`.
             public var action: Components.Schemas.ExerciseProgressionSuggestion.actionPayload
-            /// Suggested weight; null for bodyweight or without history
+            /// Suggested weight (assistance for an assisted exercise); null for bodyweight or without history
             ///
             /// - Remark: Generated from `#/components/schemas/ExerciseProgressionSuggestion/weightKg`.
             public var weightKg: Swift.Double?
@@ -4080,8 +4080,8 @@ extension Components {
             ///
             /// - Parameters:
             ///   - exerciseId:
-            ///   - action: Double progression from the last finished workout with the exercise: `increase_weight` (every working set reached the top of the rep range), `add_reps` (within the range, or bodyweight), `hold` (below the range), `no_history`
-            ///   - weightKg: Suggested weight; null for bodyweight or without history
+            ///   - action: Double progression from the last finished workout with the exercise: `increase_weight` (every working set reached the top of the rep range; for an assisted exercise, less assistance), `add_reps` (within the range, or bodyweight), `hold` (below the range), `no_history`
+            ///   - weightKg: Suggested weight (assistance for an assisted exercise); null for bodyweight or without history
             ///   - reps: Suggested reps per working set; null without history
             public init(
                 exerciseId: Swift.String,
