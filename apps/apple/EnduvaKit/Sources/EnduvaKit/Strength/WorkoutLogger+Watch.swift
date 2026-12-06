@@ -29,6 +29,9 @@ public protocol WorkoutSessionRecorder: AnyObject {
     func recorded(_ workoutId: UUID) -> Bool
     /// Hands the iPhone a message over the mirrored session's data channel; best effort, nothing while disconnected.
     func send(_ message: MirroredWorkoutMessage) async
+    /// Takes back a session that outlived the app (a crash relaunch), once per launch; returns when that is done. Every
+    /// settle waits for it, so no workout is reported lost while its session is still being recovered.
+    func recover() async
 }
 
 extension WorkoutLogger {
@@ -55,11 +58,16 @@ extension WorkoutLogger {
     /// Ends a workout on the Watch: the end time is stored first (it is what the Health workout ends with), then the
     /// session's outcome (`settleOnWatch`).
     @MainActor
-    public func finishOnWatch(_ id: UUID, recorder: any WorkoutSessionRecorder) async throws {
+    public func finishOnWatch(
+        _ id: UUID, recorder: any WorkoutSessionRecorder, ticket: SessionTicket = .unbound
+    ) async throws {
         try await finish(id)
         // A mirroring iPhone learns of the finish before the session (and with it the data channel) ends.
-        if recorder.isRecording, recorder.workoutId == id { await recorder.send(try await outgoingMessage()) }
-        try await settleOnWatch(recorder: recorder)
+        if recorder.isRecording, recorder.workoutId == id {
+            let message = try await outgoingMessage()
+            if ticket.isCurrent, recorder.workoutId == id { await recorder.send(message) }
+        }
+        try await settleOnWatch(recorder: recorder, ticket: ticket)
     }
 
     /// Carries out the Watch's part of the save authority for every workout it saves (`HealthSaveAuthority`): a
@@ -67,27 +75,47 @@ extension WorkoutLogger {
     /// (power loss, a relaunch the session didn't survive) is reported `saved` if its save went through before, and
     /// `lost` otherwise, which lets the iPhone save it instead. Run after every change that can finish a workout: a
     /// finish here, adopted iPhone changes and a sync pull.
+    ///
+    /// It first waits for the launch's session recovery, so a session that survived a crash is ended and saved rather
+    /// than reported lost. The recorder belongs to whichever Enduva session is current: once the session of `ticket`
+    /// ended (a wipe, maybe followed by a new recording), this settle stops at its next step and never touches it.
     @MainActor
-    public func settleOnWatch(recorder: any WorkoutSessionRecorder) async throws {
+    public func settleOnWatch(recorder: any WorkoutSessionRecorder, ticket: SessionTicket = .unbound) async throws {
+        await recorder.recover()
         // A workout discarded on either device takes its session along, without saving anything.
-        if recorder.isRecording, let id = recorder.workoutId, try await workout(id) == nil { recorder.discard() }
-        for item in try await engine.items(WorkoutEntity.self) {
-            let recording = recorder.isRecording && recorder.workoutId == item.id
-            switch HealthSaveAuthority.watchAction(for: item.payload, recording: recording) {
-            case .none: continue
-            case .endAndSave(let date):
-                if let health = await recorder.end(at: date) { try await recordHealth(item.id, health) }
-            case .reportLost:
-                // Another Watch's recording isn't this one's to report, and an unreadable Health store leaves the
-                // outcome unknown until the next settle.
-                guard recorder.recorded(item.id) else { continue }
-                let saved: UUID?
-                do { saved = try await recorder.ownSave(of: item.id) } catch { continue }
-                try await recordHealth(
-                    item.id,
-                    saved.map { RecordedHealth(status: .saved, workoutUUID: $0) } ?? RecordedHealth(status: .lost))
-            }
+        if recorder.isRecording, let id = recorder.workoutId {
+            let gone = try await workout(id) == nil
+            if gone, ticket.isCurrent, recorder.workoutId == id { recorder.discard() }
         }
+        for item in try await engine.items(WorkoutEntity.self) {
+            guard ticket.isCurrent, try await settle(item, recorder: recorder, ticket: ticket) else { return }
+        }
+    }
+
+    /// One workout's part of `settleOnWatch`; false once the session of `ticket` ended (the settle stops).
+    @MainActor
+    private func settle(
+        _ item: SyncItem<WorkoutData>, recorder: any WorkoutSessionRecorder, ticket: SessionTicket
+    ) async throws -> Bool {
+        let recording = recorder.isRecording && recorder.workoutId == item.id
+        switch HealthSaveAuthority.watchAction(for: item.payload, recording: recording) {
+        case .none: return true
+        case .endAndSave(let date):
+            let health = await recorder.end(at: date)
+            guard ticket.isCurrent else { return false }
+            if let health { try await recordHealth(item.id, health) }
+        case .reportLost:
+            // Another Watch's recording isn't this one's to report, and an unreadable Health store leaves the
+            // outcome unknown until the next settle.
+            guard recorder.recorded(item.id) else { return true }
+            let saved: UUID?
+            do { saved = try await recorder.ownSave(of: item.id) } catch { return true }
+            guard ticket.isCurrent else { return false }
+            try await recordHealth(
+                item.id,
+                saved.map { RecordedHealth(status: .saved, workoutUUID: $0) } ?? RecordedHealth(status: .lost))
+        }
+        return true
     }
 
     /// Takes a message from the iPhone: adopts its changes and, for a session the iPhone started, binds the waiting
@@ -99,7 +127,7 @@ extension WorkoutLogger {
     public func receiveOnWatch(
         _ message: MirroredWorkoutMessage, recorder: any WorkoutSessionRecorder, ticket: SessionTicket = .unbound
     ) async throws {
-        guard message.account == engine.account else { return }
+        guard message.account == engine.account, ticket.isCurrent else { return }
         try await adopt(message)
         if let id = message.attachedWorkout, recorder.isRecording, recorder.workoutId == nil {
             let workout = try await workout(id)?.workout
@@ -110,6 +138,6 @@ extension WorkoutLogger {
                 recorder.discard()
             }
         }
-        try await settleOnWatch(recorder: recorder)
+        try await settleOnWatch(recorder: recorder, ticket: ticket)
     }
 }

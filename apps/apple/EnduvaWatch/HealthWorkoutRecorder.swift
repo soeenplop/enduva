@@ -21,7 +21,7 @@ final class HealthWorkoutRecorder: NSObject, WorkoutSessionRecorder {
     @ObservationIgnored private var builder: HKLiveWorkoutBuilder?
     @ObservationIgnored private var recording: (workoutId: UUID?, session: UUID)?
     @ObservationIgnored private let ending = SingleFlight<RecordedHealth?>()
-    /// The one recovery of this launch, which every caller awaits (the recovery callback and the activation).
+    /// The one recovery of this launch, which every caller awaits (the recovery callback, the activation, every settle).
     @ObservationIgnored private var recovery: Task<Void, Never>?
     @ObservationIgnored private let defaults: UserDefaults
     /// The Enduva sessions (the store's), so a recovery that resumes after a wipe installs nothing.

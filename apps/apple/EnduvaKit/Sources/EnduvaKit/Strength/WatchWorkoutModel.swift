@@ -63,7 +63,7 @@ public final class WatchWorkoutModel {
     public func refresh() async {
         await store.sync()
         let recorder = recorder
-        await change { logger, _ in try await logger.settleOnWatch(recorder: recorder) }
+        await change { logger, ticket in try await logger.settleOnWatch(recorder: recorder, ticket: ticket) }
     }
 
     /// A message from the mirroring iPhone: its set changes, a finish, or the workout a session it started records.
@@ -113,7 +113,7 @@ public final class WatchWorkoutModel {
         let recorder = recorder
         let session = store.generation.ticket
         await exclusive { logger, ticket in
-            try await logger.finishOnWatch(id, recorder: recorder)
+            try await logger.finishOnWatch(id, recorder: recorder, ticket: ticket)
             let finished = try? await logger.workout(id)
             // A finish that resumes after the session ended must not bring its summary back.
             ticket.ifCurrent { (self.restEnds, self.finished) = (nil, finished) }
