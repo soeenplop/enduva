@@ -288,20 +288,42 @@ describe.skipIf(auth === undefined)('strength sync (e2e, local Supabase)', () =>
     expect(tombstones).toEqual(expect.arrayContaining([w, e, s]));
   });
 
-  it('gives an exercise’s progress over the completed working sets, without consent and without another user’s', async () => {
+  it('gives an exercise’s progress over the completed working sets of finished workouts, without consent and without another user’s', async () => {
     const [user, other] = [await newUser(), await newUser()];
     const done = (minute: number) => `2026-11-20T17:${String(minute).padStart(2, '0')}:00.000Z`;
-    const [w1, e1, w2, e2] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    const [w1, e1, w2, e2, active, eActive] = [
+      randomUUID(),
+      randomUUID(),
+      randomUUID(),
+      randomUUID(),
+      randomUUID(),
+      randomUUID(),
+    ];
     await push(
       user,
-      { entity: 'workout', entityId: w2, payload: workout({ startedAt: '2026-11-27T17:00:00.000Z' }) },
+      {
+        entity: 'workout',
+        entityId: w2,
+        payload: workout({ startedAt: '2026-11-27T17:00:00.000Z', endedAt: '2026-11-27T18:00:00.000Z' }),
+      },
       { entity: 'workout_exercise', entityId: e2, payload: { workoutId: w2, exerciseId: BENCH_PRESS, sortOrder: 0 } },
       { entity: 'workout_set', payload: set(e2, { weightKg: 100, reps: 5, completedAt: done(30) }) },
-      { entity: 'workout', entityId: w1, payload: workout() },
+      { entity: 'workout', entityId: w1, payload: workout({ endedAt: '2026-11-20T18:00:00.000Z' }) },
       { entity: 'workout_exercise', entityId: e1, payload: { workoutId: w1, exerciseId: BENCH_PRESS, sortOrder: 0 } },
       { entity: 'workout_set', payload: set(e1, { kind: 'warmup', weightKg: 40, reps: 10, completedAt: done(1) }) },
       { entity: 'workout_set', payload: set(e1, { sortOrder: 1, weightKg: 80, reps: 10, completedAt: done(5) }) },
       { entity: 'workout_set', payload: set(e1, { sortOrder: 2, weightKg: 120, reps: 1 }) },
+      // Still in progress: its completed set would win every record but max reps if it counted.
+      { entity: 'workout', entityId: active, payload: workout({ startedAt: '2026-11-28T17:00:00.000Z' }) },
+      {
+        entity: 'workout_exercise',
+        entityId: eActive,
+        payload: { workoutId: active, exerciseId: BENCH_PRESS, sortOrder: 0 },
+      },
+      {
+        entity: 'workout_set',
+        payload: set(eActive, { weightKg: 150, reps: 8, completedAt: '2026-11-28T17:10:00.000Z' }),
+      },
     );
     await loggedWorkout(other);
     await http(app)
