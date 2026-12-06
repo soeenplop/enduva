@@ -1,0 +1,15 @@
+#include "Shared.xcconfig"
+
+// The iPhone app's widget extension, embedded in it: the running workout's Live Activity (task 2.7).
+PRODUCT_NAME = EnduvaWidgets
+PRODUCT_BUNDLE_IDENTIFIER = $(ENDUVA_BUNDLE_ID).widgets
+SDKROOT = iphoneos
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+TARGETED_DEVICE_FAMILY = 1
+SKIP_INSTALL = YES
+GENERATE_INFOPLIST_FILE = YES
+// The NSExtension dictionary, which build settings can't express; Xcode generates the rest.
+INFOPLIST_FILE = Config/EnduvaWidgets-Info.plist
+INFOPLIST_KEY_CFBundleDisplayName = Enduva
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks @executable_path/../../Frameworks
+APPLICATION_EXTENSION_API_ONLY = YES
