@@ -213,6 +213,7 @@ private struct APIStubState {
     var answer: (status: Int, body: String) = (200, "")
     var answers: [String: (status: Int, body: String)] = [:]
     var delays: [String: TimeInterval] = [:]
+    var gates: [String: APIStub.Gate] = [:]
     var request: APIStub.Recorded?
     var authorization: String?
 }
@@ -249,6 +250,12 @@ final class APIStub: URLProtocol, @unchecked Sendable {
             get { lock.withLock { state.delays } }
             set { lock.withLock { state.delays = newValue } }
         }
+        /// Holds every `method` answer until the returned gate is released.
+        func gate(_ method: String) -> Gate {
+            let gate = Gate()
+            lock.withLock { state.gates[method] = gate }
+            return gate
+        }
         var request: Recorded? { lock.withLock { state.request } }
         var authorization: String? { lock.withLock { state.authorization } }
 
@@ -261,13 +268,15 @@ final class APIStub: URLProtocol, @unchecked Sendable {
                 oauthCallbackURL: EnduvaKitTests.config.oauthCallbackURL)
         }
 
-        /// Records `request` and returns its answer and how long to hold it back.
-        fileprivate func receive(_ request: URLRequest) -> (answer: (status: Int, body: String), delay: TimeInterval) {
+        /// Records `request` and returns its answer and how long, or until which gate, to hold it back.
+        fileprivate func receive(
+            _ request: URLRequest
+        ) -> (answer: (status: Int, body: String), hold: (delay: TimeInterval, gate: Gate?)) {
             let method = request.httpMethod ?? ""
             return lock.withLock {
                 state.authorization = request.value(forHTTPHeaderField: "Authorization")
                 state.request = Recorded(method: method, path: request.url?.path ?? "", body: APIStub.json(request))
-                return (state.answers[method] ?? state.answer, state.delays[method] ?? 0)
+                return (state.answers[method] ?? state.answer, (state.delays[method] ?? 0, state.gates[method]))
             }
         }
     }
@@ -297,12 +306,8 @@ final class APIStub: URLProtocol, @unchecked Sendable {
         guard let server = Self.server(for: request) else {
             return client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost)) ?? ()
         }
-        let ((status, body), delay) = server.receive(request)
-        if delay > 0 {
-            DispatchQueue.global().asyncAfter(deadline: .now() + delay) { self.answer(status, body) }
-        } else {
-            answer(status, body)
-        }
+        let ((status, body), (delay, gate)) = server.receive(request)
+        Self.deliver(after: delay, or: gate) { self.answer(status, body) }
     }
 
     private func answer(_ status: Int, _ body: String) {
