@@ -97,8 +97,18 @@ final class FakeRecorder: WorkoutSessionRecorder {
 
     /// Ends the recovery, with the session of `workoutId` taken back (nil: none survived).
     func finishRecovery(restoring workoutId: UUID?) {
-        recoveryPending = false
         if let workoutId { (self.workoutId, isRecording) = (workoutId, true) }
+        endRecovery()
+    }
+
+    /// Ends the recovery with a session the iPhone started taken back before it was bound to its workout.
+    func finishRecoveryUnbound() {
+        (workoutId, mirrored, isRecording) = (nil, true, true)
+        endRecovery()
+    }
+
+    private func endRecovery() {
+        recoveryPending = false
         recoveryWaiters.forEach { $0.resume() }
         recoveryWaiters = []
     }
