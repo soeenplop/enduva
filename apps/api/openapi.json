@@ -3639,6 +3639,271 @@
         }
       }
     },
+    "/v1/foods": {
+      "get": {
+        "operationId": "searchFoods",
+        "summary": "Search the food catalog across its datasets (BLS; Open Food Facts and custom foods later)",
+        "description": "Show `attributions` with the results: the datasets’ licences require it.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Words of a food name or alias, in German or English"
+            },
+            "required": true,
+            "description": "Words of a food name or alias, in German or English"
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "$ref": "#/components/schemas/FoodLocale"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The best matches",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoodSearchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid query",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/foods/{source}/{ref}": {
+      "get": {
+        "operationId": "getFood",
+        "summary": "A food with its nutrients per 100 g, servings and attribution",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source",
+            "schema": {
+              "$ref": "#/components/schemas/FoodSource"
+            },
+            "required": true,
+            "description": "The dataset a food comes from"
+          },
+          {
+            "in": "path",
+            "name": "ref",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "The food’s key in its dataset, e.g. a BLS code"
+            },
+            "required": true,
+            "description": "The food’s key in its dataset, e.g. a BLS code"
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "$ref": "#/components/schemas/FoodLocale"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The food",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Food"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid source or query",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such food",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/exercises": {
       "get": {
         "operationId": "listExercises",
@@ -8405,6 +8670,20 @@
         },
         "additionalProperties": false
       },
+      "FoodLocale": {
+        "type": "string",
+        "enum": [
+          "de",
+          "en"
+        ]
+      },
+      "FoodSource": {
+        "type": "string",
+        "enum": [
+          "bls"
+        ],
+        "description": "The dataset a food comes from"
+      },
       "ExerciseLocale": {
         "type": "string",
         "enum": [
@@ -10653,6 +10932,274 @@
           "pointCount",
           "redactedPointCount"
         ]
+      },
+      "FoodSearchResult": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FoodSummary"
+            },
+            "description": "Best match first, across all datasets"
+          },
+          "attributions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FoodAttribution"
+            }
+          }
+        },
+        "required": [
+          "items",
+          "attributions"
+        ]
+      },
+      "FoodSummary": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/FoodSource"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "locale": {
+            "$ref": "#/components/schemas/FoodLocale"
+          },
+          "name": {
+            "type": "string"
+          },
+          "energyKcal": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbohydrate": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "source",
+          "ref",
+          "locale",
+          "name",
+          "energyKcal",
+          "protein",
+          "carbohydrate",
+          "fat"
+        ]
+      },
+      "FoodAttribution": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/FoodSource"
+          },
+          "name": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "licence": {
+            "type": "string"
+          },
+          "licenceUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "modified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source",
+          "name",
+          "publisher",
+          "licence",
+          "licenceUrl",
+          "url",
+          "modified"
+        ]
+      },
+      "Food": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/FoodSource"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "locale": {
+            "$ref": "#/components/schemas/FoodLocale"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nutrients": {
+            "$ref": "#/components/schemas/FoodNutrients"
+          },
+          "servings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FoodServing"
+            }
+          },
+          "attribution": {
+            "$ref": "#/components/schemas/FoodAttribution"
+          }
+        },
+        "required": [
+          "source",
+          "ref",
+          "locale",
+          "name",
+          "note",
+          "nutrients",
+          "servings",
+          "attribution"
+        ]
+      },
+      "FoodNutrients": {
+        "type": "object",
+        "properties": {
+          "energyKcal": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "energyKj": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "saturatedFat": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbohydrate": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fibre": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "salt": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "water": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "energyKcal",
+          "energyKj",
+          "protein",
+          "fat",
+          "saturatedFat",
+          "carbohydrate",
+          "sugar",
+          "fibre",
+          "salt",
+          "water",
+          "alcohol"
+        ]
+      },
+      "FoodServing": {
+        "type": "object",
+        "properties": {
+          "unit": {
+            "$ref": "#/components/schemas/ServingUnit"
+          },
+          "grams": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "unit",
+          "grams"
+        ]
+      },
+      "ServingUnit": {
+        "type": "string",
+        "enum": [
+          "piece",
+          "slice",
+          "portion",
+          "cup",
+          "glass",
+          "tablespoon",
+          "teaspoon",
+          "handful"
+        ],
+        "description": "What one serving is; clients translate it"
       },
       "ExerciseList": {
         "type": "object",

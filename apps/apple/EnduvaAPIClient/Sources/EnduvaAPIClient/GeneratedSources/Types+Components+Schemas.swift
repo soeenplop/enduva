@@ -565,6 +565,17 @@ extension Components {
                 ])
             }
         }
+        /// - Remark: Generated from `#/components/schemas/FoodLocale`.
+        @frozen public enum FoodLocale: String, Codable, Hashable, Sendable, CaseIterable {
+            case de = "de"
+            case en = "en"
+        }
+        /// The dataset a food comes from
+        ///
+        /// - Remark: Generated from `#/components/schemas/FoodSource`.
+        @frozen public enum FoodSource: String, Codable, Hashable, Sendable, CaseIterable {
+            case bls = "bls"
+        }
         /// - Remark: Generated from `#/components/schemas/ExerciseLocale`.
         @frozen public enum ExerciseLocale: String, Codable, Hashable, Sendable, CaseIterable {
             case de = "de"
@@ -3496,6 +3507,315 @@ extension Components {
                 case pointCount
                 case redactedPointCount
             }
+        }
+        /// - Remark: Generated from `#/components/schemas/FoodSearchResult`.
+        public struct FoodSearchResult: Codable, Hashable, Sendable {
+            /// Best match first, across all datasets
+            ///
+            /// - Remark: Generated from `#/components/schemas/FoodSearchResult/items`.
+            public var items: [Components.Schemas.FoodSummary]
+            /// - Remark: Generated from `#/components/schemas/FoodSearchResult/attributions`.
+            public var attributions: [Components.Schemas.FoodAttribution]
+            /// Creates a new `FoodSearchResult`.
+            ///
+            /// - Parameters:
+            ///   - items: Best match first, across all datasets
+            ///   - attributions:
+            public init(
+                items: [Components.Schemas.FoodSummary],
+                attributions: [Components.Schemas.FoodAttribution]
+            ) {
+                self.items = items
+                self.attributions = attributions
+            }
+            public enum CodingKeys: String, CodingKey {
+                case items
+                case attributions
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/FoodSummary`.
+        public struct FoodSummary: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FoodSummary/source`.
+            public var source: Components.Schemas.FoodSource
+            /// - Remark: Generated from `#/components/schemas/FoodSummary/ref`.
+            public var ref: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FoodSummary/locale`.
+            public var locale: Components.Schemas.FoodLocale
+            /// - Remark: Generated from `#/components/schemas/FoodSummary/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FoodSummary/energyKcal`.
+            public var energyKcal: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/FoodSummary/protein`.
+            public var protein: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/FoodSummary/carbohydrate`.
+            public var carbohydrate: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/FoodSummary/fat`.
+            public var fat: Swift.Double?
+            /// Creates a new `FoodSummary`.
+            ///
+            /// - Parameters:
+            ///   - source:
+            ///   - ref:
+            ///   - locale:
+            ///   - name:
+            ///   - energyKcal:
+            ///   - protein:
+            ///   - carbohydrate:
+            ///   - fat:
+            public init(
+                source: Components.Schemas.FoodSource,
+                ref: Swift.String,
+                locale: Components.Schemas.FoodLocale,
+                name: Swift.String,
+                energyKcal: Swift.Double? = nil,
+                protein: Swift.Double? = nil,
+                carbohydrate: Swift.Double? = nil,
+                fat: Swift.Double? = nil
+            ) {
+                self.source = source
+                self.ref = ref
+                self.locale = locale
+                self.name = name
+                self.energyKcal = energyKcal
+                self.protein = protein
+                self.carbohydrate = carbohydrate
+                self.fat = fat
+            }
+            public enum CodingKeys: String, CodingKey {
+                case source
+                case ref
+                case locale
+                case name
+                case energyKcal
+                case protein
+                case carbohydrate
+                case fat
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/FoodAttribution`.
+        public struct FoodAttribution: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FoodAttribution/source`.
+            public var source: Components.Schemas.FoodSource
+            /// - Remark: Generated from `#/components/schemas/FoodAttribution/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FoodAttribution/publisher`.
+            public var publisher: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FoodAttribution/licence`.
+            public var licence: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FoodAttribution/licenceUrl`.
+            public var licenceUrl: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FoodAttribution/url`.
+            public var url: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FoodAttribution/modified`.
+            public var modified: Swift.Bool
+            /// Creates a new `FoodAttribution`.
+            ///
+            /// - Parameters:
+            ///   - source:
+            ///   - name:
+            ///   - publisher:
+            ///   - licence:
+            ///   - licenceUrl:
+            ///   - url:
+            ///   - modified:
+            public init(
+                source: Components.Schemas.FoodSource,
+                name: Swift.String,
+                publisher: Swift.String,
+                licence: Swift.String,
+                licenceUrl: Swift.String,
+                url: Swift.String,
+                modified: Swift.Bool
+            ) {
+                self.source = source
+                self.name = name
+                self.publisher = publisher
+                self.licence = licence
+                self.licenceUrl = licenceUrl
+                self.url = url
+                self.modified = modified
+            }
+            public enum CodingKeys: String, CodingKey {
+                case source
+                case name
+                case publisher
+                case licence
+                case licenceUrl
+                case url
+                case modified
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/Food`.
+        public struct Food: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Food/source`.
+            public var source: Components.Schemas.FoodSource
+            /// - Remark: Generated from `#/components/schemas/Food/ref`.
+            public var ref: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Food/locale`.
+            public var locale: Components.Schemas.FoodLocale
+            /// - Remark: Generated from `#/components/schemas/Food/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Food/note`.
+            public var note: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Food/nutrients`.
+            public var nutrients: Components.Schemas.FoodNutrients
+            /// - Remark: Generated from `#/components/schemas/Food/servings`.
+            public var servings: [Components.Schemas.FoodServing]
+            /// - Remark: Generated from `#/components/schemas/Food/attribution`.
+            public var attribution: Components.Schemas.FoodAttribution
+            /// Creates a new `Food`.
+            ///
+            /// - Parameters:
+            ///   - source:
+            ///   - ref:
+            ///   - locale:
+            ///   - name:
+            ///   - note:
+            ///   - nutrients:
+            ///   - servings:
+            ///   - attribution:
+            public init(
+                source: Components.Schemas.FoodSource,
+                ref: Swift.String,
+                locale: Components.Schemas.FoodLocale,
+                name: Swift.String,
+                note: Swift.String? = nil,
+                nutrients: Components.Schemas.FoodNutrients,
+                servings: [Components.Schemas.FoodServing],
+                attribution: Components.Schemas.FoodAttribution
+            ) {
+                self.source = source
+                self.ref = ref
+                self.locale = locale
+                self.name = name
+                self.note = note
+                self.nutrients = nutrients
+                self.servings = servings
+                self.attribution = attribution
+            }
+            public enum CodingKeys: String, CodingKey {
+                case source
+                case ref
+                case locale
+                case name
+                case note
+                case nutrients
+                case servings
+                case attribution
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/FoodNutrients`.
+        public struct FoodNutrients: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FoodNutrients/energyKcal`.
+            public var energyKcal: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/FoodNutrients/energyKj`.
+            public var energyKj: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/FoodNutrients/protein`.
+            public var protein: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/FoodNutrients/fat`.
+            public var fat: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/FoodNutrients/saturatedFat`.
+            public var saturatedFat: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/FoodNutrients/carbohydrate`.
+            public var carbohydrate: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/FoodNutrients/sugar`.
+            public var sugar: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/FoodNutrients/fibre`.
+            public var fibre: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/FoodNutrients/salt`.
+            public var salt: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/FoodNutrients/water`.
+            public var water: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/FoodNutrients/alcohol`.
+            public var alcohol: Swift.Double?
+            /// Creates a new `FoodNutrients`.
+            ///
+            /// - Parameters:
+            ///   - energyKcal:
+            ///   - energyKj:
+            ///   - protein:
+            ///   - fat:
+            ///   - saturatedFat:
+            ///   - carbohydrate:
+            ///   - sugar:
+            ///   - fibre:
+            ///   - salt:
+            ///   - water:
+            ///   - alcohol:
+            public init(
+                energyKcal: Swift.Double? = nil,
+                energyKj: Swift.Double? = nil,
+                protein: Swift.Double? = nil,
+                fat: Swift.Double? = nil,
+                saturatedFat: Swift.Double? = nil,
+                carbohydrate: Swift.Double? = nil,
+                sugar: Swift.Double? = nil,
+                fibre: Swift.Double? = nil,
+                salt: Swift.Double? = nil,
+                water: Swift.Double? = nil,
+                alcohol: Swift.Double? = nil
+            ) {
+                self.energyKcal = energyKcal
+                self.energyKj = energyKj
+                self.protein = protein
+                self.fat = fat
+                self.saturatedFat = saturatedFat
+                self.carbohydrate = carbohydrate
+                self.sugar = sugar
+                self.fibre = fibre
+                self.salt = salt
+                self.water = water
+                self.alcohol = alcohol
+            }
+            public enum CodingKeys: String, CodingKey {
+                case energyKcal
+                case energyKj
+                case protein
+                case fat
+                case saturatedFat
+                case carbohydrate
+                case sugar
+                case fibre
+                case salt
+                case water
+                case alcohol
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/FoodServing`.
+        public struct FoodServing: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FoodServing/unit`.
+            public var unit: Components.Schemas.ServingUnit
+            /// - Remark: Generated from `#/components/schemas/FoodServing/grams`.
+            public var grams: Swift.Double
+            /// Creates a new `FoodServing`.
+            ///
+            /// - Parameters:
+            ///   - unit:
+            ///   - grams:
+            public init(
+                unit: Components.Schemas.ServingUnit,
+                grams: Swift.Double
+            ) {
+                self.unit = unit
+                self.grams = grams
+            }
+            public enum CodingKeys: String, CodingKey {
+                case unit
+                case grams
+            }
+        }
+        /// What one serving is; clients translate it
+        ///
+        /// - Remark: Generated from `#/components/schemas/ServingUnit`.
+        @frozen public enum ServingUnit: String, Codable, Hashable, Sendable, CaseIterable {
+            case piece = "piece"
+            case slice = "slice"
+            case portion = "portion"
+            case cup = "cup"
+            case glass = "glass"
+            case tablespoon = "tablespoon"
+            case teaspoon = "teaspoon"
+            case handful = "handful"
         }
         /// - Remark: Generated from `#/components/schemas/ExerciseList`.
         public struct ExerciseList: Codable, Hashable, Sendable {
