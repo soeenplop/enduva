@@ -41,5 +41,19 @@ export async function withinQuota(tx: Transaction, quota: number): Promise<boole
  * after this lock and records its usage in the same transaction can't be overtaken by a concurrent run of the user.
  */
 export async function lockAiQuota(tx: Transaction): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('ai_quota:' || app.current_user_id()::text, 0))`);
+  await tx.execute(sql`select pg_advisory_xact_lock(${quotaLockKey})`);
 }
+
+/**
+ * `lockAiQuota` without waiting: `false` while another transaction holds the lock, i.e. a routine generation of the
+ * user is calling the model (which can take minutes). Queueing an analysis takes this one, so neither a sync push nor
+ * a regenerate request waits on a model call.
+ */
+export async function tryLockAiQuota(tx: Transaction): Promise<boolean> {
+  const { rows } = await tx.execute<{ locked: boolean }>(
+    sql`select pg_try_advisory_xact_lock(${quotaLockKey}) as locked`,
+  );
+  return rows[0]!.locked;
+}
+
+const quotaLockKey = sql`hashtextextended('ai_quota:' || app.current_user_id()::text, 0)`;
