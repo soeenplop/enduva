@@ -16,8 +16,6 @@ enum WorkoutLiveActivity {
         }
     }
 
-    static func endAll() { show(nil) }
-
     /// Off the main actor: ActivityKit's `Activity` isn't sendable, so it stays in this one context.
     @concurrent nonisolated private static func apply(_ content: WorkoutActivityContent?) async {
         for activity in Activity<WorkoutActivityAttributes>.activities
@@ -35,5 +33,31 @@ enum WorkoutLiveActivity {
             // Fails e.g. when the system limits activities; the workout goes on without one.
             _ = try? Activity.request(attributes: content.attributes, content: next)
         }
+    }
+}
+
+/// Binds workout models' Live Activity changes to the session that created them. Invalidating (sign-out, account
+/// switch) ends the activity and drops every later change of the models bound before, so a refresh still running for
+/// the old session can't restore its workout or dismiss the next session's one.
+@MainActor final class LiveActivityGate {
+    private var generation = 0
+    private let show: @MainActor (WorkoutActivityContent?) -> Void
+
+    init(show: @escaping @MainActor (WorkoutActivityContent?) -> Void = WorkoutLiveActivity.show) {
+        self.show = show
+    }
+
+    /// The callback for a model of the current session; it does nothing once the session is invalidated.
+    func bind() -> @MainActor (WorkoutActivityContent?) -> Void {
+        let bound = generation
+        return { [weak self] content in
+            guard let self, generation == bound else { return }
+            show(content)
+        }
+    }
+
+    func invalidate() {
+        generation += 1
+        show(nil)
     }
 }

@@ -96,4 +96,24 @@ private struct NoExercises: ExerciseSearching {
         _ = await model.finish()
         #expect(live.shown.last == .some(nil))
     }
+
+    @Test func liveActivityDropsChangesOfAnInvalidatedSession() async throws {
+        let gate = LiveActivityGate(show: { [live] in live.shown.append($0) })
+        let engine = try SyncEngine(
+            container: SyncEngine.inMemoryContainer(), account: UUID(), transport: Unreachable())
+        let old = WorkoutModel(
+            logger: WorkoutLogger(engine: engine), catalog: ExerciseCatalog(remote: NoExercises(), file: nil),
+            sync: {}, liveActivity: gate.bind())
+        old.startRest(60)
+        #expect(live.shown.count == 1)
+        gate.invalidate()
+        #expect(live.shown.last == .some(nil))
+        // A refresh of the old session that finishes after sign-out or an account switch changes nothing.
+        old.startRest(90)
+        await old.load()
+        old.skipRest()
+        #expect(live.shown.count == 2)
+        gate.bind()(nil)
+        #expect(live.shown.count == 3)
+    }
 }
