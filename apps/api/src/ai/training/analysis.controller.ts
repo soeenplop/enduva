@@ -8,7 +8,7 @@ import { RequestTx } from '../../db/request-transaction.js';
 import { ProblemException } from '../../problem/problem.js';
 import { AI_DAILY_QUOTA, AI_MODELS } from '../tokens.js';
 import type { ModelRegistry } from '../models.js';
-import { withinQuota } from '../usage.js';
+import { tryLockAiQuota, withinQuota } from '../usage.js';
 import { analysisConsented, queueAnalysis } from './analysis.js';
 
 type Row = {
@@ -45,6 +45,8 @@ export async function storedAnalysis(tx: Transaction, activityId: string): Promi
 /**
  * The AI analysis of an activity (task 1.9). Reading it is reading health data (`403 consent_required` without the
  * consent); queuing one also needs the AI training/coach consent and quota. Without a provider nothing is queued.
+ * The quota is checked under the user's quota lock, which a routine generation holds through its model call: while
+ * one runs, a request is refused with `rate_limited` instead of waiting, so the two can't both take the last slot.
  */
 @Controller('activities/:id/analysis')
 export class ActivityAnalysisController {
@@ -76,6 +78,7 @@ export class ActivityAnalysisController {
     if (!(await analysisConsented(tx))) throw new ProblemException('ai_consent_required');
     const current = await storedAnalysis(tx, id);
     if (current?.status === 'pending') return current;
+    if (!(await tryLockAiQuota(tx))) throw new ProblemException('rate_limited');
     if (!(await withinQuota(tx, this.quota))) throw new ProblemException('ai_quota_exceeded');
     await queueAnalysis(tx, id);
     return (await storedAnalysis(tx, id))!;
