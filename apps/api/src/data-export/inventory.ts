@@ -36,6 +36,7 @@ export const EXPORTED_TABLES = [
   'workouts',
   'workout_exercises',
   'workout_sets',
+  'workout_load',
   // Custom exercises only: the global library rows (owner_user_id null) are nobody's data.
   'exercises',
   'exercise_translations',

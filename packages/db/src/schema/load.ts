@@ -15,8 +15,9 @@ import {
 import { profiles } from './account.js';
 import { activities } from './activity.js';
 import { app } from './app.js';
+import { workouts } from './strength.js';
 
-// Training load (task 1.12b, ADR-0006, docs/plan/03-domain-model.md → Endurance). Row-level security and grants are
+// Training load (tasks 1.12b and 2.12, ADR-0006, docs/plan/03-domain-model.md → Endurance). Row-level security and grants are
 // hand-written SQL in supabase/migrations.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
@@ -99,6 +100,39 @@ export const activityLoad = app.table(
           and ${t.loadValue} >= 0 and ${t.intensityFactor} >= 0`,
     ),
     check('activity_load_thresholds_version_check', sql`length(${t.thresholdsVersion}) <= 1000`),
+  ],
+);
+
+/**
+ * A strength workout's load (task 2.12, ADR-0006 → Strength sessions): sRPE mapped to the TSS-equivalent scale, computed
+ * when the workout is written and recomputed when its version changes. A null load means no method applies (no RPE or
+ * still in progress). The row stays with a tombstoned workout so its old day is known; it goes with the purge.
+ */
+export const workoutLoad = app.table(
+  'workout_load',
+  {
+    workoutId: uuid('workout_id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => profiles.userId, { onDelete: 'cascade' }),
+    loadValue: doublePrecision('load_value'),
+    method: text('method', { enum: loadMethods }),
+    intensityFactor: doublePrecision('intensity_factor'),
+    workoutVersion: bigint('workout_version', { mode: 'number' }).notNull(),
+    /** The workout's local start day at the last computation, so a moved or deleted workout marks its old day. */
+    localDate: date('local_date', { mode: 'string' }),
+    computedAt: timestamptz('computed_at').notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.workoutId, t.userId], foreignColumns: [workouts.id, workouts.userId] }).onDelete(
+      'cascade',
+    ),
+    check('workout_load_method_check', sql`${t.method} in (${inList(loadMethods)})`),
+    check(
+      'workout_load_value_check',
+      sql`(${t.loadValue} is null) = (${t.method} is null) and (${t.loadValue} is null) = (${t.intensityFactor} is null)
+          and ${t.loadValue} >= 0 and ${t.intensityFactor} >= 0`,
+    ),
   ],
 );
 
