@@ -323,6 +323,34 @@
       "when": 1796505053666,
       "tag": "20261205211053_strength_security",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796527705610,
+      "tag": "20261206032825_strength_training_load",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796527711394,
+      "tag": "20261206032831_strength_training_load_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796528410134,
+      "tag": "20261206034010_strength_training_load_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796528412326,
+      "tag": "20261206034012_strength_training_load_backfill_security",
+      "breakpoints": true
     }
   ]
 }

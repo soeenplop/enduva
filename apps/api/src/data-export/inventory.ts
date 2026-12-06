@@ -36,6 +36,7 @@ export const EXPORTED_TABLES = [
   'workouts',
   'workout_exercises',
   'workout_sets',
+  'workout_load',
   // Custom exercises only: the global library rows (owner_user_id null) are nobody's data.
   'exercises',
   'exercise_translations',
@@ -64,6 +65,7 @@ export const OMITTED_COLUMNS: Readonly<Partial<Record<(typeof EXPORTED_TABLES)[n
 export const NOT_EXPORTED: Readonly<Record<string, string>> = {
   account_deletions: 'Deletion log: an account that can still export has no row in it.',
   training_load_recompute: 'A pending job marker: the day a recompute starts from, no data about the user.',
+  workout_load_backfill: 'A one-off job marker: the user id alone, no data about the user.',
   sync_state: 'Change-feed counters of the sync protocol: two numbers, no data about the user.',
 };
 

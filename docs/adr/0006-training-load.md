@@ -81,6 +81,25 @@ first estimate. The chosen method is stored with every value.
 | `swim_pool`, `swim_open_water` | `stss`, `hrtss`, `srpe_if` (wrist HR in water is sparse and unreliable) |
 | `strength` | `srpe_if` |
 
+### Strength sessions (`workout_load`, task 2.12)
+
+Strength workouts (`workouts`, task 2.2) are not activities, so their load has its own table `workout_load`, with the
+same `load_value`, `method` and `intensity_factor` columns as `activity_load`. The only method is `srpe_if`: the
+workout's session RPE with **duration = `ended_at − started_at`** (elapsed, rests included, as Foster's sRPE uses
+the whole session). A workout in progress or without an RPE has no load, like any session no method applies to. The
+load is computed whenever the workout is written (sync push, REST delete), and the recompute job refreshes a row whose
+`workout_version` is behind. It uses no thresholds or stream, so a threshold change leaves it alone. The daily series
+sums activity and workout loads on the workout's local start day (sport `strength`), and the stored method labels
+each session. Set-level RPE/RIR and heart rate are not used (yet).
+
+Workouts logged before this task get their loads from a one-off marker per user (`workout_load_backfill`), not from a
+`training_load_recompute` request: migrations run before the new images, so the old worker would drain such a request
+without knowing workout loads. Only the strength-aware job reads the marker; it computes every missing or stale
+workout load, including ones the old API wrote during the deploy, and rewrites the series from the user's first workout
+on even when all loads are current, since the old worker may have drained a request of the new API and written a
+series without strength sessions. Without health-data consent it reads no health data and turns the marker into a
+recompute request from the start, worked after a new grant.
+
 ### Estimates (`activity_load.is_estimate`)
 
 A value is an estimate when any input it used is:

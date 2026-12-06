@@ -15,8 +15,9 @@ import {
 import { profiles } from './account.js';
 import { activities } from './activity.js';
 import { app } from './app.js';
+import { workouts } from './strength.js';
 
-// Training load (task 1.12b, ADR-0006, docs/plan/03-domain-model.md → Endurance). Row-level security and grants are
+// Training load (tasks 1.12b and 2.12, ADR-0006, docs/plan/03-domain-model.md → Endurance). Row-level security and grants are
 // hand-written SQL in supabase/migrations.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
@@ -102,6 +103,39 @@ export const activityLoad = app.table(
   ],
 );
 
+/**
+ * A strength workout's load (task 2.12, ADR-0006 → Strength sessions): sRPE mapped to the TSS-equivalent scale, computed
+ * when the workout is written and recomputed when its version changes. A null load means no method applies (no RPE or
+ * still in progress). The row stays with a tombstoned workout so its old day is known; it goes with the purge.
+ */
+export const workoutLoad = app.table(
+  'workout_load',
+  {
+    workoutId: uuid('workout_id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => profiles.userId, { onDelete: 'cascade' }),
+    loadValue: doublePrecision('load_value'),
+    method: text('method', { enum: loadMethods }),
+    intensityFactor: doublePrecision('intensity_factor'),
+    workoutVersion: bigint('workout_version', { mode: 'number' }).notNull(),
+    /** The workout's local start day at the last computation, so a moved or deleted workout marks its old day. */
+    localDate: date('local_date', { mode: 'string' }),
+    computedAt: timestamptz('computed_at').notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.workoutId, t.userId], foreignColumns: [workouts.id, workouts.userId] }).onDelete(
+      'cascade',
+    ),
+    check('workout_load_method_check', sql`${t.method} in (${inList(loadMethods)})`),
+    check(
+      'workout_load_value_check',
+      sql`(${t.loadValue} is null) = (${t.method} is null) and (${t.loadValue} is null) = (${t.intensityFactor} is null)
+          and ${t.loadValue} >= 0 and ${t.intensityFactor} >= 0`,
+    ),
+  ],
+);
+
 /** A user's daily load with CTL, ATL and TSB (ADR-0006), derived from `activity_load` by the recompute job. */
 export const dailyTrainingLoad = app.table(
   'daily_training_load',
@@ -130,4 +164,15 @@ export const trainingLoadRecompute = app.table('training_load_recompute', {
     .references(() => profiles.userId, { onDelete: 'cascade' }),
   fromDate: date('from_date', { mode: 'string' }).notNull(),
   requestedAt: timestamptz('requested_at').notNull().defaultNow(),
+});
+
+/**
+ * A user whose workout loads still need a one-off backfill (task 2.12): workouts logged before `workout_load` existed,
+ * or written by an older API during the deploy. Only the strength-aware recompute job reads it, so an older worker
+ * draining `training_load_recompute` cannot consume it. The job computes the missing loads, then removes the row.
+ */
+export const workoutLoadBackfill = app.table('workout_load_backfill', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => profiles.userId, { onDelete: 'cascade' }),
 });

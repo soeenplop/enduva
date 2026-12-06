@@ -7,12 +7,13 @@ import { sql } from 'drizzle-orm';
 import { hasActiveConsent } from '../consent/consent.js';
 import { parseStream, STREAM_BUCKET, streamObjectPath } from '../activities/streams.js';
 import type { Storage } from '../storage/storage.js';
-import { refreshActivityLoad } from './activity-load.js';
+import { refreshActivityLoad, requestRecompute } from './activity-load.js';
 import { thresholdsOn, thresholdsVersion } from './thresholds.js';
+import { refreshWorkoutLoad } from './workout-load.js';
 
-// The recompute job (task 1.12b, ADR-0006): drains `app.training_load_recompute`, which every load-changing write
-// fills (an activity, its stream, a threshold). Per user it refreshes the stale activity loads from the requested day
-// on, then rewrites the daily series with CTL, ATL and TSB from that day to today.
+// The recompute job (tasks 1.12b and 2.12, ADR-0006): drains `app.training_load_recompute`, which every load-changing
+// write fills (an activity, its stream, a workout, a threshold). Per user it refreshes the stale activity and workout
+// loads from the requested day on, then rewrites the daily series with CTL, ATL and TSB from that day to today.
 
 /** Users per run; the rest wait for the next. */
 const USERS_PER_RUN = 50;
@@ -24,8 +25,8 @@ async function readStream(storage: Storage, userId: string, activityId: string, 
 }
 
 /**
- * Recomputes the loads of the live activities from `from` on whose inputs changed: the activity, its stream or the
- * thresholds valid on its day.
+ * Recomputes the loads of the live activities from `from` on whose inputs changed (the activity, its stream or the
+ * thresholds valid on its day) and of the live workouts that changed.
  */
 async function refreshStale(tx: Transaction, storage: Storage, userId: string, from: string): Promise<void> {
   const { rows } = await tx.execute<{
@@ -54,12 +55,19 @@ async function refreshStale(tx: Transaction, storage: Storage, userId: string, f
     const stream = row.revision === null ? undefined : await readStream(storage, userId, row.id, row.revision);
     await refreshActivityLoad(tx, row.id, stream, false);
   }
+  const { rows: workouts } = await tx.execute<{ id: string }>(
+    sql`select w.id from app.workouts w left join app.workout_load l on l.workout_id = w.id
+        where w.deleted_at is null and app.local_date(w.started_at, w.time_zone) >= ${from}::date
+          and (l.workout_id is null or l.local_date is null or l.workout_version <> w.version)`,
+  );
+  for (const { id } of workouts) await refreshWorkoutLoad(tx, id, false);
 }
 
 /**
- * Rewrites the daily series up to the later of `today` and the last session: from the day after the latest stored day
- * before `from`, seeded with its CTL and ATL; without one, at 0 from the first session (ADR-0006), or from an earlier
- * stored day that has to go back to zero (a deleted first session).
+ * Rewrites the daily series up to the latest of `today`, the last session and the last stored day (a future-dated
+ * session that moved or went away leaves its day behind, which goes back to its decayed values): from the day after
+ * the latest stored day before `from`, seeded with its CTL and ATL; without one, at 0 from the first session
+ * (ADR-0006), or from an earlier stored day that has to go back to zero (a deleted first session).
  */
 async function writeSeries(tx: Transaction, from: string, today: string): Promise<void> {
   const seed = (
@@ -73,20 +81,28 @@ async function writeSeries(tx: Transaction, from: string, today: string): Promis
         from app.activity_load l join app.activities a on a.id = l.activity_id
         where a.deleted_at is null and l.load_value is not null
           and l.local_date >= ${seed?.next ?? '-infinity'}::date
-        order by l.local_date`,
+        union all
+        select l.local_date::text, l.load_value, l.method, 'strength', false
+        from app.workout_load l join app.workouts w on w.id = l.workout_id
+        where w.deleted_at is null and l.load_value is not null
+          and l.local_date >= ${seed?.next ?? '-infinity'}::date
+        order by date`,
   );
+  const stored = (
+    await tx.execute<{ first: string | null; last: string | null }>(
+      sql`select min(date)::text as first, max(date)::text as last from app.daily_training_load
+          where user_id = app.current_user_id()`,
+    )
+  ).rows[0]!;
+  const to = [today, sessions.at(-1)?.date, stored.last ?? undefined]
+    .filter((d) => d !== undefined)
+    .sort()
+    .at(-1)!;
   let start = seed?.next;
   if (start === undefined) {
-    const stored = (
-      await tx.execute<{ date: string | null }>(
-        sql`select min(date)::text as date from app.daily_training_load where user_id = app.current_user_id()`,
-      )
-    ).rows[0]?.date;
-    start = [sessions[0]?.date, stored ?? undefined].filter((d) => d !== undefined).sort()[0];
+    start = [sessions[0]?.date, stored.first ?? undefined].filter((d) => d !== undefined).sort()[0];
     if (start === undefined) return;
   }
-  const last = sessions.at(-1)?.date;
-  const to = last !== undefined && last > today ? last : today;
   if (to < start) return;
   const days = dailyLoadSeries(sessions, {
     from: start,
@@ -141,18 +157,60 @@ export function recomputeConsentedUserLoad(db: Database, storage: Storage, userI
   });
 }
 
-/** One run of the job over the users with a pending recompute; a failing user keeps theirs. Returns the users done. */
+/**
+ * Works the workout-load backfill marker of `userId` (task 2.12, …_strength_training_load_backfill
+ * migration) in its own transaction, then removes it. With an active `health_data` consent it rewrites the series from
+ * the user's first live workout on, computing missing or stale workout loads, and works that request at once so an
+ * older worker can't drain it in between. The series is rewritten even when every load is current: an older worker may
+ * have drained a request the new API wrote and left a series without strength sessions. Without the consent it reads
+ * no health data and only turns the marker into a request from the start, which the job works after a new grant.
+ */
+export function backfillUserWorkoutLoads(db: Database, storage: Storage, userId: string): Promise<void> {
+  return withWorkerTx(db, userId, async (tx) => {
+    if (await hasActiveConsent(tx, 'health_data')) {
+      const from = (
+        await tx.execute<{ from: string | null }>(
+          sql`select min(app.local_date(started_at, time_zone))::text as from from app.workouts
+              where deleted_at is null`,
+        )
+      ).rows[0]!.from;
+      if (from !== null) {
+        await requestRecompute(tx, from);
+        await recomputeUserLoad(tx, storage, userId);
+      }
+    } else {
+      await requestRecompute(tx, '-infinity');
+    }
+    await tx.execute(sql`delete from app.workout_load_backfill where user_id = app.current_user_id()`);
+  });
+}
+
+/**
+ * One run of the job: first the users still to backfill, then the users with a pending recompute; a failing user keeps
+ * their marker or request. Returns the users done.
+ */
 export async function recomputePendingLoads(
   db: Database,
   storage: Storage,
   onError: (error: unknown) => void,
 ): Promise<number> {
+  let done = 0;
+  const { rows: backfill } = await withWorkerScanTx(db, (tx) =>
+    tx.execute<{ user_id: string }>(sql`select user_id from app.workout_load_backfill limit ${USERS_PER_RUN}`),
+  );
+  for (const { user_id: userId } of backfill) {
+    try {
+      await backfillUserWorkoutLoads(db, storage, userId);
+      done++;
+    } catch (error) {
+      onError(error);
+    }
+  }
   const { rows } = await withWorkerScanTx(db, (tx) =>
     tx.execute<{ user_id: string }>(
       sql`select user_id from app.training_load_recompute order by requested_at limit ${USERS_PER_RUN}`,
     ),
   );
-  let done = 0;
   for (const { user_id: userId } of rows) {
     try {
       if (await recomputeConsentedUserLoad(db, storage, userId)) done++;

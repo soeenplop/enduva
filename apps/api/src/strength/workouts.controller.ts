@@ -12,6 +12,7 @@ import { sql } from 'drizzle-orm';
 import { RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
 import type { SyncRow } from '../sync/entity.js';
+import { refreshWorkoutLoad } from '../training-load/workout-load.js';
 import { tombstoneChildren, WORKOUT_COLUMNS, WORKOUT_EXERCISE_COLUMNS, WORKOUT_SET_COLUMNS } from './entities.js';
 
 const DEFAULT_LIMIT = 20;
@@ -96,5 +97,6 @@ export class WorkoutsController {
     );
     if ((rowCount ?? 0) === 0) throw new ProblemException('not_found');
     await tombstoneChildren(tx, { workoutId: id });
+    await refreshWorkoutLoad(tx, id);
   }
 }

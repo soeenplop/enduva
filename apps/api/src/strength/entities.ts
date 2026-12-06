@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 
 import { hasActiveConsent } from '../consent/consent.js';
 import type { SyncEntity } from '../sync/entity.js';
+import { refreshWorkoutLoad } from '../training-load/workout-load.js';
 
 // The synced strength entities (task 2.2, 03-domain-model → Strength). Routines and folders are training plans, not
 // health data. Workouts, their exercises and sets are: creating, editing or restoring one needs an active
@@ -114,6 +115,7 @@ export const workoutEntity: SyncEntity = {
   ...healthData,
   afterApply: async (tx, row) => {
     if (row.deleted_at !== null) await tombstoneChildren(tx, { workoutId: row.id });
+    await refreshWorkoutLoad(tx, row.id);
   },
 };
 

@@ -72,6 +72,7 @@ Full streams live in Storage, one object per activity; the database keeps only w
 | `routines` | folder_id, name, notes, sort_order, `exercises` (jsonb, ordered: exercise_id, superset_group, rest_s, notes, target sets with kind, reps/reps_max, weight, duration, distance, RPE) |
 | `workouts` | routine_id?, title, started_at, ended_at, time_zone, notes, source (`ios`/`watch`/`web`), recording_mode (`watch_only`/`mirrored`/`phone_only`/`none`), healthkit_save_owner (`watch`/`iphone`/`none`), healthkit_status (`recording`/`saved`/`lost`), healthkit_workout_uuid, avg/max HR, energy_kcal, rpe |
 | `workout_exercises` | workout_id, exercise_id, sort_order, superset_group, notes |
+| `workout_load` | workout_id, load_value, method (`srpe_if`, session RPE × elapsed time on the TSS-equivalent scale; ADR-0006), intensity_factor, workout_version, local_date (task 2.12) |
 | `workout_sets` | workout_exercise_id, sort_order, kind (`normal`/`warmup`/`drop`/`failure`), weight_kg, reps, duration_s, distance_m, rpe, rir, completed_at |
 | `personal_records` | (derived) exercise_id, kind (`max_weight`/`est_1rm`/`max_volume_set`/`max_reps`), value, workout_set_id, achieved_at |
 
