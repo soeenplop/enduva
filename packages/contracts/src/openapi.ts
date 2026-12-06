@@ -48,6 +48,7 @@ import {
   TrainingLoadQuery,
 } from './training-load.js';
 import {
+  ExerciseProgress,
   Routine,
   RoutineData,
   RoutineFolder,
@@ -741,6 +742,23 @@ export const openApiDocument = createDocument(
           responses: {
             '204': { description: 'Deleted', headers: z.object({ 'Cache-Control': noStore }) },
             '404': problem('`not_found`: no such custom exercise of the user'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/exercises/{id}/progress': {
+        get: {
+          operationId: 'getExerciseProgress',
+          summary: 'The user’s progress on an exercise: per-workout bests and all-time records',
+          description: 'Works without the health-data consent, like the other workout reads.',
+          requestParams: { path: exerciseId },
+          responses: {
+            '200': json(
+              'The progress (empty without logged sets)',
+              ExerciseProgress,
+              z.object({ 'Cache-Control': noStore }),
+            ),
+            '400': problem('`bad_request`: invalid id'),
             ...authenticatedErrors,
           },
         },

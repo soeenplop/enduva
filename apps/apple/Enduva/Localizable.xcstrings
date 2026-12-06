@@ -2959,6 +2959,193 @@
         }
       }
     },
+    "progress.chart.summary %lld %@ %@" : {
+      "comment" : "Exercise progress chart, VoiceOver: number of workouts, latest and best value, e.g. \"5 workouts, latest 110 kg, best 112.5 kg\".",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Workouts, zuletzt %2$@, Bestwert %3$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld workouts, latest %2$@, best %3$@"
+          }
+        }
+      }
+    },
+    "progress.date" : {
+      "comment" : "Exercise progress charts: the x axis (the workout's date).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datum"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date"
+          }
+        }
+      }
+    },
+    "progress.methods" : {
+      "comment" : "Exercise progress: how the values are computed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Arbeitssätze, Aufwärmsätze zählen nicht. Das geschätzte 1RM nutzt die Epley-Formel für Sätze mit 1–12 Wiederholungen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Working sets only, warm-ups don't count. The estimated 1RM uses the Epley formula on sets of 1–12 reps."
+          }
+        }
+      }
+    },
+    "progress.oneRepMax" : {
+      "comment" : "Exercise progress: chart of the best estimated 1RM per workout.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschätztes 1RM pro Workout"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated 1RM per workout"
+          }
+        }
+      }
+    },
+    "progress.record.estOneRepMax" : {
+      "comment" : "Exercise progress: record for the best estimated one-rep max.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschätztes 1RM"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated 1RM"
+          }
+        }
+      }
+    },
+    "progress.record.maxReps" : {
+      "comment" : "Exercise progress: record for the most reps in one set.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meiste Wiederholungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most reps"
+          }
+        }
+      }
+    },
+    "progress.record.maxVolumeSet" : {
+      "comment" : "Exercise progress: record for the highest weight × reps in one set.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestes Satzvolumen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Best set volume"
+          }
+        }
+      }
+    },
+    "progress.record.maxWeight" : {
+      "comment" : "Exercise progress: record for the heaviest weight lifted.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höchstes Gewicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heaviest weight"
+          }
+        }
+      }
+    },
+    "progress.records" : {
+      "comment" : "Exercise progress: title of the personal records.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Persönliche Rekorde"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personal records"
+          }
+        }
+      }
+    },
+    "progress.reps %lld" : {
+      "comment" : "Exercise progress: a number of reps, e.g. \"12 reps\".",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Wdh."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld reps"
+          }
+        }
+      }
+    },
+    "progress.volume" : {
+      "comment" : "Exercise progress: chart of the volume per workout.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volumen pro Workout"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume per workout"
+          }
+        }
+      }
+    },
     "rest.minus" : {
       "comment" : "Rest timer: shortens the rest by 15 seconds.",
       "localizations" : {
@@ -3686,6 +3873,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld sets · %2$@"
+          }
+        }
+      }
+    },
+    "strength.progress" : {
+      "comment" : "Strength screen: title of the logged exercises that open their progress.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortschritt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Progress"
           }
         }
       }

@@ -3628,6 +3628,134 @@ extension Components {
                 case instructions
             }
         }
+        /// - Remark: Generated from `#/components/schemas/ExerciseProgress`.
+        public struct ExerciseProgress: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ExerciseProgress/exerciseId`.
+            public var exerciseId: Swift.String
+            /// Oldest first, one per workout
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExerciseProgress/sessions`.
+            public var sessions: [Components.Schemas.ExerciseProgressSession]
+            /// At most one per kind
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExerciseProgress/records`.
+            public var records: [Components.Schemas.ExerciseProgressRecord]
+            /// Creates a new `ExerciseProgress`.
+            ///
+            /// - Parameters:
+            ///   - exerciseId:
+            ///   - sessions: Oldest first, one per workout
+            ///   - records: At most one per kind
+            public init(
+                exerciseId: Swift.String,
+                sessions: [Components.Schemas.ExerciseProgressSession],
+                records: [Components.Schemas.ExerciseProgressRecord]
+            ) {
+                self.exerciseId = exerciseId
+                self.sessions = sessions
+                self.records = records
+            }
+            public enum CodingKeys: String, CodingKey {
+                case exerciseId
+                case sessions
+                case records
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ExerciseProgressSession`.
+        public struct ExerciseProgressSession: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ExerciseProgressSession/workoutId`.
+            public var workoutId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ExerciseProgressSession/startedAt`.
+            public var startedAt: Foundation.Date
+            /// Best estimated 1RM (Epley, sets of 1–12 reps)
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExerciseProgressSession/estOneRepMaxKg`.
+            public var estOneRepMaxKg: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/ExerciseProgressSession/maxWeightKg`.
+            public var maxWeightKg: Swift.Double?
+            /// Weight × reps over the working sets
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExerciseProgressSession/volumeKg`.
+            public var volumeKg: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/ExerciseProgressSession/maxReps`.
+            public var maxReps: Swift.Int?
+            /// Creates a new `ExerciseProgressSession`.
+            ///
+            /// - Parameters:
+            ///   - workoutId:
+            ///   - startedAt:
+            ///   - estOneRepMaxKg: Best estimated 1RM (Epley, sets of 1–12 reps)
+            ///   - maxWeightKg:
+            ///   - volumeKg: Weight × reps over the working sets
+            ///   - maxReps:
+            public init(
+                workoutId: Swift.String,
+                startedAt: Foundation.Date,
+                estOneRepMaxKg: Swift.Double? = nil,
+                maxWeightKg: Swift.Double? = nil,
+                volumeKg: Swift.Double,
+                maxReps: Swift.Int? = nil
+            ) {
+                self.workoutId = workoutId
+                self.startedAt = startedAt
+                self.estOneRepMaxKg = estOneRepMaxKg
+                self.maxWeightKg = maxWeightKg
+                self.volumeKg = volumeKg
+                self.maxReps = maxReps
+            }
+            public enum CodingKeys: String, CodingKey {
+                case workoutId
+                case startedAt
+                case estOneRepMaxKg
+                case maxWeightKg
+                case volumeKg
+                case maxReps
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ExerciseProgressRecord`.
+        public struct ExerciseProgressRecord: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ExerciseProgressRecord/kind`.
+            public var kind: Components.Schemas.StrengthRecordKind
+            /// kg, or reps for `max_reps`
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExerciseProgressRecord/value`.
+            public var value: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/ExerciseProgressRecord/workoutId`.
+            public var workoutId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ExerciseProgressRecord/achievedAt`.
+            public var achievedAt: Foundation.Date
+            /// Creates a new `ExerciseProgressRecord`.
+            ///
+            /// - Parameters:
+            ///   - kind:
+            ///   - value: kg, or reps for `max_reps`
+            ///   - workoutId:
+            ///   - achievedAt:
+            public init(
+                kind: Components.Schemas.StrengthRecordKind,
+                value: Swift.Double,
+                workoutId: Swift.String,
+                achievedAt: Foundation.Date
+            ) {
+                self.kind = kind
+                self.value = value
+                self.workoutId = workoutId
+                self.achievedAt = achievedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case kind
+                case value
+                case workoutId
+                case achievedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/StrengthRecordKind`.
+        @frozen public enum StrengthRecordKind: String, Codable, Hashable, Sendable, CaseIterable {
+            case max_weight = "max_weight"
+            case est_1rm = "est_1rm"
+            case max_volume_set = "max_volume_set"
+            case max_reps = "max_reps"
+        }
         /// - Remark: Generated from `#/components/schemas/RoutineFolderList`.
         public struct RoutineFolderList: Codable, Hashable, Sendable {
             /// By sort order, then name

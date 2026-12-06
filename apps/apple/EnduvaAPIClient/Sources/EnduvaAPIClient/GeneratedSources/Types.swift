@@ -229,6 +229,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/exercises/{id}`.
     /// - Remark: Generated from `#/paths//v1/exercises/{id}/delete(deleteExercise)`.
     func deleteExercise(_ input: Operations.deleteExercise.Input) async throws -> Operations.deleteExercise.Output
+    /// The user’s progress on an exercise: per-workout bests and all-time records
+    ///
+    /// Works without the health-data consent, like the other workout reads.
+    ///
+    /// - Remark: HTTP `GET /v1/exercises/{id}/progress`.
+    /// - Remark: Generated from `#/paths//v1/exercises/{id}/progress/get(getExerciseProgress)`.
+    func getExerciseProgress(_ input: Operations.getExerciseProgress.Input) async throws -> Operations.getExerciseProgress.Output
     /// The user’s routinefolders
     ///
     /// - Remark: HTTP `GET /v1/routine-folders`.
@@ -884,6 +891,21 @@ extension APIProtocol {
         headers: Operations.deleteExercise.Input.Headers = .init()
     ) async throws -> Operations.deleteExercise.Output {
         try await deleteExercise(Operations.deleteExercise.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// The user’s progress on an exercise: per-workout bests and all-time records
+    ///
+    /// Works without the health-data consent, like the other workout reads.
+    ///
+    /// - Remark: HTTP `GET /v1/exercises/{id}/progress`.
+    /// - Remark: Generated from `#/paths//v1/exercises/{id}/progress/get(getExerciseProgress)`.
+    public func getExerciseProgress(
+        path: Operations.getExerciseProgress.Input.Path,
+        headers: Operations.getExerciseProgress.Input.Headers = .init()
+    ) async throws -> Operations.getExerciseProgress.Output {
+        try await getExerciseProgress(Operations.getExerciseProgress.Input(
             path: path,
             headers: headers
         ))

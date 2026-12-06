@@ -57,6 +57,7 @@ describe('OpenAPI document', () => {
       'GET /v1/devices',
       'GET /v1/exercises',
       'GET /v1/exercises/{id}',
+      'GET /v1/exercises/{id}/progress',
       'GET /v1/health',
       'GET /v1/health/ready',
       'GET /v1/me',

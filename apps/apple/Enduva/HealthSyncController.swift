@@ -46,6 +46,8 @@ final class HealthSyncController {
     @ObservationIgnored private let syncTransport: (any SyncTransport)?
     /// HealthKit's background delivery of new workouts; nil without it (tests).
     @ObservationIgnored let backgroundSync: HealthKitBackgroundSync?
+    /// Drops the Live Activity changes of a previous session's strength model.
+    @ObservationIgnored private let liveActivity = LiveActivityGate()
 
     init(
         healthStore: any HealthKitStoreProtocol = LiveHealthKitStore(),
@@ -71,6 +73,7 @@ final class HealthSyncController {
         workouts = []
         activities = []
         strength = nil
+        liveActivity.invalidate()
         notice = nil
         if let oldImporter { await oldImporter.invalidate() }
     }
@@ -322,7 +325,8 @@ extension HealthSyncController {
             logger: WorkoutLogger(engine: engine),
             catalog: ExerciseCatalog(
                 remote: search, file: try? ExerciseCatalog.file(account: accountId)),
-            sync: { [weak self] in await self?.syncActivities(auth: auth) })
+            sync: { [weak self] in await self?.syncActivities(auth: auth) },
+            liveActivity: liveActivity.bind())
     }
 
     /// Saves the user's edit of an activity on this device, then syncs it (`syncActivities`).

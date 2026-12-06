@@ -2,6 +2,7 @@ import type { ExerciseEquipment, ExerciseLocale, ExerciseMuscle } from '@enduva/
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import type { Outcome, StrengthError } from './outcome';
 import { getExerciseDetail, searchExercises } from './exercises.functions';
+import { getProgress } from './progress.functions';
 import { getRoutineDetail, getRoutineOverview } from './routines.functions';
 import { getWorkoutDetail, getWorkoutPage } from './workouts.functions';
 
@@ -89,4 +90,11 @@ export const workoutQuery = (userId: string, id: string) =>
   queryOptions({
     queryKey: ['workouts', userId, 'detail', id],
     queryFn: () => read(getWorkoutDetail({ data: { userId, id } })),
+  });
+
+/** An exercise's per-workout bests and records; under `workouts`, so logging or deleting a workout refreshes it. */
+export const exerciseProgressQuery = (userId: string, exerciseId: string) =>
+  queryOptions({
+    queryKey: ['workouts', userId, 'progress', exerciseId],
+    queryFn: () => read(getProgress({ data: { userId, id: exerciseId } })),
   });

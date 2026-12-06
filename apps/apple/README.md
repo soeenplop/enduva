@@ -4,7 +4,7 @@ Swift 6, SwiftUI, iOS/watchOS 27, Xcode 27.2 ([T6](../../docs/plan/00-decisions.
 
 | Path | What |
 | --- | --- |
-| `Enduva.xcodeproj` | Targets `Enduva` (iPhone), `EnduvaWatch` (watchOS, embedded in the iPhone app, runs on its own), `EnduvaTests`, `EnduvaUITests` (UI tests on the app's synthetic fixture data). Scheme `Enduva` runs `EnduvaTests`, `EnduvaUITests` and `EnduvaKitTests` on iOS, scheme `EnduvaWatch` runs `EnduvaKitTests` on watchOS |
+| `Enduva.xcodeproj` | Targets `Enduva` (iPhone), `EnduvaWatch` (watchOS, embedded in the iPhone app, runs on its own), `EnduvaWidgets` (widget extension embedded in the iPhone app: the running workout's Live Activity), `EnduvaTests`, `EnduvaUITests` (UI tests on the app's synthetic fixture data). Scheme `Enduva` runs `EnduvaTests`, `EnduvaUITests` and `EnduvaKitTests` on iOS, scheme `EnduvaWatch` runs `EnduvaKitTests` on watchOS |
 | `Config/*.xcconfig` | Every build setting. `project.pbxproj` has none, and its folders are synchronized, so adding a file doesn't touch it |
 | `EnduvaKit` | Local package shared by both apps: API environment, sign-in (`Auth/`: Supabase Auth over REST, tokens in the Keychain), design-token colors, the brand mark. Depends on `EnduvaAPIClient` |
 | `EnduvaAPIClient` | The generated API client ([README](EnduvaAPIClient/README.md)) |
@@ -62,7 +62,8 @@ build number is the workflow's run number. Steps, secrets and the sign-in check 
   first asks the user to confirm with Apple; if that fails, it deletes anyway and explains how to remove Enduva under
   Settings → Sign in with Apple. Needs a signed build on a device or a simulator with an Apple ID.
 - **Signing:** automatic, Team ID `4K9Y59Z87Y` in `Config/Shared.xcconfig`; the git-ignored `Config/Local.xcconfig`
-  can override it. Bundle IDs: `de.enduva.app` and `de.enduva.app.watchkitapp`.
+  can override it. Bundle IDs: `de.enduva.app`, `de.enduva.app.watchkitapp` and
+  `de.enduva.app.widgets`.
 - **Watch tests:** there is no hosted Watch test target. On CI's watchOS simulator, a test host app fails to launch
   ("Application has termination assertions", then "The test runner hung before establishing connection"). The
   Watch app's bundle (strings, Info.plist) is checked by `EnduvaTests` inside the copy embedded in the iPhone app.
