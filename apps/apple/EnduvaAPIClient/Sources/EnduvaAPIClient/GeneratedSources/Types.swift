@@ -204,6 +204,18 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/activities/{id}/share/preview`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/share/preview/post(previewActivityShare)`.
     func previewActivityShare(_ input: Operations.previewActivityShare.Input) async throws -> Operations.previewActivityShare.Output
+    /// Search the food catalog across its datasets (BLS; Open Food Facts and custom foods later)
+    ///
+    /// Show `attributions` with the results: the datasets’ licences require it.
+    ///
+    /// - Remark: HTTP `GET /v1/foods`.
+    /// - Remark: Generated from `#/paths//v1/foods/get(searchFoods)`.
+    func searchFoods(_ input: Operations.searchFoods.Input) async throws -> Operations.searchFoods.Output
+    /// A food with its nutrients per 100 g, servings and attribution
+    ///
+    /// - Remark: HTTP `GET /v1/foods/{source}/{ref}`.
+    /// - Remark: Generated from `#/paths//v1/foods/{source}/{ref}/get(getFood)`.
+    func getFood(_ input: Operations.getFood.Input) async throws -> Operations.getFood.Output
     /// Search the exercise library and the user’s custom exercises
     ///
     /// - Remark: HTTP `GET /v1/exercises`.
@@ -838,6 +850,36 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// Search the food catalog across its datasets (BLS; Open Food Facts and custom foods later)
+    ///
+    /// Show `attributions` with the results: the datasets’ licences require it.
+    ///
+    /// - Remark: HTTP `GET /v1/foods`.
+    /// - Remark: Generated from `#/paths//v1/foods/get(searchFoods)`.
+    public func searchFoods(
+        query: Operations.searchFoods.Input.Query,
+        headers: Operations.searchFoods.Input.Headers = .init()
+    ) async throws -> Operations.searchFoods.Output {
+        try await searchFoods(Operations.searchFoods.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// A food with its nutrients per 100 g, servings and attribution
+    ///
+    /// - Remark: HTTP `GET /v1/foods/{source}/{ref}`.
+    /// - Remark: Generated from `#/paths//v1/foods/{source}/{ref}/get(getFood)`.
+    public func getFood(
+        path: Operations.getFood.Input.Path,
+        query: Operations.getFood.Input.Query = .init(),
+        headers: Operations.getFood.Input.Headers = .init()
+    ) async throws -> Operations.getFood.Output {
+        try await getFood(Operations.getFood.Input(
+            path: path,
+            query: query,
+            headers: headers
         ))
     }
     /// Search the exercise library and the user’s custom exercises

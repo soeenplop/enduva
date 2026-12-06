@@ -19,6 +19,7 @@ import { ContactMessage } from './contact.js';
 import { DataExport } from './data-export.js';
 import { DeviceExchange, DeviceLink, DeviceList, DeviceSession } from './device.js';
 import { Exercise, ExerciseCreate, ExerciseList, ExerciseListQuery, ExerciseUpdate } from './exercise.js';
+import { Food, FoodQuery, FoodSearchQuery, FoodSearchResult, FoodSource } from './food.js';
 import { HealthStatus } from './health.js';
 import { AccountDeletion, Me, MeUpdate } from './me.js';
 import { Problem, PROBLEM_CONTENT_TYPE } from './problem.js';
@@ -145,6 +146,10 @@ const privacyLogUnavailable = problem('`database_unavailable`, `auth_unavailable
 const activityId = z.object({ id: z.uuid() });
 const privacyZoneId = z.object({ id: z.uuid() });
 const exerciseId = z.object({ id: z.uuid() });
+const foodRef = z.object({
+  source: FoodSource,
+  ref: z.string().min(1).max(64).meta({ description: 'The food’s key in its dataset, e.g. a BLS code' }),
+});
 const workoutId = z.object({ id: z.uuid() });
 const routineId = z.object({ id: z.uuid() });
 
@@ -687,6 +692,32 @@ export const openApiDocument = createDocument(
             '400': problem('`bad_request`: invalid body'),
             '403': problem('`consent_required`: no active `health_data` consent'),
             '404': problem('`not_found`: no such live activity'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/foods': {
+        get: {
+          operationId: 'searchFoods',
+          summary: 'Search the food catalog across its datasets (BLS; Open Food Facts and custom foods later)',
+          description: 'Show `attributions` with the results: the datasets’ licences require it.',
+          requestParams: { query: FoodSearchQuery },
+          responses: {
+            '200': json('The best matches', FoodSearchResult, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid query'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/foods/{source}/{ref}': {
+        get: {
+          operationId: 'getFood',
+          summary: 'A food with its nutrients per 100 g, servings and attribution',
+          requestParams: { path: foodRef, query: FoodQuery },
+          responses: {
+            '200': json('The food', Food, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid source or query'),
+            '404': problem('`not_found`: no such food'),
             ...authenticatedErrors,
           },
         },

@@ -7,6 +7,7 @@ export * from './contact.js';
 export * from './data-export.js';
 export * from './device.js';
 export * from './exercise.js';
+export * from './food.js';
 export * from './health.js';
 export * from './me.js';
 export * from './problem.js';
