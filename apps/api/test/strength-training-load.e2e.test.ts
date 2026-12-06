@@ -245,12 +245,13 @@ describe.skipIf(auth === undefined)('strength training load (e2e, local Supabase
   });
 
   it('re-marks users with a missing or stale workout load after the backfill, idempotently (catch-up migration)', async () => {
-    const [missing, stale, current] = [await newUser(), await newUser(), await newUser()];
-    const [missingId, staleId, currentId] = [randomUUID(), randomUUID(), randomUUID()];
+    const [missing, stale, deleted, current] = [await newUser(), await newUser(), await newUser(), await newUser()];
+    const [missingId, staleId, deletedId, currentId] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
     const date = daysAgo(4);
     for (const [user, id] of [
       [missing, missingId],
       [stale, staleId],
+      [deleted, deletedId],
       [current, currentId],
     ] as const) {
       await push(user, 'workout', id, workout(date));
@@ -263,12 +264,19 @@ describe.skipIf(auth === undefined)('strength training load (e2e, local Supabase
                             where user_id = ${missing.userId}`);
     await admin.execute(sql`update app.workout_load set workout_version = workout_version - 1, load_value = 1
                             where workout_id = ${staleId}`);
+    // Deleted by the old API: a tombstone (its load row stays and is ignored, as with the new API), but the series
+    // still counts it and no recompute request is left.
+    expect((await http(app).delete(`/v1/workouts/${deletedId}`).set('authorization', bearer(deleted))).status).toBe(
+      204,
+    );
+    await admin.execute(sql`delete from app.training_load_recompute where user_id = ${deleted.userId}`);
+    expect(day(await seriesOf(deleted), date).load).toBe(100);
 
     const migration = await readFile(
       new URL('../../../supabase/migrations/20261206193800_workout_load_catch_up.sql', import.meta.url),
       'utf8',
     );
-    const ours = [missing.userId, stale.userId, current.userId];
+    const ours = [missing.userId, stale.userId, deleted.userId, current.userId];
     // The migration is global: run it twice in a transaction that is rolled back, so other users of the shared
     // stack get no markers.
     const marked = await admin
@@ -284,7 +292,7 @@ describe.skipIf(auth === undefined)('strength training load (e2e, local Supabase
         if (error instanceof Rollback) return error.marked;
         throw error;
       });
-    expect(marked.toSorted()).toEqual([missing.userId, stale.userId].toSorted());
+    expect(marked.toSorted()).toEqual([missing.userId, stale.userId, deleted.userId].toSorted());
 
     for (const userId of marked) {
       await admin.execute(sql`insert into app.workout_load_backfill (user_id) values (${userId})`);
@@ -294,6 +302,7 @@ describe.skipIf(auth === undefined)('strength training load (e2e, local Supabase
     expect(await loadOf(staleId)).toMatchObject({ load: 100, version: '1', date });
     expect(day(await seriesOf(missing), date).load).toBe(100);
     expect(day(await seriesOf(stale), date).load).toBe(100);
+    expect(day(await seriesOf(deleted), date)).toMatchObject({ load: 0, ctl: 0, atl: 0 });
   });
 
   it('clears the old day of a first workout the old API moved later when working the marker', async () => {
