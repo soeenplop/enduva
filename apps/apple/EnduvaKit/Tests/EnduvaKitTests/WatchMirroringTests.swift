@@ -145,6 +145,35 @@ import Testing
         #expect(try await status(id) == .saved && recorder.endedAt != nil)
     }
 
+    @Test func aQueuedFinishThatIsTheFirstAttachBindsASessionRecoveredUnbound() async throws {
+        // The Watch crashed while recording for the iPhone, before the first attach. On relaunch the queued finish
+        // (which carries the attach) arrives while the session is still being recovered: it binds and saves.
+        let id = try await phone.start(title: "Push", recording: .mirroredFromPhone)
+        clock.advance(days: 1.0 / 24)
+        try await phone.finish(id)
+        recorder.recoveryPending = true
+        let message = try await phone.outgoingMessage(attach: id)
+        let delivery = Task { try await watch.receiveOnWatch(message, recorder: recorder) }
+        await recorder.untilRecoveryAwaited()
+        recorder.finishRecoveryUnbound()
+        try await delivery.value
+        #expect(!recorder.discarded && recorder.endedAt == clock.now && recorder.recorded(id))
+        #expect(try await status(id) == .saved)
+    }
+
+    @Test func theWatchMirrorsOnlyWhileTheSessionOfItsTicketIsCurrent() async throws {
+        let id = try await watch.startOnWatch(
+            title: "Legs", routine: nil, recording: .mirroredFromWatch, recorder: recorder)
+        let generation = SessionGeneration()
+        let ticket = generation.ticket
+        await watch.mirrorOnWatch(recorder: recorder, ticket: ticket)
+        #expect(recorder.sent.count == 1 && recorder.sent.last?.changes.contains { $0.entityId == id } == true)
+        // The session ended (a wipe; maybe a relink with the next account's recording): nothing crosses any more.
+        generation.advance()
+        await watch.mirrorOnWatch(recorder: recorder, ticket: ticket)
+        #expect(recorder.sent.count == 1)
+    }
+
     @Test func powerLossReportsLostOnlyOnceFinishedAndOnlyWithoutAnOwnSave() async throws {
         let id = try await watch.startOnWatch(
             title: "Legs", routine: nil, recording: .mirroredFromWatch, recorder: recorder)

@@ -153,15 +153,7 @@ public final class WatchWorkoutModel {
         }
         guard opened.ticket.isCurrent else { return }
         self.failed = failed
-        await mirror(opened.logger)
+        await opened.logger.mirrorOnWatch(recorder: recorder, ticket: opened.ticket)
         await load()
-    }
-
-    /// Hands the iPhone the workout changes it may not have yet, while a session records one.
-    private func mirror(_ logger: WorkoutLogger) async {
-        guard recorder.isRecording, recorder.workoutId != nil, let message = try? await logger.outgoingMessage(),
-            !message.changes.isEmpty
-        else { return }
-        await recorder.send(message)
     }
 }

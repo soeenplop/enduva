@@ -70,6 +70,18 @@ extension WorkoutLogger {
         try await settleOnWatch(recorder: recorder, ticket: ticket)
     }
 
+    /// Hands the iPhone the workout changes it may not have yet, while a session records one. A wipe and relink while
+    /// the message is read hands the recorder (and its data channel) to the next account, so it goes out only while the
+    /// Enduva session of `ticket` is current and the recorder still records the workout it recorded before the read.
+    @MainActor
+    public func mirrorOnWatch(recorder: any WorkoutSessionRecorder, ticket: SessionTicket = .unbound) async {
+        guard ticket.isCurrent, recorder.isRecording, let id = recorder.workoutId,
+            let message = try? await outgoingMessage(), !message.changes.isEmpty,
+            ticket.isCurrent, recorder.isRecording, recorder.workoutId == id
+        else { return }
+        await recorder.send(message)
+    }
+
     /// Carries out the Watch's part of the save authority for every workout it saves (`HealthSaveAuthority`): a
     /// workout finished here or on the iPhone ends its session at the stored end time and saves; one without a session
     /// (power loss, a relaunch the session didn't survive) is reported `saved` if its save went through before, and
@@ -129,6 +141,10 @@ extension WorkoutLogger {
     ) async throws {
         guard message.account == engine.account, ticket.isCurrent else { return }
         try await adopt(message)
+        // A session that survived a crash may still be on its way back, unbound: the attach waits for it, so a queued
+        // finish that is its first attach still binds it.
+        await recorder.recover()
+        guard ticket.isCurrent else { return }
         if let id = message.attachedWorkout, recorder.isRecording, recorder.workoutId == nil {
             let workout = try await workout(id)?.workout
             guard ticket.isCurrent else { return }
