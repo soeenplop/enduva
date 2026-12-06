@@ -48,9 +48,6 @@ const atPublicOrigin = (request) => {
 };
 
 serve({
-  // Longest a request may take (Node's `requestTimeout`), pinned at Node's default: an AI routine generation's server
-  // function waits up to 150 s for the API (#414, docs/runbooks/deploy.md → Request timeouts).
-  node: { requestTimeout: 300_000 },
   hostname: process.env['HOST'] ?? '0.0.0.0',
   port: process.env['PORT'] ?? 3000,
   middleware: [health, files],
