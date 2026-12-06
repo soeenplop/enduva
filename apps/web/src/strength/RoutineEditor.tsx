@@ -410,7 +410,7 @@ function ExerciseSets({
 }
 
 /** Searches the exercise library and adds the chosen exercise at the end. */
-function AddExercise({ userId, onAdd }: Readonly<{ userId: string; onAdd: (exerciseId: string) => void }>) {
+export function AddExercise({ userId, onAdd }: Readonly<{ userId: string; onAdd: (exerciseId: string) => void }>) {
   const [q, setQ] = useState<string | null>(null);
   const query = useInfiniteQuery({
     ...exercisePagesQuery(userId, getLocale(), q ? { q } : {}),

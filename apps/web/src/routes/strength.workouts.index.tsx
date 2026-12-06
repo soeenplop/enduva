@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
-import { secondaryButton } from '../components/form';
+import { primaryButton, secondaryButton } from '../components/form';
 import { PageHeader } from '../components/PageHeader';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -24,7 +24,16 @@ function WorkoutsPage() {
   const items = pages.flatMap((page) => (typeof page === 'object' && page !== null ? page.items : []));
   return (
     <>
-      <PageHeader id="workouts-title" title={m.workouts_title()} subtitle={m.workouts_subtitle()} />
+      <PageHeader
+        id="workouts-title"
+        title={m.workouts_title()}
+        subtitle={m.workouts_subtitle()}
+        actions={
+          <Link to="/strength/log" className={primaryButton}>
+            {m.log_title()}
+          </Link>
+        }
+      />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
         <StrengthTabs />
         <HealthConsentNotice userId={userId} />
