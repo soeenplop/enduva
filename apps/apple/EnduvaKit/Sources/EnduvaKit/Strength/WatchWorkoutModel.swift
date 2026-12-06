@@ -65,8 +65,9 @@ public final class WatchWorkoutModel {
     public func start(_ routine: SyncItem<RoutineData>) async {
         guard active == nil else { return }
         let recorder = recorder
-        await exclusive {
-            _ = try await $0.startOnWatch(title: routine.payload.name, routine: routine, recorder: recorder)
+        await exclusive { logger, ticket in
+            _ = try await logger.startOnWatch(
+                title: routine.payload.name, routine: routine, recorder: recorder, ticket: ticket)
         }
     }
 
@@ -75,12 +76,12 @@ public final class WatchWorkoutModel {
         var data = set.data
         (data.weightKg, data.reps, data.completedAt) = (weightKg, reps, now())
         if let active { restEnds = now().addingTimeInterval(active.rest(for: exercise, routines: routines)) }
-        await change { try await $0.updateSet(set.id, data) }
+        await change { logger, _ in try await logger.updateSet(set.id, data) }
     }
 
     /// Adds a set to the exercise, with its last set's values.
     public func addSet(to exercise: LoggedExercise) async {
-        await change { _ = try await $0.addSet(to: exercise.id) }
+        await change { logger, _ in _ = try await logger.addSet(to: exercise.id) }
     }
 
     /// Moves the end of the running rest, e.g. by ±15 s.
@@ -95,11 +96,14 @@ public final class WatchWorkoutModel {
     public func finish() async {
         guard let id = active?.id else { return }
         let recorder = recorder
-        await exclusive {
-            try await $0.finishOnWatch(id, recorder: recorder)
-            self.restEnds = nil
-            self.finished = try? await $0.workout(id)
+        let session = store.generation.ticket
+        await exclusive { logger, ticket in
+            try await logger.finishOnWatch(id, recorder: recorder)
+            let finished = try? await logger.workout(id)
+            // A finish that resumes after the session ended must not bring its summary back.
+            ticket.ifCurrent { (self.restEnds, self.finished) = (nil, finished) }
         }
+        guard session.isCurrent else { return }
         await refresh()
     }
 
@@ -107,29 +111,33 @@ public final class WatchWorkoutModel {
     public func discard() async {
         guard let id = active?.id else { return }
         let recorder = recorder
-        await exclusive {
+        await exclusive { logger, ticket in
             recorder.discard()
-            try await $0.discard(id)
-            self.restEnds = nil
+            try await logger.discard(id)
+            ticket.ifCurrent { self.restEnds = nil }
         }
     }
 
     /// Runs a start, finish or discard unless one is already running.
-    private func exclusive(_ write: (WorkoutLogger) async throws -> Void) async {
+    private func exclusive(_ write: (WorkoutLogger, SessionTicket) async throws -> Void) async {
         guard !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
         await change(write)
     }
 
-    private func change(_ write: (WorkoutLogger) async throws -> Void) async {
-        guard let logger = store.open()?.logger else { return }
+    /// Runs `write` in the open store's session; once that session ended, its outcome shows nowhere.
+    private func change(_ write: (WorkoutLogger, SessionTicket) async throws -> Void) async {
+        guard let opened = store.open() else { return }
+        let failed: Bool
         do {
-            try await write(logger)
+            try await write(opened.logger, opened.ticket)
             failed = false
         } catch {
             failed = true
         }
+        guard opened.ticket.isCurrent else { return }
+        self.failed = failed
         await load()
     }
 }

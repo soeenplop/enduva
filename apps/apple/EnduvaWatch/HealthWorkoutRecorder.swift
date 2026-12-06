@@ -19,28 +19,24 @@ final class HealthWorkoutRecorder: NSObject, WorkoutSessionRecorder {
     @ObservationIgnored private var builder: HKLiveWorkoutBuilder?
     @ObservationIgnored private var recording: (workoutId: UUID, session: UUID)?
     @ObservationIgnored private let ending = SingleFlight<RecordedHealth>()
-    /// The store's session generation: a start still waiting for HealthKit when the session ends is dropped.
-    @ObservationIgnored private let generation: SessionGeneration
 
     struct Unavailable: Error {}
     struct SessionEnded: Error {}
 
-    init(generation: SessionGeneration) {
-        self.generation = generation
-        super.init()
-    }
-
-    func start(workoutId: UUID, at date: Date) async throws {
-        let ticket = generation.ticket
+    func start(workoutId: UUID, at date: Date, ticket: SessionTicket) async throws {
         guard HKHealthStore.isHealthDataAvailable() else { throw Unavailable() }
         try await store.requestAuthorization(
             toShare: [HKObjectType.workoutType()],
             read: [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)])
-        guard ticket.isCurrent else { throw SessionEnded() }
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .traditionalStrengthTraining
         configuration.locationType = .indoor
-        let session = try HKWorkoutSession(healthStore: store, configuration: configuration)
+        // Created only while the session the start was requested in is current, never for the next one.
+        guard
+            let session = try ticket.ifCurrent({
+                try HKWorkoutSession(healthStore: store, configuration: configuration)
+            })
+        else { throw SessionEnded() }
         let builder = session.associatedWorkoutBuilder()
         builder.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: configuration)
         builder.delegate = self
