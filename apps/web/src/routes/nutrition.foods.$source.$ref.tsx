@@ -15,12 +15,15 @@ export const Route = createFileRoute('/nutrition/foods/$source/$ref')({
   component: FoodPage,
 });
 
-const back = (
-  <Link to="/nutrition" className={`${secondaryButton} min-h-11 gap-2`}>
-    <Icon name="arrowBack" size={18} />
-    {m.foods_back()}
-  </Link>
-);
+/** Rendered per request, so the label resolves in the active locale (not the one at module load). */
+function BackLink() {
+  return (
+    <Link to="/nutrition" className={`${secondaryButton} min-h-11 gap-2`}>
+      <Icon name="arrowBack" size={18} />
+      {m.foods_back()}
+    </Link>
+  );
+}
 
 /** One food: nutrients per 100 g, typical servings and the dataset's attribution. */
 function FoodPage() {
@@ -35,7 +38,7 @@ function FoodPage() {
   if (!source.success || query.data === 'not_found') {
     return (
       <>
-        <PageHeader id="food-title" title={m.food_detail_title()} actions={back} />
+        <PageHeader id="food-title" title={m.food_detail_title()} actions={<BackLink />} />
         <p className={`${box} mx-auto w-full max-w-4xl p-4 text-muted`}>{m.food_not_found()}</p>
       </>
     );
@@ -47,7 +50,7 @@ function FoodPage() {
   const food = query.data;
   return (
     <>
-      <PageHeader id="food-title" title={food.name} subtitle={food.note ?? undefined} actions={back} />
+      <PageHeader id="food-title" title={food.name} subtitle={food.note ?? undefined} actions={<BackLink />} />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
         <section aria-labelledby="food-nutrients" className={card}>
           <h2 id="food-nutrients" className="mb-3 text-title font-bold">

@@ -47,6 +47,14 @@ describe.skipIf(stack === undefined)(`food search (local Supabase${stack ? '' : 
       .getByRole('complementary', { name: 'Datenquelle' })
       .getByRole('link', { name: /Quelle: Bundeslebensmittelschlüssel/ })
       .waitFor();
+
+    await results.getByRole('link').first().click();
+    await page.getByRole('heading', { level: 1, name: /^Vollkornbrot/ }).waitFor();
+    await page.getByRole('link', { name: 'Zurück zur Suche' }).waitFor();
+    await page
+      .getByRole('complementary', { name: 'Datenquelle' })
+      .getByRole('link', { name: /Quelle: Bundeslebensmittelschlüssel \(BLS\) 4\.0, Max Rubner-Institut/ })
+      .waitFor();
     await close();
   });
 });
