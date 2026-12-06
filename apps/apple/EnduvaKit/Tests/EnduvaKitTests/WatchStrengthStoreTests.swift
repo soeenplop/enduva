@@ -32,10 +32,11 @@ extension APIClientTests {
         let auth = AuthModel(auth: AuthStub { _ in (204, "") }.api(server.config), store: tokens)
         let store = WatchStrengthStore(
             auth: auth, consents: ConsentsModel(auth: auth), defaults: defaults,
-            open: { account, _, canPush in
+            open: { account, _, canPush, ticket in
                 let engine = try SyncEngine(
                     container: SyncEngine.inMemoryContainer(), account: account, transport: sync, canPush: canPush)
-                return .init(engine: engine, catalog: ExerciseCatalog(remote: StubExerciseSearch([]), file: nil))
+                let catalog = ExerciseCatalog(remote: StubExerciseSearch([]), file: nil, ticket: ticket)
+                return .init(engine: engine, catalog: catalog)
             },
             deleteData: deleted)
         return (store, auth)
@@ -142,5 +143,55 @@ extension APIClientTests {
         let catalog = ExerciseCatalog(remote: ByIdSearch(exercises: [squat]), file: nil)
         #expect(await catalog.names(resolving: [squat.id, unknown]) == [squat.id: "Back Squat"])
         #expect(await catalog.names() == [squat.id: "Back Squat"])
+    }
+
+    /// Answers the first lookup at once and holds the second until `release()`.
+    actor HeldSearch: ExerciseSearching {
+        let exercises: [ExerciseInfo]
+        private var held: CheckedContinuation<Void, Never>?
+        private var waiting: CheckedContinuation<Void, Never>?
+        private var lookups = 0
+
+        init(_ exercises: [ExerciseInfo]) { self.exercises = exercises }
+
+        func search(_: String) async throws -> [ExerciseInfo] { [] }
+
+        func exercise(_ id: UUID) async -> ExerciseInfo? {
+            lookups += 1
+            if lookups > 1 {
+                await withCheckedContinuation {
+                    held = $0
+                    waiting?.resume()
+                }
+            }
+            return exercises.first { $0.id == id }
+        }
+
+        func untilHeld() async {
+            if held == nil { await withCheckedContinuation { waiting = $0 } }
+        }
+
+        func release() { held?.resume() }
+    }
+
+    @Test func aLookupInFlightAtTheWipeDoesNotRecreateTheCacheFile() async throws {
+        let (squat, bench) = (ExerciseInfo(id: .v7(), name: "Back Squat"), ExerciseInfo(id: .v7(), name: "Bench"))
+        let file = FileManager.default.temporaryDirectory.appending(path: "exercises-\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let generation = SessionGeneration()
+        let remote = HeldSearch([squat, bench])
+        let catalog = ExerciseCatalog(remote: remote, file: file, ticket: generation.ticket)
+        _ = await catalog.names(resolving: [squat.id])
+        #expect(FileManager.default.fileExists(atPath: file.path()))
+
+        let lookup = Task { await catalog.names(resolving: [bench.id]) }
+        await remote.untilHeld()
+        // The wipe: the generation ends, then the file is deleted.
+        generation.advance()
+        try FileManager.default.removeItem(at: file)
+        await remote.release()
+        _ = await lookup.value
+        #expect(!FileManager.default.fileExists(atPath: file.path()))
+        #expect(await catalog.names()[bench.id] == nil)
     }
 }
