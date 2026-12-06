@@ -80,6 +80,29 @@ import Testing
         #expect(try await watch.adopt([foreign]).isEmpty)
     }
 
+    @Test func concurrentEditsOfOneRowAreLeftToTheServersConflict() async throws {
+        let (id, _) = try await startOnPhone()
+        let set = try #require(try await watch.workout(id)?.exercises.first?.sets.first)
+        // Both edit the same set from v1, both reach v2; the Watch then completes it on top of its own v2.
+        var reps = set.data
+        reps.reps = 12
+        try await phone.updateSet(set.id, reps)
+        var weight = set.data
+        weight.weightKg = 90
+        try await watch.updateSet(set.id, weight)
+        weight.completedAt = clock.now
+        try await watch.updateSet(set.id, weight)
+        // Same version numbers, different predecessors: neither Watch change follows the iPhone's head.
+        #expect(try await exchange(watch, to: phone).isEmpty)
+        #expect(try await sets(phone, id).first?.reps == 12)
+        #expect(try await sets(phone, id).first?.completedAt == nil)
+        // The sync reports the conflict to the device that pushes second, as without mirroring.
+        #expect(await phone.engine.sync() == .synced)
+        _ = await watch.engine.sync()
+        #expect(try await phone.engine.notices().isEmpty)
+        #expect(try await watch.engine.notices().map(\.kind) == [.conflict])
+    }
+
     @Test func finishOnThePhoneWhileTheWatchIsDisconnected() async throws {
         let (id, exercise) = try await startOnPhone()
         // Disconnected: the iPhone finishes (synced to the API), the Watch keeps logging a set.
