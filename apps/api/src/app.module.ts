@@ -21,6 +21,7 @@ import { DataExportModule } from './data-export/data-export.module.js';
 import { DatabaseModule } from './db/database.module.js';
 import { DevicesModule } from './devices/devices.module.js';
 import { ExercisesModule } from './exercises/exercises.module.js';
+import { FoodsModule } from './foods/foods.module.js';
 import { StrengthModule } from './strength/strength.module.js';
 import { HealthModule } from './health/health.module.js';
 import { createHttpLogger, loggerParams } from './logging/logging.js';
@@ -74,6 +75,7 @@ export class AppModule {
         ActivitiesModule.register(env),
         SharesModule,
         ExercisesModule,
+        FoodsModule,
         StrengthModule,
         TrainingLoadModule,
         Vo2maxModule,
