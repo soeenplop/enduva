@@ -72,50 +72,74 @@ import Testing
     private let workoutId = UUID.v7()
     private let start = Date(timeIntervalSince1970: 1_800_000_000)
 
+    /// A save by `source`, by default the Enduva app its recorder marker names.
     private func save(
-        _ recorder: HealthRecorder?, deletable: Bool, session: UUID = .v7(), offset: TimeInterval = 0
+        _ recorder: HealthRecorder?, from source: HealthSaveSource? = nil, session: UUID? = .v7(),
+        offset: TimeInterval = 0
     ) -> TaggedHealthWorkout {
         TaggedHealthWorkout(
-            uuid: .v7(), workoutId: workoutId, recorder: recorder, session: session, deletable: deletable,
-            startDate: start.addingTimeInterval(offset))
+            uuid: .v7(), workoutId: workoutId, recorder: recorder, session: session,
+            source: source ?? (recorder == .watch ? .watchApp : .iphoneApp), startDate: start.addingTimeInterval(offset)
+        )
     }
 
     @Test func watchSaveWinsOverALostAcknowledgmentFallback() throws {
         // The Watch saved, its report was lost, and the user saved from the iPhone: the fallback goes.
-        let watch = save(.watch, deletable: false)
-        let fallback = save(.iphoneFallback, deletable: true, offset: -5)
+        let watch = save(.watch)
+        let fallback = save(.iphoneFallback, offset: -5)
         let plan = try #require(HealthReconciliation.plans(for: [fallback, watch]).first)
         #expect(plan.keep == watch)
         #expect(plan.delete == [fallback.uuid])
     }
 
     @Test func retriedSaveLeavesTheFirst() throws {
-        let first = save(.iphone, deletable: true)
-        let retry = save(.iphone, deletable: true, offset: 1)
+        let first = save(.iphone)
+        let retry = save(.iphone, offset: 1)
         let plan = try #require(HealthReconciliation.plans(for: [retry, first]).first)
         #expect(plan.keep == first)
         #expect(plan.delete == [retry.uuid])
     }
 
     @Test func neverDeletesAWatchRecordingOrAnotherSourcesSave() throws {
-        let watch = save(.watch, deletable: false)
-        let otherWatch = save(.watch, deletable: true, offset: 10)
-        let foreign = save(.iphoneFallback, deletable: false, offset: 20)
+        let watch = save(.watch)
+        let otherWatch = save(.watch, offset: 10)
+        let foreign = save(.iphoneFallback, from: .other, offset: 20)
         let plan = try #require(HealthReconciliation.plans(for: [foreign, otherWatch, watch]).first)
         #expect(plan.keep == watch)
         #expect(plan.delete.isEmpty)
     }
 
+    @Test func aForeignWatchMarkerNeverReplacesTheOnlyEnduvaSave() throws {
+        // Another app copied the Enduva id and a `watch` marker: the legitimate fallback stays and stays the keeper.
+        let foreign = save(.watch, from: .other, offset: -10)
+        let spoofedPhone = save(.watch, from: .iphoneApp, offset: -5)
+        let fallback = save(.iphoneFallback)
+        let plan = try #require(HealthReconciliation.plans(for: [foreign, spoofedPhone, fallback]).first)
+        #expect(plan.keep == fallback)
+        #expect(plan.delete.isEmpty)
+    }
+
+    @Test func unknownMarkersOfThisAppAreNeitherKeptNorDeleted() throws {
+        // A later app version's marker, or a save without a session id: not provably ours to keep or delete.
+        let unknown = save(nil, from: .iphoneApp, offset: -10)
+        let sessionless = save(.iphoneFallback, session: nil, offset: -5)
+        let fallback = save(.iphoneFallback)
+        let plan = try #require(HealthReconciliation.plans(for: [unknown, sessionless, fallback]).first)
+        #expect(plan.keep == fallback)
+        #expect(plan.delete.isEmpty)
+        #expect(HealthReconciliation.plans(for: [unknown, sessionless]).isEmpty)
+    }
+
     @Test func singleSaveNeedsNothing() {
-        let only = save(.watch, deletable: false)
+        let only = save(.watch)
         #expect(HealthReconciliation.plans(for: [only]) == [.init(workoutId: workoutId, keep: only, delete: [])])
         #expect(HealthReconciliation.plans(for: []).isEmpty)
     }
 
-    @Test func existingSaveCountsOnlyTheSameRecorder() {
+    @Test func existingSaveCountsOnlyTheSameVerifiedRecorder() {
         let session = UUID.v7()
-        let fallback = save(.iphoneFallback, deletable: true)
-        let watch = save(.watch, deletable: true, session: session)
+        let fallback = save(.iphoneFallback)
+        let watch = save(.watch, session: session)
         // An iPhone fallback never stops the Watch from saving its recording.
         #expect(HealthReconciliation.existingSave(of: workoutId, by: .watch, session: .v7(), in: [fallback]) == nil)
         #expect(HealthReconciliation.existingSave(of: workoutId, by: .watch, session: .v7(), in: [watch]) == nil)
@@ -123,19 +147,32 @@ import Testing
         #expect(
             HealthReconciliation.existingSave(of: workoutId, by: .iphoneFallback, in: [watch, fallback]) == fallback)
         #expect(HealthReconciliation.existingSave(of: .v7(), by: .iphoneFallback, in: [fallback]) == nil)
+        // Another app's copy of the tags never counts as Enduva's save.
+        let foreign = save(.iphoneFallback, from: .other)
+        #expect(HealthReconciliation.existingSave(of: workoutId, by: .iphoneFallback, in: [foreign]) == nil)
+    }
+
+    @Test func classifiesTheSourceByBundleId() {
+        let app = "de.enduva.app"
+        #expect(HealthSaveSource(bundleIdentifier: app, app: app) == .iphoneApp)
+        #expect(HealthSaveSource(bundleIdentifier: "de.enduva.app.watchkitapp", app: app) == .watchApp)
+        #expect(HealthSaveSource(bundleIdentifier: app, app: "de.enduva.app.watchkitapp") == .iphoneApp)
+        #expect(HealthSaveSource(bundleIdentifier: "com.example.app", app: app) == .other)
+        #expect(HealthSaveSource(bundleIdentifier: "de.enduva.app.widgets", app: app) == .other)
     }
 
     @Test func readsTheTagsFromMetadata() {
         let session = UUID.v7()
         let metadata = HealthKitMetadataKeys.phoneRecording(
             workoutId: workoutId, recorder: .iphoneFallback, session: session)
-        let tagged = TaggedHealthWorkout(uuid: .v7(), metadata: metadata, deletable: true, startDate: start)
+        let tagged = TaggedHealthWorkout(uuid: .v7(), metadata: metadata, source: .iphoneApp, startDate: start)
         #expect(tagged?.recorder == .iphoneFallback)
         #expect(tagged?.session == session)
         #expect(tagged?.workoutId == workoutId)
-        #expect(TaggedHealthWorkout(uuid: .v7(), metadata: [:], deletable: true, startDate: start) == nil)
+        #expect(tagged?.isVerified == true)
+        #expect(TaggedHealthWorkout(uuid: .v7(), metadata: [:], source: .iphoneApp, startDate: start) == nil)
         let watch = HealthKitMetadataKeys.watchRecording(workoutId: workoutId, session: session)
         #expect(
-            TaggedHealthWorkout(uuid: .v7(), metadata: watch, deletable: false, startDate: start)?.recorder == .watch)
+            TaggedHealthWorkout(uuid: .v7(), metadata: watch, source: .watchApp, startDate: start)?.recorder == .watch)
     }
 }
