@@ -273,7 +273,7 @@ describe.skipIf(auth === undefined)('strength training load (e2e, local Supabase
     expect(day(await seriesOf(deleted), date).load).toBe(100);
 
     const migration = await readFile(
-      new URL('../../../supabase/migrations/20261206193800_workout_load_catch_up.sql', import.meta.url),
+      new URL('../../../supabase/migrations/20261206210000_workout_load_catch_up.sql', import.meta.url),
       'utf8',
     );
     const ours = [missing.userId, stale.userId, deleted.userId, current.userId];

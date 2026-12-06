@@ -376,8 +376,29 @@
     {
       "idx": 53,
       "version": "7",
-      "when": 1796585880519,
-      "tag": "20261206193800_workout_load_catch_up",
+      "when": 1796586052776,
+      "tag": "20261206194052_food_catalog_extensions",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796586055150,
+      "tag": "20261206194055_food_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796586057566,
+      "tag": "20261206194057_food_catalog_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796594400000,
+      "tag": "20261206210000_workout_load_catch_up",
       "breakpoints": true
     }
   ]
