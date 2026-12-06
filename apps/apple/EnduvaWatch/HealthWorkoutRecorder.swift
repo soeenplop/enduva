@@ -147,7 +147,7 @@ final class HealthWorkoutRecorder: NSObject, WorkoutSessionRecorder {
     }
 
     func ownSave(of workoutId: UUID) async -> UUID? {
-        await saves(of: workoutId).first { $0.recorder == .watch && $0.deletable }?.uuid
+        await saves(of: workoutId).first { $0.isVerified && $0.recorder == .watch }?.uuid
     }
 
     func send(_ message: MirroredWorkoutMessage) async {
@@ -168,8 +168,8 @@ final class HealthWorkoutRecorder: NSObject, WorkoutSessionRecorder {
                 .doubleValue(for: .kilocalorie()))
     }
 
-    /// The Health workouts tagged with the Enduva workout `workoutId` that this app may read (always its own saves);
-    /// `deletable` marks those.
+    /// The Health workouts tagged with the Enduva workout `workoutId` that this app may read, with the Enduva app that
+    /// saved each.
     private func saves(of workoutId: UUID) async -> [TaggedHealthWorkout] {
         let tag = HealthKitMetadataKeys.watchRecording(workoutId: workoutId, session: UUID())
         let predicate = HKQuery.predicateForObjects(
@@ -179,7 +179,9 @@ final class HealthWorkoutRecorder: NSObject, WorkoutSessionRecorder {
         let found = (try? await query.result(for: store)) ?? []
         return found.compactMap {
             TaggedHealthWorkout(
-                uuid: $0.uuid, metadata: $0.metadata ?? [:], deletable: $0.sourceRevision.source == HKSource.default(),
+                uuid: $0.uuid, metadata: $0.metadata ?? [:],
+                source: HealthSaveSource(
+                    bundleIdentifier: $0.sourceRevision.source.bundleIdentifier, app: Bundle.main.bundleIdentifier ?? ""),
                 startDate: $0.startDate)
         }
     }

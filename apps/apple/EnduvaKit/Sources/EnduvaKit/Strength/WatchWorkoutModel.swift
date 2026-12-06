@@ -159,9 +159,9 @@ public final class WatchWorkoutModel {
 
     /// Hands the iPhone the workout changes it may not have yet, while a session records one.
     private func mirror(_ logger: WorkoutLogger) async {
-        guard recorder.isRecording, recorder.workoutId != nil, let changes = try? await logger.outgoingChanges(),
-            !changes.isEmpty
+        guard recorder.isRecording, recorder.workoutId != nil, let message = try? await logger.outgoingMessage(),
+            !message.changes.isEmpty
         else { return }
-        await recorder.send(.changes(changes))
+        await recorder.send(message)
     }
 }

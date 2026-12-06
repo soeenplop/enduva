@@ -26,7 +26,7 @@ import Testing
         let id = try await phone.start(title: "Push", recording: .mirroredFromPhone)
         recorder.startUnbound()
         try await watch.receiveOnWatch(
-            .attach(workoutId: id, changes: try await phone.outgoingChanges()), recorder: recorder)
+            try await phone.outgoingMessage(attach: id), recorder: recorder)
         return id
     }
 
@@ -38,14 +38,14 @@ import Testing
         // Finished on the iPhone; the queued finish arrives later: the session ends at the iPhone's end time.
         clock.advance(days: 1.0 / 24)
         try await phone.finish(id)
-        try await watch.receiveOnWatch(.changes(try await phone.outgoingChanges()), recorder: recorder)
+        try await watch.receiveOnWatch(try await phone.outgoingMessage(), recorder: recorder)
         let finished = try #require(try await watch.workout(id)?.workout)
         #expect(recorder.endedAt == finished.endedAt && finished.endedAt == clock.now)
         #expect(
             finished.healthkitStatus == .saved && finished.healthkitWorkoutUuid == recorder.outcome.workoutUUID?.wire)
         // The same finish again (the other channel) saves nothing more.
         recorder.outcome = RecordedHealth(status: .saved, workoutUUID: .v7())
-        try await watch.receiveOnWatch(.changes(try await phone.outgoingChanges()), recorder: recorder)
+        try await watch.receiveOnWatch(try await phone.outgoingMessage(), recorder: recorder)
         #expect(try await watch.workout(id)?.workout.healthkitWorkoutUuid == finished.healthkitWorkoutUuid)
     }
 
@@ -63,7 +63,7 @@ import Testing
         try await phone.finish(id)
         recorder.startUnbound()
         try await watch.receiveOnWatch(
-            .attach(workoutId: id, changes: try await phone.outgoingChanges()), recorder: recorder)
+            try await phone.outgoingMessage(attach: id), recorder: recorder)
         #expect(recorder.discarded && recorder.endedAt == nil)
         // No session of its own recorded it: the iPhone may save it.
         #expect(try await status(id) == .lost)
@@ -99,7 +99,7 @@ import Testing
         let last = try #require(recorder.sent.last)
         #expect(recorder.sentWhileRecording.last == true)
         // The iPhone adopts the whole workout, finish included.
-        try await phone.adopt(last.changes)
+        try await phone.adopt(last)
         #expect(try await phone.workout(id)?.workout.endedAt != nil)
         #expect(try await phone.workout(id)?.workout.recordingMode == .mirrored)
     }
@@ -107,7 +107,7 @@ import Testing
     @Test func aWorkoutDiscardedOnTheIPhoneEndsTheSessionWithoutSaving() async throws {
         let id = try await startOnPhone()
         try await phone.discard(id)
-        try await watch.receiveOnWatch(.changes(try await phone.outgoingChanges()), recorder: recorder)
+        try await watch.receiveOnWatch(try await phone.outgoingMessage(), recorder: recorder)
         #expect(recorder.discarded && recorder.endedAt == nil)
         #expect(try await watch.workout(id) == nil)
     }
@@ -115,7 +115,7 @@ import Testing
     @Test func neverSavesAWorkoutItIsNotTheAuthorityFor() async throws {
         let id = try await phone.start(title: "Push", recording: .phoneOnly)
         try await phone.finish(id)
-        try await watch.receiveOnWatch(.changes(try await phone.outgoingChanges()), recorder: recorder)
+        try await watch.receiveOnWatch(try await phone.outgoingMessage(), recorder: recorder)
         #expect(try await status(id) == .recording && recorder.endedAt == nil)
     }
 }

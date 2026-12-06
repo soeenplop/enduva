@@ -53,7 +53,7 @@ extension WorkoutLogger {
     public func finishOnWatch(_ id: UUID, recorder: any WorkoutSessionRecorder) async throws {
         try await finish(id)
         // A mirroring iPhone learns of the finish before the session (and with it the data channel) ends.
-        if recorder.isRecording, recorder.workoutId == id { await recorder.send(.changes(try await outgoingChanges())) }
+        if recorder.isRecording, recorder.workoutId == id { await recorder.send(try await outgoingMessage()) }
         try await settleOnWatch(recorder: recorder)
     }
 
@@ -84,8 +84,8 @@ extension WorkoutLogger {
     /// session to the workout, or drops it when the workout no longer records (finished, or reported lost meanwhile).
     @MainActor
     public func receiveOnWatch(_ message: MirroredWorkoutMessage, recorder: any WorkoutSessionRecorder) async throws {
-        try await adopt(message.changes)
-        if case .attach(let id, _) = message, recorder.isRecording, recorder.workoutId == nil {
+        try await adopt(message)
+        if let id = message.attachedWorkout, recorder.isRecording, recorder.workoutId == nil {
             let workout = try await workout(id)?.workout
             if let workout, workout.endedAt == nil, workout.healthkitSaveOwner == .watch,
                 workout.healthkitStatus == .recording
