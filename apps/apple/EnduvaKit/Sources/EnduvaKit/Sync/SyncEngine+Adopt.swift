@@ -40,23 +40,28 @@ extension SyncEngine {
             context.insert(row)
             enqueue(row, .upsert, base: nil, payload: payload, checkpoint, adopted: mutation)
         case (_, let row?, let base?) where row.version == base:
-            guard try entries(of: row).last?.mutationId == predecessor else { return false }
-            switch mutation.op {
-            case .upsert:
-                guard !row.deleted, let payload = mutation.payload else { return false }
-                row.data = payload
-            case .delete:
-                guard !row.deleted else { return false }
-                row.deleted = true
-            case .restore:
-                guard row.deleted, let payload = mutation.payload ?? row.data else { return false }
-                (row.deleted, row.data) = (false, payload)
-            }
+            guard try entries(of: row).last?.mutationId == predecessor, apply(mutation, to: row) else { return false }
             row.version = base + 1
             let payload = mutation.op == .delete ? nil : row.data
             enqueue(row, mutation.op, base: base, payload: payload, checkpoint, adopted: mutation)
         default:
             return false
+        }
+        return true
+    }
+
+    /// Applies an adopted change to an existing row; false when it doesn't fit the row's state.
+    private func apply(_ mutation: SyncMutation, to row: SyncedRow) -> Bool {
+        switch mutation.op {
+        case .upsert:
+            guard !row.deleted, let payload = mutation.payload else { return false }
+            row.data = payload
+        case .delete:
+            guard !row.deleted else { return false }
+            row.deleted = true
+        case .restore:
+            guard row.deleted, let payload = mutation.payload ?? row.data else { return false }
+            (row.deleted, row.data) = (false, payload)
         }
         return true
     }
