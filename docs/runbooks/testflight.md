@@ -18,7 +18,7 @@ talk to production (`apps/apple/Config/Release.xcconfig`).
 | Secrets | Environment `testflight`: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (the `.p8` file's content), `APPLE_DIST_CERT_P12_BASE64`, `APPLE_DIST_CERT_P12_PASSWORD` |
 | Signed targets | `Enduva` (`de.enduva.app`), `EnduvaWatch` (`de.enduva.app.watchkitapp`), `EnduvaWidgets` (`de.enduva.app.widgets`) |
 | Profiles | App Store profiles named `Enduva App Store CI <bundle ID>` (unique per target), created by the job when missing |
-| App IDs | Registered by the owner in the portal. `de.enduva.app` needs Sign in with Apple and HealthKit; `de.enduva.app.watchkitapp` and `de.enduva.app.widgets` need none |
+| App IDs | Registered by the owner in the portal. `de.enduva.app` needs Sign in with Apple and HealthKit; `de.enduva.app.watchkitapp` needs HealthKit (its workout session, task 2.8b); `de.enduva.app.widgets` needs none |
 
 ## Prerequisites (once)
 
