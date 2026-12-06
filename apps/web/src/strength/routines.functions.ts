@@ -4,6 +4,7 @@ import {
   deleteRoutine,
   deleteRoutineFolder,
   getRoutine,
+  getRoutineProgression,
   listRoutineFolders,
   listRoutines,
   replaceRoutine,
@@ -12,6 +13,7 @@ import {
   type RoutineFolder,
   type RoutineFolderList,
   type RoutineList,
+  type RoutineProgression,
 } from '@enduva/api-client';
 import { RoutineData, RoutineFolderData } from '@enduva/contracts';
 import { createServerFn } from '@tanstack/react-start';
@@ -135,5 +137,20 @@ export const removeRoutineFolder = createServerFn({ method: 'POST' })
       (o) => deleteRoutineFolder(id, ifMatch(version), o),
       204,
       () => true as const,
+    ),
+  );
+
+/** Double-progression suggestions from the last workouts (task 2.11): no AI, works without the health-data consent. */
+export const getProgression = createServerFn({ method: 'GET' })
+  .middleware([sessionMiddleware])
+  .validator((input: z.input<typeof IdInput>) => IdInput.parse(input))
+  .handler(({ context, data: { userId, id } }) =>
+    callApi(
+      context.session,
+      userId,
+      'GET /v1/routines/{id}/progression',
+      (o) => getRoutineProgression(id, o),
+      200,
+      (res) => res.data as RoutineProgression,
     ),
   );

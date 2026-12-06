@@ -17,6 +17,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { exercisePagesQuery, exerciseQuery, leaveOnSessionError, routineQuery, settle } from './queries';
 import {
+  applyProgression,
   type Draft,
   type DraftExercise,
   emptyDraft,
@@ -29,7 +30,7 @@ import {
   newSet,
   toRoutineData,
 } from './routine-draft';
-import { removeRoutine, saveRoutine } from './routines.functions';
+import { getProgression, removeRoutine, saveRoutine } from './routines.functions';
 import { setKindName } from './labels';
 import { dangerButton } from './ui';
 
@@ -37,7 +38,15 @@ const small = `${controlClass} w-20`;
 const iconButton =
   'inline-flex size-11 items-center justify-center rounded-md border border-border hover:bg-surface-muted';
 
-type Status = 'idle' | 'pending' | 'saved' | 'failed' | 'invalid' | 'conflict';
+type Status =
+  | 'idle'
+  | 'pending'
+  | 'saved'
+  | 'failed'
+  | 'invalid'
+  | 'conflict'
+  | 'progression_failed'
+  | { readonly progressed: number };
 
 /**
  * The routine editor (task 2.4c): name, folder, notes and the exercises in order, each with rest, target sets and an
@@ -102,6 +111,20 @@ export function RoutineEditor({
     setStatus('saved');
     if (id === undefined)
       await navigate({ to: '/strength/routines/$routineId', params: { routineId: result.data.id }, replace: true });
+  }
+
+  /** Writes the double-progression suggestions from the last workouts into the draft (task 2.11); saving is up to the user. */
+  async function suggestProgression() {
+    if (routine === null) return;
+    setStatus('pending');
+    const result = await settle(getProgression({ data: { userId, id: routine.id } }));
+    if (!result.ok) {
+      if (leaveOnSessionError(result.error, `/strength/routines/${routine.id}`)) return;
+      return setStatus('progression_failed');
+    }
+    const next = applyProgression(draft, result.data.items);
+    setDraft(next.draft);
+    setStatus({ progressed: next.changed });
   }
 
   /** After a conflict: load the latest version (dropping the edits) or save the edits over it. */
@@ -261,6 +284,23 @@ export function RoutineEditor({
         >
           {m.strength_save()}
         </button>
+        {routine !== null && (
+          <button
+            type="button"
+            className={secondaryButton}
+            disabled={!hydrated || status === 'pending'}
+            onClick={() => void suggestProgression()}
+          >
+            {m.routine_progression()}
+          </button>
+        )}
+        {typeof status === 'object' && (
+          <p role="status" className="text-muted">
+            {status.progressed === 0
+              ? m.routine_progression_none()
+              : m.routine_progression_applied({ count: String(status.progressed) })}
+          </p>
+        )}
         {status === 'saved' && (
           <p role="status" className="text-success">
             {m.routine_saved()}
@@ -269,6 +309,11 @@ export function RoutineEditor({
         {status === 'invalid' && (
           <p role="alert" className="text-danger">
             {m.routine_invalid()}
+          </p>
+        )}
+        {status === 'progression_failed' && (
+          <p role="alert" className="text-danger">
+            {m.routine_progression_error()}
           </p>
         )}
         {status === 'failed' && (

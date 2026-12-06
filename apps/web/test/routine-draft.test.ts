@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyProgression,
   fromRoutine,
   inSuperset,
   linkedToNext,
@@ -77,5 +78,34 @@ describe('routine draft', () => {
     expect(move([1, 2, 3], 0, 2)).toEqual([2, 3, 1]);
     expect(move([1, 2, 3], 2, 0)).toEqual([3, 1, 2]);
     expect(move([1, 2, 3], 0, 3)).toEqual([1, 2, 3]);
+  });
+
+  it('writes progression suggestions into the normal sets of the matching exercises', () => {
+    const draft = fromRoutine({
+      ...routine,
+      exercises: [
+        { ...exercise(0, null), sets: [{ ...set, kind: 'warmup' }, set, set] },
+        exercise(1, null),
+        exercise(0, null),
+        exercise(2, null),
+      ],
+    });
+    const { draft: next, changed } = applyProgression(draft, [
+      { exerciseId: ids[0]!, action: 'increase_weight', weightKg: 62.5, reps: 8 },
+      { exerciseId: ids[1]!, action: 'no_history', weightKg: null, reps: null },
+      { exerciseId: ids[0]!, action: 'add_reps', weightKg: null, reps: 11 },
+    ]);
+    expect(changed).toBe(2);
+    const sets = next.exercises.map((e) => e.sets.map((s) => [s.kind, s.reps, s.repsMax, s.weightKg]));
+    expect(sets).toEqual([
+      [
+        ['warmup', '8', '12', '60'],
+        ['normal', '8', '12', '62.5'],
+        ['normal', '8', '12', '62.5'],
+      ],
+      [['normal', '8', '12', '60']],
+      [['normal', '11', '12', '60']],
+      [['normal', '8', '12', '60']],
+    ]);
   });
 });

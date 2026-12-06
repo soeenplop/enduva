@@ -703,5 +703,9 @@
   "log_discard_confirm": "Discard for good",
   "log_invalid": "Please check the title and the numbers.",
   "log_consent_required": "Not saved: storing workouts needs your health-data consent.",
-  "log_failed": "Couldn't save. Your workout is kept here; please try again."
+  "log_failed": "Couldn't save. Your workout is kept here; please try again.",
+  "routine_progression": "Suggest progression",
+  "routine_progression_applied": "Exercises updated from your last workouts: {count}. Review, then save.",
+  "routine_progression_none": "No finished workouts with these exercises yet.",
+  "routine_progression_error": "Couldn't load suggestions. Please try again."
 }

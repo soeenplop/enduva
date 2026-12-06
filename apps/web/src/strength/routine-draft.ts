@@ -171,3 +171,37 @@ export function linkWithNext(exercises: readonly DraftExercise[], index: number,
   // A group with a single member is no superset.
   return next.map((e, i) => (e.supersetGroup !== null && !inSuperset(next, i) ? { ...e, supersetGroup: null } : e));
 }
+
+export interface ProgressionItem {
+  readonly exerciseId: string;
+  readonly action: 'increase_weight' | 'add_reps' | 'hold' | 'no_history';
+  readonly weightKg: number | null;
+  readonly reps: number | null;
+}
+
+/**
+ * The draft with the progression suggestions (task 2.11) written into the normal sets: each item, in routine order,
+ * goes to the next exercise with its id. Reps always, the weight only when one is suggested; ranges stay. Returns how
+ * many exercises changed.
+ */
+export function applyProgression(draft: Draft, items: readonly ProgressionItem[]): { draft: Draft; changed: number } {
+  const queue = [...items];
+  let changed = 0;
+  const exercises = draft.exercises.map((exercise) => {
+    const index = queue.findIndex((item) => item.exerciseId === exercise.exerciseId);
+    if (index === -1) return exercise;
+    const [item] = queue.splice(index, 1);
+    if (item === undefined || item.action === 'no_history' || item.reps === null) return exercise;
+    changed++;
+    const { reps, weightKg } = item;
+    return {
+      ...exercise,
+      sets: exercise.sets.map((set) =>
+        set.kind === 'normal'
+          ? { ...set, reps: String(reps), weightKg: weightKg === null ? set.weightKg : String(weightKg) }
+          : set,
+      ),
+    };
+  });
+  return { draft: { ...draft, exercises }, changed };
+}
