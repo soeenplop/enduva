@@ -11,6 +11,10 @@ final class FakeRecorder: WorkoutSessionRecorder {
     var refuses = false
     /// What `ownSave` finds in Health.
     var saved: [UUID: UUID] = [:]
+    /// Set: Health can't be read (`ownSave` throws, `end` doesn't know whether its failed save went through).
+    var healthUnreadable = false
+    /// The workouts this Watch's sessions recorded; a relaunch keeps them.
+    private(set) var recordedIds: Set<UUID> = []
     private(set) var mirrored = false
     private(set) var sent: [MirroredWorkoutMessage] = []
     /// Whether the session still ran when each message went out.
@@ -36,25 +40,36 @@ final class FakeRecorder: WorkoutSessionRecorder {
         guard ticket.isCurrent else { throw SessionEnded() }
         started = (workoutId, date)
         (self.workoutId, self.mirrored, isRecording) = (workoutId, mirrored, true)
+        recordedIds.insert(workoutId)
     }
 
     /// A session the iPhone started, waiting for its workout.
     func startUnbound() { (workoutId, mirrored, isRecording) = (nil, true, true) }
 
-    func attach(workoutId: UUID) async throws { self.workoutId = workoutId }
+    func attach(workoutId: UUID) async throws {
+        self.workoutId = workoutId
+        recordedIds.insert(workoutId)
+    }
 
-    func ownSave(of workoutId: UUID) async -> UUID? { saved[workoutId] }
+    struct Unreadable: Error {}
+
+    func ownSave(of workoutId: UUID) async throws -> UUID? {
+        if healthUnreadable { throw Unreadable() }
+        return saved[workoutId]
+    }
+
+    func recorded(_ workoutId: UUID) -> Bool { recordedIds.contains(workoutId) }
 
     func send(_ message: MirroredWorkoutMessage) async {
         sent.append(message)
         sentWhileRecording.append(isRecording)
     }
 
-    func end(at date: Date) async -> RecordedHealth {
+    func end(at date: Date) async -> RecordedHealth? {
         await hold()
         endedAt = date
         (isRecording, workoutId) = (false, nil)
-        return outcome
+        return healthUnreadable ? nil : outcome
     }
 
     func untilHeld() async { while held == nil { await Task.yield() } }

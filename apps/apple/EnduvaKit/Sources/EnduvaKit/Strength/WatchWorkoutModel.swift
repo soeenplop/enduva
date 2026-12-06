@@ -69,7 +69,7 @@ public final class WatchWorkoutModel {
     /// A message from the mirroring iPhone: its set changes, a finish, or the workout a session it started records.
     public func receive(_ message: MirroredWorkoutMessage) async {
         let recorder = recorder
-        await change { logger, _ in try await logger.receiveOnWatch(message, recorder: recorder) }
+        await change { logger, ticket in try await logger.receiveOnWatch(message, recorder: recorder, ticket: ticket) }
     }
 
     public func name(of exercise: LoggedExercise) -> String? { exercise.exerciseId.flatMap { names[$0] } }

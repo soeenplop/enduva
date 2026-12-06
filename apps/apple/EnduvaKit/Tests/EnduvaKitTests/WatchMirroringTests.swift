@@ -58,15 +58,57 @@ import Testing
         #expect(try await status(id) == .saved && recorder.endedAt != nil)
     }
 
-    @Test func anAttachForAWorkoutThatNoLongerRecordsDropsTheSession() async throws {
+    @Test func anAttachAfterThePhonesFinishBindsAndSavesOnceAtItsEndTime() async throws {
+        // The Watch is collecting for the iPhone's start, but the attach comes after the iPhone already finished.
+        let id = try await phone.start(title: "Push", recording: .mirroredFromPhone)
+        recorder.startUnbound()
+        clock.advance(days: 1.0 / 24)
+        try await phone.finish(id)
+        let endedAt = clock.now
+        try await watch.receiveOnWatch(try await phone.outgoingMessage(attach: id), recorder: recorder)
+        #expect(!recorder.discarded && recorder.endedAt == endedAt)
+        #expect(try await status(id) == .saved)
+        // The same message again saves nothing more.
+        recorder.outcome = RecordedHealth(status: .saved, workoutUUID: .v7())
+        try await watch.receiveOnWatch(try await phone.outgoingMessage(attach: id), recorder: recorder)
+        #expect(try await watch.workout(id)?.workout.healthkitWorkoutUuid != recorder.outcome.workoutUUID?.wire)
+    }
+
+    @Test func anAttachForAWorkoutNoLongerTheWatchsDropsTheSession() async throws {
         let id = try await phone.start(title: "Push", recording: .mirroredFromPhone)
         try await phone.finish(id)
+        try await phone.recordHealth(id, RecordedHealth(status: .lost))
         recorder.startUnbound()
-        try await watch.receiveOnWatch(
-            try await phone.outgoingMessage(attach: id), recorder: recorder)
+        try await watch.receiveOnWatch(try await phone.outgoingMessage(attach: id), recorder: recorder)
         #expect(recorder.discarded && recorder.endedAt == nil)
-        // No session of its own recorded it: the iPhone may save it.
         #expect(try await status(id) == .lost)
+    }
+
+    @Test func aMessageQueuedForAnotherAccountChangesNothing() async throws {
+        // Queued under the old account (e.g. a finish via transferUserInfo), delivered after a relink: the session the
+        // iPhone started for the new account keeps waiting for its own workout.
+        let other = WorkoutLogger(
+            engine: try SyncEngine(
+                container: SyncEngine.inMemoryContainer(), account: .v7(), transport: server,
+                now: { [clock] in clock.now }),
+            now: { [clock] in clock.now })
+        let id = try await other.start(title: "Push", recording: .mirroredFromPhone)
+        try await other.finish(id)
+        recorder.startUnbound()
+        try await watch.receiveOnWatch(try await other.outgoingMessage(attach: id), recorder: recorder)
+        #expect(try await watch.workout(id) == nil)
+        #expect(recorder.isRecording && recorder.workoutId == nil && !recorder.discarded)
+        #expect(try await watch.engine.pendingCount() == 0)
+    }
+
+    @Test func anAttachAfterTheSessionEndedChangesNothing() async throws {
+        let id = try await phone.start(title: "Push", recording: .mirroredFromPhone)
+        recorder.startUnbound()
+        let generation = SessionGeneration()
+        let ticket = generation.ticket
+        generation.advance()
+        try await watch.receiveOnWatch(try await phone.outgoingMessage(attach: id), recorder: recorder, ticket: ticket)
+        #expect(recorder.workoutId == nil && !recorder.discarded)
     }
 
     @Test func powerLossReportsLostOnlyOnceFinishedAndOnlyWithoutAnOwnSave() async throws {
@@ -90,6 +132,33 @@ import Testing
         try await watch.finishOnWatch(id, recorder: recorder)
         let workout = try #require(try await watch.workout(id)?.workout)
         #expect(workout.healthkitStatus == .saved && workout.healthkitWorkoutUuid == saved.wire)
+    }
+
+    @Test func anUnreadableHealthStoreLeavesTheOutcomeUnknownUntilItCanBeRead() async throws {
+        let id = try await watch.startOnWatch(title: "Legs", routine: nil, recorder: recorder)
+        // The save failed or went through; Health can't be read to tell: nothing is reported.
+        recorder.healthUnreadable = true
+        try await watch.finishOnWatch(id, recorder: recorder)
+        #expect(try await status(id) == .recording)
+        // A relaunch while still unreadable: still nothing, never `lost`.
+        try await watch.settleOnWatch(recorder: recorder)
+        #expect(try await status(id) == .recording)
+        // Readable again, the original save shows up: saved.
+        let saved = UUID.v7()
+        (recorder.healthUnreadable, recorder.saved[id]) = (false, saved)
+        try await watch.settleOnWatch(recorder: recorder)
+        let workout = try #require(try await watch.workout(id)?.workout)
+        #expect(workout.healthkitStatus == .saved && workout.healthkitWorkoutUuid == saved.wire)
+    }
+
+    @Test func onlyTheWatchThatRecordedAWorkoutReportsItLost() async throws {
+        // A Watch-only workout recorded elsewhere (another Watch of the account) and finished: this Watch's sync pulls
+        // it, but it has no session of its own, so it stays pending rather than `lost`.
+        let id = try await phone.start(title: "Legs", recording: .watchOnly)
+        try await phone.finish(id)
+        try await watch.adopt(try await phone.outgoingMessage())
+        try await watch.settleOnWatch(recorder: recorder)
+        #expect(try await status(id) == .recording)
     }
 
     @Test func aFinishOnTheWatchReachesTheIPhoneBeforeTheSessionEnds() async throws {

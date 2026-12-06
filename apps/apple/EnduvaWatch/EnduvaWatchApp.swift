@@ -3,13 +3,19 @@ import HealthKit
 import SwiftUI
 import WatchKit
 
-/// Takes the workout the iPhone started (`startWatchApp`), which launches or wakes this app (task 2.9).
+/// Takes the workout the iPhone started (`startWatchApp`), which launches or wakes this app, and the workout session
+/// to recover after a crash relaunch, which may come without an activation (task 2.9).
 final class WatchAppDelegate: NSObject, WKApplicationDelegate {
     /// Set by the app before any workout can arrive.
     @MainActor static var startForPhone: (HKWorkoutConfiguration) -> Void = { _ in }
+    @MainActor static var recover: () -> Void = {}
 
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
         MainActor.assumeIsolated { Self.startForPhone(workoutConfiguration) }
+    }
+
+    func handleActiveWorkoutRecovery() {
+        MainActor.assumeIsolated { Self.recover() }
     }
 }
 
@@ -36,7 +42,7 @@ struct EnduvaWatchApp: App {
         // Work of an ended session never resumes into the next: the model checks the store's session ticket after
         // every await, and a HealthKit start carries the ticket it was requested in.
         let store = WatchStrengthStore(auth: auth, consents: ConsentsModel(auth: auth))
-        let recorder = HealthWorkoutRecorder()
+        let recorder = HealthWorkoutRecorder(generation: store.generation)
         let link = WatchLinkReceiver(device: device)
         let workouts = WatchWorkoutModel(store: store, recorder: recorder, phoneReachable: { link.isPhoneReachable })
         // A mirrored workout (task 2.9): the iPhone's changes arrive over the session's data channel, or queued.
@@ -47,8 +53,13 @@ struct EnduvaWatchApp: App {
             guard device.isSignedIn else { return }
             Task { await recorder.startForPhone(configuration, ticket: store.generation.ticket) }
         }
+        WatchAppDelegate.recover = {
+            guard device.isSignedIn else { return }
+            Task { await recorder.recover() }
+        }
         auth.onSessionEnded = {
             recorder.discard()
+            recorder.forgetRecordings()
             store.wipe()
             workouts.reset()
         }
