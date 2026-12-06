@@ -264,7 +264,8 @@ final class HealthSyncController {
         let streamTransport = APIActivityStreamTransport(client: client)
         self.engine = engine
         strength = makeStrength(
-            engine: engine, search: APIExerciseSearch(client: client), accountId: accountId, auth: auth)
+            engine: engine, search: APIExerciseSearch(client: client), accountId: accountId, session: session,
+            auth: auth)
         return HealthKitImporter(
             healthStore: healthStore,
             syncEngine: engine,
@@ -317,16 +318,18 @@ extension HealthSyncController {
         await apply(report, auth: auth, consents: consents, expectedSession: session)
     }
 
-    /// The strength screens' model on the account's sync store; exercise search uses the session's client.
+    /// The strength screens' model on the account's sync store; exercise search uses the session's client, and its
+    /// Health saves stop once `session` ends.
     private func makeStrength(
-        engine: SyncEngine, search: any ExerciseSearching, accountId: UUID, auth: AuthModel
+        engine: SyncEngine, search: any ExerciseSearching, accountId: UUID, session: UUID, auth: AuthModel
     ) -> WorkoutModel {
         WorkoutModel(
             logger: WorkoutLogger(engine: engine),
             catalog: ExerciseCatalog(
                 remote: search, file: try? ExerciseCatalog.file(account: accountId)),
             sync: { [weak self] in await self?.syncActivities(auth: auth) },
-            liveActivity: liveActivity.bind())
+            liveActivity: liveActivity.bind(),
+            health: PhoneHealthSaver(isActive: { auth.isSessionActive(session) }))
     }
 
     /// Saves the user's edit of an activity on this device, then syncs it (`syncActivities`).

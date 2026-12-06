@@ -161,6 +161,18 @@ public actor SyncEngine: ModelActor {
         try write { try stageUpdate(E.key, id: id, E.encode(payload)) }
     }
 
+    /// Changes the row's current payload in one step on this actor, so nothing that arrived meanwhile (an adopted or
+    /// pulled change) is overwritten with a stale copy: `change` sees the head and returns false to leave it as is.
+    /// False also when the row doesn't exist.
+    @discardableResult
+    public func modify<E: SyncEntity>(
+        _: E.Type, id: UUID, _ change: @Sendable (inout E.Payload) -> Bool
+    ) throws -> Bool {
+        guard var payload = try item(E.self, id: id)?.payload, change(&payload) else { return false }
+        try update(E.self, id: id, payload)
+        return true
+    }
+
     public func delete<E: SyncEntity>(_: E.Type, id: UUID) throws {
         try write { try stageDelete(E.key, id: id) }
     }
