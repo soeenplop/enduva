@@ -22,5 +22,7 @@ export * from './vo2max/estimate.js';
 export * from './strength/one-rep-max.js';
 export * from './strength/previous-values.js';
 export * from './strength/progress.js';
+export * from './strength/progression.js';
 export * from './strength/records.js';
+export * from './strength/routine-limits.js';
 export * from './strength/sets.js';
