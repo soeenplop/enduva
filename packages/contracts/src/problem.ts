@@ -13,6 +13,8 @@ export const problemStatus = {
   apple_grant_invalid: 400,
   /** The Turnstile token was missing, invalid, expired or already used: solve the challenge again. */
   captcha_failed: 400,
+  /** The Watch link code is unknown, used, expired or its account inactive: ask the iPhone for a new one. */
+  link_code_invalid: 400,
   forbidden: 403,
   /** The request processes health data, but the user has no active `health_data` consent (task 0.13a). */
   consent_required: 403,
@@ -30,6 +32,8 @@ export const problemStatus = {
   consent_version_outdated: 409,
   /** The user already has the maximum number of privacy zones. */
   privacy_zone_limit: 409,
+  /** The account already has the maximum number of active Watches: revoke one first. */
+  device_limit: 409,
   /** The sync cursor may have missed purged deletes: fetch a snapshot (full resync), then pull from its cursor. */
   sync_cursor_expired: 410,
   /** `If-Match` names an outdated version: reload, then retry. */
@@ -57,6 +61,8 @@ export const problemStatus = {
   ai_unavailable: 503,
   /** The AI model gave no usable answer (twice): try again. */
   ai_output_invalid: 503,
+  /** The Watch's session can't be created: Auth isn't configured on the server or can't be reached. */
+  device_link_unavailable: 503,
 } as const satisfies Record<string, number>;
 
 export type ProblemCode = keyof typeof problemStatus;
