@@ -162,9 +162,10 @@ describe.skipIf(auth === undefined)('routine progression (e2e, local Supabase)',
         })),
       );
     }
+    // Mixed assistance: the least-assisted (hardest) sets are the baseline.
     workout('2026-11-20T17:00:00.000Z', assisted, [
       ['normal', 30, 8],
-      ['normal', 30, 8],
+      ['normal', 20, 8],
     ]);
     // A later warm-up-only workout doesn't replace the last working session.
     workout('2026-11-21T17:00:00.000Z', assisted, [['warmup', 40, 5]]);
@@ -178,7 +179,7 @@ describe.skipIf(auth === undefined)('routine progression (e2e, local Supabase)',
     const res = await http(app).get(`/v1/routines/${routine.id}/progression`).set('authorization', bearer(user));
     expect(res.status).toBe(200);
     expect(RoutineProgression.parse(res.body).items).toEqual([
-      { exerciseId: assisted, action: 'increase_weight', weightKg: 27.5, reps: 6 },
+      { exerciseId: assisted, action: 'increase_weight', weightKg: 17.5, reps: 6 },
       { exerciseId: BENCH_PRESS, action: 'increase_weight', weightKg: 1000, reps: 1 },
     ]);
   });

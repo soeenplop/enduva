@@ -77,22 +77,22 @@ export class RoutineProgressionController {
       routineId: id,
       items: targets.map(({ exerciseId, reps, repsMax }) => {
         const exercise = exercises.get(exerciseId);
-        const incrementKg = progressionIncrementKg(exercise?.equipment ?? 'other');
-        const suggestion = suggestProgression(
+        // For assisted exercises the weight is the assistance, so progress means less of it.
+        const {
+          action,
+          weightKg,
+          reps: suggestedReps,
+        } = suggestProgression(
           sessions.get(exerciseId) ?? [],
           { reps, repsMax: repsMax !== null && repsMax > reps ? repsMax : null },
-          incrementKg,
+          progressionIncrementKg(exercise?.equipment ?? 'other'),
+          { assisted: exercise?.type === 'assisted_bodyweight' },
         );
-        let weightKg = suggestion.weightKg;
-        // For assisted exercises the weight is the assistance, so progress means less of it, down to none: take the
-        // increment the domain added off the last assistance instead.
-        if (exercise?.type === 'assisted_bodyweight' && suggestion.action === 'increase_weight' && weightKg !== null)
-          weightKg = Math.max(0, Math.round((weightKg - 2 * incrementKg) * 100) / 100);
         return {
           exerciseId,
-          action: suggestion.action,
+          action,
           weightKg: weightKg === null ? null : Math.min(weightKg, MAX_WEIGHT_KG),
-          reps: suggestion.reps === null ? null : Math.min(suggestion.reps, MAX_REPS),
+          reps: suggestedReps === null ? null : Math.min(suggestedReps, MAX_REPS),
         };
       }),
     };
