@@ -12,12 +12,12 @@ struct ExerciseProgressView: View {
         CardPage {
             Text(verbatim: name).font(.manrope(24, relativeTo: .title)).foregroundStyle(Palette.text)
             records
-            let oneRepMax = progress.sessions.compactMap { s in s.estOneRepMaxKg.map { (s.startedAt, $0) } }
+            let oneRepMax = ProgressChartPoint.series(progress.sessions) { $0.estOneRepMaxKg }
             if !oneRepMax.isEmpty {
                 ProgressChartCard(title: "progress.oneRepMax", points: oneRepMax, bars: false)
                     .accessibilityIdentifier("progress.oneRepMax")
             }
-            let volume = progress.sessions.filter { $0.volumeKg > 0 }.map { ($0.startedAt, $0.volumeKg) }
+            let volume = ProgressChartPoint.series(progress.sessions) { $0.volumeKg > 0 ? $0.volumeKg : nil }
             if !volume.isEmpty {
                 ProgressChartCard(title: "progress.volume", points: volume, bars: true)
                     .accessibilityIdentifier("progress.volume")
@@ -62,25 +62,53 @@ struct ExerciseProgressView: View {
     }
 }
 
+/// One workout in a progress chart. Each workout gets its own slot on the x axis, in order, so two workouts on the
+/// same day stay two points or bars instead of sharing (and stacking at) one day position.
+struct ProgressChartPoint: Identifiable, Equatable {
+    /// The workout's slot: 0 for the oldest plotted workout.
+    let id: Int
+    let date: Date
+    let kg: Double
+
+    /// The sessions with a value, oldest first, one slot each.
+    static func series(_ sessions: [ExerciseProgress.Session], value: (ExerciseProgress.Session) -> Double?)
+        -> [Self]
+    {
+        sessions.compactMap { session in value(session).map { (session.startedAt, $0) } }
+            .enumerated().map { Self(id: $0.offset, date: $0.element.0, kg: $0.element.1) }
+    }
+
+    /// The slots that get a date label: the first, the middle and the last, each once.
+    static func labelled(count: Int) -> [Int] {
+        count == 0 ? [] : Array(Set([0, count / 2, count - 1])).sorted()
+    }
+}
+
 /// A per-workout series in the strength colour, with a VoiceOver summary (count, latest, best).
 private struct ProgressChartCard: View {
     let title: LocalizedStringKey
-    let points: [(date: Date, kg: Double)]
+    let points: [ProgressChartPoint]
     let bars: Bool
 
     var body: some View {
         FjordCard(spacing: 8) {
             Eyebrow(text: title)
-            Chart(points.indices, id: \.self) { index in
-                let point = points[index]
+            Chart(points) { point in
+                let slot = PlottableValue.value("progress.date", String(point.id))
                 if bars {
-                    BarMark(x: .value("progress.date", point.date, unit: .day), y: .value(title, point.kg))
-                        .foregroundStyle(Palette.secondary)
+                    BarMark(x: slot, y: .value(title, point.kg)).foregroundStyle(Palette.secondary)
                 } else {
-                    LineMark(x: .value("progress.date", point.date, unit: .day), y: .value(title, point.kg))
-                        .foregroundStyle(Palette.secondary)
-                    PointMark(x: .value("progress.date", point.date, unit: .day), y: .value(title, point.kg))
-                        .foregroundStyle(Palette.secondary)
+                    LineMark(x: slot, y: .value(title, point.kg)).foregroundStyle(Palette.secondary)
+                    PointMark(x: slot, y: .value(title, point.kg)).foregroundStyle(Palette.secondary)
+                }
+            }
+            .chartXAxis {
+                AxisMarks(values: ProgressChartPoint.labelled(count: points.count).map(String.init)) { value in
+                    AxisValueLabel {
+                        if let slot = value.as(String.self).flatMap(Int.init), points.indices.contains(slot) {
+                            Text(points[slot].date, format: .dateTime.day().month())
+                        }
+                    }
                 }
             }
             .frame(height: 180)

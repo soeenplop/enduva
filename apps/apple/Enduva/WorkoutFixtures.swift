@@ -75,13 +75,24 @@
                     })
             }
 
+            /// A finished set of the seeded history.
+            struct SeedSet {
+                let kind: WorkoutSetKind
+                let weightKg: Double
+                let reps: Int
+
+                init(_ kind: WorkoutSetKind, _ weightKg: Double, _ reps: Int) {
+                    (self.kind, self.weightKg, self.reps) = (kind, weightKg, reps)
+                }
+            }
+
             /// Bench press 14 days ago (80 × 8, 90 × 5) and 7 days ago (warm-up 40 × 10, 100 × 5), both finished.
             func seedHistory() async {
                 let bench = exercises[0]
                 await model.catalog.remember([bench])
-                let sessions: [(days: Double, sets: [(WorkoutSetKind, Double, Int)])] = [
-                    (14, [(.normal, 80, 8), (.normal, 90, 5)]),
-                    (7, [(.warmup, 40, 10), (.normal, 100, 5)]),
+                let sessions: [(days: Double, sets: [SeedSet])] = [
+                    (14, [SeedSet(.normal, 80, 8), SeedSet(.normal, 90, 5)]),
+                    (7, [SeedSet(.warmup, 40, 10), SeedSet(.normal, 100, 5)]),
                 ]
                 for session in sessions {
                     let at = Date.now.addingTimeInterval(-session.days * 86_400)
@@ -93,7 +104,7 @@
                         let logged = try await logger.workout(workout)?.sets ?? []
                         for (set, values) in zip(logged, session.sets) {
                             var data = set.data
-                            (data.kind, data.weightKg, data.reps) = values
+                            (data.kind, data.weightKg, data.reps) = (values.kind, values.weightKg, values.reps)
                             try await logger.updateSet(set.id, data)
                             try await logger.setCompleted(set.id, true)
                         }

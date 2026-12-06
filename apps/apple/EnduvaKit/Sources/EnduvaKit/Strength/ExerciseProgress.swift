@@ -44,21 +44,30 @@ public struct ExerciseProgress: Sendable, Equatable {
         return reps == 1 ? weightKg : weightKg * (1 + Double(reps) / 30)
     }
 
+    /// A completed working set with the workout it belongs to.
+    private struct WorkingSet {
+        let workoutId: UUID
+        let set: WorkoutSetData
+        let at: Date
+    }
+
+    /// Workouts still in progress don't count yet, like on the server.
     public init(exerciseId: UUID, history: [LoggedWorkout]) {
         var sessions: [Session] = []
-        var all: [(workoutId: UUID, set: WorkoutSetData, at: Date)] = []
-        for workout in history {
+        var all: [WorkingSet] = []
+        for workout in history where workout.isFinished {
             let working = workout.exercises.filter { $0.exerciseId == exerciseId }
                 .flatMap(\.sets).map(\.data).filter(WorkoutSummary.isWorkingSet)
-            let bests = Self.records(working.map { (workout.id, $0, $0.completedAt!) })
+                .map { WorkingSet(workoutId: workout.id, set: $0, at: $0.completedAt!) }
+            let bests = Self.records(working)
             guard !bests.isEmpty else { continue }
             let best = { (kind: RecordKind) in bests.first { $0.kind == kind }?.value }
             sessions.append(
                 Session(
                     id: workout.id, startedAt: workout.workout.startedAt, estOneRepMaxKg: best(.estOneRepMax),
-                    maxWeightKg: best(.maxWeight), volumeKg: working.reduce(0) { $0 + WorkoutSummary.volumeKg($1) },
+                    maxWeightKg: best(.maxWeight), volumeKg: working.reduce(0) { $0 + WorkoutSummary.volumeKg($1.set) },
                     maxReps: best(.maxReps).map { Int($0) }))
-            all += working.map { (workout.id, $0, $0.completedAt!) }
+            all += working
         }
         self.sessions = sessions.sorted { $0.startedAt < $1.startedAt }
         records = Self.records(all)
@@ -78,14 +87,14 @@ public struct ExerciseProgress: Sendable, Equatable {
     }
 
     /// The best working set per kind; the earliest wins a tie.
-    private static func records(_ sets: [(workoutId: UUID, set: WorkoutSetData, at: Date)]) -> [Record] {
+    private static func records(_ sets: [WorkingSet]) -> [Record] {
         let ordered = sets.enumerated().sorted { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }.map(
             \.element)
         return RecordKind.allCases.compactMap { kind in
             var best: Record?
-            for (workoutId, set, at) in ordered {
-                guard let value = value(kind, set), value > (best?.value ?? 0) else { continue }
-                best = Record(kind: kind, value: value, workoutId: workoutId, achievedAt: at)
+            for working in ordered {
+                guard let value = value(kind, working.set), value > (best?.value ?? 0) else { continue }
+                best = Record(kind: kind, value: value, workoutId: working.workoutId, achievedAt: working.at)
             }
             return best
         }
