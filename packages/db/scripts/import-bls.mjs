@@ -5,7 +5,7 @@
 //   node scripts/import-bls.mjs --apply                runs it against $BLS_DATABASE_URL (the migration role)
 //
 //   --source <file>   BLS_4_0_2025_DE.zip or BLS_4_0_Daten_2025_DE.xlsx; without it the pinned ZIP is downloaded
-//   --unpinned        accept a file that isn't the pinned release (fixtures); never prunes
+//   --unpinned        accept a file that isn't the pinned release (fixtures, only with --out); never prunes
 //
 // The import is idempotent: it upserts by BLS code and replaces the translations and servings of every imported food.
 // A pinned (complete) release also deletes foods it no longer contains. Changes we make to the data (CC BY 4.0
@@ -227,6 +227,8 @@ async function main(args) {
   const unpinned = args.includes('--unpinned');
   if (Boolean(out) === apply)
     throw new Error('usage: import-bls.mjs (--out <file.sql> | --apply) [--source <file>] [--unpinned]');
+  if (apply && unpinned)
+    throw new Error('--apply refuses --unpinned: only the pinned release may be written to a database');
   const source = option('--source');
   const input = source
     ? readFileSync(source)

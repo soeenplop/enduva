@@ -1,5 +1,7 @@
 // The BLS 4.0 importer (task 3.1) on a fixture cut from the real release: 14 foods with the full 418-column header.
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
@@ -82,6 +84,19 @@ describe('englishAliases', () => {
   it('adds "whole grain" for "wholemeal"', () => {
     expect(englishAliases('Wholemeal rye bread')).toEqual(['Whole grain rye bread']);
     expect(englishAliases('Oat flakes')).toEqual([]);
+  });
+});
+
+describe('the command line', () => {
+  it('refuses --apply with --unpinned before reading the source', () => {
+    const script = fileURLToPath(new URL('../scripts/import-bls.mjs', import.meta.url));
+    const run = spawnSync(process.execPath, [script, '--apply', '--unpinned', '--source', 'does-not-exist.xlsx'], {
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH ?? '', BLS_DATABASE_URL: 'postgres://nobody@127.0.0.1:1/none' },
+    });
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toMatch(/--apply refuses --unpinned/);
+    expect(run.stderr).not.toMatch(/ENOENT/);
   });
 });
 
