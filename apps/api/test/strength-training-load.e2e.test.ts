@@ -256,8 +256,11 @@ describe.skipIf(auth === undefined)('strength training load (e2e, local Supabase
       await push(user, 'workout', id, workout(date));
       await recompute(user);
     }
-    // Saved or changed by the old API after the worker had worked these users' markers.
+    // Saved or changed by the old API after the worker had worked these users' markers; the old worker then wrote a
+    // series without the missing workout.
     await admin.execute(sql`delete from app.workout_load where workout_id = ${missingId}`);
+    await admin.execute(sql`update app.daily_training_load set load = 0, ctl = 0, atl = 0, tsb = 0
+                            where user_id = ${missing.userId}`);
     await admin.execute(sql`update app.workout_load set workout_version = workout_version - 1, load_value = 1
                             where workout_id = ${staleId}`);
 
@@ -291,6 +294,29 @@ describe.skipIf(auth === undefined)('strength training load (e2e, local Supabase
     expect(await loadOf(staleId)).toMatchObject({ load: 100, version: '1', date });
     expect(day(await seriesOf(missing), date).load).toBe(100);
     expect(day(await seriesOf(stale), date).load).toBe(100);
+  });
+
+  it('clears the old day of a first workout the old API moved later when working the marker', async () => {
+    const user = await newUser();
+    const id = randomUUID();
+    const [first, later] = [daysAgo(5), daysAgo(2)];
+    await push(user, 'workout', id, workout(first));
+    await recompute(user);
+    expect(day(await seriesOf(user), first).load).toBe(100);
+    // Moved by the old API: a new version on a later day, but the load still on the old day and no recompute request.
+    await push(user, 'workout', id, workout(later), 1);
+    await admin.execute(sql`update app.workout_load set local_date = ${first}::date, workout_version = 1
+                            where workout_id = ${id}`);
+    await admin.execute(sql`delete from app.training_load_recompute where user_id = ${user.userId}`);
+    await admin.execute(sql`insert into app.workout_load_backfill (user_id) values (${user.userId})`);
+
+    await backfillUserWorkoutLoads(worker, storage, user.userId);
+    expect(await loadOf(id)).toMatchObject({ load: 100, version: '2', date: later });
+    const series = await seriesOf(user);
+    expect(day(series, first)).toMatchObject({ load: 0, ctl: 0, atl: 0 });
+    const expected = dailyLoadSeries([strength(later, 100)], { from: first, to: series.at(-1)!.date });
+    expect(series.map((d) => [d.date, d.load])).toEqual(expected.map((d) => [d.date, d.load]));
+    expect(day(series, later).ctl).toBeCloseTo(expected.find((d) => d.date === later)!.ctl);
   });
 
   it('only queues a request for the marker of a user without health-data consent, worked after a new grant', async () => {

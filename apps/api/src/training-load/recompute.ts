@@ -160,7 +160,7 @@ export function recomputeConsentedUserLoad(db: Database, storage: Storage, userI
 /**
  * Works the workout-load backfill marker of `userId` (task 2.12, …_strength_training_load_backfill
  * migration) in its own transaction, then removes it. With an active `health_data` consent it rewrites the series from
- * the user's first live workout on, computing missing or stale workout loads, and works that request at once so an
+ * the user's first live workout or stored workout load on, computing missing or stale workout loads, and works that request at once so an
  * older worker can't drain it in between. The series is rewritten even when every load is current: an older worker may
  * have drained a request the new API wrote and left a series without strength sessions. Without the consent it reads
  * no health data and only turns the marker into a request from the start, which the job works after a new grant.
@@ -168,10 +168,14 @@ export function recomputeConsentedUserLoad(db: Database, storage: Storage, userI
 export function backfillUserWorkoutLoads(db: Database, storage: Storage, userId: string): Promise<void> {
   return withWorkerTx(db, userId, async (tx) => {
     if (await hasActiveConsent(tx, 'health_data')) {
+      // From the earliest live workout or stored workout load: a workout the old API moved to a later day still has
+      // its load on the old day, which the rewrite has to clear before the refresh moves it.
       const from = (
         await tx.execute<{ from: string | null }>(
-          sql`select min(app.local_date(started_at, time_zone))::text as from from app.workouts
-              where deleted_at is null`,
+          sql`select least(
+                (select min(app.local_date(started_at, time_zone)) from app.workouts where deleted_at is null),
+                (select min(local_date) from app.workout_load where user_id = app.current_user_id())
+              )::text as from`,
         )
       ).rows[0]!.from;
       if (from !== null) {
