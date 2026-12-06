@@ -25,6 +25,7 @@ import {
   inSuperset,
   linkedToNext,
   linkWithNext,
+  matchProgression,
   move,
   newExercise,
   newSet,
@@ -120,19 +121,21 @@ export function RoutineEditor({
 
   /**
    * Writes the double-progression suggestions from the last workouts into the draft (task 2.11); saving is up to the
-   * user. The editor stays usable while they load, so they go into the draft as it is then, keeping edits made meanwhile.
+   * user. The editor stays usable while they load, so they go into the draft as it is then, keeping edits made meanwhile,
+   * matched to the exercises by their keys as they were when asked for.
    */
   async function suggestProgression() {
     if (routine === null) return;
+    const asked = draft;
     setStatus('pending');
     const result = await settle(getProgression({ data: { userId, id: routine.id } }));
     if (!result.ok) {
       if (leaveOnSessionError(result.error, `/strength/routines/${routine.id}`)) return;
       return setStatus('progression_failed');
     }
-    const { items } = result.data;
-    setDraft((current) => applyProgression(current, items).draft);
-    setStatus({ progressed: applyProgression(latestDraft.current, items).changed });
+    const byKey = matchProgression(asked, result.data.items);
+    setDraft((current) => applyProgression(current, byKey).draft);
+    setStatus({ progressed: applyProgression(latestDraft.current, byKey).changed });
   }
 
   /** After a conflict: load the latest version (dropping the edits) or save the edits over it. */
