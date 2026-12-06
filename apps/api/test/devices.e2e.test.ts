@@ -1,7 +1,8 @@
 // Watch device session (task 2.8a, ADR-0005) against the LOCAL Supabase stack: link codes are single-use, expire and
 // are replaced; the exchange mints a separate, registered session that refreshes on its own; a Watch can't link; the
-// Watch limit holds; and phone sign-out (revoke-all), single revocation and account deletion all lock the Watch out
-// with `device_revoked`, also after a refresh at Auth.
+// Watch limit holds; phone sign-out (revoke-all), single revocation and account deletion all lock the Watch out with
+// `device_revoked` and end its session at Auth, so its refresh token is refused; a code dies with the iPhone session
+// that created it; and concurrent requests can't leave two codes, slip a code past a sign-out or exceed the limit.
 import { createDatabase, type Database } from '@enduva/db';
 import { DEVICE_MAX_WATCHES, DeviceLink, DeviceList, DeviceSession, Problem } from '@enduva/contracts';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -82,15 +83,52 @@ describe.skipIf(auth === undefined)('Watch device session (e2e, local Supabase)'
 
   const code = (res: { body: unknown }) => Problem.parse(res.body).code;
 
-  async function refresh(refreshToken: string): Promise<string> {
-    const response = await fetch(`${auth!.issuer}/token?grant_type=refresh_token`, {
+  const refreshAt = (refreshToken: string) =>
+    fetch(`${auth!.issuer}/token?grant_type=refresh_token`, {
       method: 'POST',
       headers: { apikey: auth!.publishableKey, 'content-type': 'application/json' },
       body: JSON.stringify({ refresh_token: refreshToken }),
     });
+
+  async function refresh(refreshToken: string): Promise<string> {
+    const response = await refreshAt(refreshToken);
     expect(response.status).toBe(200);
     return ((await response.json()) as { access_token: string }).access_token;
   }
+
+  /** Auth refuses the refresh token (its session is gone). */
+  async function expectRefreshRefused(refreshToken: string): Promise<void> {
+    const response = await refreshAt(refreshToken);
+    await response.body?.cancel();
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(response.status).toBeLessThan(500);
+  }
+
+  /** Auth itself refuses the access token, e.g. for reading or changing the user. */
+  async function expectAuthRefuses(accessToken: string): Promise<void> {
+    const response = await fetch(`${auth!.issuer}/user`, {
+      headers: { apikey: auth!.publishableKey, authorization: bearer(accessToken) },
+    });
+    await response.body?.cancel();
+    expect(response.status).toBe(403);
+  }
+
+  /** The iPhone's sign-out at Auth (this session only). */
+  async function signOutAtAuth(session: Session): Promise<void> {
+    const response = await fetch(`${auth!.issuer}/logout?scope=local`, {
+      method: 'POST',
+      headers: { apikey: auth!.publishableKey, authorization: bearer(session.accessToken) },
+    });
+    expect(response.status).toBe(204);
+  }
+
+  const activeWatches = async (userId: string) =>
+    (
+      await admin.execute<{ count: number }>(
+        sql`select count(*)::int as count from app.devices
+            where user_id = ${userId} and kind = 'watch' and revoked_at is null`,
+      )
+    ).rows[0]?.count;
 
   it('gives the Watch its own registered session, which refreshes on its own', async () => {
     const phone = await user();
@@ -159,22 +197,74 @@ describe.skipIf(auth === undefined)('Watch device session (e2e, local Supabase)'
     expect(code(res)).toBe('device_limit');
   });
 
-  it('locks the Watch out after the phone signs out, also after a refresh', async () => {
+  it('locks the Watch out after the phone signs out and ends its session at Auth', async () => {
     const phone = await user();
     const watch = await linkWatch(phone);
+    const other = await linkWatch(phone);
     const pending = await link(phone);
 
     const res = await http(app).post('/v1/devices/revoke-all').set('authorization', bearer(phone.accessToken));
     expect(res.status).toBe(204);
 
-    for (const token of [watch.accessToken, await refresh(watch.refreshToken)]) {
-      const refused = await me(token);
+    for (const device of [watch, other]) {
+      const refused = await me(device.accessToken);
       expect(refused.status).toBe(401);
       expect(code(refused)).toBe('device_revoked');
+      await expectRefreshRefused(device.refreshToken);
+      await expectAuthRefuses(device.accessToken);
     }
     // Pending codes are gone, and the phone's own (unregistered) session stays usable until it signs out at Auth.
     expect(code(await exchange(pending))).toBe('link_code_invalid');
     expect((await me(phone.accessToken)).status).toBe(200);
+  });
+
+  it('ends a code with the iPhone session that created it, even without revoke-all', async () => {
+    const phone = await user();
+    const pending = await link(phone);
+    await signOutAtAuth(phone);
+    expect(code(await exchange(pending))).toBe('link_code_invalid');
+  });
+
+  it('leaves exactly one redeemable code after concurrent requests', async () => {
+    const phone = await user();
+    const codes = await Promise.all(Array.from({ length: 5 }, () => link(phone)));
+    const statuses = await Promise.all(codes.map(async (pending) => (await exchange(pending)).status));
+    expect(statuses.filter((status) => status === 201)).toHaveLength(1);
+    expect(statuses.filter((status) => status === 400)).toHaveLength(4);
+  });
+
+  it('lets no code created alongside a sign-out survive it', async () => {
+    const phone = await user();
+    const signOut = http(app).post('/v1/devices/revoke-all').set('authorization', bearer(phone.accessToken));
+    const [codes, revoked] = await Promise.all([
+      Promise.all(Array.from({ length: 3 }, () => link(phone))),
+      signOut.then((res) => res.status),
+    ]);
+    expect(revoked).toBe(204);
+    await signOutAtAuth(phone);
+    for (const pending of codes) expect(code(await exchange(pending))).toBe('link_code_invalid');
+    expect(await activeWatches(phone.userId)).toBe(0);
+  });
+
+  it('holds the Watch limit under concurrent links', async () => {
+    const phone = await user();
+    expect((await me(phone.accessToken)).status).toBe(200);
+    await admin.execute(
+      sql`insert into app.devices (user_id, kind, auth_session_id)
+          select ${phone.userId}, 'watch', gen_random_uuid() from generate_series(1, ${DEVICE_MAX_WATCHES - 1})`,
+    );
+    const attempts = await Promise.all(
+      Array.from({ length: 3 }, async () => {
+        const res = await linkRequest().set('authorization', bearer(phone.accessToken));
+        if (res.status !== 201) return code(res);
+        const exchanged = await exchange(DeviceLink.parse(res.body).code);
+        return exchanged.status === 201 ? 'linked' : code(exchanged);
+      }),
+    );
+    // Each code replaces the earlier ones, and registration counts under the account's lock: exactly one links.
+    expect(attempts.filter((outcome) => outcome === 'linked')).toHaveLength(1);
+    expect(await activeWatches(phone.userId)).toBe(DEVICE_MAX_WATCHES);
+    expect(code(await linkRequest().set('authorization', bearer(phone.accessToken)))).toBe('device_limit');
   });
 
   it('revokes a single device of its own account only', async () => {
@@ -192,6 +282,10 @@ describe.skipIf(auth === undefined)('Watch device session (e2e, local Supabase)'
       http(app).delete(`/v1/devices/${watch.deviceId}`).set('authorization', bearer(phone.accessToken));
     expect((await revoke()).status).toBe(204);
     expect(code(await me(watch.accessToken))).toBe('device_revoked');
+    await expectRefreshRefused(watch.refreshToken);
+    await expectAuthRefuses(watch.accessToken);
+    // The revoking phone's session is untouched.
+    expect((await me(phone.accessToken)).status).toBe(200);
     expect((await revoke()).status).toBe(404);
     const list = await http(app).get('/v1/devices').set('authorization', bearer(phone.accessToken));
     expect(DeviceList.parse(list.body).items).toEqual([]);

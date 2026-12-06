@@ -1,6 +1,7 @@
 CREATE TABLE "app"."device_links" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"user_id" uuid NOT NULL,
+	"auth_session_id" uuid NOT NULL,
 	"code_hash" text NOT NULL,
 	"expires_at" timestamp with time zone DEFAULT now() + interval '2 minutes' NOT NULL,
 	"consumed_at" timestamp with time zone,
