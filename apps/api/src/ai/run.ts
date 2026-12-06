@@ -2,13 +2,13 @@
 // registry, sends the rendered prompt and validates the structured output. Invalid output is retried once, then
 // `AiOutputInvalid` is thrown (02-architecture → AI architecture → Structured outputs). A call that returns is recorded
 // in `app.ai_usage` in the same transaction.
-import type { Database } from '@enduva/db';
+import type { Database, Transaction } from '@enduva/db';
 import { generateText, type LanguageModel, type LanguageModelUsage, NoObjectGeneratedError, Output } from 'ai';
 import { sql } from 'drizzle-orm';
 import type * as z from 'zod';
 
 import { withAiEgress } from './egress.js';
-import { AI_FEATURES } from './features.js';
+import { AI_FEATURES, type AiFeature } from './features.js';
 import type { ModelRegistry } from './models.js';
 import { recordUsage } from './usage.js';
 import { type AiLocale, type Prompt, promptRef, type RenderedPrompt } from './prompts/prompt.js';
@@ -18,10 +18,19 @@ export const AI_CALL_TIMEOUT_MS = 60_000;
 /** Longest the egress transaction (and with it the consent lock) may be held: two attempts plus a margin. */
 const AI_EGRESS_TX_TIMEOUT_MS = 2 * AI_CALL_TIMEOUT_MS + 30_000;
 
+/** Runs `fn` (the provider call) in a transaction for the user only while the egress gate allows it (egress.ts). */
+export type AiEgress = <T>(
+  userId: string,
+  feature: AiFeature,
+  fn: (tx: Transaction) => Promise<T>,
+) => Promise<T | undefined>;
+
 export interface AiDeps {
   readonly db: Database;
   /** `undefined` when AI is not configured: every call is `unavailable`. */
   readonly models: ModelRegistry | undefined;
+  /** How the call egresses; default: a worker transaction (`withAiEgress`). A request passes its own user's. */
+  readonly egress?: AiEgress;
 }
 
 export interface AiCall<Input> {
@@ -62,7 +71,8 @@ export async function runPrompt<Input, Output>(
   if (deps.models === undefined) return { status: 'unavailable' };
   const model = deps.models[AI_FEATURES[prompt.feature].model];
   const messages = prompt.render(call.input, call.locale);
-  const result = await withAiEgress(deps.db, call.userId, prompt.feature, async (tx) => {
+  const egress: AiEgress = deps.egress ?? ((userId, feature, fn) => withAiEgress(deps.db, userId, feature, fn));
+  const result = await egress(call.userId, prompt.feature, async (tx) => {
     await tx.execute(sql`select set_config('transaction_timeout', ${`${AI_EGRESS_TX_TIMEOUT_MS}ms`}, true)`);
     const generated = await generate(model, messages, prompt.output);
     await recordUsage(tx, {
