@@ -2,7 +2,7 @@ import type { Routine, RoutineFolder } from '@enduva/api-client';
 import { RoutineData, workoutSetKinds } from '@enduva/contracts';
 import { useInfiniteQuery, useQueries, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { type KeyboardEvent, useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { box } from '../activities/ui';
 import {
   card,
@@ -62,6 +62,11 @@ export function RoutineEditor({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Draft>(() => (routine === null ? emptyDraft(null) : fromRoutine(routine)));
+  /** The draft as last rendered, for work that finishes after an await (edits made meanwhile included). */
+  const latestDraft = useRef(draft);
+  useEffect(() => {
+    latestDraft.current = draft;
+  }, [draft]);
   const [version, setVersion] = useState(routine?.version);
   const [status, setStatus] = useState<Status>('idle');
   const [announcement, setAnnouncement] = useState('');
@@ -113,7 +118,10 @@ export function RoutineEditor({
       await navigate({ to: '/strength/routines/$routineId', params: { routineId: result.data.id }, replace: true });
   }
 
-  /** Writes the double-progression suggestions from the last workouts into the draft (task 2.11); saving is up to the user. */
+  /**
+   * Writes the double-progression suggestions from the last workouts into the draft (task 2.11); saving is up to the
+   * user. The editor stays usable while they load, so they go into the draft as it is then, keeping edits made meanwhile.
+   */
   async function suggestProgression() {
     if (routine === null) return;
     setStatus('pending');
@@ -122,9 +130,9 @@ export function RoutineEditor({
       if (leaveOnSessionError(result.error, `/strength/routines/${routine.id}`)) return;
       return setStatus('progression_failed');
     }
-    const next = applyProgression(draft, result.data.items);
-    setDraft(next.draft);
-    setStatus({ progressed: next.changed });
+    const { items } = result.data;
+    setDraft((current) => applyProgression(current, items).draft);
+    setStatus({ progressed: applyProgression(latestDraft.current, items).changed });
   }
 
   /** After a conflict: load the latest version (dropping the edits) or save the edits over it. */

@@ -108,4 +108,25 @@ describe('routine draft', () => {
       [['normal', '8', '12', '60']],
     ]);
   });
+
+  it('clears a range the suggestion reaches and skips occurrences without a rep target', () => {
+    const draft = fromRoutine({
+      ...routine,
+      exercises: [
+        { ...exercise(0, null), sets: [{ ...set, kind: 'warmup' }] },
+        { ...exercise(0, null), sets: [{ ...set, reps: 8, repsMax: 12, weightKg: null }] },
+        { ...exercise(1, null), sets: [{ ...set, reps: 8, repsMax: 12 }] },
+      ],
+    });
+    const { draft: next, changed } = applyProgression(draft, [
+      { exerciseId: ids[0]!, action: 'add_reps', weightKg: null, reps: 13 },
+      { exerciseId: ids[1]!, action: 'add_reps', weightKg: 60, reps: 11 },
+    ]);
+    expect(changed).toBe(2);
+    expect(next.exercises.map((e) => e.sets.map((s) => [s.kind, s.reps, s.repsMax]))).toEqual([
+      [['warmup', '8', '12']],
+      [['normal', '13', '']],
+      [['normal', '11', '12']],
+    ]);
+  });
 });
