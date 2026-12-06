@@ -75,6 +75,7 @@ final class HealthSyncController {
         workouts = []
         activities = []
         strength = nil
+        workoutMirror?.reset()
         liveActivity.invalidate()
         notice = nil
         if let oldImporter { await oldImporter.invalidate() }

@@ -20,6 +20,23 @@ private struct NoExercises: ExerciseSearching {
     var shown: [WorkoutActivityContent?] = []
 }
 
+/// The Watch as the model sees it; `onWake` runs while the wake is in flight (e.g. the Watch's session connecting).
+@MainActor private final class FakeMirror: WorkoutMirroring {
+    var isWatchAvailable = true
+    var onWake: () async -> Void = {}
+    private(set) var sent: [MirroredWorkoutMessage] = []
+    private(set) var queued: [MirroredWorkoutMessage] = []
+    var queuedAtSync: [Int] = []
+
+    func wakeWatch() async -> Bool {
+        await onWake()
+        return true
+    }
+
+    func send(_ message: MirroredWorkoutMessage) async { sent.append(message) }
+    func queue(_ message: MirroredWorkoutMessage) { queued.append(message) }
+}
+
 /// `WorkoutModel` saves typed weight and reps before actions that read the sets, and keeps the Live Activity current.
 @MainActor struct WorkoutModelTests {
     let model: WorkoutModel
@@ -115,5 +132,50 @@ private struct NoExercises: ExerciseSearching {
         #expect(live.shown.count == 2)
         gate.bind()(nil)
         #expect(live.shown.count == 3)
+    }
+
+    // MARK: Mirrored workouts
+
+    private func mirrored(sync: @escaping @MainActor () async -> Void = {}) throws -> (WorkoutModel, FakeMirror) {
+        let mirror = FakeMirror()
+        let engine = try SyncEngine(
+            container: SyncEngine.inMemoryContainer(), account: UUID(), transport: Unreachable())
+        let model = WorkoutModel(
+            logger: WorkoutLogger(engine: engine), catalog: ExerciseCatalog(remote: NoExercises(), file: nil),
+            sync: sync, mirror: mirror)
+        return (model, mirror)
+    }
+
+    @Test func aWatchConnectingBeforeTheWorkoutExistsStillGetsItsAttach() async throws {
+        let (model, mirror) = try mirrored()
+        // The Watch's session connects while the wake is still in flight: no workout to hand over yet.
+        mirror.onWake = {
+            await model.load()
+            await model.mirrorActive()
+        }
+        await model.start(nil, title: "Push")
+        let id = try #require(model.active?.id)
+        // The start itself attaches the new workout, with no further edit.
+        #expect(mirror.sent.last?.attachedWorkout == id)
+        #expect(mirror.sent.last?.changes.contains { $0.entityId == id } == true)
+    }
+
+    @Test func theFinishIsQueuedForTheWatchBeforeTheSyncCanPushIt() async throws {
+        // What the mirror had queued whenever a sync (which can push and so drain the outbox) started.
+        let mirror = FakeMirror()
+        let engine = try SyncEngine(
+            container: SyncEngine.inMemoryContainer(), account: UUID(), transport: Unreachable())
+        let model = WorkoutModel(
+            logger: WorkoutLogger(engine: engine), catalog: ExerciseCatalog(remote: NoExercises(), file: nil),
+            sync: { [mirror] in mirror.queuedAtSync.append(mirror.queued.count) }, mirror: mirror)
+        await model.start(nil, title: "Push")
+        let id = try #require(model.active?.id)
+        for _ in 0..<20 { await Task.yield() }
+        let before = mirror.queuedAtSync.count
+        _ = await model.finish()
+        for _ in 0..<20 where mirror.queuedAtSync.count == before { await Task.yield() }
+        // The first sync after the finish found it queued, with the workout's create and its finish.
+        #expect(mirror.queuedAtSync.dropFirst(before).first == 1)
+        #expect(mirror.queued.last?.changes.filter { $0.entityId == id }.count == 2)
     }
 }

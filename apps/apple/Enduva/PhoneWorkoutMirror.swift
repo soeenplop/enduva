@@ -58,6 +58,14 @@ final class PhoneWorkoutMirror: NSObject, WorkoutMirroring {
 
     func queue(_ message: MirroredWorkoutMessage) { watchLink.transfer(message) }
 
+    /// Sign-out or account switch: the session and the callbacks of the old account's model go, so nothing of its
+    /// session reaches the next account's model.
+    func reset() {
+        session = nil
+        onReceive = { _ in }
+        onConnect = {}
+    }
+
     private func connect(_ session: HKWorkoutSession) {
         session.delegate = self
         self.session = session
@@ -85,7 +93,13 @@ extension PhoneWorkoutMirror: HKWorkoutSessionDelegate {
         _ workoutSession: HKWorkoutSession, didReceiveDataFromRemoteWorkoutSession data: [Data]
     ) {
         let messages = data.compactMap { try? MirroredWorkoutMessage($0) }
-        Task { @MainActor in messages.forEach(self.onReceive) }
+        let sender = ObjectIdentifier(workoutSession)
+        // Only the connected session's data: a late batch of an earlier one (e.g. before a sign-out) is dropped; the
+        // model's store also adopts only its own account's messages.
+        Task { @MainActor in
+            guard self.session.map(ObjectIdentifier.init) == sender else { return }
+            messages.forEach(self.onReceive)
+        }
     }
 
     /// The Watch went away: logging goes on here, the finish is queued for it, and the sync converges the rest.

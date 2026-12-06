@@ -196,11 +196,14 @@ final class WorkoutModel {
     func finish() async -> LoggedWorkout? {
         await saveDrafts()
         guard let id = active?.id else { return nil }
-        let mirrored = active?.workout.recordingMode == .mirrored
-        await change { try await $0.finish(id) }
+        let mirror = active?.workout.recordingMode == .mirrored ? self.mirror : nil
         // The Watch ends its session with this end time and saves: now if connected, otherwise once the queued finish
-        // (or its next sync) reaches it.
-        if mirrored, let mirror, let message = try? await logger.outgoingMessage() { mirror.queue(message) }
+        // (or its next sync) reaches it. Queued from the outbox right after the finish is written, before the sync
+        // that follows can push (and so drain) it: a Watch without API access still gets it.
+        await change { logger in
+            try await logger.finish(id)
+            if let mirror, let message = try? await logger.outgoingMessage() { mirror.queue(message) }
+        }
         restEnds = nil
         finished = history.first { $0.id == id }
         return finished
@@ -221,8 +224,9 @@ final class WorkoutModel {
         } catch {
             failed = true
         }
-        await mirrorActive()
+        // Loaded first: a workout just created is the one to hand the Watch (and attach to its session).
         await load()
+        await mirrorActive()
         Task { await refresh() }
     }
 
@@ -243,9 +247,11 @@ final class WorkoutModel {
         await load()
     }
 
-    /// "Health save pending": the Watch saves this workout, but its outcome hasn't arrived.
+    /// "Health save pending": the Watch saves this workout, but its outcome hasn't arrived, and the user hasn't saved
+    /// it from the iPhone yet.
     func isHealthSavePending(_ workout: LoggedWorkout) -> Bool {
         health != nil && HealthSaveAuthority.phoneAction(for: workout.workout) == .pending
+            && workout.workout.healthkitWorkoutUuid == nil
     }
 
     /// "Save to Health from iPhone", after the user confirmed the warning.
