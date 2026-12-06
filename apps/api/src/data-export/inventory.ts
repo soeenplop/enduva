@@ -5,6 +5,7 @@
 // A new user-owned table (a `user_id` column, or a foreign key to a user-owned table such as `owner_user_id` or a
 // child table) must be added to EXPORTED_TABLES or, with a reason, to NOT_EXPORTED: a test compares both lists with
 // the catalog and fails otherwise (test/data-export-inventory.test.ts). One without `user_id` needs an OWNED_ROWS filter.
+// Global datasets are nobody's data and never exported: the BLS food catalog (`bls_*`, task 3.1).
 
 /** User-owned tables in `app`, exported with the user's rows only (RLS), one JSON file each. */
 export const EXPORTED_TABLES = [

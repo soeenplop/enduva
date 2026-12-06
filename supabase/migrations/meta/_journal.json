@@ -372,6 +372,27 @@
       "when": 1796562002517,
       "tag": "20261206130002_device_link_registration",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796586052776,
+      "tag": "20261206194052_food_catalog_extensions",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796586055150,
+      "tag": "20261206194055_food_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796586057566,
+      "tag": "20261206194057_food_catalog_security",
+      "breakpoints": true
     }
   ]
 }

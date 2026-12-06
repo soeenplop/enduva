@@ -61,3 +61,13 @@ export {
   workoutSetKinds,
   workoutSources,
 } from './strength.js';
+export {
+  blsFoods,
+  blsNutrients,
+  blsQualifiers,
+  blsServings,
+  blsTranslations,
+  foodLocales,
+  foodSources,
+  servingUnits,
+} from './food.js';
