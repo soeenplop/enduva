@@ -966,6 +966,44 @@ extension Components {
                 ])
             }
         }
+        /// - Remark: Generated from `#/components/schemas/DeviceExchange`.
+        public struct DeviceExchange: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DeviceExchange/code`.
+            public var code: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DeviceExchange/name`.
+            public var name: Swift.String?
+            /// Creates a new `DeviceExchange`.
+            ///
+            /// - Parameters:
+            ///   - code:
+            ///   - name:
+            public init(
+                code: Swift.String,
+                name: Swift.String? = nil
+            ) {
+                self.code = code
+                self.name = name
+            }
+            public enum CodingKeys: String, CodingKey {
+                case code
+                case name
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.code = try container.decode(
+                    Swift.String.self,
+                    forKey: .code
+                )
+                self.name = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "code",
+                    "name"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/ActivityImportCreate`.
         public struct ActivityImportCreate: Codable, Hashable, Sendable {
             /// IANA time zone of the activity, usually the device’s; files carry an offset at most
@@ -1745,7 +1783,7 @@ extension Components {
             public var title: Swift.String
             /// - Remark: Generated from `#/components/schemas/Problem/status`.
             public var status: Swift.Int
-            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable
+            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, device_link_unavailable
             ///
             /// - Remark: Generated from `#/components/schemas/Problem/code`.
             public var code: Swift.String
@@ -1757,7 +1795,7 @@ extension Components {
             ///   - _type: `about:blank`: `title` is the status phrase and `code` tells errors apart
             ///   - title:
             ///   - status:
-            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable
+            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, device_link_unavailable
             ///   - detail:
             public init(
                 _type: Swift.String,
@@ -4493,6 +4531,132 @@ extension Components {
                 case radiusM
                 case createdAt
                 case updatedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DeviceList`.
+        public struct DeviceList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DeviceList/items`.
+            public var items: [Components.Schemas.Device]
+            /// Creates a new `DeviceList`.
+            ///
+            /// - Parameters:
+            ///   - items:
+            public init(items: [Components.Schemas.Device]) {
+                self.items = items
+            }
+            public enum CodingKeys: String, CodingKey {
+                case items
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/Device`.
+        public struct Device: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Device/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Device/kind`.
+            public var kind: Components.Schemas.DeviceKind
+            /// - Remark: Generated from `#/components/schemas/Device/name`.
+            public var name: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Device/current`.
+            public var current: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/Device/createdAt`.
+            public var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/Device/lastSeenAt`.
+            public var lastSeenAt: Foundation.Date?
+            /// Creates a new `Device`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - kind:
+            ///   - name:
+            ///   - current:
+            ///   - createdAt:
+            ///   - lastSeenAt:
+            public init(
+                id: Swift.String,
+                kind: Components.Schemas.DeviceKind,
+                name: Swift.String? = nil,
+                current: Swift.Bool,
+                createdAt: Foundation.Date,
+                lastSeenAt: Foundation.Date? = nil
+            ) {
+                self.id = id
+                self.kind = kind
+                self.name = name
+                self.current = current
+                self.createdAt = createdAt
+                self.lastSeenAt = lastSeenAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case kind
+                case name
+                case current
+                case createdAt
+                case lastSeenAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DeviceKind`.
+        @frozen public enum DeviceKind: String, Codable, Hashable, Sendable, CaseIterable {
+            case iphone = "iphone"
+            case watch = "watch"
+            case web = "web"
+        }
+        /// - Remark: Generated from `#/components/schemas/DeviceLink`.
+        public struct DeviceLink: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DeviceLink/code`.
+            public var code: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DeviceLink/expiresAt`.
+            public var expiresAt: Foundation.Date
+            /// Creates a new `DeviceLink`.
+            ///
+            /// - Parameters:
+            ///   - code:
+            ///   - expiresAt:
+            public init(
+                code: Swift.String,
+                expiresAt: Foundation.Date
+            ) {
+                self.code = code
+                self.expiresAt = expiresAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case code
+                case expiresAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DeviceSession`.
+        public struct DeviceSession: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DeviceSession/deviceId`.
+            public var deviceId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DeviceSession/accessToken`.
+            public var accessToken: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DeviceSession/refreshToken`.
+            public var refreshToken: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DeviceSession/expiresAt`.
+            public var expiresAt: Foundation.Date
+            /// Creates a new `DeviceSession`.
+            ///
+            /// - Parameters:
+            ///   - deviceId:
+            ///   - accessToken:
+            ///   - refreshToken:
+            ///   - expiresAt:
+            public init(
+                deviceId: Swift.String,
+                accessToken: Swift.String,
+                refreshToken: Swift.String,
+                expiresAt: Foundation.Date
+            ) {
+                self.deviceId = deviceId
+                self.accessToken = accessToken
+                self.refreshToken = refreshToken
+                self.expiresAt = expiresAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case deviceId
+                case accessToken
+                case refreshToken
+                case expiresAt
             }
         }
         /// - Remark: Generated from `#/components/schemas/PublicActivityShare`.

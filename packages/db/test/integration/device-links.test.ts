@@ -1,14 +1,15 @@
 // Watch link codes (supabase/migrations/…_device_links_security.sql, task 2.8a, ADR-0005): the database sets the
 // two-minute expiry, app.consume_device_link() redeems a code once, only while it is unexpired, only for an active
 // account and only while the session that created it exists at Auth, and a request acting for no user sees no code.
-// Revoking a device deletes its session at Auth.
+// Revoking a device deletes its session at Auth. Registration's issuer check only accepts an active session of the
+// transaction's user, and the sign-out ends only the request's own session.
 import { createHash, randomBytes } from 'node:crypto';
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { type Database, type Transaction, withPublicApiTx, withUserTx } from '../../src/index.js';
-import { adminUrl, apiUrl, attempt, claimsFor, EMAILS, openDatabase, rolledBack, USER_A } from './support.js';
+import { adminUrl, apiUrl, attempt, claimsFor, EMAILS, openDatabase, rolledBack, USER_A, USER_B } from './support.js';
 
 const newHash = () => createHash('sha256').update(randomBytes(32)).digest('hex');
 
@@ -181,6 +182,62 @@ describe('revoking a device', () => {
     } finally {
       await admin.execute(sql`delete from app.devices where auth_session_id = ${watch}`);
       await admin.execute(sql`delete from auth.sessions where id in (${watch}, ${other})`);
+    }
+  });
+});
+
+describe('app.lock_device_link_issuer() and app.end_current_session()', () => {
+  let api: Database;
+  let admin: Database;
+  beforeAll(() => {
+    api = openDatabase(apiUrl('direct'));
+    admin = openDatabase(adminUrl());
+  });
+  afterAll(async () => {
+    await Promise.all([api.$client.end(), admin.$client.end()]);
+  });
+
+  const issuerActive = (user: string, session: string) =>
+    withUserTx(api, claimsFor(user), async (tx) => {
+      const { rows } = await tx.execute<{ active: boolean }>(
+        sql`select app.lock_device_link_issuer(${session}::uuid) as active`,
+      );
+      return rows[0]?.active;
+    });
+
+  it("accepts only an active session of the transaction's user", async () => {
+    const [session, expired] = await admin.transaction(async (tx) => [await newSession(tx), await newSession(tx)]);
+    await admin.execute(sql`update auth.sessions set not_after = now() - interval '1 minute' where id = ${expired}`);
+    try {
+      expect(await issuerActive(USER_A, session)).toBe(true);
+      expect(await issuerActive(USER_B, session)).toBe(false);
+      expect(await issuerActive(USER_A, expired)).toBe(false);
+      expect(await issuerActive(USER_A, '00000000-0000-4000-8000-000000000000')).toBe(false);
+    } finally {
+      await admin.execute(sql`delete from auth.sessions where id in (${session}, ${expired})`);
+    }
+  });
+
+  it("ends only the request's own session", async () => {
+    const [own, other] = await admin.transaction(async (tx) => [await newSession(tx), await newSession(tx)]);
+    const end = (user: string) =>
+      withUserTx(api, { ...claimsFor(user), session_id: own }, (tx) =>
+        tx.execute(sql`select app.end_current_session()`),
+      );
+    const left = async () =>
+      (
+        await admin.execute<{ id: string }>(
+          sql`select id from auth.sessions where id in (${own}, ${other}) order by id = ${own} desc`,
+        )
+      ).rows.map((row) => row.id);
+    try {
+      // Another user naming this session in their claims ends nothing.
+      await end(USER_B);
+      expect(await left()).toEqual([own, other]);
+      await end(USER_A);
+      expect(await left()).toEqual([other]);
+    } finally {
+      await admin.execute(sql`delete from auth.sessions where id in (${own}, ${other})`);
     }
   });
 });

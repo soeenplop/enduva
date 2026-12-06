@@ -141,7 +141,9 @@ describe('schema app', () => {
           where pronamespace = 'app'::regnamespace and pg_get_userbyid(proowner) <> 'enduva_owner'
             and oid not in ('app.auth_session_active()'::regprocedure, 'app.apple_subject()'::regprocedure,
                             'app.consume_device_link(text)'::regprocedure,
+                            'app.end_current_session()'::regprocedure,
                             'app.end_revoked_device_session()'::regprocedure,
+                            'app.lock_device_link_issuer(uuid)'::regprocedure,
                             'app.public_activity_share(text)'::regprocedure,
                             'app.submit_activity_import(uuid)'::regprocedure)
           union all
@@ -160,8 +162,9 @@ describe('schema app', () => {
   // consume is the sixth: owned by postgres to find a code across users and read the account's email and status in
   // auth.users for an exchange that has no session yet (ADR-0005). The seventh is the trigger that deletes a revoked
   // device's session in auth.sessions, which only the migration role may write (ADR-0005 → Revocation); as a trigger
-  // function it has no EXECUTE grant.
-  it('has exactly seven SECURITY DEFINER functions with a safe search path', async () => {
+  // function it has no EXECUTE grant. The eighth and ninth also touch auth.sessions for the Watch link (ADR-0005 →
+  // Revocation): registration checks and locks the issuing iPhone session, and the iPhone's revoke-all ends its own.
+  it('has exactly nine SECURITY DEFINER functions with a safe search path', async () => {
     const rows = await query(
       sql`select p.oid::regprocedure::text as function, pg_get_userbyid(p.proowner)::text as owner, p.proconfig as config,
                  p.provolatile as volatility,
@@ -192,11 +195,25 @@ describe('schema app', () => {
         execute: ['enduva_api'],
       },
       {
+        function: 'app.end_current_session()',
+        owner: 'postgres',
+        config: ['search_path=pg_catalog, pg_temp'],
+        volatility: 'v',
+        execute: ['enduva_api'],
+      },
+      {
         function: 'app.end_revoked_device_session()',
         owner: 'postgres',
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 'v',
         execute: [],
+      },
+      {
+        function: 'app.lock_device_link_issuer(uuid)',
+        owner: 'postgres',
+        config: ['search_path=pg_catalog, pg_temp'],
+        volatility: 'v',
+        execute: ['enduva_api'],
       },
       {
         function: 'app.public_activity_share(text)',
