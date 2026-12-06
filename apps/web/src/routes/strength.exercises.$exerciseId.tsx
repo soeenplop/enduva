@@ -9,6 +9,7 @@ import { PageHeader } from '../components/PageHeader';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ExerciseForm } from '../strength/ExerciseForm';
+import { ExerciseProgressSection } from '../strength/ExerciseProgress';
 import { deleteCustomExercise } from '../strength/exercises.functions';
 import { equipmentName, exerciseTypeName, forceName, mechanicName, muscleName } from '../strength/labels';
 import { exerciseQuery, leaveOnSessionError, settle } from '../strength/queries';
@@ -75,7 +76,10 @@ function ExercisePage() {
             }}
           />
         ) : (
-          <Facts exercise={exercise} />
+          <>
+            <ExerciseProgressSection userId={userId} exerciseId={exerciseId} />
+            <Facts exercise={exercise} />
+          </>
         )}
         {exercise.custom && <DeleteExercise userId={userId} exerciseId={exerciseId} />}
       </div>

@@ -116,6 +116,30 @@ describe.skipIf(stack === undefined)(`workout history (local Supabase${stack ? '
     await close();
   });
 
+  it('shows an exercise’s records and progress charts (task 2.10)', async () => {
+    const user = await app.newUser();
+    await consent(user, true);
+    const older = await logWorkout(user, 'Old push', new Date(Date.now() - 7 * 86_400_000));
+    await logWorkout(user, 'Push A', new Date(Date.now() - 3_600_000));
+    const bench = await exerciseId(user, 'Barbell Bench Press - Medium Grip');
+    const { page, errors, close } = await app.open(user);
+    await page.goto(`${app.origin()}/strength/exercises/${bench}`);
+    const progress = page.getByRole('region', { name: 'Progress' });
+    const record = (name: string) => progress.locator('[data-record]').filter({ hasText: name });
+    // Working sets 100×5 and 90×8 in each workout; the first one achieved every record.
+    await record('Heaviest weight').getByText('100 kg').waitFor();
+    await record('Estimated 1RM').getByText('117 kg').waitFor();
+    await record('Best set volume').getByText('720 kg').waitFor();
+    await record('Most reps').getByText('8 reps').waitFor();
+    const chart = progress.getByRole('img', { name: /^Estimated 1RM per workout: 2 workouts/ });
+    expect(await chart.getAttribute('aria-label')).toContain('latest 117 kg');
+    await progress.getByRole('img', { name: /^Volume per workout: 2 workouts.*latest 1,220 kg/ }).waitFor();
+    await record('Heaviest weight').getByRole('link').click();
+    await page.waitForURL(`**/strength/workouts/${older}`);
+    expect(errors).toEqual([]);
+    await close();
+  });
+
   it('keeps the history readable and deletable without the consent', async () => {
     const user = await app.newUser();
     await consent(user, true);
