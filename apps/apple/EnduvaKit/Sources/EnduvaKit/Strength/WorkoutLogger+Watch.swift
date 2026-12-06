@@ -95,8 +95,9 @@ extension WorkoutLogger {
     public func settleOnWatch(recorder: any WorkoutSessionRecorder, ticket: SessionTicket = .unbound) async throws {
         await recorder.recover()
         // A workout discarded on either device takes its session along, without saving anything.
+        // A session bound to a workout this Watch hasn't got yet (`receiveOnWatch`) keeps recording until a pull brings it.
         if recorder.isRecording, let id = recorder.workoutId {
-            let gone = try await workout(id) == nil
+            let gone = try await engine.rowState(WorkoutEntity.self, id: id) == .deleted
             if gone, ticket.isCurrent, recorder.workoutId == id { recorder.discard() }
         }
         for item in try await engine.items(WorkoutEntity.self) {
@@ -146,9 +147,14 @@ extension WorkoutLogger {
         await recorder.recover()
         guard ticket.isCurrent else { return }
         if let id = message.attachedWorkout, recorder.isRecording, recorder.workoutId == nil {
+            let unknown = try await engine.rowState(WorkoutEntity.self, id: id) == .absent
             let workout = try await workout(id)?.workout
             guard ticket.isCurrent else { return }
-            if let workout, workout.healthkitSaveOwner == .watch, workout.healthkitStatus == .recording {
+            // A workout this Watch hasn't got: the iPhone pushed its create before the attach got here, so the message
+            // no longer carries it. Its recording is still the Watch's: bound, and saved once a sync pull brings it.
+            if unknown
+                || workout.map({ $0.healthkitSaveOwner == .watch && $0.healthkitStatus == .recording }) == true
+            {
                 try await recorder.attach(workoutId: id)
             } else {
                 recorder.discard()
