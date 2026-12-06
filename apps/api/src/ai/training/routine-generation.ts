@@ -42,10 +42,22 @@ export function generationInput(request: RoutineGenerationRequest, library: read
   } satisfies RoutineGenerationInput;
 }
 
-const name = (value: string, fallback: string) => value.trim().slice(0, 100).trim() || fallback;
+/**
+ * A model-supplied name as database text within the routine contract's 100 UTF-16 units: control characters (NUL
+ * included) become spaces, lone surrogates are replaced, and the cut never splits a surrogate pair.
+ */
+export function name(value: string, fallback: string): string {
+  const clean = value
+    .toWellFormed()
+    .replace(/\p{Cc}/gu, ' ')
+    .trim();
+  const cut = clean.slice(0, 100);
+  return (/[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut).trim() || fallback;
+}
 
 /**
- * The model's program as routine drafts within the limits, or `undefined` if nothing usable is left. Sessions keep
+ * The model's program as routine drafts within the limits, one per requested training day, or `undefined` if fewer
+ * usable sessions are left (the user asked for that many days; a shorter week isn't what they chose). Sessions keep
  * the model's order (`sortOrder`); each exercise gets its sets as normal sets of the rep target, without weights.
  */
 export function programDrafts(
@@ -69,7 +81,7 @@ export function programDrafts(
     VOLUME_LIMITS[request.experience],
     (id) => byId.get(id)?.primaryMuscles,
   );
-  if (fitted.length === 0) return undefined;
+  if (fitted.length < request.daysPerWeek) return undefined;
   return {
     name: name(output.name, 'Program'),
     routines: fitted.map((session, index) => ({

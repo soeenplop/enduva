@@ -580,7 +580,7 @@ export const openApiDocument = createDocument(
           operationId: 'regenerateActivityAnalysis',
           summary: 'Write the AI analysis (again)',
           description:
-            'Queues a new analysis, replacing the current one when it is done. Idempotent while one is `pending`. Counts towards the daily AI quota. Needs the `health_data` and the AI training/coach consent.',
+            'Queues a new analysis, replacing the current one when it is done. Idempotent while one is `pending`. Counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.',
           requestParams: { path: activityId },
           responses: {
             '202': json('The analysis, `pending`', ActivityAnalysis, z.object({ 'Cache-Control': noStore })),
@@ -792,7 +792,7 @@ export const openApiDocument = createDocument(
           operationId: 'generateRoutines',
           summary: 'Generate a weekly program of routines with AI',
           description:
-            'One routine draft per training day from the library’s exercises for the equipment, within the volume limits of the experience level (invalid model output is repaired or rejected on the server). Nothing is saved. Synchronous: can take up to about two minutes. Counts towards the daily AI quota. Needs the `health_data` and the AI training/coach consent.',
+            'One routine draft per training day from the library’s exercises for the equipment, within the volume limits of the experience level (invalid model output is repaired or rejected on the server). Nothing is saved. Synchronous: can take up to about two minutes. Counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.',
           requestBody: { required: true, content: { 'application/json': { schema: RoutineGenerationRequest } } },
           responses: {
             '200': json('The program', GeneratedProgram, z.object({ 'Cache-Control': noStore })),
@@ -801,9 +801,11 @@ export const openApiDocument = createDocument(
               '`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_coach` consent',
             ),
             ...authenticatedErrors,
-            '429': problem('`rate_limited`, or `ai_quota_exceeded`: today’s AI quota is used up'),
+            '429': problem(
+              '`rate_limited` (too many requests, a generation of the user still running, or the server busy with others), or `ai_quota_exceeded`: today’s AI quota is used up',
+            ),
             '503': problem(
-              '`database_unavailable`, `auth_unavailable`, `ai_unavailable` (AI is switched off), or `ai_output_invalid` (the model gave no usable program; try again)',
+              '`database_unavailable`, `auth_unavailable`, `ai_unavailable` (AI is switched off), or `ai_output_invalid` (the model gave no usable program for every training day; try again)',
             ),
           },
         },
