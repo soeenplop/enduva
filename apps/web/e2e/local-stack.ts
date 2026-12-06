@@ -118,13 +118,13 @@ function privacyLogUrl(stack: LocalStack): string {
   return runtime.toString();
 }
 
-/** Starts the built API (apps/api/dist) against the local stack and waits until it is ready. */
-export async function startApi(stack: LocalStack) {
+/** Starts the built API (apps/api/dist) against the local stack, with `env` on top, and waits until it is ready. */
+export async function startApi(stack: LocalStack, env: Record<string, string> = {}) {
   const privacyLog = privacyLogUrl(stack);
-  return onFreePort((port) => startApiOn(stack, privacyLog, port));
+  return onFreePort((port) => startApiOn(stack, privacyLog, port, env));
 }
 
-async function startApiOn(stack: LocalStack, privacyLog: string, port: number) {
+async function startApiOn(stack: LocalStack, privacyLog: string, port: number, env: Record<string, string>) {
   const child = spawn('node', ['dist/main.js'], {
     cwd: new URL('../../api/', import.meta.url),
     env: {
@@ -140,6 +140,7 @@ async function startApiOn(stack: LocalStack, privacyLog: string, port: number) {
       PRIVACY_LOG_DATABASE_URL: privacyLog,
       // The tests sign in and save more often than a person would.
       THROTTLE_LIMIT: '10000',
+      ...env,
     },
     stdio: ['ignore', 'inherit', 'inherit'],
   });

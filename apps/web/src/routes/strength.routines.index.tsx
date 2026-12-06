@@ -34,14 +34,19 @@ function RoutinesPage() {
         title={m.routines_title()}
         subtitle={m.routines_subtitle()}
         actions={
-          <Link
-            to="/strength/routines/$routineId"
-            params={{ routineId: 'new' }}
-            className={`${primaryButton} min-h-11 gap-2`}
-          >
-            <Icon name="add" size={18} />
-            {m.routine_new()}
-          </Link>
+          <>
+            <Link to="/strength/routines/generate" className={`${secondaryButton} min-h-11 gap-2`}>
+              {m.routine_generate()}
+            </Link>
+            <Link
+              to="/strength/routines/$routineId"
+              params={{ routineId: 'new' }}
+              className={`${primaryButton} min-h-11 gap-2`}
+            >
+              <Icon name="add" size={18} />
+              {m.routine_new()}
+            </Link>
+          </>
         }
       />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">

@@ -22,10 +22,17 @@ function RoutinePage() {
   const routine = useQuery({ ...routineQuery(userId, routineId), enabled: !isNew });
   useAccountGuard([overview.data, routine.data], `/strength/routines/${routineId}`);
   const back = (
-    <Link to="/strength/routines" className={`${secondaryButton} min-h-11 gap-2`}>
-      <Icon name="arrowBack" size={18} />
-      {m.routines_back()}
-    </Link>
+    <>
+      {isNew && (
+        <Link to="/strength/routines/generate" className={`${secondaryButton} min-h-11 gap-2`}>
+          {m.routine_generate()}
+        </Link>
+      )}
+      <Link to="/strength/routines" className={`${secondaryButton} min-h-11 gap-2`}>
+        <Icon name="arrowBack" size={18} />
+        {m.routines_back()}
+      </Link>
+    </>
   );
   const header = (title: string) => <PageHeader id="routine-title" title={title} actions={back} />;
   if (overview.isError || routine.isError)

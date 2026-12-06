@@ -10,8 +10,11 @@ if (stack === undefined && process.env['CI'] === 'true') throw new Error('CI mus
 
 export type User = Awaited<ReturnType<typeof newSession>>;
 
-/** Starts the API, the web preview and Chromium for the calling test file; `open` gives a signed-in page. */
-export function strengthApp() {
+/**
+ * Starts the API (with `apiEnv` on top of the test environment), the web preview and Chromium for the calling test
+ * file; `open` gives a signed-in page.
+ */
+export function strengthApp(apiEnv: Record<string, string> = {}) {
   let origin = '';
   let apiUrl = '';
   const stops: (() => void)[] = [];
@@ -19,7 +22,7 @@ export function strengthApp() {
 
   beforeAll(async () => {
     if (stack === undefined) return;
-    const api = await startApi(stack);
+    const api = await startApi(stack, apiEnv);
     apiUrl = api.url;
     stops.push(api.stop);
     const preview = await startPreviewOnFreePort((webOrigin) => ({

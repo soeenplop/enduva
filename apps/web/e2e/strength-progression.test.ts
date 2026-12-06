@@ -1,4 +1,5 @@
-// Progression suggestions in the routine editor (task 2.11) end to end: from the last finished workout into the draft.
+// Progression suggestions and the AI generation page (task 2.11) end to end. The test API has no AI provider, so
+// generation shows that it is unavailable; the generated-program flow is covered by the API's fixture tests.
 import { randomUUID } from 'node:crypto';
 
 import { consentVersions } from '@enduva/contracts';
@@ -82,6 +83,20 @@ describe.skipIf(stack === undefined)(`progression (local Supabase${stack ? '' : 
     expect(await page.getByLabel('Name', { exact: true }).inputValue()).toBe('Push heavy');
     expect(await page.getByLabel('Set 1: Weight (kg)').inputValue()).toBe('82.5');
     expect(await page.getByLabel('Set 2: Reps', { exact: true }).inputValue()).toBe('6');
+    expect(errors).toEqual([]);
+    await close();
+  });
+
+  it('offers AI generation from the routines and says when it is unavailable', async () => {
+    const user = await app.newUser();
+    const { page, errors, close } = await app.open(user);
+    await page.goto(`${app.origin()}/strength/routines`);
+    await page.getByRole('link', { name: 'Generate with AI' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Generate routines with AI' }).waitFor();
+    await page.getByLabel('Training days per week').selectOption('4');
+    await page.getByLabel('Kettlebell').check();
+    await page.getByRole('button', { name: 'Generate' }).click();
+    await page.getByText("AI generation isn't available right now.").waitFor();
     expect(errors).toEqual([]);
     await close();
   });
