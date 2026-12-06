@@ -36,6 +36,8 @@ private func jwt(email: String) -> String {
     return "header.\(payload).signature"
 }
 
+private let watchDeviceId = "0b5f8f6e-6c1e-4b7a-9d6a-3d1f1f3b2c4a"
+
 private let deviceSession = #"""
     {"deviceId":"0b5f8f6e-6c1e-4b7a-9d6a-3d1f1f3b2c4a","accessToken":"\#(jwt(email: "sam@example.test"))","refreshToken":"watch-refresh","expiresAt":"2099-01-01T00:00:00.000Z"}
     """#
@@ -73,7 +75,7 @@ extension APIClientTests {
         let model = model
         var ended = 0
         model.onSessionEnded = { ended += 1 }
-        await model.signOut(revokingDevices: true)
+        await model.signOut(revoking: .otherDevices)
         #expect(server.request?.method == "POST" && server.request?.path == "/v1/devices/revoke-all")
         #expect(server.authorization == "Bearer access")
         #expect(model.state == .signedOut && store.load() == nil && ended == 1)
@@ -117,6 +119,47 @@ extension APIClientTests {
         #expect(!watch.isSignedIn && store.load() == nil)
     }
 
+    @Test func theWipeRevokesTheWatchsOwnDeviceWithItsSession() async {
+        server.answers = ["POST": (201, deviceSession), "DELETE": (204, "")]
+        let (watch, store) = watch(signedIn: false)
+        let linked = Date(timeIntervalSince1970: 1_800_000_000)
+        await watch.receive(.link(code: String(repeating: "c", count: 43), issuedAt: linked))
+        await watch.receive(.signedOut(at: linked.addingTimeInterval(60)))
+        #expect(!watch.isSignedIn && store.load() == nil)
+        // The last request before the Auth logout is the revocation, with the Watch's own token.
+        #expect(server.request?.method == "DELETE" && server.request?.path == "/v1/devices/\(watchDeviceId)")
+        #expect(server.authorization == "Bearer \(jwt(email: "sam@example.test"))")
+    }
+
+    @Test func aCodeIssuedBeforeTheLatestSignOutIsNeverExchanged() async {
+        server.answer = (201, deviceSession)
+        let (watch, store) = watch(signedIn: false)
+        let signedOut = Date(timeIntervalSince1970: 1_800_000_000)
+        // Recorded while the Watch is unlinked.
+        await watch.receive(.signedOut(at: signedOut))
+        for issued in [signedOut.addingTimeInterval(-60), signedOut] {
+            await watch.receive(.link(code: String(repeating: "c", count: 43), issuedAt: issued))
+            #expect(server.request == nil && !watch.isSignedIn && watch.status == .failed)
+        }
+        await watch.receive(.link(code: String(repeating: "c", count: 43), issuedAt: signedOut.addingTimeInterval(1)))
+        #expect(watch.isSignedIn && store.load()?.refreshToken == "watch-refresh")
+    }
+
+    @Test func anExchangeAnsweredAfterASignOutIsRevokedInsteadOfKept() async throws {
+        server.answers = ["POST": (201, deviceSession), "DELETE": (204, "")]
+        server.delays = ["POST": 0.5]
+        let (watch, store) = watch(signedIn: false)
+        let issued = Date(timeIntervalSince1970: 1_800_000_000)
+        let exchange = Task { await watch.receive(.link(code: String(repeating: "c", count: 43), issuedAt: issued)) }
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(watch.status == .linking)
+        await watch.receive(.signedOut(at: issued.addingTimeInterval(1)))
+        await exchange.value
+        #expect(!watch.isSignedIn && store.load() == nil && watch.status == .failed)
+        #expect(server.request?.method == "DELETE" && server.request?.path == "/v1/devices/\(watchDeviceId)")
+        #expect(server.authorization == "Bearer \(jwt(email: "sam@example.test"))")
+    }
+
     @Test func aRevokedWatchWipesItselfWhenTheAPIRefusesIt() async {
         server.answer = (
             401, #"{"type":"about:blank","title":"Unauthorized","status":401,"code":"device_revoked"}"#
@@ -136,5 +179,50 @@ extension APIClientTests {
         let (watch, store) = watch(signedIn: true)
         await watch.verify()
         #expect(watch.isSignedIn && store.load() != nil)
+    }
+}
+
+@MainActor @Suite struct PhoneWatchLinkStateTests {
+    private struct Unavailable: Error {}
+
+    @Test func keepsTheLatestSignOutUntilWatchConnectivityTakesIt() {
+        let outbox = WatchSignOutOutbox(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        let first = Date(timeIntervalSince1970: 1_800_000_000)
+        outbox.record(first)
+        outbox.record(first.addingTimeInterval(-60))
+        #expect(outbox.pending == first)
+
+        // Not activated yet, or the update failed: still pending.
+        outbox.flush { _ in throw Unavailable() }
+        #expect(outbox.pending == first)
+
+        // A retry publishes the original time, not the time of the retry.
+        var published: [WatchLinkMessage] = []
+        outbox.flush { published.append($0) }
+        #expect(published == [.signedOut(at: first)] && outbox.pending == nil)
+        outbox.flush { published.append($0) }
+        #expect(published.count == 1)
+    }
+
+    @Test func survivesARelaunch() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let at = Date(timeIntervalSince1970: 1_800_000_000)
+        WatchSignOutOutbox(defaults: defaults).record(at)
+        #expect(WatchSignOutOutbox(defaults: defaults).pending == at)
+    }
+
+    @Test func handsOutCodesOnlyInAWindowTheUserOpened() {
+        var now = Date(timeIntervalSince1970: 1_800_000_000)
+        let window = WatchLinkWindow { now }
+        #expect(!window.isOpen)
+        window.open()
+        #expect(window.isOpen)
+        now += WatchLinkWindow.duration - 1
+        #expect(window.isOpen)
+        now += 1
+        #expect(!window.isOpen)
+        window.open()
+        window.close()
+        #expect(!window.isOpen)
     }
 }

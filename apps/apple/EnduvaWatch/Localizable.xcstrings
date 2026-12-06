@@ -58,13 +58,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verbindung fehlgeschlagen. Öffne Enduva auf dem iPhone und versuche es erneut."
+            "value" : "Verbindung fehlgeschlagen. Tippe auf dem iPhone im Profil auf „Apple Watch verbinden“ und versuche es erneut."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't connect. Open Enduva on your iPhone and try again."
+            "value" : "Couldn't connect. On your iPhone, tap Connect Apple Watch in your profile and try again."
           }
         }
       }
@@ -109,13 +109,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Melde dich auf dem iPhone bei Enduva an und halte es in der Nähe. Die Watch erhält dann eine eigene Anmeldung und funktioniert auch ohne iPhone."
+            "value" : "Öffne Enduva auf dem iPhone, tippe im Profil auf „Apple Watch verbinden“ und halte es in der Nähe. Die Watch erhält dann eine eigene Anmeldung und funktioniert auch ohne iPhone."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign in to Enduva on your iPhone and keep it nearby. The Watch then gets its own sign-in and also works without the iPhone."
+            "value" : "On your iPhone, open Enduva and tap Connect Apple Watch in your profile, then keep it nearby. The Watch then gets its own sign-in and works without the iPhone."
           }
         }
       }

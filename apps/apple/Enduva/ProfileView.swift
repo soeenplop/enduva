@@ -5,6 +5,7 @@ import SwiftUI
 /// the profile (read-only here, edited in onboarding and on the web), devices, consents, data export (on the web),
 /// about and licences, sign-out and account deletion. `MainView` loads the profile and handles onboarding.
 struct ProfileView: View {
+    @Environment(\.watchLink) private var watchLink
     let auth: AuthModel
     let email: String
     let result: ProfileResult?
@@ -51,7 +52,14 @@ struct ProfileView: View {
                         SettingsRow(title: "licenses.title", systemImage: "chevron.right")
                     }
                 }
-                Button("signOut") { Task { await auth.signOut(revokingDevices: true) } }.buttonStyle(.fjordSecondary)
+                if let watchLink, watchLink.isSupported {
+                    FjordCard(spacing: 8) {
+                        CardTitle(text: "watch.connect.title")
+                        Text("watch.connect.text").font(.footnote).foregroundStyle(Palette.muted)
+                        Button("watch.connect") { watchLink.connect() }.buttonStyle(.fjordSecondary)
+                    }
+                }
+                Button("signOut") { Task { await auth.signOut(revoking: .otherDevices) } }.buttonStyle(.fjordSecondary)
                 FjordCard(spacing: 8) {
                     Text("delete.title").font(.manrope(18, relativeTo: .headline)).foregroundStyle(Palette.danger)
                         .accessibilityAddTraits(.isHeader)

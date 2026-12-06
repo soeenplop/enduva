@@ -49,7 +49,8 @@ struct EnduvaApp: App {
 
     private var root: some View {
         RootView(auth: auth, consents: consents, healthSync: healthSync).fjordDefaults()
-            // A new sign-in hands the paired Watch its link code (ADR-0005).
+            .environment(\.watchLink, watchLink)
+            // A new sign-in opens the Watch linking window and hands the paired Watch its code (ADR-0005).
             .onChange(of: auth.state) { old, new in
                 if old == .signedOut, new != .signedOut { watchLink.signedIn() }
             }

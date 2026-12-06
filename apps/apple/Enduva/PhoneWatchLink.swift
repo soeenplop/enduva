@@ -1,14 +1,26 @@
 import EnduvaKit
 import Foundation
+import SwiftUI
 import WatchConnectivity
 
-/// The iPhone's end of the Watch link (ADR-0005): answers the Watch's request for a link code, pushes a code when the
-/// user signs in, and tells the Watch to wipe whenever this session ends. Codes travel only over WatchConnectivity,
-/// which talks to this app on the paired Watch only.
+extension EnvironmentValues {
+    /// The Watch link, for "Connect Apple Watch" in the profile (ADR-0005); nil in previews and fixtures.
+    @Entry var watchLink: PhoneWatchLink?
+}
+
+/// The iPhone's end of the Watch link (ADR-0005): hands the Watch a link code while the user has a linking window open
+/// (after signing in, or after "Connect Apple Watch"), and tells the Watch to wipe whenever this session ends, retrying
+/// until WatchConnectivity has taken the sign-out. Codes travel only over WatchConnectivity, which talks to this app on
+/// the paired Watch only.
 @MainActor
 final class PhoneWatchLink: NSObject {
     private let auth: AuthModel
     private let session: WCSession?
+    private let outbox = WatchSignOutOutbox()
+    private let window = WatchLinkWindow()
+
+    /// Whether this iPhone can talk to a Watch at all.
+    var isSupported: Bool { session != nil }
 
     init(auth: AuthModel) {
         self.auth = auth
@@ -19,8 +31,16 @@ final class PhoneWatchLink: NSObject {
         session?.activate()
     }
 
-    /// After a sign-in: hands the Watch a code right away if it is there to take it.
+    /// After a sign-in: opens the linking window and hands the Watch a code right away if it is there to take it.
     func signedIn() {
+        connect()
+    }
+
+    /// The user asked to link the Watch ("Connect Apple Watch" in the profile): opens the linking window; a reachable
+    /// Watch gets its code now, otherwise it asks for one when it next comes up.
+    func connect() {
+        guard auth.state != .signedOut else { return }
+        window.open()
         guard let session, session.activationState == .activated, session.isWatchAppInstalled, session.isReachable
         else { return }
         Task {
@@ -30,17 +50,31 @@ final class PhoneWatchLink: NSObject {
         }
     }
 
-    /// The session ended here: the application context reaches the Watch even after a disconnect, the message wipes
-    /// a reachable Watch at once.
+    /// The session ended here: no more codes, and the Watch must wipe. The sign-out is kept until WatchConnectivity
+    /// takes it (the application context reaches the Watch even after a disconnect); a reachable Watch also gets it at
+    /// once.
     private func sessionEnded() {
-        guard let session, session.activationState == .activated, session.isWatchAppInstalled else { return }
-        let message = WatchLinkMessage.signedOut(at: Date()).dictionary
-        try? session.updateApplicationContext(message)
-        if session.isReachable { session.sendMessage(message, replyHandler: nil, errorHandler: nil) }
+        window.close()
+        let at = Date()
+        outbox.record(at)
+        publishSignOut()
+        if let session, session.activationState == .activated, session.isReachable {
+            session.sendMessage(WatchLinkMessage.signedOut(at: at).dictionary, replyHandler: nil, errorHandler: nil)
+        }
+    }
+
+    /// Publishes a pending sign-out as the application context, if WatchConnectivity can take it now.
+    fileprivate func publishSignOut() {
+        outbox.flush { message in
+            guard let session, session.activationState == .activated, session.isWatchAppInstalled else {
+                throw WCError(.watchAppNotInstalled)
+            }
+            try session.updateApplicationContext(message.dictionary)
+        }
     }
 
     private func reply(to message: WatchLinkMessage?) async -> WatchLinkMessage {
-        guard message == .requestLink, auth.state != .signedOut else { return .unavailable }
+        guard message == .requestLink, auth.state != .signedOut, window.isOpen else { return .unavailable }
         return await auth.createWatchLink()
     }
 }
@@ -48,9 +82,22 @@ final class PhoneWatchLink: NSObject {
 /// WatchConnectivity calls back on a background queue; the dictionaries are decoded there and only Sendable values
 /// cross to the main actor.
 extension PhoneWatchLink: WCSessionDelegate {
+    /// A sign-out recorded before activation (or whose update failed) goes out now.
     nonisolated func session(
         _ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: (any Error)?
-    ) {}
+    ) {
+        guard activationState == .activated else { return }
+        Task { @MainActor in self.publishSignOut() }
+    }
+
+    /// The Watch app was installed, or a Watch paired: retry a pending sign-out.
+    nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
+        Task { @MainActor in self.publishSignOut() }
+    }
+
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        Task { @MainActor in self.publishSignOut() }
+    }
 
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
 

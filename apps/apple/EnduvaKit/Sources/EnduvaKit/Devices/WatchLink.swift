@@ -69,12 +69,16 @@ extension AuthModel {
 /// The Watch's side of its device session (ADR-0005): exchanges a link code from the iPhone for its own session,
 /// which `AuthModel` keeps in the Watch's Keychain and refreshes at Auth on its own, and wipes it when the iPhone
 /// signs out, when the API refuses it (`401`, e.g. `device_revoked`) or when Auth no longer refreshes it.
+///
+/// Every sign-out the iPhone reports is recorded, also while the Watch is unlinked: a code the iPhone issued at or
+/// before the latest sign-out is never exchanged, and an exchange whose answer arrives after a newer sign-out is
+/// revoked again instead of kept.
 @MainActor @Observable
 public final class WatchDeviceSession {
     public enum Status: Equatable, Sendable {
         case idle
         case linking
-        /// The exchange failed (expired or used code, no network): ask the iPhone again.
+        /// The exchange failed (expired or used code, no network, or the iPhone signed out meanwhile): link again.
         case failed
     }
 
@@ -86,6 +90,10 @@ public final class WatchDeviceSession {
     /// When the iPhone issued the code of the current session (its clock). A sign-out at or before it is older than
     /// this session and doesn't wipe it.
     static let linkIssuedAtKey = "enduva.watch.linkIssuedAt"
+    /// The latest sign-out the iPhone reported (its clock), kept while signed out too.
+    static let lastSignOutKey = "enduva.watch.lastSignOutAt"
+    /// The API's ID of this Watch's device, so the wipe can revoke it.
+    static let deviceIdKey = "enduva.watch.deviceId"
 
     public init(auth: AuthModel, defaults: UserDefaults = .standard, deviceName: String = "Apple Watch") {
         self.auth = auth
@@ -100,12 +108,28 @@ public final class WatchDeviceSession {
         set { defaults.set(newValue, forKey: Self.linkIssuedAtKey) }
     }
 
+    private var lastSignOut: Date? {
+        get { defaults.object(forKey: Self.lastSignOutKey) as? Date }
+        set { defaults.set(newValue, forKey: Self.lastSignOutKey) }
+    }
+
+    private var deviceId: String? {
+        get { defaults.string(forKey: Self.deviceIdKey) }
+        set { defaults.set(newValue, forKey: Self.deviceIdKey) }
+    }
+
+    /// Whether the iPhone signed out at or after `issuedAt`, so a code issued then is void.
+    private func signedOut(since issuedAt: Date) -> Bool {
+        lastSignOut.map { $0 >= issuedAt } ?? false
+    }
+
     /// Handles a message from the iPhone.
     public func receive(_ message: WatchLinkMessage) async {
         switch message {
         case .link(let code, let issuedAt):
             await exchange(code, issuedAt: issuedAt)
         case .signedOut(let at):
+            if lastSignOut.map({ at > $0 }) ?? true { lastSignOut = at }
             guard isSignedIn, linkIssuedAt.map({ at > $0 }) ?? true else { return }
             await wipe()
         case .unavailable:
@@ -126,25 +150,43 @@ public final class WatchDeviceSession {
         auth.sessionRejected(session)
     }
 
-    /// Ends the session here, then at Auth (best effort): `AuthModel.signOut` clears the Keychain first.
+    /// Ends the session here, then revokes this device at the API (which ends its Auth session too) and signs out at
+    /// Auth, best effort: `AuthModel.signOut` clears the Keychain first. Revoking keeps a Watch wiped while the
+    /// iPhone's revoke-all couldn't run from staying an active device.
     public func wipe() async {
+        let device = deviceId
         linkIssuedAt = nil
-        await auth.signOut()
+        deviceId = nil
+        await auth.signOut(revoking: device.map { .device(id: $0) } ?? .none)
     }
 
     private func exchange(_ code: String, issuedAt: Date) async {
         // A signed-in Watch ignores codes: the iPhone only sends a new one after its own sign-out wiped this session.
+        // A code from before the latest sign-out is void.
         guard !isSignedIn, status != .linking else { return }
+        guard !signedOut(since: issuedAt) else {
+            status = .failed
+            return
+        }
         status = .linking
         let client = auth.config.api.client { nil }
         let body = Components.Schemas.DeviceExchange(code: code, name: deviceName)
         guard case .created(let created) = try? await client.exchangeDeviceLink(body: .json(body)),
-            let session = try? created.body.json, !isSignedIn
+            let session = try? created.body.json
         else {
             status = .failed
             return
         }
+        // The iPhone signed out while the exchange ran (or another session started): don't keep these tokens, and
+        // revoke the device, which also ends its session at Auth.
+        guard !isSignedIn, !signedOut(since: issuedAt) else {
+            let bearer = session.accessToken
+            _ = try? await auth.config.api.client { bearer }.revokeDevice(path: .init(id: session.deviceId))
+            status = isSignedIn ? .idle : .failed
+            return
+        }
         linkIssuedAt = issuedAt
+        deviceId = session.deviceId
         auth.signIn(deviceTokens: session.accessToken, refreshToken: session.refreshToken, expiresAt: session.expiresAt)
         status = .idle
     }

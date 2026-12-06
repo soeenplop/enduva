@@ -7,6 +7,15 @@ public enum AuthSessionError: Error, Equatable, Sendable {
     case sessionEnded
 }
 
+/// Which devices a sign-out revokes at the API before it ends the session at Auth (ADR-0005).
+public enum DeviceRevocation: Equatable, Sendable {
+    case none
+    /// The iPhone's sign-out: every other device of the account (`POST /v1/devices/revoke-all`).
+    case otherDevices
+    /// The Watch's wipe: its own device (`DELETE /v1/devices/{id}`).
+    case device(id: String)
+}
+
 /// The app's session: signed out, or signed in with tokens kept in a `TokenStore`. Hands the API client an access
 /// token that is refreshed shortly before it expires, one refresh at a time (Auth rotates refresh tokens, so two
 /// parallel refreshes would end the session).
@@ -72,10 +81,11 @@ public final class AuthModel {
     /// reached, tokens already issued stay valid at the API until they expire (at most an hour), as on the web.
     /// Auth's logout needs a valid bearer, so an expiring access token is refreshed first (joining a refresh already in
     /// flight); the fresh tokens are only used for the logout and never stored. If that refresh fails, the old token
-    /// is still used while it hasn't expired. With `revokingDevices` (the iPhone's sign-out, ADR-0005) the same bearer
-    /// first revokes the account's other devices, so a linked Watch is locked out server side; if the API can't be
-    /// reached, the local sign-out still completes and the Watch is wiped over WatchConnectivity.
-    public func signOut(revokingDevices: Bool = false) async {
+    /// is still used while it hasn't expired. With `revoking` the same bearer first revokes devices at the API, which
+    /// also ends their sessions at Auth (ADR-0005): the iPhone's sign-out revokes the account's other devices, so a
+    /// linked Watch is locked out server side; the Watch's wipe revokes its own device, so it doesn't stay active. If
+    /// the API can't be reached, the local sign-out still completes (the Watch is then wiped over WatchConnectivity).
+    public func signOut(revoking: DeviceRevocation = .none) async {
         guard let ended = tokens else { return end() }
         let inFlight = refreshing
         end()
@@ -88,10 +98,12 @@ public final class AuthModel {
                 return
             }
         }
-        if revokingDevices {
-            let revoking = bearer
-            let client = config.api.client { revoking }
-            _ = try? await client.revokeAllDevices()
+        let revokingBearer = bearer
+        let client = config.api.client { revokingBearer }
+        switch revoking {
+        case .none: break
+        case .otherDevices: _ = try? await client.revokeAllDevices()
+        case .device(let id): _ = try? await client.revokeDevice(path: .init(id: id))
         }
         try? await auth.signOut(accessToken: bearer)
     }
