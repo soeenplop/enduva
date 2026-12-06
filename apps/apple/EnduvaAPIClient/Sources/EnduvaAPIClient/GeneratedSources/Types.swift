@@ -229,6 +229,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/exercises/{id}`.
     /// - Remark: Generated from `#/paths//v1/exercises/{id}/delete(deleteExercise)`.
     func deleteExercise(_ input: Operations.deleteExercise.Input) async throws -> Operations.deleteExercise.Output
+    /// The user’s progress on an exercise: per-workout bests and all-time records
+    ///
+    /// Works without the health-data consent, like the other workout reads.
+    ///
+    /// - Remark: HTTP `GET /v1/exercises/{id}/progress`.
+    /// - Remark: Generated from `#/paths//v1/exercises/{id}/progress/get(getExerciseProgress)`.
+    func getExerciseProgress(_ input: Operations.getExerciseProgress.Input) async throws -> Operations.getExerciseProgress.Output
     /// The user’s routinefolders
     ///
     /// - Remark: HTTP `GET /v1/routine-folders`.
@@ -326,9 +333,9 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/devices/{id}`.
     /// - Remark: Generated from `#/paths//v1/devices/{id}/delete(revokeDevice)`.
     func revokeDevice(_ input: Operations.revokeDevice.Input) async throws -> Operations.revokeDevice.Output
-    /// Revoke every other device and pending link code (iPhone sign-out)
+    /// Revoke every other device and pending link code, and end this session (iPhone sign-out)
     ///
-    /// Called by the iPhone before it ends its own session at Auth: every active device of the account except the requesting session’s is revoked, and pending Watch link codes are deleted.
+    /// Called by the iPhone when it signs out, before its Auth logout: pending Watch link codes are deleted, every other active device of the account is revoked, and the requesting session itself is ended at Auth, all in one transaction. Its later Auth logout then finds no session.
     ///
     /// - Remark: HTTP `POST /v1/devices/revoke-all`.
     /// - Remark: Generated from `#/paths//v1/devices/revoke-all/post(revokeAllDevices)`.
@@ -888,6 +895,21 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// The user’s progress on an exercise: per-workout bests and all-time records
+    ///
+    /// Works without the health-data consent, like the other workout reads.
+    ///
+    /// - Remark: HTTP `GET /v1/exercises/{id}/progress`.
+    /// - Remark: Generated from `#/paths//v1/exercises/{id}/progress/get(getExerciseProgress)`.
+    public func getExerciseProgress(
+        path: Operations.getExerciseProgress.Input.Path,
+        headers: Operations.getExerciseProgress.Input.Headers = .init()
+    ) async throws -> Operations.getExerciseProgress.Output {
+        try await getExerciseProgress(Operations.getExerciseProgress.Input(
+            path: path,
+            headers: headers
+        ))
+    }
     /// The user’s routinefolders
     ///
     /// - Remark: HTTP `GET /v1/routine-folders`.
@@ -1119,9 +1141,9 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// Revoke every other device and pending link code (iPhone sign-out)
+    /// Revoke every other device and pending link code, and end this session (iPhone sign-out)
     ///
-    /// Called by the iPhone before it ends its own session at Auth: every active device of the account except the requesting session’s is revoked, and pending Watch link codes are deleted.
+    /// Called by the iPhone when it signs out, before its Auth logout: pending Watch link codes are deleted, every other active device of the account is revoked, and the requesting session itself is ended at Auth, all in one transaction. Its later Auth logout then finds no session.
     ///
     /// - Remark: HTTP `POST /v1/devices/revoke-all`.
     /// - Remark: Generated from `#/paths//v1/devices/revoke-all/post(revokeAllDevices)`.

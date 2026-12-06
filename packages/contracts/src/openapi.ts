@@ -48,6 +48,7 @@ import {
   TrainingLoadQuery,
 } from './training-load.js';
 import {
+  ExerciseProgress,
   Routine,
   RoutineData,
   RoutineFolder,
@@ -745,6 +746,23 @@ export const openApiDocument = createDocument(
           },
         },
       },
+      '/v1/exercises/{id}/progress': {
+        get: {
+          operationId: 'getExerciseProgress',
+          summary: 'The user’s progress on an exercise: per-workout bests and all-time records',
+          description: 'Works without the health-data consent, like the other workout reads.',
+          requestParams: { path: exerciseId },
+          responses: {
+            '200': json(
+              'The progress (empty without logged sets)',
+              ExerciseProgress,
+              z.object({ 'Cache-Control': noStore }),
+            ),
+            '400': problem('`bad_request`: invalid id'),
+            ...authenticatedErrors,
+          },
+        },
+      },
       '/v1/routine-folders': routineFolderPaths.collection,
       '/v1/routine-folders/{id}': routineFolderPaths.item,
       '/v1/routines': routinePaths.collection,
@@ -857,9 +875,9 @@ export const openApiDocument = createDocument(
       '/v1/devices/revoke-all': {
         post: {
           operationId: 'revokeAllDevices',
-          summary: 'Revoke every other device and pending link code (iPhone sign-out)',
+          summary: 'Revoke every other device and pending link code, and end this session (iPhone sign-out)',
           description:
-            'Called by the iPhone before it ends its own session at Auth: every active device of the account except the requesting session’s is revoked, and pending Watch link codes are deleted.',
+            'Called by the iPhone when it signs out, before its Auth logout: pending Watch link codes are deleted, every other active device of the account is revoked, and the requesting session itself is ended at Auth, all in one transaction. Its later Auth logout then finds no session.',
           responses: {
             '204': { description: 'Revoked', headers: z.object({ 'Cache-Control': noStore }) },
             ...authenticatedErrors,

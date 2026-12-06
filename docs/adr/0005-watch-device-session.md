@@ -30,7 +30,8 @@ the rules around the code and the revocation.
 - A new code **replaces** the account's earlier codes (they are deleted), so at most one is pending.
 - A code is **bound to the iPhone session that created it** (`auth_session_id`): it only redeems while that session
   still exists and hasn't expired at Auth. A sign-out at Auth therefore ends the code even when the API never got the
-  revoke-all (offline, or a code created concurrently with it).
+  revoke-all (offline, or a code created concurrently with it). Registration checks it again (see Minting), so a
+  sign-out while the Watch's session is minted also ends the code.
 - Creating a code, registering a Watch and revoking devices **serialise per account** (a transaction-scoped advisory
   lock on the user ID), so concurrent requests can't leave two pending codes, slip a code past a revoke-all, or exceed
   the Watch limit.
@@ -51,7 +52,13 @@ The exchange is public (the Watch has no session yet). The API:
 3. verifies the new access token like any other (JWKS, issuer, audience, claims) and checks its `sub` is the code's
    user;
 4. registers it as a `watch` device **as that user**, in a transaction that runs the normal session and account check
-   first and deletes the consumed code row (which must still exist, see Revocation);
+   first, then takes the account-status lock (shared, the lock account deletion takes exclusively) and the account's
+   device lock, deletes the consumed code row (which must still exist, see Revocation) and checks again that the
+   iPhone session that created the code still exists and the account is active with no deletion requested
+   (`app.lock_device_link_issuer()`). That check takes a key-share lock on the iPhone's `auth.sessions` row, so an
+   Auth logout of that session waits for the registration to commit. A deletion or iPhone sign-out therefore either
+   happens before the registration, which then fails with `400 link_code_invalid`, or after it, and revokes the
+   Watch like any other linked one;
 5. returns the tokens and the device ID to the Watch. If any step after 2 fails, the API ends the new session at Auth
    (`logout`, best effort) and answers an error.
 
@@ -92,8 +99,9 @@ revoked Watch can't change anything at Auth.
 That is the same power the iPhone's own session has, and the iPhone's tokens are the more exposed of the two. A hard
 boundary needs a credential Auth itself restricts: Supabase's OAuth-server sessions are refused on `/user`, `/factors`
 and `/logout`, and an API-issued Watch token would never reach Auth. Both mean a different session model and are a
-follow-up, as is Auth's `password_changed` notification email (a hosted-project setting). The lead accepts the
-residual risk for G1 under W12 (Sol reviewed it in PR #400); the owner can overrule it in the PR.
+follow-up ([#406](https://github.com/soeenplop/enduva/issues/406)), as is Auth's `password_changed` notification email
+(a hosted-project setting). **The lead, not the owner, accepted this residual risk** for G1 under W12 (Sol reviewed it
+in PR #400); the owner can overrule it at any time, and #406 tracks the hard boundary.
 
 ### On the Watch
 
@@ -112,10 +120,12 @@ again on the iPhone.
 ### Revocation
 
 - **Sign-out (or account switch, which signs out first) on the iPhone** calls `POST /v1/devices/revoke-all` before it
-  ends its own Auth session. That revokes every active device of the account except the caller's own session and
-  deletes pending link codes. The code is deleted first, and a registration needs its consumed code row, so a Watch
-  whose exchange races the sign-out either is registered before the revocation (and revoked by it) or fails to
-  register. The iPhone also tells the Watch over WatchConnectivity (application context, so it arrives even after a
+  signs out at Auth. In one transaction that deletes pending link codes, revokes every other active device of the
+  account and **ends the calling session at Auth** (`app.end_current_session()`). The code is deleted first, and a
+  registration needs its consumed code row, so a Watch whose exchange races the sign-out either is registered before
+  the revocation (and revoked by it) or fails to register. Because the calling session ends in the same commit, it
+  can't create or complete another link between the revoke-all and its Auth logout (which then has nothing to end,
+  and the iPhone ignores its `session_not_found`). The iPhone also tells the Watch over WatchConnectivity (application context, so it arrives even after a
   disconnect) to wipe. It keeps the sign-out (with its original time) until WatchConnectivity has accepted it, and
   publishes it again when the session activates or the Watch app becomes available, so a sign-out before activation or
   a failed update isn't lost; the original time keeps a retried wipe from wiping a newer link.
@@ -123,8 +133,10 @@ again on the iPhone.
 - **Account deletion** already revokes every device and makes the session check answer `device_revoked` (0.13b).
 - **Revoking a device ends its session at Auth.** A trigger on `app.devices` (`app.end_revoked_device_session()`,
   SECURITY DEFINER, owned by the migration role) deletes the device's row in `auth.sessions` when `revoked_at` is set,
-  in the same transaction; its refresh tokens go with it (foreign-key cascade). The caller's own session and the
-  account's other sessions are untouched.
+  in the same transaction; its refresh tokens go with it (foreign-key cascade). Only revoked devices' sessions end:
+  a single revocation ends that device's session, which is the caller's own when the Watch revokes itself on a wipe;
+  account deletion ends every registered device's session; revoke-all ends every other device's session and, as
+  above, the caller's. Unregistered sessions of the account (e.g. another signed-in iPhone or the web) stay.
 - A revoked device's session fails the session check on **every** request (`401 device_revoked`; the check looks at the
   device row before the Auth session), and Auth refuses its refresh token. The Watch wipes its tokens and local account data on `401 device_revoked`, on a
   refresh token Auth rejects, and on the iPhone's wipe message. On the wipe message it clears its Keychain, then revokes
@@ -143,8 +155,8 @@ again on the iPhone.
 
 ## Consequences
 
-- Two more `SECURITY DEFINER` functions owned by the migration role (the consume and the revocation trigger); the
-  catalog test pins them.
+- Four more `SECURITY DEFINER` functions owned by the migration role (the consume, the revocation trigger, the
+  registration's issuer check and the sign-out's session end); the catalog test pins them.
 - `app.device_links` is not exported (hashes of short-lived codes, no data about the user) and goes with the account.
 - The real-device checks of the architecture remain manual: setup, token expiry with the phone off, recovery after
   revocation, and a revoked, disconnected Watch with an unexpired token getting no private data.

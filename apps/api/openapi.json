@@ -4246,6 +4246,116 @@
         }
       }
     },
+    "/v1/exercises/{id}/progress": {
+      "get": {
+        "operationId": "getExerciseProgress",
+        "summary": "The user’s progress on an exercise: per-workout bests and all-time records",
+        "description": "Works without the health-data consent, like the other workout reads.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The progress (empty without logged sets)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseProgress"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/routine-folders": {
       "get": {
         "operationId": "listRoutineFolders",
@@ -6450,8 +6560,8 @@
     "/v1/devices/revoke-all": {
       "post": {
         "operationId": "revokeAllDevices",
-        "summary": "Revoke every other device and pending link code (iPhone sign-out)",
-        "description": "Called by the iPhone before it ends its own session at Auth: every active device of the account except the requesting session’s is revoked, and pending Watch link codes are deleted.",
+        "summary": "Revoke every other device and pending link code, and end this session (iPhone sign-out)",
+        "description": "Called by the iPhone when it signs out, before its Auth logout: pending Watch link codes are deleted, every other active device of the account is revoked, and the requesting session itself is ended at Auth, all in one transaction. Its later Auth logout then finds no session.",
         "responses": {
           "204": {
             "description": "Revoked",
@@ -10455,6 +10565,121 @@
           "force",
           "aliases",
           "instructions"
+        ]
+      },
+      "ExerciseProgress": {
+        "type": "object",
+        "properties": {
+          "exerciseId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExerciseProgressSession"
+            },
+            "description": "Oldest first, one per workout"
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExerciseProgressRecord"
+            },
+            "description": "At most one per kind"
+          }
+        },
+        "required": [
+          "exerciseId",
+          "sessions",
+          "records"
+        ]
+      },
+      "ExerciseProgressSession": {
+        "type": "object",
+        "properties": {
+          "workoutId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "estOneRepMaxKg": {
+            "description": "Best estimated 1RM (Epley, sets of 1–12 reps)",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "maxWeightKg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "volumeKg": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Weight × reps over the working sets"
+          },
+          "maxReps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "workoutId",
+          "startedAt",
+          "estOneRepMaxKg",
+          "maxWeightKg",
+          "volumeKg",
+          "maxReps"
+        ]
+      },
+      "ExerciseProgressRecord": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/StrengthRecordKind"
+          },
+          "value": {
+            "type": "number",
+            "description": "kg, or reps for `max_reps`"
+          },
+          "workoutId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "achievedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "kind",
+          "value",
+          "workoutId",
+          "achievedAt"
+        ]
+      },
+      "StrengthRecordKind": {
+        "type": "string",
+        "enum": [
+          "max_weight",
+          "est_1rm",
+          "max_volume_set",
+          "max_reps"
         ]
       },
       "RoutineFolderList": {

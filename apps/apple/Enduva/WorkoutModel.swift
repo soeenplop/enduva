@@ -31,11 +31,17 @@ final class WorkoutModel {
     @ObservationIgnored let catalog: ExerciseCatalog
     /// Sends the outbox and pulls; returns once the sync is done or gave up (offline).
     @ObservationIgnored private let sync: @MainActor () async -> Void
+    /// Shows the running workout as a Live Activity, or ends it with nil (`WorkoutLiveActivity`).
+    @ObservationIgnored private let liveActivity: @MainActor (WorkoutActivityContent?) -> Void
 
-    init(logger: WorkoutLogger, catalog: ExerciseCatalog, sync: @escaping @MainActor () async -> Void) {
+    init(
+        logger: WorkoutLogger, catalog: ExerciseCatalog, sync: @escaping @MainActor () async -> Void,
+        liveActivity: @escaping @MainActor (WorkoutActivityContent?) -> Void = { _ in }
+    ) {
         self.logger = logger
         self.catalog = catalog
         self.sync = sync
+        self.liveActivity = liveActivity
     }
 
     func load() async {
@@ -48,6 +54,12 @@ final class WorkoutModel {
         history = (try? await logger.history()) ?? []
         routines = (try? await logger.routines()) ?? []
         names = await catalog.names()
+        showLiveActivity()
+    }
+
+    /// Hands the workout in progress, or none, to the Live Activity.
+    private func showLiveActivity() {
+        liveActivity(active.map { WorkoutActivityContent($0, names: names, restEnds: restEnds) })
     }
 
     /// Syncs, then shows what the server has (e.g. a workout logged on another device).
@@ -57,6 +69,18 @@ final class WorkoutModel {
     }
 
     func name(of exercise: LoggedExercise) -> String? { exercise.exerciseId.flatMap { names[$0] } }
+
+    /// The catalog exercises of the finished workouts, most recently done first: the ones with progress to show.
+    var loggedExercises: [UUID] {
+        var seen = Set<UUID>()
+        return history.flatMap(\.exercises).filter { $0.sets.contains(where: \.isCompleted) }
+            .compactMap(\.exerciseId).filter { seen.insert($0).inserted }
+    }
+
+    /// The exercise's per-workout bests and records over the finished workouts on this device.
+    func progress(of exerciseId: UUID) -> ExerciseProgress {
+        ExerciseProgress(exerciseId: exerciseId, history: history)
+    }
 
     func start(_ routine: SyncItem<RoutineData>?, title: String) async {
         await change { _ = try await $0.start(title: routine?.payload.name ?? title, routine: routine) }
@@ -124,15 +148,22 @@ final class WorkoutModel {
         exercise.exerciseId.flatMap { previous[$0] } ?? []
     }
 
-    func startRest(_ duration: TimeInterval) { restEnds = .now.addingTimeInterval(duration) }
+    func startRest(_ duration: TimeInterval) {
+        restEnds = .now.addingTimeInterval(duration)
+        showLiveActivity()
+    }
 
     /// Moves the end of the running rest, e.g. by ±15 s.
     func extendRest(by seconds: TimeInterval) {
         guard let restEnds else { return }
         self.restEnds = max(.now, restEnds.addingTimeInterval(seconds))
+        showLiveActivity()
     }
 
-    func skipRest() { restEnds = nil }
+    func skipRest() {
+        restEnds = nil
+        showLiveActivity()
+    }
 
     /// The rest the workout's routine sets for this exercise, or the default.
     func rest(for exercise: LoggedExercise) -> TimeInterval {

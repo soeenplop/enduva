@@ -25,6 +25,7 @@ import {
 import { type Database, type Transaction, withPublicApiTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
+import { lockAccountStatus } from '../account-deletion/purge.js';
 import { Public } from '../auth/auth.guard.js';
 import { TokenVerifier } from '../auth/token-verifier.js';
 import { DATABASE } from '../db/database.js';
@@ -128,10 +129,11 @@ export class DevicesController {
   }
 
   /**
-   * The iPhone's sign-out (ADR-0005 → Revocation): deletes pending link codes first, then revokes every other active
-   * device, and the database ends their sessions at Auth. Serialised with code creation and registration per account,
-   * so a registration either commits first (and its device is revoked here) or finds no code and fails, and a code
-   * created after this one still dies with the iPhone's Auth session, which signs out next.
+   * The iPhone's sign-out (ADR-0005 → Revocation): deletes pending link codes first, revokes every other active device
+   * (the database ends their sessions at Auth), and ends the calling session at Auth too, all in one transaction.
+   * Serialised with code creation and registration per account, so a registration either commits first (and its
+   * device is revoked here) or finds no code and fails. From the commit on, the calling session can't create a code,
+   * and one it created concurrently can't be registered, so nothing links before the iPhone's own Auth logout.
    */
   @Post('revoke-all')
   @HttpCode(204)
@@ -143,6 +145,7 @@ export class DevicesController {
       sql`update app.devices set revoked_at = now()
           where revoked_at is null and auth_session_id <> ${sessionOf(request)}::uuid`,
     );
+    await tx.execute(sql`select app.end_current_session()`);
   }
 
   /**
@@ -175,7 +178,9 @@ export class DevicesController {
   /**
    * Exchanges a link code for the Watch's own session (ADR-0005 → Minting): consume the code, mint a session at Auth,
    * verify its access token like any other, and register it as a Watch of the code's account (with the session and
-   * account check first). If anything fails after the mint, the new session is ended at Auth again.
+   * account check first). Registration re-checks, under the account's locks, that the iPhone session that created the
+   * code still exists and the account is active and not being deleted. If anything fails after the mint, the new
+   * session is ended at Auth again.
    */
   @Public()
   @Post('exchange')
@@ -205,12 +210,22 @@ export class DevicesController {
       });
       if (claims.sub !== link.userId) throw new ProblemException('device_link_unavailable');
       const deviceId = await withRequestUser(this.db, claims, async (tx) => {
+        // Account status first (lock order of src/account-deletion/purge.ts): a deletion request either committed
+        // before, and the issuer check below sees it, or waits for this registration and then revokes the Watch.
+        await lockAccountStatus(tx, 'shared');
         await lockAccountDevices(tx);
-        const { rows: used } = await tx.execute(
-          sql`delete from app.device_links where id = ${link.linkId} and consumed_at is not null returning id`,
+        const { rows: used } = await tx.execute<{ auth_session_id: string }>(
+          sql`delete from app.device_links where id = ${link.linkId} and consumed_at is not null
+              returning auth_session_id`,
         );
         // Signed out (or a newer code) since the consume: the code is gone, so this Watch isn't registered.
         if (used.length === 0) throw new ProblemException('link_code_invalid');
+        // The issuing iPhone session ended at Auth while the session was minted, or the account was deleted meanwhile.
+        // Locks that session's row, so its logout waits for this commit (device_link_registration migration).
+        const { rows: issuer } = await tx.execute<{ active: boolean }>(
+          sql`select app.lock_device_link_issuer(${used[0]!.auth_session_id}::uuid) as active`,
+        );
+        if (issuer[0]?.active !== true) throw new ProblemException('link_code_invalid');
         if ((await activeWatches(tx)) >= DEVICE_MAX_WATCHES) throw new ProblemException('device_limit');
         const { rows } = await tx.execute<{ id: string }>(
           sql`insert into app.devices (user_id, kind, name, auth_session_id, last_seen_at)
