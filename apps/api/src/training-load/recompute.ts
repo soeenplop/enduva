@@ -9,10 +9,11 @@ import { parseStream, STREAM_BUCKET, streamObjectPath } from '../activities/stre
 import type { Storage } from '../storage/storage.js';
 import { refreshActivityLoad } from './activity-load.js';
 import { thresholdsOn, thresholdsVersion } from './thresholds.js';
+import { refreshWorkoutLoad } from './workout-load.js';
 
-// The recompute job (task 1.12b, ADR-0006): drains `app.training_load_recompute`, which every load-changing write
-// fills (an activity, its stream, a threshold). Per user it refreshes the stale activity loads from the requested day
-// on, then rewrites the daily series with CTL, ATL and TSB from that day to today.
+// The recompute job (tasks 1.12b and 2.12, ADR-0006): drains `app.training_load_recompute`, which every load-changing
+// write fills (an activity, its stream, a workout, a threshold). Per user it refreshes the stale activity and workout
+// loads from the requested day on, then rewrites the daily series with CTL, ATL and TSB from that day to today.
 
 /** Users per run; the rest wait for the next. */
 const USERS_PER_RUN = 50;
@@ -24,8 +25,8 @@ async function readStream(storage: Storage, userId: string, activityId: string, 
 }
 
 /**
- * Recomputes the loads of the live activities from `from` on whose inputs changed: the activity, its stream or the
- * thresholds valid on its day.
+ * Recomputes the loads of the live activities from `from` on whose inputs changed (the activity, its stream or the
+ * thresholds valid on its day) and of the live workouts that changed.
  */
 async function refreshStale(tx: Transaction, storage: Storage, userId: string, from: string): Promise<void> {
   const { rows } = await tx.execute<{
@@ -54,6 +55,12 @@ async function refreshStale(tx: Transaction, storage: Storage, userId: string, f
     const stream = row.revision === null ? undefined : await readStream(storage, userId, row.id, row.revision);
     await refreshActivityLoad(tx, row.id, stream, false);
   }
+  const { rows: workouts } = await tx.execute<{ id: string }>(
+    sql`select w.id from app.workouts w left join app.workout_load l on l.workout_id = w.id
+        where w.deleted_at is null and app.local_date(w.started_at, w.time_zone) >= ${from}::date
+          and (l.workout_id is null or l.local_date is null or l.workout_version <> w.version)`,
+  );
+  for (const { id } of workouts) await refreshWorkoutLoad(tx, id, false);
 }
 
 /**
@@ -73,7 +80,12 @@ async function writeSeries(tx: Transaction, from: string, today: string): Promis
         from app.activity_load l join app.activities a on a.id = l.activity_id
         where a.deleted_at is null and l.load_value is not null
           and l.local_date >= ${seed?.next ?? '-infinity'}::date
-        order by l.local_date`,
+        union all
+        select l.local_date::text, l.load_value, l.method, 'strength', false
+        from app.workout_load l join app.workouts w on w.id = l.workout_id
+        where w.deleted_at is null and l.load_value is not null
+          and l.local_date >= ${seed?.next ?? '-infinity'}::date
+        order by date`,
   );
   let start = seed?.next;
   if (start === undefined) {
