@@ -22,6 +22,11 @@
 	<!-- Required by App Store Connect whenever the HealthKit entitlement is present. Enduva saves workouts it records (watch, phase 2). -->
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Enduva saves workouts you record with Enduva to Apple Health so they count toward your rings and stay in one place.</string>
+	<!-- A Watch that mirrors a strength workout launches the app in the background to receive the session (task 2.9). -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>workout-processing</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

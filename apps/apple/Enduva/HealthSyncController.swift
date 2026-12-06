@@ -48,6 +48,8 @@ final class HealthSyncController {
     @ObservationIgnored let backgroundSync: HealthKitBackgroundSync?
     /// Drops the Live Activity changes of a previous session's strength model.
     @ObservationIgnored private let liveActivity = LiveActivityGate()
+    /// The Watch's side of mirrored strength workouts (task 2.9); set at launch, nil in tests and fixtures.
+    @ObservationIgnored var workoutMirror: PhoneWorkoutMirror?
 
     init(
         healthStore: any HealthKitStoreProtocol = LiveHealthKitStore(),
@@ -317,16 +319,25 @@ extension HealthSyncController {
         await apply(report, auth: auth, consents: consents, expectedSession: session)
     }
 
-    /// The strength screens' model on the account's sync store; exercise search uses the session's client.
+    /// The strength screens' model on the account's sync store; exercise search uses the session's client. A
+    /// mirrored workout's messages from the Watch go to it.
     private func makeStrength(
         engine: SyncEngine, search: any ExerciseSearching, accountId: UUID, auth: AuthModel
     ) -> WorkoutModel {
-        WorkoutModel(
+        let model = WorkoutModel(
             logger: WorkoutLogger(engine: engine),
             catalog: ExerciseCatalog(
                 remote: search, file: try? ExerciseCatalog.file(account: accountId)),
             sync: { [weak self] in await self?.syncActivities(auth: auth) },
-            liveActivity: liveActivity.bind(), health: PhoneHealthSaver())
+            liveActivity: liveActivity.bind(), health: PhoneHealthSaver(), mirror: workoutMirror)
+        workoutMirror?.onReceive = { [weak model] message in Task { await model?.receive(message) } }
+        workoutMirror?.onConnect = { [weak model] in
+            Task {
+                await model?.load()
+                await model?.mirrorActive()
+            }
+        }
+        return model
     }
 
     /// Saves the user's edit of an activity on this device, then syncs it (`syncActivities`).

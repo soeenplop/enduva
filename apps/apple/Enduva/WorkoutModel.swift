@@ -34,17 +34,20 @@ final class WorkoutModel {
     @ObservationIgnored private let health: (any PhoneHealthSaving)?
     /// A settle in progress: the next one waits for the next refresh instead of saving the same workout twice.
     @ObservationIgnored private var settling = false
+    /// The Watch of a mirrored workout (task 2.9); nil: phone-only.
+    @ObservationIgnored private let mirror: (any WorkoutMirroring)?
 
     init(
         logger: WorkoutLogger, catalog: ExerciseCatalog, sync: @escaping @MainActor () async -> Void,
         liveActivity: @escaping @MainActor (WorkoutActivityContent?) -> Void = { _ in },
-        health: (any PhoneHealthSaving)? = nil
+        health: (any PhoneHealthSaving)? = nil, mirror: (any WorkoutMirroring)? = nil
     ) {
         self.logger = logger
         self.catalog = catalog
         self.sync = sync
         self.liveActivity = liveActivity
         self.health = health
+        self.mirror = mirror
     }
 
     func load() async {
@@ -95,9 +98,11 @@ final class WorkoutModel {
         ExerciseProgress(exerciseId: exerciseId, history: history)
     }
 
-    /// Starts a phone-only workout: the iPhone saves it to Health when it ends.
+    /// Starts a workout: mirrored when a paired Watch can be woken (it records and saves), phone-only otherwise (the
+    /// iPhone saves it to Health when it ends).
     func start(_ routine: SyncItem<RoutineData>?, title: String) async {
-        let recording = HealthSaveAuthority.phoneStart(watchAvailable: false)
+        var recording = HealthSaveAuthority.phoneStart(watchAvailable: mirror?.isWatchAvailable ?? false)
+        if recording == .mirroredFromPhone, await mirror?.wakeWatch() != true { recording = .phoneOnly }
         await change {
             _ = try await $0.start(title: routine?.payload.name ?? title, routine: routine, recording: recording)
         }
@@ -191,7 +196,13 @@ final class WorkoutModel {
     func finish() async -> LoggedWorkout? {
         await saveDrafts()
         guard let id = active?.id else { return nil }
+        let mirrored = active?.workout.recordingMode == .mirrored
         await change { try await $0.finish(id) }
+        // The Watch ends its session with this end time and saves: now if connected, otherwise once the queued finish
+        // (or its next sync) reaches it.
+        if mirrored, let mirror, let changes = try? await logger.outgoingChanges() {
+            mirror.queue(.changes(changes))
+        }
         restEnds = nil
         finished = history.first { $0.id == id }
         return finished
@@ -212,7 +223,37 @@ final class WorkoutModel {
         } catch {
             failed = true
         }
+        await mirrorActive()
         await load()
         Task { await refresh() }
+    }
+
+    // MARK: Mirrored workouts (task 2.9)
+
+    /// Hands the Watch the changes of a mirrored workout; one the iPhone started also tells a session the Watch just
+    /// started which workout it records. Repeats are harmless: the Watch adopts each change once.
+    func mirrorActive() async {
+        guard let mirror, let workout = active, workout.workout.recordingMode == .mirrored,
+            let changes = try? await logger.outgoingChanges()
+        else { return }
+        let fromPhone = workout.workout.source == .ios
+        await mirror.send(fromPhone ? .attach(workoutId: workout.id, changes: changes) : .changes(changes))
+    }
+
+    /// The Watch's changes: its sets, its finish and its Health outcome.
+    func receive(_ message: MirroredWorkoutMessage) async {
+        _ = try? await logger.adopt(message.changes)
+        await load()
+    }
+
+    /// "Health save pending": the Watch saves this workout, but its outcome hasn't arrived.
+    func isHealthSavePending(_ workout: LoggedWorkout) -> Bool {
+        health != nil && HealthSaveAuthority.phoneAction(for: workout.workout) == .pending
+    }
+
+    /// "Save to Health from iPhone", after the user confirmed the warning.
+    func saveToHealthFromPhone(_ workout: LoggedWorkout) async {
+        guard let health else { return }
+        await change { try await $0.saveFromPhone(workout.id, health: health) }
     }
 }

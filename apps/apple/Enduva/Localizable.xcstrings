@@ -3826,6 +3826,91 @@
         }
       }
     },
+    "strength.health.pending" : {
+      "comment" : "Strength history: the Apple Watch saves this workout to Health, but its outcome hasn't arrived yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichern in Health ausstehend"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health save pending"
+          }
+        }
+      }
+    },
+    "strength.health.saveFromPhone" : {
+      "comment" : "Strength history: save a workout the Watch recorded to Health from the iPhone instead.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vom iPhone in Health speichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save to Health from iPhone"
+          }
+        }
+      }
+    },
+    "strength.health.warning.confirm" : {
+      "comment" : "Confirmation button: save the Watch workout to Health from the iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vom iPhone speichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save from iPhone"
+          }
+        }
+      }
+    },
+    "strength.health.warning.message" : {
+      "comment" : "Warning before saving a Watch workout to Health from the iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Apple Watch speichert dieses Workout vielleicht noch. Dann behält Enduva die Aufzeichnung der Watch mit Herzfrequenz und entfernt die Kopie vom iPhone. Vom iPhone gespeichert, hat das Workout keine Herzfrequenz der Watch."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Apple Watch may still save this workout. If it does, Enduva keeps the Watch's recording with heart rate and removes the iPhone's copy. Saved from the iPhone, the workout has no heart rate from the Watch."
+          }
+        }
+      }
+    },
+    "strength.health.warning.title" : {
+      "comment" : "Confirmation title before saving a Watch workout to Health from the iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vom iPhone in Health speichern?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save to Health from iPhone?"
+          }
+        }
+      }
+    },
     "strength.history" : {
       "comment" : "Strength screen: title of the finished workouts.",
       "localizations" : {
