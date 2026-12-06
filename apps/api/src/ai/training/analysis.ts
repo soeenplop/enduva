@@ -15,7 +15,7 @@ import {
   activityAnalysisPrompt,
 } from '../prompts/activity-analysis.js';
 import { type AiDeps, runPrompt } from '../run.js';
-import { withinQuota } from '../usage.js';
+import { tryLockAiQuota, withinQuota } from '../usage.js';
 
 /** Activities that started at most this long ago are analysed on ingest; older ones (a history import) on request. */
 export const ANALYSE_ON_INGEST_DAYS = 3;
@@ -43,14 +43,16 @@ export async function queueAnalysis(tx: Transaction, activityId: string): Promis
 
 /**
  * On ingest (the sync push's `afterApply` of a new activity): queues the analysis of a recent activity if the user
- * has both consents and quota left. Otherwise nothing is queued; the user can still request it.
+ * has both consents and quota left, checked under the user's quota lock. Otherwise, or while a routine generation of
+ * the user holds that lock, nothing is queued; the user can still request it.
  */
 export async function queueAnalysisOnIngest(tx: Transaction, activityId: string, quota: number): Promise<void> {
   const { rows } = await tx.execute(
     sql`select from app.activities where id = ${activityId} and deleted_at is null
           and started_at > now() - make_interval(days => ${ANALYSE_ON_INGEST_DAYS})`,
   );
-  if (rows.length === 0 || !(await analysisConsented(tx)) || !(await withinQuota(tx, quota))) return;
+  if (rows.length === 0 || !(await analysisConsented(tx))) return;
+  if (!(await tryLockAiQuota(tx)) || !(await withinQuota(tx, quota))) return;
   await queueAnalysis(tx, activityId);
 }
 

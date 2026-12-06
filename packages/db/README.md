@@ -112,8 +112,10 @@ published at [blsdb.de](https://blsdb.de) under [CC BY 4.0](https://creativecomm
 ("Bundeslebensmittelschlüssel (BLS) 4.0, Max Rubner-Institut"). It has 7,140 foods with up to 138 components and
 is too large for a migration (about 12 MB of SQL), so migrations only create the tables and
 [`scripts/import-bls.mjs`](scripts/import-bls.mjs) fills them. The script downloads the pinned release ZIP (or reads
-`--source <zip|xlsx>`), refuses a data file whose SHA-256 differs, and upserts by BLS code. Running it again changes
-nothing; a complete release also deletes foods it no longer contains.
+`--source <zip|xlsx>`), refuses a data file whose SHA-256 differs, and upserts by BLS code. Running it again leaves
+the catalog contents as they are (it only refreshes `bls_foods.imported_at` and rewrites identical translations and
+servings); a complete release also deletes foods it no longer contains. `--unpinned` (fixtures) works only with
+`--out`; `--apply` refuses it.
 
 ```sh
 # Operator, once per environment and after a new BLS release (bump XLSX_SHA256 in the script):
