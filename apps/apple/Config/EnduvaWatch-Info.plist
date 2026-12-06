@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The Watch's own device session (ADR-0005) talks to Auth and the API with the iPhone app's values. -->
+	<key>EnduvaSupabaseURL</key>
+	<string>$(ENDUVA_SUPABASE_URL)</string>
+	<key>EnduvaSupabasePublishableKey</key>
+	<string>$(ENDUVA_SUPABASE_PUBLISHABLE_KEY)</string>
+	<key>EnduvaAPIBaseURL</key>
+	<string>$(ENDUVA_API_BASE_URL)</string>
+	<key>EnduvaWebOrigin</key>
+	<string>$(ENDUVA_WEB_ORIGIN)</string>
+	<key>EnduvaTurnstileSiteKey</key>
+	<string>$(ENDUVA_TURNSTILE_SITE_KEY)</string>
+	<key>EnduvaOAuthCallbackURL</key>
+	<string>$(ENDUVA_OAUTH_CALLBACK_URL)</string>
+	<!-- Only standard HTTPS (and the OS's own cryptography): exempt from export documentation in App Store Connect. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+</dict>
+</plist>

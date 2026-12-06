@@ -6,6 +6,7 @@ struct EnduvaApp: App {
     @State private var auth: AuthModel
     @State private var consents: ConsentsModel
     @State private var healthSync: HealthSyncController
+    private let watchLink: PhoneWatchLink
 
     init() {
         // The values come from the build configuration (Config/Debug.xcconfig, Config/Release.xcconfig); a build
@@ -20,6 +21,7 @@ struct EnduvaApp: App {
         _auth = State(initialValue: auth)
         _consents = State(initialValue: consents)
         _healthSync = State(initialValue: healthSync)
+        watchLink = PhoneWatchLink(auth: auth)
         // HealthKit launches the app in the background for new workouts; its observer must exist before launch ends.
         healthSync.startBackgroundSync(auth: auth, consents: consents)
         FjordStyle.apply()
@@ -37,11 +39,20 @@ struct EnduvaApp: App {
                 } else if ProcessInfo.processInfo.arguments.contains(WorkoutFixtures.launchArgument) {
                     WorkoutFixtures.StrengthFixtureView().fjordDefaults()
                 } else {
-                    RootView(auth: auth, consents: consents, healthSync: healthSync).fjordDefaults()
+                    root
                 }
             #else
-                RootView(auth: auth, consents: consents, healthSync: healthSync).fjordDefaults()
+                root
             #endif
         }
+    }
+
+    private var root: some View {
+        RootView(auth: auth, consents: consents, healthSync: healthSync).fjordDefaults()
+            .environment(\.watchLink, watchLink)
+            // A new sign-in opens the Watch linking window and hands the paired Watch its code (ADR-0005).
+            .onChange(of: auth.state) { old, new in
+                if old == .signedOut, new != .signedOut { watchLink.signedIn() }
+            }
     }
 }

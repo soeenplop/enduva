@@ -1,12 +1,25 @@
 import EnduvaKit
 import SwiftUI
 
-/// The Watch home after the Stitch "Enduva Nordic — Apple Watch" screen, until the device session (2.8a): the
-/// status line, the form and week tile and the next-session card. There is no data on the Watch yet, so the tiles
-/// show a dash and the card says what is coming instead of a sample workout. In the dark Fjord palette (the Watch is
-/// dark only, so `Palette` always resolves its dark values here; `AccentColor` is the dark `primary`).
+/// The Watch home after the Stitch "Enduva Nordic — Apple Watch" screen: the status line, the form and week tile and
+/// the next-session card. There is no data on the Watch yet, so the tiles show a dash and the card says what is coming
+/// instead of a sample workout. Without its own device session (ADR-0005) it asks the user to sign in on the iPhone.
+/// In the dark Fjord palette (the Watch is dark only, so `Palette` always resolves its dark values here;
+/// `AccentColor` is the dark `primary`).
 struct WatchRootView: View {
+    let device: WatchDeviceSession
+    /// Asks the iPhone for a link code again.
+    let requestLink: () -> Void
+
     var body: some View {
+        if device.isSignedIn {
+            home
+        } else {
+            LinkView(status: device.status, requestLink: requestLink)
+        }
+    }
+
+    private var home: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
@@ -62,6 +75,26 @@ private struct Metric: View {
     }
 }
 
-#Preview {
-    WatchRootView()
+/// Signed out: the Watch gets its session from the signed-in iPhone app.
+private struct LinkView: View {
+    let status: WatchDeviceSession.Status
+    let requestLink: () -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("watch.link.title").font(.manrope(16, relativeTo: .headline)).foregroundStyle(Palette.text)
+                    .accessibilityAddTraits(.isHeader)
+                if status == .linking {
+                    ProgressView().frame(maxWidth: .infinity)
+                    Text("watch.link.linking").font(.footnote).foregroundStyle(Palette.muted)
+                } else {
+                    Text(status == .failed ? "watch.link.failed" : "watch.link.text")
+                        .font(.footnote).foregroundStyle(Palette.muted)
+                    Button("watch.link.retry", action: requestLink)
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
 }

@@ -4778,6 +4778,57 @@
         }
       }
     },
+    "watch.connect" : {
+      "comment" : "Button in the profile that lets the Apple Watch get its own sign-in for two minutes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch verbinden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect Apple Watch"
+          }
+        }
+      }
+    },
+    "watch.connect.text" : {
+      "comment" : "Profile card text: what linking the Apple Watch does and what to do next.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbinde deine Apple Watch, damit sie Trainings auch ohne iPhone aufzeichnet. Öffne danach innerhalb von zwei Minuten Enduva auf der Watch."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect your Apple Watch so it can log workouts on its own, even without your iPhone. Then open Enduva on the Watch within two minutes."
+          }
+        }
+      }
+    },
+    "watch.connect.title" : {
+      "comment" : "Profile card heading for linking the Apple Watch.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch"
+          }
+        }
+      }
+    },
     "workout.addExercise" : {
       "comment" : "Workout screen: opens the exercise picker.",
       "localizations" : {

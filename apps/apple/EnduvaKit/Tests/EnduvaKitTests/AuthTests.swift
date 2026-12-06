@@ -306,7 +306,7 @@ final class APIStub: URLProtocol, @unchecked Sendable {
     }
 
     private func answer(_ status: Int, _ body: String) {
-        let contentType = status == 200 ? "application/json" : "application/problem+json"
+        let contentType = (200..<300).contains(status) ? "application/json" : "application/problem+json"
         let response = HTTPURLResponse(
             url: request.url!, statusCode: status, httpVersion: nil,
             headerFields: ["Content-Type": contentType, "WWW-Authenticate": "Bearer", "ETag": "\"1-x\""])!
