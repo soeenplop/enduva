@@ -19,8 +19,8 @@ import Testing
     /// Sends `from`'s pending workout changes to `to` through the message's wire form, like the data channel.
     @discardableResult
     private func exchange(_ from: WorkoutLogger, to: WorkoutLogger) async throws -> Set<UUID> {
-        let data = try MirroredWorkoutMessage.changes(try await from.outgoingChanges()).encoded()
-        return try await to.adopt(try MirroredWorkoutMessage(data).changes)
+        let data = try await from.outgoingMessage().encoded()
+        return try await to.adopt(try MirroredWorkoutMessage(data))
     }
 
     private func startOnPhone() async throws -> (workout: UUID, exercise: UUID) {
@@ -125,12 +125,28 @@ import Testing
         let (id, _) = try await startOnPhone()
         try await phone.finish(id)
         // The queued transferUserInfo and the data channel both deliver it.
-        let message = MirroredWorkoutMessage.changes(try await phone.outgoingChanges())
+        let message = try await phone.outgoingMessage()
         let info = try #require(MirroredWorkoutMessage(userInfo: try message.userInfo()))
         #expect(info == message)
-        #expect(try await watch.adopt(info.changes).contains(id))
-        #expect(try await watch.adopt(message.changes).isEmpty)
+        #expect(try await watch.adopt(info).contains(id))
+        #expect(try await watch.adopt(message).isEmpty)
         #expect(try await watch.workout(id)?.workout.endedAt == clock.now)
+    }
+
+    @Test func aMessageOfAnotherAccountIsDropped() async throws {
+        // Queued under account A (e.g. a finish via transferUserInfo), delivered after a relink to B.
+        let id = try await phone.start(title: "Push", recording: .mirroredFromPhone)
+        let other = WorkoutLogger(
+            engine: try SyncEngine(
+                container: SyncEngine.inMemoryContainer(), account: .v7(), transport: server,
+                now: { [clock] in clock.now }),
+            now: { [clock] in clock.now })
+        let message = try await phone.outgoingMessage()
+        #expect(try await other.adopt(MirroredWorkoutMessage(message.encoded())).isEmpty)
+        #expect(try await other.workout(id) == nil)
+        #expect(try await other.engine.pendingCount() == 0)
+        // The same message reaches the account it belongs to.
+        #expect(try await watch.adopt(message).contains(id))
     }
 
     @Test func attachCarriesTheWorkoutAndItsChanges() throws {
@@ -138,8 +154,9 @@ import Testing
         let change = SyncMutation(
             mutationId: .v7(), entity: WorkoutEntity.key, entityId: id, op: .delete, baseVersion: 3, payload: nil,
             clientTime: clock.now)
-        let message = MirroredWorkoutMessage.attach(workoutId: id, changes: [change])
+        let message = MirroredWorkoutMessage(account: account, .attach(workoutId: id, changes: [change]))
         #expect(try MirroredWorkoutMessage(message.encoded()) == message)
+        #expect(message.attachedWorkout == id)
         #expect(MirroredWorkoutMessage(userInfo: ["other": Data()]) == nil)
     }
 }
