@@ -1,6 +1,7 @@
 // The AI activity analysis (task 1.9) against the LOCAL Supabase stack: queued on ingest or on request only with both
 // consents, written by the worker's step (`analyse`) from a recorded fixture in the user's language, dropped when a
-// consent is withdrawn before the call, quota-limited, scoped to its owner, and `unavailable` without a provider.
+// consent is withdrawn before the call, quota-limited (under the user's quota lock), scoped to its owner, and
+// `unavailable` without a provider.
 import { randomUUID } from 'node:crypto';
 
 import { ActivityAnalysis, type ConsentPurpose, consentVersions, SyncPushResponse } from '@enduva/contracts';
@@ -173,6 +174,21 @@ describe.skipIf(auth === undefined)('AI activity analysis (e2e, local Supabase)'
     expect(res.body).toMatchObject({ code: 'ai_quota_exceeded' });
     // An ingest past the quota queues nothing either.
     expect(await analysisOf(user, await push(user))).toEqual({ status: 'none' });
+  });
+
+  it('is not queued while a routine generation of the user holds the quota lock', async () => {
+    const user = await newUser('health_data', 'ai_coach');
+    const id = await push(user, old());
+    // A generation holds the lock through its model call; queueing must neither wait on it nor overtake it.
+    await admin.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`ai_quota:${user.userId}`}, 0))`);
+      const res = await regenerate(user, id);
+      expect(res.status).toBe(429);
+      expect(res.body).toMatchObject({ code: 'rate_limited' });
+      expect(await analysisOf(user, await push(user))).toEqual({ status: 'none' });
+    });
+    expect(await analysisOf(user, id)).toEqual({ status: 'none' });
+    expect((await regenerate(user, id)).status).toBe(202);
   });
 
   it('is the owner’s only', async () => {

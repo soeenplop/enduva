@@ -397,8 +397,15 @@
     {
       "idx": 56,
       "version": "7",
-      "when": 1796586613074,
-      "tag": "20261206195013_food_search_unaccent",
+      "when": 1796594400000,
+      "tag": "20261206210000_workout_load_catch_up",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796598000000,
+      "tag": "20261206220000_food_search_unaccent",
       "breakpoints": true
     }
   ]

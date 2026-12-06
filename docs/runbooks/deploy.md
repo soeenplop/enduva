@@ -140,6 +140,47 @@ Traefik that the configuration has no `accessLog` section (there is no field-exc
 On deploy, send a synthetic public share request (`GET https://api.enduva.de/v1/shares/<synthetic-token>`) and confirm
 Traefik's logs contain no line with the share path or token.
 
+### Request timeouts
+
+AI routine generation (`POST /v1/ai/routine-generations`, #414) is synchronous: the API makes up to two model calls of
+up to 60 s each, and the web page's server function waits up to 150 s for it. The request body is small and sent at
+once; the slow part is the response. So what matters on each hop is how long it waits for a response, not how long it
+waits to receive the request.
+
+| Hop | Timeout that governs a slow response | Default |
+| --- | --- | --- |
+| Browser → Traefik (`app.enduva.de`, entry point `websecure`) | `respondingTimeouts.writeTimeout` | 0 (none) in Traefik v3 |
+| Traefik → `web` | `forwardingTimeouts.responseHeaderTimeout` | 0 (none) |
+| `web` server (srvx on Node) | Node `server.timeout` (socket inactivity) | 0 (none) |
+| `web` → `api` (`http://api:3000`, not through Traefik) | `AbortSignal.timeout` 150 s, then undici `headersTimeout` | 300 s (undici) |
+| `api` server (Express on Node) | Node `server.timeout` | 0 (none) |
+| `api` egress transaction | `transaction_timeout` 150 s (`AI_EGRESS_TX_TIMEOUT_MS`) | — |
+
+With these defaults nothing cuts a 150 s generation. Two settings look relevant but are not:
+
+- Traefik's entry-point `respondingTimeouts.readTimeout` (60 s in v3) and Node's `requestTimeout` (300 s) bound
+  _receiving_ the request; Go and Node stop applying them once the body has been read. **Don't widen Traefik's
+  `readTimeout`:** it would only give slow uploads longer on the shared entry point.
+- Traefik's `idleTimeout` (180 s) and Node's `keepAliveTimeout` apply between requests on a kept-alive connection.
+
+The one real risk is a proxy in front of Traefik. The `enduva.de` DNS records point straight at the Dokploy server and
+must stay DNS-only: a proxying CDN (e.g. Cloudflare, which ends a request after 100 s) would cut generations off.
+
+The iOS app doesn't call this endpoint yet. When it does (app → Traefik `api.enduva.de` → `api`, the same Traefik
+timeouts), its `URLSession` request needs a `timeoutIntervalForRequest` above 150 s: the 60 s default is an inactivity
+timeout, and the API sends nothing until the generation is done.
+
+**Verify after a deploy that touches this path:** generate a program on `app.enduva.de` with a synthetic account and
+confirm it completes. If it fails instead (an error after a minute or more, or a 499/504 in the browser's network tab),
+check the `web` container's log (`POST /v1/ai/routine-generations failed`) and Traefik's (`docker logs dokploy-traefik`;
+it keeps no access log, see above). Only then look at Traefik's static configuration: on the host it is
+`/etc/dokploy/traefik/traefik.yml` (Dokploy → Web Server → Traefik), where `writeTimeout` or
+`forwardingTimeouts.responseHeaderTimeout` must be unset (0) or at least `180s`; after a change, Traefik → Reload in
+Dokploy.
+
+A deploy that replaces `web` or `api` ends a generation in flight (srvx drains for 5 s on `SIGTERM`); the user sees an
+error and can retry.
+
 ### Tile proxy
 
 `tiles.enduva.de` (task 0.12f, deploy README → Tile proxy) is part of the compose. Once, **before** the PR that adds
