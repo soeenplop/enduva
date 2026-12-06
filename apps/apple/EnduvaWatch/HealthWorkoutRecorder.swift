@@ -18,6 +18,7 @@ final class HealthWorkoutRecorder: NSObject, WorkoutSessionRecorder {
     @ObservationIgnored private var session: HKWorkoutSession?
     @ObservationIgnored private var builder: HKLiveWorkoutBuilder?
     @ObservationIgnored private var recording: (workoutId: UUID, session: UUID)?
+    @ObservationIgnored private let ending = SingleFlight<RecordedHealth>()
 
     struct Unavailable: Error {}
 
@@ -35,29 +36,42 @@ final class HealthWorkoutRecorder: NSObject, WorkoutSessionRecorder {
         builder.delegate = self
         let sessionId = UUID()
         session.startActivity(with: date)
-        try await builder.beginCollection(at: date)
-        try await builder.addMetadata(HealthKitMetadataKeys.watchRecording(workoutId: workoutId, session: sessionId))
+        do {
+            try await builder.beginCollection(at: date)
+            try await builder.addMetadata(
+                HealthKitMetadataKeys.watchRecording(workoutId: workoutId, session: sessionId))
+        } catch {
+            // The caller reports the recording lost: nothing of this session may keep running or be saved.
+            session.end()
+            builder.discardWorkout()
+            throw error
+        }
         self.session = session
         self.builder = builder
         recording = (workoutId, sessionId)
         isRecording = true
     }
 
+    /// Single-flight: a second finish while the first is saving gets the same outcome instead of ending the builder
+    /// again.
     func end(at date: Date) async -> RecordedHealth {
+        await ending.run { await self.finish(at: date) }
+    }
+
+    private func finish(at date: Date) async -> RecordedHealth {
         guard let session, let builder, let recording else { return RecordedHealth(status: .lost) }
         defer { reset() }
         session.stopActivity(with: date)
+        var saved: UUID?
         do {
             try await builder.endCollection(at: date)
-            let workout = try await builder.finishWorkout()
-            session.end()
-            return summary(of: builder, status: .saved, workout: workout?.uuid)
-        } catch {
-            session.end()
-            // The save may have gone through before the error: only this session's own save counts.
-            let saved = await savedWorkout(recording.workoutId, session: recording.session)
-            return summary(of: builder, status: saved == nil ? .lost : .saved, workout: saved)
-        }
+            saved = try await builder.finishWorkout()?.uuid
+        } catch {}
+        session.end()
+        // The save may have gone through before an error: only this session's own save counts, and only a workout
+        // that can be found by its UUID is `saved`.
+        if saved == nil { saved = await savedWorkout(recording.workoutId, session: recording.session) }
+        return summary(of: builder, status: saved == nil ? .lost : .saved, workout: saved)
     }
 
     private func summary(
