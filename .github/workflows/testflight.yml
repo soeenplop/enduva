@@ -1,8 +1,11 @@
 # TestFlight upload of the iPhone app (roadmap 0.11b; 06-deployment.md, "Apple builds"; docs/runbooks/testflight.md).
 # Started by hand only. It archives the Release configuration (production config, apps/apple/Config/Release.xcconfig)
-# with automatic signing through the App Store Connect API key, and uploads it with `xcodebuild -exportArchive`
-# (destination upload). App Store Connect then processes the build and hands it to the internal group "Intern".
-# The key's secrets live in the `testflight` environment, so only this job can read them.
+# with manual signing: the one Apple Distribution certificate from the secrets, in a temporary keychain, and App Store
+# profiles that tools/asc-profiles.mjs fetches (or creates) through the App Store Connect API key. Automatic signing
+# made a new Development certificate on every fresh runner until Apple's limit stopped it, so nothing here passes
+# -allowProvisioningUpdates. It uploads with `xcodebuild -exportArchive` (destination upload). App Store Connect then
+# processes the build and hands it to the internal group "Intern". The secrets live in the `testflight` environment
+# (runbook), so only this job can read them.
 name: testflight
 
 on:
@@ -37,36 +40,111 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check the secrets
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_DIST_CERT_P12_BASE64: ${{ secrets.APPLE_DIST_CERT_P12_BASE64 }}
+          APPLE_DIST_CERT_P12_PASSWORD: ${{ secrets.APPLE_DIST_CERT_P12_PASSWORD }}
+        run: |
+          missing=0
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_DIST_CERT_P12_BASE64 APPLE_DIST_CERT_P12_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Secret $name is not set. See docs/runbooks/testflight.md."
+              missing=1
+            fi
+          done
+          exit "$missing"
       - name: Toolchain versions
         run: xcodebuild -version
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
       # Readable only by this user, in the job's temp directory; the last step deletes it in every case.
       - name: Write the App Store Connect API key
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
-          # One check per line: a failure inside an `&&` list would not stop the step.
-          test -n "$ASC_KEY_ID"
-          test -n "$ASC_ISSUER_ID"
-          test -n "$ASC_KEY_P8"
           key="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
           (umask 077 && printf '%s\n' "$ASC_KEY_P8" > "$key")
           echo "ASC_KEY_PATH=$key" >> "$GITHUB_ENV"
+      # A keychain of its own with a random password, first in the search list and unlocked for the whole job; the
+      # partition list lets codesign use the key without a prompt. Its path is fixed, so the cleanup step deletes it
+      # in every case, also when this step fails halfway. The trap removes the decoded .p12 on any exit.
+      - name: Import the Apple Distribution certificate
+        env:
+          APPLE_DIST_CERT_P12_BASE64: ${{ secrets.APPLE_DIST_CERT_P12_BASE64 }}
+          APPLE_DIST_CERT_P12_PASSWORD: ${{ secrets.APPLE_DIST_CERT_P12_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/enduva-signing.keychain-db"
+          p12="$RUNNER_TEMP/enduva-dist.p12"
+          trap 'rm -f "$p12"' EXIT
+          keychain_password="$(openssl rand -hex 32)"
+          echo "::add-mask::$keychain_password"
+          (umask 077 && printf '%s' "$APPLE_DIST_CERT_P12_BASE64" | base64 --decode > "$p12")
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          if ! security import "$p12" -k "$keychain" -f pkcs12 -P "$APPLE_DIST_CERT_P12_PASSWORD" \
+              -T /usr/bin/codesign -T /usr/bin/security > /dev/null; then
+            echo "::error::Could not import APPLE_DIST_CERT_P12_BASE64: wrong password or not a .p12. See docs/runbooks/testflight.md."
+            exit 1
+          fi
+          rm -f "$p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" > /dev/null
+          # Ours first, then the user's existing keychains (so the system's Apple intermediates stay reachable).
+          existing=()
+          while IFS= read -r line; do
+            line="${line#"${line%%[![:space:]]*}"}"
+            existing+=("${line//\"/}")
+          done < <(security list-keychains -d user)
+          security list-keychains -d user -s "$keychain" "${existing[@]}"
+          # The SHA-1 of the one signing identity (certificate + private key); the PEM for the profile tool must be
+          # exactly that certificate, not another one with the same subject.
+          hashes="$(security find-identity -v -p codesigning "$keychain" | awk '/"Apple Distribution: /{print $2}')"
+          count="$(printf '%s' "$hashes" | grep -c . || true)"
+          if [ "$count" != 1 ]; then
+            echo "::error::The .p12 must hold exactly one Apple Distribution certificate with its private key (found $count)."
+            exit 1
+          fi
+          cert="$RUNNER_TEMP/enduva-dist-cert.pem"
+          security find-certificate -a -Z -p -c "Apple Distribution: " "$keychain" \
+            | awk -v want="SHA-1 hash: $hashes" '$0 == want {take = 1; next} take {print} /END CERTIFICATE/ {take = 0}' > "$cert"
+          got="$(openssl x509 -in "$cert" -noout -fingerprint -sha1 2> /dev/null | sed 's/.*=//; s/://g' | tr '[:lower:]' '[:upper:]')"
+          if [ "$got" != "$hashes" ]; then
+            echo "::error::Could not extract the signing identity's certificate from the .p12."
+            exit 1
+          fi
+          echo "DIST_CERT_PEM=$cert" >> "$GITHUB_ENV"
+      - name: Install the App Store provisioning profiles
+        # Each bundle ID with entitlements is listed with its file, so the tool checks the App ID's capabilities.
+        run: |
+          node ../../tools/asc-profiles.mjs Config/ExportOptions-TestFlight.plist Config/TestFlight-Signing.xcconfig \
+            de.enduva.app=Config/Enduva.entitlements
+      # Manual signing from TestFlight-Signing.xcconfig. No -allowProvisioningUpdates: Xcode must not create
+      # certificates or profiles. The API key is still passed for the package and upload steps.
       - name: Archive (Release)
         run: |
           xcodebuild archive -project Enduva.xcodeproj -scheme Enduva -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Enduva.xcarchive" \
             -onlyUsePackageVersionsFromResolvedFile \
-            -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" \
-            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            -xcconfig Config/TestFlight-Signing.xcconfig \
+            OTHER_CODE_SIGN_FLAGS="--keychain $RUNNER_TEMP/enduva-signing.keychain-db" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
       - name: Upload to App Store Connect
         run: |
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Enduva.xcarchive" -exportOptionsPlist Config/ExportOptions-TestFlight.plist \
             -exportPath "$RUNNER_TEMP/export" \
-            -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           echo "Uploaded build $BUILD_NUMBER. App Store Connect processes it before it appears in TestFlight." \
             >> "$GITHUB_STEP_SUMMARY"
-      - name: Delete the API key
+      # The runner is fresh per job, so every installed profile is one of ours. Fixed paths, not step outputs, so this
+      # also cleans up after a step that failed before exporting anything.
+      - name: Delete the keychain, certificate, profiles and API key
         if: always()
-        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8
+        run: |
+          keychain="$RUNNER_TEMP/enduva-signing.keychain-db"
+          if [ -e "$keychain" ]; then security delete-keychain "$keychain" || rm -f "$keychain"; fi
+          rm -f "$RUNNER_TEMP"/enduva-dist.p12 "$RUNNER_TEMP"/enduva-dist-cert.pem "$RUNNER_TEMP"/AuthKey_*.p8
+          rm -f ~/Library/MobileDevice/Provisioning\ Profiles/*.mobileprovision \
+            ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/*.mobileprovision
