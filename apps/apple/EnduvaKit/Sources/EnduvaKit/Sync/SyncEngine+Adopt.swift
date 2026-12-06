@@ -2,17 +2,23 @@ import Foundation
 
 extension SyncEngine {
     /// Takes changes another device of this account made, as if made here (a mirrored workout's live exchange, task
-    /// 2.9): each mutation whose base is this store's head is applied and queued under its own mutation id, so both
-    /// devices push it and the server keeps it once (ADR-0004 → Duplicates). A mutation this store already has, or
-    /// one that doesn't follow its head (a gap, or a concurrent change here), is skipped: the next sync converges it.
-    /// Returns the ids of the changed rows.
+    /// 2.9): each mutation that follows this store's head is applied and queued under its own mutation id, so both
+    /// devices push it and the server keeps it once (ADR-0004 → Duplicates). `mutations` is the sender's whole
+    /// pending chain, oldest first (`pendingMutations`): a mutation follows the head only if its base version matches
+    /// and its predecessor in that chain is this row's last queued change (none for both: the base is a synced
+    /// version). Versions alone can't tell two devices' concurrent edits apart. A mutation this store already has, or
+    /// one that doesn't follow its head (a gap, or a concurrent change here), is skipped: the next sync converges it
+    /// and reports a real conflict as usual. Returns the ids of the changed rows.
     @discardableResult
     public func adopt(_ mutations: [SyncMutation]) throws -> Set<UUID> {
         var changed = Set<UUID>()
+        var predecessors: [String: UUID] = [:]
         for mutation in mutations {
+            let key = Self.rowKey(mutation.entity, mutation.entityId)
             var applied = false
-            try write { applied = try stageAdopted(mutation) }
+            try write { applied = try stageAdopted(mutation, after: predecessors[key]) }
             if applied { changed.insert(mutation.entityId) }
+            predecessors[key] = mutation.mutationId
         }
         return changed
     }
@@ -22,8 +28,9 @@ extension SyncEngine {
         try queuedMutations().filter { entities.contains($0.entity) }
     }
 
-    /// Stages one adopted mutation; false when it doesn't follow the local head.
-    private func stageAdopted(_ mutation: SyncMutation) throws -> Bool {
+    /// Stages one adopted mutation whose predecessor in the sender's chain is `predecessor`; false when it doesn't
+    /// follow the local head.
+    private func stageAdopted(_ mutation: SyncMutation, after predecessor: UUID?) throws -> Bool {
         let checkpoint = try checkpoint()
         let row = try self.row(mutation.entity, mutation.entityId)
         switch (mutation.op, row, mutation.baseVersion) {
@@ -33,6 +40,7 @@ extension SyncEngine {
             context.insert(row)
             enqueue(row, .upsert, base: nil, payload: payload, checkpoint, adopted: mutation)
         case (_, let row?, let base?) where row.version == base:
+            guard try entries(of: row).last?.mutationId == predecessor else { return false }
             switch mutation.op {
             case .upsert:
                 guard !row.deleted, let payload = mutation.payload else { return false }

@@ -200,9 +200,7 @@ final class WorkoutModel {
         await change { try await $0.finish(id) }
         // The Watch ends its session with this end time and saves: now if connected, otherwise once the queued finish
         // (or its next sync) reaches it.
-        if mirrored, let mirror, let changes = try? await logger.outgoingChanges() {
-            mirror.queue(.changes(changes))
-        }
+        if mirrored, let mirror, let message = try? await logger.outgoingMessage() { mirror.queue(message) }
         restEnds = nil
         finished = history.first { $0.id == id }
         return finished
@@ -234,15 +232,14 @@ final class WorkoutModel {
     /// started which workout it records. Repeats are harmless: the Watch adopts each change once.
     func mirrorActive() async {
         guard let mirror, let workout = active, workout.workout.recordingMode == .mirrored,
-            let changes = try? await logger.outgoingChanges()
+            let message = try? await logger.outgoingMessage(attach: workout.workout.source == .ios ? workout.id : nil)
         else { return }
-        let fromPhone = workout.workout.source == .ios
-        await mirror.send(fromPhone ? .attach(workoutId: workout.id, changes: changes) : .changes(changes))
+        await mirror.send(message)
     }
 
     /// The Watch's changes: its sets, its finish and its Health outcome.
     func receive(_ message: MirroredWorkoutMessage) async {
-        _ = try? await logger.adopt(message.changes)
+        _ = try? await logger.adopt(message)
         await load()
     }
 

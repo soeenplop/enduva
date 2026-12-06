@@ -8,33 +8,44 @@ import Testing
 final class FakePhoneHealth: PhoneHealthSaving {
     var workouts: [TaggedHealthWorkout] = []
     var refuses = false
+    /// Set: Health can't be read, so nothing is looked up or saved.
+    var unreadable = false
+    /// Runs while a save is in flight, e.g. a Watch report or an edit arriving meanwhile.
+    var duringSave: (() async throws -> Void)?
     private(set) var saves = 0
+    private(set) var reconciled: Set<UUID> = []
 
-    func save(workoutId: UUID, from start: Date, to end: Date, as recorder: HealthRecorder) async -> UUID? {
+    func save(workoutId: UUID, from start: Date, to end: Date, as recorder: HealthRecorder) async -> PhoneHealthSave {
+        if refuses { return .refused }
+        if unreadable { return .unknown }
+        try? await duringSave?()
         if let existing = HealthReconciliation.existingSave(of: workoutId, by: recorder, in: workouts) {
-            return existing.uuid
+            return .saved(existing.uuid)
         }
-        guard !refuses else { return nil }
         saves += 1
         let saved = TaggedHealthWorkout(
-            uuid: .v7(), workoutId: workoutId, recorder: recorder, session: .v7(), deletable: true, startDate: start)
+            uuid: .v7(), workoutId: workoutId, recorder: recorder, session: .v7(), source: .iphoneApp,
+            startDate: start)
         workouts.append(saved)
-        return saved.uuid
+        return .saved(saved.uuid)
     }
 
-    func reconcile() async -> [HealthReconciliation.Plan] {
-        let plans = HealthReconciliation.plans(for: workouts)
+    func reconcile(workoutIds: Set<UUID>) async -> [HealthReconciliation.Plan] {
+        reconciled = workoutIds
+        let plans = HealthReconciliation.plans(for: workouts.filter { workoutIds.contains($0.workoutId) })
         let deleted = Set(plans.flatMap(\.delete))
         workouts.removeAll { deleted.contains($0.uuid) }
         return plans
     }
 
     /// The Watch's save, synced into the iPhone's Health: not this app's to delete.
-    func watchSaved(_ workoutId: UUID, at start: Date) -> UUID {
-        let saved = TaggedHealthWorkout(
-            uuid: .v7(), workoutId: workoutId, recorder: .watch, session: .v7(), deletable: false, startDate: start)
-        workouts.append(saved)
-        return saved.uuid
+    @discardableResult
+    func watchSaved(_ workoutId: UUID, at start: Date, uuid: UUID = .v7()) -> UUID {
+        workouts.append(
+            TaggedHealthWorkout(
+                uuid: uuid, workoutId: workoutId, recorder: .watch, session: .v7(), source: .watchApp,
+                startDate: start))
+        return uuid
     }
 }
 
@@ -102,9 +113,15 @@ final class FakePhoneHealth: PhoneHealthSaving {
 
     @Test func aLostAcknowledgmentAndAManualFallbackLeaveTheWatchSave() async throws {
         let id = try await finished(.mirroredFromPhone)
-        // The Watch saved, but its report never arrived; the user saves from the iPhone after the warning.
+        // The Watch saved, but its report never arrived; the user saves from the iPhone after the warning. The Watch
+        // stays the authority: the workout only notes the fallback.
         try await phone.saveFromPhone(id, health: health)
-        #expect(try await workout(id).healthkitSaveOwner == .iphone)
+        let fallback = try await workout(id)
+        #expect(fallback.healthkitSaveOwner == .watch && fallback.healthkitStatus == .recording)
+        #expect(fallback.healthkitWorkoutUuid == health.workouts.first?.uuid.wire)
+        // Settling again changes nothing while only the fallback is in Health.
+        try await phone.settleOnPhone(health: health)
+        #expect(try await workout(id) == fallback)
         // Health syncs the Watch's save to the iPhone: the fallback goes, the workout points at the Watch's.
         let watch = health.watchSaved(id, at: try await workout(id).startedAt)
         try await phone.settleOnPhone(health: health)
@@ -121,6 +138,80 @@ final class FakePhoneHealth: PhoneHealthSaving {
         let running = try await phone.start(title: "Legs", recording: .mirroredFromPhone)
         try await phone.saveFromPhone(running, health: health)
         #expect(health.workouts.isEmpty)
+    }
+
+    @Test func aManualFallbackBeforeTheWatchGetsTheFinishLeavesTheWatchToSave() async throws {
+        // Disconnected: the iPhone finishes, the user saves from the iPhone; the Watch then gets the finish.
+        let server = FakeSyncServer()
+        let (phone, watch) = (
+            WorkoutLogger(engine: try device(server, clock: clock), now: { [clock] in clock.now }),
+            WorkoutLogger(engine: try device(server, clock: clock), now: { [clock] in clock.now })
+        )
+        let recorder = FakeRecorder()
+        let id = try await phone.start(title: "Push", recording: .mirroredFromPhone)
+        recorder.startUnbound()
+        try await watch.receiveOnWatch(try await phone.outgoingMessage(attach: id), recorder: recorder)
+        try await phone.finish(id)
+        try await phone.saveFromPhone(id, health: health)
+        try await watch.receiveOnWatch(try await phone.outgoingMessage(), recorder: recorder)
+        // The Watch still ended its session and saved its recording, with heart rate.
+        let saved = try #require(recorder.outcome.workoutUUID)
+        #expect(recorder.endedAt != nil)
+        #expect(try await watch.workout(id)?.workout.healthkitWorkoutUuid == saved.wire)
+        // Its save reaches the iPhone (report and Health): the fallback goes.
+        try await phone.adopt(try await watch.outgoingMessage())
+        health.watchSaved(id, at: try #require(try await phone.workout(id)).workout.startedAt, uuid: saved)
+        try await phone.settleOnPhone(health: health)
+        #expect(health.workouts.map(\.uuid) == [saved])
+        let workout = try #require(try await phone.workout(id)?.workout)
+        #expect(workout.healthkitWorkoutUuid == saved.wire && workout.healthkitSaveOwner == .watch)
+    }
+
+    @Test func anUnreadableHealthStoreIsRetriedNotLostOrSavedTwice() async throws {
+        let id = try await finished(.phoneOnly)
+        health.unreadable = true
+        try await phone.settleOnPhone(health: health)
+        #expect(try await workout(id).healthkitStatus == .recording && health.workouts.isEmpty)
+        // Readable again: the next settle saves it, once.
+        health.unreadable = false
+        try await phone.settleOnPhone(health: health)
+        try await phone.settleOnPhone(health: health)
+        #expect(try await workout(id).healthkitStatus == .saved && health.saves == 1)
+    }
+
+    @Test func aWatchReportOrAnEditDuringTheSaveStays() async throws {
+        let id = try await finished(.mirroredFromPhone)
+        try await watchReports(id, .lost)
+        // While the fallback saves, a late Watch report of its own save and an edit of the notes arrive.
+        let watch = UUID.v7()
+        health.duringSave = { [phone] in
+            try await phone.recordHealth(id, RecordedHealth(status: .saved, workoutUUID: watch))
+            var edited = try #require(try await phone.workout(id)).workout
+            edited.notes = "Felt strong"
+            try await phone.engine.update(WorkoutEntity.self, id: id, edited)
+        }
+        try await phone.settleOnPhone(health: health)
+        let workout = try await workout(id)
+        #expect(workout.healthkitWorkoutUuid == watch.wire && workout.healthkitSaveOwner == .watch)
+        #expect(workout.notes == "Felt strong")
+    }
+
+    @Test func onlyAFallbackVisibleNeverRepointsTheWatchsSave() async throws {
+        // Without workout read access the iPhone sees its own fallback, not the Watch's save the workout points at.
+        let id = try await finished(.mirroredFromPhone)
+        try await phone.saveFromPhone(id, health: health)
+        let watch = UUID.v7()
+        try await watchReports(id, .saved, uuid: watch)
+        try await phone.settleOnPhone(health: health)
+        let workout = try await workout(id)
+        #expect(workout.healthkitWorkoutUuid == watch.wire && workout.healthkitSaveOwner == .watch)
+        #expect(health.workouts.count == 1)
+    }
+
+    @Test func reconcilesOnlyTheAccountsOwnWorkouts() async throws {
+        let id = try await finished(.phoneOnly)
+        try await phone.settleOnPhone(health: health)
+        #expect(health.reconciled == [id])
     }
 
     @Test func nothingToSaveForWorkoutsLoggedWithoutHealth() async throws {

@@ -266,7 +266,8 @@ final class HealthSyncController {
         let streamTransport = APIActivityStreamTransport(client: client)
         self.engine = engine
         strength = makeStrength(
-            engine: engine, search: APIExerciseSearch(client: client), accountId: accountId, auth: auth)
+            engine: engine, search: APIExerciseSearch(client: client), accountId: accountId, session: session,
+            auth: auth)
         return HealthKitImporter(
             healthStore: healthStore,
             syncEngine: engine,
@@ -319,17 +320,18 @@ extension HealthSyncController {
         await apply(report, auth: auth, consents: consents, expectedSession: session)
     }
 
-    /// The strength screens' model on the account's sync store; exercise search uses the session's client. A
-    /// mirrored workout's messages from the Watch go to it.
+    /// The strength screens' model on the account's sync store; exercise search uses the session's client, and its
+    /// Health saves stop once `session` ends. A mirrored workout's messages from the Watch go to it.
     private func makeStrength(
-        engine: SyncEngine, search: any ExerciseSearching, accountId: UUID, auth: AuthModel
+        engine: SyncEngine, search: any ExerciseSearching, accountId: UUID, session: UUID, auth: AuthModel
     ) -> WorkoutModel {
         let model = WorkoutModel(
             logger: WorkoutLogger(engine: engine),
             catalog: ExerciseCatalog(
                 remote: search, file: try? ExerciseCatalog.file(account: accountId)),
             sync: { [weak self] in await self?.syncActivities(auth: auth) },
-            liveActivity: liveActivity.bind(), health: PhoneHealthSaver(), mirror: workoutMirror)
+            liveActivity: liveActivity.bind(),
+            health: PhoneHealthSaver(isActive: { auth.isSessionActive(session) }), mirror: workoutMirror)
         workoutMirror?.onReceive = { [weak model] message in Task { await model?.receive(message) } }
         workoutMirror?.onConnect = { [weak model] in
             Task {

@@ -19,8 +19,8 @@ import Testing
     /// Sends `from`'s pending workout changes to `to` through the message's wire form, like the data channel.
     @discardableResult
     private func exchange(_ from: WorkoutLogger, to: WorkoutLogger) async throws -> Set<UUID> {
-        let data = try MirroredWorkoutMessage.changes(try await from.outgoingChanges()).encoded()
-        return try await to.adopt(try MirroredWorkoutMessage(data).changes)
+        let data = try await from.outgoingMessage().encoded()
+        return try await to.adopt(try MirroredWorkoutMessage(data))
     }
 
     private func startOnPhone() async throws -> (workout: UUID, exercise: UUID) {
@@ -80,6 +80,29 @@ import Testing
         #expect(try await watch.adopt([foreign]).isEmpty)
     }
 
+    @Test func concurrentEditsOfOneRowAreLeftToTheServersConflict() async throws {
+        let (id, _) = try await startOnPhone()
+        let set = try #require(try await watch.workout(id)?.exercises.first?.sets.first)
+        // Both edit the same set from v1, both reach v2; the Watch then completes it on top of its own v2.
+        var reps = set.data
+        reps.reps = 12
+        try await phone.updateSet(set.id, reps)
+        var weight = set.data
+        weight.weightKg = 90
+        try await watch.updateSet(set.id, weight)
+        weight.completedAt = clock.now
+        try await watch.updateSet(set.id, weight)
+        // Same version numbers, different predecessors: neither Watch change follows the iPhone's head.
+        #expect(try await exchange(watch, to: phone).isEmpty)
+        #expect(try await sets(phone, id).first?.reps == 12)
+        #expect(try await sets(phone, id).first?.completedAt == nil)
+        // The sync reports the conflict to the device that pushes second, as without mirroring.
+        #expect(await phone.engine.sync() == .synced)
+        _ = await watch.engine.sync()
+        #expect(try await phone.engine.notices().isEmpty)
+        #expect(try await watch.engine.notices().map(\.kind) == [.conflict])
+    }
+
     @Test func finishOnThePhoneWhileTheWatchIsDisconnected() async throws {
         let (id, exercise) = try await startOnPhone()
         // Disconnected: the iPhone finishes (synced to the API), the Watch keeps logging a set.
@@ -102,12 +125,28 @@ import Testing
         let (id, _) = try await startOnPhone()
         try await phone.finish(id)
         // The queued transferUserInfo and the data channel both deliver it.
-        let message = MirroredWorkoutMessage.changes(try await phone.outgoingChanges())
+        let message = try await phone.outgoingMessage()
         let info = try #require(MirroredWorkoutMessage(userInfo: try message.userInfo()))
         #expect(info == message)
-        #expect(try await watch.adopt(info.changes).contains(id))
-        #expect(try await watch.adopt(message.changes).isEmpty)
+        #expect(try await watch.adopt(info).contains(id))
+        #expect(try await watch.adopt(message).isEmpty)
         #expect(try await watch.workout(id)?.workout.endedAt == clock.now)
+    }
+
+    @Test func aMessageOfAnotherAccountIsDropped() async throws {
+        // Queued under account A (e.g. a finish via transferUserInfo), delivered after a relink to B.
+        let id = try await phone.start(title: "Push", recording: .mirroredFromPhone)
+        let other = WorkoutLogger(
+            engine: try SyncEngine(
+                container: SyncEngine.inMemoryContainer(), account: .v7(), transport: server,
+                now: { [clock] in clock.now }),
+            now: { [clock] in clock.now })
+        let message = try await phone.outgoingMessage()
+        #expect(try await other.adopt(MirroredWorkoutMessage(message.encoded())).isEmpty)
+        #expect(try await other.workout(id) == nil)
+        #expect(try await other.engine.pendingCount() == 0)
+        // The same message reaches the account it belongs to.
+        #expect(try await watch.adopt(message).contains(id))
     }
 
     @Test func attachCarriesTheWorkoutAndItsChanges() throws {
@@ -115,8 +154,9 @@ import Testing
         let change = SyncMutation(
             mutationId: .v7(), entity: WorkoutEntity.key, entityId: id, op: .delete, baseVersion: 3, payload: nil,
             clientTime: clock.now)
-        let message = MirroredWorkoutMessage.attach(workoutId: id, changes: [change])
+        let message = MirroredWorkoutMessage(account: account, .attach(workoutId: id, changes: [change]))
         #expect(try MirroredWorkoutMessage(message.encoded()) == message)
+        #expect(message.attachedWorkout == id)
         #expect(MirroredWorkoutMessage(userInfo: ["other": Data()]) == nil)
     }
 }
