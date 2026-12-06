@@ -51,6 +51,8 @@ struct EnduvaTests {
         #expect(watch.bundleIdentifier == "\(app).watchkitapp")
         #expect(watch.object(forInfoDictionaryKey: "WKCompanionAppBundleIdentifier") as? String == app)
         #expect(watch.object(forInfoDictionaryKey: "WKRunsIndependentlyOfCompanionApp") as? Bool == true)
+        // The Watch-only strength workout's session keeps running with the screen off.
+        #expect(watch.object(forInfoDictionaryKey: "WKBackgroundModes") as? [String] == ["workout-processing"])
     }
 
     @Test(arguments: [
