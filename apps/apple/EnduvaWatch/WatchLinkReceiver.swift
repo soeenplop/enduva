@@ -8,6 +8,11 @@ import WatchConnectivity
 final class WatchLinkReceiver: NSObject {
     private let device: WatchDeviceSession
     private let session: WCSession?
+    /// A mirrored workout's changes the iPhone queued (`transferUserInfo`), e.g. a finish while the Watch was away.
+    var onMirrored: (MirroredWorkoutMessage) -> Void = { _ in }
+
+    /// Whether the iPhone can be reached now, so a workout started here mirrors to it.
+    var isPhoneReachable: Bool { session.map { $0.activationState == .activated && $0.isReachable } ?? false }
 
     init(device: WatchDeviceSession) {
         self.device = device
@@ -64,5 +69,10 @@ extension WatchLinkReceiver: WCSessionDelegate {
 
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
         deliver(WatchLinkMessage(message))
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        guard let message = MirroredWorkoutMessage(userInfo: userInfo) else { return }
+        Task { @MainActor in self.onMirrored(message) }
     }
 }

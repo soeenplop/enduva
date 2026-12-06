@@ -1,10 +1,11 @@
 import Foundation
 import Observation
 
-/// The Watch's strength logging (task 2.8b), without its views: the routines to start from, the Watch-only workout in
-/// progress with its workout session, the rest after each set, and the finished workout for the summary. Every change
-/// is written to the Watch's own store first; a finished workout is synced right away, everything else with the next
-/// sync (app activation), so logging works with the phone off and without a network.
+/// The Watch's strength logging (task 2.8b), without its views: the routines to start from, the workout in progress
+/// with its workout session (Watch-only, or mirrored to the iPhone, task 2.9), the rest after each set, and the
+/// finished workout for the summary. Every change is written to the Watch's own store first; a finished workout is
+/// synced right away, everything else with the next sync (app activation), so logging works with the phone off and
+/// without a network. While mirrored, every change also goes to the iPhone at once.
 @MainActor @Observable
 public final class WatchWorkoutModel {
     public private(set) var active: LoggedWorkout?
@@ -22,13 +23,17 @@ public final class WatchWorkoutModel {
     @ObservationIgnored private let store: WatchStrengthStore
     @ObservationIgnored public let recorder: any WorkoutSessionRecorder
     @ObservationIgnored private let now: () -> Date
+    /// Whether the iPhone can be reached now, so a start mirrors to it.
+    @ObservationIgnored private let phoneReachable: () -> Bool
 
     public init(
-        store: WatchStrengthStore, recorder: any WorkoutSessionRecorder, now: @escaping () -> Date = Date.init
+        store: WatchStrengthStore, recorder: any WorkoutSessionRecorder, now: @escaping () -> Date = Date.init,
+        phoneReachable: @escaping () -> Bool = { false }
     ) {
         self.store = store
         self.recorder = recorder
         self.now = now
+        self.phoneReachable = phoneReachable
     }
 
     /// Reads the store: the workout in progress, the routines and the names of their exercises.
@@ -53,21 +58,31 @@ public final class WatchWorkoutModel {
         (active, routines, names, restEnds, finished, failed) = (nil, [], [:], nil, nil, false)
     }
 
-    /// Syncs (when the API can be reached), then reads the store.
+    /// Syncs (when the API can be reached), carries out a finish the sync brought (e.g. from the iPhone), then reads
+    /// the store.
     public func refresh() async {
         await store.sync()
-        await load()
+        let recorder = recorder
+        await change { logger, ticket in try await logger.settleOnWatch(recorder: recorder, ticket: ticket) }
+    }
+
+    /// A message from the mirroring iPhone: its set changes, a finish, or the workout a session it started records.
+    public func receive(_ message: MirroredWorkoutMessage) async {
+        let recorder = recorder
+        await change { logger, ticket in try await logger.receiveOnWatch(message, recorder: recorder, ticket: ticket) }
     }
 
     public func name(of exercise: LoggedExercise) -> String? { exercise.exerciseId.flatMap { names[$0] } }
 
-    /// Starts a Watch-only workout from the routine, with its workout session.
+    /// Starts a workout from the routine, with its workout session: mirrored when the iPhone is reachable.
     public func start(_ routine: SyncItem<RoutineData>) async {
         guard active == nil else { return }
         let recorder = recorder
+        let recording = HealthSaveAuthority.watchStart(phoneReachable: phoneReachable())
         await exclusive { logger, ticket in
             _ = try await logger.startOnWatch(
-                title: routine.payload.name, routine: routine, recorder: recorder, ticket: ticket)
+                title: routine.payload.name, routine: routine, recording: recording, recorder: recorder,
+                ticket: ticket)
         }
     }
 
@@ -98,7 +113,7 @@ public final class WatchWorkoutModel {
         let recorder = recorder
         let session = store.generation.ticket
         await exclusive { logger, ticket in
-            try await logger.finishOnWatch(id, recorder: recorder)
+            try await logger.finishOnWatch(id, recorder: recorder, ticket: ticket)
             let finished = try? await logger.workout(id)
             // A finish that resumes after the session ended must not bring its summary back.
             ticket.ifCurrent { (self.restEnds, self.finished) = (nil, finished) }
@@ -138,6 +153,15 @@ public final class WatchWorkoutModel {
         }
         guard opened.ticket.isCurrent else { return }
         self.failed = failed
+        await mirror(opened.logger)
         await load()
+    }
+
+    /// Hands the iPhone the workout changes it may not have yet, while a session records one.
+    private func mirror(_ logger: WorkoutLogger) async {
+        guard recorder.isRecording, recorder.workoutId != nil, let message = try? await logger.outgoingMessage(),
+            !message.changes.isEmpty
+        else { return }
+        await recorder.send(message)
     }
 }

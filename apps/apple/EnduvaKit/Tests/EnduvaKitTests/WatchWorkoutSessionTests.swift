@@ -7,7 +7,18 @@ import Testing
 @MainActor
 final class FakeRecorder: WorkoutSessionRecorder {
     var isRecording = false
+    var workoutId: UUID?
     var refuses = false
+    /// What `ownSave` finds in Health.
+    var saved: [UUID: UUID] = [:]
+    /// Set: Health can't be read (`ownSave` throws, `end` doesn't know whether its failed save went through).
+    var healthUnreadable = false
+    /// The workouts this Watch's sessions recorded; a relaunch keeps them.
+    private(set) var recordedIds: Set<UUID> = []
+    private(set) var mirrored = false
+    private(set) var sent: [MirroredWorkoutMessage] = []
+    /// Whether the session still ran when each message went out.
+    private(set) var sentWhileRecording: [Bool] = []
     var outcome = RecordedHealth(status: .saved, workoutUUID: .v7(), avgHeartRate: 128, maxHeartRate: 171)
     private(set) var started: (workoutId: UUID, at: Date)?
     private(set) var endedAt: Date?
@@ -21,21 +32,44 @@ final class FakeRecorder: WorkoutSessionRecorder {
     var holds = false
     private(set) var held: CheckedContinuation<Void, Never>?
 
-    func start(workoutId: UUID, at date: Date, ticket: SessionTicket) async throws {
+    func start(workoutId: UUID, at date: Date, mirrored: Bool, ticket: SessionTicket) async throws {
         starts += 1
         if refuses { throw Refused() }
         await hold()
         // Like the HealthKit session: created only while the start's own session is current.
         guard ticket.isCurrent else { throw SessionEnded() }
         started = (workoutId, date)
-        isRecording = true
+        (self.workoutId, self.mirrored, isRecording) = (workoutId, mirrored, true)
+        recordedIds.insert(workoutId)
     }
 
-    func end(at date: Date) async -> RecordedHealth {
+    /// A session the iPhone started, waiting for its workout.
+    func startUnbound() { (workoutId, mirrored, isRecording) = (nil, true, true) }
+
+    func attach(workoutId: UUID) async throws {
+        self.workoutId = workoutId
+        recordedIds.insert(workoutId)
+    }
+
+    struct Unreadable: Error {}
+
+    func ownSave(of workoutId: UUID) async throws -> UUID? {
+        if healthUnreadable { throw Unreadable() }
+        return saved[workoutId]
+    }
+
+    func recorded(_ workoutId: UUID) -> Bool { recordedIds.contains(workoutId) }
+
+    func send(_ message: MirroredWorkoutMessage) async {
+        sent.append(message)
+        sentWhileRecording.append(isRecording)
+    }
+
+    func end(at date: Date) async -> RecordedHealth? {
         await hold()
         endedAt = date
-        isRecording = false
-        return outcome
+        (isRecording, workoutId) = (false, nil)
+        return healthUnreadable ? nil : outcome
     }
 
     func untilHeld() async { while held == nil { await Task.yield() } }
@@ -50,11 +84,30 @@ final class FakeRecorder: WorkoutSessionRecorder {
         await withCheckedContinuation { held = $0 }
     }
 
+    /// Set: the launch's session recovery waits until `finishRecovery(restoring:)`.
+    var recoveryPending = false
+    private var recoveryWaiters: [CheckedContinuation<Void, Never>] = []
+
+    func recover() async {
+        guard recoveryPending else { return }
+        await withCheckedContinuation { recoveryWaiters.append($0) }
+    }
+
+    func untilRecoveryAwaited() async { while recoveryWaiters.isEmpty { await Task.yield() } }
+
+    /// Ends the recovery, with the session of `workoutId` taken back (nil: none survived).
+    func finishRecovery(restoring workoutId: UUID?) {
+        recoveryPending = false
+        if let workoutId { (self.workoutId, isRecording) = (workoutId, true) }
+        recoveryWaiters.forEach { $0.resume() }
+        recoveryWaiters = []
+    }
+
     private(set) var discarded = false
 
     func discard() {
         discarded = true
-        isRecording = false
+        (isRecording, workoutId) = (false, nil)
     }
 }
 
