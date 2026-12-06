@@ -1,27 +1,35 @@
 import {
-  createRoutine,
-  createRoutineFolder,
   type GeneratedProgram,
   generateRoutines,
-  type RoutineData as RoutineBody,
-  type RoutineFolder,
+  type SyncPushRequest,
+  type SyncPushResponse,
+  syncPush,
 } from '@enduva/api-client';
 import { RoutineData, RoutineGenerationRequest } from '@enduva/contracts';
 import { createServerFn } from '@tanstack/react-start';
 import * as z from 'zod';
 import { api } from '../api/client.server';
+import { visitorHeaders } from '../api/visitor.server';
 import { readClaims } from '../auth/claims';
 import { sessionMiddleware } from '../auth/middleware';
 import { dropSession } from '../auth/session.server';
 import { callApi } from './api.server';
+import { programMutations, savedAll } from './program-save';
 
-// AI routine generation (task 2.11). Generation waits for the model (synchronous on the
-// API); saving puts the drafts the user keeps into a new folder through the routine endpoints.
+// AI routine generation (task 2.11). Generation waits for the model (synchronous on the API); saving puts the
+// program into a new folder in one idempotent sync push (program-save.ts).
+
+/**
+ * How long a generation may take: the API's two model calls of up to 60 s each, its checks and a margin. A shorter
+ * deadline would drop programs the API still makes (and counts).
+ */
+const GENERATION_TIMEOUT_MS = 150_000;
 
 export type GenerateError =
   | 'ai_consent_required'
   | 'consent_required'
   | 'quota_exceeded'
+  | 'busy'
   | 'not_configured'
   | 'no_program'
   | 'unavailable'
@@ -39,7 +47,13 @@ export const generateProgram = createServerFn({ method: 'POST' })
     const { accessToken } = context.session;
     if (readClaims(accessToken)?.sub !== userId) return { ok: false, error: 'account_changed' };
     try {
-      const res = await generateRoutines(choices, api(accessToken));
+      const res = await generateRoutines(choices, {
+        ...api(accessToken),
+        signal: AbortSignal.timeout(GENERATION_TIMEOUT_MS),
+        // Throttled per visitor, not per web server; never follow a redirect with the secret.
+        headers: visitorHeaders(),
+        redirect: 'error',
+      });
       if (res.status === 200) return { ok: true, program: res.data };
       if (res.status === 401) {
         await dropSession();
@@ -49,6 +63,7 @@ export const generateProgram = createServerFn({ method: 'POST' })
       if (res.status === 403)
         return { ok: false, error: code === 'ai_consent_required' ? 'ai_consent_required' : 'consent_required' };
       if (code === 'ai_quota_exceeded') return { ok: false, error: 'quota_exceeded' };
+      if (code === 'rate_limited') return { ok: false, error: 'busy' };
       if (code === 'ai_unavailable') return { ok: false, error: 'not_configured' };
       if (code === 'ai_output_invalid') return { ok: false, error: 'no_program' };
       console.error('POST /v1/ai/routine-generations failed', res.status, code);
@@ -58,37 +73,41 @@ export const generateProgram = createServerFn({ method: 'POST' })
     return { ok: false, error: 'unavailable' };
   });
 
-const SaveInput = z.object({
-  userId: z.uuid(),
-  folderName: z.string().trim().min(1).max(100),
-  routines: z.array(RoutineData).min(1).max(6),
-});
+const pair = z.object({ id: z.uuid(), mutationId: z.uuid() });
+const SaveInput = z
+  .object({
+    userId: z.uuid(),
+    /** The ids the browser chose for this program; the same on every attempt. */
+    identity: z.object({ folder: pair, routines: z.array(pair).min(1).max(6) }),
+    folderName: z.string().trim().min(1).max(100),
+    routines: z.array(RoutineData).min(1).max(6),
+  })
+  .refine((input) => input.identity.routines.length === input.routines.length, 'one id per routine');
 
-/** Saves the routines, in order, into a new folder. Stops at the first failure; what was saved stays. */
+/**
+ * Saves the routines, in order, into a new folder, all in one sync push. Safe to repeat with the same identity: what
+ * an earlier attempt saved is not saved again.
+ */
 export const saveProgram = createServerFn({ method: 'POST' })
   .middleware([sessionMiddleware])
   .validator((input: z.input<typeof SaveInput>) => SaveInput.parse(input))
-  .handler(async ({ context, data: { userId, folderName, routines } }) => {
-    const folder = await callApi(
+  .handler(async ({ context, data: { userId, identity, folderName, routines } }) => {
+    const mutations = programMutations(identity, folderName, routines);
+    const pushed = await callApi(
       context.session,
       userId,
-      'POST /v1/routine-folders',
-      (o) => createRoutineFolder({ name: folderName, sortOrder: 0 }, o),
-      201,
-      (res) => res.data as RoutineFolder,
+      'POST /v1/sync/push',
+      (o) => syncPush({ mutations } as SyncPushRequest, o),
+      200,
+      (res) => (res.data as SyncPushResponse).results,
     );
-    if (!folder.ok) return folder;
-    for (const routine of routines) {
-      const body = { ...routine, folderId: folder.data.id } as RoutineBody;
-      const saved = await callApi(
-        context.session,
-        userId,
-        'POST /v1/routines',
-        (o) => createRoutine(body, o),
-        201,
-        () => true as const,
+    if (!pushed.ok) return pushed;
+    if (!savedAll(pushed.data, mutations.length)) {
+      console.error(
+        'POST /v1/sync/push: program not saved',
+        pushed.data.map((result) => result.status),
       );
-      if (!saved.ok) return saved;
+      return { ok: false as const, error: 'unavailable' as const };
     }
-    return { ok: true as const, data: folder.data.id };
+    return { ok: true as const, data: identity.folder.id };
   });

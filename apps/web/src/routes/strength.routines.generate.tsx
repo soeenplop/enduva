@@ -11,6 +11,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { type GenerateError, generateProgram, saveProgram } from '../strength/generate.functions';
 import { equipmentName } from '../strength/labels';
+import { newSaveIdentity, type SaveIdentity } from '../strength/program-save';
 import { exerciseQuery, leaveOnSessionError } from '../strength/queries';
 
 export const Route = createFileRoute('/strength/routines/generate')({
@@ -35,6 +36,7 @@ const errorText: Record<Exclude<GenerateError, 'signed_out' | 'account_changed'>
   ai_consent_required: m.routine_generate_ai_consent,
   consent_required: m.routine_generate_health_consent,
   quota_exceeded: m.routine_generate_quota,
+  busy: m.routine_generate_busy,
   not_configured: m.routine_generate_not_configured,
   no_program: m.routine_generate_no_program,
   unavailable: m.routine_generate_error,
@@ -52,7 +54,8 @@ function GeneratePage() {
     experience: 'beginner',
     equipment: ['barbell', 'dumbbell'],
   });
-  const [program, setProgram] = useState<GeneratedProgram | null>(null);
+  /** The program with the ids every save attempt of it uses, so a retry never saves it twice. */
+  const [program, setProgram] = useState<{ program: GeneratedProgram; identity: SaveIdentity } | null>(null);
   const [status, setStatus] = useState<'idle' | 'generating' | 'saving' | 'save_failed' | GenerateError>('idle');
   const busy = status === 'generating' || status === 'saving';
 
@@ -67,14 +70,14 @@ function GeneratePage() {
         return void leaveOnSessionError(result.error, '/strength/routines/generate');
       return setStatus(result.error);
     }
-    setProgram(result.program);
+    setProgram({ program: result.program, identity: newSaveIdentity(result.program.routines.length) });
     setStatus('idle');
   }
 
-  async function save(kept: GeneratedProgram) {
+  async function save({ program: kept, identity }: { program: GeneratedProgram; identity: SaveIdentity }) {
     setStatus('saving');
     const result = await saveProgram({
-      data: { userId, folderName: kept.name, routines: kept.routines },
+      data: { userId, identity, folderName: kept.name, routines: kept.routines },
     }).catch(() => ({ ok: false as const, error: 'unavailable' as const }));
     if (!result.ok) {
       if (leaveOnSessionError(result.error, '/strength/routines/generate')) return;
@@ -204,7 +207,7 @@ function GeneratePage() {
         {program !== null && (
           <ProgramPreview
             userId={userId}
-            program={program}
+            program={program.program}
             busy={busy}
             failed={status === 'save_failed'}
             onSave={() => void save(program)}
@@ -263,7 +266,7 @@ function ProgramPreview({
         </button>
         {failed && (
           <p role="alert" className="text-danger">
-            {m.strength_save_error()}
+            {m.routine_generate_save_error()}
           </p>
         )}
       </div>

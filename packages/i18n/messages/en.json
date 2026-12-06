@@ -725,11 +725,13 @@
   "routine_generate_ai_consent": "Generating routines needs your consent to “AI training analysis and coach”.",
   "routine_generate_health_consent": "Health data processing is off, so AI generation isn't available.",
   "routine_generate_quota": "You've reached today's limit for AI requests. Try again tomorrow.",
+  "routine_generate_busy": "Too many generations are running right now. Please try again in a moment.",
   "routine_generate_not_configured": "AI generation isn't available right now.",
   "routine_generate_no_program": "The AI couldn't produce a usable program. Please try again.",
   "routine_generate_error": "Generating failed. Please try again later.",
   "routine_progression": "Suggest progression",
   "routine_progression_applied": "Exercises updated from your last workouts: {count}. Review, then save.",
   "routine_progression_none": "No finished workouts with these exercises yet.",
-  "routine_progression_error": "Couldn't load suggestions. Please try again."
+  "routine_progression_error": "Couldn't load suggestions. Please try again.",
+  "routine_generate_save_error": "Couldn't save the program. Please try again: nothing is saved twice."
 }
