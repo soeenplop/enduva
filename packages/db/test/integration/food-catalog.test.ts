@@ -1,8 +1,11 @@
 // Food catalog (task 3.1): the BLS dataset is readable by every runtime role and every user, and immutable for them.
 // Only the migration role (the importer) writes it.
+import { readFileSync } from 'node:fs';
+
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { dataFile, parseBls, readSheet, toSql } from '../../scripts/import-bls.mjs';
 import type { Database } from '../../src/index.js';
 import {
   ACTORS,
@@ -121,5 +124,50 @@ describe.each(ROUTES)('BLS dataset via %s', (route) => {
     ])('cannot %s', async (_, statement) => {
       expect(isBlocked(await tryAsA(statement))).toBe(true);
     });
+  });
+});
+
+describe('BLS importer', () => {
+  const fixture = parseBls(
+    readSheet(dataFile(readFileSync(new URL('../fixtures/bls/BLS_4_0_fixture.xlsx', import.meta.url)))),
+  );
+  const servings = JSON.parse(readFileSync(new URL('../../seed/bls/servings.json', import.meta.url), 'utf8')) as Record<
+    string,
+    Record<string, number>
+  >;
+
+  it('is idempotent, and the local seed holds the fixture', async () => {
+    const counts = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        const count = async () =>
+          (
+            await tx.execute<{ foods: number; names: number; servings: number; bread: string | null }>(
+              sql`select (select count(*)::int from app.bls_foods where code <> ${CODE}) as foods,
+                         (select count(*)::int from app.bls_translations where bls_code <> ${CODE}) as names,
+                         (select count(*)::int from app.bls_servings where bls_code <> ${CODE}) as servings,
+                         (select name from app.bls_translations where bls_code = 'B101000' and locale = 'de') as bread`,
+            )
+          ).rows[0];
+        const seeded = await count();
+        await tx.execute(sql.raw(toSql(fixture, { servings })));
+        const once = await count();
+        await tx.execute(sql.raw(toSql(fixture, { servings })));
+        return { seeded, once, twice: await count() };
+      },
+    );
+    const expected = { foods: 14, names: 28, servings: 13, bread: 'Vollkornbrot' };
+    expect(counts).toEqual({ seeded: expected, once: expected, twice: expected });
+  });
+
+  it('prunes foods a complete release no longer contains', async () => {
+    const left = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        await tx.execute(sql.raw(toSql(fixture.slice(0, 2), { servings, prune: true })));
+        return (await tx.execute<{ n: number }>(sql`select count(*)::int as n from app.bls_foods`)).rows[0]?.n;
+      },
+    );
+    expect(left).toBe(2);
   });
 });

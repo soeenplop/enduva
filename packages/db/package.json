@@ -30,6 +30,7 @@
     "@types/node": "catalog:",
     "@types/pg": "8.23.1",
     "drizzle-kit": "0.31.11",
+    "fflate": "0.8.3",
     "jose": "6.2.18",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",

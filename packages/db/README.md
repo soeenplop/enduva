@@ -105,6 +105,39 @@ node packages/db/scripts/import-exercises.mjs supabase/migrations/<that file>.sq
 The script refuses a download whose hash differs and any exercise without a German name. Its SQL upserts by `slug`,
 so a newer dataset version (bump `COMMIT` and `SHA256` in the script) becomes a new migration; never edit a merged one.
 
+## BLS food dataset
+
+The BLS 4.0 food dataset (`app.bls_*`, task 3.1) is the Bundeslebensmittelschlüssel of the Max Rubner-Institut,
+published at [blsdb.de](https://blsdb.de) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+("Bundeslebensmittelschlüssel (BLS) 4.0, Max Rubner-Institut"). It has 7,140 foods with up to 138 components and
+is too large for a migration (about 12 MB of SQL), so migrations only create the tables and
+[`scripts/import-bls.mjs`](scripts/import-bls.mjs) fills them. The script downloads the pinned release ZIP (or reads
+`--source <zip|xlsx>`), refuses a data file whose SHA-256 differs, and upserts by BLS code. Running it again leaves
+the catalog contents as they are (it only refreshes `bls_foods.imported_at` and rewrites identical translations and
+servings); a complete release also deletes foods it no longer contains. `--unpinned` (fixtures) works only with
+`--out`; `--apply` refuses it.
+
+```sh
+# Operator, once per environment and after a new BLS release (bump XLSX_SHA256 in the script):
+BLS_DATABASE_URL='<direct connection string of the migration role>' node packages/db/scripts/import-bls.mjs --apply
+# or write the SQL and apply it with psql -v ON_ERROR_STOP=1 -f bls.sql:
+node packages/db/scripts/import-bls.mjs --out bls.sql
+```
+
+Locally, `db:reset` loads 14 real BLS foods from [`test/fixtures/bls/BLS_4_0_fixture.xlsx`](test/fixtures/bls)
+(the full release header, cut from the release) via the generated seed `supabase/seeds/bls-fixture.sql`. After
+changing the script or the fixture, regenerate it; a unit test fails while it is stale:
+
+```sh
+node packages/db/scripts/import-bls.mjs --unpinned --source packages/db/test/fixtures/bls/BLS_4_0_fixture.xlsx \
+  --out supabase/seeds/bls-fixture.sql
+```
+
+What we change (CC BY 4.0 asks to indicate changes; the data-sources page, G1.2, repeats it): only the component
+values are kept, not their origin and reference columns; traces (`TR`) and values below a detection or
+quantification limit become 0 with a qualifier; English search aliases are added (e.g. "Whole grain bread" for
+"Wholemeal bread"); typical servings are ours ([`seed/bls/servings.json`](seed/bls/servings.json)).
+
 ## Querying
 
 ```ts
