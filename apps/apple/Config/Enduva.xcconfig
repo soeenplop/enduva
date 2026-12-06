@@ -13,6 +13,8 @@ TARGETED_DEVICE_FAMILY = 1
 INFOPLIST_FILE = Config/Enduva-Info.plist
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
 INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait
+// The running strength workout as a Live Activity (task 2.7), drawn by the embedded EnduvaWidgets extension.
+INFOPLIST_KEY_NSSupportsLiveActivities = YES
 // Sign in with Apple (task 0.14): the App ID de.enduva.app has the capability; automatic signing adds it to the
 // provisioning profile.
 CODE_SIGN_ENTITLEMENTS = Config/Enduva.entitlements

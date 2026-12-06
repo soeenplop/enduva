@@ -1,8 +1,8 @@
 #!/bin/sh
 # `scripts/test.sh [ios|watchos]`, ios and watchos by default. ios builds the iPhone app, which embeds and so also
-# builds the Watch app, runs EnduvaTests and EnduvaKitTests on the simulator and checks both apps' String Catalogs
-# against the keys the compiler extracted (scripts/check-strings.sh). IOS_SIMULATOR overrides the device name, the
-# newest installed runtime is used. watchos only builds the Watch app on its own (CI doesn't: ios covers it); starting
+# builds the Watch app and the widget extension, runs EnduvaTests and EnduvaKitTests on the simulator and checks the
+# String Catalogs of both apps and the extension against the keys the compiler extracted (scripts/check-strings.sh).
+# IOS_SIMULATOR overrides the device name, the newest installed runtime is used. watchos only builds the Watch app on its own (CI doesn't: ios covers it); starting
 # the test runner on CI's watchOS simulator alone took ~20 minutes (README.md, "Watch tests").
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -54,6 +54,7 @@ ios() {
   xcodebuild test-without-building $common -scheme Enduva -destination "id=$udid"
   check_strings Enduva
   check_strings EnduvaWatch
+  check_strings EnduvaWidgets
 }
 
 watchos() {

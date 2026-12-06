@@ -3,6 +3,7 @@
 included:
   - Enduva
   - EnduvaWatch
+  - EnduvaWidgets
   - EnduvaTests
   - EnduvaUITests
   - EnduvaKit/Sources
