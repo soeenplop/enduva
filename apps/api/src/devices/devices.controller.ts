@@ -48,6 +48,16 @@ const sessionOf = (request: IdentifiedRequest): string => {
   return sessionId;
 };
 
+/**
+ * Serialises creating codes, registering Watches and revoking devices per account until the transaction ends
+ * (ADR-0005 → Link code): no two pending codes, no code slipping past a revoke-all, no Watch past the limit.
+ */
+async function lockAccountDevices(tx: Transaction): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended('app.devices:' || app.current_user_id()::text, 0))`,
+  );
+}
+
 async function activeWatches(tx: Transaction): Promise<number> {
   const { rows } = await tx.execute<{ count: number }>(
     sql`select count(*)::int as count from app.devices where kind = 'watch' and revoked_at is null`,
@@ -102,11 +112,15 @@ export class DevicesController {
     };
   }
 
-  /** Revokes one device: its session gets `401 device_revoked` from the commit on. */
+  /**
+   * Revokes one device: its session gets `401 device_revoked` from the commit on, and the database ends it at Auth in
+   * the same transaction, so its refresh token is refused too (device_links_security migration).
+   */
   @Delete(':id')
   @HttpCode(204)
   @Header('Cache-Control', 'no-store')
   async revoke(@RequestTx() tx: Transaction, @Param('id', new ParseUUIDPipe()) id: string): Promise<void> {
+    await lockAccountDevices(tx);
     const { rows } = await tx.execute(
       sql`update app.devices set revoked_at = now() where id = ${id} and revoked_at is null returning id`,
     );
@@ -115,13 +129,15 @@ export class DevicesController {
 
   /**
    * The iPhone's sign-out (ADR-0005 → Revocation): deletes pending link codes first, then revokes every other active
-   * device. A Watch registration deletes its consumed code row before it inserts its device, so one racing this
-   * either commits first (and its device is revoked by the update, a new statement) or finds no code and fails.
+   * device, and the database ends their sessions at Auth. Serialised with code creation and registration per account,
+   * so a registration either commits first (and its device is revoked here) or finds no code and fails, and a code
+   * created after this one still dies with the iPhone's Auth session, which signs out next.
    */
   @Post('revoke-all')
   @HttpCode(204)
   @Header('Cache-Control', 'no-store')
   async revokeAll(@RequestTx() tx: Transaction, @Req() request: IdentifiedRequest): Promise<void> {
+    await lockAccountDevices(tx);
     await tx.execute(sql`delete from app.device_links`);
     await tx.execute(
       sql`update app.devices set revoked_at = now()
@@ -131,22 +147,26 @@ export class DevicesController {
 
   /**
    * A new link code for the Watch, replacing the account's earlier ones. Not from a Watch session, and not past the
-   * Watch limit. The database sets the two-minute expiry.
+   * Watch limit. The database sets the two-minute expiry; the code is bound to the requesting session and only
+   * redeems while that session exists at Auth.
    */
   @Post('link')
   @HttpCode(201)
   @Header('Cache-Control', 'no-store')
   @Throttle({ default: { limit: DEVICE_LINK_LIMIT, ttl: seconds(60) } })
   async link(@RequestTx() tx: Transaction, @Req() request: IdentifiedRequest): Promise<DeviceLink> {
+    const session = sessionOf(request);
+    await lockAccountDevices(tx);
     const { rows: watch } = await tx.execute(
-      sql`select from app.devices where auth_session_id = ${sessionOf(request)}::uuid and kind = 'watch'`,
+      sql`select from app.devices where auth_session_id = ${session}::uuid and kind = 'watch'`,
     );
     if (watch.length > 0) throw new ProblemException('forbidden');
     if ((await activeWatches(tx)) >= DEVICE_MAX_WATCHES) throw new ProblemException('device_limit');
     await tx.execute(sql`delete from app.device_links`);
     const code = randomBytes(LINK_CODE_BYTES).toString('base64url');
     const { rows } = await tx.execute<{ expires_at: Date }>(
-      sql`insert into app.device_links (user_id, code_hash) values (app.current_user_id(), ${sha256(code)})
+      sql`insert into app.device_links (user_id, auth_session_id, code_hash)
+          values (app.current_user_id(), ${session}::uuid, ${sha256(code)})
           returning expires_at`,
     );
     return { code, expiresAt: new Date(rows[0]!.expires_at).toISOString() };
@@ -185,6 +205,7 @@ export class DevicesController {
       });
       if (claims.sub !== link.userId) throw new ProblemException('device_link_unavailable');
       const deviceId = await withRequestUser(this.db, claims, async (tx) => {
+        await lockAccountDevices(tx);
         const { rows: used } = await tx.execute(
           sql`delete from app.device_links where id = ${link.linkId} and consumed_at is not null returning id`,
         );
