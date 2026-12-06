@@ -3952,6 +3952,81 @@ extension Components {
                 case exercises
             }
         }
+        /// - Remark: Generated from `#/components/schemas/RoutineProgression`.
+        public struct RoutineProgression: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/RoutineProgression/routineId`.
+            public var routineId: Swift.String
+            /// One per routine exercise with a rep target, in routine order
+            ///
+            /// - Remark: Generated from `#/components/schemas/RoutineProgression/items`.
+            public var items: [Components.Schemas.ExerciseProgressionSuggestion]
+            /// Creates a new `RoutineProgression`.
+            ///
+            /// - Parameters:
+            ///   - routineId:
+            ///   - items: One per routine exercise with a rep target, in routine order
+            public init(
+                routineId: Swift.String,
+                items: [Components.Schemas.ExerciseProgressionSuggestion]
+            ) {
+                self.routineId = routineId
+                self.items = items
+            }
+            public enum CodingKeys: String, CodingKey {
+                case routineId
+                case items
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ExerciseProgressionSuggestion`.
+        public struct ExerciseProgressionSuggestion: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ExerciseProgressionSuggestion/exerciseId`.
+            public var exerciseId: Swift.String
+            /// Double progression from the last finished workout with the exercise: `increase_weight` (every working set reached the top of the rep range), `add_reps` (within the range, or bodyweight), `hold` (below the range), `no_history`
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExerciseProgressionSuggestion/action`.
+            @frozen public enum actionPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case increase_weight = "increase_weight"
+                case add_reps = "add_reps"
+                case hold = "hold"
+                case no_history = "no_history"
+            }
+            /// Double progression from the last finished workout with the exercise: `increase_weight` (every working set reached the top of the rep range), `add_reps` (within the range, or bodyweight), `hold` (below the range), `no_history`
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExerciseProgressionSuggestion/action`.
+            public var action: Components.Schemas.ExerciseProgressionSuggestion.actionPayload
+            /// Suggested weight; null for bodyweight or without history
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExerciseProgressionSuggestion/weightKg`.
+            public var weightKg: Swift.Double?
+            /// Suggested reps per working set; null without history
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExerciseProgressionSuggestion/reps`.
+            public var reps: Swift.Int?
+            /// Creates a new `ExerciseProgressionSuggestion`.
+            ///
+            /// - Parameters:
+            ///   - exerciseId:
+            ///   - action: Double progression from the last finished workout with the exercise: `increase_weight` (every working set reached the top of the rep range), `add_reps` (within the range, or bodyweight), `hold` (below the range), `no_history`
+            ///   - weightKg: Suggested weight; null for bodyweight or without history
+            ///   - reps: Suggested reps per working set; null without history
+            public init(
+                exerciseId: Swift.String,
+                action: Components.Schemas.ExerciseProgressionSuggestion.actionPayload,
+                weightKg: Swift.Double? = nil,
+                reps: Swift.Int? = nil
+            ) {
+                self.exerciseId = exerciseId
+                self.action = action
+                self.weightKg = weightKg
+                self.reps = reps
+            }
+            public enum CodingKeys: String, CodingKey {
+                case exerciseId
+                case action
+                case weightKg
+                case reps
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/WorkoutList`.
         public struct WorkoutList: Codable, Hashable, Sendable {
             /// Newest first
