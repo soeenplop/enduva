@@ -58,12 +58,15 @@ public struct APIExerciseSearch: ExerciseSearching {
 public actor ExerciseCatalog {
     private let remote: any ExerciseSearching
     private let file: URL?
+    private let ticket: SessionTicket
     private var known: [UUID: ExerciseInfo]
 
-    /// `file` nil keeps the cache in memory only (tests, fixtures).
-    public init(remote: any ExerciseSearching, file: URL?) {
+    /// `file` nil keeps the cache in memory only (tests, fixtures). Once `ticket`'s session ends, the catalog no
+    /// longer writes: a lookup still in flight at the wipe can't recreate the deleted file.
+    public init(remote: any ExerciseSearching, file: URL?, ticket: SessionTicket = .unbound) {
         self.remote = remote
         self.file = file
+        self.ticket = ticket
         let cached = file.flatMap { try? Data(contentsOf: $0) }
             .flatMap { try? JSONDecoder().decode([ExerciseInfo].self, from: $0) }
         known = Dictionary((cached ?? []).map { ($0.id, $0) }) { first, _ in first }
@@ -100,8 +103,11 @@ public actor ExerciseCatalog {
     }
 
     public func remember(_ exercises: [ExerciseInfo]) {
-        for exercise in exercises { known[exercise.id] = exercise }
-        guard let file, let data = try? JSONEncoder().encode(Array(known.values)) else { return }
-        try? data.write(to: file, options: .atomic)
+        let known = known.merging(exercises.map { ($0.id, $0) }) { _, new in new }
+        ticket.ifCurrent {
+            self.known = known
+            guard let file, let data = try? JSONEncoder().encode(Array(known.values)) else { return }
+            try? data.write(to: file, options: .atomic)
+        }
     }
 }

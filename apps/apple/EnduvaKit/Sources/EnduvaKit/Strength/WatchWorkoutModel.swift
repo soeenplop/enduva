@@ -16,6 +16,8 @@ public final class WatchWorkoutModel {
     public private(set) var failed = false
     /// The workout just finished, for the summary.
     public var finished: LoggedWorkout?
+    /// A start, finish or discard is running: until it is done, another one is ignored (e.g. a second tap).
+    public private(set) var isBusy = false
 
     @ObservationIgnored private let store: WatchStrengthStore
     @ObservationIgnored public let recorder: any WorkoutSessionRecorder
@@ -53,8 +55,9 @@ public final class WatchWorkoutModel {
 
     /// Starts a Watch-only workout from the routine, with its workout session.
     public func start(_ routine: SyncItem<RoutineData>) async {
+        guard active == nil else { return }
         let recorder = recorder
-        await change {
+        await exclusive {
             _ = try await $0.startOnWatch(title: routine.payload.name, routine: routine, recorder: recorder)
         }
     }
@@ -84,18 +87,31 @@ public final class WatchWorkoutModel {
     public func finish() async {
         guard let id = active?.id else { return }
         let recorder = recorder
-        await change { try await $0.finishOnWatch(id, recorder: recorder) }
-        restEnds = nil
-        finished = try? await store.open()?.logger.workout(id)
+        await exclusive {
+            try await $0.finishOnWatch(id, recorder: recorder)
+            self.restEnds = nil
+            self.finished = try? await $0.workout(id)
+        }
         await refresh()
     }
 
     /// Deletes the workout and drops its session without saving anything to Health.
     public func discard() async {
         guard let id = active?.id else { return }
-        recorder.discard()
-        await change { try await $0.discard(id) }
-        restEnds = nil
+        let recorder = recorder
+        await exclusive {
+            recorder.discard()
+            try await $0.discard(id)
+            self.restEnds = nil
+        }
+    }
+
+    /// Runs a start, finish or discard unless one is already running.
+    private func exclusive(_ write: (WorkoutLogger) async throws -> Void) async {
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        await change(write)
     }
 
     private func change(_ write: (WorkoutLogger) async throws -> Void) async {
