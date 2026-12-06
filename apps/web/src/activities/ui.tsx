@@ -52,10 +52,10 @@ export function useAccountGuard(answers: readonly unknown[], redirectTo = '/endu
 }
 
 /** A failed load, announced, with a retry. */
-export function LoadError({ onRetry }: Readonly<{ onRetry: () => void }>) {
+export function LoadError({ onRetry, message }: Readonly<{ onRetry: () => void; message?: string }>) {
   return (
     <div role="alert" className={`${box} flex flex-wrap items-center justify-between gap-4 p-4`}>
-      <p className="text-danger">{m.endurance_error()}</p>
+      <p className="text-danger">{message ?? m.endurance_error()}</p>
       <button
         type="button"
         onClick={onRetry}

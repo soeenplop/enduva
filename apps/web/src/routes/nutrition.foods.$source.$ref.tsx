@@ -43,7 +43,7 @@ function FoodPage() {
       </>
     );
   }
-  if (query.isError) return <LoadError onRetry={() => void query.refetch()} />;
+  if (query.isError) return <LoadError message={m.food_error()} onRetry={() => void query.refetch()} />;
   if (query.isPending || typeof query.data !== 'object' || query.data === null) {
     return <p className="text-muted">{m.foods_loading()}</p>;
   }

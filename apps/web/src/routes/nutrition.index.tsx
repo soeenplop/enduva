@@ -65,7 +65,7 @@ function FoodSearchPage() {
 function Results({ userId, locale, q }: Readonly<{ userId: string; locale: FoodLocale; q: string }>) {
   const query = useQuery(foodSearchQuery(userId, locale, q));
   useAccountGuard([query.data], `/nutrition?q=${encodeURIComponent(q)}`);
-  if (query.isError) return <LoadError onRetry={() => void query.refetch()} />;
+  if (query.isError) return <LoadError message={m.foods_error()} onRetry={() => void query.refetch()} />;
   if (query.isPending) return <p className="text-muted">{m.foods_loading()}</p>;
   const result = typeof query.data === 'object' && query.data !== null ? query.data : undefined;
   const items = result?.items ?? [];
