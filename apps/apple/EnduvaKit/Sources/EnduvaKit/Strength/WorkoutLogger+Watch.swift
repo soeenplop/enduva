@@ -1,47 +1,100 @@
 import Foundation
 
-/// The Apple Health side of a Watch-only workout: the Watch's `HKWorkoutSession` with its live builder (task 2.8b).
+/// The Apple Health side of a workout the Watch records: its `HKWorkoutSession` with the live builder (task 2.8b), in
+/// a mirrored workout also the data channel to the iPhone (task 2.9).
 @MainActor
 public protocol WorkoutSessionRecorder: AnyObject {
     /// Whether a session runs, so a workout resumed after a relaunch without one isn't ended through it.
     var isRecording: Bool { get }
-    /// Starts the session for the Enduva workout `workoutId`; throws when Health is unavailable or refused, or once the
-    /// Enduva session of `ticket` (the one the start was requested in) has ended: checked when the HealthKit session is
-    /// created, so a start that waited past a wipe never records into the next session.
-    func start(workoutId: UUID, at date: Date, ticket: SessionTicket) async throws
+    /// The Enduva workout the running session records; nil while a session the iPhone started waits for `attach`.
+    var workoutId: UUID? { get }
+    /// Starts the session for the Enduva workout `workoutId`, mirrored to the iPhone when `mirrored`; throws when
+    /// Health is unavailable or refused, or once the Enduva session of `ticket` (the one the start was requested in)
+    /// has ended: checked when the HealthKit session is created, so a start that waited past a wipe never records into
+    /// the next session.
+    func start(workoutId: UUID, at date: Date, mirrored: Bool, ticket: SessionTicket) async throws
+    /// Binds a session the iPhone started (`startWatchApp`) to its Enduva workout, tagging what it will save.
+    func attach(workoutId: UUID) async throws
     /// Ends the session at `date` and saves the `HKWorkout` once, tagged with the Enduva workout id: `saved` with its
     /// UUID and the heart rate, or `lost` when the save failed.
     func end(at date: Date) async -> RecordedHealth
     /// Ends the session without saving anything to Health (the workout was discarded).
     func discard()
+    /// This app's own Watch recording of the Enduva workout in Health, e.g. a save that went through before a relaunch.
+    func ownSave(of workoutId: UUID) async -> UUID?
+    /// Hands the iPhone a message over the mirrored session's data channel; best effort, nothing while disconnected.
+    func send(_ message: MirroredWorkoutMessage) async
 }
 
 extension WorkoutLogger {
-    /// Starts a Watch-only workout and its workout session. The Enduva workout is written first and stays intact
-    /// whatever happens to the session; a session that doesn't start is reported `lost`, the explicit signal that lets
-    /// the iPhone save to Health instead (task 2.9). `ticket` is the session the start was requested in.
+    /// Starts a workout on the Watch and its workout session (Watch-only, or mirrored to the iPhone). The Enduva
+    /// workout is written first and stays intact whatever happens to the session; a session that doesn't start is
+    /// reported `lost`, the explicit signal that lets the iPhone save to Health instead. `ticket` is the session the
+    /// start was requested in.
     @MainActor @discardableResult
     public func startOnWatch(
-        title: String, routine: SyncItem<RoutineData>?, recorder: any WorkoutSessionRecorder,
-        ticket: SessionTicket = .unbound
+        title: String, routine: SyncItem<RoutineData>?, recording: WorkoutRecording = .watchOnly,
+        recorder: any WorkoutSessionRecorder, ticket: SessionTicket = .unbound
     ) async throws -> UUID {
-        let id = try await start(title: title, routine: routine, recording: .watchOnly)
+        let id = try await start(title: title, routine: routine, recording: recording)
         let startedAt = try await workout(id)?.workout.startedAt ?? now()
         do {
-            try await recorder.start(workoutId: id, at: startedAt, ticket: ticket)
+            try await recorder.start(
+                workoutId: id, at: startedAt, mirrored: recording.mode == .mirrored, ticket: ticket)
         } catch {
             try await recordHealth(id, RecordedHealth(status: .lost))
         }
         return id
     }
 
-    /// Ends a Watch-only workout: the end time is stored first (it is what the Health workout ends with), then the
-    /// session's outcome. Without a running session (e.g. after a relaunch) the recording is `lost`.
+    /// Ends a workout on the Watch: the end time is stored first (it is what the Health workout ends with), then the
+    /// session's outcome (`settleOnWatch`).
     @MainActor
     public func finishOnWatch(_ id: UUID, recorder: any WorkoutSessionRecorder) async throws {
         try await finish(id)
-        let endedAt = try await workout(id)?.workout.endedAt ?? now()
-        let health = recorder.isRecording ? await recorder.end(at: endedAt) : RecordedHealth(status: .lost)
-        try await recordHealth(id, health)
+        // A mirroring iPhone learns of the finish before the session (and with it the data channel) ends.
+        if recorder.isRecording, recorder.workoutId == id { await recorder.send(.changes(try await outgoingChanges())) }
+        try await settleOnWatch(recorder: recorder)
+    }
+
+    /// Carries out the Watch's part of the save authority for every workout it saves (`HealthSaveAuthority`): a
+    /// workout finished here or on the iPhone ends its session at the stored end time and saves; one without a session
+    /// (power loss, a relaunch the session didn't survive) is reported `saved` if its save went through before, and
+    /// `lost` otherwise, which lets the iPhone save it instead. Run after every change that can finish a workout: a
+    /// finish here, adopted iPhone changes and a sync pull.
+    @MainActor
+    public func settleOnWatch(recorder: any WorkoutSessionRecorder) async throws {
+        // A workout discarded on either device takes its session along, without saving anything.
+        if recorder.isRecording, let id = recorder.workoutId, try await workout(id) == nil { recorder.discard() }
+        for item in try await engine.items(WorkoutEntity.self) {
+            let recording = recorder.isRecording && recorder.workoutId == item.id
+            switch HealthSaveAuthority.watchAction(for: item.payload, recording: recording) {
+            case .none: continue
+            case .endAndSave(let date): try await recordHealth(item.id, await recorder.end(at: date))
+            case .reportLost:
+                let saved = await recorder.ownSave(of: item.id)
+                try await recordHealth(
+                    item.id,
+                    saved.map { RecordedHealth(status: .saved, workoutUUID: $0) } ?? RecordedHealth(status: .lost))
+            }
+        }
+    }
+
+    /// Takes a message from the iPhone: adopts its changes and, for a session the iPhone started, binds the waiting
+    /// session to the workout, or drops it when the workout no longer records (finished, or reported lost meanwhile).
+    @MainActor
+    public func receiveOnWatch(_ message: MirroredWorkoutMessage, recorder: any WorkoutSessionRecorder) async throws {
+        try await adopt(message.changes)
+        if case .attach(let id, _) = message, recorder.isRecording, recorder.workoutId == nil {
+            let workout = try await workout(id)?.workout
+            if let workout, workout.endedAt == nil, workout.healthkitSaveOwner == .watch,
+                workout.healthkitStatus == .recording
+            {
+                try await recorder.attach(workoutId: id)
+            } else {
+                recorder.discard()
+            }
+        }
+        try await settleOnWatch(recorder: recorder)
     }
 }
