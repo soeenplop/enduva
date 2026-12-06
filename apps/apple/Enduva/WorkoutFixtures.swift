@@ -3,6 +3,17 @@
     import Observation
     import SwiftUI
 
+    /// A finished set of the fixture's seeded history.
+    private struct SeedSet {
+        let kind: WorkoutSetKind
+        let weightKg: Double
+        let reps: Int
+
+        init(_ kind: WorkoutSetKind, _ weightKg: Double, _ reps: Int) {
+            (self.kind, self.weightKg, self.reps) = (kind, weightKg, reps)
+        }
+    }
+
     /// The UI tests' strength launch (`-ui-test-workout-fixtures`): the strength screens on an in-memory sync store
     /// and an in-memory server that starts offline, without sign-in or a real server. A fixture-only button
     /// reconnects it, so a test can log a workout offline and watch it sync.
@@ -73,17 +84,6 @@
                         _ = await engine.sync()
                         status.pending = (try? await engine.pendingCount()) ?? -1
                     })
-            }
-
-            /// A finished set of the seeded history.
-            struct SeedSet {
-                let kind: WorkoutSetKind
-                let weightKg: Double
-                let reps: Int
-
-                init(_ kind: WorkoutSetKind, _ weightKg: Double, _ reps: Int) {
-                    (self.kind, self.weightKg, self.reps) = (kind, weightKg, reps)
-                }
             }
 
             /// Bench press 14 days ago (80 × 8, 90 × 5) and 7 days ago (warm-up 40 × 10, 100 × 5), both finished.
