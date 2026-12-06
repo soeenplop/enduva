@@ -75,6 +75,8 @@ final class HealthWorkoutRecorder: NSObject, WorkoutSessionRecorder {
     }
 
     func discard() {
+        // A finish in progress saves what it ends; a discard can't take its builder away.
+        guard !ending.isRunning else { return }
         session?.end()
         builder?.discardWorkout()
         reset()

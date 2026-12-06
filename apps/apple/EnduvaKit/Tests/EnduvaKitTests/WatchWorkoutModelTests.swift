@@ -66,6 +66,26 @@ extension APIClientTests {
         await model.discard()
         #expect(model.active == nil && recorder.discarded && recorder.endedAt == nil)
     }
+
+    @Test func aSecondTapWhileTheFirstStartsStartsNoSecondWorkout() async throws {
+        let (store, _) = watchStore(sync: FakeSyncServer())
+        let logger = try #require(store.open()).logger
+        let routineId = try await logger.engine.create(RoutineEntity.self, routine(.v7()))
+        let recorder = FakeRecorder()
+        let model = WatchWorkoutModel(store: store, recorder: recorder)
+        await model.load()
+        let routine = try #require(model.routines.first { $0.id == routineId })
+        async let first: Void = model.start(routine)
+        async let second: Void = model.start(routine)
+        _ = await (first, second)
+        #expect(try await logger.engine.items(WorkoutEntity.self).count == 1)
+        #expect(recorder.starts == 1 && model.active != nil && !model.isBusy)
+
+        async let finish: Void = model.finish()
+        async let again: Void = model.finish()
+        _ = await (finish, again)
+        #expect(model.finished?.isFinished == true && model.active == nil)
+    }
 }
 
 extension Array {
