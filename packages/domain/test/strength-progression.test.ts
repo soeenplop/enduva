@@ -56,6 +56,27 @@ describe('suggestProgression', () => {
     });
   });
 
+  it('progresses assisted exercises from the least assistance by taking an increment off', () => {
+    const assisted = { assisted: true };
+    expect(suggestProgression([set(30, 12), set(20, 12)], range, 2.5, assisted)).toEqual({
+      action: 'increase_weight',
+      weightKg: 17.5,
+      reps: 8,
+    });
+    expect(suggestProgression([set(30, 12), set(20, 10)], range, 2.5, assisted)).toEqual({
+      action: 'add_reps',
+      weightKg: 20,
+      reps: 11,
+    });
+    expect(suggestProgression([set(2, 12)], range, 2.5, assisted).weightKg).toBe(0);
+    // Explicit 0 kg is the least assistance: reps only from there.
+    expect(suggestProgression([set(20, 12), set(0, 9)], range, 2.5, assisted)).toEqual({
+      action: 'add_reps',
+      weightKg: null,
+      reps: 10,
+    });
+  });
+
   it('uses the usual weight step of the equipment', () => {
     expect([
       progressionIncrementKg('barbell'),
