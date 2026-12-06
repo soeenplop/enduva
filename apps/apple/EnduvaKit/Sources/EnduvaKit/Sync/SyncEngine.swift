@@ -326,11 +326,15 @@ public actor SyncEngine: ModelActor {
         return row
     }
 
-    /// Stages the outbox entry for `row`'s change; cannot fail.
-    private func enqueue(_ row: SyncedRow, _ op: SyncOp, base: Int?, payload: Data?, _ checkpoint: SyncCheckpoint) {
+    /// Stages the outbox entry for `row`'s change; cannot fail. `adopted` is another device's mutation of the same
+    /// change, queued with its own id and time (`adopt`).
+    func enqueue(
+        _ row: SyncedRow, _ op: SyncOp, base: Int?, payload: Data?, _ checkpoint: SyncCheckpoint,
+        adopted: SyncMutation? = nil
+    ) {
         let mutation = SyncMutation(
-            mutationId: UUID(), entity: row.entityKey, entityId: row.entityId, op: op, baseVersion: base,
-            payload: payload, clientTime: now())
+            mutationId: adopted?.mutationId ?? UUID(), entity: row.entityKey, entityId: row.entityId, op: op,
+            baseVersion: base, payload: payload, clientTime: adopted?.clientTime ?? now())
         context.insert(OutboxEntry(mutation, sequence: checkpoint.nextSequence))
         checkpoint.nextSequence += 1
     }
