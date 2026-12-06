@@ -90,7 +90,15 @@ export class AppModule {
 }
 
 /** HTTP settings shared by `main.ts` and the e2e tests. */
+/**
+ * Longest a request may take, from its first byte to the end of the response (Node's `requestTimeout`). Pinned at
+ * Node's default instead of relying on it: an AI routine generation holds its request for up to two 60 s model calls,
+ * which the web server waits 150 s for (#414, docs/runbooks/deploy.md → Request timeouts).
+ */
+export const HTTP_REQUEST_TIMEOUT_MS = 300_000;
+
 export function configureApp(app: NestExpressApplication, env: Env): NestExpressApplication {
+  app.getHttpServer().requestTimeout = HTTP_REQUEST_TIMEOUT_MS;
   // Before init, so it runs ahead of Nest's body parser and every response gets a request ID and a log line.
   app.use(app.get<HttpLogger>(HTTP_LOGGER));
   // A sync push may carry a whole activity with its laps (ADR-0003 → Limits): a larger JSON limit for that route only,
