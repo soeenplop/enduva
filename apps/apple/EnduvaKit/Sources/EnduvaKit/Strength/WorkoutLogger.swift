@@ -7,6 +7,8 @@ public struct WorkoutLogger: Sendable {
     let engine: SyncEngine
     let now: @Sendable () -> Date
     let timeZone: @Sendable () -> TimeZone
+    /// The Health save decisions of this account's workouts, one at a time per workout (`WorkoutLogger+Phone`).
+    let healthSaves = KeyedSerial<UUID>()
 
     public init(
         engine: SyncEngine, now: @escaping @Sendable () -> Date = Date.init,

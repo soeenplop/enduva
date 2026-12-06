@@ -13,6 +13,17 @@ final class FakePhoneHealth: PhoneHealthSaving {
     /// Runs while a save is in flight, e.g. a Watch report or an edit arriving meanwhile.
     var duringSave: (() async throws -> Void)?
     private(set) var saves = 0
+    /// Set: the next save waits between its lookup and its write until `release()`.
+    var holds = false
+    private(set) var held: CheckedContinuation<Void, Never>?
+
+    func untilHeld() async { while held == nil { await Task.yield() } }
+
+    func release() {
+        holds = false
+        held?.resume()
+        held = nil
+    }
     private(set) var reconciled: Set<UUID> = []
 
     func save(workoutId: UUID, from start: Date, to end: Date, as recorder: HealthRecorder) async -> PhoneHealthSave {
@@ -21,6 +32,11 @@ final class FakePhoneHealth: PhoneHealthSaving {
         try? await duringSave?()
         if let existing = HealthReconciliation.existingSave(of: workoutId, by: recorder, in: workouts) {
             return .saved(existing.uuid)
+        }
+        // Between HealthKit's lookup and its write.
+        if holds {
+            holds = false
+            await withCheckedContinuation { held = $0 }
         }
         saves += 1
         let saved = TaggedHealthWorkout(
@@ -206,6 +222,25 @@ final class FakePhoneHealth: PhoneHealthSaving {
         let workout = try await workout(id)
         #expect(workout.healthkitWorkoutUuid == watch.wire && workout.healthkitSaveOwner == .watch)
         #expect(health.workouts.count == 1)
+    }
+
+    @Test func aManualFallbackAndATakeoverOverlappingSaveOnce() async throws {
+        let id = try await finished(.mirroredFromPhone)
+        // The user's fallback has looked Health up and found nothing; before it writes, the Watch reports `lost`
+        // and the settle's takeover starts.
+        health.holds = true
+        let manual = Task { [phone, health] in try await phone.saveFromPhone(id, health: health) }
+        await health.untilHeld()
+        try await watchReports(id, .lost)
+        let takeover = Task { [phone, health] in try await phone.settleOnPhone(health: health) }
+        for _ in 0..<20 { await Task.yield() }
+        health.release()
+        try await manual.value
+        try await takeover.value
+        #expect(health.saves == 1 && health.workouts.count == 1)
+        let workout = try await workout(id)
+        #expect(workout.healthkitStatus == .saved && workout.healthkitSaveOwner == .iphone)
+        #expect(workout.healthkitWorkoutUuid == health.workouts.first?.uuid.wire)
     }
 
     @Test func reconcilesOnlyTheAccountsOwnWorkouts() async throws {
