@@ -70,6 +70,9 @@ public final class WatchWorkoutModel {
     public func receive(_ message: MirroredWorkoutMessage) async {
         let recorder = recorder
         await change { logger, ticket in try await logger.receiveOnWatch(message, recorder: recorder, ticket: ticket) }
+        // Bound to a workout the Watch hasn't got yet (the iPhone pushed it before the attach arrived): pulled now, so
+        // its finish ends and saves the session.
+        if let id = message.attachedWorkout, recorder.workoutId == id, active?.id != id { await refresh() }
     }
 
     public func name(of exercise: LoggedExercise) -> String? { exercise.exerciseId.flatMap { names[$0] } }

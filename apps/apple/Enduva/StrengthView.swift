@@ -6,6 +6,8 @@ import SwiftUI
 struct StrengthView: View {
     let model: WorkoutModel
     @State private var logging = false
+    /// The workout whose "Save to Health from iPhone" waits for the user to confirm the warning.
+    @State private var savingFromPhone: LoggedWorkout?
 
     var body: some View {
         CardPage {
@@ -92,9 +94,30 @@ struct StrengthView: View {
                     .font(.subheadline).foregroundStyle(Palette.muted)
                 Text("strength.history.line \(summary.completedSets) \(WorkoutFormat.volume(summary.volumeKg))")
                     .font(.subheadline).foregroundStyle(Palette.muted)
+                if model.isHealthSavePending(workout) { healthPending(workout) }
             }
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("strength.history.row")
+        }
+        .confirmationDialog(
+            "strength.health.warning.title",
+            isPresented: Binding(get: { savingFromPhone != nil }, set: { if !$0 { savingFromPhone = nil } }),
+            titleVisibility: .visible, presenting: savingFromPhone
+        ) { workout in
+            Button("strength.health.warning.confirm") { Task { await model.saveToHealthFromPhone(workout) } }
+        } message: { _ in
+            Text("strength.health.warning.message")
+        }
+    }
+
+    /// The Watch saves this workout, but its outcome hasn't arrived: never a takeover on a timeout, only the user's
+    /// explicit choice after a warning (02-architecture → Strength session recording).
+    private func healthPending(_ workout: LoggedWorkout) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label("strength.health.pending", systemImage: "clock.arrow.circlepath")
+                .font(.subheadline).foregroundStyle(Palette.muted)
+            Button("strength.health.saveFromPhone") { savingFromPhone = workout }
+                .font(.subheadline).frame(minHeight: 44).accessibilityIdentifier("strength.health.saveFromPhone")
         }
     }
 

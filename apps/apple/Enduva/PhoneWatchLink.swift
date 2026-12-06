@@ -22,6 +22,17 @@ final class PhoneWatchLink: NSObject {
     /// Whether this iPhone can talk to a Watch at all.
     var isSupported: Bool { session != nil }
 
+    /// A paired Watch with Enduva installed (task 2.9: a strength start wakes it).
+    var isWatchAvailable: Bool {
+        session.map { $0.activationState == .activated && $0.isPaired && $0.isWatchAppInstalled } ?? false
+    }
+
+    /// Queues a mirrored workout's message for the Watch (`transferUserInfo`): delivered even after a disconnect.
+    func transfer(_ message: MirroredWorkoutMessage) {
+        guard isWatchAvailable, let session, let info = try? message.userInfo() else { return }
+        session.transferUserInfo(info)
+    }
+
     init(auth: AuthModel) {
         self.auth = auth
         session = WCSession.isSupported() ? WCSession.default : nil

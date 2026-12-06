@@ -174,6 +174,26 @@ import Testing
         #expect(recorder.sent.count == 1)
     }
 
+    @Test func aFinishAfterThePhonePushedTheCreateBindsTheSessionAndSavesOnceTheWatchPulls() async throws {
+        // The iPhone's sync pushed the create before Finish, and the Watch never got the first attach: the finish's
+        // message carries no create, and the Watch can't reach the API yet.
+        let id = try await phone.start(title: "Push", recording: .mirroredFromPhone)
+        #expect(await phone.engine.sync() == .synced)
+        recorder.startUnbound()
+        clock.advance(days: 1.0 / 24)
+        let message = try await phone.finish(id, message: id)
+        try await watch.receiveOnWatch(message, recorder: recorder)
+        #expect(!recorder.discarded && recorder.isRecording && recorder.workoutId == id && recorder.recorded(id))
+        #expect(try await watch.workout(id) == nil)
+        // Once the Watch syncs, the finish arrives and the session ends at it and saves.
+        #expect(await phone.engine.sync() == .synced)
+        #expect(await watch.engine.sync() == .synced)
+        try await watch.settleOnWatch(recorder: recorder)
+        let finished = try #require(try await watch.workout(id)?.workout)
+        #expect(recorder.endedAt == finished.endedAt && finished.endedAt == clock.now)
+        #expect(finished.healthkitStatus == .saved)
+    }
+
     @Test func powerLossReportsLostOnlyOnceFinishedAndOnlyWithoutAnOwnSave() async throws {
         let id = try await watch.startOnWatch(
             title: "Legs", routine: nil, recording: .mirroredFromWatch, recorder: recorder)
