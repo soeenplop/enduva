@@ -37,12 +37,20 @@ public final class WatchWorkoutModel {
             (active, routines, names) = (nil, [], [:])
             return
         }
-        active = try? await opened.logger.activeWorkout()
-        routines = (try? await opened.logger.routines()) ?? []
+        let active = try? await opened.logger.activeWorkout()
+        let routines = (try? await opened.logger.routines()) ?? []
         let ids =
             routines.flatMap(\.payload.exercises).compactMap { UUID(uuidString: $0.exerciseId) }
             + (active?.exercises.compactMap(\.exerciseId) ?? [])
-        names = await opened.catalog.names(resolving: ids)
+        let names = await opened.catalog.names(resolving: ids)
+        // A read that resumes after the session ended belongs to it: it must not show in the next one.
+        guard opened.ticket.isCurrent else { return }
+        (self.active, self.routines, self.names) = (active, routines, names)
+    }
+
+    /// The session ended (the wipe): forgets everything shown, so a relinked Watch starts from its own store.
+    public func reset() {
+        (active, routines, names, restEnds, finished, failed) = (nil, [], [:], nil, nil, false)
     }
 
     /// Syncs (when the API can be reached), then reads the store.

@@ -20,14 +20,17 @@ struct EnduvaWatchApp: App {
         let device = WatchDeviceSession(auth: auth)
         _device = State(initialValue: device)
         // The Watch's own strength store, synced with its own session; a session that ends wipes it (ADR-0005).
+        // Store and recorder share the session generation, so work of an ended session never resumes into the next.
         let store = WatchStrengthStore(auth: auth, consents: ConsentsModel(auth: auth))
-        let recorder = HealthWorkoutRecorder()
+        let recorder = HealthWorkoutRecorder(generation: store.generation)
+        let workouts = WatchWorkoutModel(store: store, recorder: recorder)
         auth.onSessionEnded = {
             recorder.discard()
             store.wipe()
+            workouts.reset()
         }
         _recorder = State(initialValue: recorder)
-        _workouts = State(initialValue: WatchWorkoutModel(store: store, recorder: recorder))
+        _workouts = State(initialValue: workouts)
         link = WatchLinkReceiver(device: device)
     }
 
