@@ -16,6 +16,25 @@ public struct LoggedWorkout: Sendable, Identifiable {
 
     /// Every set of the workout.
     public var sets: [LoggedSet] { exercises.flatMap(\.sets) }
+
+    /// Where the user is: the first exercise with a set not checked off, else the last one, with the index of its
+    /// first open set (nil when every set is done). Nil without exercises.
+    public var current: (exercise: LoggedExercise, openSet: Int?)? {
+        guard let exercise = exercises.first(where: { $0.sets.contains { !$0.isCompleted } }) ?? exercises.last
+        else { return nil }
+        return (exercise, exercise.sets.firstIndex { !$0.isCompleted })
+    }
+
+    /// The rest after a set when the routine names none.
+    public static let defaultRest: TimeInterval = 90
+
+    /// The rest after a set of `exercise`: what the workout's routine sets for its catalog exercise, or the default.
+    public func rest(for exercise: LoggedExercise, routines: [SyncItem<RoutineData>]) -> TimeInterval {
+        let routineId = workout.routineId.flatMap(UUID.init(uuidString:))
+        let routine = routines.first { $0.id == routineId }
+        let planned = routine?.payload.exercises.first { UUID(uuidString: $0.exerciseId) == exercise.exerciseId }
+        return planned?.restS.map(TimeInterval.init) ?? Self.defaultRest
+    }
 }
 
 public struct LoggedExercise: Sendable, Identifiable {

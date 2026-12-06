@@ -74,6 +74,14 @@ final class HealthWorkoutRecorder: NSObject, WorkoutSessionRecorder {
         return summary(of: builder, status: saved == nil ? .lost : .saved, workout: saved)
     }
 
+    func discard() {
+        // A finish in progress saves what it ends; a discard can't take its builder away.
+        guard !ending.isRunning else { return }
+        session?.end()
+        builder?.discardWorkout()
+        reset()
+    }
+
     private func summary(
         of builder: HKLiveWorkoutBuilder, status: WorkoutData.healthkitStatusPayload, workout: UUID?
     ) -> RecordedHealth {

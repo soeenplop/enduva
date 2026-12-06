@@ -14,7 +14,10 @@ final class FakeRecorder: WorkoutSessionRecorder {
 
     struct Refused: Error {}
 
+    private(set) var starts = 0
+
     func start(workoutId: UUID, at date: Date) async throws {
+        starts += 1
         if refuses { throw Refused() }
         started = (workoutId, date)
         isRecording = true
@@ -24,6 +27,13 @@ final class FakeRecorder: WorkoutSessionRecorder {
         endedAt = date
         isRecording = false
         return outcome
+    }
+
+    private(set) var discarded = false
+
+    func discard() {
+        discarded = true
+        isRecording = false
     }
 }
 

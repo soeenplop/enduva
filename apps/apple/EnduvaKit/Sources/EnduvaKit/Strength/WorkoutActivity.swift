@@ -52,12 +52,11 @@ public struct WorkoutActivityContent: Sendable, Equatable {
     public init(_ workout: LoggedWorkout, names: [UUID: String], restEnds: Date?, now: Date = Date()) {
         attributes = WorkoutActivityAttributes(
             workoutId: workout.id, title: workout.workout.title, startedAt: workout.workout.startedAt)
-        let current = workout.exercises.first { $0.sets.contains { !$0.isCompleted } } ?? workout.exercises.last
-        let open = current?.sets.firstIndex { !$0.isCompleted }
+        let current = workout.current
         state = WorkoutActivityAttributes.ContentState(
-            exercise: current?.exerciseId.flatMap { names[$0] },
-            set: open.map { $0 + 1 },
-            setCount: current?.sets.count ?? 0,
+            exercise: current?.exercise.exerciseId.flatMap { names[$0] },
+            set: current?.openSet.map { $0 + 1 },
+            setCount: current?.exercise.sets.count ?? 0,
             completedSets: workout.sets.filter(\.isCompleted).count,
             restEnds: restEnds.flatMap { $0 > now ? $0 : nil })
     }
