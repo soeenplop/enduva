@@ -326,10 +326,18 @@ describe.skipIf(stack === undefined)('account boundaries', () => {
     const sheet = page.getByRole('dialog', { name: 'Menu' });
     await menu.click();
     await sheet.getByText(user.email).waitFor();
-    for (const name of ['Today', 'Endurance', 'Strength', 'Account & privacy', 'Status', 'About & data sources'])
+    for (const name of [
+      'Today',
+      'Endurance',
+      'Strength',
+      'Nutrition',
+      'Account & privacy',
+      'Status',
+      'About & data sources',
+    ])
       expect(await sheet.getByRole('link', { name, exact: true }).count(), name).toBe(1);
-    // The pillars without a feature yet are listed, but aren't links.
-    expect(await sheet.getByRole('link', { name: 'Nutrition' }).count()).toBe(0);
+    // The sections without a feature yet are listed, but aren't links.
+    expect(await sheet.getByRole('link', { name: 'Week plan' }).count()).toBe(0);
     await sheet.getByRole('link', { name: 'Account & privacy', exact: true }).click();
     await sheet.waitFor({ state: 'hidden' });
     await page.getByRole('heading', { name: 'Account, privacy & export' }).waitFor();
