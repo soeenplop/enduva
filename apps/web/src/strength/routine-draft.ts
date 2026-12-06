@@ -179,15 +179,24 @@ export interface ProgressionItem {
   readonly reps: number | null;
 }
 
+/** Whether the API gives the exercise a suggestion: its first normal set has a positive rep target. */
+const hasRepTarget = (exercise: DraftExercise) => {
+  const reps = Number(exercise.sets.find((set) => set.kind === 'normal' && set.reps.trim() !== '')?.reps ?? '');
+  return Number.isFinite(reps) && reps > 0;
+};
+
 /**
  * The draft with the progression suggestions (task 2.11) written into the normal sets: each item, in routine order,
- * goes to the next exercise with its id. Reps always, the weight only when one is suggested; ranges stay. Returns how
- * many exercises changed.
+ * goes to the next exercise with its id that has a rep target (the API's filter, so an occurrence without one doesn't
+ * take another's item). Reps always, the weight only when one is suggested. A range stays unless the suggestion
+ * reaches or passes its top (rep-only progression goes past it): then the target becomes a fixed one. Returns how many
+ * exercises changed.
  */
 export function applyProgression(draft: Draft, items: readonly ProgressionItem[]): { draft: Draft; changed: number } {
   const queue = [...items];
   let changed = 0;
   const exercises = draft.exercises.map((exercise) => {
+    if (!hasRepTarget(exercise)) return exercise;
     const index = queue.findIndex((item) => item.exerciseId === exercise.exerciseId);
     if (index === -1) return exercise;
     const [item] = queue.splice(index, 1);
@@ -198,7 +207,12 @@ export function applyProgression(draft: Draft, items: readonly ProgressionItem[]
       ...exercise,
       sets: exercise.sets.map((set) =>
         set.kind === 'normal'
-          ? { ...set, reps: String(reps), weightKg: weightKg === null ? set.weightKg : String(weightKg) }
+          ? {
+              ...set,
+              reps: String(reps),
+              repsMax: set.repsMax.trim() !== '' && Number(set.repsMax) > reps ? set.repsMax : '',
+              weightKg: weightKg === null ? set.weightKg : String(weightKg),
+            }
           : set,
       ),
     };

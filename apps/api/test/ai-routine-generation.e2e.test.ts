@@ -32,8 +32,13 @@ const ANSWER = {
   ],
 };
 
+/** How the fixture model answers: valid, valid after a delay, or with no JSON (invalid structured output). */
+let mode: 'valid' | 'slow' | 'invalid' = 'valid';
+
 describe.skipIf(auth === undefined)('AI routine generation (e2e, local Supabase)', () => {
   let app: NestExpressApplication;
+  /** A second API instance on the same database. */
+  let other: NestExpressApplication;
   let unconfigured: NestExpressApplication;
   const prompts: string[] = [];
   const users: string[] = [];
@@ -50,8 +55,9 @@ describe.skipIf(auth === undefined)('AI routine generation (e2e, local Supabase)
       modelId: 'fixture-model',
       doGenerate: async (options) => {
         prompts.push(JSON.stringify(options.prompt));
+        if (mode === 'slow') await new Promise((resolve) => setTimeout(resolve, 500));
         return {
-          content: [{ type: 'text', text: JSON.stringify(ANSWER) }],
+          content: [{ type: 'text', text: mode === 'invalid' ? 'no program' : JSON.stringify(ANSWER) }],
           finishReason: { unified: 'stop', raw: 'stop' },
           usage: {
             inputTokens: { total: 900, noCache: 900, cacheRead: 0, cacheWrite: 0 },
@@ -63,11 +69,12 @@ describe.skipIf(auth === undefined)('AI routine generation (e2e, local Supabase)
       },
     });
     app = await createTestApp(env, { models: fixtureModels(model) });
+    other = await createTestApp(env, { models: fixtureModels(model) });
     unconfigured = await createTestApp(env);
   });
 
   afterAll(async () => {
-    await Promise.all([app?.close(), unconfigured?.close()]);
+    await Promise.all([app?.close(), other?.close(), unconfigured?.close()]);
     await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
   });
 
@@ -102,6 +109,49 @@ describe.skipIf(auth === undefined)('AI routine generation (e2e, local Supabase)
     expect(prompts.at(-1)).not.toContain('dumbbell-bench-press');
     expect((await generate(user)).status).toBe(200);
     expect((await generate(user)).body).toMatchObject({ code: 'ai_quota_exceeded' });
+  });
+
+  it('charges a run whose output is invalid twice', async () => {
+    const user = await newUser('health_data', 'ai_coach');
+    mode = 'invalid';
+    try {
+      const before = prompts.length;
+      // On the second instance, to stay within the per-IP throttle of the first.
+      expect((await generate(user, CHOICES, other)).body).toMatchObject({ code: 'ai_output_invalid' });
+      expect((await generate(user, CHOICES, other)).body).toMatchObject({ code: 'ai_output_invalid' });
+      expect((await generate(user, CHOICES, other)).body).toMatchObject({ code: 'ai_quota_exceeded' });
+      expect(prompts.length - before).toBe(4);
+    } finally {
+      mode = 'valid';
+    }
+  });
+
+  it('lets concurrent runs take the last quota slot only once', async () => {
+    const user = await newUser('health_data', 'ai_coach');
+    expect((await generate(user)).status).toBe(200);
+    mode = 'slow';
+    try {
+      const before = prompts.length;
+      // Two instances, so the per-instance single flight doesn't decide: the quota lock does.
+      const results = await Promise.all([generate(user), generate(user, CHOICES, other)]);
+      expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 429]);
+      expect(results.find((r) => r.status === 429)!.body).toMatchObject({ code: 'ai_quota_exceeded' });
+      expect(prompts.length - before).toBe(1);
+    } finally {
+      mode = 'valid';
+    }
+  });
+
+  it('runs one generation per user and instance at a time', async () => {
+    const user = await newUser('health_data', 'ai_coach');
+    mode = 'slow';
+    try {
+      const results = await Promise.all([generate(user, CHOICES, other), generate(user, CHOICES, other)]);
+      expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 429]);
+      expect(results.find((r) => r.status === 429)!.body).toMatchObject({ code: 'rate_limited' });
+    } finally {
+      mode = 'valid';
+    }
   });
 
   it('needs valid choices, both consents and a provider', async () => {

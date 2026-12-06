@@ -68,8 +68,19 @@ describe.skipIf(stack === undefined)(`progression (local Supabase${stack ? '' : 
     const { page, errors, close } = await app.open(user);
     await page.goto(`${app.origin()}/strength/routines/${id}`);
     await page.getByRole('heading', { level: 1, name: 'Push' }).waitFor();
+    // An edit made while the suggestions load stays.
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/_serverFn/**', async (route) => {
+      await released;
+      await route.continue();
+    });
     await page.getByRole('button', { name: 'Suggest progression' }).click();
+    await page.getByLabel('Name', { exact: true }).fill('Push heavy');
+    release();
     await page.getByText('Exercises updated from your last workouts: 1.', { exact: false }).waitFor();
+    await page.unroute('**/_serverFn/**');
+    expect(await page.getByLabel('Name', { exact: true }).inputValue()).toBe('Push heavy');
     expect(await page.getByLabel('Set 1: Weight (kg)').inputValue()).toBe('82.5');
     expect(await page.getByLabel('Set 2: Reps', { exact: true }).inputValue()).toBe('6');
     expect(errors).toEqual([]);

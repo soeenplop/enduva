@@ -10908,7 +10908,7 @@ public enum Operations {
     }
     /// Write the AI analysis (again)
     ///
-    /// Queues a new analysis, replacing the current one when it is done. Idempotent while one is `pending`. Counts towards the daily AI quota. Needs the `health_data` and the AI training/coach consent.
+    /// Queues a new analysis, replacing the current one when it is done. Idempotent while one is `pending`. Counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.
     ///
     /// - Remark: HTTP `POST /v1/activities/{id}/analysis/regenerate`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/analysis/regenerate/post(regenerateActivityAnalysis)`.
@@ -22804,7 +22804,7 @@ public enum Operations {
     }
     /// Generate a weekly program of routines with AI
     ///
-    /// One routine draft per training day from the library’s exercises for the equipment, within the volume limits of the experience level (invalid model output is repaired or rejected on the server). Nothing is saved. Synchronous: can take up to about two minutes. Counts towards the daily AI quota. Needs the `health_data` and the AI training/coach consent.
+    /// One routine draft per training day from the library’s exercises for the equipment, within the volume limits of the experience level (invalid model output is repaired or rejected on the server). Nothing is saved. Synchronous: can take up to about two minutes. Counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.
     ///
     /// - Remark: HTTP `POST /v1/ai/routine-generations`.
     /// - Remark: Generated from `#/paths//v1/ai/routine-generations/post(generateRoutines)`.
@@ -23119,7 +23119,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `rate_limited`, or `ai_quota_exceeded`: today’s AI quota is used up
+            /// `rate_limited` (too many requests, a generation of the user still running, or the server busy with others), or `ai_quota_exceeded`: today’s AI quota is used up
             ///
             /// - Remark: Generated from `#/paths//v1/ai/routine-generations/post(generateRoutines)/responses/429`.
             ///
@@ -23170,7 +23170,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `database_unavailable`, `auth_unavailable`, `ai_unavailable` (AI is switched off), or `ai_output_invalid` (the model gave no usable program; try again)
+            /// `database_unavailable`, `auth_unavailable`, `ai_unavailable` (AI is switched off), or `ai_output_invalid` (the model gave no usable program for every training day; try again)
             ///
             /// - Remark: Generated from `#/paths//v1/ai/routine-generations/post(generateRoutines)/responses/503`.
             ///
