@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { routineGenerationPrompt } from '../src/ai/prompts/routine-generation.js';
 import { AiOutputInvalid, runPrompt } from '../src/ai/run.js';
-import { generationInput, programDrafts } from '../src/ai/training/routine-generation.js';
+import { generationInput, name, programDrafts } from '../src/ai/training/routine-generation.js';
 import { fixtureModels, loadRecording, replay } from './ai-fixtures.js';
 import { CHOICES, LIBRARY } from './routine-generation-fixtures.js';
 
@@ -114,6 +114,21 @@ describe('routine generation', () => {
 
   it('rejects an answer with no usable exercise', async () => {
     expect((await generate('unusable')).program).toBeUndefined();
+  });
+
+  it('rejects an answer with fewer usable sessions than training days', async () => {
+    const { outcome } = await generate('en');
+    if (outcome.status !== 'done') throw new Error(outcome.status);
+    const short = { ...outcome.output, sessions: outcome.output.sessions.slice(0, 1) };
+    expect(programDrafts(short, CHOICES, LIBRARY)).toBeUndefined();
+  });
+
+  it('keeps model-supplied names valid database text', () => {
+    expect(name('  Push\u0000Day\n', 'Day 1')).toBe('Push Day');
+    expect(name('\u0000 ', 'Day 1')).toBe('Day 1');
+    expect(name(`${'a'.repeat(99)}😀b`, 'Day 1')).toBe('a'.repeat(99));
+    expect(name(`${'a'.repeat(98)}😀b`, 'Day 1')).toBe(`${'a'.repeat(98)}😀`);
+    expect(name('x\ud800y', 'Day 1')).toBe('x\ufffdy');
   });
 
   it('retries a malformed answer once, then fails', async () => {
