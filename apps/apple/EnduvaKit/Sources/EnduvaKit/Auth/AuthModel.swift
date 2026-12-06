@@ -27,6 +27,9 @@ public final class AuthModel {
     private let now: @Sendable () -> Date
     @ObservationIgnored private var tokens: AuthTokens?
     @ObservationIgnored private var refreshing: Task<AuthTokens, any Error>?
+    /// Runs whenever a signed-in session ends here (sign-out, rejection, terminal refresh failure): the iPhone tells
+    /// the Watch to wipe, the Watch wipes its local account data (ADR-0005).
+    @ObservationIgnored public var onSessionEnded: (@MainActor () -> Void)?
 
     /// An access token is refreshed when it has less than this left, so it doesn't expire on its way to the API.
     static let refreshMargin: TimeInterval = 60
@@ -69,8 +72,10 @@ public final class AuthModel {
     /// reached, tokens already issued stay valid at the API until they expire (at most an hour), as on the web.
     /// Auth's logout needs a valid bearer, so an expiring access token is refreshed first (joining a refresh already in
     /// flight); the fresh tokens are only used for the logout and never stored. If that refresh fails, the old token
-    /// is still used while it hasn't expired.
-    public func signOut() async {
+    /// is still used while it hasn't expired. With `revokingDevices` (the iPhone's sign-out, ADR-0005) the same bearer
+    /// first revokes the account's other devices, so a linked Watch is locked out server side; if the API can't be
+    /// reached, the local sign-out still completes and the Watch is wiped over WatchConnectivity.
+    public func signOut(revokingDevices: Bool = false) async {
         guard let ended = tokens else { return end() }
         let inFlight = refreshing
         end()
@@ -83,7 +88,33 @@ public final class AuthModel {
                 return
             }
         }
+        if revokingDevices {
+            let revoking = bearer
+            let client = config.api.client { revoking }
+            _ = try? await client.revokeAllDevices()
+        }
         try? await auth.signOut(accessToken: bearer)
+    }
+
+    /// Starts a session from tokens obtained elsewhere: the Watch's own device session (ADR-0005). The address is read
+    /// from the access token, as the exchange answer carries no user.
+    public func signIn(deviceTokens accessToken: String, refreshToken: String, expiresAt: Date) {
+        start(
+            AuthTokens(
+                accessToken: accessToken, refreshToken: refreshToken, expiresAt: expiresAt,
+                email: Self.email(inAccessToken: accessToken)))
+    }
+
+    /// The `email` claim of a JWT, unverified (only for display and session identity); empty if there is none.
+    nonisolated static func email(inAccessToken token: String) -> String {
+        let parts = token.split(separator: ".")
+        guard parts.count == 3 else { return "" }
+        var payload = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        payload += String(repeating: "=", count: (4 - payload.count % 4) % 4)
+        guard let data = Data(base64Encoded: payload),
+            let claims = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return "" }
+        return claims["email"] as? String ?? ""
     }
 
     /// The API refused the token (`401`, e.g. `device_revoked` after the account was deleted elsewhere): the session
@@ -165,10 +196,12 @@ public final class AuthModel {
     }
 
     private func end() {
+        let wasSignedIn = tokens != nil
         tokens = nil
         refreshing = nil
         sessionId = UUID()
         store.clear()
         state = .signedOut
+        if wasSignedIn { onSessionEnded?() }
     }
 }
