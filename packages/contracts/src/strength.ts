@@ -209,3 +209,35 @@ export const ExerciseProgress = z
   })
   .meta({ id: 'ExerciseProgress' });
 export type ExerciseProgress = z.output<typeof ExerciseProgress>;
+
+export const progressionActions = ['increase_weight', 'add_reps', 'hold', 'no_history'] as const;
+
+export const ExerciseProgressionSuggestion = z
+  .object({
+    exerciseId: z.uuid(),
+    action: z.enum(progressionActions).meta({
+      description:
+        'Double progression from the last finished workout with the exercise: `increase_weight` (every working set reached the top of the rep range; for an assisted exercise, less assistance), `add_reps` (within the range, or bodyweight), `hold` (below the range), `no_history`',
+    }),
+    weightKg: kilograms.nullable().meta({
+      description: 'Suggested weight (assistance for an assisted exercise); null for bodyweight or without history',
+    }),
+    reps: z
+      .int()
+      .min(0)
+      .max(10_000)
+      .nullable()
+      .meta({ description: 'Suggested reps per working set; null without history' }),
+  })
+  .meta({ id: 'ExerciseProgressionSuggestion' });
+export type ExerciseProgressionSuggestion = z.output<typeof ExerciseProgressionSuggestion>;
+
+export const RoutineProgression = z
+  .object({
+    routineId: z.uuid(),
+    items: z
+      .array(ExerciseProgressionSuggestion)
+      .meta({ description: 'One per routine exercise with a rep target, in routine order' }),
+  })
+  .meta({ id: 'RoutineProgression' });
+export type RoutineProgression = z.output<typeof RoutineProgression>;

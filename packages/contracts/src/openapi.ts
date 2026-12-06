@@ -55,6 +55,7 @@ import {
   RoutineFolderData,
   RoutineFolderList,
   RoutineList,
+  RoutineProgression,
   Workout,
   WorkoutData,
   WorkoutExerciseData,
@@ -145,6 +146,7 @@ const activityId = z.object({ id: z.uuid() });
 const privacyZoneId = z.object({ id: z.uuid() });
 const exerciseId = z.object({ id: z.uuid() });
 const workoutId = z.object({ id: z.uuid() });
+const routineId = z.object({ id: z.uuid() });
 
 const versionTag = z.string().meta({ description: 'The version as a strong tag', example: '"3"' });
 const ifMatchVersion = z.object({
@@ -767,6 +769,25 @@ export const openApiDocument = createDocument(
       '/v1/routine-folders/{id}': routineFolderPaths.item,
       '/v1/routines': routinePaths.collection,
       '/v1/routines/{id}': routinePaths.item,
+      '/v1/routines/{id}/progression': {
+        get: {
+          operationId: 'getRoutineProgression',
+          summary: 'Progression suggestions for a routine’s exercises',
+          description:
+            'Deterministic double progression (no AI) from each exercise’s last finished workout. Works without the health-data consent, like the other workout reads.',
+          requestParams: { path: routineId },
+          responses: {
+            '200': json(
+              'One suggestion per exercise with a rep target',
+              RoutineProgression,
+              z.object({ 'Cache-Control': noStore }),
+            ),
+            '400': problem('`bad_request`: invalid id'),
+            '404': problem('`not_found`: no such live routine of the user'),
+            ...authenticatedErrors,
+          },
+        },
+      },
       '/v1/workouts': {
         get: {
           operationId: 'listWorkouts',

@@ -286,6 +286,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/routines/{id}`.
     /// - Remark: Generated from `#/paths//v1/routines/{id}/delete(deleteRoutine)`.
     func deleteRoutine(_ input: Operations.deleteRoutine.Input) async throws -> Operations.deleteRoutine.Output
+    /// Progression suggestions for a routine’s exercises
+    ///
+    /// Deterministic double progression (no AI) from each exercise’s last finished workout. Works without the health-data consent, like the other workout reads.
+    ///
+    /// - Remark: HTTP `GET /v1/routines/{id}/progression`.
+    /// - Remark: Generated from `#/paths//v1/routines/{id}/progression/get(getRoutineProgression)`.
+    func getRoutineProgression(_ input: Operations.getRoutineProgression.Input) async throws -> Operations.getRoutineProgression.Output
     /// The user’s strength workouts, newest first
     ///
     /// - Remark: HTTP `GET /v1/workouts`.
@@ -1028,6 +1035,21 @@ extension APIProtocol {
         headers: Operations.deleteRoutine.Input.Headers
     ) async throws -> Operations.deleteRoutine.Output {
         try await deleteRoutine(Operations.deleteRoutine.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Progression suggestions for a routine’s exercises
+    ///
+    /// Deterministic double progression (no AI) from each exercise’s last finished workout. Works without the health-data consent, like the other workout reads.
+    ///
+    /// - Remark: HTTP `GET /v1/routines/{id}/progression`.
+    /// - Remark: Generated from `#/paths//v1/routines/{id}/progression/get(getRoutineProgression)`.
+    public func getRoutineProgression(
+        path: Operations.getRoutineProgression.Input.Path,
+        headers: Operations.getRoutineProgression.Input.Headers = .init()
+    ) async throws -> Operations.getRoutineProgression.Output {
+        try await getRoutineProgression(Operations.getRoutineProgression.Input(
             path: path,
             headers: headers
         ))

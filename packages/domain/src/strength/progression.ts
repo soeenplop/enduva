@@ -41,22 +41,25 @@ const round = (kg: number) => Math.round(kg * 100) / 100;
  * The suggestion for the next session from `lastSets`, the sets of the most recent session of the exercise (see
  * `previousExerciseSets`). Only completed working sets with reps count; the working weight is the heaviest of them,
  * and only the sets at that weight decide. Without weight (bodyweight), or with an increment of 0, progression is by
- * reps only, past the top of the range.
+ * reps only, past the top of the range. With `assisted` (assisted bodyweight), the weight is the assistance: the working
+ * weight is the least assistance (the hardest sets, explicit 0 kg included) and progress takes an increment off it.
  */
 export function suggestProgression(
   lastSets: readonly StrengthSet[],
   target: RepTarget,
   incrementKg: number,
+  { assisted = false }: { readonly assisted?: boolean } = {},
 ): ProgressionSuggestion {
   const sets = lastSets.filter((set) => isWorkingSet(set) && set.reps !== null && set.reps > 0);
   if (sets.length === 0) return { action: 'no_history', weightKg: null, reps: null };
   const weights = sets.map((set) => set.weightKg ?? 0);
-  const top = Math.max(...weights);
+  const top = assisted ? Math.min(...weights) : Math.max(...weights);
   const minReps = Math.min(...sets.filter((_, i) => weights[i] === top).map((set) => set.reps!));
   const weightKg = top > 0 ? round(top) : null;
   const ceiling = target.repsMax ?? target.reps;
   if (minReps < target.reps) return { action: 'hold', weightKg, reps: target.reps };
   if (minReps < ceiling) return { action: 'add_reps', weightKg, reps: minReps + 1 };
   if (weightKg === null || incrementKg <= 0) return { action: 'add_reps', weightKg, reps: minReps + 1 };
-  return { action: 'increase_weight', weightKg: round(weightKg + incrementKg), reps: target.reps };
+  const next = assisted ? Math.max(0, weightKg - incrementKg) : weightKg + incrementKg;
+  return { action: 'increase_weight', weightKg: round(next), reps: target.reps };
 }

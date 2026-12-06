@@ -71,6 +71,7 @@ describe('OpenAPI document', () => {
       'GET /v1/routine-folders/{id}',
       'GET /v1/routines',
       'GET /v1/routines/{id}',
+      'GET /v1/routines/{id}/progression',
       'GET /v1/shares/{token}',
       'GET /v1/sync/pull',
       'GET /v1/sync/snapshot',
