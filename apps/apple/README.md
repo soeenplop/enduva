@@ -4,7 +4,7 @@ Swift 6, SwiftUI, iOS/watchOS 27, Xcode 27.2 ([T6](../../docs/plan/00-decisions.
 
 | Path | What |
 | --- | --- |
-| `Enduva.xcodeproj` | Targets `Enduva` (iPhone), `EnduvaWatch` (watchOS, embedded in the iPhone app, runs on its own), `EnduvaWidgets` (widget extension embedded in the iPhone app: the running workout's Live Activity), `EnduvaTests`, `EnduvaUITests` (UI tests on the app's synthetic fixture data). Scheme `Enduva` runs `EnduvaTests`, `EnduvaUITests` and `EnduvaKitTests` on iOS, scheme `EnduvaWatch` runs `EnduvaKitTests` on watchOS |
+| `Enduva.xcodeproj` | Targets `Enduva` (iPhone), `EnduvaWatch` (watchOS, embedded in the iPhone app, runs on its own: Watch-only strength logging, see below), `EnduvaWidgets` (widget extension embedded in the iPhone app: the running workout's Live Activity), `EnduvaTests`, `EnduvaUITests` (UI tests on the app's synthetic fixture data). Scheme `Enduva` runs `EnduvaTests`, `EnduvaUITests` and `EnduvaKitTests` on iOS, scheme `EnduvaWatch` runs `EnduvaKitTests` on watchOS |
 | `Config/*.xcconfig` | Every build setting. `project.pbxproj` has none, and its folders are synchronized, so adding a file doesn't touch it |
 | `EnduvaKit` | Local package shared by both apps: API environment, sign-in (`Auth/`: Supabase Auth over REST, tokens in the Keychain), design-token colors, the brand mark. Depends on `EnduvaAPIClient` |
 | `EnduvaAPIClient` | The generated API client ([README](EnduvaAPIClient/README.md)) |
@@ -64,6 +64,13 @@ build number is the workflow's run number. Steps, secrets and the sign-in check 
 - **Signing:** automatic, Team ID `4K9Y59Z87Y` in `Config/Shared.xcconfig`; the git-ignored `Config/Local.xcconfig`
   can override it. Bundle IDs: `de.enduva.app`, `de.enduva.app.watchkitapp` and
   `de.enduva.app.widgets`.
+- **Watch logging** (task 2.8b): the Watch starts a routine's workout in an `HKWorkoutSession` (traditional strength
+  training, heart rate) and saves the `HKWorkout` itself, tagged with the Enduva workout id, `enduva_recorder = watch`
+  and its session id. Sets are written to the Watch's own sync store (`WatchStrengthStore`) and sent straight to the
+  API with the Watch's own session when it is active and a network is there, also with the phone off; a finished
+  workout is sent at once. Weight and reps are set with the Digital Crown, the rest ends with a haptic. The state is
+  `WatchWorkoutModel` in EnduvaKit (tested there), the views are in `EnduvaWatch`. Mirrored sessions and the single
+  Health save authority across devices are task 2.9.
 - **Watch tests:** there is no hosted Watch test target. On CI's watchOS simulator, a test host app fails to launch
   ("Application has termination assertions", then "The test runner hung before establishing connection"). The
   Watch app's bundle (strings, Info.plist) is checked by `EnduvaTests` inside the copy embedded in the iPhone app.
