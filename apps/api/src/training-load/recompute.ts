@@ -64,9 +64,10 @@ async function refreshStale(tx: Transaction, storage: Storage, userId: string, f
 }
 
 /**
- * Rewrites the daily series up to the later of `today` and the last session: from the day after the latest stored day
- * before `from`, seeded with its CTL and ATL; without one, at 0 from the first session (ADR-0006), or from an earlier
- * stored day that has to go back to zero (a deleted first session).
+ * Rewrites the daily series up to the latest of `today`, the last session and the last stored day (a future-dated
+ * session that moved or went away leaves its day behind, which goes back to its decayed values): from the day after
+ * the latest stored day before `from`, seeded with its CTL and ATL; without one, at 0 from the first session
+ * (ADR-0006), or from an earlier stored day that has to go back to zero (a deleted first session).
  */
 async function writeSeries(tx: Transaction, from: string, today: string): Promise<void> {
   const seed = (
@@ -87,18 +88,21 @@ async function writeSeries(tx: Transaction, from: string, today: string): Promis
           and l.local_date >= ${seed?.next ?? '-infinity'}::date
         order by date`,
   );
+  const stored = (
+    await tx.execute<{ first: string | null; last: string | null }>(
+      sql`select min(date)::text as first, max(date)::text as last from app.daily_training_load
+          where user_id = app.current_user_id()`,
+    )
+  ).rows[0]!;
+  const to = [today, sessions.at(-1)?.date, stored.last ?? undefined]
+    .filter((d) => d !== undefined)
+    .sort()
+    .at(-1)!;
   let start = seed?.next;
   if (start === undefined) {
-    const stored = (
-      await tx.execute<{ date: string | null }>(
-        sql`select min(date)::text as date from app.daily_training_load where user_id = app.current_user_id()`,
-      )
-    ).rows[0]?.date;
-    start = [sessions[0]?.date, stored ?? undefined].filter((d) => d !== undefined).sort()[0];
+    start = [sessions[0]?.date, stored.first ?? undefined].filter((d) => d !== undefined).sort()[0];
     if (start === undefined) return;
   }
-  const last = sessions.at(-1)?.date;
-  const to = last !== undefined && last > today ? last : today;
   if (to < start) return;
   const days = dailyLoadSeries(sessions, {
     from: start,

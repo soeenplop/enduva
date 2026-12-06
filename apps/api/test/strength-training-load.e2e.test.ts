@@ -1,6 +1,6 @@
 // Strength sessions in the training load (task 2.12, ADR-0006) against the LOCAL Supabase stack: a workout's load from
 // its session RPE (`srpe_if`) on a sync push, the daily CTL/ATL/TSB series with workouts and activities together, a
-// moved and a deleted workout, and the backfill of workouts logged before the task even after an older
+// moved, a deleted and a future-dated workout, and the backfill of workouts logged before the task even after an older
 // worker drained the recompute queue.
 import { randomUUID } from 'node:crypto';
 
@@ -155,7 +155,11 @@ describe.skipIf(auth === undefined)('strength training load (e2e, local Supabase
     const run: DatedLoad = { date: first, load: 100, method: 'srpe_if', sport: 'run', isEstimate: false };
     const expected = dailyLoadSeries([run, strength(first, 100), strength(second, 100)], { to: today });
     expect(series.map((d) => [d.date, d.load])).toEqual(expected.map((d) => [d.date, d.load]));
-    series.forEach((d, i) => expect(d.ctl).toBeCloseTo(expected[i]!.ctl));
+    series.forEach((d, i) => {
+      expect(d.ctl).toBeCloseTo(expected[i]!.ctl);
+      expect(d.atl).toBeCloseTo(expected[i]!.atl);
+      expect(d.tsb).toBeCloseTo(expected[i]!.tsb);
+    });
 
     // Moved a day later: its old day keeps only the run.
     const later = daysAgo(3);
@@ -170,6 +174,23 @@ describe.skipIf(auth === undefined)('strength training load (e2e, local Supabase
     expect(res.status).toBe(204);
     await recompute(user);
     expect(day(await seriesOf(user), later).load).toBe(0);
+  });
+
+  it('takes a future-dated workout’s day back to zero once it is deleted', async () => {
+    const user = await newUser();
+    const id = randomUUID();
+    await push(user, 'workout', randomUUID(), workout(daysAgo(2)));
+    await push(user, 'workout', id, workout(daysAgo(-3)));
+    await recompute(user);
+    expect((await seriesOf(user)).at(-1)).toMatchObject({ date: daysAgo(-3), load: 100 });
+
+    const res = await http(app).delete(`/v1/workouts/${id}`).set('authorization', bearer(user));
+    expect(res.status).toBe(204);
+    await recompute(user);
+    const series = await seriesOf(user);
+    // The series still ends on its day, now at zero load like the days before it.
+    expect(series.at(-1)!.date).toBe(daysAgo(-3));
+    expect(series.filter((d) => d.date > daysAgo(0)).every((d) => d.load === 0)).toBe(true);
   });
 
   it('backfills workouts without a load even after an older worker drained the queue', async () => {
