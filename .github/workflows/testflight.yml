@@ -116,7 +116,10 @@ jobs:
           fi
           echo "DIST_CERT_PEM=$cert" >> "$GITHUB_ENV"
       - name: Install the App Store provisioning profiles
-        run: node ../../tools/asc-profiles.mjs Config/ExportOptions-TestFlight.plist Config/TestFlight-Signing.xcconfig
+        # Each bundle ID with entitlements is listed with its file, so the tool checks the App ID's capabilities.
+        run: |
+          node ../../tools/asc-profiles.mjs Config/ExportOptions-TestFlight.plist Config/TestFlight-Signing.xcconfig \
+            de.enduva.app=Config/Enduva.entitlements
       # Manual signing from TestFlight-Signing.xcconfig. No -allowProvisioningUpdates: Xcode must not create
       # certificates or profiles. The API key is still passed for the package and upload steps.
       - name: Archive (Release)

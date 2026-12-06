@@ -17,17 +17,23 @@ talk to production (`apps/apple/Config/Release.xcconfig`).
 | Encryption | `ITSAppUsesNonExemptEncryption = NO` (standard HTTPS only), so no export-compliance question per build |
 | Secrets | Environment `testflight`: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (the `.p8` file's content), `APPLE_DIST_CERT_P12_BASE64`, `APPLE_DIST_CERT_P12_PASSWORD` |
 | Signed targets | `Enduva` (`de.enduva.app`), `EnduvaWatch` (`de.enduva.app.watchkitapp`), `EnduvaWidgets` (`de.enduva.app.widgets`) |
-| Profiles | App Store profiles named `Enduva App Store CI <bundle ID>`, created by the job when missing |
+| Profiles | App Store profiles named `Enduva App Store CI <bundle ID>` (unique per target), created by the job when missing |
+| App IDs | Registered by the owner in the portal. `de.enduva.app` needs Sign in with Apple and HealthKit; `de.enduva.app.watchkitapp` and `de.enduva.app.widgets` need none |
 
 ## Prerequisites (once)
 
 1. The owner has accepted Apple's App Store Connect API terms and created a **team API key** (Users and Access →
-   Integrations → App Store Connect API). The key needs the **Admin** role: the job reads certificates and creates
-   bundle IDs and provisioning profiles. It never creates certificates.
-2. The lead creates the GitHub environment `testflight` with the secrets `ASC_KEY_ID`, `ASC_ISSUER_ID` and
+   Integrations → App Store Connect API). The key needs the **Admin** role: the job reads certificates, bundle IDs and
+   their capabilities, and creates provisioning profiles. It never creates certificates or bundle IDs.
+2. The owner registers every signed bundle ID as an **explicit App ID** (developer portal → Identifiers → +) and
+   enables the capabilities its entitlements need (table above; for `de.enduva.app` see
+   `apps/apple/Config/Enduva.entitlements`: Sign in with Apple, HealthKit). The job checks this and fails naming the
+   missing App ID or capability; it doesn't register anything itself, because an App ID without its capabilities
+   yields profiles the app can't sign against.
+3. The lead creates the GitHub environment `testflight` with the secrets `ASC_KEY_ID`, `ASC_ISSUER_ID` and
    `ASC_KEY_P8`. Paste the whole `.p8` file, including the `BEGIN`/`END` lines.
-3. The owner creates the Apple Distribution certificate and sets its two secrets (next section).
-4. A synthetic account exists on production for the sign-in check (`tools/synthetic-accounts.mjs create <label>`,
+4. The owner creates the Apple Distribution certificate and sets its two secrets (next section).
+5. A synthetic account exists on production for the sign-in check (`tools/synthetic-accounts.mjs create <label>`,
    [Supabase bootstrap](supabase-bootstrap.md)). Sign-up is locked (G1.0), so the app can't create one.
 
 ## Distribution certificate (create or rotate)
@@ -51,10 +57,12 @@ it expires, or right away if the `.p12` may have leaked (revoke the old one then
 
 4. Delete `cert.p12` and keep the certificate (with its key) only in the keychain or the password manager.
 5. Run the workflow. The profile step sees that the existing CI profiles don't hold the new certificate, deletes them
-   and creates new ones under the same names. Then revoke the old certificate in the portal.
+   and creates new ones under the same names. It only deletes a profile with that exact name, type App Store and the
+   target's bundle ID; if another profile (other bundle ID or type) has the name, it stops and names its ID. Then
+   revoke the old certificate in the portal.
 
-The job imports the `.p12` into a temporary keychain with a random password and deletes it, the profiles and the API
-key at the end, also on failure. It fails early naming any missing secret, and with a clear message if the `.p12`
+The job imports the `.p12` into a temporary keychain at a fixed path with a random password and deletes it, the
+profiles and the API key at the end, also when a step failed halfway. It fails early naming any missing secret, and with a clear message if the `.p12`
 won't import or isn't a distribution certificate of the team. Local builds keep automatic signing; only the job
 passes `TestFlight-Signing.xcconfig`.
 
@@ -62,8 +70,9 @@ passes `TestFlight-Signing.xcconfig`.
 
 1. GitHub → Actions → **testflight** → Run workflow, on `main` (or the branch to test).
 2. The run archives, signs and uploads. Its summary names the build number. A failure in "Install the App Store
-   provisioning profiles" is the API key (role) or the certificate; a failure in "Archive" is usually signing (a
-   capability that the App ID lacks for a target's entitlements, an expired agreement in App Store Connect); a failure
+   provisioning profiles" is the API key (role), the certificate, or an App ID that is missing or lacks a capability
+   (the log names it; fix it in the portal, see Prerequisites); a failure in "Archive" is usually signing (an expired
+   agreement in App Store Connect); a failure
    in "Upload" is usually the build number or validation. The log names the problem.
 3. Wait for processing: App Store Connect → Enduva → TestFlight. The build shows "Processing" and usually turns
    "Ready to test" within 5–30 minutes. Apple also mails the account holder.
@@ -82,7 +91,8 @@ passes `TestFlight-Signing.xcconfig`.
   certificates left over from the old automatic-signing runs can be revoked in the portal.
 - A new signed target (another extension) needs a line in `TestFlight-Signing.xcconfig` (`ENDUVA_APPSTORE_PROFILE_<target>`)
   and the same name under `provisioningProfiles` in `ExportOptions-TestFlight.plist`; the script refuses to run when
-  the two differ. A bundle ID not yet registered is registered without capabilities; enable the ones its entitlements
-  need in the portal.
+  the two differ. The owner registers its App ID with the capabilities first. If the target has entitlements, pass
+  `<bundle ID>=<file>` to the profile step in `testflight.yml`, and map any new entitlement key to its capability in
+  `ENTITLEMENT_CAPABILITIES` (the script refuses unmapped keys).
 - To upload by hand instead: archive in Xcode (Product → Archive, scheme `Enduva`, any iOS device), then Organizer →
   Distribute App → App Store Connect → Upload. Set a build number higher than the last workflow run.

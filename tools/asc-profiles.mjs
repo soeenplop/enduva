@@ -3,17 +3,20 @@
 // signed target has an active App Store profile for exactly that certificate and installs it, so xcodebuild can sign
 // manually and never has to create a certificate (Apple's limit broke automatic signing on fresh runners).
 //
-// For each bundle ID in `provisioningProfiles` of the export options it looks for a profile with the mapped name. It
-// reuses one that is active, of type IOS_APP_STORE, for that bundle ID, contains the certificate and is valid for at
-// least another week. Otherwise it deletes the profiles with that name and creates a new one through the App Store
-// Connect API (the API can't edit profiles). A bundle ID that isn't registered yet is registered without
-// capabilities; a target with entitlements then needs them enabled in the developer portal (the job fails at
-// signing and says which). It also checks that the profile names match TestFlight-Signing.xcconfig.
+// Every bundle ID in `provisioningProfiles` of the export options must already be registered as an explicit App ID
+// with the capabilities its entitlements need (the owner does that in the developer portal; the script never registers
+// one and fails naming what is missing). For each bundle ID it looks for a profile with the mapped name, which is
+// unique per target (it contains the bundle ID). It reuses one that is active, of type IOS_APP_STORE, for that bundle
+// ID, contains the certificate and is valid for at least another week. Otherwise it deletes the stale profiles of that
+// name, type and bundle ID and creates a new one through the App Store Connect API (the API can't edit profiles). A
+// same-name profile for another bundle ID or of another type is never touched: the script fails with its ID. It also
+// checks that the profile names match TestFlight-Signing.xcconfig.
 //
-// Env:   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH    the App Store Connect team API key (Admin or App Manager role)
+// Env:   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH    the App Store Connect team API key (Admin role)
 //        DIST_CERT_PEM                              path of the imported Apple Distribution certificate (PEM)
-// Usage: node tools/asc-profiles.mjs <ExportOptions.plist> <TestFlight-Signing.xcconfig>   (macOS: needs plutil)
+// Usage: node tools/asc-profiles.mjs <ExportOptions.plist> <TestFlight-Signing.xcconfig> [<bundle ID>=<.entitlements>...]
 //        node tools/asc-profiles.mjs --self-test
+// (macOS: needs plutil.) A bundle ID without an entitlements argument needs no capability.
 // Nothing secret is printed: no token, key or profile content. API errors carry method, path, status and Apple's
 // error code and title.
 import { execFileSync } from 'node:child_process';
@@ -43,6 +46,34 @@ export function ascToken({ keyId, issuerId, keyPem }, now = Date.now()) {
     dsaEncoding: 'ieee-p1363',
   });
   return `${header}.${payload}.${signature.toString('base64url')}`;
+}
+
+// Entitlement keys the targets use, mapped to the App ID capability (App Store Connect `capabilityType`) they need.
+// An entitlement missing here fails the run, so a new one gets mapped before it reaches a profile.
+const ENTITLEMENT_CAPABILITIES = {
+  'com.apple.developer.applesignin': 'APPLE_ID_AUTH',
+  'com.apple.developer.healthkit': 'HEALTHKIT',
+  'com.apple.developer.healthkit.background-delivery': 'HEALTHKIT',
+  'com.apple.developer.healthkit.access': 'HEALTHKIT',
+  'com.apple.security.application-groups': 'APP_GROUPS',
+  'aps-environment': 'PUSH_NOTIFICATIONS',
+};
+
+/** The sorted capability types an entitlements dictionary needs; throws on an unmapped key. */
+export function requiredCapabilities(entitlements) {
+  const unknown = Object.keys(entitlements).filter((k) => !ENTITLEMENT_CAPABILITIES[k]);
+  if (unknown.length)
+    throw new Error(`no capability mapping for entitlements ${unknown.join(', ')} (asc-profiles.mjs)`);
+  return [...new Set(Object.keys(entitlements).map((k) => ENTITLEMENT_CAPABILITIES[k]))].sort();
+}
+
+/**
+ * Splits same-name profiles into the stale ones of our type and bundle ID (safe to delete) and foreign ones (another
+ * bundle ID or type), which the caller must not touch.
+ */
+export function partitionNamed(profiles, bundleIdId) {
+  const ours = (p) => p.attributes.profileType === PROFILE_TYPE && p.relationships?.bundleId?.data?.id === bundleIdId;
+  return { stale: profiles.filter(ours), foreign: profiles.filter((p) => !ours(p)) };
 }
 
 /** Profile names from the xcconfig's `ENDUVA_APPSTORE_PROFILE_<target> = <name>` lines. */
@@ -84,15 +115,26 @@ export function usableProfile(profiles, { bundleIdId, certificateId, now = Date.
   );
 }
 
-async function main([plistPath, xcconfigPath]) {
-  if (!plistPath || !xcconfigPath) throw new Error('Usage: asc-profiles.mjs <ExportOptions.plist> <xcconfig>');
+const readPlist = (path) =>
+  JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', path], { encoding: 'utf8' }));
+
+async function main([plistPath, xcconfigPath, ...entitlementArgs]) {
+  if (!plistPath || !xcconfigPath) {
+    throw new Error('Usage: asc-profiles.mjs <ExportOptions.plist> <xcconfig> [<bundle ID>=<.entitlements>...]');
+  }
   for (const name of ['ASC_KEY_ID', 'ASC_ISSUER_ID', 'ASC_KEY_PATH', 'DIST_CERT_PEM']) {
     if (!process.env[name]) throw new Error(`${name} is not set`);
   }
-  const options = JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', plistPath], { encoding: 'utf8' }));
-  const profileMap = options.provisioningProfiles ?? {};
+  const profileMap = readPlist(plistPath).provisioningProfiles ?? {};
   const mismatch = namesMismatch(profileMap, xcconfigProfileNames(readFileSync(xcconfigPath, 'utf8')));
   if (mismatch) throw new Error(mismatch);
+  const capabilities = {};
+  for (const arg of entitlementArgs) {
+    const [identifier, path] = arg.split('=');
+    if (!path || !profileMap[identifier])
+      throw new Error(`${arg}: expected <bundle ID from the export options>=<path>`);
+    capabilities[identifier] = requiredCapabilities(readPlist(path));
+  }
 
   const token = ascToken({
     keyId: process.env.ASC_KEY_ID,
@@ -127,15 +169,24 @@ async function main([plistPath, xcconfigPath]) {
   for (const [identifier, name] of Object.entries(profileMap)) {
     const q = encodeURIComponent(identifier);
     const found = await call('GET', `/bundleIds?filter[identifier]=${q}&limit=200`);
-    let bundleIdId = found.data.find((b) => b.attributes.identifier === identifier)?.id;
+    const bundleIdId = found.data.find((b) => b.attributes.identifier === identifier)?.id;
+    const needed = capabilities[identifier] ?? [];
     if (!bundleIdId) {
-      const created = await call('POST', '/bundleIds', {
-        data: { type: 'bundleIds', attributes: { identifier, name: identifier.replaceAll('.', ' '), platform: 'IOS' } },
-      });
-      bundleIdId = created.data.id;
-      console.log(
-        `::warning::Registered bundle ID ${identifier} without capabilities. Enable any it needs in the portal.`,
+      throw new Error(
+        `App ID ${identifier} is not registered. Register it in the developer portal as an explicit App ID` +
+          `${needed.length ? ` with ${needed.join(', ')}` : ''} (docs/runbooks/testflight.md), then run again.`,
       );
+    }
+    if (needed.length) {
+      const enabled = await call('GET', `/bundleIds/${bundleIdId}/bundleIdCapabilities?limit=200`);
+      const have = new Set(enabled.data.map((c) => c.attributes.capabilityType));
+      const missing = needed.filter((c) => !have.has(c));
+      if (missing.length) {
+        throw new Error(
+          `App ID ${identifier} lacks the capabilities ${missing.join(', ')} that its entitlements need. Enable them ` +
+            'in the developer portal (docs/runbooks/testflight.md), then run again.',
+        );
+      }
     }
 
     const existing = await call(
@@ -143,11 +194,19 @@ async function main([plistPath, xcconfigPath]) {
       `/profiles?filter[name]=${encodeURIComponent(name)}&include=bundleId,certificates&limit[certificates]=50&limit=200`,
     );
     const named = existing.data.filter((p) => p.attributes.name === name);
-    let profile = usableProfile(named, { bundleIdId, certificateId });
+    const { stale, foreign } = partitionNamed(named, bundleIdId);
+    if (foreign.length) {
+      throw new Error(
+        `Profile name "${name}" is taken by ${foreign.map((p) => p.id).join(', ')}, which is not an ${PROFILE_TYPE} ` +
+          `profile for ${identifier}. Rename or delete it in the developer portal, then run again.`,
+      );
+    }
+    let profile = usableProfile(stale, { bundleIdId, certificateId });
     if (profile) {
       console.log(`${identifier}: reusing profile "${name}" (expires ${profile.attributes.expirationDate}).`);
     } else {
-      for (const p of named) await call('DELETE', `/profiles/${p.id}`);
+      // Only our own stale profiles: same unique name, IOS_APP_STORE, this bundle ID (old certificate, expired, invalid).
+      for (const p of stale) await call('DELETE', `/profiles/${p.id}`);
       const created = await call('POST', '/profiles', {
         data: {
           type: 'profiles',
@@ -159,7 +218,7 @@ async function main([plistPath, xcconfigPath]) {
         },
       });
       profile = created.data;
-      console.log(`${identifier}: created profile "${name}" (replaced ${named.length}).`);
+      console.log(`${identifier}: created profile "${name}" (replaced ${stale.length}).`);
     }
     const content = Buffer.from(profile.attributes.profileContent, 'base64');
     for (const dir of PROFILE_DIRS) writeFileSync(join(dir, `${profile.attributes.uuid}.mobileprovision`), content);
@@ -190,6 +249,27 @@ function selfTest() {
   assert(!usableProfile([p('x')], { ...want, certificateId: 'C9' }), 'skips other certificate');
   assert(!usableProfile([p('x')], { ...want, bundleIdId: 'B2' }), 'skips other bundle ID');
   assert(usableProfile([p('bad', { profileState: 'INVALID' }), p('ok')], want)?.id === 'ok', 'picks the usable one');
+
+  const other = p('other');
+  other.relationships.bundleId.data.id = 'B2';
+  const parts = partitionNamed([p('mine'), other, p('dev', { profileType: 'IOS_APP_DEVELOPMENT' })], 'B1');
+  assert(JSON.stringify(parts.stale.map((x) => x.id)) === '["mine"]', 'only our type and bundle ID are stale');
+  assert(JSON.stringify(parts.foreign.map((x) => x.id)) === '["other","dev"]', 'other bundle ID or type is foreign');
+
+  const app = {
+    'com.apple.developer.applesignin': ['Default'],
+    'com.apple.developer.healthkit': true,
+    'com.apple.developer.healthkit.background-delivery': true,
+  };
+  assert(JSON.stringify(requiredCapabilities(app)) === '["APPLE_ID_AUTH","HEALTHKIT"]', 'app capabilities');
+  assert(requiredCapabilities({}).length === 0, 'no entitlements');
+  let threw = false;
+  try {
+    requiredCapabilities({ 'com.apple.developer.unknown': true });
+  } catch {
+    threw = true;
+  }
+  assert(threw, 'unmapped entitlement fails');
   console.log('asc-profiles self-test passed.');
 }
 
