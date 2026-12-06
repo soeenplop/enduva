@@ -1,16 +1,27 @@
-import { deleteWorkout, getWorkout, listWorkouts, type Workout, type WorkoutList } from '@enduva/api-client';
+import {
+  deleteWorkout,
+  getWorkout,
+  listWorkouts,
+  syncPush,
+  type SyncPushResponse,
+  type Workout,
+  type WorkoutList,
+} from '@enduva/api-client';
+import { SYNC_PUSH_MAX, SyncUpsert } from '@enduva/contracts';
 import { createServerFn } from '@tanstack/react-start';
 import * as z from 'zod';
 import { sessionMiddleware } from '../auth/middleware';
 import { callApi } from './api.server';
 
 // Strength workouts over REST (task 2.2c) for the workout history (task 2.4e). Workouts are health data (Art. 9 GDPR),
-// but reading and deleting them works without the consent; only new ones need it. Devices write through the sync push.
+// but reading and deleting them works without the consent; only new ones need it. Devices, and the web logger (task
+// 2.5), write through the sync push.
 
 const PAGE_SIZE = 30;
 
 const PageInput = z.object({ userId: z.uuid(), offset: z.int().min(0).max(100_000).optional() });
 const IdInput = z.object({ userId: z.uuid(), id: z.uuid() });
+const PushInput = z.object({ userId: z.uuid(), mutations: z.array(SyncUpsert).min(1).max(SYNC_PUSH_MAX) });
 
 /** One page of the history, newest first. */
 export const getWorkoutPage = createServerFn({ method: 'GET' })
@@ -54,5 +65,27 @@ export const removeWorkout = createServerFn({ method: 'POST' })
       (o) => deleteWorkout(id, o),
       204,
       () => true as const,
+    ),
+  );
+
+/**
+ * Sends a logged workout's mutations through the sync push, like the iPhone. Creates only (`upsert` without a base version is what the logger sends). Answers each mutation's status, or for a
+ * rejected one its reason (e.g. `consent_required`).
+ */
+export const pushWorkout = createServerFn({ method: 'POST' })
+  .middleware([sessionMiddleware])
+  .validator((input: z.input<typeof PushInput>) => PushInput.parse(input))
+  .handler(({ context, data: { userId, mutations } }) =>
+    callApi(
+      context.session,
+      userId,
+      'POST /v1/sync/push',
+      // The contract's optional fields are `?: T | undefined`; the generated client's are `?: T`.
+      (o) => syncPush({ mutations: mutations as Parameters<typeof syncPush>[0]['mutations'] }, o),
+      200,
+      (res) =>
+        (res.data as SyncPushResponse).results.map((r) =>
+          r.status === 'rejected' ? (r.reason ?? 'rejected') : r.status,
+        ),
     ),
   );
