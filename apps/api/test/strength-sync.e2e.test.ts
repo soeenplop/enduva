@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 
 import {
   consentVersions,
+  ExerciseProgress,
   Routine,
   type RoutineData,
   RoutineFolder,
@@ -285,6 +286,64 @@ describe.skipIf(auth === undefined)('strength sync (e2e, local Supabase)', () =>
     expect((await get(`/v1/workouts/${w}`)).status).toBe(404);
     const tombstones = (await pull(user)).filter((c) => c.deleted).map((c) => c.id);
     expect(tombstones).toEqual(expect.arrayContaining([w, e, s]));
+  });
+
+  it('gives an exercise’s progress over the completed working sets, without consent and without another user’s', async () => {
+    const [user, other] = [await newUser(), await newUser()];
+    const done = (minute: number) => `2026-11-20T17:${String(minute).padStart(2, '0')}:00.000Z`;
+    const [w1, e1, w2, e2] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    await push(
+      user,
+      { entity: 'workout', entityId: w2, payload: workout({ startedAt: '2026-11-27T17:00:00.000Z' }) },
+      { entity: 'workout_exercise', entityId: e2, payload: { workoutId: w2, exerciseId: BENCH_PRESS, sortOrder: 0 } },
+      { entity: 'workout_set', payload: set(e2, { weightKg: 100, reps: 5, completedAt: done(30) }) },
+      { entity: 'workout', entityId: w1, payload: workout() },
+      { entity: 'workout_exercise', entityId: e1, payload: { workoutId: w1, exerciseId: BENCH_PRESS, sortOrder: 0 } },
+      { entity: 'workout_set', payload: set(e1, { kind: 'warmup', weightKg: 40, reps: 10, completedAt: done(1) }) },
+      { entity: 'workout_set', payload: set(e1, { sortOrder: 1, weightKg: 80, reps: 10, completedAt: done(5) }) },
+      { entity: 'workout_set', payload: set(e1, { sortOrder: 2, weightKg: 120, reps: 1 }) },
+    );
+    await loggedWorkout(other);
+    await http(app)
+      .put('/v1/me/consents/health_data')
+      .set('authorization', bearer(user))
+      .send({ granted: false, source: 'ios' });
+    const get = (who: Session) =>
+      http(app).get(`/v1/exercises/${BENCH_PRESS}/progress`).set('authorization', bearer(who));
+
+    const res = await get(user);
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const progress = ExerciseProgress.parse(res.body);
+    expect(progress.sessions).toEqual([
+      {
+        workoutId: w1,
+        startedAt: '2026-11-20T17:00:00.000Z',
+        estOneRepMaxKg: 80 * (1 + 10 / 30),
+        maxWeightKg: 80,
+        volumeKg: 800,
+        maxReps: 10,
+      },
+      {
+        workoutId: w2,
+        startedAt: '2026-11-27T17:00:00.000Z',
+        estOneRepMaxKg: 100 * (1 + 5 / 30),
+        maxWeightKg: 100,
+        volumeKg: 500,
+        maxReps: 5,
+      },
+    ]);
+    expect(progress.records.map((r) => [r.kind, r.workoutId])).toEqual([
+      ['max_weight', w2],
+      ['est_1rm', w2],
+      ['max_volume_set', w1],
+      ['max_reps', w1],
+    ]);
+    const others = ExerciseProgress.parse((await get(other)).body);
+    expect(others.sessions).toHaveLength(0);
+    const unknown = await http(app).get(`/v1/exercises/${randomUUID()}/progress`).set('authorization', bearer(user));
+    expect(unknown.body).toMatchObject({ sessions: [], records: [] });
+    expect((await http(app).get('/v1/exercises/nope/progress').set('authorization', bearer(user))).status).toBe(400);
   });
 
   it('creates, reads, replaces and deletes folders and routines over REST, seen by the sync pull', async () => {

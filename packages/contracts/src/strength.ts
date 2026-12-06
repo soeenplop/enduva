@@ -171,3 +171,41 @@ export const RoutineList = z
   .object({ items: z.array(Routine).meta({ description: 'By sort order, then name' }) })
   .meta({ id: 'RoutineList' });
 export type RoutineList = z.output<typeof RoutineList>;
+
+// Progress of one exercise (task 2.10): per-workout bests for the charts and the all-time records. Computed by
+// `exerciseProgress` in @enduva/domain from the user's completed working sets (warm-ups don't count).
+
+export const strengthRecordKinds = ['max_weight', 'est_1rm', 'max_volume_set', 'max_reps'] as const;
+export const StrengthRecordKind = z.enum(strengthRecordKinds).meta({ id: 'StrengthRecordKind' });
+export type StrengthRecordKind = z.output<typeof StrengthRecordKind>;
+
+export const ExerciseProgressSession = z
+  .object({
+    workoutId: z.uuid(),
+    startedAt: z.iso.datetime({ offset: true }),
+    estOneRepMaxKg: z.number().nullable().meta({ description: 'Best estimated 1RM (Epley, sets of 1–12 reps)' }),
+    maxWeightKg: z.number().nullable(),
+    volumeKg: z.number().min(0).meta({ description: 'Weight × reps over the working sets' }),
+    maxReps: z.int().nullable(),
+  })
+  .meta({ id: 'ExerciseProgressSession' });
+export type ExerciseProgressSession = z.output<typeof ExerciseProgressSession>;
+
+export const ExerciseProgressRecord = z
+  .object({
+    kind: StrengthRecordKind,
+    value: z.number().meta({ description: 'kg, or reps for `max_reps`' }),
+    workoutId: z.uuid(),
+    achievedAt: z.iso.datetime({ offset: true }),
+  })
+  .meta({ id: 'ExerciseProgressRecord' });
+export type ExerciseProgressRecord = z.output<typeof ExerciseProgressRecord>;
+
+export const ExerciseProgress = z
+  .object({
+    exerciseId: z.uuid(),
+    sessions: z.array(ExerciseProgressSession).meta({ description: 'Oldest first, one per workout' }),
+    records: z.array(ExerciseProgressRecord).meta({ description: 'At most one per kind' }),
+  })
+  .meta({ id: 'ExerciseProgress' });
+export type ExerciseProgress = z.output<typeof ExerciseProgress>;
