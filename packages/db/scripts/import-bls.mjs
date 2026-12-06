@@ -29,7 +29,14 @@ export const SERVING_UNITS = ['piece', 'slice', 'portion', 'cup', 'glass', 'tabl
 const REQUIRED = ['ENERCC', 'ENERCJ', 'PROT625', 'FAT', 'CHO', 'SUGAR', 'FIBT', 'FASAT', 'NACL'];
 
 /** English aliases: common wordings BLS doesn't use, so "whole grain bread" finds "Wholemeal bread". */
-const EN_ALIASES = [[/\bWholemeal\b/g, 'Whole grain']];
+const EN_ALIASES = [[/\bwholemeal\b/gi, 'whole grain']];
+
+/** `replacement` in the case of `match`: "Whole grain" for "Wholemeal", "WHOLE GRAIN" for "WHOLEMEAL". */
+const inCaseOf = (match, replacement) => {
+  if (match === match.toUpperCase()) return replacement.toUpperCase();
+  if (match[0] === match[0].toUpperCase()) return replacement[0].toUpperCase() + replacement.slice(1);
+  return replacement;
+};
 
 const XML_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const decodeXml = (text) =>
@@ -142,7 +149,7 @@ export function parseBls(rows) {
 export function englishAliases(name) {
   const aliases = new Set();
   for (const [pattern, replacement] of EN_ALIASES) {
-    const alias = name.replace(pattern, replacement);
+    const alias = name.replace(pattern, (match) => inCaseOf(match, replacement));
     if (alias !== name) aliases.add(alias);
   }
   return [...aliases];

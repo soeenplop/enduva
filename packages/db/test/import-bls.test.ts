@@ -85,6 +85,11 @@ describe('englishAliases', () => {
     expect(englishAliases('Wholemeal rye bread')).toEqual(['Whole grain rye bread']);
     expect(englishAliases('Oat flakes')).toEqual([]);
   });
+
+  it('finds "wholemeal" in any case and keeps the rest of the name', () => {
+    expect(englishAliases('Coarse wholemeal rye bread')).toEqual(['Coarse whole grain rye bread']);
+    expect(englishAliases('Rye-wholemeal crispbread, WHOLEMEAL')).toEqual(['Rye-whole grain crispbread, WHOLE GRAIN']);
+  });
 });
 
 describe('the command line', () => {
