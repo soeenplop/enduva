@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { formatClock } from '../activities/format';
 import { box } from '../activities/ui';
 import { card, controlClass, Field, primaryButton, secondaryButton } from '../components/form';
@@ -27,15 +27,22 @@ const small = `${controlClass} w-24`;
 
 type Status = 'idle' | 'pending' | 'invalid' | 'consent' | 'failed';
 
-/** The current time, every second. */
+/** The current time, every second, and a way to refresh it at once. */
 function useNow() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  return now;
+  return [now, () => setNow(Date.now())] as const;
 }
+
+/** Disables every control inside while `locked`, without a box of its own. */
+const Lock = ({ locked, children }: Readonly<{ locked: boolean; children: ReactNode }>) => (
+  <fieldset disabled={locked} className="contents">
+    {children}
+  </fieldset>
+);
 
 /**
  * The workout in progress (task 2.5): its exercises and sets, a rest timer that starts when a set is checked off, and
@@ -49,15 +56,23 @@ export function WorkoutLogger({
 }: Readonly<{ userId: string; workout: LogWorkout; onChange: (workout: LogWorkout | null) => void }>) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const now = useNow();
+  const [now, refreshNow] = useNow();
   const [restEnds, setRestEnds] = useState<number | null>(null);
   const [status, setStatus] = useState<Status>('idle');
   const [discarding, setDiscarding] = useState(false);
   const rest = restEnds === null ? 0 : Math.ceil((restEnds - now) / 1000);
+  // Finish pushes a snapshot and then drops the draft, so nothing may change it while the push is pending.
+  const locked = status === 'pending';
+
+  /** Moves the rest's end, refreshing the clock so the countdown starts from the new value. */
+  function restUntil(change: (ends: number | null) => number | null) {
+    refreshNow();
+    setRestEnds(change);
+  }
 
   function toggle(exercise: LogExercise, setId: string, done: boolean) {
     onChange(updateSet(workout, exercise.id, setId, { completedAt: done ? new Date().toISOString() : null }));
-    setRestEnds(done ? Date.now() + restAfter(exercise) * 1000 : null);
+    restUntil(() => (done ? Date.now() + restAfter(exercise) * 1000 : null));
   }
 
   async function finish() {
@@ -83,12 +98,14 @@ export function WorkoutLogger({
     <div className="flex flex-col gap-4">
       <section aria-label={m.log_status()} className={`${card} flex flex-wrap items-end gap-4`}>
         <div className="min-w-48 flex-1">
-          <Field
-            label={m.log_workout_title()}
-            value={workout.title}
-            maxLength={200}
-            onChange={(event) => onChange({ ...workout, title: event.currentTarget.value })}
-          />
+          <Lock locked={locked}>
+            <Field
+              label={m.log_workout_title()}
+              value={workout.title}
+              maxLength={200}
+              onChange={(event) => onChange({ ...workout, title: event.currentTarget.value })}
+            />
+          </Lock>
         </div>
         <p className="text-small text-muted">
           {m.log_elapsed({ time: formatClock(Math.max(0, (now - Date.parse(workout.startedAt)) / 1000)) })}
@@ -103,10 +120,10 @@ export function WorkoutLogger({
           <p role="timer" className="flex-1 text-lead font-bold">
             {m.log_rest({ time: formatClock(rest) })}
           </p>
-          <button type="button" className={secondaryButton} onClick={() => setRestEnds((e) => (e ?? 0) - 15_000)}>
+          <button type="button" className={secondaryButton} onClick={() => restUntil((e) => (e ?? 0) - 15_000)}>
             {m.log_rest_less()}
           </button>
-          <button type="button" className={secondaryButton} onClick={() => setRestEnds((e) => (e ?? 0) + 15_000)}>
+          <button type="button" className={secondaryButton} onClick={() => restUntil((e) => (e ?? 0) + 15_000)}>
             {m.log_rest_more()}
           </button>
           <button type="button" className={secondaryButton} onClick={() => setRestEnds(null)}>
@@ -115,20 +132,22 @@ export function WorkoutLogger({
         </section>
       )}
 
-      {workout.exercises.map((exercise) => (
-        <ExerciseLog
-          key={exercise.id}
-          userId={userId}
-          exercise={exercise}
-          onAddSet={() => onChange(addSet(workout, exercise.id))}
-          onRemove={() => onChange(removeExercise(workout, exercise.id))}
-          onRemoveSet={(setId) => onChange(removeSet(workout, exercise.id, setId))}
-          onEditSet={(setId, change) => onChange(updateSet(workout, exercise.id, setId, change))}
-          onToggleSet={(setId, done) => toggle(exercise, setId, done)}
-        />
-      ))}
+      <Lock locked={locked}>
+        {workout.exercises.map((exercise) => (
+          <ExerciseLog
+            key={exercise.id}
+            userId={userId}
+            exercise={exercise}
+            onAddSet={() => onChange(addSet(workout, exercise.id))}
+            onRemove={() => onChange(removeExercise(workout, exercise.id))}
+            onRemoveSet={(setId) => onChange(removeSet(workout, exercise.id, setId))}
+            onEditSet={(setId, change) => onChange(updateSet(workout, exercise.id, setId, change))}
+            onToggleSet={(setId, done) => toggle(exercise, setId, done)}
+          />
+        ))}
 
-      <AddExercise userId={userId} onAdd={(exerciseId) => onChange(addExercise(workout, exerciseId))} />
+        <AddExercise userId={userId} onAdd={(exerciseId) => onChange(addExercise(workout, exerciseId))} />
+      </Lock>
 
       <section aria-label={m.log_finish()} className={`${card} flex flex-wrap items-center gap-3`}>
         {status !== 'idle' && status !== 'pending' && (
@@ -140,25 +159,27 @@ export function WorkoutLogger({
           {status === 'pending' ? m.log_saving() : m.log_finish()}
         </button>
         <span className="flex-1" />
-        {discarding ? (
-          <>
-            <button type="button" className={dangerButton} onClick={() => onChange(null)}>
-              {m.log_discard_confirm()}
+        <Lock locked={locked}>
+          {discarding ? (
+            <>
+              <button type="button" className={dangerButton} onClick={() => onChange(null)}>
+                {m.log_discard_confirm()}
+              </button>
+              <button type="button" className={secondaryButton} onClick={() => setDiscarding(false)}>
+                {m.strength_cancel()}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className={secondaryButton}
+              disabled={status === 'pending'}
+              onClick={() => setDiscarding(true)}
+            >
+              {m.log_discard()}
             </button>
-            <button type="button" className={secondaryButton} onClick={() => setDiscarding(false)}>
-              {m.strength_cancel()}
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            className={secondaryButton}
-            disabled={status === 'pending'}
-            onClick={() => setDiscarding(true)}
-          >
-            {m.log_discard()}
-          </button>
-        )}
+          )}
+        </Lock>
       </section>
     </div>
   );

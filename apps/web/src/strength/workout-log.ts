@@ -134,6 +134,10 @@ export const updateSet = (
 
 export const restAfter = (exercise: LogExercise) => exercise.restS ?? DEFAULT_REST_S;
 
+/** A set field for the contract: null when empty, NaN when malformed (e.g. `10O`) so it fails validation. */
+const setNumber = (value: string, integer: boolean) =>
+  value.trim() === '' ? null : (parseNumber(value, integer) ?? Number.NaN);
+
 type Create = Extract<SyncMutation, { op: 'upsert' }>;
 
 const upsert = (entity: string, item: { id: string; mutationId: string }, payload: object): Create => ({
@@ -146,7 +150,7 @@ const upsert = (entity: string, item: { id: string; mutationId: string }, payloa
 
 /**
  * The finished workout as sync pushes, at most `SYNC_PUSH_MAX` each, parents before children; null if a value
- * doesn't fit the contract (e.g. an empty title or a weight out of range).
+ * doesn't fit the contract (e.g. an empty title, a weight out of range or a malformed number).
  */
 export function finishMutations(workout: LogWorkout, endedAt: Date): Create[][] | null {
   const mutations: Create[] = [];
@@ -177,8 +181,8 @@ export function finishMutations(workout: LogWorkout, endedAt: Date): Create[][] 
         workoutExerciseId: exercise.id,
         sortOrder: setIndex,
         kind: set.kind,
-        weightKg: parseNumber(set.weightKg, false),
-        reps: parseNumber(set.reps, true),
+        weightKg: setNumber(set.weightKg, false),
+        reps: setNumber(set.reps, true),
         completedAt: set.completedAt,
         ...set.rest,
       });
