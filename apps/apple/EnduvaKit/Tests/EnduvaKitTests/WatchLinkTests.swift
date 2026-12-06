@@ -261,4 +261,17 @@ extension APIClientTests {
         #expect(failed == .unavailable)
         #expect(!window.isOpen)
     }
+
+    @Test func aCodeCreatedWhileASignOutClosedTheWindowNeverReachesTheWatch() async {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let window = WatchLinkWindow { now }
+        window.open()
+        // The API answers with a code after the sign-out closed the window during the request.
+        let late = await window.issue {
+            window.close()
+            return .link(code: "late", issuedAt: now)
+        }
+        #expect(late == .unavailable)
+        #expect(!window.isOpen)
+    }
 }

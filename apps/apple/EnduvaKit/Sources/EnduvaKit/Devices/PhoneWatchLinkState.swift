@@ -65,15 +65,17 @@ public final class WatchLinkWindow {
     }
 
     /// Creates the window's code with `create`, or `.unavailable` if the window isn't open. The first request takes the
-    /// window, so concurrent and later requests get `.unavailable`. Only if `create` yields no code (the API couldn't
-    /// be reached) does the window stay open as before, unless it was opened or closed meanwhile.
+    /// window, so concurrent and later requests get `.unavailable`. If the window was opened or closed meanwhile (e.g. a
+    /// sign-out during the request), a created code is dropped and never reaches the Watch. Only if `create` yields no
+    /// code (the API couldn't be reached) does the window stay open as before, unless it was opened or closed meanwhile.
     public func issue(_ create: @MainActor () async -> WatchLinkMessage) async -> WatchLinkMessage {
         guard isOpen, let closing = closesAt else { return .unavailable }
         closesAt = nil
         let taken = generation
         let message = await create()
+        guard generation == taken else { return .unavailable }
         if case .link = message { return message }
-        if generation == taken { closesAt = closing }
+        closesAt = closing
         return message
     }
 }
