@@ -84,6 +84,25 @@ final class FakeRecorder: WorkoutSessionRecorder {
         await withCheckedContinuation { held = $0 }
     }
 
+    /// Set: the launch's session recovery waits until `finishRecovery(restoring:)`.
+    var recoveryPending = false
+    private var recoveryWaiters: [CheckedContinuation<Void, Never>] = []
+
+    func recover() async {
+        guard recoveryPending else { return }
+        await withCheckedContinuation { recoveryWaiters.append($0) }
+    }
+
+    func untilRecoveryAwaited() async { while recoveryWaiters.isEmpty { await Task.yield() } }
+
+    /// Ends the recovery, with the session of `workoutId` taken back (nil: none survived).
+    func finishRecovery(restoring workoutId: UUID?) {
+        recoveryPending = false
+        if let workoutId { (self.workoutId, isRecording) = (workoutId, true) }
+        recoveryWaiters.forEach { $0.resume() }
+        recoveryWaiters = []
+    }
+
     private(set) var discarded = false
 
     func discard() {

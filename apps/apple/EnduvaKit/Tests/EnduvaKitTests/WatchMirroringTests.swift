@@ -111,6 +111,40 @@ import Testing
         #expect(recorder.workoutId == nil && !recorder.discarded)
     }
 
+    @Test func aMessageSuspendedAcrossAWipeLeavesTheNextRecordingAlone() async throws {
+        // Admitted under one session, suspended (here in the settle's wait for recovery) while the Watch is wiped and
+        // a new recording starts: the old message must not discard or end the new session.
+        _ = try await phone.start(title: "Push", recording: .mirroredFromPhone)
+        let generation = SessionGeneration()
+        let ticket = generation.ticket
+        recorder.recoveryPending = true
+        let delivery = Task {
+            try await watch.receiveOnWatch(try await phone.outgoingMessage(), recorder: recorder, ticket: ticket)
+        }
+        await recorder.untilRecoveryAwaited()
+        generation.advance()
+        let next = UUID.v7()
+        recorder.finishRecovery(restoring: next)
+        try await delivery.value
+        #expect(recorder.isRecording && recorder.workoutId == next)
+        #expect(!recorder.discarded && recorder.endedAt == nil)
+    }
+
+    @Test func aFinishQueuedDuringRecoveryWaitsForTheRecoveredSession() async throws {
+        // A crash relaunch: the session survives but isn't back yet when the queued finish is delivered.
+        let id = try await watch.startOnWatch(
+            title: "Legs", routine: nil, recording: .mirroredFromWatch, recorder: recorder)
+        recorder.discard()
+        recorder.recoveryPending = true
+        try await watch.finish(id)
+        let finish = Task { try await watch.settleOnWatch(recorder: recorder) }
+        await recorder.untilRecoveryAwaited()
+        #expect(try await status(id) == .recording)
+        recorder.finishRecovery(restoring: id)
+        try await finish.value
+        #expect(try await status(id) == .saved && recorder.endedAt != nil)
+    }
+
     @Test func powerLossReportsLostOnlyOnceFinishedAndOnlyWithoutAnOwnSave() async throws {
         let id = try await watch.startOnWatch(
             title: "Legs", routine: nil, recording: .mirroredFromWatch, recorder: recorder)
