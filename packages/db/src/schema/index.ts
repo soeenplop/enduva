@@ -15,6 +15,7 @@ export {
   consentSources,
   consents,
   dataExports,
+  deviceLinks,
   devices,
   entitlements,
   privacyLogBinding,
