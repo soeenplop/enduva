@@ -105,6 +105,10 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     );
     await admin.execute(sql`insert into app.data_exports (user_id) values (${session.userId})`);
     await admin.execute(
+      sql`insert into app.device_links (user_id, auth_session_id, code_hash)
+          values (${session.userId}, ${session.sessionId}, encode(sha256(gen_random_uuid()::text::bytea), 'hex'))`,
+    );
+    await admin.execute(
       sql`insert into app.apple_tokens (user_id, client_id, refresh_token_ciphertext)
           values (${session.userId}, 'de.enduva.app', 'ciphertext')`,
     );

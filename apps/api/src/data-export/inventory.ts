@@ -67,6 +67,7 @@ export const NOT_EXPORTED: Readonly<Record<string, string>> = {
   training_load_recompute: 'A pending job marker: the day a recompute starts from, no data about the user.',
   workout_load_backfill: 'A one-off job marker: the user id alone, no data about the user.',
   sync_state: 'Change-feed counters of the sync protocol: two numbers, no data about the user.',
+  device_links: 'Hashes of two-minute Watch link codes (ADR-0005): credentials, no data about the user.',
 };
 
 /** Private bucket of the export ZIPs: `<user_id>/<export_id>.zip`. Its objects aren't exported again. */

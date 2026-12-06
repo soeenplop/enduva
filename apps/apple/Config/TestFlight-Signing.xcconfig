@@ -1,0 +1,15 @@
+// Release signing for .github/workflows/testflight.yml only (docs/runbooks/testflight.md), passed with `-xcconfig`,
+// which layers over the project and target files. Local builds never read it: they keep automatic signing from
+// Shared.xcconfig. The job signs with the one Apple Distribution certificate from the Actions secrets and App Store
+// profiles from tools/asc-profiles.mjs, so Xcode never creates a certificate on a fresh runner.
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = Apple Distribution
+DEVELOPMENT_TEAM = 4K9Y59Z87Y
+
+// One App Store profile per signed target, looked up by target name. Targets without an entry (the EnduvaKit
+// package) resolve to no profile, which they don't need. The names must match `provisioningProfiles` in
+// ExportOptions-TestFlight.plist; tools/asc-profiles.mjs checks that and creates missing profiles under these names.
+PROVISIONING_PROFILE_SPECIFIER = $(ENDUVA_APPSTORE_PROFILE_$(TARGET_NAME))
+ENDUVA_APPSTORE_PROFILE_Enduva = Enduva App Store CI de.enduva.app
+ENDUVA_APPSTORE_PROFILE_EnduvaWatch = Enduva App Store CI de.enduva.app.watchkitapp
+ENDUVA_APPSTORE_PROFILE_EnduvaWidgets = Enduva App Store CI de.enduva.app.widgets

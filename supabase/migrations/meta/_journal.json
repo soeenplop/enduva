@@ -351,6 +351,27 @@
       "when": 1796528412326,
       "tag": "20261206034012_strength_training_load_backfill_security",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796530631208,
+      "tag": "20261206041711_device_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796530633591,
+      "tag": "20261206041713_device_links_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796562002517,
+      "tag": "20261206130002_device_link_registration",
+      "breakpoints": true
     }
   ]
 }
