@@ -111,6 +111,12 @@ describe('workout log', () => {
     expect(
       finishMutations(updateSet(workout, exercise.id, exercise.sets[0]!.id, { weightKg: '2000' }), start),
     ).toBeNull();
+    // A typo is not an empty field: Finish must fail instead of dropping the value.
+    for (const change of [{ weightKg: '10O' }, { reps: '8x' }]) {
+      expect(finishMutations(updateSet(workout, exercise.id, exercise.sets[0]!.id, change), start)).toBeNull();
+    }
+    const emptied = updateSet(workout, exercise.id, exercise.sets[0]!.id, { weightKg: ' ', reps: '' });
+    expect(finishMutations(emptied, start)![0]![2]!.payload).toMatchObject({ weightKg: null, reps: null });
 
     let big = startWorkout('Big', start, 'UTC');
     for (let i = 0; i < 30; i++) big = addExercise(big, bench);
