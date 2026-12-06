@@ -19,6 +19,7 @@ import { ContactModule } from './contact/contact.module.js';
 import { contactCors } from './contact/cors.js';
 import { DataExportModule } from './data-export/data-export.module.js';
 import { DatabaseModule } from './db/database.module.js';
+import { DevicesModule } from './devices/devices.module.js';
 import { ExercisesModule } from './exercises/exercises.module.js';
 import { StrengthModule } from './strength/strength.module.js';
 import { HealthModule } from './health/health.module.js';
@@ -64,6 +65,7 @@ export class AppModule {
         MeModule,
         ConsentModule.register(env),
         AppleModule.register(env),
+        DevicesModule.register(env),
         DataExportModule.register(env),
         SyncModule.register(
           options.syncEntities ??

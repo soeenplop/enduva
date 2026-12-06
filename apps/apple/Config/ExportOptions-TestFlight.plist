@@ -7,10 +7,24 @@
 	<string>app-store-connect</string>
 	<key>destination</key>
 	<string>upload</string>
+	<!-- Manual signing with the Apple Distribution certificate from the Actions secrets (TestFlight-Signing.xcconfig).
+	     Each bundle ID maps to the App Store profile tools/asc-profiles.mjs installs; keep the names in step with
+	     TestFlight-Signing.xcconfig (the script checks). -->
 	<key>signingStyle</key>
-	<string>automatic</string>
+	<string>manual</string>
+	<key>signingCertificate</key>
+	<string>Apple Distribution</string>
 	<key>teamID</key>
 	<string>4K9Y59Z87Y</string>
+	<key>provisioningProfiles</key>
+	<dict>
+		<key>de.enduva.app</key>
+		<string>Enduva App Store CI de.enduva.app</string>
+		<key>de.enduva.app.watchkitapp</key>
+		<string>Enduva App Store CI de.enduva.app.watchkitapp</string>
+		<key>de.enduva.app.widgets</key>
+		<string>Enduva App Store CI de.enduva.app.widgets</string>
+	</dict>
 	<!-- The workflow sets the build number; App Store Connect must not change it. -->
 	<key>manageAppVersionAndBuildNumber</key>
 	<false/>

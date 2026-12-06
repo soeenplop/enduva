@@ -11,6 +11,9 @@ export class AuthModule {
   static register(env: Env): DynamicModule {
     return {
       module: AuthModule,
+      // The device exchange verifies the access token of the Watch session it mints (ADR-0005).
+      global: true,
+      exports: [TokenVerifier],
       providers: [
         {
           provide: TokenVerifier,
