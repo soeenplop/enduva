@@ -92,6 +92,11 @@ load is computed whenever the workout is written (sync push, REST delete), and t
 sums activity and workout loads on the workout's local start day (sport `strength`), and the stored method labels
 each session. Set-level RPE/RIR and heart rate are not used (yet).
 
+Workouts logged before this task get their loads from a one-off marker per user (`workout_load_backfill`), not from a
+`training_load_recompute` request: migrations run before the new images, so the old worker would drain such a request
+without knowing workout loads. Only the strength-aware job reads the marker; it computes every missing or stale
+workout load, including ones the old API wrote during the deploy, and the series from the first of them on.
+
 ### Estimates (`activity_load.is_estimate`)
 
 A value is an estimate when any input it used is:

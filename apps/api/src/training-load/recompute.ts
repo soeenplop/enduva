@@ -7,7 +7,7 @@ import { sql } from 'drizzle-orm';
 import { hasActiveConsent } from '../consent/consent.js';
 import { parseStream, STREAM_BUCKET, streamObjectPath } from '../activities/streams.js';
 import type { Storage } from '../storage/storage.js';
-import { refreshActivityLoad } from './activity-load.js';
+import { refreshActivityLoad, requestRecompute } from './activity-load.js';
 import { thresholdsOn, thresholdsVersion } from './thresholds.js';
 import { refreshWorkoutLoad } from './workout-load.js';
 
@@ -153,18 +153,61 @@ export function recomputeConsentedUserLoad(db: Database, storage: Storage, userI
   });
 }
 
-/** One run of the job over the users with a pending recompute; a failing user keeps theirs. Returns the users done. */
+/**
+ * Works the workout-load backfill marker of `userId` (task 2.12, …_strength_training_load_backfill
+ * migration) in its own transaction, then removes it. With an active `health_data` consent it requests the series from
+ * the first live workout whose load is missing or stale and works that request at once, so an older worker can't
+ * drain it in between; without one it leaves a request for the job to work after a new grant.
+ */
+export function backfillUserWorkoutLoads(db: Database, storage: Storage, userId: string): Promise<void> {
+  return withWorkerTx(db, userId, async (tx) => {
+    if (await hasActiveConsent(tx, 'health_data')) {
+      const from = (
+        await tx.execute<{ from: string | null }>(
+          sql`select min(app.local_date(w.started_at, w.time_zone))::text as from
+              from app.workouts w left join app.workout_load l on l.workout_id = w.id
+              where w.deleted_at is null
+                and (l.workout_id is null or l.local_date is null or l.workout_version <> w.version)`,
+        )
+      ).rows[0]!.from;
+      if (from !== null) {
+        await requestRecompute(tx, from);
+        await recomputeUserLoad(tx, storage, userId);
+      }
+    } else {
+      const { rows } = await tx.execute(sql`select 1 from app.workouts where deleted_at is null limit 1`);
+      if (rows.length > 0) await requestRecompute(tx, '-infinity');
+    }
+    await tx.execute(sql`delete from app.workout_load_backfill where user_id = app.current_user_id()`);
+  });
+}
+
+/**
+ * One run of the job: first the users still to backfill, then the users with a pending recompute; a failing user keeps
+ * their marker or request. Returns the users done.
+ */
 export async function recomputePendingLoads(
   db: Database,
   storage: Storage,
   onError: (error: unknown) => void,
 ): Promise<number> {
+  let done = 0;
+  const { rows: backfill } = await withWorkerScanTx(db, (tx) =>
+    tx.execute<{ user_id: string }>(sql`select user_id from app.workout_load_backfill limit ${USERS_PER_RUN}`),
+  );
+  for (const { user_id: userId } of backfill) {
+    try {
+      await backfillUserWorkoutLoads(db, storage, userId);
+      done++;
+    } catch (error) {
+      onError(error);
+    }
+  }
   const { rows } = await withWorkerScanTx(db, (tx) =>
     tx.execute<{ user_id: string }>(
       sql`select user_id from app.training_load_recompute order by requested_at limit ${USERS_PER_RUN}`,
     ),
   );
-  let done = 0;
   for (const { user_id: userId } of rows) {
     try {
       if (await recomputeConsentedUserLoad(db, storage, userId)) done++;

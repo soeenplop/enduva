@@ -1,8 +1,8 @@
 // Strength sessions in the training load (task 2.12, ADR-0006) against the LOCAL Supabase stack: a workout's load from
 // its session RPE (`srpe_if`) on a sync push, the daily CTL/ATL/TSB series with workouts and activities together, a
-// moved and a deleted workout, and the backfill of workouts logged before the task.
+// moved and a deleted workout, and the backfill of workouts logged before the task even after an older
+// worker drained the recompute queue.
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 
 import { consentVersions, SyncPushResponse, type WorkoutData } from '@enduva/contracts';
 import { createDatabase, type Database, withWorkerTx } from '@enduva/db';
@@ -12,7 +12,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { type Storage, supabaseStorage } from '../src/storage/storage.js';
-import { recomputeUserLoad } from '../src/training-load/recompute.js';
+import { backfillUserWorkoutLoads, recomputeUserLoad } from '../src/training-load/recompute.js';
 import { activityData } from './activity-fixtures.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
 import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
@@ -30,11 +30,6 @@ const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0
 /** The day `days` before today (UTC); noon UTC is the same local day in Europe/Berlin. */
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 const at = (date: string, time: string) => `${date}T${time}:00.000Z`;
-/** The backfill statement of this task's migration. */
-const BACKFILL = readFileSync(
-  new URL('../../../supabase/migrations/20261206032831_strength_training_load_security.sql', import.meta.url),
-  'utf8',
-).match(/insert into app\.training_load_recompute[\s\S]*?;/)![0];
 
 /** A finished one-hour workout on `date` at RPE 8: load 100. */
 const workout = (date: string, overrides: Partial<WorkoutData> = {}): WorkoutData => ({
@@ -119,8 +114,9 @@ describe.skipIf(auth === undefined)('strength training load (e2e, local Supabase
     withWorkerTx(worker, user.userId, (tx) => recomputeUserLoad(tx, storage, user.userId));
   const seriesOf = async (user: Session) =>
     (
-      await admin.execute<{ date: string; load: number; ctl: number; atl: number }>(
-        sql`select date::text, load, ctl, atl from app.daily_training_load where user_id = ${user.userId} order by date`,
+      await admin.execute<{ date: string; load: number; ctl: number; atl: number; tsb: number }>(
+        sql`select date::text, load, ctl, atl, tsb from app.daily_training_load where user_id = ${user.userId}
+            order by date`,
       )
     ).rows;
   const day = (rows: Awaited<ReturnType<typeof seriesOf>>, date: string) => rows.find((d) => d.date === date)!;
@@ -176,18 +172,28 @@ describe.skipIf(auth === undefined)('strength training load (e2e, local Supabase
     expect(day(await seriesOf(user), later).load).toBe(0);
   });
 
-  it('backfills workouts logged before their load was stored', async () => {
+  it('backfills workouts without a load even after an older worker drained the queue', async () => {
     const user = await newUser();
-    const id = randomUUID();
-    const date = daysAgo(5);
-    await push(user, 'workout', id, workout(date));
-    // As before this task: no load row and no pending recompute.
-    await admin.execute(sql`delete from app.workout_load where workout_id = ${id}`);
+    const [older, newer] = [randomUUID(), randomUUID()];
+    const [first, second] = [daysAgo(5), daysAgo(1)];
+    await push(user, 'workout', older, workout(first));
+    // Written by the old API during the deploy, after the migration.
+    await push(user, 'workout', newer, workout(second));
+    // As before this task: no load rows. The old worker drained the recompute request; the marker it can't see stays.
+    await admin.execute(sql`delete from app.workout_load where workout_id in (${older}, ${newer})`);
     await admin.execute(sql`delete from app.training_load_recompute where user_id = ${user.userId}`);
+    await admin.execute(sql`insert into app.workout_load_backfill (user_id) values (${user.userId})`);
 
-    await admin.execute(sql.raw(BACKFILL));
-    expect(await recompute(user)).toBe(true);
-    expect(await loadOf(id)).toMatchObject({ load: 100, method: 'srpe_if', date });
-    expect(day(await seriesOf(user), date).load).toBe(100);
+    await backfillUserWorkoutLoads(worker, storage, user.userId);
+    expect(await loadOf(older)).toMatchObject({ load: 100, method: 'srpe_if', date: first });
+    expect(await loadOf(newer)).toMatchObject({ load: 100, method: 'srpe_if', date: second });
+    const series = await seriesOf(user);
+    expect(day(series, first).load).toBe(100);
+    expect(day(series, second).load).toBe(100);
+    const left = await admin.execute(
+      sql`select (select count(*) from app.workout_load_backfill where user_id = ${user.userId})::int as markers,
+                 (select count(*) from app.training_load_recompute where user_id = ${user.userId})::int as requests`,
+    );
+    expect(left.rows[0]).toEqual({ markers: 0, requests: 0 });
   });
 });

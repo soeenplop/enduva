@@ -165,3 +165,14 @@ export const trainingLoadRecompute = app.table('training_load_recompute', {
   fromDate: date('from_date', { mode: 'string' }).notNull(),
   requestedAt: timestamptz('requested_at').notNull().defaultNow(),
 });
+
+/**
+ * A user whose workout loads still need a one-off backfill (task 2.12): workouts logged before `workout_load` existed,
+ * or written by an older API during the deploy. Only the strength-aware recompute job reads it, so an older worker
+ * draining `training_load_recompute` cannot consume it. The job computes the missing loads, then removes the row.
+ */
+export const workoutLoadBackfill = app.table('workout_load_backfill', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => profiles.userId, { onDelete: 'cascade' }),
+});

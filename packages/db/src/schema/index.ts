@@ -31,6 +31,7 @@ export {
   trainingLoadRecompute,
   userThresholds,
   workoutLoad,
+  workoutLoadBackfill,
 } from './load.js';
 export { activityShares, privacyZones } from './share.js';
 export { vo2maxEstimates, vo2maxMethods, vo2maxReadings, vo2maxSources } from './vo2max.js';

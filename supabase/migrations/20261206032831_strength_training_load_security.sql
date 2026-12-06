@@ -1,5 +1,5 @@
--- Strength sessions in the training load (task 2.12, ADR-0006): ownership, RLS and grants of app.workout_load, and a
--- recompute request for every user who already logged a rated workout. Hand-written.
+-- Strength sessions in the training load (task 2.12, ADR-0006): ownership, RLS and grants of app.workout_load. The
+-- backfill of older workouts is in …_strength_training_load_backfill_security. Hand-written.
 
 -- app.workout_load: derived, written wherever a workout is written (API) and by the recompute job ------------------
 
@@ -15,12 +15,3 @@ grant select,
   insert (workout_id, user_id, load_value, method, intensity_factor, workout_version, local_date, computed_at),
   update (load_value, method, intensity_factor, workout_version, local_date, computed_at)
   on app.workout_load to enduva_api, enduva_worker;
-
--- Backfill: the recompute job computes the loads of workouts logged before this task from their first day on.
-insert into app.training_load_recompute as r (user_id, from_date, requested_at)
-select w.user_id, min(app.local_date(w.started_at, w.time_zone)), clock_timestamp()
-from app.workouts w
-where w.deleted_at is null and w.rpe is not null and w.ended_at is not null
-group by w.user_id
-on conflict (user_id) do update
-  set from_date = least(r.from_date, excluded.from_date), requested_at = excluded.requested_at;
