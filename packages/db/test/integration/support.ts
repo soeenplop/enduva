@@ -131,6 +131,7 @@ export interface TableCase {
     | 'user_settings'
     | 'entitlements'
     | 'consents'
+    | 'device_links'
     | 'devices'
     | 'data_exports'
     | 'apple_tokens'
@@ -212,6 +213,17 @@ export const TABLE_CASES: readonly TableCase[] = [
     access: {
       enduva_api: { insert: true, set: 'name = name', delete: false },
       enduva_worker: { insert: false, set: 'last_seen_at = last_seen_at', delete: false },
+    },
+  },
+  {
+    // Only app.consume_device_link() marks a code used; the API deletes used and replaced codes (ADR-0005).
+    name: 'device_links',
+    newRow: (userId) =>
+      sql`(user_id, code_hash) values (${userId}, encode(sha256(gen_random_uuid()::text::bytea), 'hex'))`,
+    freshUser: undefined,
+    access: {
+      enduva_api: { insert: true, set: undefined, delete: true },
+      enduva_worker: { insert: false, ...NO_UPDATE_OR_DELETE },
     },
   },
   {

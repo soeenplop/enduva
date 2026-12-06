@@ -93,6 +93,7 @@ describe('schema app', () => {
       'consents',
       'daily_training_load',
       'data_exports',
+      'device_links',
       'devices',
       'entitlements',
       'exercise_translations',
@@ -139,6 +140,7 @@ describe('schema app', () => {
           select 'function', proname::text from pg_proc
           where pronamespace = 'app'::regnamespace and pg_get_userbyid(proowner) <> 'enduva_owner'
             and oid not in ('app.auth_session_active()'::regprocedure, 'app.apple_subject()'::regprocedure,
+                            'app.consume_device_link(text)'::regprocedure,
                             'app.public_activity_share(text)'::regprocedure,
                             'app.submit_activity_import(uuid)'::regprocedure)
           union all
@@ -153,8 +155,10 @@ describe('schema app', () => {
   // The sequence allocator is the third: owned by enduva_owner, so it is the only writer of the feed sequence
   // (ADR-0004). The import submit is the fourth: it writes pg-boss's job table, which belongs to the migration role
   // (ADR-0003 → File import). The public share lookup is the fifth: owned by postgres to verify auth.users and look up
-  // a single active share by high-entropy token without widening RLS on any table (task 1.10a).
-  it('has exactly five SECURITY DEFINER functions with a safe search path', async () => {
+  // a single active share by high-entropy token without widening RLS on any table (task 1.10a). The Watch link-code
+  // consume is the sixth: owned by postgres to find a code across users and read the account's email and status in
+  // auth.users for an exchange that has no session yet (ADR-0005).
+  it('has exactly six SECURITY DEFINER functions with a safe search path', async () => {
     const rows = await query(
       sql`select p.oid::regprocedure::text as function, pg_get_userbyid(p.proowner)::text as owner, p.proconfig as config,
                  p.provolatile as volatility,
@@ -175,6 +179,13 @@ describe('schema app', () => {
         owner: 'postgres',
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 's',
+        execute: ['enduva_api'],
+      },
+      {
+        function: 'app.consume_device_link(text)',
+        owner: 'postgres',
+        config: ['search_path=pg_catalog, pg_temp'],
+        volatility: 'v',
         execute: ['enduva_api'],
       },
       {
@@ -313,6 +324,7 @@ describe('runtime role grants', () => {
     expect(rows.map((row) => row.grant)).toEqual([
       'enduva_api DELETE activity_analyses(*)',
       'enduva_api DELETE activity_shares(*)',
+      'enduva_api DELETE device_links(*)',
       'enduva_api DELETE exercise_translations(*)',
       'enduva_api DELETE exercises(*)',
       'enduva_api DELETE privacy_zones(*)',
@@ -329,6 +341,7 @@ describe('runtime role grants', () => {
       'enduva_api INSERT apple_tokens(client_id, refresh_token_ciphertext, user_id)',
       'enduva_api INSERT consents(consent_version, granted_source, purpose, user_id)',
       'enduva_api INSERT data_exports(user_id)',
+      'enduva_api INSERT device_links(code_hash, user_id)',
       'enduva_api INSERT devices(auth_session_id, kind, last_seen_at, name, user_id)',
       'enduva_api INSERT exercise_translations(aliases, exercise_id, instructions, locale, name)',
       'enduva_api INSERT exercises(equipment, force, mechanic, owner_user_id, primary_muscles, secondary_muscles, type)',
@@ -358,6 +371,7 @@ describe('runtime role grants', () => {
       'enduva_api SELECT consents(*)',
       'enduva_api SELECT daily_training_load(*)',
       'enduva_api SELECT data_exports(*)',
+      'enduva_api SELECT device_links(*)',
       'enduva_api SELECT devices(*)',
       'enduva_api SELECT entitlements(*)',
       'enduva_api SELECT exercise_translations(*)',
@@ -443,6 +457,7 @@ describe('runtime role grants', () => {
       'enduva_worker SELECT consents(*)',
       'enduva_worker SELECT daily_training_load(*)',
       'enduva_worker SELECT data_exports(*)',
+      'enduva_worker SELECT device_links(*)',
       'enduva_worker SELECT devices(*)',
       'enduva_worker SELECT entitlements(*)',
       'enduva_worker SELECT exercise_translations(*)',
@@ -505,7 +520,7 @@ describe('runtime role grants', () => {
     expect(rows).toEqual([]);
   });
 
-  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports, expired sync log rows, threshold overrides, privacy zones, revoked shares, custom exercises, done load recomputes and workout-load backfills, stale VO2max estimates and activity analyses', async () => {
+  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports, expired sync log rows, threshold overrides, privacy zones, revoked shares, custom exercises, Watch link codes, done load recomputes and workout-load backfills, stale VO2max estimates and activity analyses', async () => {
     const rows = await query(
       sql`select c.relname::text as table, r.role from pg_class c, unnest(array['enduva_api', 'enduva_worker']) r(role)
           where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p')
@@ -521,6 +536,9 @@ describe('runtime role grants', () => {
       { table: 'activity_imports', role: 'enduva_worker' },
       // The user revoking a public share link (shares_security migration).
       { table: 'activity_shares', role: 'enduva_api' },
+      // A Watch registration using up its link code, a new code replacing old ones, and the sign-out removing pending
+      // codes (device_links_security migration, ADR-0005).
+      { table: 'device_links', role: 'enduva_api' },
       // The user deleting a custom exercise or its names; RLS leaves the library alone (exercise_library_security).
       { table: 'exercise_translations', role: 'enduva_api' },
       { table: 'exercises', role: 'enduva_api' },

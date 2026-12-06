@@ -77,6 +77,12 @@ values
   ('0000000a-0000-4000-8000-00000000000a', 'iphone', 'iPhone A', '0000000a-0000-4000-8000-0000000000a1'),
   ('0000000b-0000-4000-8000-00000000000b', 'watch', 'Watch B', '0000000b-0000-4000-8000-0000000000b1');
 
+-- Watch link codes (ADR-0005): hashes of codes that were never issued, so no code redeems them.
+insert into app.device_links (user_id, code_hash)
+values
+  ('0000000a-0000-4000-8000-00000000000a', repeat('a', 64)),
+  ('0000000b-0000-4000-8000-00000000000b', repeat('b', 64));
+
 insert into app.data_exports (user_id, status, completed_at, expires_at)
 values
   ('0000000a-0000-4000-8000-00000000000a', 'expired', now(), now()),

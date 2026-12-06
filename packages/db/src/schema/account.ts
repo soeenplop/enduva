@@ -184,6 +184,33 @@ export const devices = app.table(
 );
 
 /**
+ * A Watch link code (ADR-0005): created by a signed-in iPhone, exchanged once by the Watch for its own session. Only
+ * the code's SHA-256 is stored. It expires two minutes after creation (set by the database, not the API) and is
+ * consumed by `app.consume_device_link()`; registering the Watch deletes the row.
+ */
+export const deviceLinks = app.table(
+  'device_links',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: userIdRef(),
+    /** Lower-case hex SHA-256 of the link code. The code itself is never stored. */
+    codeHash: text('code_hash').notNull(),
+    expiresAt: timestamptz('expires_at')
+      .notNull()
+      .default(sql`now() + interval '2 minutes'`),
+    consumedAt: timestamptz('consumed_at'),
+    createdAt,
+  },
+  (t) => [
+    index('device_links_user_id_idx').on(t.userId),
+    uniqueIndex('device_links_code_hash_key').on(t.codeHash),
+    index('device_links_expires_at_idx').on(t.expiresAt),
+    check('device_links_code_hash_check', sql`${t.codeHash} ~ '^[0-9a-f]{64}$'`),
+    check('device_links_expiry_check', sql`${t.expiresAt} <= ${t.createdAt} + interval '10 minutes'`),
+  ],
+);
+
+/**
  * Deletion log (task 0.13b): one row per account deletion, kept after the account is gone, so no foreign key. The API
  * writes the row when the user asks; from then on the session check refuses the account, and the worker purges it and
  * stamps `completed_at`. A restore replays it by purging every listed user again. The durable privacy event log
