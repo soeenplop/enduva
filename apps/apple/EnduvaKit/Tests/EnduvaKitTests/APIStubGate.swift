@@ -19,18 +19,16 @@ extension APIStub {
         private var hasArrived = false
         private var isReleased = false
         private var held: [@Sendable () -> Void] = []
-        private var waiters: [CheckedContinuation<Void, Never>] = []
 
-        /// Returns once a request for the gated method has reached the server.
-        func arrived() async {
-            await withCheckedContinuation { (waiter: CheckedContinuation<Void, Never>) in
-                let now = lock.withLock {
-                    if hasArrived { return true }
-                    waiters.append(waiter)
-                    return false
-                }
-                if now { waiter.resume() }
+        /// Returns true once a request for the gated method has reached the server, false if none did within
+        /// `timeout`, so a request that never arrives fails the test instead of hanging it.
+        func arrived(within timeout: Duration = .seconds(10)) async -> Bool {
+            let deadline = ContinuousClock.now + timeout
+            while !lock.withLock({ hasArrived }) {
+                guard ContinuousClock.now < deadline else { return false }
+                try? await Task.sleep(for: .milliseconds(5))
             }
+            return true
         }
 
         /// Delivers the held answers and every later one at once.
@@ -44,13 +42,11 @@ extension APIStub {
         }
 
         func hold(_ deliver: @escaping @Sendable () -> Void) {
-            let (now, arrivals) = lock.withLock {
+            let now = lock.withLock {
                 hasArrived = true
-                defer { waiters = [] }
                 if !isReleased { held.append(deliver) }
-                return (isReleased, waiters)
+                return isReleased
             }
-            arrivals.forEach { $0.resume() }
             if now { deliver() }
         }
     }

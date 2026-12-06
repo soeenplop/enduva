@@ -12,11 +12,16 @@ extension APIClientTests {
             #"{"type":"about:blank","title":"Unauthorized","status":401,"code":"device_revoked"}"#
         )
         let profile = server.gate("GET")
+        // Released on every path, so a failed sign-in can't leave A's answer held and the load task hanging.
+        defer { profile.release() }
         let auth = AuthStub { _ in (200, session("token-B", email: "b@example.test")) }
         let model = AuthModel(auth: auth.api(server.config), store: store)
         let sessionA = model.sessionId
         let load = Task { await model.loadProfile(forSession: sessionA) }
-        await profile.arrived()
+        guard await profile.arrived() else {
+            Issue.record("A's profile request never reached the server")
+            return
+        }
         model.sessionRejected()
         try await model.signIn(email: "b@example.test", password: "secret", captchaToken: "token")
         profile.release()
