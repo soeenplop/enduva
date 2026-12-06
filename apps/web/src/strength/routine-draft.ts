@@ -88,7 +88,7 @@ export function fromRoutine(routine: RoutineData): Draft {
 }
 
 /** A number from an input, or null when empty or not a number. */
-const number = (value: string, integer: boolean) => {
+export const parseNumber = (value: string, integer: boolean) => {
   const parsed = Number(value.trim().replace(',', '.'));
   if (value.trim() === '' || !Number.isFinite(parsed)) return null;
   return integer ? Math.round(parsed) : parsed;
@@ -105,13 +105,13 @@ export function toRoutineData(draft: Draft): RoutineData {
       return {
         exerciseId: exercise.exerciseId,
         supersetGroup: exercise.supersetGroup,
-        restS: number(exercise.restS, true),
+        restS: parseNumber(exercise.restS, true),
         notes: exercise.notes,
         sets: exercise.sets.map((set) => ({
           kind: set.kind,
-          reps: number(set.reps, true),
-          repsMax: number(set.repsMax, true),
-          weightKg: number(set.weightKg, false),
+          reps: parseNumber(set.reps, true),
+          repsMax: parseNumber(set.repsMax, true),
+          weightKg: parseNumber(set.weightKg, false),
           ...set.rest,
         })),
       };
