@@ -30,15 +30,21 @@ final class WorkoutModel {
     @ObservationIgnored private let sync: @MainActor () async -> Void
     /// Shows the running workout as a Live Activity, or ends it with nil (`WorkoutLiveActivity`).
     @ObservationIgnored private let liveActivity: @MainActor (WorkoutActivityContent?) -> Void
+    /// The iPhone's saves to Apple Health (task 2.9); nil: nothing goes to Health (fixtures, tests).
+    @ObservationIgnored private let health: (any PhoneHealthSaving)?
+    /// A settle in progress: the next one waits for the next refresh instead of saving the same workout twice.
+    @ObservationIgnored private var settling = false
 
     init(
         logger: WorkoutLogger, catalog: ExerciseCatalog, sync: @escaping @MainActor () async -> Void,
-        liveActivity: @escaping @MainActor (WorkoutActivityContent?) -> Void = { _ in }
+        liveActivity: @escaping @MainActor (WorkoutActivityContent?) -> Void = { _ in },
+        health: (any PhoneHealthSaving)? = nil
     ) {
         self.logger = logger
         self.catalog = catalog
         self.sync = sync
         self.liveActivity = liveActivity
+        self.health = health
     }
 
     func load() async {
@@ -59,10 +65,20 @@ final class WorkoutModel {
         liveActivity(active.map { WorkoutActivityContent($0, names: names, restEnds: restEnds) })
     }
 
-    /// Syncs, then shows what the server has (e.g. a workout logged on another device).
+    /// Syncs, carries out the iPhone's Health saves (a phone-only workout, a takeover after the Watch reported its
+    /// recording lost, the reconciliation of duplicates), then shows what the server has (e.g. a workout logged on
+    /// another device).
     func refresh() async {
         await sync()
+        await settleHealth()
         await load()
+    }
+
+    private func settleHealth() async {
+        guard let health, !settling else { return }
+        settling = true
+        defer { settling = false }
+        try? await logger.settleOnPhone(health: health)
     }
 
     func name(of exercise: LoggedExercise) -> String? { exercise.exerciseId.flatMap { names[$0] } }
@@ -79,8 +95,12 @@ final class WorkoutModel {
         ExerciseProgress(exerciseId: exerciseId, history: history)
     }
 
+    /// Starts a phone-only workout: the iPhone saves it to Health when it ends.
     func start(_ routine: SyncItem<RoutineData>?, title: String) async {
-        await change { _ = try await $0.start(title: routine?.payload.name ?? title, routine: routine) }
+        let recording = HealthSaveAuthority.phoneStart(watchAvailable: false)
+        await change {
+            _ = try await $0.start(title: routine?.payload.name ?? title, routine: routine, recording: recording)
+        }
     }
 
     func add(_ exercise: ExerciseInfo) async {

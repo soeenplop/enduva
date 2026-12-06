@@ -10,6 +10,9 @@ public enum HealthKitMetadataKeys {
     /// The recording workout session's own id, so a device recognizes its own save of that session.
     public static let enduvaSessionId = "enduva_session_id"
 
+    /// The `enduva_workout_id` value of the Enduva workout `workoutId`, e.g. to query its saves.
+    public static func workoutTag(_ workoutId: UUID) -> String { workoutId.wire }
+
     /// The metadata of a workout the Watch records for the Enduva workout `workoutId` in the session `session`.
     public static func watchRecording(workoutId: UUID, session: UUID) -> [String: String] {
         [
