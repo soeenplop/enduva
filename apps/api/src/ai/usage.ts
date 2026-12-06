@@ -35,3 +35,11 @@ export async function withinQuota(tx: Transaction, quota: number): Promise<boole
   );
   return Number(rows[0]!.used) < quota;
 }
+
+/**
+ * Serializes the AI quota admission of the transaction's user until the transaction ends: a run that checks the quota
+ * after this lock and records its usage in the same transaction can't be overtaken by a concurrent run of the user.
+ */
+export async function lockAiQuota(tx: Transaction): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('ai_quota:' || app.current_user_id()::text, 0))`);
+}

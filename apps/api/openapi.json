@@ -2762,7 +2762,7 @@
       "post": {
         "operationId": "regenerateActivityAnalysis",
         "summary": "Write the AI analysis (again)",
-        "description": "Queues a new analysis, replacing the current one when it is done. Idempotent while one is `pending`. Counts towards the daily AI quota. Needs the `health_data` and the AI training/coach consent.",
+        "description": "Queues a new analysis, replacing the current one when it is done. Idempotent while one is `pending`. Counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.",
         "parameters": [
           {
             "in": "path",
@@ -5714,7 +5714,7 @@
       "post": {
         "operationId": "generateRoutines",
         "summary": "Generate a weekly program of routines with AI",
-        "description": "One routine draft per training day from the library’s exercises for the equipment, within the volume limits of the experience level (invalid model output is repaired or rejected on the server). Nothing is saved. Synchronous: can take up to about two minutes. Counts towards the daily AI quota. Needs the `health_data` and the AI training/coach consent.",
+        "description": "One routine draft per training day from the library’s exercises for the equipment, within the volume limits of the experience level (invalid model output is repaired or rejected on the server). Nothing is saved. Synchronous: can take up to about two minutes. Counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5786,7 +5786,7 @@
             }
           },
           "429": {
-            "description": "`rate_limited`, or `ai_quota_exceeded`: today’s AI quota is used up",
+            "description": "`rate_limited` (too many requests, a generation of the user still running, or the server busy with others), or `ai_quota_exceeded`: today’s AI quota is used up",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5796,7 +5796,7 @@
             }
           },
           "503": {
-            "description": "`database_unavailable`, `auth_unavailable`, `ai_unavailable` (AI is switched off), or `ai_output_invalid` (the model gave no usable program; try again)",
+            "description": "`database_unavailable`, `auth_unavailable`, `ai_unavailable` (AI is switched off), or `ai_output_invalid` (the model gave no usable program for every training day; try again)",
             "content": {
               "application/problem+json": {
                 "schema": {

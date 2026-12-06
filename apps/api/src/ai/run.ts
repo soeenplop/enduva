@@ -1,7 +1,8 @@
 // Runs a versioned prompt for a user through the egress gate (task 1.8): resolves the feature's model from the
 // registry, sends the rendered prompt and validates the structured output. Invalid output is retried once, then
-// `AiOutputInvalid` is thrown (02-architecture → AI architecture → Structured outputs). A call that returns is recorded
-// in `app.ai_usage` in the same transaction.
+// `AiOutputInvalid` is thrown (02-architecture → AI architecture → Structured outputs). A run that sent anything is
+// recorded in `app.ai_usage` in the same transaction, with the known usage of every attempt, also when it fails (invalid
+// output twice, a transport error or a timeout after the request may have reached the provider).
 import type { Database, Transaction } from '@enduva/db';
 import { generateText, type LanguageModel, type LanguageModelUsage, NoObjectGeneratedError, Output } from 'ai';
 import { sql } from 'drizzle-orm';
@@ -74,27 +75,52 @@ export async function runPrompt<Input, Output>(
   const egress: AiEgress = deps.egress ?? ((userId, feature, fn) => withAiEgress(deps.db, userId, feature, fn));
   const result = await egress(call.userId, prompt.feature, async (tx) => {
     await tx.execute(sql`select set_config('transaction_timeout', ${`${AI_EGRESS_TX_TIMEOUT_MS}ms`}, true)`);
-    const generated = await generate(model, messages, prompt.output);
-    await recordUsage(tx, {
-      feature: prompt.feature,
-      prompt: promptRef(prompt),
-      modelId: generated.modelId,
-      ...generated.usage,
-    });
-    return generated;
+    const attempts: Attempts = { sent: 0, inputTokens: 0, outputTokens: 0 };
+    const record = (modelId: string) =>
+      recordUsage(tx, {
+        feature: prompt.feature,
+        prompt: promptRef(prompt),
+        modelId,
+        inputTokens: attempts.inputTokens,
+        outputTokens: attempts.outputTokens,
+      });
+    try {
+      const generated = await generate(model, messages, prompt.output, attempts);
+      await record(generated.modelId);
+      return { ok: true as const, generated };
+    } catch (error) {
+      if (attempts.sent === 0) throw error;
+      // Charged all the same; the failure leaves the transaction after the record has committed.
+      await record(typeof model === 'string' ? model : model.modelId);
+      return { ok: false as const, error };
+    }
   });
   if (result === undefined) return { status: 'refused' };
-  return { status: 'done', prompt: promptRef(prompt), ...result };
+  if (!result.ok) throw result.error;
+  const { generated } = result;
+  return { status: 'done', prompt: promptRef(prompt), ...generated };
 }
 
-async function generate<Output>(model: LanguageModel, messages: RenderedPrompt, schema: z.ZodType<Output>) {
-  const usage = { inputTokens: 0, outputTokens: 0 };
+/** What a run has sent so far, and the usage the provider reported for it. */
+interface Attempts {
+  sent: number;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+async function generate<Output>(
+  model: LanguageModel,
+  messages: RenderedPrompt,
+  schema: z.ZodType<Output>,
+  attempts: Attempts,
+) {
   const add = (used: LanguageModelUsage | undefined) => {
-    usage.inputTokens += used?.inputTokens ?? 0;
-    usage.outputTokens += used?.outputTokens ?? 0;
+    attempts.inputTokens += used?.inputTokens ?? 0;
+    attempts.outputTokens += used?.outputTokens ?? 0;
   };
   for (let attempt = 1; ; attempt++) {
     try {
+      attempts.sent++;
       const result = await generateText({
         model,
         system: messages.system,
@@ -107,7 +133,11 @@ async function generate<Output>(model: LanguageModel, messages: RenderedPrompt, 
         providerOptions: { openai: { store: false } },
       });
       add(result.usage);
-      return { output: result.output, modelId: result.response.modelId, usage };
+      return {
+        output: result.output,
+        modelId: result.response.modelId,
+        usage: { inputTokens: attempts.inputTokens, outputTokens: attempts.outputTokens },
+      };
     } catch (error) {
       if (!NoObjectGeneratedError.isInstance(error)) throw error;
       add(error.usage);
