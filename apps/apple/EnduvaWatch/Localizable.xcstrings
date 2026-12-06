@@ -52,6 +52,91 @@
         }
       }
     },
+    "watch.link.failed" : {
+      "comment" : "Shown on the Watch when getting its own session failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbindung fehlgeschlagen. Öffne Enduva auf dem iPhone und versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't connect. Open Enduva on your iPhone and try again."
+          }
+        }
+      }
+    },
+    "watch.link.linking" : {
+      "comment" : "Shown on the Watch while it exchanges the link code for its session.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbinde …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting…"
+          }
+        }
+      }
+    },
+    "watch.link.retry" : {
+      "comment" : "Button on the Watch that asks the iPhone for a new link code.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut versuchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        }
+      }
+    },
+    "watch.link.text" : {
+      "comment" : "Shown on the Watch while it has no session of its own.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melde dich auf dem iPhone bei Enduva an und halte es in der Nähe. Die Watch erhält dann eine eigene Anmeldung und funktioniert auch ohne iPhone."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to Enduva on your iPhone and keep it nearby. The Watch then gets its own sign-in and also works without the iPhone."
+          }
+        }
+      }
+    },
+    "watch.link.title" : {
+      "comment" : "Heading on the Watch while it has no session of its own.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit dem iPhone verbinden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect your iPhone"
+          }
+        }
+      }
+    },
     "watch.next" : {
       "comment" : "Watch home: the next-session card eyebrow.",
       "localizations" : {

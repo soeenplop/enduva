@@ -51,7 +51,7 @@ struct ProfileView: View {
                         SettingsRow(title: "licenses.title", systemImage: "chevron.right")
                     }
                 }
-                Button("signOut") { Task { await auth.signOut() } }.buttonStyle(.fjordSecondary)
+                Button("signOut") { Task { await auth.signOut(revokingDevices: true) } }.buttonStyle(.fjordSecondary)
                 FjordCard(spacing: 8) {
                     Text("delete.title").font(.manrope(18, relativeTo: .headline)).foregroundStyle(Palette.danger)
                         .accessibilityAddTraits(.isHeader)
