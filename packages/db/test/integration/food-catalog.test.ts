@@ -1,0 +1,125 @@
+// Food catalog (task 3.1): the BLS dataset is readable by every runtime role and every user, and immutable for them.
+// Only the migration role (the importer) writes it.
+import { sql, type SQL } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import type { Database } from '../../src/index.js';
+import {
+  ACTORS,
+  adminUrl,
+  attempt,
+  isBlocked,
+  openDatabase,
+  pgCode,
+  rolledBack,
+  ROUTES,
+  USER_A,
+  USER_B,
+} from './support.js';
+
+/** A test-only food: `Z` is no BLS main group, so it can't collide with imported data. */
+const CODE = 'Z999001';
+
+let admin: Database;
+beforeAll(async () => {
+  admin = openDatabase(adminUrl());
+  await admin.execute(sql`delete from app.bls_foods where code = ${CODE}`);
+  await admin.execute(sql`insert into app.bls_foods (code) values (${CODE})`);
+  await admin.execute(
+    sql`insert into app.bls_nutrients (bls_code, values, qualifiers)
+        values (${CODE}, '{"ENERCC": 211, "PROT625": 7.2, "VITB12": 0}', '{"VITB12": "TR"}')`,
+  );
+  await admin.execute(
+    sql`insert into app.bls_translations (bls_code, locale, name, aliases)
+        values (${CODE}, 'de', 'Testbrot', '{}'), (${CODE}, 'en', 'Test bread', '{"Trial bread"}')`,
+  );
+  await admin.execute(sql`insert into app.bls_servings (bls_code, unit, grams) values (${CODE}, 'slice', 45)`);
+});
+afterAll(async () => {
+  await admin.execute(sql`delete from app.bls_foods where code = ${CODE}`);
+  await admin.$client.end();
+});
+
+describe('BLS dataset constraints', () => {
+  /** The SQLSTATE a statement fails with, in its own rolled-back transaction. */
+  const failure = (statement: SQL) =>
+    rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        try {
+          await tx.execute(statement);
+          return 'ok';
+        } catch (error) {
+          return pgCode(error);
+        }
+      },
+    );
+
+  it.each([
+    ['a malformed code', sql`insert into app.bls_foods (code) values ('b101000')`],
+    ['an unknown locale', sql`insert into app.bls_translations (bls_code, locale, name) values (${CODE}, 'fr', 'x')`],
+    ['a blank name', sql`update app.bls_translations set name = ' ' where bls_code = ${CODE}`],
+    ['an unknown serving unit', sql`insert into app.bls_servings (bls_code, unit, grams) values (${CODE}, 'bag', 5)`],
+    ['a serving of 0 g', sql`update app.bls_servings set grams = 0 where bls_code = ${CODE}`],
+    ['nutrients that are no object', sql`update app.bls_nutrients set values = '[]' where bls_code = ${CODE}`],
+  ])('rejects %s', async (_, statement) => {
+    expect(await failure(statement)).toBe('23514');
+  });
+});
+
+describe.each(ROUTES)('BLS dataset via %s', (route) => {
+  describe.each(ACTORS)('as $role', (actor) => {
+    let db: Database;
+    beforeAll(() => {
+      db = openDatabase(actor.url(route));
+    });
+    afterAll(async () => {
+      await db.$client.end();
+    });
+
+    it.each([USER_A, USER_B])('is readable in full by user %s', async (user) => {
+      const row = await actor.open(
+        db,
+        user,
+      )(async (tx) => {
+        const { rows } = await tx.execute<{ names: string[]; kcal: number; qualifiers: unknown; grams: string }>(
+          sql`select array(select t.name from app.bls_translations t where t.bls_code = f.code order by t.locale) as names,
+                     (n.values->>'ENERCC')::float8 as kcal, n.qualifiers, s.grams::text as grams
+              from app.bls_foods f
+              join app.bls_nutrients n on n.bls_code = f.code
+              join app.bls_servings s on s.bls_code = f.code
+              where f.code = ${CODE}`,
+        );
+        return rows[0];
+      });
+      expect(row).toEqual({
+        names: ['Testbrot', 'Test bread'],
+        kcal: 211,
+        qualifiers: { VITB12: 'TR' },
+        grams: '45.00',
+      });
+    });
+
+    /** Runs one statement as A in its own rolled-back transaction: rows touched, or denied. */
+    const tryAsA = (statement: SQL) =>
+      rolledBack(
+        (fn) => actor.open(db, USER_A)(fn),
+        async (tx) => attempt(async () => (await tx.execute(statement)).rowCount ?? 0),
+      );
+
+    it.each([
+      ['add a food', sql`insert into app.bls_foods (code) values ('Z999002')`],
+      ['change a food', sql`update app.bls_foods set note = 'x' where code = ${CODE}`],
+      ['delete a food', sql`delete from app.bls_foods where code = ${CODE}`],
+      ['change nutrients', sql`update app.bls_nutrients set values = '{}' where bls_code = ${CODE}`],
+      ['delete nutrients', sql`delete from app.bls_nutrients where bls_code = ${CODE}`],
+      ['rename a food', sql`update app.bls_translations set name = 'x' where bls_code = ${CODE}`],
+      ['delete names', sql`delete from app.bls_translations where bls_code = ${CODE}`],
+      ['add a serving', sql`insert into app.bls_servings (bls_code, unit, grams) values (${CODE}, 'piece', 50)`],
+      ['change a serving', sql`update app.bls_servings set grams = 1 where bls_code = ${CODE}`],
+      ['delete a serving', sql`delete from app.bls_servings where bls_code = ${CODE}`],
+    ])('cannot %s', async (_, statement) => {
+      expect(isBlocked(await tryAsA(statement))).toBe(true);
+    });
+  });
+});
