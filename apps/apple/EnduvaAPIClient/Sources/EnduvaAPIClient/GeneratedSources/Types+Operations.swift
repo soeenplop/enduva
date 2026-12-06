@@ -26336,9 +26336,9 @@ public enum Operations {
             }
         }
     }
-    /// Revoke every other device and pending link code (iPhone sign-out)
+    /// Revoke every other device and pending link code, and end this session (iPhone sign-out)
     ///
-    /// Called by the iPhone before it ends its own session at Auth: every active device of the account except the requesting session’s is revoked, and pending Watch link codes are deleted.
+    /// Called by the iPhone when it signs out, before its Auth logout: pending Watch link codes are deleted, every other active device of the account is revoked, and the requesting session itself is ended at Auth, all in one transaction. Its later Auth logout then finds no session.
     ///
     /// - Remark: HTTP `POST /v1/devices/revoke-all`.
     /// - Remark: Generated from `#/paths//v1/devices/revoke-all/post(revokeAllDevices)`.

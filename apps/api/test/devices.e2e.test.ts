@@ -2,7 +2,9 @@
 // are replaced; the exchange mints a separate, registered session that refreshes on its own; a Watch can't link; the
 // Watch limit holds; phone sign-out (revoke-all), single revocation and account deletion all lock the Watch out with
 // `device_revoked` and end its session at Auth, so its refresh token is refused; a code dies with the iPhone session
-// that created it; and concurrent requests can't leave two codes, slip a code past a sign-out or exceed the limit.
+// that created it, also when it signs out while the Watch's session is minted; revoke-all ends the iPhone's own session
+// too; a deletion committed while a registration waits leaves no Watch; and concurrent requests can't leave two codes,
+// slip a code past a sign-out or exceed the limit.
 import { createDatabase, type Database } from '@enduva/db';
 import { DEVICE_MAX_WATCHES, DeviceLink, DeviceList, DeviceSession, Problem } from '@enduva/contracts';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -10,7 +12,8 @@ import { sql } from 'drizzle-orm';
 import { decodeJwt } from 'jose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { DEVICE_EXCHANGE_LIMIT } from '../src/devices/devices.controller.js';
+import { DEVICE_EXCHANGE_LIMIT, SESSION_MINTER } from '../src/devices/devices.controller.js';
+import type { MintedSession, SessionMinter } from '../src/devices/session-minter.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
 import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
 import { createTestApp, http, testEnv } from './support.js';
@@ -122,6 +125,21 @@ describe.skipIf(auth === undefined)('Watch device session (e2e, local Supabase)'
     expect(response.status).toBe(204);
   }
 
+  /** Runs `during` right after the next mint, before the API registers the minted session; resolves to that session. */
+  function afterNextMint(during: () => Promise<void>): Promise<MintedSession> {
+    const minter = app.get<SessionMinter>(SESSION_MINTER);
+    const mint = minter.mint.bind(minter);
+    return new Promise((resolve) => {
+      minter.mint = async (email) => {
+        minter.mint = mint;
+        const minted = await mint(email);
+        await during();
+        resolve(minted);
+        return minted;
+      };
+    });
+  }
+
   const activeWatches = async (userId: string) =>
     (
       await admin.execute<{ count: number }>(
@@ -213,9 +231,64 @@ describe.skipIf(auth === undefined)('Watch device session (e2e, local Supabase)'
       await expectRefreshRefused(device.refreshToken);
       await expectAuthRefuses(device.accessToken);
     }
-    // Pending codes are gone, and the phone's own (unregistered) session stays usable until it signs out at Auth.
+    // Pending codes are gone, and the phone's own session is ended at Auth as well.
     expect(code(await exchange(pending))).toBe('link_code_invalid');
-    expect((await me(phone.accessToken)).status).toBe(200);
+    expect(code(await me(phone.accessToken))).toBe('unauthorized');
+    await expectAuthRefuses(phone.accessToken);
+  });
+
+  it("doesn't register a Watch whose iPhone signed out while its session was minted", async () => {
+    const phone = await user();
+    const pending = await link(phone);
+    const minted = afterNextMint(() => signOutAtAuth(phone));
+    const res = await exchange(pending);
+    expect(res.status).toBe(400);
+    expect(code(res)).toBe('link_code_invalid');
+    expect(res.body).not.toHaveProperty('accessToken');
+    expect(await activeWatches(phone.userId)).toBe(0);
+    await expectRefreshRefused((await minted).refreshToken);
+  });
+
+  it("doesn't register a Watch once a deletion commits while the registration waits for it", async () => {
+    const phone = await user();
+    const pending = await link(phone);
+    // The deletion's transaction (DELETE /v1/me), held open until the registration waits on the account-status lock.
+    const deletion = await admin.$client.connect();
+    const key = sql`hashtextextended('app.account:' || ${phone.userId}::text, 0)`;
+    try {
+      await deletion.query('begin');
+      await deletion.query("select pg_advisory_xact_lock(hashtextextended('app.account:' || $1::text, 0))", [
+        phone.userId,
+      ]);
+      await deletion.query('insert into app.account_deletions (user_id) values ($1)', [phone.userId]);
+      await deletion.query('update app.devices set revoked_at = now() where user_id = $1 and revoked_at is null', [
+        phone.userId,
+      ]);
+      const minted = afterNextMint(async () => undefined);
+      const exchanged = exchange(pending).then((res) => res);
+      await expect
+        .poll(
+          async () =>
+            (
+              await admin.execute<{ waiting: boolean }>(
+                sql`select exists (select from pg_locks where locktype = 'advisory' and not granted
+                                   and ((classid::bigint << 32) | objid::bigint) = ${key}) as waiting`,
+              )
+            ).rows[0]?.waiting,
+          { timeout: 10_000 },
+        )
+        .toBe(true);
+      await deletion.query('commit');
+      const res = await exchanged;
+      expect(res.status).toBe(400);
+      expect(code(res)).toBe('link_code_invalid');
+      expect(res.body).not.toHaveProperty('accessToken');
+      expect(await activeWatches(phone.userId)).toBe(0);
+      await expectRefreshRefused((await minted).refreshToken);
+    } finally {
+      await deletion.query('rollback').catch(() => undefined);
+      deletion.release();
+    }
   });
 
   it('ends a code with the iPhone session that created it, even without revoke-all', async () => {
@@ -233,16 +306,22 @@ describe.skipIf(auth === undefined)('Watch device session (e2e, local Supabase)'
     expect(statuses.filter((status) => status === 400)).toHaveLength(4);
   });
 
-  it('lets no code created alongside a sign-out survive it', async () => {
+  it('lets no code created alongside a sign-out survive it, without the Auth logout', async () => {
     const phone = await user();
     const signOut = http(app).post('/v1/devices/revoke-all').set('authorization', bearer(phone.accessToken));
-    const [codes, revoked] = await Promise.all([
-      Promise.all(Array.from({ length: 3 }, () => link(phone))),
+    const [created, revoked] = await Promise.all([
+      Promise.all(
+        Array.from({ length: 3 }, async () => {
+          const res = await linkRequest().set('authorization', bearer(phone.accessToken));
+          // After the revoke-all has committed, the ended session can't create one at all.
+          return res.status === 201 ? DeviceLink.parse(res.body).code : code(res);
+        }),
+      ),
       signOut.then((res) => res.status),
     ]);
     expect(revoked).toBe(204);
-    await signOutAtAuth(phone);
-    for (const pending of codes) expect(code(await exchange(pending))).toBe('link_code_invalid');
+    for (const outcome of created)
+      if (outcome !== 'unauthorized') expect(code(await exchange(outcome))).toBe('link_code_invalid');
     expect(await activeWatches(phone.userId)).toBe(0);
   });
 
