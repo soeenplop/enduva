@@ -219,11 +219,9 @@ export const ExerciseProgressionSuggestion = z
       description:
         'Double progression from the last finished workout with the exercise: `increase_weight` (every working set reached the top of the rep range; for an assisted exercise, less assistance), `add_reps` (within the range, or bodyweight), `hold` (below the range), `no_history`',
     }),
-    weightKg: kilograms
-      .nullable()
-      .meta({
-        description: 'Suggested weight (assistance for an assisted exercise); null for bodyweight or without history',
-      }),
+    weightKg: kilograms.nullable().meta({
+      description: 'Suggested weight (assistance for an assisted exercise); null for bodyweight or without history',
+    }),
     reps: z
       .int()
       .min(0)
