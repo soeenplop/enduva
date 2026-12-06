@@ -20,7 +20,20 @@ final class HealthWorkoutRecorder: NSObject, WorkoutSessionRecorder {
     @ObservationIgnored private var session: HKWorkoutSession?
     @ObservationIgnored private var builder: HKLiveWorkoutBuilder?
     @ObservationIgnored private var recording: (workoutId: UUID?, session: UUID)?
-    @ObservationIgnored private let ending = SingleFlight<RecordedHealth>()
+    @ObservationIgnored private let ending = SingleFlight<RecordedHealth?>()
+    /// The one recovery of this launch, which every caller awaits (the recovery callback and the activation).
+    @ObservationIgnored private var recovery: Task<Void, Never>?
+    @ObservationIgnored private let defaults: UserDefaults
+    /// The Enduva sessions (the store's), so a recovery that resumes after a wipe installs nothing.
+    @ObservationIgnored private let generation: SessionGeneration
+
+    /// The Enduva workouts this Watch's sessions recorded, newest last, so only this Watch reports one lost.
+    static let recordedKey = "enduva.watch.recordedWorkouts"
+
+    init(generation: SessionGeneration, defaults: UserDefaults = .standard) {
+        self.generation = generation
+        self.defaults = defaults
+    }
 
     var workoutId: UUID? { recording?.workoutId }
 
@@ -82,6 +95,7 @@ final class HealthWorkoutRecorder: NSObject, WorkoutSessionRecorder {
         self.builder = builder
         recording = (workoutId, sessionId)
         isRecording = true
+        if let workoutId { remember(workoutId) }
         // Best effort: without the iPhone the Watch records on its own.
         if mirrored { try? await session.startMirroringToCompanionDevice() }
     }
@@ -90,13 +104,43 @@ final class HealthWorkoutRecorder: NSObject, WorkoutSessionRecorder {
         guard let builder, let recording, recording.workoutId == nil else { return }
         try await builder.addMetadata(
             HealthKitMetadataKeys.watchRecording(workoutId: workoutId, session: recording.session))
+        // Ended (a wipe, a discard) or replaced while the tags were written: not this session's to bind any more.
+        guard self.recording?.session == recording.session else { return }
         self.recording = (workoutId, recording.session)
+        remember(workoutId)
     }
 
-    /// Takes back a session that outlived the app (a crash or relaunch while it ran); `recoverActiveWorkoutSession`
-    /// can fail, e.g. after power loss, and then the workout's settle reports the recording lost.
+    func recorded(_ workoutId: UUID) -> Bool {
+        (defaults.stringArray(forKey: Self.recordedKey) ?? []).contains(workoutId.uuidString)
+    }
+
+    /// Forgets the recordings of an Enduva session that ended (the wipe).
+    func forgetRecordings() { defaults.removeObject(forKey: Self.recordedKey) }
+
+    private func remember(_ workoutId: UUID) {
+        let ids = (defaults.stringArray(forKey: Self.recordedKey) ?? []).filter { $0 != workoutId.uuidString }
+        defaults.set(Array((ids + [workoutId.uuidString]).suffix(20)), forKey: Self.recordedKey)
+    }
+
+    /// Takes back a session that outlived the app (a crash or relaunch while it ran), once per launch, from the
+    /// recovery callback or the activation, whichever comes first; both wait for it, so no settle reports the workout
+    /// lost meanwhile. `recoverActiveWorkoutSession` can fail, e.g. after power loss, and then the workout's settle
+    /// reports the recording lost.
     func recover() async {
+        let ticket = generation.ticket
+        if recovery == nil { recovery = Task { await self.restore(ticket: ticket) } }
+        await recovery?.value
+    }
+
+    private func restore(ticket: SessionTicket) async {
         guard !isRecording, let session = try? await store.recoverActiveWorkoutSession() else { return }
+        // A recording started meanwhile owns the recorder; a wipe meanwhile ends what was recovered unsaved.
+        guard !isRecording else { return }
+        guard ticket.isCurrent else {
+            session.end()
+            session.associatedWorkoutBuilder().discardWorkout()
+            return
+        }
         let builder = session.associatedWorkoutBuilder()
         builder.dataSource = HKLiveWorkoutDataSource(
             healthStore: store, workoutConfiguration: session.workoutConfiguration)
@@ -112,11 +156,11 @@ final class HealthWorkoutRecorder: NSObject, WorkoutSessionRecorder {
 
     /// Single-flight: a second finish while the first is saving gets the same outcome instead of ending the builder
     /// again.
-    func end(at date: Date) async -> RecordedHealth {
+    func end(at date: Date) async -> RecordedHealth? {
         await ending.run { await self.finish(at: date) }
     }
 
-    private func finish(at date: Date) async -> RecordedHealth {
+    private func finish(at date: Date) async -> RecordedHealth? {
         guard let session, let builder, let recording, let workoutId = recording.workoutId else {
             return RecordedHealth(status: .lost)
         }
@@ -130,10 +174,12 @@ final class HealthWorkoutRecorder: NSObject, WorkoutSessionRecorder {
         session.end()
         // The save may have gone through before an error: only this session's own save counts, and only a workout
         // that can be found by its UUID is `saved`.
+        // Health that can't be read leaves it unknown: the settle asks again (`ownSave`).
         if saved == nil {
+            guard let found = try? await saves(of: workoutId) else { return nil }
             saved =
-                HealthReconciliation.existingSave(
-                    of: workoutId, by: .watch, session: recording.session, in: await saves(of: workoutId))?.uuid
+                HealthReconciliation.existingSave(of: workoutId, by: .watch, session: recording.session, in: found)?
+                .uuid
         }
         return summary(of: builder, status: saved == nil ? .lost : .saved, workout: saved)
     }
@@ -146,8 +192,8 @@ final class HealthWorkoutRecorder: NSObject, WorkoutSessionRecorder {
         reset()
     }
 
-    func ownSave(of workoutId: UUID) async -> UUID? {
-        await saves(of: workoutId).first { $0.recorder == .watch && $0.deletable }?.uuid
+    func ownSave(of workoutId: UUID) async throws -> UUID? {
+        try await saves(of: workoutId).first { $0.isVerified && $0.recorder == .watch }?.uuid
     }
 
     func send(_ message: MirroredWorkoutMessage) async {
@@ -168,18 +214,21 @@ final class HealthWorkoutRecorder: NSObject, WorkoutSessionRecorder {
                 .doubleValue(for: .kilocalorie()))
     }
 
-    /// The Health workouts tagged with the Enduva workout `workoutId` that this app may read (always its own saves);
-    /// `deletable` marks those.
-    private func saves(of workoutId: UUID) async -> [TaggedHealthWorkout] {
+    /// The Health workouts tagged with the Enduva workout `workoutId` that this app may read, with the Enduva app that
+    /// saved each.
+    private func saves(of workoutId: UUID) async throws -> [TaggedHealthWorkout] {
         let tag = HealthKitMetadataKeys.watchRecording(workoutId: workoutId, session: UUID())
         let predicate = HKQuery.predicateForObjects(
             withMetadataKey: HealthKitMetadataKeys.enduvaWorkoutId,
             allowedValues: [tag[HealthKitMetadataKeys.enduvaWorkoutId] ?? ""])
         let query = HKSampleQueryDescriptor(predicates: [.workout(predicate)], sortDescriptors: [])
-        let found = (try? await query.result(for: store)) ?? []
+        let found = try await query.result(for: store)
         return found.compactMap {
             TaggedHealthWorkout(
-                uuid: $0.uuid, metadata: $0.metadata ?? [:], deletable: $0.sourceRevision.source == HKSource.default(),
+                uuid: $0.uuid, metadata: $0.metadata ?? [:],
+                source: HealthSaveSource(
+                    bundleIdentifier: $0.sourceRevision.source.bundleIdentifier, app: Bundle.main.bundleIdentifier ?? ""
+                ),
                 startDate: $0.startDate)
         }
     }
@@ -220,7 +269,12 @@ extension HealthWorkoutRecorder: HKWorkoutSessionDelegate {
         _ workoutSession: HKWorkoutSession, didReceiveDataFromRemoteWorkoutSession data: [Data]
     ) {
         let messages = data.compactMap { try? MirroredWorkoutMessage($0) }
-        Task { @MainActor in messages.forEach(self.onReceive) }
+        let sender = ObjectIdentifier(workoutSession)
+        // Only the running session's data: a late batch of an ended one (e.g. before a wipe) is dropped.
+        Task { @MainActor in
+            guard self.session.map(ObjectIdentifier.init) == sender else { return }
+            messages.forEach(self.onReceive)
+        }
     }
 
     /// The iPhone went away: logging goes on here; the next change or sync hands it what it missed.

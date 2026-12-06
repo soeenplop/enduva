@@ -17,7 +17,8 @@ final class FakePhoneHealth: PhoneHealthSaving {
         guard !refuses else { return nil }
         saves += 1
         let saved = TaggedHealthWorkout(
-            uuid: .v7(), workoutId: workoutId, recorder: recorder, session: .v7(), deletable: true, startDate: start)
+            uuid: .v7(), workoutId: workoutId, recorder: recorder, session: .v7(), source: .iphoneApp,
+            startDate: start)
         workouts.append(saved)
         return saved.uuid
     }
@@ -32,7 +33,8 @@ final class FakePhoneHealth: PhoneHealthSaving {
     /// The Watch's save, synced into the iPhone's Health: not this app's to delete.
     func watchSaved(_ workoutId: UUID, at start: Date) -> UUID {
         let saved = TaggedHealthWorkout(
-            uuid: .v7(), workoutId: workoutId, recorder: .watch, session: .v7(), deletable: false, startDate: start)
+            uuid: .v7(), workoutId: workoutId, recorder: .watch, session: .v7(), source: .watchApp,
+            startDate: start)
         workouts.append(saved)
         return saved.uuid
     }

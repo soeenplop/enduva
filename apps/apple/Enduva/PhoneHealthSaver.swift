@@ -50,14 +50,17 @@ final class PhoneHealthSaver: PhoneHealthSaving {
         return plans
     }
 
-    /// The Enduva-tagged workouts matching `predicate` with their tags; `deletable` marks this app's own saves.
+    /// The Enduva-tagged workouts matching `predicate` with their tags and the Enduva app that saved each.
     private func tagged(_ predicate: NSPredicate) async -> [(workout: HKWorkout, tag: TaggedHealthWorkout)] {
         let query = HKSampleQueryDescriptor(predicates: [.workout(predicate)], sortDescriptors: [])
         let found = (try? await query.result(for: store)) ?? []
         return found.compactMap { workout in
             TaggedHealthWorkout(
                 uuid: workout.uuid, metadata: workout.metadata ?? [:],
-                deletable: workout.sourceRevision.source == HKSource.default(), startDate: workout.startDate
+                source: HealthSaveSource(
+                    bundleIdentifier: workout.sourceRevision.source.bundleIdentifier,
+                    app: Bundle.main.bundleIdentifier ?? ""),
+                startDate: workout.startDate
             ).map { (workout, $0) }
         }
     }
