@@ -4,14 +4,18 @@ import Foundation
 public enum HealthKitMetadataKeys {
     public static let enduvaWorkoutId = "enduva_workout_id"
     public static let legacyEnduvaWorkoutId = "de.enduva.workout_id"
-    /// Who saved the workout: `watch`, or `iphone_fallback` (task 2.9) (02-architecture → Strength session recording).
+    /// Who saved the workout: `watch`, `iphone` (phone-only) or `iphone_fallback` (`HealthRecorder`, task 2.9;
+    /// 02-architecture → Strength session recording).
     public static let enduvaRecorder = "enduva_recorder"
     /// The recording workout session's own id, so a device recognizes its own save of that session.
     public static let enduvaSessionId = "enduva_session_id"
 
     /// The metadata of a workout the Watch records for the Enduva workout `workoutId` in the session `session`.
     public static func watchRecording(workoutId: UUID, session: UUID) -> [String: String] {
-        [enduvaWorkoutId: workoutId.wire, enduvaRecorder: "watch", enduvaSessionId: session.wire]
+        [
+            enduvaWorkoutId: workoutId.wire, enduvaRecorder: HealthRecorder.watch.rawValue,
+            enduvaSessionId: session.wire,
+        ]
     }
 }
 
