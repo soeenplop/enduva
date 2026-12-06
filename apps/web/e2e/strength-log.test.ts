@@ -49,6 +49,7 @@ describe.skipIf(stack === undefined)(`workout logging (local Supabase${stack ? '
       source: 'web',
     });
     const bench = await exerciseId(user, BENCH);
+    const flyesId = await exerciseId(user, FLYES);
     const sets = [
       { kind: 'warmup', weightKg: 40, reps: 10 },
       { kind: 'normal', weightKg: 100, reps: 5 },
@@ -107,23 +108,34 @@ describe.skipIf(stack === undefined)(`workout logging (local Supabase${stack ? '
     const workout = changes.find((c) => c.entity === 'workout');
     expect(workout).toMatchObject({ id: workoutId, data: { source: 'web', routineId, title: 'Push day' } });
     expect(workout!.data!['endedAt']).not.toBeNull();
-    const exercises = changes.filter((c) => c.entity === 'workout_exercise');
-    expect(exercises.map((e) => [e.data!['workoutId'], e.data!['sortOrder']])).toEqual(
-      expect.arrayContaining([
-        [workoutId, 0],
-        [workoutId, 1],
-      ]),
-    );
-    expect(exercises).toHaveLength(2);
-    const logged = changes
-      .filter((c) => c.entity === 'workout_set')
-      .map((s) => [s.data!['kind'], s.data!['weightKg'], s.data!['reps'], s.data!['completedAt'] !== null]);
-    // The feed's order within one push isn't the creation order.
-    expect(logged.sort((a, b) => Number(a[1]) - Number(b[1]))).toEqual([
-      ['normal', 20, 12, true],
-      ['warmup', 40, 10, true],
-      ['normal', 102.5, 5, true],
+    // The feed's order within one push isn't the creation order: sort by `sortOrder`.
+    const bySortOrder = (a: Change, b: Change) => Number(a.data!['sortOrder']) - Number(b.data!['sortOrder']);
+    const exercises = changes.filter((c) => c.entity === 'workout_exercise').sort(bySortOrder);
+    expect(exercises.map((e) => [e.data!['workoutId'], e.data!['sortOrder'], e.data!['exerciseId']])).toEqual([
+      [workoutId, 0, bench],
+      [workoutId, 1, flyesId],
     ]);
+    // Each set belongs to its exercise, in order.
+    const pulledSets = changes.filter((c) => c.entity === 'workout_set');
+    const setsOf = (parent: Change) =>
+      pulledSets
+        .filter((s) => s.data!['workoutExerciseId'] === parent.id)
+        .sort(bySortOrder)
+        .map((s) => [
+          s.data!['sortOrder'],
+          s.data!['kind'],
+          s.data!['weightKg'],
+          s.data!['reps'],
+          s.data!['completedAt'] !== null,
+        ]);
+    expect(exercises.map(setsOf)).toEqual([
+      [
+        [0, 'warmup', 40, 10, true],
+        [1, 'normal', 102.5, 5, true],
+      ],
+      [[0, 'normal', 20, 12, true]],
+    ]);
+    expect(pulledSets).toHaveLength(3);
 
     // Finished workouts leave the browser: the next visit starts fresh.
     await page.goto(`${app.origin()}/strength/log`);
