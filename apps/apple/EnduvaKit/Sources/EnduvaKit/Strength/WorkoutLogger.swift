@@ -19,12 +19,16 @@ public struct WorkoutLogger: Sendable {
 
     // MARK: Workouts
 
-    /// Starts a workout on the iPhone, empty or with a routine's exercises and target sets (not yet done).
+    /// Starts a workout, empty or with a routine's exercises and target sets (not yet done). `recording` says which
+    /// device logs it and which one saves it to Apple Health.
     @discardableResult
-    public func start(title: String, routine: SyncItem<RoutineData>? = nil) async throws -> UUID {
+    public func start(
+        title: String, routine: SyncItem<RoutineData>? = nil, recording: WorkoutRecording = .phone
+    ) async throws -> UUID {
         let workout = WorkoutData(
             routineId: routine?.id.wire, title: title, startedAt: now(), timeZone: timeZone().identifier,
-            source: .ios, recordingMode: .none, healthkitSaveOwner: .none)
+            source: recording.source, recordingMode: recording.mode, healthkitSaveOwner: recording.saveOwner,
+            healthkitStatus: recording.status)
         let id = try await engine.create(WorkoutEntity.self, workout)
         for (index, planned) in (routine?.payload.exercises ?? []).enumerated() {
             let exercise = try await engine.create(
@@ -50,6 +54,19 @@ public struct WorkoutLogger: Sendable {
             throw SyncStoreError.notFound
         }
         workout.endedAt = now()
+        try await engine.update(WorkoutEntity.self, id: id, workout)
+    }
+
+    /// Stores what the workout session recorded: the Apple Health outcome and the heart rate and energy summary.
+    public func recordHealth(_ id: UUID, _ health: RecordedHealth) async throws {
+        guard var workout = try await engine.item(WorkoutEntity.self, id: id)?.payload else {
+            throw SyncStoreError.notFound
+        }
+        workout.healthkitStatus = health.status
+        workout.healthkitWorkoutUuid = health.workoutUUID?.wire
+        workout.avgHeartRate = health.avgHeartRate
+        workout.maxHeartRate = health.maxHeartRate
+        workout.energyKcal = health.energyKcal
         try await engine.update(WorkoutEntity.self, id: id, workout)
     }
 
