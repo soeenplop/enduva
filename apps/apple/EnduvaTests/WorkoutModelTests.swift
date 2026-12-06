@@ -15,16 +15,22 @@ private struct NoExercises: ExerciseSearching {
     func search(_: String) async throws -> [ExerciseInfo] { [] }
 }
 
-/// `WorkoutModel` saves typed weight and reps before actions that read the sets.
+/// What the model handed to the Live Activity, latest last.
+@MainActor private final class LiveActivityLog {
+    var shown: [WorkoutActivityContent?] = []
+}
+
+/// `WorkoutModel` saves typed weight and reps before actions that read the sets, and keeps the Live Activity current.
 @MainActor struct WorkoutModelTests {
     let model: WorkoutModel
+    private let live = LiveActivityLog()
 
     init() throws {
         let engine = try SyncEngine(
             container: SyncEngine.inMemoryContainer(), account: UUID(), transport: Unreachable())
         model = WorkoutModel(
             logger: WorkoutLogger(engine: engine), catalog: ExerciseCatalog(remote: NoExercises(), file: nil),
-            sync: {})
+            sync: {}, liveActivity: { [live] in live.shown.append($0) })
     }
 
     private func typeIntoFirstSet() async throws -> LoggedExercise {
@@ -68,5 +74,26 @@ private struct NoExercises: ExerciseSearching {
         _ = try await typeIntoFirstSet()
         let finished = try #require(await model.finish())
         #expect(finished.sets.map(\.data.weightKg) == [80] && finished.sets.map(\.data.reps) == [8])
+    }
+
+    @Test func liveActivityFollowsSetsAndRestAndEndsOnDiscard() async throws {
+        let exercise = try await typeIntoFirstSet()
+        #expect(live.shown.last??.state.set == 1)
+        let set = try #require(exercise.sets.first)
+        var data = set.data
+        data.completedAt = .now
+        await model.save(set, data, in: exercise)
+        let state = try #require(live.shown.last??.state)
+        #expect(state.completedSets == 1 && state.set == nil && state.restEnds != nil)
+        model.skipRest()
+        #expect(live.shown.last??.state.restEnds == nil)
+        await model.discard()
+        #expect(live.shown.last == .some(nil))
+    }
+
+    @Test func liveActivityEndsOnFinish() async throws {
+        _ = try await typeIntoFirstSet()
+        _ = await model.finish()
+        #expect(live.shown.last == .some(nil))
     }
 }

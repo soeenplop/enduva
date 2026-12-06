@@ -71,6 +71,7 @@ final class HealthSyncController {
         workouts = []
         activities = []
         strength = nil
+        WorkoutLiveActivity.endAll()
         notice = nil
         if let oldImporter { await oldImporter.invalidate() }
     }
@@ -322,7 +323,8 @@ extension HealthSyncController {
             logger: WorkoutLogger(engine: engine),
             catalog: ExerciseCatalog(
                 remote: search, file: try? ExerciseCatalog.file(account: accountId)),
-            sync: { [weak self] in await self?.syncActivities(auth: auth) })
+            sync: { [weak self] in await self?.syncActivities(auth: auth) },
+            liveActivity: WorkoutLiveActivity.show)
     }
 
     /// Saves the user's edit of an activity on this device, then syncs it (`syncActivities`).
