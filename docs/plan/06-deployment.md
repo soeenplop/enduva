@@ -10,7 +10,7 @@
 
 **Single-environment phase (T25):** until task G1.6 there is no staging environment. Production holds synthetic data only. In the pipeline below, the **isolated candidate environment** takes the place of staging: every push to `main` is verified there (migrations from the production history + candidate migrations, candidate image digests, smoke tests), produces the receipt, and is then deployed to production. From G1.6 on, the full staging → release → production flow below applies.
 
-All of these names (and `errors.enduva.de` for GlitchTip, `tiles.enduva.de` for the tile proxy) point to the Dokploy server via DNS records for `enduva.de`; `www.enduva.de` redirects to `enduva.de`. The product domain moved from `enduva.soeenplop.dev` on 2026-11-28; the Dokploy dashboard itself stays under `soeenplop.dev`. Traefik in Dokploy issues Let's Encrypt certificates per host. Synchronous AI routine generation keeps a request open for up to 150 s, so every hop allows at least 180 s; Traefik's entry-point `readTimeout` (60 s by default in v3) is raised in Dokploy (runbook → Request timeouts).
+All of these names (and `errors.enduva.de` for GlitchTip, `tiles.enduva.de` for the tile proxy) point to the Dokploy server via DNS records for `enduva.de`; `www.enduva.de` redirects to `enduva.de`. The product domain moved from `enduva.soeenplop.dev` on 2026-11-28; the Dokploy dashboard itself stays under `soeenplop.dev`. Traefik in Dokploy issues Let's Encrypt certificates per host. Synchronous AI routine generation keeps a request open for up to 150 s; no hop's default cuts it, and the DNS records must stay DNS-only (no proxying CDN with a shorter limit; runbook → Request timeouts).
 
 ## Docker Compose
 
