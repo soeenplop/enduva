@@ -1554,6 +1554,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "auth_session_id": {
+          "name": "auth_session_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "code_hash": {
           "name": "code_hash",
           "type": "text",
