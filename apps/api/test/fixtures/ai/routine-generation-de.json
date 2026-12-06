@@ -1,0 +1,15 @@
+{
+  "prompt": "routine-generation@1",
+  "modelId": "fixture-model",
+  "request": {
+    "system": "Du bist Krafttrainer. Erstelle aus den Angaben der Person einen wöchentlichen Krafttrainingsplan: genau eine\nEinheit pro Trainingstag, jeweils eine ausgewogene Auswahl für Ziel und Erfahrungsstufe. Verwende nur Übungsschlüssel\naus der Liste, jeden höchstens einmal pro Einheit. Halte die Grenzen ein: Übungen und Sätze pro Einheit, Sätze pro\nÜbung, wöchentliche Arbeitssätze pro Hauptmuskel, Wiederholungen innerhalb der Grenzen. Gib einen Wiederholungsbereich\n(reps bis repsMax) oder ein festes Ziel (repsMax null) und die Pause in Sekunden an. Benenne den Plan und jede Einheit\nkurz auf Deutsch. Keine medizinischen Ratschläge.",
+    "prompt": "Choices and limits:\n{\"goal\":\"general_fitness\",\"daysPerWeek\":2,\"experience\":\"beginner\",\"limits\":{\"maxExercisesPerSession\":6,\"maxSetsPerExercise\":4,\"maxSetsPerSession\":18,\"maxWeeklySetsPerMuscle\":12,\"repsMin\":1,\"repsMax\":30}}\n\nExercise keys by primary muscle:\nchest: barbell-bench-press-medium-grip, pushups\nhamstrings: romanian-deadlift\nlats: pullups\nmiddle_back: bent-over-barbell-row\nquadriceps: barbell-squat\nshoulders: standing-military-press"
+  },
+  "responses": [
+    {
+      "text": "{\"name\": \"Ganzkörper-Grundlagen\", \"sessions\": [{\"name\": \"Ganzkörper A\", \"exercises\": [{\"exercise\": \"barbell-squat\", \"sets\": 3, \"reps\": 8, \"repsMax\": 12, \"restS\": 120}, {\"exercise\": \"barbell-bench-press-medium-grip\", \"sets\": 3, \"reps\": 8, \"repsMax\": 12, \"restS\": 120}, {\"exercise\": \"bent-over-barbell-row\", \"sets\": 3, \"reps\": 8, \"repsMax\": 12, \"restS\": 90}]}, {\"name\": \"Ganzkörper B\", \"exercises\": [{\"exercise\": \"romanian-deadlift\", \"sets\": 3, \"reps\": 8, \"repsMax\": 12, \"restS\": 120}, {\"exercise\": \"standing-military-press\", \"sets\": 3, \"reps\": 8, \"repsMax\": 12, \"restS\": 90}, {\"exercise\": \"pullups\", \"sets\": 3, \"reps\": 5, \"repsMax\": 8, \"restS\": 120}]}]}",
+      "inputTokens": 420,
+      "outputTokens": 214
+    }
+  ]
+}

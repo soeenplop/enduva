@@ -55,6 +55,8 @@ export const problemStatus = {
   contact_unavailable: 503,
   /** AI is switched off on the server (no provider configured). */
   ai_unavailable: 503,
+  /** The AI model gave no usable answer (twice): try again. */
+  ai_output_invalid: 503,
 } as const satisfies Record<string, number>;
 
 export type ProblemCode = keyof typeof problemStatus;

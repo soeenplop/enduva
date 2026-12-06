@@ -11,7 +11,7 @@ import {
   PersonalRecordList,
   PersonalRecordsQuery,
 } from './activity.js';
-import { ActivityAnalysis } from './ai.js';
+import { ActivityAnalysis, GeneratedProgram, RoutineGenerationRequest } from './ai.js';
 import { ActivityImport, ActivityImportCreate, ActivityImportList, ActivityImportUpload } from './activity-import.js';
 import { AppleStatus, AppleTokenGrant } from './apple.js';
 import { Consent, ConsentList, ConsentPurpose, ConsentUpdate } from './consent.js';
@@ -784,6 +784,27 @@ export const openApiDocument = createDocument(
             '400': problem('`bad_request`: invalid id'),
             '404': problem('`not_found`: no such live routine of the user'),
             ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/ai/routine-generations': {
+        post: {
+          operationId: 'generateRoutines',
+          summary: 'Generate a weekly program of routines with AI',
+          description:
+            'One routine draft per training day from the library’s exercises for the equipment, within the volume limits of the experience level (invalid model output is repaired or rejected on the server). Nothing is saved. Synchronous: can take up to about two minutes. Counts towards the daily AI quota. Needs the `health_data` and the AI training/coach consent.',
+          requestBody: { required: true, content: { 'application/json': { schema: RoutineGenerationRequest } } },
+          responses: {
+            '200': json('The program', GeneratedProgram, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid choices'),
+            '403': problem(
+              '`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_coach` consent',
+            ),
+            ...authenticatedErrors,
+            '429': problem('`rate_limited`, or `ai_quota_exceeded`: today’s AI quota is used up'),
+            '503': problem(
+              '`database_unavailable`, `auth_unavailable`, `ai_unavailable` (AI is switched off), or `ai_output_invalid` (the model gave no usable program; try again)',
+            ),
           },
         },
       },

@@ -21,3 +21,20 @@ output twice, or a provider error) may leave no row.
   route and the full stream, and any account or profile data.
 - **Stored:** the text in `app.activity_analyses` with the prompt version, model and language. It is removed with its
   activity and the account, and included in the data export.
+
+## Routine generation (task 2.11)
+
+- **Consent:** `health_data` + `ai_coach`.
+- **When:** only when the user asks for it (`POST /v1/ai/routine-generations`), within the daily AI quota and at most
+  10 requests per minute per client IP. The call runs synchronously in the request, through the same gate.
+- **Sent:** the user's language and their choices from fixed lists (goal, training days per week, experience level),
+  the volume limits of that level, and the keys of the global library exercises they can do with the chosen equipment
+  (grouped by primary muscle). The equipment itself only narrows the list.
+- **Not sent:** free text of any kind, custom exercises, existing routines, workout history, body data and any account
+  or profile data.
+- **Stored:** nothing. The program is returned as unsaved routine drafts; the user saves the ones they keep.
+
+## Progression suggestions (task 2.11)
+
+No AI: `GET /v1/routines/{id}/progression` applies double progression (packages/domain) to the last finished workout
+of each routine exercise. Nothing leaves the server.
