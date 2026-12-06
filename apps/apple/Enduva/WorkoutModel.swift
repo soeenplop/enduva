@@ -197,12 +197,17 @@ final class WorkoutModel {
         await saveDrafts()
         guard let id = active?.id else { return nil }
         let mirror = active?.workout.recordingMode == .mirrored ? self.mirror : nil
+        let attach = active?.workout.source == .ios ? id : nil
         // The Watch ends its session with this end time and saves: now if connected, otherwise once the queued finish
-        // (or its next sync) reaches it. Queued from the outbox right after the finish is written, before the sync
-        // that follows can push (and so drain) it: a Watch without API access still gets it.
+        // (or its next sync) reaches it. The message is captured in the same step as the finish, so no sync (one
+        // already in flight included) can push it out of the outbox first, and it carries the attach, so a Watch that
+        // never got the first one still binds its session: a Watch without API access needs nothing else.
         await change { logger in
-            try await logger.finish(id)
-            if let mirror, let message = try? await logger.outgoingMessage() { mirror.queue(message) }
+            if let mirror {
+                mirror.queue(try await logger.finish(id, message: attach))
+            } else {
+                try await logger.finish(id)
+            }
         }
         restEnds = nil
         finished = history.first { $0.id == id }

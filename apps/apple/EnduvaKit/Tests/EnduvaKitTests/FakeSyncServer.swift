@@ -38,6 +38,16 @@ actor FakeSyncServer: SyncTransport {
     let snapshotPage = 2
 
     func setOffline(_ value: Bool) { offline = value }
+
+    /// Set: the next push waits, before it applies anything, until `releasePush()` (a push in flight).
+    private var holdsPush = false
+    private var heldPush: CheckedContinuation<Void, Never>?
+    func holdNextPush() { holdsPush = true }
+    func untilPushHeld() async { while heldPush == nil { await Task.yield() } }
+    func releasePush() {
+        heldPush?.resume()
+        heldPush = nil
+    }
     func loseNextPushReply() { loseNextReply = true }
 
     /// The live rows' payload texts, as the server holds them.
@@ -58,6 +68,10 @@ actor FakeSyncServer: SyncTransport {
 
     func push(_ mutations: [SyncMutation]) async throws(SyncTransportError) -> [SyncResult] {
         guard !offline else { throw .unavailable }
+        if holdsPush {
+            holdsPush = false
+            await withCheckedContinuation { heldPush = $0 }
+        }
         seq += 1
         let results = mutations.map(apply)
         pushes.append(results)

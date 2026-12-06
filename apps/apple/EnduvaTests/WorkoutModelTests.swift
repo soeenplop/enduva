@@ -21,8 +21,10 @@ private struct NoExercises: ExerciseSearching {
 }
 
 /// The Watch as the model sees it; `onWake` runs while the wake is in flight (e.g. the Watch's session connecting).
-@MainActor private final class FakeMirror: WorkoutMirroring {
+@MainActor private final class FakeMirror: WorkoutMirrorBase {
     var isWatchAvailable = true
+    /// Moves on with a sign-out (`PhoneWorkoutMirror.reset`).
+    var generation = 0
     var onWake: () async -> Void = {}
     private(set) var sent: [MirroredWorkoutMessage] = []
     private(set) var queued: [MirroredWorkoutMessage] = []
@@ -177,5 +179,27 @@ private struct NoExercises: ExerciseSearching {
         // The first sync after the finish found it queued, with the workout's create and its finish.
         #expect(mirror.queuedAtSync.dropFirst(before).first == 1)
         #expect(mirror.queued.last?.changes.filter { $0.entityId == id }.count == 2)
+        // It attaches the workout too: a Watch whose first attach never arrived still binds its session.
+        #expect(mirror.queued.last?.attachedWorkout == id)
+    }
+
+    @Test func workSuspendedAcrossASignOutHandsTheWatchNothing() async throws {
+        let base = FakeMirror()
+        let engine = try SyncEngine(
+            container: SyncEngine.inMemoryContainer(), account: UUID(), transport: Unreachable())
+        let model = WorkoutModel(
+            logger: WorkoutLogger(engine: engine), catalog: ExerciseCatalog(remote: NoExercises(), file: nil),
+            sync: {}, mirror: BoundWorkoutMirror(base: base))
+        await model.start(nil, title: "Push")
+        let sent = base.sent.count
+        // Signed out (the shared mirror moves on) while this account's model still sends and finishes.
+        base.generation += 1
+        await model.mirrorActive()
+        _ = await model.finish()
+        #expect(base.sent.count == sent && base.queued.isEmpty)
+        // A wake that resumes after a sign-out doesn't count either.
+        let bound = BoundWorkoutMirror(base: base)
+        base.onWake = { base.generation += 1 }
+        #expect(await bound.wakeWatch() == false && !bound.isWatchAvailable)
     }
 }

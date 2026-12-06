@@ -332,7 +332,7 @@ extension HealthSyncController {
                 remote: search, file: try? ExerciseCatalog.file(account: accountId)),
             sync: { [weak self] in await self?.syncActivities(auth: auth) },
             liveActivity: liveActivity.bind(),
-            health: PhoneHealthSaver(isActive: { auth.isSessionActive(session) }), mirror: workoutMirror)
+            health: PhoneHealthSaver(isActive: { auth.isSessionActive(session) }), mirror: workoutMirror?.bind())
         workoutMirror?.onReceive = { [weak model] message in Task { await model?.receive(message) } }
         workoutMirror?.onConnect = { [weak model] in
             Task {

@@ -109,6 +109,24 @@ extension WorkoutLogger {
             account: engine.account, attach.map { .attach(workoutId: $0, changes: changes) } ?? .changes(changes))
     }
 
+    /// Ends the workout now and returns, captured in the same step, the message that hands the finish and every
+    /// change before it to the other device (attaching `attach` to a session the iPhone started): a sync running
+    /// meanwhile can't push them out of the outbox before they are captured, and a Watch that never got the first
+    /// attach can still bind its waiting session with this one message (task 2.9).
+    public func finish(_ id: UUID, message attach: UUID?) async throws -> MirroredWorkoutMessage {
+        let endedAt = now()
+        guard
+            let changes = try await engine.modifyCapturing(
+                WorkoutEntity.self, id: id, pending: Self.mirroredEntities,
+                { workout in
+                    workout.endedAt = endedAt
+                    return true
+                })
+        else { throw SyncStoreError.notFound }
+        return MirroredWorkoutMessage(
+            account: engine.account, attach.map { .attach(workoutId: $0, changes: changes) } ?? .changes(changes))
+    }
+
     /// Takes the other device's message; returns the ids of the rows that changed. A message of another account (one
     /// queued before a sign-out or relink) changes nothing.
     @discardableResult

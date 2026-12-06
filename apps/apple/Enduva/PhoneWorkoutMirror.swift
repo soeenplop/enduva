@@ -15,10 +15,49 @@ protocol WorkoutMirroring: AnyObject {
     func queue(_ message: MirroredWorkoutMessage)
 }
 
+/// The shared mirror as one signed-in session's strength model holds it (`PhoneWorkoutMirror.bind()`): once that
+/// session ends (`reset`), nothing it sends, queues or wakes reaches the Watch, even work that was suspended across the
+/// sign-out and resumes under the next account. Checked right before each hand-off to the transport.
+@MainActor
+final class BoundWorkoutMirror: WorkoutMirroring {
+    private let base: any WorkoutMirrorBase
+    private let generation: Int
+
+    init(base: any WorkoutMirrorBase) {
+        self.base = base
+        generation = base.generation
+    }
+
+    private var isCurrent: Bool { base.generation == generation }
+
+    var isWatchAvailable: Bool { isCurrent && base.isWatchAvailable }
+
+    func wakeWatch() async -> Bool {
+        guard isCurrent else { return false }
+        return await base.wakeWatch() && isCurrent
+    }
+
+    func send(_ message: MirroredWorkoutMessage) async {
+        guard isCurrent else { return }
+        await base.send(message)
+    }
+
+    func queue(_ message: MirroredWorkoutMessage) {
+        guard isCurrent else { return }
+        base.queue(message)
+    }
+}
+
+/// The shared transport behind `BoundWorkoutMirror`; `generation` moves on with every sign-out.
+@MainActor
+protocol WorkoutMirrorBase: WorkoutMirroring {
+    var generation: Int { get }
+}
+
 /// The iPhone's end of a mirrored workout: the Watch records the primary `HKWorkoutSession` and the iPhone gets its
 /// mirror, whose data channel carries the set changes both ways. The iPhone never saves this workout to Health.
 @MainActor
-final class PhoneWorkoutMirror: NSObject, WorkoutMirroring {
+final class PhoneWorkoutMirror: NSObject, WorkoutMirrorBase {
     /// A message from the Watch (its set changes, its finish and Health outcome).
     var onReceive: (MirroredWorkoutMessage) -> Void = { _ in }
     /// The Watch's session connected: the iPhone hands over its workout (and attaches one it started).
@@ -27,6 +66,8 @@ final class PhoneWorkoutMirror: NSObject, WorkoutMirroring {
     private let store = HKHealthStore()
     private let watchLink: PhoneWatchLink
     private var session: HKWorkoutSession?
+    /// Moves on with every `reset`: a `BoundWorkoutMirror` of an earlier session hands nothing over any more.
+    private(set) var generation = 0
 
     /// Set up at launch: the Watch's mirroring start launches this app in the background and calls the handler.
     init(watchLink: PhoneWatchLink) {
@@ -51,6 +92,9 @@ final class PhoneWorkoutMirror: NSObject, WorkoutMirroring {
         }
     }
 
+    /// The handle the signed-in session's strength model uses.
+    func bind() -> BoundWorkoutMirror { BoundWorkoutMirror(base: self) }
+
     func send(_ message: MirroredWorkoutMessage) async {
         guard let session, let data = try? message.encoded() else { return }
         try? await session.sendToRemoteWorkoutSession(data: data)
@@ -61,6 +105,7 @@ final class PhoneWorkoutMirror: NSObject, WorkoutMirroring {
     /// Sign-out or account switch: the session and the callbacks of the old account's model go, so nothing of its
     /// session reaches the next account's model.
     func reset() {
+        generation += 1
         session = nil
         onReceive = { _ in }
         onConnect = {}
