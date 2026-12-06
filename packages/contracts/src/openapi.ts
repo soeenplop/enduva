@@ -17,6 +17,7 @@ import { AppleStatus, AppleTokenGrant } from './apple.js';
 import { Consent, ConsentList, ConsentPurpose, ConsentUpdate } from './consent.js';
 import { ContactMessage } from './contact.js';
 import { DataExport } from './data-export.js';
+import { DeviceExchange, DeviceLink, DeviceList, DeviceSession } from './device.js';
 import { Exercise, ExerciseCreate, ExerciseList, ExerciseListQuery, ExerciseUpdate } from './exercise.js';
 import { HealthStatus } from './health.js';
 import { AccountDeletion, Me, MeUpdate } from './me.js';
@@ -825,6 +826,76 @@ export const openApiDocument = createDocument(
             '204': { description: 'Deleted', headers: z.object({ 'Cache-Control': noStore }) },
             '404': problem('`not_found`'),
             ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/devices': {
+        get: {
+          operationId: 'listDevices',
+          summary: 'The account’s active devices (ADR-0005)',
+          responses: {
+            '200': json('The active devices, newest first', DeviceList, z.object({ 'Cache-Control': noStore })),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/devices/{id}': {
+        delete: {
+          operationId: 'revokeDevice',
+          summary: 'Revoke one device',
+          description:
+            'Its session gets `401 device_revoked` on every request from now on, and the device wipes its local account data.',
+          requestParams: { path: z.object({ id: z.uuid() }) },
+          responses: {
+            '204': { description: 'Revoked', headers: z.object({ 'Cache-Control': noStore }) },
+            '400': problem('`bad_request`: not a UUID'),
+            '404': problem('`not_found`: no active device with this ID'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/devices/revoke-all': {
+        post: {
+          operationId: 'revokeAllDevices',
+          summary: 'Revoke every other device and pending link code (iPhone sign-out)',
+          description:
+            'Called by the iPhone before it ends its own session at Auth: every active device of the account except the requesting session’s is revoked, and pending Watch link codes are deleted.',
+          responses: {
+            '204': { description: 'Revoked', headers: z.object({ 'Cache-Control': noStore }) },
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/devices/link': {
+        post: {
+          operationId: 'createDeviceLink',
+          summary: 'Create a single-use Watch link code',
+          description:
+            'Valid for two minutes and once; replaces the account’s earlier codes. The iPhone hands it to the Watch over WatchConnectivity. Not allowed from a Watch session.',
+          responses: {
+            '201': json('The link code', DeviceLink, z.object({ 'Cache-Control': noStore })),
+            '403': problem('`forbidden`: the requesting session is a Watch'),
+            '409': problem('`device_limit`: the account already has the maximum number of active Watches'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/devices/exchange': {
+        post: {
+          operationId: 'exchangeDeviceLink',
+          summary: 'Exchange a link code for the Watch’s own session',
+          description:
+            'Unauthenticated and rate-limited. Mints a new Supabase session for the code’s account, registers it as a Watch device and returns its tokens. Always `Cache-Control: no-store`.',
+          security: [],
+          requestBody: { required: true, content: { 'application/json': { schema: DeviceExchange } } },
+          responses: {
+            '201': json('The Watch’s session', DeviceSession, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: not a valid body. `link_code_invalid`: unknown, used or expired code'),
+            '401': problem('`unauthorized` or `device_revoked`: the account was signed out or deleted meanwhile'),
+            '409': problem('`device_limit`: the account already has the maximum number of active Watches'),
+            '429': throttled,
+            '503': problem('`device_link_unavailable`, `database_unavailable` or `auth_unavailable`'),
+            default: problem('Any other error'),
           },
         },
       },

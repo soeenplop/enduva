@@ -38,6 +38,7 @@ describe('OpenAPI document', () => {
     expect(operations.map((o) => o.name).sort()).toEqual([
       'DELETE /v1/activities/{id}',
       'DELETE /v1/activities/{id}/share',
+      'DELETE /v1/devices/{id}',
       'DELETE /v1/exercises/{id}',
       'DELETE /v1/me',
       'DELETE /v1/me/thresholds/{validFrom}',
@@ -53,6 +54,7 @@ describe('OpenAPI document', () => {
       'GET /v1/activities/{id}/streams',
       'GET /v1/activity-imports',
       'GET /v1/activity-imports/{id}',
+      'GET /v1/devices',
       'GET /v1/exercises',
       'GET /v1/exercises/{id}',
       'GET /v1/health',
@@ -85,6 +87,9 @@ describe('OpenAPI document', () => {
       'POST /v1/activity-imports/{id}/cancel',
       'POST /v1/activity-imports/{id}/submit',
       'POST /v1/contact',
+      'POST /v1/devices/exchange',
+      'POST /v1/devices/link',
+      'POST /v1/devices/revoke-all',
       'POST /v1/exercises',
       'POST /v1/me/apple/tokens',
       'POST /v1/me/export',
@@ -103,12 +108,15 @@ describe('OpenAPI document', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('requires the bearer token everywhere but on the public health, contact and share routes', () => {
+  it('requires the bearer token everywhere but on the public health, contact, share and device exchange routes', () => {
     expect(doc.components.securitySchemes.bearer).toMatchObject({ type: 'http', scheme: 'bearer' });
     expect(doc.security).toEqual([{ bearer: [] }]);
     for (const { name, op } of operations)
       expect(op.security, name).toEqual(
-        name.startsWith('GET /v1/health') || name === 'POST /v1/contact' || name === 'GET /v1/shares/{token}'
+        name.startsWith('GET /v1/health') ||
+          name === 'POST /v1/contact' ||
+          name === 'GET /v1/shares/{token}' ||
+          name === 'POST /v1/devices/exchange'
           ? []
           : undefined,
       );

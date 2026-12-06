@@ -314,6 +314,39 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/privacy-zones/{id}`.
     /// - Remark: Generated from `#/paths//v1/privacy-zones/{id}/delete(deletePrivacyZone)`.
     func deletePrivacyZone(_ input: Operations.deletePrivacyZone.Input) async throws -> Operations.deletePrivacyZone.Output
+    /// The account’s active devices (ADR-0005)
+    ///
+    /// - Remark: HTTP `GET /v1/devices`.
+    /// - Remark: Generated from `#/paths//v1/devices/get(listDevices)`.
+    func listDevices(_ input: Operations.listDevices.Input) async throws -> Operations.listDevices.Output
+    /// Revoke one device
+    ///
+    /// Its session gets `401 device_revoked` on every request from now on, and the device wipes its local account data.
+    ///
+    /// - Remark: HTTP `DELETE /v1/devices/{id}`.
+    /// - Remark: Generated from `#/paths//v1/devices/{id}/delete(revokeDevice)`.
+    func revokeDevice(_ input: Operations.revokeDevice.Input) async throws -> Operations.revokeDevice.Output
+    /// Revoke every other device and pending link code (iPhone sign-out)
+    ///
+    /// Called by the iPhone before it ends its own session at Auth: every active device of the account except the requesting session’s is revoked, and pending Watch link codes are deleted.
+    ///
+    /// - Remark: HTTP `POST /v1/devices/revoke-all`.
+    /// - Remark: Generated from `#/paths//v1/devices/revoke-all/post(revokeAllDevices)`.
+    func revokeAllDevices(_ input: Operations.revokeAllDevices.Input) async throws -> Operations.revokeAllDevices.Output
+    /// Create a single-use Watch link code
+    ///
+    /// Valid for two minutes and once; replaces the account’s earlier codes. The iPhone hands it to the Watch over WatchConnectivity. Not allowed from a Watch session.
+    ///
+    /// - Remark: HTTP `POST /v1/devices/link`.
+    /// - Remark: Generated from `#/paths//v1/devices/link/post(createDeviceLink)`.
+    func createDeviceLink(_ input: Operations.createDeviceLink.Input) async throws -> Operations.createDeviceLink.Output
+    /// Exchange a link code for the Watch’s own session
+    ///
+    /// Unauthenticated and rate-limited. Mints a new Supabase session for the code’s account, registers it as a Watch device and returns its tokens. Always `Cache-Control: no-store`.
+    ///
+    /// - Remark: HTTP `POST /v1/devices/exchange`.
+    /// - Remark: Generated from `#/paths//v1/devices/exchange/post(exchangeDeviceLink)`.
+    func exchangeDeviceLink(_ input: Operations.exchangeDeviceLink.Input) async throws -> Operations.exchangeDeviceLink.Output
     /// Read a publicly shared activity by its opaque token
     ///
     /// Unauthenticated, strictly allowlisted, rate-limited and always served with `Cache-Control: no-store` (including `404`). Route is redacted dynamically against the owner’s current privacy zones.
@@ -1062,6 +1095,61 @@ extension APIProtocol {
         try await deletePrivacyZone(Operations.deletePrivacyZone.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// The account’s active devices (ADR-0005)
+    ///
+    /// - Remark: HTTP `GET /v1/devices`.
+    /// - Remark: Generated from `#/paths//v1/devices/get(listDevices)`.
+    public func listDevices(headers: Operations.listDevices.Input.Headers = .init()) async throws -> Operations.listDevices.Output {
+        try await listDevices(Operations.listDevices.Input(headers: headers))
+    }
+    /// Revoke one device
+    ///
+    /// Its session gets `401 device_revoked` on every request from now on, and the device wipes its local account data.
+    ///
+    /// - Remark: HTTP `DELETE /v1/devices/{id}`.
+    /// - Remark: Generated from `#/paths//v1/devices/{id}/delete(revokeDevice)`.
+    public func revokeDevice(
+        path: Operations.revokeDevice.Input.Path,
+        headers: Operations.revokeDevice.Input.Headers = .init()
+    ) async throws -> Operations.revokeDevice.Output {
+        try await revokeDevice(Operations.revokeDevice.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Revoke every other device and pending link code (iPhone sign-out)
+    ///
+    /// Called by the iPhone before it ends its own session at Auth: every active device of the account except the requesting session’s is revoked, and pending Watch link codes are deleted.
+    ///
+    /// - Remark: HTTP `POST /v1/devices/revoke-all`.
+    /// - Remark: Generated from `#/paths//v1/devices/revoke-all/post(revokeAllDevices)`.
+    public func revokeAllDevices(headers: Operations.revokeAllDevices.Input.Headers = .init()) async throws -> Operations.revokeAllDevices.Output {
+        try await revokeAllDevices(Operations.revokeAllDevices.Input(headers: headers))
+    }
+    /// Create a single-use Watch link code
+    ///
+    /// Valid for two minutes and once; replaces the account’s earlier codes. The iPhone hands it to the Watch over WatchConnectivity. Not allowed from a Watch session.
+    ///
+    /// - Remark: HTTP `POST /v1/devices/link`.
+    /// - Remark: Generated from `#/paths//v1/devices/link/post(createDeviceLink)`.
+    public func createDeviceLink(headers: Operations.createDeviceLink.Input.Headers = .init()) async throws -> Operations.createDeviceLink.Output {
+        try await createDeviceLink(Operations.createDeviceLink.Input(headers: headers))
+    }
+    /// Exchange a link code for the Watch’s own session
+    ///
+    /// Unauthenticated and rate-limited. Mints a new Supabase session for the code’s account, registers it as a Watch device and returns its tokens. Always `Cache-Control: no-store`.
+    ///
+    /// - Remark: HTTP `POST /v1/devices/exchange`.
+    /// - Remark: Generated from `#/paths//v1/devices/exchange/post(exchangeDeviceLink)`.
+    public func exchangeDeviceLink(
+        headers: Operations.exchangeDeviceLink.Input.Headers = .init(),
+        body: Operations.exchangeDeviceLink.Input.Body
+    ) async throws -> Operations.exchangeDeviceLink.Output {
+        try await exchangeDeviceLink(Operations.exchangeDeviceLink.Input(
+            headers: headers,
+            body: body
         ))
     }
     /// Read a publicly shared activity by its opaque token
