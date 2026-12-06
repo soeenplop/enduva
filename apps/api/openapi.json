@@ -10568,10 +10568,10 @@
               "hold",
               "no_history"
             ],
-            "description": "Double progression from the last finished workout with the exercise: `increase_weight` (every working set reached the top of the rep range), `add_reps` (within the range, or bodyweight), `hold` (below the range), `no_history`"
+            "description": "Double progression from the last finished workout with the exercise: `increase_weight` (every working set reached the top of the rep range; for an assisted exercise, less assistance), `add_reps` (within the range, or bodyweight), `hold` (below the range), `no_history`"
           },
           "weightKg": {
-            "description": "Suggested weight; null for bodyweight or without history",
+            "description": "Suggested weight (assistance for an assisted exercise); null for bodyweight or without history",
             "type": [
               "number",
               "null"
@@ -10586,7 +10586,7 @@
               "null"
             ],
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 10000
           }
         },
         "required": [

@@ -7,6 +7,10 @@ import { sql } from 'drizzle-orm';
 import { RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
 
+/** The routine contract's upper bounds (`RoutineSet`), so an applied suggestion stays savable. */
+const MAX_WEIGHT_KG = 1000;
+const MAX_REPS = 10_000;
+
 interface SetRow extends Record<string, unknown> {
   exercise_id: string;
   kind: StrengthSet['kind'];
@@ -15,7 +19,10 @@ interface SetRow extends Record<string, unknown> {
   completed_at: string;
 }
 
-/** The completed sets of each exercise's most recent finished, live workout that has any, in logged order. */
+/**
+ * The completed sets of each exercise's most recent finished, live workout with a progression-eligible set (a
+ * completed working set with reps, like `suggestProgression` counts), in logged order.
+ */
 async function lastSessions(tx: Transaction, exerciseIds: readonly string[]): Promise<Map<string, StrengthSet[]>> {
   const { rows } = await tx.execute<SetRow>(
     sql`with latest as (
@@ -24,6 +31,7 @@ async function lastSessions(tx: Transaction, exerciseIds: readonly string[]): Pr
           join app.workout_exercises e on e.id = s.workout_exercise_id and e.deleted_at is null
           join app.workouts w on w.id = e.workout_id and w.deleted_at is null and w.ended_at is not null
           where e.exercise_id = any(${`{${exerciseIds.join(',')}}`}::uuid[]) and s.deleted_at is null and s.completed_at is not null
+            and s.kind <> 'warmup' and s.reps > 0
           order by e.exercise_id, w.started_at desc, w.id desc)
         select l.exercise_id, s.kind, s.weight_kg, s.reps, s.completed_at::text
         from latest l
@@ -58,23 +66,35 @@ export class RoutineProgressionController {
     });
     const ids = [...new Set(targets.map((target) => target.exerciseId))];
     const sessions = await lastSessions(tx, ids);
-    const equipment = new Map(
+    const exercises = new Map(
       (
-        await tx.execute<{ id: string; equipment: string }>(
-          sql`select id, equipment from app.exercises where id = any(${`{${ids.join(',')}}`}::uuid[])`,
+        await tx.execute<{ id: string; type: string; equipment: string }>(
+          sql`select id, type, equipment from app.exercises where id = any(${`{${ids.join(',')}}`}::uuid[])`,
         )
-      ).rows.map((row) => [row.id, row.equipment]),
+      ).rows.map((row) => [row.id, row]),
     );
     return {
       routineId: id,
-      items: targets.map(({ exerciseId, reps, repsMax }) => ({
-        exerciseId,
-        ...suggestProgression(
+      items: targets.map(({ exerciseId, reps, repsMax }) => {
+        const exercise = exercises.get(exerciseId);
+        const incrementKg = progressionIncrementKg(exercise?.equipment ?? 'other');
+        const suggestion = suggestProgression(
           sessions.get(exerciseId) ?? [],
           { reps, repsMax: repsMax !== null && repsMax > reps ? repsMax : null },
-          progressionIncrementKg(equipment.get(exerciseId) ?? 'other'),
-        ),
-      })),
+          incrementKg,
+        );
+        let weightKg = suggestion.weightKg;
+        // For assisted exercises the weight is the assistance, so progress means less of it, down to none: take the
+        // increment the domain added off the last assistance instead.
+        if (exercise?.type === 'assisted_bodyweight' && suggestion.action === 'increase_weight' && weightKg !== null)
+          weightKg = Math.max(0, Math.round((weightKg - 2 * incrementKg) * 100) / 100);
+        return {
+          exerciseId,
+          action: suggestion.action,
+          weightKg: weightKg === null ? null : Math.min(weightKg, MAX_WEIGHT_KG),
+          reps: suggestion.reps === null ? null : Math.min(suggestion.reps, MAX_REPS),
+        };
+      }),
     };
   }
 }
