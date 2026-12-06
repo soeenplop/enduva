@@ -19,9 +19,11 @@ public final class WatchStrengthStore {
         }
     }
 
-    /// Opens the account's backend with the session's client; `canPush` gates every push batch.
+    /// Opens the account's backend with the session's client; `canPush` gates every push batch and `ticket` ends with
+    /// the session.
     public typealias Open = (
-        _ account: UUID, _ client: Client, _ canPush: @escaping @Sendable ([SyncMutation]) async -> Bool
+        _ account: UUID, _ client: Client, _ canPush: @escaping @Sendable ([SyncMutation]) async -> Bool,
+        _ ticket: SessionTicket
     ) throws -> Backend
 
     /// The open store, bound to one session: another session never reads or sends it.
@@ -30,8 +32,12 @@ public final class WatchStrengthStore {
         public let session: UUID
         public let logger: WorkoutLogger
         public let catalog: ExerciseCatalog
+        /// Ends when the session does: async work checks it before it applies a result.
+        public let ticket: SessionTicket
     }
 
+    /// Advanced by every wipe; shared with the recorder so a HealthKit start pending at the wipe is dropped.
+    public let generation: SessionGeneration
     private let auth: AuthModel
     private let consents: ConsentsModel
     private let defaults: UserDefaults
@@ -44,8 +50,10 @@ public final class WatchStrengthStore {
 
     public init(
         auth: AuthModel, consents: ConsentsModel, defaults: UserDefaults = .standard,
+        generation: SessionGeneration = SessionGeneration(),
         open: @escaping Open = WatchStrengthStore.live, deleteData: @escaping (UUID) -> Void = WatchStrengthStore.delete
     ) {
+        self.generation = generation
         self.auth = auth
         self.consents = consents
         self.defaults = defaults
@@ -55,13 +63,15 @@ public final class WatchStrengthStore {
 
     /// The account's store on disk, sent with the API client of the session.
     nonisolated public static func live(
-        account: UUID, client: Client, canPush: @escaping @Sendable ([SyncMutation]) async -> Bool
+        account: UUID, client: Client, canPush: @escaping @Sendable ([SyncMutation]) async -> Bool,
+        ticket: SessionTicket
     ) throws -> Backend {
         let engine = try SyncEngine(
             container: SyncEngine.container(account: account), account: account,
             transport: APISyncTransport(client: client), canPush: canPush)
         let catalog = ExerciseCatalog(
-            remote: APIExerciseSearch(client: client), file: try? ExerciseCatalog.file(account: account))
+            remote: APIExerciseSearch(client: client), file: try? ExerciseCatalog.file(account: account),
+            ticket: ticket)
         return Backend(engine: engine, catalog: catalog)
     }
 
@@ -88,10 +98,12 @@ public final class WatchStrengthStore {
         let client = auth.sessionClient(
             forSession: session,
             admit: HealthDataSendGate.admission(isSessionActive: isActive, hasConsent: hasConsent))
-        guard let backend = try? openBackend(account, client, canPush) else { return nil }
+        let ticket = generation.ticket
+        guard let backend = try? openBackend(account, client, canPush, ticket) else { return nil }
         defaults.set(account.uuidString, forKey: Self.accountKey)
         let opened = Opened(
-            account: account, session: session, logger: WorkoutLogger(engine: backend.engine), catalog: backend.catalog)
+            account: account, session: session, logger: WorkoutLogger(engine: backend.engine), catalog: backend.catalog,
+            ticket: ticket)
         self.opened = opened
         return opened
     }
@@ -114,6 +126,9 @@ public final class WatchStrengthStore {
         let account = opened?.account ?? defaults.string(forKey: Self.accountKey).flatMap(UUID.init(uuidString:))
         if let engine = opened?.logger.engine { Task { await engine.cancelRunningSync() } }
         opened = nil
+        // First: work of the ended session that resumes later drops its result, and a catalog write in progress is
+        // done before the file is deleted.
+        generation.advance()
         defaults.removeObject(forKey: Self.accountKey)
         if let account { deleteData(account) }
     }

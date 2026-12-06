@@ -79,3 +79,43 @@ final class FakeRecorder: WorkoutSessionRecorder {
             ])
     }
 }
+
+@MainActor @Suite struct SingleFlightTests {
+    @MainActor final class Probe {
+        var runs = 0
+        var entered = false
+        var release: CheckedContinuation<Void, Never>?
+    }
+
+    @Test func aCallerArrivingWhileTheWorkRunsGetsItsResultInsteadOfRunningItAgain() async {
+        let flight = SingleFlight<Int>()
+        let probe = Probe()
+        let first = Task {
+            await flight.run {
+                probe.runs += 1
+                await withCheckedContinuation { probe.release = $0 }
+                return probe.runs
+            }
+        }
+        while probe.release == nil { await Task.yield() }
+        #expect(flight.isRunning)
+        let second = Task {
+            probe.entered = true
+            return await flight.run {
+                probe.runs += 1
+                return probe.runs
+            }
+        }
+        while !probe.entered { await Task.yield() }
+        probe.release?.resume()
+        #expect(await first.value == 1)
+        #expect(await second.value == 1)
+        #expect(probe.runs == 1 && !flight.isRunning)
+        // Once done, the next call runs again.
+        let again = await flight.run {
+            probe.runs += 1
+            return probe.runs
+        }
+        #expect(again == 2)
+    }
+}
