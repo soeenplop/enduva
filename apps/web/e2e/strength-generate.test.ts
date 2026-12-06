@@ -1,6 +1,7 @@
 // AI routine generation (task 2.11) end to end, against a stand-in for the model provider that answers slowly: the
-// page waits for a program that takes longer than an ordinary API call, and a save whose answer is lost after it
-// committed can be repeated without saving anything twice.
+// page waits for a program that takes longer than an ordinary API call, a save the API takes only in part can be
+// completed, and a save whose answer is lost after it committed can be repeated without saving anything twice.
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -67,7 +68,7 @@ const app = strengthApp({
 });
 
 describe.skipIf(stack === undefined)(`AI generation (local Supabase${stack ? '' : ': SKIPPED, not running'})`, () => {
-  it('waits for a slow program and saves it once, also when a save is repeated', async () => {
+  it('waits for a slow program and saves it once, also after a rejected day and a lost answer', async () => {
     const user = await app.newUser();
     for (const purpose of ['health_data', 'ai_coach'] as const)
       await app.call(user, 'PUT', `/me/consents/${purpose}`, {
@@ -81,7 +82,24 @@ describe.skipIf(stack === undefined)(`AI generation (local Supabase${stack ? '' 
     await page.getByRole('button', { name: 'Generate', exact: true }).click();
     await page.getByRole('heading', { level: 2, name: 'Barbell Basics' }).waitFor({ timeout: 30_000 });
 
-    // The first save commits, but its answer is lost on the way back.
+    const save = page.getByRole('button', { name: 'Save in new folder “Barbell Basics”' });
+    // The first save loses day B: its id is taken just before the push (the body lists the user's id, then the
+    // folder's and each routine's id and mutation id). The folder and day A commit.
+    await page.route('**/_serverFn/**', async (route) => {
+      const req = route.request();
+      if (req.method() !== 'POST') return route.continue();
+      const ids = (req.postData() ?? '').match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g) ?? [];
+      const payload = { name: 'Taken', folderId: null, notes: null, sortOrder: 9, exercises: [] };
+      await app.call(user, 'POST', '/sync/push', {
+        mutations: [{ mutationId: randomUUID(), entity: 'routine', entityId: ids[5], op: 'upsert', payload }],
+      });
+      await route.continue();
+    });
+    await save.click();
+    await page.getByText("Part of the program couldn't be saved.", { exact: false }).waitFor();
+    await page.unroute('**/_serverFn/**');
+
+    // The next save commits the rest, but its answer is lost on the way back.
     const upstream = await request.newContext();
     await page.route('**/_serverFn/**', async (route) => {
       const req = route.request();
@@ -94,7 +112,6 @@ describe.skipIf(stack === undefined)(`AI generation (local Supabase${stack ? '' 
       });
       await route.abort();
     });
-    const save = page.getByRole('button', { name: 'Save in new folder “Barbell Basics”' });
     await save.click();
     await page.getByText("Couldn't save the program.", { exact: false }).waitFor();
     await page.unroute('**/_serverFn/**');
@@ -107,10 +124,13 @@ describe.skipIf(stack === undefined)(`AI generation (local Supabase${stack ? '' 
     const routines = (await app.call(user, 'GET', '/routines')) as {
       items: { name: string; folderId: string | null }[];
     };
-    expect(routines.items.map((routine) => [routine.name, routine.folderId])).toEqual([
+    expect(
+      routines.items.filter((routine) => routine.name !== 'Taken').map((routine) => [routine.name, routine.folderId]),
+    ).toEqual([
       ['Day A', folders.items[0]!.id],
       ['Day B', folders.items[0]!.id],
     ]);
+    expect(routines.items).toHaveLength(3);
     expect(errors).toEqual([]);
     await close();
   }, 90_000);

@@ -733,5 +733,7 @@
   "routine_progression_applied": "Exercises updated from your last workouts: {count}. Review, then save.",
   "routine_progression_none": "No finished workouts with these exercises yet.",
   "routine_progression_error": "Couldn't load suggestions. Please try again.",
-  "routine_generate_save_error": "Couldn't save the program. Please try again: nothing is saved twice."
+  "routine_generate_save_error": "Couldn't save the program. Please try again: nothing is saved twice.",
+  "routine_generate_save_incomplete": "Part of the program couldn't be saved. Save again to add the rest.",
+  "routine_generate_save_invalid": "This program can't be saved. Please generate a new one."
 }

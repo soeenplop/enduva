@@ -32,6 +32,14 @@ const experienceName = {
 /** Bodyweight (`none`) is always offered, so it isn't a choice. */
 const equipmentChoices = ExerciseEquipment.options.filter((e) => e !== 'none');
 
+const saveFailures = ['save_failed', 'save_incomplete', 'save_invalid'] as const;
+type SaveFailure = (typeof saveFailures)[number];
+const saveFailureText: Record<SaveFailure, () => string> = {
+  save_failed: m.routine_generate_save_error,
+  save_incomplete: m.routine_generate_save_incomplete,
+  save_invalid: m.routine_generate_save_invalid,
+};
+
 const errorText: Record<Exclude<GenerateError, 'signed_out' | 'account_changed'>, () => string> = {
   ai_consent_required: m.routine_generate_ai_consent,
   consent_required: m.routine_generate_health_consent,
@@ -56,7 +64,7 @@ function GeneratePage() {
   });
   /** The program with the ids every save attempt of it uses, so a retry never saves it twice. */
   const [program, setProgram] = useState<{ program: GeneratedProgram; identity: SaveIdentity } | null>(null);
-  const [status, setStatus] = useState<'idle' | 'generating' | 'saving' | 'save_failed' | GenerateError>('idle');
+  const [status, setStatus] = useState<'idle' | 'generating' | 'saving' | SaveFailure | GenerateError>('idle');
   const busy = status === 'generating' || status === 'saving';
 
   async function generate() {
@@ -80,8 +88,13 @@ function GeneratePage() {
       data: { userId, identity, folderName: kept.name, routines: kept.routines },
     }).catch(() => ({ ok: false as const, error: 'unavailable' as const }));
     if (!result.ok) {
+      // Part of it is saved: the next save adds the rest under new ids.
+      if (result.error === 'incomplete') {
+        setProgram({ program: kept, identity: result.identity });
+        return setStatus('save_incomplete');
+      }
       if (leaveOnSessionError(result.error, '/strength/routines/generate')) return;
-      return setStatus('save_failed');
+      return setStatus(result.error === 'invalid' ? 'save_invalid' : 'save_failed');
     }
     await queryClient.invalidateQueries({ queryKey: ['routines', userId] });
     await navigate({ to: '/strength/routines' });
@@ -209,7 +222,7 @@ function GeneratePage() {
             userId={userId}
             program={program.program}
             busy={busy}
-            failed={status === 'save_failed'}
+            failure={saveFailures.includes(status as SaveFailure) ? (status as SaveFailure) : null}
             onSave={() => void save(program)}
           />
         )}
@@ -222,9 +235,15 @@ function ProgramPreview({
   userId,
   program,
   busy,
-  failed,
+  failure,
   onSave,
-}: Readonly<{ userId: string; program: GeneratedProgram; busy: boolean; failed: boolean; onSave: () => void }>) {
+}: Readonly<{
+  userId: string;
+  program: GeneratedProgram;
+  busy: boolean;
+  failure: SaveFailure | null;
+  onSave: () => void;
+}>) {
   const locale = getLocale();
   const ids = [...new Set(program.routines.flatMap((r) => r.exercises.map((e) => e.exerciseId)))];
   const details = useQueries({ queries: ids.map((id) => exerciseQuery(userId, locale, id)) });
@@ -264,9 +283,9 @@ function ProgramPreview({
         <button type="button" className={primaryButton} disabled={busy} onClick={onSave}>
           {m.routine_generate_save({ name: program.name })}
         </button>
-        {failed && (
+        {failure !== null && (
           <p role="alert" className="text-danger">
-            {m.routine_generate_save_error()}
+            {saveFailureText[failure]()}
           </p>
         )}
       </div>

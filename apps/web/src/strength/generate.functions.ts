@@ -14,7 +14,7 @@ import { readClaims } from '../auth/claims';
 import { sessionMiddleware } from '../auth/middleware';
 import { dropSession } from '../auth/session.server';
 import { callApi } from './api.server';
-import { programMutations, savedAll } from './program-save';
+import { programMutations, retryIdentity, savable, savedAll } from './program-save';
 
 // AI routine generation (task 2.11). Generation waits for the model (synchronous on the API); saving puts the
 // program into a new folder in one idempotent sync push (program-save.ts).
@@ -86,12 +86,14 @@ const SaveInput = z
 
 /**
  * Saves the routines, in order, into a new folder, all in one sync push. Safe to repeat with the same identity: what
- * an earlier attempt saved is not saved again.
+ * an earlier attempt saved is not saved again. A program the API wouldn't take is not sent (`invalid`); when part of
+ * it is rejected anyway, `incomplete` carries the identity for the next attempt, which saves only the rest.
  */
 export const saveProgram = createServerFn({ method: 'POST' })
   .middleware([sessionMiddleware])
   .validator((input: z.input<typeof SaveInput>) => SaveInput.parse(input))
   .handler(async ({ context, data: { userId, identity, folderName, routines } }) => {
+    if (!savable(folderName, routines)) return { ok: false as const, error: 'invalid' as const };
     const mutations = programMutations(identity, folderName, routines);
     const pushed = await callApi(
       context.session,
@@ -107,6 +109,8 @@ export const saveProgram = createServerFn({ method: 'POST' })
         'POST /v1/sync/push: program not saved',
         pushed.data.map((result) => result.status),
       );
+      if (pushed.data.length === mutations.length)
+        return { ok: false as const, error: 'incomplete' as const, identity: retryIdentity(identity, pushed.data) };
       return { ok: false as const, error: 'unavailable' as const };
     }
     return { ok: true as const, data: identity.folder.id };

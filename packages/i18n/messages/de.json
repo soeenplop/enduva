@@ -733,5 +733,7 @@
   "routine_progression_applied": "Anhand deiner letzten Workouts angepasste Übungen: {count}. Prüfen, dann speichern.",
   "routine_progression_none": "Noch keine abgeschlossenen Workouts mit diesen Übungen.",
   "routine_progression_error": "Vorschläge konnten nicht geladen werden. Bitte versuche es erneut.",
-  "routine_generate_save_error": "Das Programm konnte nicht gespeichert werden. Bitte versuche es erneut: Nichts wird doppelt gespeichert."
+  "routine_generate_save_error": "Das Programm konnte nicht gespeichert werden. Bitte versuche es erneut: Nichts wird doppelt gespeichert.",
+  "routine_generate_save_incomplete": "Ein Teil des Programms konnte nicht gespeichert werden. Speichere erneut, um den Rest hinzuzufügen.",
+  "routine_generate_save_invalid": "Dieses Programm kann nicht gespeichert werden. Bitte erstelle ein neues."
 }
