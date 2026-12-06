@@ -326,7 +326,7 @@ extension HealthSyncController {
             catalog: ExerciseCatalog(
                 remote: search, file: try? ExerciseCatalog.file(account: accountId)),
             sync: { [weak self] in await self?.syncActivities(auth: auth) },
-            liveActivity: liveActivity.bind())
+            liveActivity: liveActivity.bind(), health: PhoneHealthSaver())
     }
 
     /// Saves the user's edit of an activity on this device, then syncs it (`syncActivities`).

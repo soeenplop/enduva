@@ -199,7 +199,7 @@ Apple's mirroring model: the **Watch owns the primary `HKWorkoutSession`**, and 
 | --- | --- | --- | --- | --- |
 | Watch-only | Watch | Watch | Watch | yes |
 | Mirrored | Watch, or iPhone with a reachable paired Watch (`startWatchApp(toHandle:)` wakes the Watch, which creates the primary session) | Watch | **Watch only** | yes |
-| Phone-only | iPhone, no Watch available or user chooses "without Watch" | iPhone (own workout session) | iPhone | from other sources only |
+| Phone-only | iPhone, no Watch available or user chooses "without Watch" | iPhone (saves an `HKWorkout` over the workout's start and end when it ends; a live iPhone workout session is a follow-up) | iPhone | from other sources only |
 
 - Activity types: `traditionalStrengthTraining`, `functionalStrengthTraining`, `highIntensityIntervalTraining`.
 - **Set logging is Enduva data, not HealthKit data.** Set edits on either device become outbox mutations (same IDs and semantics as the sync protocol). During a mirrored session they are exchanged live over the session's data channel (`sendToRemoteWorkoutSession`), and both devices also push them to the API. Duplicates are removed by `mutation_id`.
