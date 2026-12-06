@@ -1,8 +1,9 @@
 // Strength sessions in the training load (task 2.12, ADR-0006) against the LOCAL Supabase stack: a workout's load from
 // its session RPE (`srpe_if`) on a sync push, the daily CTL/ATL/TSB series with workouts and activities together, a
-// moved, a deleted and a future-dated workout, and the backfill of workouts logged before the task even after an older
-// worker drained the recompute queue.
+// moved, a deleted and a future-dated workout, the backfill of workouts logged before the task even after an older
+// worker drained the recompute queue, and the catch-up migration for workouts the old API saved after the backfill.
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 
 import { consentVersions, SyncPushResponse, type WorkoutData } from '@enduva/contracts';
 import { createDatabase, type Database, withWorkerTx } from '@enduva/db';
@@ -62,6 +63,13 @@ const strength = (date: string, load: number): DatedLoad => ({
   sport: 'strength',
   isEstimate: false,
 });
+
+/** Rolls back the transaction it is thrown from, carrying what the transaction saw. */
+class Rollback extends Error {
+  constructor(readonly marked: string[]) {
+    super('rollback');
+  }
+}
 
 describe.skipIf(auth === undefined)('strength training load (e2e, local Supabase)', () => {
   let app: NestExpressApplication;
@@ -234,6 +242,90 @@ describe.skipIf(auth === undefined)('strength training load (e2e, local Supabase
 
     await backfillUserWorkoutLoads(worker, storage, user.userId);
     expect(day(await seriesOf(user), date).load).toBe(100);
+  });
+
+  it('re-marks users with a missing or stale workout load after the backfill, idempotently (catch-up migration)', async () => {
+    const [missing, stale, deleted, current] = [await newUser(), await newUser(), await newUser(), await newUser()];
+    const [missingId, staleId, deletedId, currentId] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    const date = daysAgo(4);
+    for (const [user, id] of [
+      [missing, missingId],
+      [stale, staleId],
+      [deleted, deletedId],
+      [current, currentId],
+    ] as const) {
+      await push(user, 'workout', id, workout(date));
+      await recompute(user);
+    }
+    // Saved or changed by the old API after the worker had worked these users' markers; the old worker then wrote a
+    // series without the missing workout.
+    await admin.execute(sql`delete from app.workout_load where workout_id = ${missingId}`);
+    await admin.execute(sql`update app.daily_training_load set load = 0, ctl = 0, atl = 0, tsb = 0
+                            where user_id = ${missing.userId}`);
+    await admin.execute(sql`update app.workout_load set workout_version = workout_version - 1, load_value = 1
+                            where workout_id = ${staleId}`);
+    // Deleted by the old API: a tombstone (its load row stays and is ignored, as with the new API), but the series
+    // still counts it and no recompute request is left.
+    expect((await http(app).delete(`/v1/workouts/${deletedId}`).set('authorization', bearer(deleted))).status).toBe(
+      204,
+    );
+    await admin.execute(sql`delete from app.training_load_recompute where user_id = ${deleted.userId}`);
+    expect(day(await seriesOf(deleted), date).load).toBe(100);
+
+    const migration = await readFile(
+      new URL('../../../supabase/migrations/20261206210000_workout_load_catch_up.sql', import.meta.url),
+      'utf8',
+    );
+    const ours = [missing.userId, stale.userId, deleted.userId, current.userId];
+    // The migration is global: run it twice in a transaction that is rolled back, so other users of the shared
+    // stack get no markers.
+    const marked = await admin
+      .transaction(async (tx) => {
+        await tx.execute(sql.raw(migration));
+        await tx.execute(sql.raw(migration));
+        const { rows } = await tx.execute<{ user_id: string }>(
+          sql`select user_id from app.workout_load_backfill where user_id in (${sql.join(ours, sql`, `)})`,
+        );
+        throw new Rollback(rows.map((row) => row.user_id));
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Rollback) return error.marked;
+        throw error;
+      });
+    expect(marked.toSorted()).toEqual([missing.userId, stale.userId, deleted.userId].toSorted());
+
+    for (const userId of marked) {
+      await admin.execute(sql`insert into app.workout_load_backfill (user_id) values (${userId})`);
+      await backfillUserWorkoutLoads(worker, storage, userId);
+    }
+    expect(await loadOf(missingId)).toMatchObject({ load: 100, method: 'srpe_if', date });
+    expect(await loadOf(staleId)).toMatchObject({ load: 100, version: '1', date });
+    expect(day(await seriesOf(missing), date).load).toBe(100);
+    expect(day(await seriesOf(stale), date).load).toBe(100);
+    expect(day(await seriesOf(deleted), date)).toMatchObject({ load: 0, ctl: 0, atl: 0 });
+  });
+
+  it('clears the old day of a first workout the old API moved later when working the marker', async () => {
+    const user = await newUser();
+    const id = randomUUID();
+    const [first, later] = [daysAgo(5), daysAgo(2)];
+    await push(user, 'workout', id, workout(first));
+    await recompute(user);
+    expect(day(await seriesOf(user), first).load).toBe(100);
+    // Moved by the old API: a new version on a later day, but the load still on the old day and no recompute request.
+    await push(user, 'workout', id, workout(later), 1);
+    await admin.execute(sql`update app.workout_load set local_date = ${first}::date, workout_version = 1
+                            where workout_id = ${id}`);
+    await admin.execute(sql`delete from app.training_load_recompute where user_id = ${user.userId}`);
+    await admin.execute(sql`insert into app.workout_load_backfill (user_id) values (${user.userId})`);
+
+    await backfillUserWorkoutLoads(worker, storage, user.userId);
+    expect(await loadOf(id)).toMatchObject({ load: 100, version: '2', date: later });
+    const series = await seriesOf(user);
+    expect(day(series, first)).toMatchObject({ load: 0, ctl: 0, atl: 0 });
+    const expected = dailyLoadSeries([strength(later, 100)], { from: first, to: series.at(-1)!.date });
+    expect(series.map((d) => [d.date, d.load])).toEqual(expected.map((d) => [d.date, d.load]));
+    expect(day(series, later).ctl).toBeCloseTo(expected.find((d) => d.date === later)!.ctl);
   });
 
   it('only queues a request for the marker of a user without health-data consent, worked after a new grant', async () => {

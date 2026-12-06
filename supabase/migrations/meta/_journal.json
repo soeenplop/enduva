@@ -393,6 +393,13 @@
       "when": 1796586057566,
       "tag": "20261206194057_food_catalog_security",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796594400000,
+      "tag": "20261206210000_workout_load_catch_up",
+      "breakpoints": true
     }
   ]
 }

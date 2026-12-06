@@ -96,9 +96,12 @@ Workouts logged before this task get their loads from a one-off marker per user 
 `training_load_recompute` request: migrations run before the new images, so the old worker would drain such a request
 without knowing workout loads. Only the strength-aware job reads the marker; it computes every missing or stale
 workout load, including ones the old API wrote during the deploy, and rewrites the series from the user's first workout
-on even when all loads are current, since the old worker may have drained a request of the new API and written a
-series without strength sessions. Without health-data consent it reads no health data and turns the marker into a
-recompute request from the start, worked after a new grant.
+or earliest stored workout load on (so a workout the old API moved later leaves its old day), even when all loads are
+current, since the old worker may have drained a request of the new API and written a series without strength
+sessions. Without health-data consent it reads no health data and turns the marker into a
+recompute request from the start, worked after a new grant. A workout the old API saved after the worker had already
+worked that user's marker is caught by a later migration (`…_workout_load_catch_up`, #396), which re-inserts the
+marker for every user with a missing or stale workout load.
 
 ### Estimates (`activity_load.is_estimate`)
 
