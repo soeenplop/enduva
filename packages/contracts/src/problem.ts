@@ -59,6 +59,8 @@ export const problemStatus = {
   contact_unavailable: 503,
   /** AI is switched off on the server (no provider configured). */
   ai_unavailable: 503,
+  /** The AI model gave no usable answer (twice): try again. */
+  ai_output_invalid: 503,
   /** The Watch's session can't be created: Auth isn't configured on the server or can't be reached. */
   device_link_unavailable: 503,
 } as const satisfies Record<string, number>;

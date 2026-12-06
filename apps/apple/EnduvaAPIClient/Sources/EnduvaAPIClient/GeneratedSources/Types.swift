@@ -159,7 +159,7 @@ public protocol APIProtocol: Sendable {
     func getActivityAnalysis(_ input: Operations.getActivityAnalysis.Input) async throws -> Operations.getActivityAnalysis.Output
     /// Write the AI analysis (again)
     ///
-    /// Queues a new analysis, replacing the current one when it is done. Idempotent while one is `pending`. Counts towards the daily AI quota. Needs the `health_data` and the AI training/coach consent.
+    /// Queues a new analysis, replacing the current one when it is done. Idempotent while one is `pending`. Counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.
     ///
     /// - Remark: HTTP `POST /v1/activities/{id}/analysis/regenerate`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/analysis/regenerate/post(regenerateActivityAnalysis)`.
@@ -293,6 +293,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/routines/{id}/progression`.
     /// - Remark: Generated from `#/paths//v1/routines/{id}/progression/get(getRoutineProgression)`.
     func getRoutineProgression(_ input: Operations.getRoutineProgression.Input) async throws -> Operations.getRoutineProgression.Output
+    /// Generate a weekly program of routines with AI
+    ///
+    /// One routine draft per training day from the library’s exercises for the equipment, within the volume limits of the experience level (invalid model output is repaired or rejected on the server). Nothing is saved. Synchronous: can take up to about two minutes. Counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/routine-generations`.
+    /// - Remark: Generated from `#/paths//v1/ai/routine-generations/post(generateRoutines)`.
+    func generateRoutines(_ input: Operations.generateRoutines.Input) async throws -> Operations.generateRoutines.Output
     /// The user’s strength workouts, newest first
     ///
     /// - Remark: HTTP `GET /v1/workouts`.
@@ -726,7 +733,7 @@ extension APIProtocol {
     }
     /// Write the AI analysis (again)
     ///
-    /// Queues a new analysis, replacing the current one when it is done. Idempotent while one is `pending`. Counts towards the daily AI quota. Needs the `health_data` and the AI training/coach consent.
+    /// Queues a new analysis, replacing the current one when it is done. Idempotent while one is `pending`. Counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.
     ///
     /// - Remark: HTTP `POST /v1/activities/{id}/analysis/regenerate`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/analysis/regenerate/post(regenerateActivityAnalysis)`.
@@ -1052,6 +1059,21 @@ extension APIProtocol {
         try await getRoutineProgression(Operations.getRoutineProgression.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// Generate a weekly program of routines with AI
+    ///
+    /// One routine draft per training day from the library’s exercises for the equipment, within the volume limits of the experience level (invalid model output is repaired or rejected on the server). Nothing is saved. Synchronous: can take up to about two minutes. Counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/routine-generations`.
+    /// - Remark: Generated from `#/paths//v1/ai/routine-generations/post(generateRoutines)`.
+    public func generateRoutines(
+        headers: Operations.generateRoutines.Input.Headers = .init(),
+        body: Operations.generateRoutines.Input.Body
+    ) async throws -> Operations.generateRoutines.Output {
+        try await generateRoutines(Operations.generateRoutines.Input(
+            headers: headers,
+            body: body
         ))
     }
     /// The user’s strength workouts, newest first

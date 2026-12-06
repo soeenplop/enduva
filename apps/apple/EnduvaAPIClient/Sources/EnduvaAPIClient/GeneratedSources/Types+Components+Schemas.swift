@@ -846,6 +846,80 @@ extension Components {
             case drop = "drop"
             case failure = "failure"
         }
+        /// - Remark: Generated from `#/components/schemas/RoutineGenerationRequest`.
+        public struct RoutineGenerationRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/RoutineGenerationRequest/goal`.
+            @frozen public enum goalPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case strength = "strength"
+                case hypertrophy = "hypertrophy"
+                case general_fitness = "general_fitness"
+            }
+            /// - Remark: Generated from `#/components/schemas/RoutineGenerationRequest/goal`.
+            public var goal: Components.Schemas.RoutineGenerationRequest.goalPayload
+            /// - Remark: Generated from `#/components/schemas/RoutineGenerationRequest/daysPerWeek`.
+            public var daysPerWeek: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/RoutineGenerationRequest/experience`.
+            @frozen public enum experiencePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case beginner = "beginner"
+                case intermediate = "intermediate"
+                case advanced = "advanced"
+            }
+            /// - Remark: Generated from `#/components/schemas/RoutineGenerationRequest/experience`.
+            public var experience: Components.Schemas.RoutineGenerationRequest.experiencePayload
+            /// Available equipment; bodyweight exercises (`none`) are always allowed
+            ///
+            /// - Remark: Generated from `#/components/schemas/RoutineGenerationRequest/equipment`.
+            public var equipment: [Components.Schemas.ExerciseEquipment]
+            /// Creates a new `RoutineGenerationRequest`.
+            ///
+            /// - Parameters:
+            ///   - goal:
+            ///   - daysPerWeek:
+            ///   - experience:
+            ///   - equipment: Available equipment; bodyweight exercises (`none`) are always allowed
+            public init(
+                goal: Components.Schemas.RoutineGenerationRequest.goalPayload,
+                daysPerWeek: Swift.Int,
+                experience: Components.Schemas.RoutineGenerationRequest.experiencePayload,
+                equipment: [Components.Schemas.ExerciseEquipment]
+            ) {
+                self.goal = goal
+                self.daysPerWeek = daysPerWeek
+                self.experience = experience
+                self.equipment = equipment
+            }
+            public enum CodingKeys: String, CodingKey {
+                case goal
+                case daysPerWeek
+                case experience
+                case equipment
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.goal = try container.decode(
+                    Components.Schemas.RoutineGenerationRequest.goalPayload.self,
+                    forKey: .goal
+                )
+                self.daysPerWeek = try container.decode(
+                    Swift.Int.self,
+                    forKey: .daysPerWeek
+                )
+                self.experience = try container.decode(
+                    Components.Schemas.RoutineGenerationRequest.experiencePayload.self,
+                    forKey: .experience
+                )
+                self.equipment = try container.decode(
+                    [Components.Schemas.ExerciseEquipment].self,
+                    forKey: .equipment
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "goal",
+                    "daysPerWeek",
+                    "experience",
+                    "equipment"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/PrivacyZoneCreate`.
         public struct PrivacyZoneCreate: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/PrivacyZoneCreate/label`.
@@ -1783,7 +1857,7 @@ extension Components {
             public var title: Swift.String
             /// - Remark: Generated from `#/components/schemas/Problem/status`.
             public var status: Swift.Int
-            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, device_link_unavailable
+            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, device_link_unavailable
             ///
             /// - Remark: Generated from `#/components/schemas/Problem/code`.
             public var code: Swift.String
@@ -1795,7 +1869,7 @@ extension Components {
             ///   - _type: `about:blank`: `title` is the status phrase and `code` tells errors apart
             ///   - title:
             ///   - status:
-            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, device_link_unavailable
+            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, device_link_unavailable
             ///   - detail:
             public init(
                 _type: Swift.String,
@@ -4065,6 +4139,49 @@ extension Components {
                 case reps
             }
         }
+        /// - Remark: Generated from `#/components/schemas/GeneratedProgram`.
+        public struct GeneratedProgram: Codable, Hashable, Sendable {
+            /// A name for the program, e.g. for a folder
+            ///
+            /// - Remark: Generated from `#/components/schemas/GeneratedProgram/name`.
+            public var name: Swift.String
+            /// One routine per training day, unsaved, within the volume limits
+            ///
+            /// - Remark: Generated from `#/components/schemas/GeneratedProgram/routines`.
+            public var routines: [Components.Schemas.RoutineDataOutput]
+            /// The prompt that wrote it, `<id>@<version>`
+            ///
+            /// - Remark: Generated from `#/components/schemas/GeneratedProgram/prompt`.
+            public var prompt: Swift.String
+            /// The model that wrote it
+            ///
+            /// - Remark: Generated from `#/components/schemas/GeneratedProgram/model`.
+            public var model: Swift.String
+            /// Creates a new `GeneratedProgram`.
+            ///
+            /// - Parameters:
+            ///   - name: A name for the program, e.g. for a folder
+            ///   - routines: One routine per training day, unsaved, within the volume limits
+            ///   - prompt: The prompt that wrote it, `<id>@<version>`
+            ///   - model: The model that wrote it
+            public init(
+                name: Swift.String,
+                routines: [Components.Schemas.RoutineDataOutput],
+                prompt: Swift.String,
+                model: Swift.String
+            ) {
+                self.name = name
+                self.routines = routines
+                self.prompt = prompt
+                self.model = model
+            }
+            public enum CodingKeys: String, CodingKey {
+                case name
+                case routines
+                case prompt
+                case model
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/WorkoutList`.
         public struct WorkoutList: Codable, Hashable, Sendable {
             /// Newest first
@@ -5359,6 +5476,159 @@ extension Components {
                 case records
                 case nextPage
                 case cursor
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/RoutineDataOutput`.
+        public struct RoutineDataOutput: Codable, Hashable, Sendable {
+            /// A routine folder; null: not in a folder
+            ///
+            /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/folderId`.
+            public var folderId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/notes`.
+            public var notes: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/sortOrder`.
+            public var sortOrder: Swift.Int
+            /// An exercise of a routine, in routine order
+            ///
+            /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/exercisesPayload`.
+            public struct exercisesPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/exercisesPayload/exerciseId`.
+                public var exerciseId: Swift.String
+                /// Exercises with the same group form a superset
+                ///
+                /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/exercisesPayload/supersetGroup`.
+                public var supersetGroup: Swift.Int?
+                /// Rest after each set
+                ///
+                /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/exercisesPayload/restS`.
+                public var restS: Swift.Int?
+                /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/exercisesPayload/notes`.
+                public var notes: Swift.String?
+                /// A target set of a routine exercise
+                ///
+                /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/exercisesPayload/setsPayload`.
+                public struct setsPayloadPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/exercisesPayload/setsPayload/kind`.
+                    public var kind: Components.Schemas.WorkoutSetKind
+                    /// Target reps, or the lower end of a range
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/exercisesPayload/setsPayload/reps`.
+                    public var reps: Swift.Int?
+                    /// Upper end of a rep range
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/exercisesPayload/setsPayload/repsMax`.
+                    public var repsMax: Swift.Int?
+                    /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/exercisesPayload/setsPayload/weightKg`.
+                    public var weightKg: Swift.Double?
+                    /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/exercisesPayload/setsPayload/durationS`.
+                    public var durationS: Swift.Double?
+                    /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/exercisesPayload/setsPayload/distanceM`.
+                    public var distanceM: Swift.Double?
+                    /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/exercisesPayload/setsPayload/rpe`.
+                    public var rpe: Swift.Double?
+                    /// Creates a new `setsPayloadPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - kind:
+                    ///   - reps: Target reps, or the lower end of a range
+                    ///   - repsMax: Upper end of a rep range
+                    ///   - weightKg:
+                    ///   - durationS:
+                    ///   - distanceM:
+                    ///   - rpe:
+                    public init(
+                        kind: Components.Schemas.WorkoutSetKind,
+                        reps: Swift.Int? = nil,
+                        repsMax: Swift.Int? = nil,
+                        weightKg: Swift.Double? = nil,
+                        durationS: Swift.Double? = nil,
+                        distanceM: Swift.Double? = nil,
+                        rpe: Swift.Double? = nil
+                    ) {
+                        self.kind = kind
+                        self.reps = reps
+                        self.repsMax = repsMax
+                        self.weightKg = weightKg
+                        self.durationS = durationS
+                        self.distanceM = distanceM
+                        self.rpe = rpe
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case kind
+                        case reps
+                        case repsMax
+                        case weightKg
+                        case durationS
+                        case distanceM
+                        case rpe
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/exercisesPayload/sets`.
+                public typealias setsPayload = [Components.Schemas.RoutineDataOutput.exercisesPayloadPayload.setsPayloadPayload]
+                /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/exercisesPayload/sets`.
+                public var sets: Components.Schemas.RoutineDataOutput.exercisesPayloadPayload.setsPayload
+                /// Creates a new `exercisesPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - exerciseId:
+                ///   - supersetGroup: Exercises with the same group form a superset
+                ///   - restS: Rest after each set
+                ///   - notes:
+                ///   - sets:
+                public init(
+                    exerciseId: Swift.String,
+                    supersetGroup: Swift.Int? = nil,
+                    restS: Swift.Int? = nil,
+                    notes: Swift.String? = nil,
+                    sets: Components.Schemas.RoutineDataOutput.exercisesPayloadPayload.setsPayload
+                ) {
+                    self.exerciseId = exerciseId
+                    self.supersetGroup = supersetGroup
+                    self.restS = restS
+                    self.notes = notes
+                    self.sets = sets
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case exerciseId
+                    case supersetGroup
+                    case restS
+                    case notes
+                    case sets
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/exercises`.
+            public typealias exercisesPayload = [Components.Schemas.RoutineDataOutput.exercisesPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/RoutineDataOutput/exercises`.
+            public var exercises: Components.Schemas.RoutineDataOutput.exercisesPayload
+            /// Creates a new `RoutineDataOutput`.
+            ///
+            /// - Parameters:
+            ///   - folderId: A routine folder; null: not in a folder
+            ///   - name:
+            ///   - notes:
+            ///   - sortOrder:
+            ///   - exercises:
+            public init(
+                folderId: Swift.String? = nil,
+                name: Swift.String,
+                notes: Swift.String? = nil,
+                sortOrder: Swift.Int,
+                exercises: Components.Schemas.RoutineDataOutput.exercisesPayload
+            ) {
+                self.folderId = folderId
+                self.name = name
+                self.notes = notes
+                self.sortOrder = sortOrder
+                self.exercises = exercises
+            }
+            public enum CodingKeys: String, CodingKey {
+                case folderId
+                case name
+                case notes
+                case sortOrder
+                case exercises
             }
         }
         /// - Remark: Generated from `#/components/schemas/ActivityData`.

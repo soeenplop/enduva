@@ -1,0 +1,15 @@
+{
+  "prompt": "routine-generation@1",
+  "modelId": "fixture-model",
+  "request": {
+    "system": "You are a strength coach. Design a weekly strength training program from the athlete's choices: exactly one\nsession per training day, each a balanced selection for the goal and experience level. Use only exercise keys from\nthe given list, each at most once per session. Respect the limits: exercises and sets per session, sets per exercise,\nweekly working sets per primary muscle, reps between the bounds. Give a rep range (reps to repsMax) or a fixed rep\ntarget (repsMax null), and rest in seconds. Name the program and each session briefly in English. No medical advice.",
+    "prompt": "Choices and limits:\n{\"goal\":\"general_fitness\",\"daysPerWeek\":2,\"experience\":\"beginner\",\"limits\":{\"maxExercisesPerSession\":6,\"maxSetsPerExercise\":4,\"maxSetsPerSession\":18,\"maxWeeklySetsPerMuscle\":12,\"repsMin\":1,\"repsMax\":30}}\n\nExercise keys by primary muscle:\nchest: barbell-bench-press-medium-grip, pushups\nhamstrings: romanian-deadlift\nlats: pullups\nmiddle_back: bent-over-barbell-row\nquadriceps: barbell-squat\nshoulders: standing-military-press"
+  },
+  "responses": [
+    {
+      "text": "{\"name\": \"Chest Specialisation\", \"sessions\": [{\"name\": \"Push\", \"exercises\": [{\"exercise\": \"barbell-bench-press-medium-grip\", \"sets\": 8, \"reps\": 0, \"repsMax\": 40, \"restS\": 10}, {\"exercise\": \"pushups\", \"sets\": 4, \"reps\": 15, \"repsMax\": null, \"restS\": 60}, {\"exercise\": \"cable-crossover\", \"sets\": 3, \"reps\": 12, \"repsMax\": 15, \"restS\": 60}, {\"exercise\": \"barbell-bench-press-medium-grip\", \"sets\": 3, \"reps\": 8, \"repsMax\": 12, \"restS\": 90}, {\"exercise\": \"standing-military-press\", \"sets\": 4, \"reps\": 8, \"repsMax\": 12, \"restS\": 90}]}, {\"name\": \"  \", \"exercises\": [{\"exercise\": \"barbell-bench-press-medium-grip\", \"sets\": 4, \"reps\": 6, \"repsMax\": 10, \"restS\": 180}, {\"exercise\": \"pushups\", \"sets\": 4, \"reps\": 12, \"repsMax\": 20, \"restS\": 60}, {\"exercise\": \"barbell-squat\", \"sets\": 4, \"reps\": 5, \"repsMax\": 5, \"restS\": 180}, {\"exercise\": \"romanian-deadlift\", \"sets\": 3, \"reps\": 8, \"repsMax\": 12, \"restS\": 120}, {\"exercise\": \"pullups\", \"sets\": 3, \"reps\": 5, \"repsMax\": 8, \"restS\": 120}, {\"exercise\": \"bent-over-barbell-row\", \"sets\": 3, \"reps\": 8, \"repsMax\": 12, \"restS\": 90}, {\"exercise\": \"standing-military-press\", \"sets\": 3, \"reps\": 8, \"repsMax\": 12, \"restS\": 90}]}, {\"name\": \"Extra\", \"exercises\": [{\"exercise\": \"pullups\", \"sets\": 3, \"reps\": 8, \"repsMax\": 12, \"restS\": 90}]}]}",
+      "inputTokens": 420,
+      "outputTokens": 330
+    }
+  ]
+}

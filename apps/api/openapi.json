@@ -2762,7 +2762,7 @@
       "post": {
         "operationId": "regenerateActivityAnalysis",
         "summary": "Write the AI analysis (again)",
-        "description": "Queues a new analysis, replacing the current one when it is done. Idempotent while one is `pending`. Counts towards the daily AI quota. Needs the `health_data` and the AI training/coach consent.",
+        "description": "Queues a new analysis, replacing the current one when it is done. Idempotent while one is `pending`. Counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.",
         "parameters": [
           {
             "in": "path",
@@ -5710,6 +5710,114 @@
         }
       }
     },
+    "/v1/ai/routine-generations": {
+      "post": {
+        "operationId": "generateRoutines",
+        "summary": "Generate a weekly program of routines with AI",
+        "description": "One routine draft per training day from the library’s exercises for the equipment, within the volume limits of the experience level (invalid model output is repaired or rejected on the server). Nothing is saved. Synchronous: can take up to about two minutes. Counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutineGenerationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The program",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneratedProgram"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid choices",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_coach` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited` (too many requests, a generation of the user still running, or the server busy with others), or `ai_quota_exceeded`: today’s AI quota is used up",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable`, `auth_unavailable`, `ai_unavailable` (AI is switched off), or `ai_output_invalid` (the model gave no usable program for every training day; try again)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workouts": {
       "get": {
         "operationId": "listWorkouts",
@@ -8486,6 +8594,47 @@
           "failure"
         ]
       },
+      "RoutineGenerationRequest": {
+        "type": "object",
+        "properties": {
+          "goal": {
+            "type": "string",
+            "enum": [
+              "strength",
+              "hypertrophy",
+              "general_fitness"
+            ]
+          },
+          "daysPerWeek": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          },
+          "experience": {
+            "type": "string",
+            "enum": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ]
+          },
+          "equipment": {
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExerciseEquipment"
+            },
+            "description": "Available equipment; bodyweight exercises (`none`) are always allowed"
+          }
+        },
+        "required": [
+          "goal",
+          "daysPerWeek",
+          "experience",
+          "equipment"
+        ],
+        "additionalProperties": false
+      },
       "PrivacyZoneCreate": {
         "type": "object",
         "properties": {
@@ -9002,7 +9151,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, device_link_unavailable"
+            "description": "Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, device_link_unavailable"
           },
           "detail": {
             "type": "string"
@@ -11113,6 +11262,38 @@
           "reps"
         ]
       },
+      "GeneratedProgram": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "A name for the program, e.g. for a folder"
+          },
+          "routines": {
+            "minItems": 1,
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoutineDataOutput"
+            },
+            "description": "One routine per training day, unsaved, within the volume limits"
+          },
+          "prompt": {
+            "type": "string",
+            "description": "The prompt that wrote it, `<id>@<version>`"
+          },
+          "model": {
+            "type": "string",
+            "description": "The model that wrote it"
+          }
+        },
+        "required": [
+          "name",
+          "routines",
+          "prompt",
+          "model"
+        ]
+      },
       "WorkoutList": {
         "type": "object",
         "properties": {
@@ -12310,6 +12491,178 @@
           "records",
           "nextPage",
           "cursor"
+        ]
+      },
+      "RoutineDataOutput": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "default": null,
+            "description": "A routine folder; null: not in a folder",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "notes": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "sortOrder": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "exercises": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "exerciseId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "supersetGroup": {
+                  "default": null,
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "Exercises with the same group form a superset"
+                },
+                "restS": {
+                  "default": null,
+                  "description": "Rest after each set",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 3600
+                },
+                "notes": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "sets": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "$ref": "#/components/schemas/WorkoutSetKind"
+                      },
+                      "reps": {
+                        "default": null,
+                        "description": "Target reps, or the lower end of a range",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 10000
+                      },
+                      "repsMax": {
+                        "default": null,
+                        "description": "Upper end of a rep range",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 10000
+                      },
+                      "weightKg": {
+                        "default": null,
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 1000
+                      },
+                      "durationS": {
+                        "default": null,
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 1000000
+                      },
+                      "distanceM": {
+                        "default": null,
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 1000000
+                      },
+                      "rpe": {
+                        "default": null,
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 10,
+                        "multipleOf": 0.5
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "reps",
+                      "repsMax",
+                      "weightKg",
+                      "durationS",
+                      "distanceM",
+                      "rpe"
+                    ],
+                    "description": "A target set of a routine exercise"
+                  }
+                }
+              },
+              "required": [
+                "exerciseId",
+                "supersetGroup",
+                "restS",
+                "notes",
+                "sets"
+              ],
+              "description": "An exercise of a routine, in routine order"
+            }
+          }
+        },
+        "required": [
+          "folderId",
+          "name",
+          "notes",
+          "sortOrder",
+          "exercises"
         ]
       },
       "ActivityData": {
