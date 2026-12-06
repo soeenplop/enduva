@@ -119,14 +119,25 @@ public final class AuthModel {
 
     /// The `email` claim of a JWT, unverified (only for display and session identity); empty if there is none.
     nonisolated static func email(inAccessToken token: String) -> String {
+        claim("email", inAccessToken: token) ?? ""
+    }
+
+    /// The account's id (the access token's `sub`, unverified), known offline: the Watch opens its account's sync
+    /// store with it before it can reach the API. Nil when signed out.
+    public var accountId: UUID? {
+        tokens.flatMap { Self.claim("sub", inAccessToken: $0.accessToken) }.flatMap(UUID.init(uuidString:))
+    }
+
+    /// A string claim of a JWT, unverified.
+    nonisolated static func claim(_ name: String, inAccessToken token: String) -> String? {
         let parts = token.split(separator: ".")
-        guard parts.count == 3 else { return "" }
+        guard parts.count == 3 else { return nil }
         var payload = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
         payload += String(repeating: "=", count: (4 - payload.count % 4) % 4)
         guard let data = Data(base64Encoded: payload),
             let claims = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        else { return "" }
-        return claims["email"] as? String ?? ""
+        else { return nil }
+        return claims[name] as? String
     }
 
     /// The API refused the token (`401`, e.g. `device_revoked` after the account was deleted elsewhere): the session
