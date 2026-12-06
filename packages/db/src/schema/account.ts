@@ -193,6 +193,11 @@ export const deviceLinks = app.table(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     userId: userIdRef(),
+    /**
+     * The Auth session (`session_id` claim) of the iPhone that created the code. The code only redeems while that
+     * session still exists at Auth, so a sign-out at Auth also ends codes the API never got to delete.
+     */
+    authSessionId: uuid('auth_session_id').notNull(),
     /** Lower-case hex SHA-256 of the link code. The code itself is never stored. */
     codeHash: text('code_hash').notNull(),
     expiresAt: timestamptz('expires_at')

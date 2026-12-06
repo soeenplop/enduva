@@ -219,7 +219,8 @@ export const TABLE_CASES: readonly TableCase[] = [
     // Only app.consume_device_link() marks a code used; the API deletes used and replaced codes (ADR-0005).
     name: 'device_links',
     newRow: (userId) =>
-      sql`(user_id, code_hash) values (${userId}, encode(sha256(gen_random_uuid()::text::bytea), 'hex'))`,
+      sql`(user_id, auth_session_id, code_hash)
+          values (${userId}, gen_random_uuid(), encode(sha256(gen_random_uuid()::text::bytea), 'hex'))`,
     freshUser: undefined,
     access: {
       enduva_api: { insert: true, set: undefined, delete: true },

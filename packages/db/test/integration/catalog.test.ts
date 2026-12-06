@@ -141,6 +141,7 @@ describe('schema app', () => {
           where pronamespace = 'app'::regnamespace and pg_get_userbyid(proowner) <> 'enduva_owner'
             and oid not in ('app.auth_session_active()'::regprocedure, 'app.apple_subject()'::regprocedure,
                             'app.consume_device_link(text)'::regprocedure,
+                            'app.end_revoked_device_session()'::regprocedure,
                             'app.public_activity_share(text)'::regprocedure,
                             'app.submit_activity_import(uuid)'::regprocedure)
           union all
@@ -157,8 +158,10 @@ describe('schema app', () => {
   // (ADR-0003 → File import). The public share lookup is the fifth: owned by postgres to verify auth.users and look up
   // a single active share by high-entropy token without widening RLS on any table (task 1.10a). The Watch link-code
   // consume is the sixth: owned by postgres to find a code across users and read the account's email and status in
-  // auth.users for an exchange that has no session yet (ADR-0005).
-  it('has exactly six SECURITY DEFINER functions with a safe search path', async () => {
+  // auth.users for an exchange that has no session yet (ADR-0005). The seventh is the trigger that deletes a revoked
+  // device's session in auth.sessions, which only the migration role may write (ADR-0005 → Revocation); as a trigger
+  // function it has no EXECUTE grant.
+  it('has exactly seven SECURITY DEFINER functions with a safe search path', async () => {
     const rows = await query(
       sql`select p.oid::regprocedure::text as function, pg_get_userbyid(p.proowner)::text as owner, p.proconfig as config,
                  p.provolatile as volatility,
@@ -187,6 +190,13 @@ describe('schema app', () => {
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 'v',
         execute: ['enduva_api'],
+      },
+      {
+        function: 'app.end_revoked_device_session()',
+        owner: 'postgres',
+        config: ['search_path=pg_catalog, pg_temp'],
+        volatility: 'v',
+        execute: [],
       },
       {
         function: 'app.public_activity_share(text)',
@@ -341,7 +351,7 @@ describe('runtime role grants', () => {
       'enduva_api INSERT apple_tokens(client_id, refresh_token_ciphertext, user_id)',
       'enduva_api INSERT consents(consent_version, granted_source, purpose, user_id)',
       'enduva_api INSERT data_exports(user_id)',
-      'enduva_api INSERT device_links(code_hash, user_id)',
+      'enduva_api INSERT device_links(auth_session_id, code_hash, user_id)',
       'enduva_api INSERT devices(auth_session_id, kind, last_seen_at, name, user_id)',
       'enduva_api INSERT exercise_translations(aliases, exercise_id, instructions, locale, name)',
       'enduva_api INSERT exercises(equipment, force, mechanic, owner_user_id, primary_muscles, secondary_muscles, type)',
@@ -576,6 +586,21 @@ describe('runtime role grants', () => {
     expect(rows).toEqual([
       { table: 'app.consents', enabled: 'O' },
       { table: 'app.devices', enabled: 'O' },
+    ]);
+  });
+
+  it('end the Auth session of a device once it is revoked, and only then', async () => {
+    const rows = await query(
+      sql`select tgrelid::regclass::text as table, tgenabled as enabled, pg_get_triggerdef(oid) as definition
+          from pg_trigger where tgfoid = 'app.end_revoked_device_session()'::regprocedure`,
+    );
+    expect(rows).toEqual([
+      {
+        table: 'app.devices',
+        enabled: 'O',
+        definition:
+          'CREATE TRIGGER end_revoked_device_session AFTER UPDATE OF revoked_at ON app.devices FOR EACH ROW WHEN (((old.revoked_at IS NULL) AND (new.revoked_at IS NOT NULL))) EXECUTE FUNCTION app.end_revoked_device_session()',
+      },
     ]);
   });
 });
