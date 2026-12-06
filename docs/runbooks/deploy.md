@@ -140,6 +140,47 @@ Traefik that the configuration has no `accessLog` section (there is no field-exc
 On deploy, send a synthetic public share request (`GET https://api.enduva.de/v1/shares/<synthetic-token>`) and confirm
 Traefik's logs contain no line with the share path or token.
 
+### Request timeouts
+
+AI routine generation (`POST /v1/ai/routine-generations`, #414) is synchronous: the API makes up to two model calls of
+up to 60 s each, and the web page's server function waits up to 150 s for it. Every hop must keep such a request open
+for at least 180 s. The path is browser → Traefik (`app.enduva.de`) → `web` → `api` (`http://api:3000` on the stack's
+network, not through Traefik).
+
+| Hop | Limit | Where it is set |
+| --- | --- | --- |
+| `web` server (srvx on Node) | `requestTimeout` 300 s | `apps/web/server.mjs`, pinned at Node's default |
+| `web` → `api` | 150 s (`AbortSignal.timeout`) | `apps/web/src/strength/generate.functions.ts` |
+| `api` server (Express on Node) | `requestTimeout` 300 s | `HTTP_REQUEST_TIMEOUT_MS` in `apps/api/src/app.module.ts` |
+| `api` egress transaction | `transaction_timeout` 150 s | `AI_EGRESS_TX_TIMEOUT_MS` in `apps/api/src/ai/run.ts` |
+| Traefik → `web` | none by default (`forwardingTimeouts.responseHeaderTimeout` 0) | Dokploy → Web Server → Traefik |
+| Browser → Traefik | `respondingTimeouts.readTimeout` **60 s** by default since Traefik v3 | Dokploy → Web Server → Traefik |
+
+The compose has no Traefik labels of its own (Dokploy's Domains tab adds them), so only Traefik's static
+configuration in Dokploy can cut these requests. Traefik v3 defaults `readTimeout` to 60 s, and on an HTTP/1.1
+connection Go can cancel a request whose handler is still running once that deadline passes, so a generation would
+fail after 60 s. Once, in Dokploy → Web Server → Traefik (`traefik.yml`), set on the `websecure` entry point (and on
+`web`, if it serves anything besides the HTTPS redirect):
+
+```yaml
+entryPoints:
+  websecure:
+    transport:
+      respondingTimeouts:
+        readTimeout: 180s
+```
+
+Keep `writeTimeout` unset (0) or at least `180s`, and don't set `forwardingTimeouts.responseHeaderTimeout` below
+`180s`. Static configuration only applies after a restart: reload Traefik in Dokploy. Check it with
+`docker exec dokploy-traefik cat /etc/traefik/traefik.yml`, then generate a program on `app.enduva.de` with a
+synthetic account and confirm a slow one (over 60 s) still arrives.
+
+The `enduva.de` DNS records point straight at the Dokploy server. They must stay DNS-only: a CDN proxy in front
+(e.g. Cloudflare's, which ends a request after 100 s) would cut generations off as well.
+
+A deploy that replaces `web` or `api` ends a generation in flight (srvx drains for 5 s on `SIGTERM`); the user sees an
+error and can retry.
+
 ### Tile proxy
 
 `tiles.enduva.de` (task 0.12f, deploy README → Tile proxy) is part of the compose. Once, **before** the PR that adds
