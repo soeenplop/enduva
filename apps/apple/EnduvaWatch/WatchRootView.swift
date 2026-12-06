@@ -1,21 +1,27 @@
 import EnduvaKit
 import SwiftUI
 
-/// The Watch home after the Stitch "Enduva Nordic — Apple Watch" screen: the status line, the form and week tile and
-/// the next-session card. There is no data on the Watch yet, so the tiles show a dash and the card says what is coming
+/// The Watch home after the Stitch "Enduva Nordic — Apple Watch" screen: the status line, the form and week tile,
+/// the next-session card and the start of a Watch-only strength workout (task 2.8b), which then fills the screen. There is no data on the Watch yet, so the tiles show a dash and the card says what is coming
 /// instead of a sample workout. Without its own device session (ADR-0005) it asks the user to sign in on the iPhone.
 /// In the dark Fjord palette (the Watch is dark only, so `Palette` always resolves its dark values here;
 /// `AccentColor` is the dark `primary`).
 struct WatchRootView: View {
     let device: WatchDeviceSession
+    let workouts: WatchWorkoutModel
+    let recorder: HealthWorkoutRecorder
     /// Asks the iPhone for a link code again.
     let requestLink: () -> Void
 
     var body: some View {
-        if device.isSignedIn {
-            home
-        } else {
+        if !device.isSignedIn {
             LinkView(status: device.status, requestLink: requestLink)
+        } else if workouts.active != nil {
+            WatchWorkoutView(model: workouts, heartRate: recorder.heartRate)
+        } else {
+            home
+                .sheet(item: Bindable(workouts).finished) { WorkoutSummarySheet(workout: $0) }
+                .task { await workouts.load() }
         }
     }
 
@@ -50,6 +56,8 @@ struct WatchRootView: View {
                     .background(Palette.surface, in: .rect(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.border))
                     .accessibilityElement(children: .combine)
+                    NavigationLink("watch.workout.start") { RoutinePickerView(model: workouts) }
+                        .tint(Palette.primary)
                     NavigationLink("licenses.title") {
                         LicensesList().navigationTitle(Text("licenses.title"))
                     }

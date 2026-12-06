@@ -14,19 +14,40 @@ final class FakeRecorder: WorkoutSessionRecorder {
 
     struct Refused: Error {}
 
-    private(set) var starts = 0
+    struct SessionEnded: Error {}
 
-    func start(workoutId: UUID, at date: Date) async throws {
+    private(set) var starts = 0
+    /// Set: a start or end waits here until `release()`, as HealthKit's authorization or save can.
+    var holds = false
+    private(set) var held: CheckedContinuation<Void, Never>?
+
+    func start(workoutId: UUID, at date: Date, ticket: SessionTicket) async throws {
         starts += 1
         if refuses { throw Refused() }
+        await hold()
+        // Like the HealthKit session: created only while the start's own session is current.
+        guard ticket.isCurrent else { throw SessionEnded() }
         started = (workoutId, date)
         isRecording = true
     }
 
     func end(at date: Date) async -> RecordedHealth {
+        await hold()
         endedAt = date
         isRecording = false
         return outcome
+    }
+
+    func untilHeld() async { while held == nil { await Task.yield() } }
+
+    func release() {
+        held?.resume()
+        held = nil
+    }
+
+    private func hold() async {
+        guard holds else { return }
+        await withCheckedContinuation { held = $0 }
     }
 
     private(set) var discarded = false
@@ -71,6 +92,15 @@ final class FakeRecorder: WorkoutSessionRecorder {
         try await logger.finishOnWatch(id, recorder: recorder)
         let finished = try #require(try await logger.workout(id)?.workout)
         #expect(recorder.endedAt == nil && finished.endedAt != nil && finished.healthkitStatus == .lost)
+    }
+
+    @Test func aStartRequestedInASessionThatEndedStartsNoHealthSession() async throws {
+        let generation = SessionGeneration()
+        let ticket = generation.ticket
+        generation.advance()
+        let id = try await logger.startOnWatch(title: "Legs", routine: nil, recorder: recorder, ticket: ticket)
+        #expect(recorder.started == nil && !recorder.isRecording)
+        #expect(try await logger.workout(id)?.workout.healthkitStatus == .lost)
     }
 
     @Test func tagsTheHealthWorkoutWithTheEnduvaWorkoutAndTheWatchsSession() {

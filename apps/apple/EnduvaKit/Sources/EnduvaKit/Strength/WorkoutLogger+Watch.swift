@@ -5,8 +5,10 @@ import Foundation
 public protocol WorkoutSessionRecorder: AnyObject {
     /// Whether a session runs, so a workout resumed after a relaunch without one isn't ended through it.
     var isRecording: Bool { get }
-    /// Starts the session for the Enduva workout `workoutId`; throws when Health is unavailable or refused.
-    func start(workoutId: UUID, at date: Date) async throws
+    /// Starts the session for the Enduva workout `workoutId`; throws when Health is unavailable or refused, or once the
+    /// Enduva session of `ticket` (the one the start was requested in) has ended: checked when the HealthKit session is
+    /// created, so a start that waited past a wipe never records into the next session.
+    func start(workoutId: UUID, at date: Date, ticket: SessionTicket) async throws
     /// Ends the session at `date` and saves the `HKWorkout` once, tagged with the Enduva workout id: `saved` with its
     /// UUID and the heart rate, or `lost` when the save failed.
     func end(at date: Date) async -> RecordedHealth
@@ -17,15 +19,16 @@ public protocol WorkoutSessionRecorder: AnyObject {
 extension WorkoutLogger {
     /// Starts a Watch-only workout and its workout session. The Enduva workout is written first and stays intact
     /// whatever happens to the session; a session that doesn't start is reported `lost`, the explicit signal that lets
-    /// the iPhone save to Health instead (task 2.9).
+    /// the iPhone save to Health instead (task 2.9). `ticket` is the session the start was requested in.
     @MainActor @discardableResult
     public func startOnWatch(
-        title: String, routine: SyncItem<RoutineData>?, recorder: any WorkoutSessionRecorder
+        title: String, routine: SyncItem<RoutineData>?, recorder: any WorkoutSessionRecorder,
+        ticket: SessionTicket = .unbound
     ) async throws -> UUID {
         let id = try await start(title: title, routine: routine, recording: .watchOnly)
         let startedAt = try await workout(id)?.workout.startedAt ?? now()
         do {
-            try await recorder.start(workoutId: id, at: startedAt)
+            try await recorder.start(workoutId: id, at: startedAt, ticket: ticket)
         } catch {
             try await recordHealth(id, RecordedHealth(status: .lost))
         }

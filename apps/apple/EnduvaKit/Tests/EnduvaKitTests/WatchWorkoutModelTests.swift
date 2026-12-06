@@ -86,6 +86,75 @@ extension APIClientTests {
         _ = await (finish, again)
         #expect(model.finished?.isFinished == true && model.active == nil)
     }
+
+    @Test func theSessionsEndForgetsItsWorkoutSoARelinkedWatchStartsFresh() async throws {
+        let (store, auth) = watchStore(sync: FakeSyncServer())
+        let routineId = try await #require(store.open()).logger.engine.create(RoutineEntity.self, routine(.v7()))
+        let model = WatchWorkoutModel(store: store, recorder: FakeRecorder())
+        auth.onSessionEnded = {
+            store.wipe()
+            model.reset()
+        }
+        await model.load()
+        await model.start(try #require(model.routines.first { $0.id == routineId }))
+        let active = try #require(model.active)
+        let (exercise, open) = try #require(active.current)
+        await model.complete(try #require(exercise.sets[safe: open ?? -1]), weightKg: 50, reps: 5, in: exercise)
+        let ticket = try #require(store.open()).ticket
+        #expect(model.restEnds != nil && ticket.isCurrent)
+
+        auth.sessionRejected(auth.sessionId)
+        #expect(model.active == nil && model.routines.isEmpty && model.restEnds == nil && model.finished == nil)
+        // Work of the ended session that resumes now is dropped.
+        #expect(!ticket.isCurrent)
+        await model.load()
+        #expect(model.active == nil)
+    }
+
+    @Test func aFinishInFlightAtTheSessionsEndDoesNotBringItsSummaryBack() async throws {
+        let (store, auth) = watchStore(sync: FakeSyncServer())
+        let routineId = try await #require(store.open()).logger.engine.create(RoutineEntity.self, routine(.v7()))
+        let recorder = FakeRecorder()
+        let model = WatchWorkoutModel(store: store, recorder: recorder)
+        auth.onSessionEnded = {
+            store.wipe()
+            model.reset()
+        }
+        await model.load()
+        await model.start(try #require(model.routines.first { $0.id == routineId }))
+        let (exercise, open) = try #require(model.active?.current)
+        await model.complete(try #require(exercise.sets[safe: open ?? -1]), weightKg: 50, reps: 5, in: exercise)
+
+        recorder.holds = true
+        let finish = Task { await model.finish() }
+        await recorder.untilHeld()
+        auth.sessionRejected(auth.sessionId)
+        recorder.release()
+        await finish.value
+        #expect(model.finished == nil && model.active == nil && model.restEnds == nil && !model.failed)
+    }
+
+    @Test func aStartWaitingAtTheSessionsEndStartsNoHealthSessionInTheNext() async throws {
+        let (store, auth) = watchStore(sync: FakeSyncServer())
+        let routineId = try await #require(store.open()).logger.engine.create(RoutineEntity.self, routine(.v7()))
+        let recorder = FakeRecorder()
+        let model = WatchWorkoutModel(store: store, recorder: recorder)
+        auth.onSessionEnded = {
+            store.wipe()
+            model.reset()
+        }
+        await model.load()
+        let routine = try #require(model.routines.first { $0.id == routineId })
+
+        recorder.holds = true
+        let start = Task { await model.start(routine) }
+        await recorder.untilHeld()
+        auth.sessionRejected(auth.sessionId)
+        recorder.release()
+        await start.value
+        #expect(recorder.started == nil && !recorder.isRecording)
+        #expect(model.active == nil && !model.failed)
+    }
 }
 
 extension Array {

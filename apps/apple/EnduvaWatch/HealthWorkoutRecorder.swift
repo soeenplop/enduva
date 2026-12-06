@@ -21,8 +21,9 @@ final class HealthWorkoutRecorder: NSObject, WorkoutSessionRecorder {
     @ObservationIgnored private let ending = SingleFlight<RecordedHealth>()
 
     struct Unavailable: Error {}
+    struct SessionEnded: Error {}
 
-    func start(workoutId: UUID, at date: Date) async throws {
+    func start(workoutId: UUID, at date: Date, ticket: SessionTicket) async throws {
         guard HKHealthStore.isHealthDataAvailable() else { throw Unavailable() }
         try await store.requestAuthorization(
             toShare: [HKObjectType.workoutType()],
@@ -30,7 +31,12 @@ final class HealthWorkoutRecorder: NSObject, WorkoutSessionRecorder {
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .traditionalStrengthTraining
         configuration.locationType = .indoor
-        let session = try HKWorkoutSession(healthStore: store, configuration: configuration)
+        // Created only while the session the start was requested in is current, never for the next one.
+        guard
+            let session = try ticket.ifCurrent({
+                try HKWorkoutSession(healthStore: store, configuration: configuration)
+            })
+        else { throw SessionEnded() }
         let builder = session.associatedWorkoutBuilder()
         builder.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: configuration)
         builder.delegate = self
@@ -40,6 +46,7 @@ final class HealthWorkoutRecorder: NSObject, WorkoutSessionRecorder {
             try await builder.beginCollection(at: date)
             try await builder.addMetadata(
                 HealthKitMetadataKeys.watchRecording(workoutId: workoutId, session: sessionId))
+            guard ticket.isCurrent else { throw SessionEnded() }
         } catch {
             // The caller reports the recording lost: nothing of this session may keep running or be saved.
             session.end()
