@@ -27,14 +27,14 @@ const small = `${controlClass} w-24`;
 
 type Status = 'idle' | 'pending' | 'invalid' | 'consent' | 'failed';
 
-/** The current time, every second. */
+/** The current time, every second, and a way to refresh it at once. */
 function useNow() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  return now;
+  return [now, () => setNow(Date.now())] as const;
 }
 
 /** Disables every control inside while `locked`, without a box of its own. */
@@ -56,7 +56,7 @@ export function WorkoutLogger({
 }: Readonly<{ userId: string; workout: LogWorkout; onChange: (workout: LogWorkout | null) => void }>) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const now = useNow();
+  const [now, refreshNow] = useNow();
   const [restEnds, setRestEnds] = useState<number | null>(null);
   const [status, setStatus] = useState<Status>('idle');
   const [discarding, setDiscarding] = useState(false);
@@ -64,9 +64,15 @@ export function WorkoutLogger({
   // Finish pushes a snapshot and then drops the draft, so nothing may change it while the push is pending.
   const locked = status === 'pending';
 
+  /** Moves the rest's end, refreshing the clock so the countdown starts from the new value. */
+  function restUntil(change: (ends: number | null) => number | null) {
+    refreshNow();
+    setRestEnds(change);
+  }
+
   function toggle(exercise: LogExercise, setId: string, done: boolean) {
     onChange(updateSet(workout, exercise.id, setId, { completedAt: done ? new Date().toISOString() : null }));
-    setRestEnds(done ? Date.now() + restAfter(exercise) * 1000 : null);
+    restUntil(() => (done ? Date.now() + restAfter(exercise) * 1000 : null));
   }
 
   async function finish() {
@@ -114,10 +120,10 @@ export function WorkoutLogger({
           <p role="timer" className="flex-1 text-lead font-bold">
             {m.log_rest({ time: formatClock(rest) })}
           </p>
-          <button type="button" className={secondaryButton} onClick={() => setRestEnds((e) => (e ?? 0) - 15_000)}>
+          <button type="button" className={secondaryButton} onClick={() => restUntil((e) => (e ?? 0) - 15_000)}>
             {m.log_rest_less()}
           </button>
-          <button type="button" className={secondaryButton} onClick={() => setRestEnds((e) => (e ?? 0) + 15_000)}>
+          <button type="button" className={secondaryButton} onClick={() => restUntil((e) => (e ?? 0) + 15_000)}>
             {m.log_rest_more()}
           </button>
           <button type="button" className={secondaryButton} onClick={() => setRestEnds(null)}>
