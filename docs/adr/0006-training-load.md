@@ -95,7 +95,10 @@ each session. Set-level RPE/RIR and heart rate are not used (yet).
 Workouts logged before this task get their loads from a one-off marker per user (`workout_load_backfill`), not from a
 `training_load_recompute` request: migrations run before the new images, so the old worker would drain such a request
 without knowing workout loads. Only the strength-aware job reads the marker; it computes every missing or stale
-workout load, including ones the old API wrote during the deploy, and the series from the first of them on.
+workout load, including ones the old API wrote during the deploy, and rewrites the series from the user's first workout
+on even when all loads are current, since the old worker may have drained a request of the new API and written a
+series without strength sessions. Without health-data consent it reads no health data and turns the marker into a
+recompute request from the start, worked after a new grant.
 
 ### Estimates (`activity_load.is_estimate`)
 

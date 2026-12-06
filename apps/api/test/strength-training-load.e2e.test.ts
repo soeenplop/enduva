@@ -12,7 +12,11 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { type Storage, supabaseStorage } from '../src/storage/storage.js';
-import { backfillUserWorkoutLoads, recomputeUserLoad } from '../src/training-load/recompute.js';
+import {
+  backfillUserWorkoutLoads,
+  recomputeConsentedUserLoad,
+  recomputeUserLoad,
+} from '../src/training-load/recompute.js';
 import { activityData } from './activity-fixtures.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
 import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
@@ -216,5 +220,46 @@ describe.skipIf(auth === undefined)('strength training load (e2e, local Supabase
                  (select count(*) from app.training_load_recompute where user_id = ${user.userId})::int as requests`,
     );
     expect(left.rows[0]).toEqual({ markers: 0, requests: 0 });
+  });
+
+  it('rewrites an activity-only series an older worker left although every workout load is current', async () => {
+    const user = await newUser();
+    const date = daysAgo(3);
+    await push(user, 'workout', randomUUID(), workout(date));
+    // The new API wrote a current load and a request; the old worker drained it and wrote the series without workouts.
+    await recompute(user);
+    await admin.execute(sql`update app.daily_training_load set load = 0, ctl = 0, atl = 0, tsb = 0
+                            where user_id = ${user.userId}`);
+    await admin.execute(sql`insert into app.workout_load_backfill (user_id) values (${user.userId})`);
+
+    await backfillUserWorkoutLoads(worker, storage, user.userId);
+    expect(day(await seriesOf(user), date).load).toBe(100);
+  });
+
+  it('only queues a request for the marker of a user without health-data consent, worked after a new grant', async () => {
+    const user = await newUser();
+    const date = daysAgo(2);
+    const id = randomUUID();
+    await push(user, 'workout', id, workout(date));
+    await admin.execute(sql`delete from app.workout_load where workout_id = ${id}`);
+    await admin.execute(sql`delete from app.training_load_recompute where user_id = ${user.userId}`);
+    await admin.execute(sql`insert into app.workout_load_backfill (user_id) values (${user.userId})`);
+    const consent = (body: object) =>
+      http(app).put('/v1/me/consents/health_data').set('authorization', bearer(user)).send(body);
+    expect((await consent({ granted: false, source: 'web' })).status).toBe(200);
+
+    await backfillUserWorkoutLoads(worker, storage, user.userId);
+    expect(await loadOf(id)).toBeUndefined();
+    const left = await admin.execute(
+      sql`select (select count(*) from app.workout_load_backfill where user_id = ${user.userId})::int as markers,
+                 (select from_date::text from app.training_load_recompute where user_id = ${user.userId}) as "from"`,
+    );
+    expect(left.rows[0]).toEqual({ markers: 0, from: '-infinity' });
+
+    const grant = { granted: true, consentVersion: consentVersions.health_data, source: 'web' };
+    expect((await consent(grant)).status).toBe(200);
+    expect(await recomputeConsentedUserLoad(worker, storage, user.userId)).toBe(true);
+    expect(await loadOf(id)).toMatchObject({ load: 100, date });
+    expect(day(await seriesOf(user), date).load).toBe(100);
   });
 });

@@ -159,19 +159,19 @@ export function recomputeConsentedUserLoad(db: Database, storage: Storage, userI
 
 /**
  * Works the workout-load backfill marker of `userId` (task 2.12, …_strength_training_load_backfill
- * migration) in its own transaction, then removes it. With an active `health_data` consent it requests the series from
- * the first live workout whose load is missing or stale and works that request at once, so an older worker can't
- * drain it in between; without one it leaves a request for the job to work after a new grant.
+ * migration) in its own transaction, then removes it. With an active `health_data` consent it rewrites the series from
+ * the user's first live workout on, computing missing or stale workout loads, and works that request at once so an
+ * older worker can't drain it in between. The series is rewritten even when every load is current: an older worker may
+ * have drained a request the new API wrote and left a series without strength sessions. Without the consent it reads
+ * no health data and only turns the marker into a request from the start, which the job works after a new grant.
  */
 export function backfillUserWorkoutLoads(db: Database, storage: Storage, userId: string): Promise<void> {
   return withWorkerTx(db, userId, async (tx) => {
     if (await hasActiveConsent(tx, 'health_data')) {
       const from = (
         await tx.execute<{ from: string | null }>(
-          sql`select min(app.local_date(w.started_at, w.time_zone))::text as from
-              from app.workouts w left join app.workout_load l on l.workout_id = w.id
-              where w.deleted_at is null
-                and (l.workout_id is null or l.local_date is null or l.workout_version <> w.version)`,
+          sql`select min(app.local_date(started_at, time_zone))::text as from from app.workouts
+              where deleted_at is null`,
         )
       ).rows[0]!.from;
       if (from !== null) {
@@ -179,8 +179,7 @@ export function backfillUserWorkoutLoads(db: Database, storage: Storage, userId:
         await recomputeUserLoad(tx, storage, userId);
       }
     } else {
-      const { rows } = await tx.execute(sql`select 1 from app.workouts where deleted_at is null limit 1`);
-      if (rows.length > 0) await requestRecompute(tx, '-infinity');
+      await requestRecompute(tx, '-infinity');
     }
     await tx.execute(sql`delete from app.workout_load_backfill where user_id = app.current_user_id()`);
   });
