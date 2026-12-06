@@ -23,6 +23,7 @@ struct StrengthView: View {
                 if !model.routines.isEmpty { routines }
             }
             if model.failed { NoteBox(text: "workout.failed") }
+            if !model.loggedExercises.isEmpty { progress }
             history
         }
         .navigationTitle(Text("strength.title"))
@@ -57,6 +58,27 @@ struct StrengthView: View {
         }
     }
 
+    /// The logged exercises, each opening its records and charts.
+    private var progress: some View {
+        FjordCard(spacing: 8) {
+            CardTitle(text: "strength.progress")
+            ForEach(model.loggedExercises, id: \.self) { id in
+                let name = model.names[id] ?? String(localized: "workout.exercise.unknown")
+                NavigationLink {
+                    ExerciseProgressView(name: name, progress: model.progress(of: id))
+                } label: {
+                    Label {
+                        Text(verbatim: name)
+                    } icon: {
+                        Image(systemName: "chart.line.uptrend.xyaxis")
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                .accessibilityIdentifier("strength.progress.exercise")
+            }
+        }
+    }
+
     @ViewBuilder private var history: some View {
         CardTitle(text: "strength.history")
         if model.history.isEmpty {
@@ -85,6 +107,15 @@ struct StrengthView: View {
 }
 
 enum WorkoutFormat {
+    /// A weight in kg with up to one decimal, e.g. "112.5 kg".
+    static func weight(_ kg: Double) -> String {
+        Measurement(value: kg, unit: UnitMass.kilograms)
+            .formatted(
+                .measurement(
+                    width: .abbreviated, usage: .asProvided,
+                    numberFormatStyle: .number.precision(.fractionLength(0...1))))
+    }
+
     /// A volume in kg, e.g. "1,250 kg".
     static func volume(_ kg: Double) -> String {
         Measurement(value: kg, unit: UnitMass.kilograms)

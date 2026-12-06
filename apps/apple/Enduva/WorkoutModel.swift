@@ -58,6 +58,18 @@ final class WorkoutModel {
 
     func name(of exercise: LoggedExercise) -> String? { exercise.exerciseId.flatMap { names[$0] } }
 
+    /// The catalog exercises of the finished workouts, most recently done first: the ones with progress to show.
+    var loggedExercises: [UUID] {
+        var seen = Set<UUID>()
+        return history.flatMap(\.exercises).filter { $0.sets.contains(where: \.isCompleted) }
+            .compactMap(\.exerciseId).filter { seen.insert($0).inserted }
+    }
+
+    /// The exercise's per-workout bests and records over the finished workouts on this device.
+    func progress(of exerciseId: UUID) -> ExerciseProgress {
+        ExerciseProgress(exerciseId: exerciseId, history: history)
+    }
+
     func start(_ routine: SyncItem<RoutineData>?, title: String) async {
         await change { _ = try await $0.start(title: routine?.payload.name ?? title, routine: routine) }
     }
