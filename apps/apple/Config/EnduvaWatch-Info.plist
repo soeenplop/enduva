@@ -15,6 +15,11 @@
 	<string>$(ENDUVA_TURNSTILE_SITE_KEY)</string>
 	<key>EnduvaOAuthCallbackURL</key>
 	<string>$(ENDUVA_OAUTH_CALLBACK_URL)</string>
+	<!-- A running workout session keeps the app running with the screen off (task 2.8b). -->
+	<key>WKBackgroundModes</key>
+	<array>
+		<string>workout-processing</string>
+	</array>
 	<!-- Only standard HTTPS (and the OS's own cryptography): exempt from export documentation in App Store Connect. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
