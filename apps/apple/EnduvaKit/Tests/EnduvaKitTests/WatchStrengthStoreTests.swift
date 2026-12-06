@@ -21,7 +21,7 @@ private func consents(healthData granted: Bool) -> String {
 /// In the API suite: each test has its own `APIStub.Server`, which answers the consent reads; sync goes to a
 /// `FakeSyncServer`.
 extension APIClientTests {
-    private func watchStore(
+    func watchStore(
         sync: FakeSyncServer, deleted: @escaping (UUID) -> Void = { _ in },
         defaults: UserDefaults = UserDefaults(suiteName: UUID().uuidString)!
     ) -> (WatchStrengthStore, AuthModel) {

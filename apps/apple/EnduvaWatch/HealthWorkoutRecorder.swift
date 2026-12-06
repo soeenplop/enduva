@@ -60,6 +60,12 @@ final class HealthWorkoutRecorder: NSObject, WorkoutSessionRecorder {
         }
     }
 
+    func discard() {
+        session?.end()
+        builder?.discardWorkout()
+        reset()
+    }
+
     private func summary(
         of builder: HKLiveWorkoutBuilder, status: WorkoutData.healthkitStatusPayload, workout: UUID?
     ) -> RecordedHealth {

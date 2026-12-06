@@ -19,9 +19,6 @@ final class WorkoutModel {
     /// The workout just finished, for the summary.
     var finished: LoggedWorkout?
 
-    /// The rest after a set when the routine names none.
-    static let defaultRest: TimeInterval = 90
-
     @ObservationIgnored let logger: WorkoutLogger
     /// Weight and reps typed into a set row but not saved yet, by set id. Actions that read or copy sets save them
     /// first (`saveDrafts`), so they never work on stale values.
@@ -167,10 +164,7 @@ final class WorkoutModel {
 
     /// The rest the workout's routine sets for this exercise, or the default.
     func rest(for exercise: LoggedExercise) -> TimeInterval {
-        let routineId = active?.workout.routineId.flatMap(UUID.init(uuidString:))
-        let routine = routines.first { $0.id == routineId }
-        let planned = routine?.payload.exercises.first { UUID(uuidString: $0.exerciseId) == exercise.exerciseId }
-        return planned?.restS.map(TimeInterval.init) ?? Self.defaultRest
+        active?.rest(for: exercise, routines: routines) ?? LoggedWorkout.defaultRest
     }
 
     /// Ends the workout and returns it as finished, for the summary.

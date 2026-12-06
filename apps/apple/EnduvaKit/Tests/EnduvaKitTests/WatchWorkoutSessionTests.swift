@@ -25,6 +25,13 @@ final class FakeRecorder: WorkoutSessionRecorder {
         isRecording = false
         return outcome
     }
+
+    private(set) var discarded = false
+
+    func discard() {
+        discarded = true
+        isRecording = false
+    }
 }
 
 /// A Watch-only workout with its HealthKit session: the Enduva workout comes first and stays intact.

@@ -10,6 +10,8 @@ public protocol WorkoutSessionRecorder: AnyObject {
     /// Ends the session at `date` and saves the `HKWorkout` once, tagged with the Enduva workout id: `saved` with its
     /// UUID and the heart rate, or `lost` when the save failed.
     func end(at date: Date) async -> RecordedHealth
+    /// Ends the session without saving anything to Health (the workout was discarded).
+    func discard()
 }
 
 extension WorkoutLogger {

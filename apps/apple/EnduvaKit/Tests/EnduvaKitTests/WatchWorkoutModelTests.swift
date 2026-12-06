@@ -1,0 +1,96 @@
+import Foundation
+import Testing
+
+@testable import EnduvaKit
+
+/// In the API suite (its stub answers the consent reads): the Watch's logging from a routine to the synced workout.
+extension APIClientTests {
+    private func routine(_ exercise: UUID) -> RoutineData {
+        RoutineData(
+            name: "Legs",
+            exercises: [
+                .init(
+                    exerciseId: exercise.wire, restS: 120,
+                    sets: [RoutineTargetSet(kind: .normal, reps: 5, weightKg: 100)])
+            ])
+    }
+
+    @Test func theWatchLogsARoutineWorkoutWithRestAndSyncsItWhenFinished() async throws {
+        server.answer = (200, #"{"consents":[]}"#)
+        let sync = FakeSyncServer()
+        let (store, _) = watchStore(sync: sync)
+        let squat = UUID.v7()
+        let routineId = try await #require(store.open()).logger.engine.create(RoutineEntity.self, routine(squat))
+        let recorder = FakeRecorder()
+        let at = Date(timeIntervalSince1970: 1_800_000_000)
+        let model = WatchWorkoutModel(store: store, recorder: recorder, now: { at })
+        await model.load()
+        #expect(model.routines.map(\.id) == [routineId])
+
+        await model.start(try #require(model.routines.first))
+        let active = try #require(model.active)
+        #expect(active.workout.source == .watch && recorder.started?.workoutId == active.id)
+        let (exercise, open) = try #require(active.current)
+        let set = try #require(exercise.sets[safe: open ?? -1])
+        #expect(set.data.weightKg == 100 && set.data.reps == 5)
+
+        await model.complete(set, weightKg: 102.5, reps: 6, in: exercise)
+        #expect(model.restEnds == at.addingTimeInterval(120))
+        let done = try #require(model.active?.sets.first?.data)
+        #expect(done.weightKg == 102.5 && done.reps == 6 && done.completedAt == at)
+        #expect(model.active?.current?.openSet == nil)
+        model.extendRest(by: -150)
+        #expect(model.restEnds == at)
+        model.skipRest()
+        #expect(model.restEnds == nil)
+
+        server.answer = (
+            200,
+            #"{"consents":[{"purpose":"health_data","granted":true,"consentVersion":"2026-11-draft","#
+                + #""grantedAt":"2026-11-29T10:00:00.000Z","currentVersion":"2026-11-draft"}]}"#
+        )
+        await model.finish()
+        #expect(model.active == nil && model.finished?.id == active.id && model.finished?.isFinished == true)
+        #expect(model.finished?.workout.healthkitStatus == .saved)
+        #expect(await sync.rows.keys.contains { $0.entity == WorkoutEntity.key && $0.id == active.id })
+    }
+
+    @Test func discardingDropsTheSessionWithoutAHealthWorkout() async throws {
+        let (store, _) = watchStore(sync: FakeSyncServer())
+        let routineId = try await #require(store.open()).logger.engine.create(RoutineEntity.self, routine(.v7()))
+        let recorder = FakeRecorder()
+        let model = WatchWorkoutModel(store: store, recorder: recorder)
+        await model.load()
+        await model.start(try #require(model.routines.first { $0.id == routineId }))
+        #expect(model.active != nil)
+        await model.discard()
+        #expect(model.active == nil && recorder.discarded && recorder.endedAt == nil)
+    }
+}
+
+extension Array {
+    fileprivate subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
+}
+
+@Suite struct LoggedWorkoutRestTests {
+    @Test func theRestComesFromTheWorkoutsRoutineOrTheDefault() {
+        let squat = UUID.v7()
+        let routine = SyncItem(
+            id: .v7(), version: 1,
+            payload: RoutineData(name: "Legs", exercises: [.init(exerciseId: squat.wire, restS: 150, sets: [])]),
+            pending: false)
+        let exercise = LoggedExercise(
+            id: .v7(), data: WorkoutExerciseData(workoutId: UUID.v7().wire, exerciseId: squat.wire, sortOrder: 0),
+            sets: [])
+        func workout(routine id: UUID?) -> LoggedWorkout {
+            LoggedWorkout(
+                id: .v7(),
+                workout: WorkoutData(
+                    routineId: id?.wire, title: "Legs", startedAt: .now, timeZone: "UTC", source: .watch,
+                    recordingMode: .watch_only, healthkitSaveOwner: .watch),
+                exercises: [exercise])
+        }
+        #expect(workout(routine: routine.id).rest(for: exercise, routines: [routine]) == 150)
+        #expect(workout(routine: nil).rest(for: exercise, routines: [routine]) == LoggedWorkout.defaultRest)
+    }
+}
