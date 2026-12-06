@@ -173,6 +173,16 @@ public actor SyncEngine: ModelActor {
         return true
     }
 
+    /// `modify`, then the queued mutations of `entities`, in the same actor turn: nothing (e.g. a push already in
+    /// flight) can send and drain the change, or what came before it, in between. Nil when the row doesn't exist.
+    public func modifyCapturing<E: SyncEntity>(
+        _: E.Type, id: UUID, pending entities: Set<String>, _ change: @Sendable (inout E.Payload) -> Bool
+    ) throws -> [SyncMutation]? {
+        guard try item(E.self, id: id) != nil else { return nil }
+        try modify(E.self, id: id, change)
+        return try pendingMutations(of: entities)
+    }
+
     public func delete<E: SyncEntity>(_: E.Type, id: UUID) throws {
         try write { try stageDelete(E.key, id: id) }
     }

@@ -133,6 +133,27 @@ import Testing
         #expect(try await watch.workout(id)?.workout.endedAt == clock.now)
     }
 
+    @MainActor @Test func aFinishCapturedDuringAPushInFlightStillCarriesTheWorkoutAndItsAttach() async throws {
+        // The iPhone starts a mirrored workout; the Watch's session waits, the first attach never reached it.
+        let id = try await phone.start(title: "Push", recording: .mirroredFromPhone)
+        let recorder = FakeRecorder()
+        recorder.startUnbound()
+        // A sync is already pushing when the user finishes: it would drain the create and the finish right after.
+        await server.holdNextPush()
+        let sync = Task { [phone] in await phone.engine.sync() }
+        await server.untilPushHeld()
+        clock.advance(days: 1.0 / 24)
+        let message = try await phone.finish(id, message: id)
+        await server.releasePush()
+        #expect(await sync.value == .synced)
+        #expect(try await phone.engine.pendingCount() == 0)
+        // The queued message alone (the Watch has no API access) creates, attaches, ends and saves at the phone's time.
+        #expect(message.attachedWorkout == id && message.changes.filter { $0.entityId == id }.count == 2)
+        try await watch.receiveOnWatch(message, recorder: recorder)
+        let workout = try #require(try await watch.workout(id)?.workout)
+        #expect(recorder.endedAt == clock.now && workout.endedAt == clock.now && workout.healthkitStatus == .saved)
+    }
+
     @Test func aMessageOfAnotherAccountIsDropped() async throws {
         // Queued under account A (e.g. a finish via transferUserInfo), delivered after a relink to B.
         let id = try await phone.start(title: "Push", recording: .mirroredFromPhone)

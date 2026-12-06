@@ -22,6 +22,8 @@ struct EnduvaApp: App {
         _consents = State(initialValue: consents)
         _healthSync = State(initialValue: healthSync)
         watchLink = PhoneWatchLink(auth: auth)
+        // Before launch ends: a Watch that starts mirroring a workout launches this app and needs the handler.
+        healthSync.workoutMirror = PhoneWorkoutMirror(watchLink: watchLink)
         // HealthKit launches the app in the background for new workouts; its observer must exist before launch ends.
         healthSync.startBackgroundSync(auth: auth, consents: consents)
         FjordStyle.apply()
