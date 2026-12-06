@@ -225,4 +225,40 @@ extension APIClientTests {
         window.close()
         #expect(!window.isOpen)
     }
+
+    @Test func aRevokedWatchAskingAgainInTheSameWindowGetsNoCode() async {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let window = WatchLinkWindow { now }
+        let code = WatchLinkMessage.link(code: "first", issuedAt: now)
+        window.open()
+        // The Watch links with the window's code ...
+        #expect(await window.issue { code } == code)
+        // ... is revoked (here or on another device) and clears its session, then asks again before the window would
+        // have expired: no code without a new action on the iPhone.
+        var created = false
+        let again = await window.issue {
+            created = true
+            return code
+        }
+        #expect(again == .unavailable)
+        #expect(!created)
+        #expect(!window.isOpen)
+        window.open()
+        #expect(await window.issue { code } == code)
+    }
+
+    @Test func aFailedIssueKeepsTheWindowUnlessItWasClosedMeanwhile() async {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let window = WatchLinkWindow { now }
+        window.open()
+        #expect(await window.issue { .unavailable } == .unavailable)
+        #expect(window.isOpen)
+        // A sign-out while the code is being created isn't undone by the failure.
+        let failed = await window.issue {
+            window.close()
+            return .unavailable
+        }
+        #expect(failed == .unavailable)
+        #expect(!window.isOpen)
+    }
 }

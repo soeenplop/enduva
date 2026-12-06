@@ -8,8 +8,8 @@ extension EnvironmentValues {
     @Entry var watchLink: PhoneWatchLink?
 }
 
-/// The iPhone's end of the Watch link (ADR-0005): hands the Watch a link code while the user has a linking window open
-/// (after signing in, or after "Connect Apple Watch"), and tells the Watch to wipe whenever this session ends, retrying
+/// The iPhone's end of the Watch link (ADR-0005): hands the Watch one link code per linking window the user opens
+/// (by signing in, or with "Connect Apple Watch"), and tells the Watch to wipe whenever this session ends, retrying
 /// until WatchConnectivity has taken the sign-out. Codes travel only over WatchConnectivity, which talks to this app on
 /// the paired Watch only.
 @MainActor
@@ -44,13 +44,14 @@ final class PhoneWatchLink: NSObject {
         guard let session, session.activationState == .activated, session.isWatchAppInstalled, session.isReachable
         else { return }
         Task {
-            let message = await auth.createWatchLink()
+            let message = await window.issue { await self.auth.createWatchLink() }
             guard case .link = message else { return }
             session.sendMessage(message.dictionary, replyHandler: nil, errorHandler: nil)
         }
     }
 
-    /// The session ended here: no more codes, and the Watch must wipe. The sign-out is kept until WatchConnectivity
+    /// The session ended here (sign-out, account switch, or the API refused this session, e.g. `device_revoked`): the
+    /// linking window closes before any server call of the sign-out, so no more codes, and the Watch must wipe. The sign-out is kept until WatchConnectivity
     /// takes it (the application context reaches the Watch even after a disconnect); a reachable Watch also gets it at
     /// once.
     private func sessionEnded() {
@@ -74,8 +75,8 @@ final class PhoneWatchLink: NSObject {
     }
 
     private func reply(to message: WatchLinkMessage?) async -> WatchLinkMessage {
-        guard message == .requestLink, auth.state != .signedOut, window.isOpen else { return .unavailable }
-        return await auth.createWatchLink()
+        guard message == .requestLink, auth.state != .signedOut else { return .unavailable }
+        return await window.issue { await self.auth.createWatchLink() }
     }
 }
 

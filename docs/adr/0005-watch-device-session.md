@@ -113,9 +113,12 @@ checks again before adopting the tokens of an exchange: if a sign-out arrived me
 instead of keeping it.
 
 **Linking needs an action on the iPhone.** The iPhone hands out a code only in a short linking window (two minutes)
-that the user opens there: by signing in, or with "Connect Apple Watch" in the profile. A Watch asking for a code
-outside that window gets none. So a revoked or wiped Watch that reconnects stays signed out until the user links it
-again on the iPhone.
+that the user opens there: by signing in, or with "Connect Apple Watch" in the profile, and **only one code per
+window** (if creating it fails, the window stays open). A Watch asking for a code outside that window, or after its
+code went out, gets none. The window also closes when the iPhone's session ends (sign-out, account switch, or the API
+refusing it), before the sign-out's server calls. So a revoked or wiped Watch that reconnects stays signed out until
+the user links it again on the iPhone, also when it was revoked (on any device) while the window that linked it would
+still be open.
 
 ### Revocation
 
@@ -125,7 +128,7 @@ again on the iPhone.
   registration needs its consumed code row, so a Watch whose exchange races the sign-out either is registered before
   the revocation (and revoked by it) or fails to register. Because the calling session ends in the same commit, it
   can't create or complete another link between the revoke-all and its Auth logout (which then has nothing to end,
-  and the iPhone ignores its `session_not_found`). The iPhone also tells the Watch over WatchConnectivity (application context, so it arrives even after a
+  and the iPhone ignores its `session_not_found`). The iPhone has closed its linking window before the revoke-all. The iPhone also tells the Watch over WatchConnectivity (application context, so it arrives even after a
   disconnect) to wipe. It keeps the sign-out (with its original time) until WatchConnectivity has accepted it, and
   publishes it again when the session activates or the Watch app becomes available, so a sign-out before activation or
   a failed update isn't lost; the original time keeps a retried wipe from wiping a newer link.

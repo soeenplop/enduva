@@ -35,13 +35,16 @@ public final class WatchSignOutOutbox {
 }
 
 /// When the iPhone hands the Watch a link code (ADR-0005 → On the Watch): only in a short window the user opens on the
-/// iPhone, by signing in or with "Connect Apple Watch". A Watch asking outside it gets no code, so a revoked or wiped
-/// Watch that reconnects stays signed out until the user links it again.
+/// iPhone, by signing in or with "Connect Apple Watch", and only **one code per window**. A Watch asking outside it, or
+/// after the window's code went out, gets none. So a revoked or wiped Watch that reconnects stays signed out until the
+/// user links it again, also when it was revoked (from any device) while the window that linked it is still open.
 @MainActor
 public final class WatchLinkWindow {
     public static let duration: TimeInterval = 120
     private let now: () -> Date
     private var closesAt: Date?
+    /// Counts opens and closes, so a failed issue doesn't reopen a window the user or a sign-out changed meanwhile.
+    private var generation = 0
 
     public init(now: @escaping () -> Date = Date.init) {
         self.now = now
@@ -51,11 +54,26 @@ public final class WatchLinkWindow {
 
     /// The user asked on the iPhone to link a Watch.
     public func open() {
+        generation += 1
         closesAt = now().addingTimeInterval(Self.duration)
     }
 
     /// The session ended: no more codes until the user acts again.
     public func close() {
+        generation += 1
         closesAt = nil
+    }
+
+    /// Creates the window's code with `create`, or `.unavailable` if the window isn't open. The first request takes the
+    /// window, so concurrent and later requests get `.unavailable`. Only if `create` yields no code (the API couldn't
+    /// be reached) does the window stay open as before, unless it was opened or closed meanwhile.
+    public func issue(_ create: @MainActor () async -> WatchLinkMessage) async -> WatchLinkMessage {
+        guard isOpen, let closing = closesAt else { return .unavailable }
+        closesAt = nil
+        let taken = generation
+        let message = await create()
+        if case .link = message { return message }
+        if generation == taken { closesAt = closing }
+        return message
     }
 }
