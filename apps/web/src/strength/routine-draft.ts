@@ -171,3 +171,66 @@ export function linkWithNext(exercises: readonly DraftExercise[], index: number,
   // A group with a single member is no superset.
   return next.map((e, i) => (e.supersetGroup !== null && !inSuperset(next, i) ? { ...e, supersetGroup: null } : e));
 }
+
+export interface ProgressionItem {
+  readonly exerciseId: string;
+  readonly action: 'increase_weight' | 'add_reps' | 'hold' | 'no_history';
+  readonly weightKg: number | null;
+  readonly reps: number | null;
+}
+
+/** Whether the API gives the exercise a suggestion: one of its normal sets has a positive rep target (the first counts). */
+const hasRepTarget = (exercise: DraftExercise) =>
+  exercise.sets.some((set) => set.kind === 'normal' && set.reps.trim() !== '' && Number(set.reps) > 0);
+
+/**
+ * Matches the progression suggestions (task 2.11) to the draft's exercises, by their stable keys: each item, in routine
+ * order, goes to the next exercise with its id that has a rep target (the API's filter, so an occurrence without one
+ * doesn't take another's item). Match against the draft as it was when the suggestions were asked for, so a reorder
+ * while they load doesn't move them to another occurrence.
+ */
+export function matchProgression(
+  draft: Draft,
+  items: readonly ProgressionItem[],
+): ReadonlyMap<string, ProgressionItem> {
+  const queue = [...items];
+  const byKey = new Map<string, ProgressionItem>();
+  for (const exercise of draft.exercises) {
+    if (!hasRepTarget(exercise)) continue;
+    const index = queue.findIndex((item) => item.exerciseId === exercise.exerciseId);
+    if (index !== -1) byKey.set(exercise.key, queue.splice(index, 1)[0]!);
+  }
+  return byKey;
+}
+
+/**
+ * The draft with the matched suggestions written into the normal sets of their exercises: reps always, the weight
+ * only when one is suggested. A range stays unless the suggestion reaches or passes its top (rep-only progression goes
+ * past it): then the target becomes a fixed one. Returns how many exercises changed.
+ */
+export function applyProgression(
+  draft: Draft,
+  byKey: ReadonlyMap<string, ProgressionItem>,
+): { draft: Draft; changed: number } {
+  let changed = 0;
+  const exercises = draft.exercises.map((exercise) => {
+    const item = byKey.get(exercise.key);
+    if (item === undefined || item.action === 'no_history' || item.reps === null) return exercise;
+    changed++;
+    const { reps, weightKg } = item;
+    return {
+      ...exercise,
+      sets: exercise.sets.map((set) =>
+        set.kind === 'normal'
+          ? {
+              ...set,
+              reps: String(reps),
+              repsMax: set.repsMax.trim() !== '' && Number(set.repsMax) > reps ? set.repsMax : '',
+              weightKg: weightKg === null ? set.weightKg : String(weightKg),
+            }
+          : set,
+      ),
+    };
+  });
+  return { draft: { ...draft, exercises }, changed };
+}

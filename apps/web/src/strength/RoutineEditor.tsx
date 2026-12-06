@@ -2,7 +2,7 @@ import type { Routine, RoutineFolder } from '@enduva/api-client';
 import { RoutineData, workoutSetKinds } from '@enduva/contracts';
 import { useInfiniteQuery, useQueries, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { type KeyboardEvent, useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { box } from '../activities/ui';
 import {
   card,
@@ -17,6 +17,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { exercisePagesQuery, exerciseQuery, leaveOnSessionError, routineQuery, settle } from './queries';
 import {
+  applyProgression,
   type Draft,
   type DraftExercise,
   emptyDraft,
@@ -24,12 +25,13 @@ import {
   inSuperset,
   linkedToNext,
   linkWithNext,
+  matchProgression,
   move,
   newExercise,
   newSet,
   toRoutineData,
 } from './routine-draft';
-import { removeRoutine, saveRoutine } from './routines.functions';
+import { getProgression, removeRoutine, saveRoutine } from './routines.functions';
 import { setKindName } from './labels';
 import { dangerButton } from './ui';
 
@@ -37,7 +39,15 @@ const small = `${controlClass} w-20`;
 const iconButton =
   'inline-flex size-11 items-center justify-center rounded-md border border-border hover:bg-surface-muted';
 
-type Status = 'idle' | 'pending' | 'saved' | 'failed' | 'invalid' | 'conflict';
+type Status =
+  | 'idle'
+  | 'pending'
+  | 'saved'
+  | 'failed'
+  | 'invalid'
+  | 'conflict'
+  | 'progression_failed'
+  | { readonly progressed: number };
 
 /**
  * The routine editor (task 2.4c): name, folder, notes and the exercises in order, each with rest, target sets and an
@@ -53,6 +63,11 @@ export function RoutineEditor({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Draft>(() => (routine === null ? emptyDraft(null) : fromRoutine(routine)));
+  /** The draft as last rendered, for work that finishes after an await (edits made meanwhile included). */
+  const latestDraft = useRef(draft);
+  useEffect(() => {
+    latestDraft.current = draft;
+  }, [draft]);
   const [version, setVersion] = useState(routine?.version);
   const [status, setStatus] = useState<Status>('idle');
   const [announcement, setAnnouncement] = useState('');
@@ -102,6 +117,25 @@ export function RoutineEditor({
     setStatus('saved');
     if (id === undefined)
       await navigate({ to: '/strength/routines/$routineId', params: { routineId: result.data.id }, replace: true });
+  }
+
+  /**
+   * Writes the double-progression suggestions from the last workouts into the draft (task 2.11); saving is up to the
+   * user. The editor stays usable while they load, so they go into the draft as it is then, keeping edits made meanwhile,
+   * matched to the exercises by their keys as they were when asked for.
+   */
+  async function suggestProgression() {
+    if (routine === null) return;
+    const asked = draft;
+    setStatus('pending');
+    const result = await settle(getProgression({ data: { userId, id: routine.id } }));
+    if (!result.ok) {
+      if (leaveOnSessionError(result.error, `/strength/routines/${routine.id}`)) return;
+      return setStatus('progression_failed');
+    }
+    const byKey = matchProgression(asked, result.data.items);
+    setDraft((current) => applyProgression(current, byKey).draft);
+    setStatus({ progressed: applyProgression(latestDraft.current, byKey).changed });
   }
 
   /** After a conflict: load the latest version (dropping the edits) or save the edits over it. */
@@ -261,6 +295,23 @@ export function RoutineEditor({
         >
           {m.strength_save()}
         </button>
+        {routine !== null && (
+          <button
+            type="button"
+            className={secondaryButton}
+            disabled={!hydrated || status === 'pending'}
+            onClick={() => void suggestProgression()}
+          >
+            {m.routine_progression()}
+          </button>
+        )}
+        {typeof status === 'object' && (
+          <p role="status" className="text-muted">
+            {status.progressed === 0
+              ? m.routine_progression_none()
+              : m.routine_progression_applied({ count: String(status.progressed) })}
+          </p>
+        )}
         {status === 'saved' && (
           <p role="status" className="text-success">
             {m.routine_saved()}
@@ -269,6 +320,11 @@ export function RoutineEditor({
         {status === 'invalid' && (
           <p role="alert" className="text-danger">
             {m.routine_invalid()}
+          </p>
+        )}
+        {status === 'progression_failed' && (
+          <p role="alert" className="text-danger">
+            {m.routine_progression_error()}
           </p>
         )}
         {status === 'failed' && (

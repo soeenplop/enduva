@@ -703,5 +703,9 @@
   "log_discard_confirm": "Endgültig verwerfen",
   "log_invalid": "Bitte prüfe den Titel und die Zahlen.",
   "log_consent_required": "Nicht gespeichert: Für Workouts brauchst du die Einwilligung zu Gesundheitsdaten.",
-  "log_failed": "Speichern fehlgeschlagen. Dein Workout bleibt hier erhalten; bitte versuche es erneut."
+  "log_failed": "Speichern fehlgeschlagen. Dein Workout bleibt hier erhalten; bitte versuche es erneut.",
+  "routine_progression": "Steigerung vorschlagen",
+  "routine_progression_applied": "Anhand deiner letzten Workouts angepasste Übungen: {count}. Prüfen, dann speichern.",
+  "routine_progression_none": "Noch keine abgeschlossenen Workouts mit diesen Übungen.",
+  "routine_progression_error": "Vorschläge konnten nicht geladen werden. Bitte versuche es erneut."
 }

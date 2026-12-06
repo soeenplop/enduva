@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyProgression,
+  type Draft,
   fromRoutine,
   inSuperset,
   linkedToNext,
   linkWithNext,
+  matchProgression,
   move,
   newExercise,
   toRoutineData,
@@ -78,4 +81,88 @@ describe('routine draft', () => {
     expect(move([1, 2, 3], 2, 0)).toEqual([3, 1, 2]);
     expect(move([1, 2, 3], 0, 3)).toEqual([1, 2, 3]);
   });
+
+  it('writes progression suggestions into the normal sets of the matching exercises', () => {
+    const draft = fromRoutine({
+      ...routine,
+      exercises: [
+        { ...exercise(0, null), sets: [{ ...set, kind: 'warmup' }, set, set] },
+        exercise(1, null),
+        exercise(0, null),
+        exercise(2, null),
+      ],
+    });
+    const { draft: next, changed } = applyProgressionTo(draft, [
+      { exerciseId: ids[0]!, action: 'increase_weight', weightKg: 62.5, reps: 8 },
+      { exerciseId: ids[1]!, action: 'no_history', weightKg: null, reps: null },
+      { exerciseId: ids[0]!, action: 'add_reps', weightKg: null, reps: 11 },
+    ]);
+    expect(changed).toBe(2);
+    const sets = next.exercises.map((e) => e.sets.map((s) => [s.kind, s.reps, s.repsMax, s.weightKg]));
+    expect(sets).toEqual([
+      [
+        ['warmup', '8', '12', '60'],
+        ['normal', '8', '12', '62.5'],
+        ['normal', '8', '12', '62.5'],
+      ],
+      [['normal', '8', '12', '60']],
+      [['normal', '11', '12', '60']],
+      [['normal', '8', '12', '60']],
+    ]);
+  });
+
+  it('clears a range the suggestion reaches and skips occurrences without a rep target', () => {
+    const draft = fromRoutine({
+      ...routine,
+      exercises: [
+        { ...exercise(0, null), sets: [{ ...set, kind: 'warmup' }] },
+        // A 0-rep normal set before the target: the API takes the later one, so this occurrence still counts.
+        {
+          ...exercise(0, null),
+          sets: [
+            { ...set, reps: 0 },
+            { ...set, reps: 8, repsMax: 12, weightKg: null },
+          ],
+        },
+        { ...exercise(1, null), sets: [{ ...set, reps: 8, repsMax: 12 }] },
+      ],
+    });
+    const { draft: next, changed } = applyProgressionTo(draft, [
+      { exerciseId: ids[0]!, action: 'add_reps', weightKg: null, reps: 13 },
+      { exerciseId: ids[1]!, action: 'add_reps', weightKg: 60, reps: 11 },
+    ]);
+    expect(changed).toBe(2);
+    expect(next.exercises.map((e) => e.sets.map((s) => [s.kind, s.reps, s.repsMax]))).toEqual([
+      [['warmup', '8', '12']],
+      [
+        ['normal', '13', ''],
+        ['normal', '13', ''],
+      ],
+      [['normal', '11', '12']],
+    ]);
+  });
+
+  it('keeps suggestions with their occurrence when the exercises move while they load', () => {
+    const draft = fromRoutine({
+      ...routine,
+      exercises: [
+        { ...exercise(0, null), sets: [{ ...set, reps: 5, repsMax: null }] },
+        { ...exercise(0, null), sets: [{ ...set, reps: 10, repsMax: 12 }] },
+      ],
+    });
+    const byKey = matchProgression(draft, [
+      { exerciseId: ids[0]!, action: 'increase_weight', weightKg: 62.5, reps: 5 },
+      { exerciseId: ids[0]!, action: 'add_reps', weightKg: 60, reps: 11 },
+    ]);
+    const moved = { ...draft, exercises: move(draft.exercises, 1, 0) };
+    const { draft: next } = applyProgression(moved, byKey);
+    expect(next.exercises.map((e) => e.sets.map((s) => [s.reps, s.repsMax, s.weightKg]))).toEqual([
+      [['11', '12', '60']],
+      [['5', '', '62.5']],
+    ]);
+  });
 });
+
+function applyProgressionTo(draft: Draft, items: Parameters<typeof matchProgression>[1]) {
+  return applyProgression(draft, matchProgression(draft, items));
+}
