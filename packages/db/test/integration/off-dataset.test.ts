@@ -162,6 +162,62 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
     expect(after).toMatchObject({ brand: null, values: {}, names: { de: 'Neue Schokolade' }, servings: [] });
   });
 
+  it('never replaces a product with an older version of it', async () => {
+    const names = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        const write = async (name: string, modified?: number) => {
+          await upsert(tx, [{ code: '2999000000109', lang: 'de', product_name: name, last_modified_t: modified }]);
+          return (await stored(tx, '2999000000109'))?.names?.de;
+        };
+        return [await write('v2', 2000000000), await write('v1', 1900000000), await write('v3', 2100000000)];
+      },
+    );
+    expect(names).toEqual(['v2', 'v2', 'v3']);
+  });
+
+  it('marks imported products, and a delta only replaces stored ones', async () => {
+    const result = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        const write = async (products: unknown[], delta: boolean) =>
+          (
+            await tx.execute<{ n: number }>(
+              sql`select app.off_import_products(${JSON.stringify(products)}::jsonb, ${delta}) as n`,
+            )
+          ).rows[0]?.n;
+        const imported = async () =>
+          (
+            await tx.execute<{ barcode: string }>(
+              sql`select barcode from app.off_products where barcode like '2999%' and imported_at = now() order by 1`,
+            )
+          ).rows.map((row) => row.barcode);
+        const full = await write([{ code: '2999000000116', product_name: 'Imported' }], false);
+        const delta = await write(
+          [
+            { code: '2999000000116', product_name: 'Imported, newer' },
+            { code: '2999000000123', product_name: 'Not imported' },
+          ],
+          true,
+        );
+        return {
+          full,
+          delta,
+          imported: await imported(),
+          name: (await stored(tx, '2999000000116'))?.names?.en,
+          added: await stored(tx, '2999000000123'),
+        };
+      },
+    );
+    expect(result).toEqual({
+      full: 1,
+      delta: 1,
+      imported: ['2999000000116'],
+      name: 'Imported, newer',
+      added: undefined,
+    });
+  });
+
   it('refuses more than 1000 products or no array', async () => {
     const failure = (products: unknown) =>
       rolledBack(
@@ -251,6 +307,22 @@ describe('OFF writes by the runtime roles', () => {
         },
       );
       expect(name).toEqual(['kase']);
+    } finally {
+      await api.$client.end();
+    }
+  });
+
+  it('keeps the importer and the shared writer from enduva_api', async () => {
+    const api = openDatabase(apiUrl('direct'));
+    try {
+      const tryAsApi = (statement: SQL) =>
+        rolledBack(
+          (fn) => withUserTx(api, claimsFor(USER_A), fn),
+          async (tx) => attempt(async () => (await tx.execute(statement)).rowCount ?? 0),
+        );
+      const products = JSON.stringify([{ code: '2999000000130', product_name: 'x' }]);
+      expect(isBlocked(await tryAsApi(sql`select app.off_import_products(${products}::jsonb, false)`))).toBe(true);
+      expect(isBlocked(await tryAsApi(sql`select app.off_write(${products}::jsonb, 'import')`))).toBe(true);
     } finally {
       await api.$client.end();
     }

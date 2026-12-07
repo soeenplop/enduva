@@ -172,9 +172,10 @@ describe('schema app', () => {
   // device's session in auth.sessions, which only the migration role may write (ADR-0005 → Revocation); as a trigger
   // function it has no EXECUTE grant. The eighth and ninth also touch auth.sessions for the Watch link (ADR-0005 →
   // Revocation): registration checks and locks the issuing iPhone session, and the iPhone's revoke-all ends its own.
-  // The tenth writes the Open Food Facts dataset, which the runtime roles may only read: the API's barcode cache goes
-  // through it (task 3.2), owned by enduva_owner, the only role with a write policy on `off_*`.
-  it('has exactly ten SECURITY DEFINER functions with a safe search path', async () => {
+  // The tenth and eleventh write the Open Food Facts dataset, which the runtime roles may only read (task 3.2), owned by
+  // enduva_owner, the only role with a write policy on `off_*`: the API's barcode cache goes through the tenth, the
+  // DACH importer (migration role) through the eleventh, which no runtime role may execute.
+  it('has exactly eleven SECURITY DEFINER functions with a safe search path', async () => {
     const rows = await query(
       sql`select p.oid::regprocedure::text as function, pg_get_userbyid(p.proowner)::text as owner, p.proconfig as config,
                  p.provolatile as volatility,
@@ -224,6 +225,13 @@ describe('schema app', () => {
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 'v',
         execute: ['enduva_api'],
+      },
+      {
+        function: 'app.off_import_products(jsonb,boolean)',
+        owner: 'enduva_owner',
+        config: ['search_path=pg_catalog, pg_temp'],
+        volatility: 'v',
+        execute: [],
       },
       {
         function: 'app.off_upsert_products(jsonb)',
