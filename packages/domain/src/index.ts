@@ -26,3 +26,4 @@ export * from './strength/progression.js';
 export * from './strength/records.js';
 export * from './strength/routine-limits.js';
 export * from './strength/sets.js';
+export * from './nutrition/energy.js';
