@@ -34,6 +34,26 @@ export function hevySyncState(status: HevyStatus): HevySyncState {
   return { syncedAt: status.syncedAt };
 }
 
+/** Whether the card asks for an API key: to connect, to replace a refused key, or to issue a new webhook token. */
+export function hevyKeyFormShown(status: HevyStatus, reconnecting: boolean): boolean {
+  return !status.connected || reconnecting || hevySyncState(status) === 'key_invalid';
+}
+
+/**
+ * Reads the submitted API key and clears the form before anything is sent, so the key never stays in the input,
+ * whether Hevy accepts it, refuses it or can't be reached.
+ */
+export async function submitHevyKey(
+  form: Pick<HTMLFormElement, 'reset'>,
+  data: FormData,
+  connect: (apiKey: string) => Promise<HevyConnectResult>,
+): Promise<HevyConnectResult | 'empty'> {
+  const apiKey = formText(data, 'apiKey').trim();
+  form.reset();
+  if (apiKey === '') return 'empty';
+  return connect(apiKey).catch((): HevyConnectResult => ({ ok: false, error: 'unavailable' }));
+}
+
 type Feedback =
   | { readonly kind: 'status'; readonly message: 'connected' | 'disconnected' }
   | { readonly kind: 'error'; readonly message: 'invalid' | 'key_invalid' | 'unavailable' };
@@ -52,6 +72,7 @@ export function HevySection({ userId }: Readonly<{ userId: string }>) {
   const status = typeof statusQuery.data === 'object' && statusQuery.data !== null ? statusQuery.data : undefined;
   const [pending, setPending] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
   const [authorization, setAuthorization] = useState<string>();
   const [feedback, setFeedback] = useState<Feedback>();
 
@@ -61,21 +82,19 @@ export function HevySection({ userId }: Readonly<{ userId: string }>) {
   async function onConnect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const apiKey = formText(new FormData(form), 'apiKey').trim();
-    if (apiKey === '') return setFeedback({ kind: 'error', message: 'invalid' });
     setPending(true);
     setFeedback(undefined);
-    const result = await connectHevyAccount({ data: { userId, connect: { apiKey } } }).catch((): HevyConnectResult => ({
-      ok: false,
-      error: 'unavailable',
-    }));
+    const result = await submitHevyKey(form, new FormData(form), (apiKey) =>
+      connectHevyAccount({ data: { userId, connect: { apiKey } } }),
+    );
     setPending(false);
+    if (result === 'empty') return setFeedback({ kind: 'error', message: 'invalid' });
     if (!result.ok) {
       if (result.error === 'signed_out' || result.error === 'account_changed') return leave(result.error);
       return setFeedback({ kind: 'error', message: result.error });
     }
-    form.reset();
     const { webhookAuthorization, ...connected } = result.connection;
+    setReconnecting(false);
     setAuthorization(webhookAuthorization);
     queryClient.setQueryData(query.queryKey, connected);
     setFeedback({ kind: 'status', message: 'connected' });
@@ -95,6 +114,7 @@ export function HevySection({ userId }: Readonly<{ userId: string }>) {
       return setFeedback({ kind: 'error', message: 'unavailable' });
     }
     setAuthorization(undefined);
+    setReconnecting(false);
     void queryClient.invalidateQueries({ queryKey: query.queryKey });
     setFeedback({ kind: 'status', message: 'disconnected' });
   }
@@ -131,7 +151,7 @@ export function HevySection({ userId }: Readonly<{ userId: string }>) {
 
       {status !== undefined && status.connected && <SyncLine status={status} />}
 
-      {status !== undefined && (!status.connected || hevySyncState(status) === 'key_invalid') && (
+      {status !== undefined && hevyKeyFormShown(status, reconnecting) && (
         <form className="flex flex-col gap-3" onSubmit={(event) => void onConnect(event)}>
           <Field
             label={m.hevy_api_key_label()}
@@ -143,9 +163,21 @@ export function HevySection({ userId }: Readonly<{ userId: string }>) {
             maxLength={200}
             required
           />
-          <button type="submit" className={`${primaryButton} self-start`} disabled={!hydrated || pending}>
-            {status.connected ? m.hevy_reconnect() : m.hevy_connect()}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className={primaryButton} disabled={!hydrated || pending}>
+              {status.connected ? m.hevy_reconnect() : m.hevy_connect()}
+            </button>
+            {reconnecting && (
+              <button
+                type="button"
+                className={secondaryButton}
+                disabled={pending}
+                onClick={() => setReconnecting(false)}
+              >
+                {m.hevy_cancel()}
+              </button>
+            )}
+          </div>
         </form>
       )}
 
@@ -155,7 +187,23 @@ export function HevySection({ userId }: Readonly<{ userId: string }>) {
           <p className="text-small text-muted">{m.hevy_webhook_intro()}</p>
           <CopyRow label={m.hevy_webhook_url()} value={status.webhookUrl} />
           {authorization === undefined ? (
-            <p className="text-small text-muted">{m.hevy_webhook_token_hidden()}</p>
+            <>
+              <p className="text-small text-muted">{m.hevy_webhook_token_hidden()}</p>
+              {!hevyKeyFormShown(status, reconnecting) && (
+                <button
+                  type="button"
+                  className={`${secondaryButton} self-start`}
+                  disabled={!hydrated || pending}
+                  onClick={() => {
+                    setFeedback(undefined);
+                    setConfirmDisconnect(false);
+                    setReconnecting(true);
+                  }}
+                >
+                  {m.hevy_new_authorization()}
+                </button>
+              )}
+            </>
           ) : (
             <>
               <CopyRow label={m.hevy_webhook_authorization()} value={authorization} />

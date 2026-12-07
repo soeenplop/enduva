@@ -2,8 +2,14 @@ import type { HevyStatus } from '@enduva/api-client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
-import { hevyQuery, HevySection, hevySyncState } from '../src/integrations/HevySection';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  hevyKeyFormShown,
+  hevyQuery,
+  HevySection,
+  hevySyncState,
+  submitHevyKey,
+} from '../src/integrations/HevySection';
 import { m } from '../src/paraglide/messages.js';
 
 const USER = '5f0c4c1e-2a7b-4d3e-9f10-6b8a7c9d0e1f';
@@ -54,5 +60,44 @@ describe('HevySection', () => {
     expect(html).toContain(m.hevy_webhook_token_hidden());
     expect(html).toContain(m.hevy_disconnect());
     expect(html).not.toContain('type="password"');
+  });
+
+  it('offers a new authorization header from a healthy connection, which asks for the key again', () => {
+    const html = render(connected);
+    expect(html).toContain(m.hevy_new_authorization());
+    expect(hevyKeyFormShown(connected, false)).toBe(false);
+    expect(hevyKeyFormShown(connected, true)).toBe(true);
+    expect(hevyKeyFormShown({ ...connected, syncError: 'invalid_key' }, false)).toBe(true);
+    expect(hevyKeyFormShown({ ...connected, connected: false }, false)).toBe(true);
+  });
+});
+
+describe('submitHevyKey', () => {
+  const keyForm = (apiKey: string) => {
+    const data = new FormData();
+    data.set('apiKey', apiKey);
+    return { form: { reset: vi.fn() }, data };
+  };
+
+  it('clears the key when Hevy refuses it', async () => {
+    const { form, data } = keyForm(' hevy-key ');
+    const connect = vi.fn(() => Promise.resolve({ ok: false as const, error: 'key_invalid' as const }));
+    await expect(submitHevyKey(form, data, connect)).resolves.toEqual({ ok: false, error: 'key_invalid' });
+    expect(connect).toHaveBeenCalledWith('hevy-key');
+    expect(form.reset).toHaveBeenCalledOnce();
+  });
+
+  it('clears the key when the request fails', async () => {
+    const { form, data } = keyForm('hevy-key');
+    const connect = vi.fn(() => Promise.reject(new Error('network')));
+    await expect(submitHevyKey(form, data, connect)).resolves.toEqual({ ok: false, error: 'unavailable' });
+    expect(form.reset).toHaveBeenCalledOnce();
+  });
+
+  it('sends nothing for an empty key', async () => {
+    const { form, data } = keyForm('   ');
+    const connect = vi.fn();
+    await expect(submitHevyKey(form, data, connect)).resolves.toBe('empty');
+    expect(connect).not.toHaveBeenCalled();
   });
 });
