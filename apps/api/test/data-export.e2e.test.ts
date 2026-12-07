@@ -102,6 +102,13 @@ describe.skipIf(auth === undefined)('data export (e2e, local Supabase)', () => {
       sql`insert into app.hevy_connections (user_id, api_key_ciphertext, webhook_token_hash)
           values (${userId}, 'secret-hevy-ciphertext', encode(sha256('webhook-token'::bytea), 'hex'))`,
     );
+    await admin.execute(
+      sql`insert into app.hevy_workouts (user_id, hevy_workout_id, workout_id, hevy_updated_at)
+          values (${userId}, 'hevy-workout-1', gen_random_uuid(), now())`,
+    );
+    await admin.execute(
+      sql`insert into app.hevy_exercises (user_id, template_id, exercise_id) values (${userId}, '79D0BB3A', gen_random_uuid())`,
+    );
     const encoder = new TextEncoder();
     await deps.storage.upload(FILES_BUCKET, `${userId}/a.txt`, encoder.encode(`a of ${userId}`), 'text/plain');
     await deps.storage.upload(

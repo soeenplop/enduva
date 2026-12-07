@@ -16,6 +16,12 @@ export interface FakeHevy {
   readonly keys: Set<string>;
   /** Answers every request with this status and an empty body instead (Hevy down: 503, rate limit: 429). */
   status: number | undefined;
+  /** The user's workouts, as `GET /v1/workouts` lists them: by start time, newest first. */
+  workouts: Record<string, unknown>[];
+  /** Workout events, newest first; `GET /v1/workouts/events` filters them by `since`. */
+  events: { readonly at: string; readonly event: Record<string, unknown> }[];
+  /** Exercise templates by id. */
+  templates: Map<string, Record<string, unknown>>;
   close: () => Promise<void>;
 }
 
@@ -28,6 +34,9 @@ export async function startFakeHevy(): Promise<FakeHevy> {
     calls: [],
     keys: new Set(),
     status: undefined,
+    workouts: [],
+    events: [],
+    templates: new Map(),
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };
   server = createServer((req, res) => {
@@ -44,6 +53,31 @@ export async function startFakeHevy(): Promise<FakeHevy> {
       return send(200, {
         data: { id: HEVY_USER_ID, username: 'jane_lifts', name: 'Jane', url: 'https://hevy.com/user/jane_lifts' },
       });
+    const page = Number(url.searchParams.get('page') ?? '1');
+    const size = Number(url.searchParams.get('pageSize') ?? '10');
+    const paged = (key: string, items: unknown[]) => {
+      if (size > 10) return send(400, { error: 'Invalid page size' });
+      const pages = Math.ceil(items.length / size);
+      // Like Hevy: a page past the last is 404.
+      if (page > Math.max(pages, 1)) return send(404, { error: 'Page not found' });
+      return send(200, { page, page_count: pages, [key]: items.slice((page - 1) * size, page * size) });
+    };
+    if (req.method === 'GET' && url.pathname === '/v1/workouts') {
+      const sorted = [...fake.workouts].sort((a, b) => String(b['start_time']).localeCompare(String(a['start_time'])));
+      return paged('workouts', sorted);
+    }
+    if (req.method === 'GET' && url.pathname === '/v1/workouts/events') {
+      const since = Date.parse(url.searchParams.get('since') ?? '1970-01-01T00:00:00Z');
+      return paged(
+        'events',
+        fake.events.filter((e) => Date.parse(e.at) > since).map((e) => e.event),
+      );
+    }
+    const template = /^\/v1\/exercise_templates\/([^/]+)$/.exec(url.pathname);
+    if (req.method === 'GET' && template !== null) {
+      const found = fake.templates.get(decodeURIComponent(template[1]!));
+      return found === undefined ? send(404, { error: 'Exercise template not found' }) : send(200, found);
+    }
     return send(404, { error: 'Not found' });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
