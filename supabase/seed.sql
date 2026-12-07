@@ -225,4 +225,31 @@ values ('0000000b-0000-4000-8000-0000000000bb', '0000000b-0000-4000-8000-0000000
 insert into app.workout_sets (id, user_id, workout_exercise_id, sort_order, kind, weight_kg, reps, completed_at)
 values ('0000000b-0000-4000-8000-0000000000bc', '0000000b-0000-4000-8000-00000000000b', '0000000b-0000-4000-8000-0000000000bb', 0, 'normal', 60, 5, '2026-11-02T17:10:00Z');
 
+-- Nutrition diary (task 3.3): a private custom food, an entry logging it, water and a favourite each (synced, written
+-- as their own user).
+select set_config('request.jwt.claims', '{"sub":"0000000a-0000-4000-8000-00000000000a"}', false);
+insert into app.custom_foods (id, user_id, name, basis, nutrients, origin)
+values ('0000000a-0000-4000-8000-0000000000ad', '0000000a-0000-4000-8000-00000000000a', 'Seed food A', 'g',
+  '{"energyKcal":250,"protein":10,"fat":5,"carbohydrate":40,
+    "energyKj":null,"saturatedFat":null,"sugar":null,"fibre":null,"salt":null,"water":null,"alcohol":null}', 'manual');
+insert into app.diary_entries (id, user_id, date, meal, food_source, food_ref, name, amount, amount_unit, nutrients, source)
+values ('0000000a-0000-4000-8000-0000000000ae', '0000000a-0000-4000-8000-00000000000a', '2026-11-02', 'breakfast', 'custom', '0000000a-0000-4000-8000-0000000000ad', 'Seed food A', 200, 'g',
+  '{"energyKcal":500,"protein":20,"fat":10,"carbohydrate":80,
+    "energyKj":null,"saturatedFat":null,"sugar":null,"fibre":null,"salt":null,"water":null,"alcohol":null}', 'manual');
+insert into app.water_entries (id, user_id, date, amount_ml) values ('0000000a-0000-4000-8000-0000000000af', '0000000a-0000-4000-8000-00000000000a', '2026-11-02', 500);
+insert into app.favourite_foods (id, user_id, food_source, food_ref, name)
+values ('0000000a-0000-4000-8000-0000000000a0', '0000000a-0000-4000-8000-00000000000a', 'custom', '0000000a-0000-4000-8000-0000000000ad', 'Seed food A');
+select set_config('request.jwt.claims', '{"sub":"0000000b-0000-4000-8000-00000000000b"}', false);
+insert into app.custom_foods (id, user_id, name, basis, nutrients, origin)
+values ('0000000b-0000-4000-8000-0000000000bd', '0000000b-0000-4000-8000-00000000000b', 'Seed food B', 'g',
+  '{"energyKcal":250,"protein":10,"fat":5,"carbohydrate":40,
+    "energyKj":null,"saturatedFat":null,"sugar":null,"fibre":null,"salt":null,"water":null,"alcohol":null}', 'manual');
+insert into app.diary_entries (id, user_id, date, meal, food_source, food_ref, name, amount, amount_unit, nutrients, source)
+values ('0000000b-0000-4000-8000-0000000000be', '0000000b-0000-4000-8000-00000000000b', '2026-11-02', 'breakfast', 'custom', '0000000b-0000-4000-8000-0000000000bd', 'Seed food B', 200, 'g',
+  '{"energyKcal":500,"protein":20,"fat":10,"carbohydrate":80,
+    "energyKj":null,"saturatedFat":null,"sugar":null,"fibre":null,"salt":null,"water":null,"alcohol":null}', 'manual');
+insert into app.water_entries (id, user_id, date, amount_ml) values ('0000000b-0000-4000-8000-0000000000bf', '0000000b-0000-4000-8000-00000000000b', '2026-11-02', 500);
+insert into app.favourite_foods (id, user_id, food_source, food_ref, name)
+values ('0000000b-0000-4000-8000-0000000000b0', '0000000b-0000-4000-8000-00000000000b', 'custom', '0000000b-0000-4000-8000-0000000000bd', 'Seed food B');
+
 select set_config('request.jwt.claims', '', false);
