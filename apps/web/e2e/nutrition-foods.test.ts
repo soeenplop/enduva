@@ -1,6 +1,6 @@
-// The food search (task 3.1) end to end, with the BLS fixture of supabase/seeds/bls-fixture.sql: "Vollkornbrot" in
-// the German app and "whole grain bread" in the English one find BLS foods, and the BLS attribution is shown with the
-// results and on the food.
+// The food search (tasks 3.1, 3.2) end to end, with the BLS and OFF fixtures of supabase/seeds: "Vollkornbrot" in the
+// German app and "whole grain bread" in the English one find BLS foods, a brand finds Open Food Facts products, a
+// barcode opens the product, and each dataset's attribution is shown with the results and on the food.
 import { describe, expect, it } from 'vitest';
 import { stack, strengthApp } from './strength-app';
 
@@ -55,6 +55,32 @@ describe.skipIf(stack === undefined)(`food search (local Supabase${stack ? '' : 
       .getByRole('complementary', { name: 'Datenquelle' })
       .getByRole('link', { name: /Quelle: Bundeslebensmittelschlüssel \(BLS\) 4\.0, Max Rubner-Institut/ })
       .waitFor();
+    await close();
+  });
+
+  it('finds Open Food Facts products by brand and opens one by barcode, with the ODbL attribution', async () => {
+    const user = await app.newUser();
+    const { page, errors, close } = await app.open(user);
+    await page.goto(`${app.origin()}/nutrition?q=haferdrink`);
+    const results = page.getByRole('region', { name: 'Foods' });
+    await expect.poll(() => results.getByRole('link').first().textContent()).toMatch(/Danone.*kcal per 100 ml/);
+    const credit = page.getByRole('complementary', { name: 'Data source' });
+    await credit.getByRole('link', { name: 'Source: Open Food Facts, © Open Food Facts contributors' }).waitFor();
+    await credit.getByRole('link', { name: 'Licence: ODbL 1.0' }).waitFor();
+    await credit.getByRole('link', { name: 'Contents: DbCL 1.0' }).waitFor();
+    await credit.getByRole('link', { name: 'Data sources and licences' }).waitFor();
+
+    const search = page.getByRole('search', { name: 'Search foods' });
+    await search.getByLabel('Food').fill('3017620422003');
+    await search.getByRole('button', { name: 'Search' }).click();
+    await page.waitForURL(/\/nutrition\/foods\/off\/3017620422003$/);
+    await page.getByRole('heading', { level: 1, name: 'Nutella' }).waitFor();
+    await page.getByText('Ferrero · 400 g e').waitFor();
+    await page
+      .getByRole('complementary', { name: 'Data source' })
+      .getByRole('link', { name: 'Licence: ODbL 1.0' })
+      .waitFor();
+    expect(errors).toEqual([]);
     await close();
   });
 });
