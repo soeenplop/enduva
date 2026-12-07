@@ -50,7 +50,7 @@ flowchart TD
 
 ## Pull requests
 
-- One PR per roadmap task. Target size ≤ ~400 changed lines, excluding generated files, lockfiles and fixtures. Larger tasks are split (e.g. `1.3a`, `1.3b`).
+- One PR per roadmap task, with no size limit (owner decision, 2026-12-07; it replaces the earlier ~400-line target). A task is split (e.g. `1.3a`, `1.3b`) only when the parts are useful on their own, not to keep PRs small.
 - The PR title is a Conventional Commit (`feat(apple): import Apple Workouts via HealthKit`).
 - The template contains: linked issue, summary, scope (in/out), how it was tested, screenshots (UI), migration notes, checklist (tests, i18n de/en, docs/ADR, no secrets).
 - Draft PR while CI is red. Marked ready when CI is green and self-review is done.

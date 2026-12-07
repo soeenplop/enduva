@@ -22,10 +22,15 @@ for version in $(cat "$BASELINE"); do
   fi
 done
 
-# Hold back every migration production hasn't applied, and the seed (it needs the roles of the first migration).
+# Hold back every migration production hasn't applied, and the seeds: seed.sql needs the roles of the first migration,
+# and the fixtures in supabase/seeds/ are written for the candidate's schema, not production's.
 held="$(mktemp -d)"
-restore() { find "$held" -name '*.sql' -exec mv {} supabase/migrations/ \; && mv -f "$held/seed" supabase/seed.sql; }
+restore() {
+  find "$held" -maxdepth 1 -name '*.sql' -exec mv {} supabase/migrations/ \; && mv -f "$held/seed" supabase/seed.sql \
+    && mv "$held/seeds" supabase/seeds
+}
 mv supabase/seed.sql "$held/seed"
+mv supabase/seeds "$held/seeds"
 for file in supabase/migrations/*.sql; do
   version="$(basename "$file" | cut -d_ -f1)"
   grep -qx "$version" "$BASELINE" || mv "$file" "$held/"
@@ -37,9 +42,12 @@ pnpm --filter @enduva/db db:keys
 supabase start --exclude studio,imgproxy,edge-runtime,logflare,vector,realtime,postgres-meta,storage-api
 restore
 trap - EXIT
-echo 'Applying the candidate migrations, then the seed.'
+echo 'Applying the candidate migrations, then the seeds.'
 supabase migration up --local
-psql "$local_db" -v ON_ERROR_STOP=1 -q -f supabase/seed.sql
+# Same order as [db.seed] sql_paths in supabase/config.toml.
+for seed in supabase/seed.sql supabase/seeds/*.sql; do
+  psql "$local_db" -v ON_ERROR_STOP=1 -q -f "$seed"
+done
 
 pnpm --filter @enduva/db test:integration
 

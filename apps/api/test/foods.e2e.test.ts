@@ -1,11 +1,44 @@
-// Food catalog (task 3.1) against the LOCAL Supabase stack, with the BLS fixture of supabase/seeds/bls-fixture.sql:
-// "Vollkornbrot" and "whole grain bread" find BLS foods, every result carries the BLS attribution.
+// Food catalog (tasks 3.1, 3.2) against the LOCAL Supabase stack, with the BLS and OFF fixtures of supabase/seeds:
+// "Vollkornbrot" and "whole grain bread" find BLS foods, brands find OFF products, every result carries its dataset's
+// attribution, and an OFF barcode lookup caches what a stand-in for the OFF API returns.
 import { Food, FOOD_ATTRIBUTIONS, FoodSearchResult, Problem } from '@enduva/contracts';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import { OffRateLimitedError, OffUnavailableError, type OffProducts } from '../src/foods/off-api.js';
 import { createTestApp, http, testEnv } from './support.js';
+
+const LOCAL_ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+
+/** Test-only barcodes (in-store prefix 2): the stand-in OFF API knows these; the cache is cleaned up after. */
+const SCANNED = '2999100000016';
+const UPC = '299910000002';
+const UNREACHABLE = '2999100000030';
+const RATE_LIMITED = '2999100000054';
+const offApi: OffProducts & { calls: string[]; down: boolean } = {
+  calls: [],
+  down: false,
+  async fetch(barcode) {
+    this.calls.push(barcode);
+    if (this.down || barcode === UNREACHABLE) throw new OffUnavailableError('down');
+    if (barcode === RATE_LIMITED) throw new OffRateLimitedError('user rate limit');
+    if (barcode === SCANNED)
+      return {
+        code: SCANNED,
+        lang: 'de',
+        product_name: 'Testmüsli Knusper',
+        brands: 'Testmarke',
+        quantity: '750 g',
+        serving_quantity: 40,
+        nutriments: { 'energy-kcal_100g': 420, proteins_100g: 9, fat_100g: 12, carbohydrates_100g: 65 },
+      };
+    // OFF spells UPC-A without the padding zero.
+    if (barcode === `0${UPC}`) return { code: UPC, lang: 'en', product_name: 'Test cola', quantity: '330 ml' };
+    return null;
+  },
+};
 
 const auth = localAuth();
 if (auth === undefined)
@@ -24,11 +57,13 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
         SUPABASE_URL: auth.issuer.replace(/\/auth\/v1$/, ''),
         SUPABASE_SECRET_KEY: auth.secretKey,
       }),
+      { offProducts: offApi },
     );
     user = await createUser(auth);
   });
 
   afterAll(async () => {
+    await purgeTestBarcodes();
     await app?.close();
     if (user) await deleteUser(auth!, user.userId);
   });
@@ -99,7 +134,9 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
 
   it.each([
     ['/v1/foods/bls/Z000000', 404, 'not_found'],
-    ['/v1/foods/off/4000417025005', 400, 'bad_request'],
+    ['/v1/foods/off/12345', 400, 'bad_request'],
+    ['/v1/foods/off/4000417025005x', 400, 'bad_request'],
+    ['/v1/foods/food/4000417025005', 400, 'bad_request'],
     ['/v1/foods/bls/B101000?locale=fr', 400, 'bad_request'],
   ])('answers %s with %i', async (path, status, code) => {
     const res = await get(path);
@@ -110,4 +147,111 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
   it('needs a signed-in user', async () => {
     expect((await http(app).get('/v1/foods?q=brot')).status).toBe(401);
   });
+
+  describe('Open Food Facts', () => {
+    it('finds a product by name or brand, with brand, basis and the OFF attribution', async () => {
+      const result = await search('q=nutella&locale=de');
+      expect(result.items[0]).toMatchObject({
+        source: 'off',
+        ref: '3017620422003',
+        name: 'Nutella',
+        brand: 'Ferrero',
+        basis: 'g',
+        energyKcal: 539,
+      });
+      expect(result.attributions).toEqual([FOOD_ATTRIBUTIONS.off]);
+      expect((await search('q=lindt&locale=de')).items[0]).toMatchObject({ ref: '3046920029759', brand: 'Lindt' });
+      expect((await search('q=haferdrink&locale=de')).items[0]).toMatchObject({ basis: 'ml' });
+    });
+
+    it('ranks the generic BLS food before branded products and credits both datasets', async () => {
+      const result = await search('q=schokolade&locale=de');
+      expect(result.items[0]).toMatchObject({ source: 'bls', ref: 'S539900' });
+      expect(result.items.map((item) => item.source)).toContain('off');
+      expect(result.attributions).toEqual([FOOD_ATTRIBUTIONS.bls, FOOD_ATTRIBUTIONS.off]);
+    });
+
+    it('reads a seeded product without asking OFF', async () => {
+      offApi.calls.length = 0;
+      const res = await get('/v1/foods/off/3017620422003?locale=de');
+      expect(res.status).toBe(200);
+      expect(Food.parse(res.body)).toMatchObject({
+        source: 'off',
+        brand: 'Ferrero',
+        quantity: '400 g e',
+        basis: 'g',
+        attribution: FOOD_ATTRIBUTIONS.off,
+      });
+      // OFF has no water value: missing, not 0.
+      expect(Food.parse(res.body).nutrients.water).toBeNull();
+      expect(offApi.calls).toEqual([]);
+    });
+
+    it('looks an unknown barcode up at OFF once and caches it', async () => {
+      offApi.calls.length = 0;
+      const first = await get(`/v1/foods/off/${SCANNED}?locale=en`);
+      expect(first.status).toBe(200);
+      expect(Food.parse(first.body)).toMatchObject({
+        ref: SCANNED,
+        locale: 'de',
+        name: 'Testmüsli Knusper',
+        brand: 'Testmarke',
+        servings: [{ unit: 'portion', grams: 40 }],
+      });
+      expect((await get(`/v1/foods/off/${SCANNED}`)).status).toBe(200);
+      expect(offApi.calls).toEqual([SCANNED]);
+      expect((await search('q=testmusli')).items[0]).toMatchObject({ source: 'off', ref: SCANNED });
+    });
+
+    it('stores UPC-A zero-padded to EAN-13', async () => {
+      const res = await get(`/v1/foods/off/${UPC}`);
+      expect(res.status).toBe(200);
+      expect(Food.parse(res.body)).toMatchObject({ ref: `0${UPC}`, name: 'Test cola', basis: 'ml' });
+    });
+
+    it('answers an unknown barcode with 404, an unreachable OFF with 503 and a used-up user allowance with 429', async () => {
+      const unknown = await get('/v1/foods/off/2999100000047');
+      expect(unknown.status).toBe(404);
+      expect(Problem.parse(unknown.body).code).toBe('not_found');
+      const down = await get(`/v1/foods/off/${UNREACHABLE}`);
+      expect(down.status).toBe(503);
+      expect(Problem.parse(down.body).code).toBe('food_source_unavailable');
+      const limited = await get(`/v1/foods/off/${RATE_LIMITED}`);
+      expect(limited.status).toBe(429);
+      expect(Problem.parse(limited.body).code).toBe('rate_limited');
+    });
+
+    it('serves a stale product while OFF is down', async () => {
+      expect((await get(`/v1/foods/off/${SCANNED}`)).status).toBe(200);
+      await withAdmin((client) =>
+        client.query(`update app.off_products set synced_at = now() - interval '31 days' where barcode = $1`, [
+          SCANNED,
+        ]),
+      );
+      offApi.down = true;
+      try {
+        offApi.calls.length = 0;
+        const res = await get(`/v1/foods/off/${SCANNED}`);
+        expect(res.status).toBe(200);
+        expect(offApi.calls).toEqual([SCANNED]);
+      } finally {
+        offApi.down = false;
+      }
+    });
+  });
 });
+
+async function withAdmin<T>(fn: (client: pg.Client) => Promise<T>): Promise<T> {
+  const client = new pg.Client({ connectionString: LOCAL_ADMIN_URL });
+  await client.connect();
+  try {
+    return await fn(client);
+  } finally {
+    await client.end();
+  }
+}
+
+/** Removes what the lookup tests cached. */
+function purgeTestBarcodes() {
+  return withAdmin((client) => client.query(`delete from app.off_products where barcode like '%29991%'`));
+}
