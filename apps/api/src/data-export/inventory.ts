@@ -41,6 +41,8 @@ export const EXPORTED_TABLES = [
   // Custom exercises only: the global library rows (owner_user_id null) are nobody's data.
   'exercises',
   'exercise_translations',
+  // The Hevy connection's state (#293); the key and the webhook token hash are omitted below.
+  'hevy_connections',
 ] as const;
 
 /**
@@ -60,6 +62,7 @@ export const OMITTED_COLUMNS: Readonly<Partial<Record<(typeof EXPORTED_TABLES)[n
   apple_tokens: ['refresh_token_ciphertext'],
   // Live capability URL tokens never go into an export ZIP; the row still records which activities are shared.
   activity_shares: ['token'],
+  hevy_connections: ['api_key_ciphertext', 'webhook_token_hash'],
 };
 
 /** Tables with a `user_id` that aren't exported, and why. */
