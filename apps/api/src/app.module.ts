@@ -24,6 +24,7 @@ import { ExercisesModule } from './exercises/exercises.module.js';
 import { FoodsModule } from './foods/foods.module.js';
 import { StrengthModule } from './strength/strength.module.js';
 import { HealthModule } from './health/health.module.js';
+import { HevyModule } from './hevy/hevy.module.js';
 import { createHttpLogger, loggerParams } from './logging/logging.js';
 import { MeModule } from './me/me.module.js';
 import { PrivacyLogModule } from './privacy-log/privacy-log.module.js';
@@ -77,6 +78,7 @@ export class AppModule {
         ExercisesModule,
         FoodsModule,
         StrengthModule,
+        HevyModule.register(env),
         TrainingLoadModule,
         Vo2maxModule,
         AiModule.register(env),

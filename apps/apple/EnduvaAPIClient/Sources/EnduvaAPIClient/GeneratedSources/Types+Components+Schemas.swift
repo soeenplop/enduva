@@ -294,6 +294,33 @@ extension Components {
             case ios = "ios"
             case web = "web"
         }
+        /// - Remark: Generated from `#/components/schemas/HevyConnect`.
+        public struct HevyConnect: Codable, Hashable, Sendable {
+            /// The personal API key from Hevy’s developer settings. Never returned
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyConnect/apiKey`.
+            public var apiKey: Swift.String
+            /// Creates a new `HevyConnect`.
+            ///
+            /// - Parameters:
+            ///   - apiKey: The personal API key from Hevy’s developer settings. Never returned
+            public init(apiKey: Swift.String) {
+                self.apiKey = apiKey
+            }
+            public enum CodingKeys: String, CodingKey {
+                case apiKey
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.apiKey = try container.decode(
+                    Swift.String.self,
+                    forKey: .apiKey
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "apiKey"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/ConsentPurpose`.
         @frozen public enum ConsentPurpose: String, Codable, Hashable, Sendable, CaseIterable {
             case health_data = "health_data"
@@ -1868,7 +1895,7 @@ extension Components {
             public var title: Swift.String
             /// - Remark: Generated from `#/components/schemas/Problem/status`.
             public var status: Swift.Int
-            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, device_link_unavailable
+            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable
             ///
             /// - Remark: Generated from `#/components/schemas/Problem/code`.
             public var code: Swift.String
@@ -1880,7 +1907,7 @@ extension Components {
             ///   - _type: `about:blank`: `title` is the status phrase and `code` tells errors apart
             ///   - title:
             ///   - status:
-            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, device_link_unavailable
+            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable
             ///   - detail:
             public init(
                 _type: Swift.String,
@@ -2023,6 +2050,146 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case linked
                 case revocable
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/HevyStatus`.
+        public struct HevyStatus: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/HevyStatus/connected`.
+            public var connected: Swift.Bool
+            /// When the initial import finished. Null while connected and importing
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyStatus/importedAt`.
+            public var importedAt: Foundation.Date?
+            /// When the last sync finished
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyStatus/syncedAt`.
+            public var syncedAt: Foundation.Date?
+            /// Why the last sync failed. Null after a successful one
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyStatus/syncError`.
+            @frozen public enum syncErrorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case invalid_key = "invalid_key"
+                case unavailable = "unavailable"
+                case internal_error = "internal_error"
+                case _empty = ""
+            }
+            /// Why the last sync failed. Null after a successful one
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyStatus/syncError`.
+            public var syncError: Components.Schemas.HevyStatus.syncErrorPayload?
+            /// Connected, but the user has no active `health_data` consent: nothing syncs until it is granted
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyStatus/consentRequired`.
+            public var consentRequired: Swift.Bool
+            /// The URL to enter as webhook URL in Hevy. Null if not connected
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyStatus/webhookUrl`.
+            public var webhookUrl: Swift.String?
+            /// Creates a new `HevyStatus`.
+            ///
+            /// - Parameters:
+            ///   - connected:
+            ///   - importedAt: When the initial import finished. Null while connected and importing
+            ///   - syncedAt: When the last sync finished
+            ///   - syncError: Why the last sync failed. Null after a successful one
+            ///   - consentRequired: Connected, but the user has no active `health_data` consent: nothing syncs until it is granted
+            ///   - webhookUrl: The URL to enter as webhook URL in Hevy. Null if not connected
+            public init(
+                connected: Swift.Bool,
+                importedAt: Foundation.Date? = nil,
+                syncedAt: Foundation.Date? = nil,
+                syncError: Components.Schemas.HevyStatus.syncErrorPayload? = nil,
+                consentRequired: Swift.Bool,
+                webhookUrl: Swift.String? = nil
+            ) {
+                self.connected = connected
+                self.importedAt = importedAt
+                self.syncedAt = syncedAt
+                self.syncError = syncError
+                self.consentRequired = consentRequired
+                self.webhookUrl = webhookUrl
+            }
+            public enum CodingKeys: String, CodingKey {
+                case connected
+                case importedAt
+                case syncedAt
+                case syncError
+                case consentRequired
+                case webhookUrl
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/HevyConnection`.
+        public struct HevyConnection: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/HevyConnection/connected`.
+            public var connected: Swift.Bool
+            /// When the initial import finished. Null while connected and importing
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyConnection/importedAt`.
+            public var importedAt: Foundation.Date?
+            /// When the last sync finished
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyConnection/syncedAt`.
+            public var syncedAt: Foundation.Date?
+            /// Why the last sync failed. Null after a successful one
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyConnection/syncError`.
+            @frozen public enum syncErrorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case invalid_key = "invalid_key"
+                case unavailable = "unavailable"
+                case internal_error = "internal_error"
+                case _empty = ""
+            }
+            /// Why the last sync failed. Null after a successful one
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyConnection/syncError`.
+            public var syncError: Components.Schemas.HevyConnection.syncErrorPayload?
+            /// Connected, but the user has no active `health_data` consent: nothing syncs until it is granted
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyConnection/consentRequired`.
+            public var consentRequired: Swift.Bool
+            /// The URL to enter as webhook URL in Hevy. Null if not connected
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyConnection/webhookUrl`.
+            public var webhookUrl: Swift.String?
+            /// The value to enter as the webhook’s `Authorization` header in Hevy. Shown only here: a new one replaces it
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyConnection/webhookAuthorization`.
+            public var webhookAuthorization: Swift.String
+            /// Creates a new `HevyConnection`.
+            ///
+            /// - Parameters:
+            ///   - connected:
+            ///   - importedAt: When the initial import finished. Null while connected and importing
+            ///   - syncedAt: When the last sync finished
+            ///   - syncError: Why the last sync failed. Null after a successful one
+            ///   - consentRequired: Connected, but the user has no active `health_data` consent: nothing syncs until it is granted
+            ///   - webhookUrl: The URL to enter as webhook URL in Hevy. Null if not connected
+            ///   - webhookAuthorization: The value to enter as the webhook’s `Authorization` header in Hevy. Shown only here: a new one replaces it
+            public init(
+                connected: Swift.Bool,
+                importedAt: Foundation.Date? = nil,
+                syncedAt: Foundation.Date? = nil,
+                syncError: Components.Schemas.HevyConnection.syncErrorPayload? = nil,
+                consentRequired: Swift.Bool,
+                webhookUrl: Swift.String? = nil,
+                webhookAuthorization: Swift.String
+            ) {
+                self.connected = connected
+                self.importedAt = importedAt
+                self.syncedAt = syncedAt
+                self.syncError = syncError
+                self.consentRequired = consentRequired
+                self.webhookUrl = webhookUrl
+                self.webhookAuthorization = webhookAuthorization
+            }
+            public enum CodingKeys: String, CodingKey {
+                case connected
+                case importedAt
+                case syncedAt
+                case syncError
+                case consentRequired
+                case webhookUrl
+                case webhookAuthorization
             }
         }
         /// - Remark: Generated from `#/components/schemas/ConsentList`.
