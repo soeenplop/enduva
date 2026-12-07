@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { check, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { profiles } from './account.js';
 import { app } from './app.js';
@@ -42,5 +42,50 @@ export const hevyConnections = app.table(
     check('hevy_connections_webhook_token_hash_check', sql`${t.webhookTokenHash} ~ '^[0-9a-f]{64}$'`),
     check('hevy_connections_sync_error_check', sql`${t.syncError} in (${inList(hevySyncErrors)})`),
     check('hevy_connections_api_key_ciphertext_check', sql`length(${t.apiKeyCiphertext}) between 1 and 1000`),
+  ],
+);
+
+/**
+ * Which Enduva workout each Hevy workout became, and the Hevy version it was imported at: the import's dedup. Kept on
+ * disconnect, so reconnecting doesn't import the same workouts again. No foreign key to the workout: its tombstone is
+ * purged, and the mapping then still tells the sync not to import it again.
+ */
+export const hevyWorkouts = app.table(
+  'hevy_workouts',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => profiles.userId, { onDelete: 'cascade' }),
+    hevyWorkoutId: text('hevy_workout_id').notNull(),
+    workoutId: uuid('workout_id').notNull(),
+    /** Hevy's `updated_at` of the imported version. */
+    hevyUpdatedAt: timestamptz('hevy_updated_at').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.hevyWorkoutId] }),
+    check('hevy_workouts_hevy_workout_id_check', sql`length(${t.hevyWorkoutId}) between 1 and 100`),
+  ],
+);
+
+/**
+ * Which exercise of the library, or of the user's own, each Hevy exercise template stands for. No foreign key: a
+ * custom exercise the user deletes is created again on the next import that needs it.
+ */
+export const hevyExercises = app.table(
+  'hevy_exercises',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => profiles.userId, { onDelete: 'cascade' }),
+    templateId: text('template_id').notNull(),
+    exerciseId: uuid('exercise_id').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.templateId] }),
+    check('hevy_exercises_template_id_check', sql`length(${t.templateId}) between 1 and 100`),
   ],
 );

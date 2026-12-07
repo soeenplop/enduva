@@ -27,7 +27,8 @@ import { app } from './app.js';
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '));
 
-export const workoutSources = ['ios', 'watch', 'web'] as const;
+/** `hevy`: imported from the user's Hevy account (#293, src/hevy in apps/api). */
+export const workoutSources = ['ios', 'watch', 'web', 'hevy'] as const;
 export const workoutRecordingModes = ['watch_only', 'mirrored', 'phone_only', 'none'] as const;
 export const workoutHealthkitSaveOwners = ['watch', 'iphone', 'none'] as const;
 export const workoutHealthkitStatuses = ['recording', 'saved', 'lost'] as const;

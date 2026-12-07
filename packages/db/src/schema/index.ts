@@ -71,4 +71,4 @@ export {
   foodSources,
   servingUnits,
 } from './food.js';
-export { hevyConnections, hevySyncErrors } from './hevy.js';
+export { hevyConnections, hevyExercises, hevySyncErrors, hevyWorkouts } from './hevy.js';
