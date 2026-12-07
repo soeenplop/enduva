@@ -26,6 +26,66 @@ export class HevyApiError extends Error {
 
 const UserInfoResponse = z.looseObject({ data: z.looseObject({ id: z.string() }) });
 
+const id = z.string().min(1).max(100);
+const num = z.number().nullish();
+
+export const HevySet = z.looseObject({
+  index: z.number(),
+  /** `normal`, `warmup`, `dropset` or `failure`. */
+  type: z.string(),
+  weight_kg: num,
+  reps: num,
+  distance_meters: num,
+  duration_seconds: num,
+  rpe: num,
+});
+export type HevySet = z.output<typeof HevySet>;
+
+export const HevyExercise = z.looseObject({
+  index: z.number(),
+  title: z.string(),
+  notes: z.string().nullish(),
+  exercise_template_id: id,
+  superset_id: num,
+  sets: z.array(HevySet),
+});
+export type HevyExercise = z.output<typeof HevyExercise>;
+
+export const HevyWorkout = z.looseObject({
+  id,
+  title: z.string().nullish(),
+  description: z.string().nullish(),
+  start_time: z.iso.datetime({ offset: true }),
+  end_time: z.iso.datetime({ offset: true }),
+  updated_at: z.iso.datetime({ offset: true }),
+  exercises: z.array(HevyExercise),
+});
+export type HevyWorkout = z.output<typeof HevyWorkout>;
+
+export const HevyExerciseTemplate = z.looseObject({
+  id,
+  title: z.string(),
+  type: z.string().nullish(),
+  primary_muscle_group: z.string().nullish(),
+  secondary_muscle_groups: z.array(z.string()).nullish(),
+  equipment: z.string().nullish(),
+  is_custom: z.boolean().nullish(),
+});
+export type HevyExerciseTemplate = z.output<typeof HevyExerciseTemplate>;
+
+export const HevyWorkoutEvent = z.union([
+  z.looseObject({ type: z.literal('updated'), workout: HevyWorkout }),
+  z.looseObject({ type: z.literal('deleted'), id }),
+]);
+export type HevyWorkoutEvent = z.output<typeof HevyWorkoutEvent>;
+
+const page = { page: z.int(), page_count: z.int() };
+const WorkoutPage = z.looseObject({ ...page, workouts: z.array(HevyWorkout) });
+const EventPage = z.looseObject({ ...page, events: z.array(HevyWorkoutEvent) });
+
+/** Hevy's largest page of workouts and of workout events. */
+export const HEVY_PAGE_SIZE = 10;
+
 export class HevyApi {
   constructor(
     private readonly baseUrl: string,
@@ -36,6 +96,22 @@ export class HevyApi {
   /** Checks the key: Hevy answers the user's own info only for a valid one. */
   async userId(): Promise<string> {
     return (await this.get('/v1/user/info', UserInfoResponse, 'invalid_key')).data.id;
+  }
+
+  /** One page (from 1) of the user's workouts, newest first. */
+  workouts(pageNumber: number) {
+    return this.get(`/v1/workouts?page=${pageNumber}&pageSize=${HEVY_PAGE_SIZE}`, WorkoutPage);
+  }
+
+  /** One page (from 1) of the workouts updated or deleted since `since`, newest first. */
+  events(since: Date, pageNumber: number) {
+    const query = new URLSearchParams({ page: String(pageNumber), pageSize: String(HEVY_PAGE_SIZE) });
+    query.set('since', since.toISOString());
+    return this.get(`/v1/workouts/events?${query.toString()}`, EventPage);
+  }
+
+  exerciseTemplate(templateId: string) {
+    return this.get(`/v1/exercise_templates/${encodeURIComponent(templateId)}`, HevyExerciseTemplate);
   }
 
   protected async get<T>(path: string, schema: z.ZodType<T>, notFound: HevyErrorKind = 'not_found'): Promise<T> {

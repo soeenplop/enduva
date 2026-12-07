@@ -1,0 +1,12 @@
+[
+  {
+    "id": "2f5c1a1e-8f0b-4a6a-9b8f-1c2d3e4f5a6b",
+    "title": "Landmine Press",
+    "type": "weight_reps",
+    "primary_muscle_group": "shoulders",
+    "secondary_muscle_groups": ["chest", "triceps", "full_body"],
+    "equipment": "plate",
+    "is_custom": true,
+    "thumbnail_url": null
+  }
+]
