@@ -26,7 +26,7 @@ Rules for coding agents working on Enduva. The full workflow is in [`docs/plan/0
 
 - Fill in [`.github/pull_request_template.md`](.github/pull_request_template.md). Link the issue with `Closes #<n>`.
 - The PR title is a Conventional Commit.
-- Target ≤ ~400 changed lines (excluding lockfiles, generated files, fixtures). Split larger tasks (`1.3a`, `1.3b`).
+- No PR size limit (owner, 2026-12-07). One PR per task; split only when the parts are useful on their own (`1.3a`, `1.3b`).
 - Draft while CI is red. Mark ready when CI is green and self-review is done.
 - Labels: `type:*` and `area:*` classify the PR/issue. `parallel-ok` marks tasks that may run in parallel, `gate` marks gate issues, `needs-arbiter` marks an unresolved review disagreement. Labels already exist; don't create new ones without the owner.
 
