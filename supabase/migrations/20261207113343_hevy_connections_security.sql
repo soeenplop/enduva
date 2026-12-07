@@ -16,9 +16,8 @@ create policy own_rows on app.hevy_connections for all to enduva_api, enduva_wor
   using (user_id = (select app.current_user_id()))
   with check (user_id = (select app.current_user_id()));
 
--- The worker's periodic poll, acting for no user, lists the connected users to queue their syncs.
-create policy worker_poll_scan on app.hevy_connections for select to enduva_worker
-  using ((select app.current_user_id()) is null);
+-- No policy for the worker acting for no user: it reads a connection (with the key's ciphertext) only for that
+-- connection's user. The periodic poll (#293) gets the due user ids through a SECURITY DEFINER function instead.
 
 create trigger set_updated_at before update on app.hevy_connections
   for each row execute function app.set_updated_at();

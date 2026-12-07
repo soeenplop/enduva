@@ -1,6 +1,6 @@
 {
-  "id": "94a565ce-d006-41ef-bfb8-2efdce3e9a37",
-  "prevId": "ec9232b0-a83d-496c-b4bd-996d803b3aa5",
+  "id": "ba3e5d57-b158-462a-904d-5200db15243d",
+  "prevId": "b84ce0b9-6e0d-401e-8c87-34248b1f735b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2546,154 +2546,282 @@
       },
       "isRLSEnabled": false
     },
-    "app.hevy_exercises": {
-      "name": "hevy_exercises",
+    "app.off_nutrients": {
+      "name": "off_nutrients",
       "schema": "app",
       "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "template_id": {
-          "name": "template_id",
+        "barcode": {
+          "name": "barcode",
           "type": "text",
-          "primaryKey": false,
+          "primaryKey": true,
           "notNull": true
         },
-        "exercise_id": {
-          "name": "exercise_id",
-          "type": "uuid",
+        "values": {
+          "name": "values",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         }
       },
       "indexes": {},
       "foreignKeys": {
-        "hevy_exercises_user_id_profiles_user_id_fk": {
-          "name": "hevy_exercises_user_id_profiles_user_id_fk",
-          "tableFrom": "hevy_exercises",
-          "tableTo": "profiles",
+        "off_nutrients_barcode_off_products_barcode_fk": {
+          "name": "off_nutrients_barcode_off_products_barcode_fk",
+          "tableFrom": "off_nutrients",
+          "tableTo": "off_products",
           "schemaTo": "app",
           "columnsFrom": [
-            "user_id"
+            "barcode"
           ],
           "columnsTo": [
-            "user_id"
+            "barcode"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {
-        "hevy_exercises_user_id_template_id_pk": {
-          "name": "hevy_exercises_user_id_template_id_pk",
-          "columns": [
-            "user_id",
-            "template_id"
-          ]
-        }
-      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "hevy_exercises_template_id_check": {
-          "name": "hevy_exercises_template_id_check",
-          "value": "length(\"app\".\"hevy_exercises\".\"template_id\") between 1 and 100"
+        "off_nutrients_shape_check": {
+          "name": "off_nutrients_shape_check",
+          "value": "jsonb_typeof(\"app\".\"off_nutrients\".\"values\") = 'object'"
         }
       },
       "isRLSEnabled": false
     },
-    "app.hevy_workouts": {
-      "name": "hevy_workouts",
+    "app.off_products": {
+      "name": "off_products",
       "schema": "app",
       "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
+        "barcode": {
+          "name": "barcode",
+          "type": "text",
+          "primaryKey": true,
           "notNull": true
         },
-        "hevy_workout_id": {
-          "name": "hevy_workout_id",
+        "brand": {
+          "name": "brand",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "basis": {
+          "name": "basis",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "workout_id": {
-          "name": "workout_id",
-          "type": "uuid",
+        "completeness": {
+          "name": "completeness",
+          "type": "real",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
-        "hevy_updated_at": {
-          "name": "hevy_updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
+        "synced_at": {
+          "name": "synced_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
         },
-        "updated_at": {
-          "name": "updated_at",
+        "modified_at": {
+          "name": "modified_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
+          "notNull": false
+        },
+        "imported_at": {
+          "name": "imported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "off_products_barcode_check": {
+          "name": "off_products_barcode_check",
+          "value": "\"app\".\"off_products\".\"barcode\" ~ '^[0-9]{8,14}$'"
+        },
+        "off_products_brand_check": {
+          "name": "off_products_brand_check",
+          "value": "length(\"app\".\"off_products\".\"brand\") between 1 and 100"
+        },
+        "off_products_quantity_check": {
+          "name": "off_products_quantity_check",
+          "value": "length(\"app\".\"off_products\".\"quantity\") between 1 and 100"
+        },
+        "off_products_basis_check": {
+          "name": "off_products_basis_check",
+          "value": "\"app\".\"off_products\".\"basis\" in ('g', 'ml')"
+        },
+        "off_products_completeness_check": {
+          "name": "off_products_completeness_check",
+          "value": "\"app\".\"off_products\".\"completeness\" between 0 and 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.off_servings": {
+      "name": "off_servings",
+      "schema": "app",
+      "columns": {
+        "barcode": {
+          "name": "barcode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unit": {
+          "name": "unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "grams": {
+          "name": "grams",
+          "type": "numeric(7, 2)",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {},
       "foreignKeys": {
-        "hevy_workouts_user_id_profiles_user_id_fk": {
-          "name": "hevy_workouts_user_id_profiles_user_id_fk",
-          "tableFrom": "hevy_workouts",
-          "tableTo": "profiles",
+        "off_servings_barcode_off_products_barcode_fk": {
+          "name": "off_servings_barcode_off_products_barcode_fk",
+          "tableFrom": "off_servings",
+          "tableTo": "off_products",
           "schemaTo": "app",
           "columnsFrom": [
-            "user_id"
+            "barcode"
           ],
           "columnsTo": [
-            "user_id"
+            "barcode"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
-        "hevy_workouts_user_id_hevy_workout_id_pk": {
-          "name": "hevy_workouts_user_id_hevy_workout_id_pk",
+        "off_servings_barcode_unit_pk": {
+          "name": "off_servings_barcode_unit_pk",
           "columns": [
-            "user_id",
-            "hevy_workout_id"
+            "barcode",
+            "unit"
           ]
         }
       },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "hevy_workouts_hevy_workout_id_check": {
-          "name": "hevy_workouts_hevy_workout_id_check",
-          "value": "length(\"app\".\"hevy_workouts\".\"hevy_workout_id\") between 1 and 100"
+        "off_servings_unit_check": {
+          "name": "off_servings_unit_check",
+          "value": "\"app\".\"off_servings\".\"unit\" in ('piece', 'slice', 'portion', 'cup', 'glass', 'tablespoon', 'teaspoon', 'handful')"
+        },
+        "off_servings_grams_check": {
+          "name": "off_servings_grams_check",
+          "value": "\"app\".\"off_servings\".\"grams\" > 0 and \"app\".\"off_servings\".\"grams\" <= 5000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.off_translations": {
+      "name": "off_translations",
+      "schema": "app",
+      "columns": {
+        "barcode": {
+          "name": "barcode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "locale": {
+          "name": "locale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "search_key": {
+          "name": "search_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "off_translations_search_key_trgm_idx": {
+          "name": "off_translations_search_key_trgm_idx",
+          "columns": [
+            {
+              "expression": "search_key extensions.gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "off_translations_barcode_off_products_barcode_fk": {
+          "name": "off_translations_barcode_off_products_barcode_fk",
+          "tableFrom": "off_translations",
+          "tableTo": "off_products",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "barcode"
+          ],
+          "columnsTo": [
+            "barcode"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "off_translations_barcode_locale_pk": {
+          "name": "off_translations_barcode_locale_pk",
+          "columns": [
+            "barcode",
+            "locale"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "off_translations_locale_check": {
+          "name": "off_translations_locale_check",
+          "value": "\"app\".\"off_translations\".\"locale\" in ('de', 'en')"
+        },
+        "off_translations_name_check": {
+          "name": "off_translations_name_check",
+          "value": "length(btrim(\"app\".\"off_translations\".\"name\")) between 1 and 200 and length(\"app\".\"off_translations\".\"name\") <= 200"
+        },
+        "off_translations_search_key_check": {
+          "name": "off_translations_search_key_check",
+          "value": "length(\"app\".\"off_translations\".\"search_key\") <= 400"
         }
       },
       "isRLSEnabled": false
@@ -4926,7 +5054,7 @@
         },
         "workouts_source_check": {
           "name": "workouts_source_check",
-          "value": "\"app\".\"workouts\".\"source\" in ('ios', 'watch', 'web', 'hevy')"
+          "value": "\"app\".\"workouts\".\"source\" in ('ios', 'watch', 'web')"
         },
         "workouts_recording_mode_check": {
           "name": "workouts_recording_mode_check",

@@ -9,7 +9,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { HevyApiError } from '../src/hevy/hevy-api.js';
 import { encryptApiKey, hevyConfig } from '../src/hevy/hevy-config.js';
-import { handleHevySyncJob, runHevySync } from '../src/hevy/sync.js';
+import { handleHevySyncJob, HevySyncAttemptFailed, runHevySync } from '../src/hevy/sync.js';
+import { tombstoneChildren } from '../src/strength/entities.js';
 import { type FakeHevy, startFakeHevy } from './hevy-fake.js';
 import { deleteUser, localAuth, newUser } from './local-supabase.js';
 
@@ -65,7 +66,7 @@ describe.skipIf(auth === undefined)('Hevy sync job (e2e, local Supabase, fake He
 
   beforeEach(() => {
     if (hevy === undefined) return;
-    Object.assign(hevy, { status: undefined, workouts: [], events: [] });
+    Object.assign(hevy, { status: undefined, workouts: [], events: [], onRequest: undefined });
     hevy.calls.length = 0;
     hevy.keys.clear();
     hevy.keys.add(KEY);
@@ -133,9 +134,11 @@ describe.skipIf(auth === undefined)('Hevy sync job (e2e, local Supabase, fake He
     const userId = await connectedUser();
     hevy.workouts = [PUSH, CORE, ...olderWorkouts(10)];
     expect(await runHevySync(deps, { userId })).toBe('imported');
-    expect(hevy.calls.filter((c) => c.path.startsWith('/v1/workouts')).map((c) => c.path)).toEqual([
+    // The full list, then the events since the import started (none here).
+    expect(hevy.calls.filter((c) => c.path.startsWith('/v1/workouts')).map((c) => c.path.split('&since')[0])).toEqual([
       '/v1/workouts?page=1&pageSize=10',
       '/v1/workouts?page=2&pageSize=10',
+      '/v1/workouts/events?page=1&pageSize=10',
     ]);
     // Only the custom exercise's template is fetched: the others are library exercises.
     expect(hevy.calls.filter((c) => c.path.startsWith('/v1/exercise_templates')).map((c) => c.path)).toEqual([
@@ -243,5 +246,138 @@ describe.skipIf(auth === undefined)('Hevy sync job (e2e, local Supabase, fake He
 
     await admin.execute(sql`delete from app.hevy_connections where user_id = ${userId}`);
     expect(await runHevySync(deps, { userId })).toBe('not_connected');
+  });
+  const PAGE_1 = '/v1/workouts?page=1&pageSize=10';
+  const PAGE_2 = '/v1/workouts?page=2&pageSize=10';
+  const paths = () => hevy.calls.map((c) => c.path);
+  const tick = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  it('fetches nothing more once the consent is withdrawn, which waits for the page in flight', async () => {
+    const userId = await connectedUser();
+    hevy.workouts = [PUSH, CORE, ...olderWorkouts(10)];
+    let withdrawal: Promise<unknown> | undefined;
+    let withdrawnInFlight: boolean | undefined;
+    hevy.onRequest = async (path) => {
+      if (path !== PAGE_1) return;
+      let withdrawn = false;
+      withdrawal = admin
+        .execute(sql`update app.consents set revoked_at = now() where user_id = ${userId} and revoked_at is null`)
+        .then(() => (withdrawn = true));
+      await tick(200);
+      withdrawnInFlight = withdrawn;
+    };
+    expect(await runHevySync(deps, { userId })).toBe('consent_required');
+    await withdrawal;
+    // The step holding page 1 holds the consent lock: the withdrawal waited for it, and page 2 was never asked for.
+    expect(withdrawnInFlight).toBe(false);
+    expect(paths()).toContain(PAGE_1);
+    expect(paths()).not.toContain(PAGE_2);
+    expect(await imported(userId)).toHaveLength(10);
+    expect(await connection(userId)).toEqual({ imported: false, synced: false, error: null });
+  });
+
+  it('stops quietly when the connection is replaced during a run, leaving the new one untouched', async () => {
+    const userId = await connectedUser();
+    hevy.workouts = [PUSH, CORE, ...olderWorkouts(10)];
+    let reconnect: Promise<unknown> | undefined;
+    hevy.onRequest = (path) => {
+      if (path !== PAGE_1) return;
+      // Disconnect and connect again (a new webhook token, so a new connection), while page 1 is in flight.
+      reconnect = (async () => {
+        await admin.execute(sql`delete from app.hevy_connections where user_id = ${userId}`);
+        await admin.execute(
+          sql`insert into app.hevy_connections (user_id, api_key_ciphertext, webhook_token_hash)
+              values (${userId}, ${encryptApiKey(deps.config, userId, KEY)}, encode(sha256('u'::bytea), 'hex'))`,
+        );
+      })();
+    };
+    expect(await runHevySync(deps, { userId })).toBe('not_connected');
+    await reconnect;
+    expect(paths()).not.toContain(PAGE_2);
+    const { rows } = await admin.execute(
+      sql`select imported_at, synced_at, events_since, sync_error from app.hevy_connections where user_id = ${userId}`,
+    );
+    expect(rows).toEqual([{ imported_at: null, synced_at: null, events_since: null, sync_error: null }]);
+  });
+
+  it("keeps the first attempt's checkpoint, so a retry reconciles a delete of an already imported workout", async () => {
+    const userId = await connectedUser();
+    hevy.workouts = [PUSH, CORE, ...olderWorkouts(10)];
+    hevy.onRequest = (path) => {
+      if (path === PAGE_2) hevy.status = 503;
+    };
+    await expect(runHevySync(deps, { userId })).rejects.toBeInstanceOf(HevyApiError);
+    const core = (await imported(userId)).find((w) => w.title === 'Core')!;
+    expect(core.live).toBe(true);
+
+    // Deleted in Hevy before the retry: the full list no longer has it, only the events do.
+    Object.assign(hevy, { status: undefined, onRequest: undefined });
+    hevy.workouts = hevy.workouts.filter((w) => w['id'] !== CORE['id']);
+    const now = new Date().toISOString();
+    hevy.events = [{ at: now, event: { type: 'deleted', id: CORE['id'], deleted_at: now } }];
+    expect(await runHevySync(deps, { userId })).toBe('imported');
+    const after = await imported(userId);
+    expect(after).toHaveLength(12);
+    expect(after.filter((w) => !w.live).map((w) => w.id)).toEqual([core.id]);
+  });
+
+  it('decides on a workout under the writer lock, so a device delete meanwhile leaves no live children', async () => {
+    const userId = await connectedUser();
+    hevy.workouts = [PUSH];
+    expect(await runHevySync(deps, { userId })).toBe('imported');
+    const [push] = await imported(userId);
+
+    // Hevy edits it, adding an exercise whose template is fetched while the worker writes; the user deletes it then.
+    const landmine = TEMPLATES.find((t) => t['id'] === '2f5c1a1e-8f0b-4a6a-9b8f-1c2d3e4f5a6b')!;
+    const template = { ...landmine, id: 'new-template', title: 'Zercher Hold Variation' };
+    hevy.templates.set('new-template', template);
+    const later = new Date(Date.now() + 60_000).toISOString();
+    const pushExercises = PUSH['exercises'] as Json[];
+    const exercise = { ...pushExercises[2]!, exercise_template_id: 'new-template', title: 'Zercher Hold Variation' };
+    const edited = { ...PUSH, updated_at: later, exercises: [...pushExercises, exercise] };
+    hevy.events = [{ at: later, event: { type: 'updated', workout: edited } }];
+    let deviceDelete: Promise<unknown> | undefined;
+    hevy.onRequest = async (path) => {
+      if (path !== '/v1/exercise_templates/new-template') return;
+      deviceDelete = withWorkerTx(worker, userId, async (tx) => {
+        await tx.execute(sql`select app.sync_begin()`);
+        await tx.execute(sql`update app.workouts set deleted_at = now() where id = ${push!.id}`);
+        await tombstoneChildren(tx, { workoutId: push!.id });
+      });
+      // It commits now unless the worker holds the writer lock (then it waits for the worker's commit).
+      await Promise.race([deviceDelete, tick(300)]);
+    };
+    expect(await runHevySync(deps, { userId })).toBe('synced');
+    await deviceDelete;
+    expect((await imported(userId)).map((w) => w.live)).toEqual([false]);
+    expect(await exercisesOf(push!.id)).toEqual([]);
+  });
+
+  it('imports each workout once when two attempts of a user overlap, and stops an aborted attempt', async () => {
+    const userId = await connectedUser();
+    hevy.workouts = [PUSH, CORE, ...olderWorkouts(10)];
+    expect(await Promise.all([runHevySync(deps, { userId }), runHevySync(deps, { userId })])).toEqual([
+      'imported',
+      'imported',
+    ]);
+    expect(await imported(userId)).toHaveLength(12);
+    const { rows } = await admin.execute<{ n: number }>(
+      sql`select count(*)::int as n from app.workouts where user_id = ${userId}`,
+    );
+    expect(rows[0]!.n).toBe(12);
+
+    // pg-boss aborts an expired attempt: no further request or write, and no error recorded.
+    const other = await connectedUser();
+    hevy.calls.length = 0;
+    const controller = new AbortController();
+    hevy.onRequest = (path) => {
+      if (path === PAGE_1) controller.abort();
+    };
+    const job = { data: { userId: other }, retryCount: 3, retryLimit: 3, signal: controller.signal };
+    await expect(handleHevySyncJob(deps, job, () => undefined)).rejects.toBeInstanceOf(HevySyncAttemptFailed);
+    await tick(100);
+    expect(paths()).toEqual([PAGE_1]);
+    expect(await imported(other)).toEqual([]);
+    expect(await connection(other)).toEqual({ imported: false, synced: false, error: null });
   });
 });

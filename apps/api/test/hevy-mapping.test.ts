@@ -4,7 +4,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { HevyExerciseTemplate, HevyWorkout } from '../src/hevy/hevy-api.js';
-import { customExercise, HEVY_LIBRARY_SLUGS, libraryNames, mapWorkout, text } from '../src/hevy/mapping.js';
+import {
+  customExercise,
+  HEVY_LIBRARY_SLUGS,
+  libraryNames,
+  librarySlug,
+  mapWorkout,
+  text,
+} from '../src/hevy/mapping.js';
 
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`fixtures/hevy/${name}`, import.meta.url), 'utf8'));
 const [push, core] = (fixture('workouts.json') as unknown[]).map((w) => HevyWorkout.parse(w));
@@ -87,6 +94,22 @@ describe('mapWorkout', () => {
     ]);
   });
 
+  it('falls back for inherited property names and fractional superset ids', () => {
+    const [exercise] = push!.exercises;
+    const workout = mapWorkout({
+      ...push!,
+      exercises: [
+        {
+          ...exercise!,
+          superset_id: 1.5,
+          sets: ['toString', '__proto__', 'constructor'].map((type, index) => ({ index, type, reps: 5 })),
+        },
+      ],
+    });
+    expect(workout.exercises[0]!.supersetGroup).toBeNull();
+    expect(workout.exercises[0]!.sets.map((s) => s.kind)).toEqual(['normal', 'normal', 'normal']);
+  });
+
   it('keeps at most 50 exercises', () => {
     const many = Array.from({ length: 60 }, (_, index) => ({ ...push!.exercises[0]!, index }));
     expect(mapWorkout({ ...push!, exercises: many }).exercises).toHaveLength(50);
@@ -97,7 +120,8 @@ describe('exercises', () => {
   it('matches Hevy titles to library names, `Name (Equipment)` as `Equipment Name`', () => {
     expect(libraryNames('Squat (Barbell)')).toEqual(['squat (barbell)', 'barbell squat']);
     expect(libraryNames(' Plank ')).toEqual(['plank']);
-    expect(HEVY_LIBRARY_SLUGS[libraryNames('Bench Press (Barbell)')[0]!]).toBe('barbell-bench-press-medium-grip');
+    expect(librarySlug(libraryNames('Bench Press (Barbell)')[0]!)).toBe('barbell-bench-press-medium-grip');
+    expect(librarySlug('constructor')).toBeUndefined();
     // Every key is a lower-case title, so lookups by libraryNames()[0] find it.
     for (const key of Object.keys(HEVY_LIBRARY_SLUGS)) expect(key).toBe(libraryNames(key)[0]);
   });
@@ -133,6 +157,11 @@ describe('exercises', () => {
       primaryMuscles: [],
       secondaryMuscles: [],
     });
+    for (const key of ['toString', '__proto__', 'hasOwnProperty'])
+      expect(customExercise('x', { id: 'A', title: 'X', type: key, equipment: key })).toMatchObject({
+        type: 'weight_reps',
+        equipment: 'other',
+      });
     expect(text('x'.repeat(130), 120)).toHaveLength(120);
   });
 });

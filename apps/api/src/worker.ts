@@ -195,7 +195,9 @@ if (streamStorage !== undefined) {
 }
 
 // Hevy sync (#293): one user's sync at a time per worker. Only the job id and the outcome code are logged, never
-// workout data or the key; a Hevy error carries its status only. Without the encryption key the jobs wait.
+// workout data or the key; a Hevy error carries its status only. The handler gets the job's abort signal: once pg-boss
+// expires an attempt, it makes no further request or write (its retry may already run beside it; the sync's row lock
+// lets them take turns). Without the encryption key the jobs wait.
 const hevy = hevyConfig(env);
 let hevyTimer: NodeJS.Timeout | undefined;
 if (hevy !== undefined) {

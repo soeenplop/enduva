@@ -3,7 +3,7 @@
 // queues a sync for a matching token only, and the worker's poll finds the syncs that are due.
 import { randomUUID } from 'node:crypto';
 
-import { createDatabase, type Database } from '@enduva/db';
+import { createDatabase, type Database, type Transaction, withWorkerScanTx, withWorkerTx } from '@enduva/db';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -152,6 +152,25 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
     expect((await connect(session, { apiKey: KEY, extra: 1 })).body).toMatchObject({ code: 'bad_request' });
     expect(await stored(session.userId)).toEqual([]);
     expect(await jobs(session.userId)).toEqual([]);
+  });
+
+  it('refuses a revoked session before sending the key to Hevy', async () => {
+    const session = await user();
+    expect((await status(session)).status).toBe(200); // creates the profile
+    await admin.execute(sql`insert into app.devices (user_id, kind, auth_session_id, revoked_at)
+                            values (${session.userId}, 'watch', ${session.sessionId}, now())`);
+    expect((await connect(session, { apiKey: KEY })).body).toMatchObject({ status: 401, code: 'device_revoked' });
+    expect(hevy.calls).toEqual([]);
+    expect(await stored(session.userId)).toEqual([]);
+  });
+
+  it('shows the worker a connection only for its own user, and none when acting for no user', async () => {
+    const [a, b] = [await user(), await user()];
+    for (const session of [a, b]) expect((await connect(session, { apiKey: KEY })).status).toBe(200);
+    const read = async (tx: Transaction) =>
+      (await tx.execute<{ user_id: string }>(sql`select user_id from app.hevy_connections`)).rows;
+    expect(await withWorkerScanTx(worker, read)).toEqual([]);
+    expect(await withWorkerTx(worker, a.userId, read)).toEqual([{ user_id: a.userId }]);
   });
 
   it('disconnects idempotently, deleting the key', async () => {
