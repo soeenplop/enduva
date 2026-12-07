@@ -28,12 +28,26 @@ interface DataSource {
   licences: readonly ExternalLink[];
   source: ExternalLink;
   status: () => string;
-  /** Share-alike: where we offer our adapted version of the dataset (ODbL 4.6). */
-  offer?: { label: () => string; link: ExternalLink };
+  /** Share-alike (ODbL 4.6): what we change in the dataset and where the code doing it is published. */
+  offer?: { label: () => string; changes: () => string; links: readonly ExternalLink[] };
 }
 
-/** Our changes to Open Food Facts data: the normalising migration and the importer, documented in one place. */
-const OFF_ADAPTATION_URL = 'https://github.com/soeenplop/enduva/tree/main/packages/db#open-food-facts-dataset';
+const REPO = 'https://github.com/soeenplop/enduva/blob/main';
+
+/**
+ * Our changes to Open Food Facts data, on both ways in: the bulk importer and the live barcode lookup. Both write
+ * through `app.off_upsert_products()`, which does the normalising.
+ */
+const OFF_ADAPTATION_LINKS: readonly ExternalLink[] = [
+  { href: `${REPO}/supabase/migrations/20261207153256_open_food_facts.sql`, label: m.ds_off_offer_tables },
+  {
+    href: `${REPO}/supabase/migrations/20261207153258_open_food_facts_security.sql`,
+    label: m.ds_off_offer_normalisation,
+  },
+  { href: `${REPO}/packages/db/scripts/import-off.mjs`, label: m.ds_off_offer_importer },
+  { href: `${REPO}/apps/api/src/foods/off-api.ts`, label: m.ds_off_offer_client },
+  { href: `${REPO}/apps/api/src/foods/foods.controller.ts`, label: m.ds_off_offer_lookup },
+];
 
 /**
  * Every dataset and third-party asset with its licence (docs/plan/02-architecture.md, "Food data
@@ -62,7 +76,7 @@ const sources: readonly DataSource[] = [
     ],
     source: { href: 'https://world.openfoodfacts.org/', label: () => 'openfoodfacts.org' },
     status: m.ds_off_status,
-    offer: { label: m.ds_off_offer_label, link: { href: OFF_ADAPTATION_URL, label: m.ds_off_offer } },
+    offer: { label: m.ds_off_offer_label, changes: m.ds_off_offer_changes, links: OFF_ADAPTATION_LINKS },
   },
   {
     id: 'maps',
@@ -117,7 +131,13 @@ function DataSources() {
                 <div>
                   <dt>{source.offer.label()}</dt>
                   <dd>
-                    <a href={source.offer.link.href}>{source.offer.link.label()}</a>
+                    {source.offer.changes()}{' '}
+                    {source.offer.links.map((link, index) => (
+                      <span key={link.href}>
+                        {index > 0 ? ', ' : null}
+                        <a href={link.href}>{link.label()}</a>
+                      </span>
+                    ))}
                   </dd>
                 </div>
               )}
