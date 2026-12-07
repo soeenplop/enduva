@@ -25,7 +25,7 @@ function BackLink() {
   );
 }
 
-/** One food: nutrients per 100 g, typical servings and the dataset's attribution. */
+/** One food: nutrients per 100 g or ml, typical servings and the dataset's attribution. An OFF ref is a barcode. */
 function FoodPage() {
   const { userId } = Route.useRouteContext();
   const params = Route.useParams();
@@ -39,7 +39,9 @@ function FoodPage() {
     return (
       <>
         <PageHeader id="food-title" title={m.food_detail_title()} actions={<BackLink />} />
-        <p className={`${box} mx-auto w-full max-w-4xl p-4 text-muted`}>{m.food_not_found()}</p>
+        <p className={`${box} mx-auto w-full max-w-4xl p-4 text-muted`}>
+          {source.data === 'off' ? m.food_barcode_not_found() : m.food_not_found()}
+        </p>
       </>
     );
   }
@@ -48,13 +50,14 @@ function FoodPage() {
     return <p className="text-muted">{m.foods_loading()}</p>;
   }
   const food = query.data;
+  const subtitle = [food.brand, food.quantity, food.note].filter((part) => part !== null).join(' · ');
   return (
     <>
-      <PageHeader id="food-title" title={food.name} subtitle={food.note ?? undefined} actions={<BackLink />} />
+      <PageHeader id="food-title" title={food.name} subtitle={subtitle || undefined} actions={<BackLink />} />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
         <section aria-labelledby="food-nutrients" className={card}>
           <h2 id="food-nutrients" className="mb-3 text-title font-bold">
-            {m.food_nutrients()}
+            {food.basis === 'ml' ? m.food_nutrients_ml() : m.food_nutrients()}
           </h2>
           <table className="w-full text-left">
             <tbody className="divide-y divide-border">

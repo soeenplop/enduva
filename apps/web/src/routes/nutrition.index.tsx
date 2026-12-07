@@ -5,7 +5,7 @@ import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { controlClass, secondaryButton } from '../components/form';
 import { PageHeader } from '../components/PageHeader';
 import { foodSearchQuery } from '../nutrition/queries';
-import { Attributions, formatAmount } from '../nutrition/ui';
+import { Attributions, kcalPer100 } from '../nutrition/ui';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 
@@ -24,7 +24,13 @@ export const Route = createFileRoute('/nutrition/')({
   component: FoodSearchPage,
 });
 
-/** The food search (task 3.1): the catalog's datasets in de/en, with their attribution. The diary comes in 3.6. */
+/** An Open Food Facts barcode typed into the search (EAN-8, UPC-A, EAN-13, GTIN-14) opens the product instead. */
+const isBarcode = (q: string) => /^[0-9]{8,14}$/.test(q);
+
+/**
+ * The food search (tasks 3.1, 3.2): the catalog's datasets in de/en, with their attribution; a barcode looks the
+ * product up. The diary comes in 3.6.
+ */
 function FoodSearchPage() {
   const { userId } = Route.useRouteContext();
   const { q } = Route.useSearch();
@@ -40,8 +46,12 @@ function FoodSearchPage() {
           className={`${box} flex flex-wrap items-end gap-3 p-4`}
           onSubmit={(event) => {
             event.preventDefault();
-            const data = Object.fromEntries(new FormData(event.currentTarget));
-            void navigate({ to: '/nutrition', search: validateSearch(data), replace: true });
+            const search = validateSearch(Object.fromEntries(new FormData(event.currentTarget)));
+            if (search.q !== undefined && isBarcode(search.q)) {
+              void navigate({ to: '/nutrition/foods/$source/$ref', params: { source: 'off', ref: search.q } });
+              return;
+            }
+            void navigate({ to: '/nutrition', search, replace: true });
           }}
         >
           <label className="flex min-w-48 flex-1 flex-col gap-1 text-small font-semibold">
@@ -93,11 +103,12 @@ function FoodRow({ food }: Readonly<{ food: FoodSummary }>) {
         params={{ source: food.source, ref: food.ref }}
         className="flex min-h-14 items-center justify-between gap-4 px-4 py-2 hover:bg-surface-muted"
       >
-        <span className="min-w-0 truncate font-semibold">{food.name}</span>
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate font-semibold">{food.name}</span>
+          {food.brand !== null && <span className="truncate text-small text-muted">{food.brand}</span>}
+        </span>
         {food.energyKcal !== null && (
-          <span className="shrink-0 text-small text-muted">
-            {m.foods_kcal_per_100g({ kcal: formatAmount(food.energyKcal, 'kcal') })}
-          </span>
+          <span className="shrink-0 text-small text-muted">{kcalPer100(food.energyKcal, food.basis)}</span>
         )}
       </Link>
     </li>

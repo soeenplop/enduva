@@ -28,7 +28,12 @@ interface DataSource {
   licences: readonly ExternalLink[];
   source: ExternalLink;
   status: () => string;
+  /** Share-alike: where we offer our adapted version of the dataset (ODbL 4.6). */
+  offer?: { label: () => string; link: ExternalLink };
 }
+
+/** Our changes to Open Food Facts data: the normalising migration and the importer, documented in one place. */
+const OFF_ADAPTATION_URL = 'https://github.com/soeenplop/enduva/tree/main/packages/db#open-food-facts-dataset';
 
 /**
  * Every dataset and third-party asset with its licence (docs/plan/02-architecture.md, "Food data
@@ -57,6 +62,7 @@ const sources: readonly DataSource[] = [
     ],
     source: { href: 'https://world.openfoodfacts.org/', label: () => 'openfoodfacts.org' },
     status: m.ds_off_status,
+    offer: { label: m.ds_off_offer_label, link: { href: OFF_ADAPTATION_URL, label: m.ds_off_offer } },
   },
   {
     id: 'maps',
@@ -107,6 +113,14 @@ function DataSources() {
                 <dt>{m.ds_status_label()}</dt>
                 <dd>{source.status()}</dd>
               </div>
+              {source.offer && (
+                <div>
+                  <dt>{source.offer.label()}</dt>
+                  <dd>
+                    <a href={source.offer.link.href}>{source.offer.link.label()}</a>
+                  </dd>
+                </div>
+              )}
             </dl>
           </section>
         ))}
