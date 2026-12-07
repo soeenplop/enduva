@@ -242,6 +242,106 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/foods/{source}/{ref}`.
     /// - Remark: Generated from `#/paths//v1/foods/{source}/{ref}/get(getFood)`.
     func getFood(_ input: Operations.getFood.Input) async throws -> Operations.getFood.Output
+    /// The user’s customfoods
+    ///
+    /// - Remark: HTTP `GET /v1/custom-foods`.
+    /// - Remark: Generated from `#/paths//v1/custom-foods/get(listCustomFoods)`.
+    func listCustomFoods(_ input: Operations.listCustomFoods.Input) async throws -> Operations.listCustomFoods.Output
+    /// Create a customfood
+    ///
+    /// - Remark: HTTP `POST /v1/custom-foods`.
+    /// - Remark: Generated from `#/paths//v1/custom-foods/post(createCustomFood)`.
+    func createCustomFood(_ input: Operations.createCustomFood.Input) async throws -> Operations.createCustomFood.Output
+    /// A customfood
+    ///
+    /// - Remark: HTTP `GET /v1/custom-foods/{id}`.
+    /// - Remark: Generated from `#/paths//v1/custom-foods/{id}/get(getCustomFood)`.
+    func getCustomFood(_ input: Operations.getCustomFood.Input) async throws -> Operations.getCustomFood.Output
+    /// Replace a customfood
+    ///
+    /// - Remark: HTTP `PUT /v1/custom-foods/{id}`.
+    /// - Remark: Generated from `#/paths//v1/custom-foods/{id}/put(replaceCustomFood)`.
+    func replaceCustomFood(_ input: Operations.replaceCustomFood.Input) async throws -> Operations.replaceCustomFood.Output
+    /// Delete a customfood (a tombstone that devices pull)
+    ///
+    /// - Remark: HTTP `DELETE /v1/custom-foods/{id}`.
+    /// - Remark: Generated from `#/paths//v1/custom-foods/{id}/delete(deleteCustomFood)`.
+    func deleteCustomFood(_ input: Operations.deleteCustomFood.Input) async throws -> Operations.deleteCustomFood.Output
+    /// The user’s favouritefoods
+    ///
+    /// - Remark: HTTP `GET /v1/favourite-foods`.
+    /// - Remark: Generated from `#/paths//v1/favourite-foods/get(listFavouriteFoods)`.
+    func listFavouriteFoods(_ input: Operations.listFavouriteFoods.Input) async throws -> Operations.listFavouriteFoods.Output
+    /// Create a favouritefood
+    ///
+    /// - Remark: HTTP `POST /v1/favourite-foods`.
+    /// - Remark: Generated from `#/paths//v1/favourite-foods/post(createFavouriteFood)`.
+    func createFavouriteFood(_ input: Operations.createFavouriteFood.Input) async throws -> Operations.createFavouriteFood.Output
+    /// A favouritefood
+    ///
+    /// - Remark: HTTP `GET /v1/favourite-foods/{id}`.
+    /// - Remark: Generated from `#/paths//v1/favourite-foods/{id}/get(getFavouriteFood)`.
+    func getFavouriteFood(_ input: Operations.getFavouriteFood.Input) async throws -> Operations.getFavouriteFood.Output
+    /// Replace a favouritefood
+    ///
+    /// - Remark: HTTP `PUT /v1/favourite-foods/{id}`.
+    /// - Remark: Generated from `#/paths//v1/favourite-foods/{id}/put(replaceFavouriteFood)`.
+    func replaceFavouriteFood(_ input: Operations.replaceFavouriteFood.Input) async throws -> Operations.replaceFavouriteFood.Output
+    /// Delete a favouritefood (a tombstone that devices pull)
+    ///
+    /// - Remark: HTTP `DELETE /v1/favourite-foods/{id}`.
+    /// - Remark: Generated from `#/paths//v1/favourite-foods/{id}/delete(deleteFavouriteFood)`.
+    func deleteFavouriteFood(_ input: Operations.deleteFavouriteFood.Input) async throws -> Operations.deleteFavouriteFood.Output
+    /// Create a diaryentry
+    ///
+    /// - Remark: HTTP `POST /v1/diary/entries`.
+    /// - Remark: Generated from `#/paths//v1/diary/entries/post(createDiaryEntry)`.
+    func createDiaryEntry(_ input: Operations.createDiaryEntry.Input) async throws -> Operations.createDiaryEntry.Output
+    /// A diaryentry
+    ///
+    /// - Remark: HTTP `GET /v1/diary/entries/{id}`.
+    /// - Remark: Generated from `#/paths//v1/diary/entries/{id}/get(getDiaryEntry)`.
+    func getDiaryEntry(_ input: Operations.getDiaryEntry.Input) async throws -> Operations.getDiaryEntry.Output
+    /// Replace a diaryentry
+    ///
+    /// - Remark: HTTP `PUT /v1/diary/entries/{id}`.
+    /// - Remark: Generated from `#/paths//v1/diary/entries/{id}/put(replaceDiaryEntry)`.
+    func replaceDiaryEntry(_ input: Operations.replaceDiaryEntry.Input) async throws -> Operations.replaceDiaryEntry.Output
+    /// Delete a diaryentry (a tombstone that devices pull)
+    ///
+    /// - Remark: HTTP `DELETE /v1/diary/entries/{id}`.
+    /// - Remark: Generated from `#/paths//v1/diary/entries/{id}/delete(deleteDiaryEntry)`.
+    func deleteDiaryEntry(_ input: Operations.deleteDiaryEntry.Input) async throws -> Operations.deleteDiaryEntry.Output
+    /// Create a waterentry
+    ///
+    /// - Remark: HTTP `POST /v1/diary/water`.
+    /// - Remark: Generated from `#/paths//v1/diary/water/post(createWaterEntry)`.
+    func createWaterEntry(_ input: Operations.createWaterEntry.Input) async throws -> Operations.createWaterEntry.Output
+    /// A waterentry
+    ///
+    /// - Remark: HTTP `GET /v1/diary/water/{id}`.
+    /// - Remark: Generated from `#/paths//v1/diary/water/{id}/get(getWaterEntry)`.
+    func getWaterEntry(_ input: Operations.getWaterEntry.Input) async throws -> Operations.getWaterEntry.Output
+    /// Replace a waterentry
+    ///
+    /// - Remark: HTTP `PUT /v1/diary/water/{id}`.
+    /// - Remark: Generated from `#/paths//v1/diary/water/{id}/put(replaceWaterEntry)`.
+    func replaceWaterEntry(_ input: Operations.replaceWaterEntry.Input) async throws -> Operations.replaceWaterEntry.Output
+    /// Delete a waterentry (a tombstone that devices pull)
+    ///
+    /// - Remark: HTTP `DELETE /v1/diary/water/{id}`.
+    /// - Remark: Generated from `#/paths//v1/diary/water/{id}/delete(deleteWaterEntry)`.
+    func deleteWaterEntry(_ input: Operations.deleteWaterEntry.Input) async throws -> Operations.deleteWaterEntry.Output
+    /// One diary day: its entries and water, with totals
+    ///
+    /// - Remark: HTTP `GET /v1/diary/days/{date}`.
+    /// - Remark: Generated from `#/paths//v1/diary/days/{date}/get(getDiaryDay)`.
+    func getDiaryDay(_ input: Operations.getDiaryDay.Input) async throws -> Operations.getDiaryDay.Output
+    /// The foods logged most recently, each as last logged
+    ///
+    /// - Remark: HTTP `GET /v1/diary/recents`.
+    /// - Remark: Generated from `#/paths//v1/diary/recents/get(listDiaryRecents)`.
+    func listDiaryRecents(_ input: Operations.listDiaryRecents.Input) async throws -> Operations.listDiaryRecents.Output
     /// Search the exercise library and the user’s custom exercises
     ///
     /// - Remark: HTTP `GET /v1/exercises`.
@@ -950,6 +1050,262 @@ extension APIProtocol {
     ) async throws -> Operations.getFood.Output {
         try await getFood(Operations.getFood.Input(
             path: path,
+            query: query,
+            headers: headers
+        ))
+    }
+    /// The user’s customfoods
+    ///
+    /// - Remark: HTTP `GET /v1/custom-foods`.
+    /// - Remark: Generated from `#/paths//v1/custom-foods/get(listCustomFoods)`.
+    public func listCustomFoods(headers: Operations.listCustomFoods.Input.Headers = .init()) async throws -> Operations.listCustomFoods.Output {
+        try await listCustomFoods(Operations.listCustomFoods.Input(headers: headers))
+    }
+    /// Create a customfood
+    ///
+    /// - Remark: HTTP `POST /v1/custom-foods`.
+    /// - Remark: Generated from `#/paths//v1/custom-foods/post(createCustomFood)`.
+    public func createCustomFood(
+        headers: Operations.createCustomFood.Input.Headers = .init(),
+        body: Operations.createCustomFood.Input.Body
+    ) async throws -> Operations.createCustomFood.Output {
+        try await createCustomFood(Operations.createCustomFood.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// A customfood
+    ///
+    /// - Remark: HTTP `GET /v1/custom-foods/{id}`.
+    /// - Remark: Generated from `#/paths//v1/custom-foods/{id}/get(getCustomFood)`.
+    public func getCustomFood(
+        path: Operations.getCustomFood.Input.Path,
+        headers: Operations.getCustomFood.Input.Headers = .init()
+    ) async throws -> Operations.getCustomFood.Output {
+        try await getCustomFood(Operations.getCustomFood.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Replace a customfood
+    ///
+    /// - Remark: HTTP `PUT /v1/custom-foods/{id}`.
+    /// - Remark: Generated from `#/paths//v1/custom-foods/{id}/put(replaceCustomFood)`.
+    public func replaceCustomFood(
+        path: Operations.replaceCustomFood.Input.Path,
+        headers: Operations.replaceCustomFood.Input.Headers,
+        body: Operations.replaceCustomFood.Input.Body
+    ) async throws -> Operations.replaceCustomFood.Output {
+        try await replaceCustomFood(Operations.replaceCustomFood.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete a customfood (a tombstone that devices pull)
+    ///
+    /// - Remark: HTTP `DELETE /v1/custom-foods/{id}`.
+    /// - Remark: Generated from `#/paths//v1/custom-foods/{id}/delete(deleteCustomFood)`.
+    public func deleteCustomFood(
+        path: Operations.deleteCustomFood.Input.Path,
+        headers: Operations.deleteCustomFood.Input.Headers
+    ) async throws -> Operations.deleteCustomFood.Output {
+        try await deleteCustomFood(Operations.deleteCustomFood.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// The user’s favouritefoods
+    ///
+    /// - Remark: HTTP `GET /v1/favourite-foods`.
+    /// - Remark: Generated from `#/paths//v1/favourite-foods/get(listFavouriteFoods)`.
+    public func listFavouriteFoods(headers: Operations.listFavouriteFoods.Input.Headers = .init()) async throws -> Operations.listFavouriteFoods.Output {
+        try await listFavouriteFoods(Operations.listFavouriteFoods.Input(headers: headers))
+    }
+    /// Create a favouritefood
+    ///
+    /// - Remark: HTTP `POST /v1/favourite-foods`.
+    /// - Remark: Generated from `#/paths//v1/favourite-foods/post(createFavouriteFood)`.
+    public func createFavouriteFood(
+        headers: Operations.createFavouriteFood.Input.Headers = .init(),
+        body: Operations.createFavouriteFood.Input.Body
+    ) async throws -> Operations.createFavouriteFood.Output {
+        try await createFavouriteFood(Operations.createFavouriteFood.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// A favouritefood
+    ///
+    /// - Remark: HTTP `GET /v1/favourite-foods/{id}`.
+    /// - Remark: Generated from `#/paths//v1/favourite-foods/{id}/get(getFavouriteFood)`.
+    public func getFavouriteFood(
+        path: Operations.getFavouriteFood.Input.Path,
+        headers: Operations.getFavouriteFood.Input.Headers = .init()
+    ) async throws -> Operations.getFavouriteFood.Output {
+        try await getFavouriteFood(Operations.getFavouriteFood.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Replace a favouritefood
+    ///
+    /// - Remark: HTTP `PUT /v1/favourite-foods/{id}`.
+    /// - Remark: Generated from `#/paths//v1/favourite-foods/{id}/put(replaceFavouriteFood)`.
+    public func replaceFavouriteFood(
+        path: Operations.replaceFavouriteFood.Input.Path,
+        headers: Operations.replaceFavouriteFood.Input.Headers,
+        body: Operations.replaceFavouriteFood.Input.Body
+    ) async throws -> Operations.replaceFavouriteFood.Output {
+        try await replaceFavouriteFood(Operations.replaceFavouriteFood.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete a favouritefood (a tombstone that devices pull)
+    ///
+    /// - Remark: HTTP `DELETE /v1/favourite-foods/{id}`.
+    /// - Remark: Generated from `#/paths//v1/favourite-foods/{id}/delete(deleteFavouriteFood)`.
+    public func deleteFavouriteFood(
+        path: Operations.deleteFavouriteFood.Input.Path,
+        headers: Operations.deleteFavouriteFood.Input.Headers
+    ) async throws -> Operations.deleteFavouriteFood.Output {
+        try await deleteFavouriteFood(Operations.deleteFavouriteFood.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Create a diaryentry
+    ///
+    /// - Remark: HTTP `POST /v1/diary/entries`.
+    /// - Remark: Generated from `#/paths//v1/diary/entries/post(createDiaryEntry)`.
+    public func createDiaryEntry(
+        headers: Operations.createDiaryEntry.Input.Headers = .init(),
+        body: Operations.createDiaryEntry.Input.Body
+    ) async throws -> Operations.createDiaryEntry.Output {
+        try await createDiaryEntry(Operations.createDiaryEntry.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// A diaryentry
+    ///
+    /// - Remark: HTTP `GET /v1/diary/entries/{id}`.
+    /// - Remark: Generated from `#/paths//v1/diary/entries/{id}/get(getDiaryEntry)`.
+    public func getDiaryEntry(
+        path: Operations.getDiaryEntry.Input.Path,
+        headers: Operations.getDiaryEntry.Input.Headers = .init()
+    ) async throws -> Operations.getDiaryEntry.Output {
+        try await getDiaryEntry(Operations.getDiaryEntry.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Replace a diaryentry
+    ///
+    /// - Remark: HTTP `PUT /v1/diary/entries/{id}`.
+    /// - Remark: Generated from `#/paths//v1/diary/entries/{id}/put(replaceDiaryEntry)`.
+    public func replaceDiaryEntry(
+        path: Operations.replaceDiaryEntry.Input.Path,
+        headers: Operations.replaceDiaryEntry.Input.Headers,
+        body: Operations.replaceDiaryEntry.Input.Body
+    ) async throws -> Operations.replaceDiaryEntry.Output {
+        try await replaceDiaryEntry(Operations.replaceDiaryEntry.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete a diaryentry (a tombstone that devices pull)
+    ///
+    /// - Remark: HTTP `DELETE /v1/diary/entries/{id}`.
+    /// - Remark: Generated from `#/paths//v1/diary/entries/{id}/delete(deleteDiaryEntry)`.
+    public func deleteDiaryEntry(
+        path: Operations.deleteDiaryEntry.Input.Path,
+        headers: Operations.deleteDiaryEntry.Input.Headers
+    ) async throws -> Operations.deleteDiaryEntry.Output {
+        try await deleteDiaryEntry(Operations.deleteDiaryEntry.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Create a waterentry
+    ///
+    /// - Remark: HTTP `POST /v1/diary/water`.
+    /// - Remark: Generated from `#/paths//v1/diary/water/post(createWaterEntry)`.
+    public func createWaterEntry(
+        headers: Operations.createWaterEntry.Input.Headers = .init(),
+        body: Operations.createWaterEntry.Input.Body
+    ) async throws -> Operations.createWaterEntry.Output {
+        try await createWaterEntry(Operations.createWaterEntry.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// A waterentry
+    ///
+    /// - Remark: HTTP `GET /v1/diary/water/{id}`.
+    /// - Remark: Generated from `#/paths//v1/diary/water/{id}/get(getWaterEntry)`.
+    public func getWaterEntry(
+        path: Operations.getWaterEntry.Input.Path,
+        headers: Operations.getWaterEntry.Input.Headers = .init()
+    ) async throws -> Operations.getWaterEntry.Output {
+        try await getWaterEntry(Operations.getWaterEntry.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Replace a waterentry
+    ///
+    /// - Remark: HTTP `PUT /v1/diary/water/{id}`.
+    /// - Remark: Generated from `#/paths//v1/diary/water/{id}/put(replaceWaterEntry)`.
+    public func replaceWaterEntry(
+        path: Operations.replaceWaterEntry.Input.Path,
+        headers: Operations.replaceWaterEntry.Input.Headers,
+        body: Operations.replaceWaterEntry.Input.Body
+    ) async throws -> Operations.replaceWaterEntry.Output {
+        try await replaceWaterEntry(Operations.replaceWaterEntry.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete a waterentry (a tombstone that devices pull)
+    ///
+    /// - Remark: HTTP `DELETE /v1/diary/water/{id}`.
+    /// - Remark: Generated from `#/paths//v1/diary/water/{id}/delete(deleteWaterEntry)`.
+    public func deleteWaterEntry(
+        path: Operations.deleteWaterEntry.Input.Path,
+        headers: Operations.deleteWaterEntry.Input.Headers
+    ) async throws -> Operations.deleteWaterEntry.Output {
+        try await deleteWaterEntry(Operations.deleteWaterEntry.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// One diary day: its entries and water, with totals
+    ///
+    /// - Remark: HTTP `GET /v1/diary/days/{date}`.
+    /// - Remark: Generated from `#/paths//v1/diary/days/{date}/get(getDiaryDay)`.
+    public func getDiaryDay(
+        path: Operations.getDiaryDay.Input.Path,
+        headers: Operations.getDiaryDay.Input.Headers = .init()
+    ) async throws -> Operations.getDiaryDay.Output {
+        try await getDiaryDay(Operations.getDiaryDay.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// The foods logged most recently, each as last logged
+    ///
+    /// - Remark: HTTP `GET /v1/diary/recents`.
+    /// - Remark: Generated from `#/paths//v1/diary/recents/get(listDiaryRecents)`.
+    public func listDiaryRecents(
+        query: Operations.listDiaryRecents.Input.Query = .init(),
+        headers: Operations.listDiaryRecents.Input.Headers = .init()
+    ) async throws -> Operations.listDiaryRecents.Output {
+        try await listDiaryRecents(Operations.listDiaryRecents.Input(
             query: query,
             headers: headers
         ))

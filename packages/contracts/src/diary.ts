@@ -105,3 +105,62 @@ export const FavouriteFoodData = z
   })
   .meta({ id: 'FavouriteFoodData', description: 'One live favourite per food' });
 export type FavouriteFoodData = z.output<typeof FavouriteFoodData>;
+
+// REST views (task 3.3) for the web: devices write through the sync push, the web through these endpoints with the
+// same payloads. `id` and `version` are the sync row's; edits and deletes name the version in `If-Match`.
+
+const synced = { id: z.uuid(), version: z.int().min(1) };
+
+export const CustomFood = z.object({ ...synced, ...CustomFoodData.shape }).meta({ id: 'CustomFood' });
+export type CustomFood = z.output<typeof CustomFood>;
+export const CustomFoodList = z
+  .object({ items: z.array(CustomFood).meta({ description: 'By name' }) })
+  .meta({ id: 'CustomFoodList' });
+export type CustomFoodList = z.output<typeof CustomFoodList>;
+
+export const FavouriteFood = z.object({ ...synced, ...FavouriteFoodData.shape }).meta({ id: 'FavouriteFood' });
+export type FavouriteFood = z.output<typeof FavouriteFood>;
+export const FavouriteFoodList = z
+  .object({ items: z.array(FavouriteFood).meta({ description: 'By name' }) })
+  .meta({ id: 'FavouriteFoodList' });
+export type FavouriteFoodList = z.output<typeof FavouriteFoodList>;
+
+export const DiaryEntry = z.object({ ...synced, ...DiaryEntryData.shape }).meta({ id: 'DiaryEntry' });
+export type DiaryEntry = z.output<typeof DiaryEntry>;
+export const WaterEntry = z.object({ ...synced, ...WaterEntryData.shape }).meta({ id: 'WaterEntry' });
+export type WaterEntry = z.output<typeof WaterEntry>;
+
+export const DiaryDay = z
+  .object({
+    date: localDate,
+    entries: z.array(DiaryEntry).meta({ description: 'By meal, then in logging order' }),
+    water: z.array(WaterEntry).meta({ description: 'In logging order' }),
+    totals: DiaryNutrients.meta({ description: 'Sum of the entries’ snapshots; null where no entry has a value' }),
+    waterMl: z.number(),
+  })
+  .meta({ id: 'DiaryDay' });
+export type DiaryDay = z.output<typeof DiaryDay>;
+
+export const DiaryRecent = z
+  .object({
+    foodSource: DiaryFoodSource,
+    foodRef: z.string(),
+    name: z.string(),
+    amount: z.number(),
+    amountUnit: AmountUnit,
+    servingUnit: z.enum(servingUnits).nullable(),
+    servingCount: z.number().nullable(),
+    nutrients: DiaryNutrients.meta({ description: 'Snapshot of the last logged amount' }),
+    lastDate: localDate.meta({ description: 'Day of the last entry' }),
+  })
+  .meta({ id: 'DiaryRecent', description: 'A food as it was last logged, to log it again' });
+export type DiaryRecent = z.output<typeof DiaryRecent>;
+export const DiaryRecentList = z
+  .object({ items: z.array(DiaryRecent).meta({ description: 'Most recently logged first, one per food' }) })
+  .meta({ id: 'DiaryRecentList' });
+export type DiaryRecentList = z.output<typeof DiaryRecentList>;
+
+export const DIARY_RECENTS_MAX_LIMIT = 50;
+export const DiaryRecentsQuery = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(DIARY_RECENTS_MAX_LIMIT).optional(),
+});

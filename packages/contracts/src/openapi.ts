@@ -18,7 +18,21 @@ import { Consent, ConsentList, ConsentPurpose, ConsentUpdate } from './consent.j
 import { ContactMessage } from './contact.js';
 import { DataExport } from './data-export.js';
 import { DeviceExchange, DeviceLink, DeviceList, DeviceSession } from './device.js';
-import { CustomFoodData, DiaryEntryData, FavouriteFoodData, WaterEntryData } from './diary.js';
+import {
+  CustomFood,
+  CustomFoodData,
+  CustomFoodList,
+  DiaryDay,
+  DiaryEntry,
+  DiaryEntryData,
+  DiaryRecentList,
+  DiaryRecentsQuery,
+  FavouriteFood,
+  FavouriteFoodData,
+  FavouriteFoodList,
+  WaterEntry,
+  WaterEntryData,
+} from './diary.js';
 import { Exercise, ExerciseCreate, ExerciseList, ExerciseListQuery, ExerciseUpdate } from './exercise.js';
 import { Food, FoodQuery, FoodSearchQuery, FoodSearchResult, FoodSource } from './food.js';
 import { HealthStatus } from './health.js';
@@ -225,6 +239,33 @@ function syncedCrudPaths(name: string, data: z.ZodType, one: z.ZodType, list: z.
 }
 const routineFolderPaths = syncedCrudPaths('RoutineFolder', RoutineFolderData, RoutineFolder, RoutineFolderList);
 const routinePaths = syncedCrudPaths('Routine', RoutineData, Routine, RoutineList);
+const customFoodPaths = syncedCrudPaths('CustomFood', CustomFoodData, CustomFood, CustomFoodList);
+const favouritePaths = syncedCrudPaths('FavouriteFood', FavouriteFoodData, FavouriteFood, FavouriteFoodList);
+const alreadyFavourite = { '409': problem('`already_exists`: the food is a favourite already') };
+const favouriteFoodPaths = {
+  collection: {
+    ...favouritePaths.collection,
+    post: {
+      ...favouritePaths.collection.post,
+      responses: { ...favouritePaths.collection.post.responses, ...alreadyFavourite },
+    },
+  },
+  item: {
+    ...favouritePaths.item,
+    put: { ...favouritePaths.item.put, responses: { ...favouritePaths.item.put.responses, ...alreadyFavourite } },
+  },
+} satisfies Record<string, ZodOpenApiPathItemObject>;
+/** Diary and water entries are health data: writes need the `health_data` consent. No list: read them by day. */
+function healthDataItemPaths(name: string, data: z.ZodType, one: z.ZodType) {
+  const { collection, item } = syncedCrudPaths(name, data, one, z.never());
+  const consent = { '403': problem('`consent_required`: no active `health_data` consent') };
+  return {
+    collection: { post: { ...collection.post, responses: { ...collection.post.responses, ...consent } } },
+    item: { ...item, put: { ...item.put, responses: { ...item.put.responses, ...consent } } },
+  } satisfies Record<string, ZodOpenApiPathItemObject>;
+}
+const diaryEntryPaths = healthDataItemPaths('DiaryEntry', DiaryEntryData, DiaryEntry);
+const waterEntryPaths = healthDataItemPaths('WaterEntry', WaterEntryData, WaterEntry);
 const shareToken = z.object({ token: z.string().min(1).max(128) });
 const hevyWebhookId = z.object({ webhookId: z.uuid() });
 
@@ -771,6 +812,38 @@ export const openApiDocument = createDocument(
             '200': json('The food', Food, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid source or query'),
             '404': problem('`not_found`: no such food'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/custom-foods': customFoodPaths.collection,
+      '/v1/custom-foods/{id}': customFoodPaths.item,
+      '/v1/favourite-foods': favouriteFoodPaths.collection,
+      '/v1/favourite-foods/{id}': favouriteFoodPaths.item,
+      '/v1/diary/entries': diaryEntryPaths.collection,
+      '/v1/diary/entries/{id}': diaryEntryPaths.item,
+      '/v1/diary/water': waterEntryPaths.collection,
+      '/v1/diary/water/{id}': waterEntryPaths.item,
+      '/v1/diary/days/{date}': {
+        get: {
+          operationId: 'getDiaryDay',
+          summary: 'One diary day: its entries and water, with totals',
+          requestParams: { path: z.object({ date: z.iso.date() }) },
+          responses: {
+            '200': json('The day (empty if nothing was logged)', DiaryDay, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid date'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/diary/recents': {
+        get: {
+          operationId: 'listDiaryRecents',
+          summary: 'The foods logged most recently, each as last logged',
+          requestParams: { query: DiaryRecentsQuery },
+          responses: {
+            '200': json('Most recent first', DiaryRecentList, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid limit'),
             ...authenticatedErrors,
           },
         },
