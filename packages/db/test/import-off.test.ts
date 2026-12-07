@@ -10,7 +10,7 @@ import { gzipSync } from 'node:zlib';
 
 import { describe, expect, it } from 'vitest';
 
-import { openSource, pick, readProducts, sourceLabel, toSql, TopProducts } from '../scripts/import-off.mjs';
+import { openSource, pick, PRUNE, readProducts, sourceLabel, toSql, TopProducts } from '../scripts/import-off.mjs';
 
 const fixturePath = fileURLToPath(new URL('fixtures/off/products.jsonl', import.meta.url));
 const fixture = readFileSync(fixturePath, 'utf8');
@@ -199,7 +199,10 @@ describe('toSql', () => {
     const full = toSql(many);
     expect(full.match(/select app\.off_import_products\(.*::jsonb, false\);/g)).toHaveLength(2);
     expect(full).toContain('"product_name":"Bauer\'\'s"');
-    expect(full.endsWith('\ndelete from app.off_products where imported_at < now();')).toBe(true);
+    expect(full.endsWith(`\n${PRUNE.join('\n')}`)).toBe(true);
+    expect(PRUNE.join('\n')).toMatch(
+      /^update .*looked_up_at is not null;\ndelete from app\.off_products where imported_at < now\(\);$/,
+    );
     const delta = toSql(many, { delta: true });
     expect(delta.match(/select app\.off_import_products\(.*::jsonb, true\);/g)).toHaveLength(2);
     expect(delta).not.toContain('delete');

@@ -14,7 +14,7 @@ export const BATCH: number;
 export const BYTES_PER_PRODUCT: number;
 export const FIELDS: readonly string[];
 export const NUTRIENTS: readonly string[];
-export const PRUNE: string;
+export const PRUNE: readonly string[];
 export function validNutrient(key: string, value: unknown): boolean;
 export function canonicalBarcode(code: string): string;
 export function sourceLabel(source: string): string;
