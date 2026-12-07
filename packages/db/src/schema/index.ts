@@ -71,3 +71,4 @@ export {
   foodSources,
   servingUnits,
 } from './food.js';
+export { hevyConnections, hevySyncErrors } from './hevy.js';
