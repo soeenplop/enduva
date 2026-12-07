@@ -40,6 +40,7 @@ describe('OpenAPI document', () => {
       'DELETE /v1/activities/{id}/share',
       'DELETE /v1/devices/{id}',
       'DELETE /v1/exercises/{id}',
+      'DELETE /v1/integrations/hevy',
       'DELETE /v1/me',
       'DELETE /v1/me/thresholds/{validFrom}',
       'DELETE /v1/privacy-zones/{id}',
@@ -62,6 +63,7 @@ describe('OpenAPI document', () => {
       'GET /v1/foods/{source}/{ref}',
       'GET /v1/health',
       'GET /v1/health/ready',
+      'GET /v1/integrations/hevy',
       'GET /v1/me',
       'GET /v1/me/apple',
       'GET /v1/me/consents',
@@ -96,6 +98,7 @@ describe('OpenAPI document', () => {
       'POST /v1/devices/link',
       'POST /v1/devices/revoke-all',
       'POST /v1/exercises',
+      'POST /v1/integrations/hevy/webhook/{webhookId}',
       'POST /v1/me/apple/tokens',
       'POST /v1/me/export',
       'POST /v1/privacy-zones',
@@ -104,6 +107,7 @@ describe('OpenAPI document', () => {
       'POST /v1/sync/push',
       'PUT /v1/activities/{id}/share',
       'PUT /v1/activities/{id}/streams',
+      'PUT /v1/integrations/hevy',
       'PUT /v1/me/consents/{purpose}',
       'PUT /v1/me/thresholds/{validFrom}',
       'PUT /v1/routine-folders/{id}',
@@ -113,7 +117,7 @@ describe('OpenAPI document', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('requires the bearer token everywhere but on the public health, contact, share and device exchange routes', () => {
+  it('requires the bearer token everywhere but on the public health, contact, share, device exchange and Hevy webhook routes', () => {
     expect(doc.components.securitySchemes.bearer).toMatchObject({ type: 'http', scheme: 'bearer' });
     expect(doc.security).toEqual([{ bearer: [] }]);
     for (const { name, op } of operations)
@@ -121,7 +125,8 @@ describe('OpenAPI document', () => {
         name.startsWith('GET /v1/health') ||
           name === 'POST /v1/contact' ||
           name === 'GET /v1/shares/{token}' ||
-          name === 'POST /v1/devices/exchange'
+          name === 'POST /v1/devices/exchange' ||
+          name === 'POST /v1/integrations/hevy/webhook/{webhookId}'
           ? []
           : undefined,
       );

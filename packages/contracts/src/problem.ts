@@ -11,6 +11,8 @@ export const problemStatus = {
   device_revoked: 401,
   /** Apple refused the authorization code or refresh token: invalid, expired, spent or another client's. */
   apple_grant_invalid: 400,
+  /** Hevy refused the API key: revoked, mistyped, or the account has no Hevy Pro. */
+  hevy_key_invalid: 400,
   /** The Turnstile token was missing, invalid, expired or already used: solve the challenge again. */
   captcha_failed: 400,
   /** The Watch link code is unknown, used, expired or its account inactive: ask the iPhone for a new one. */
@@ -61,6 +63,8 @@ export const problemStatus = {
   ai_unavailable: 503,
   /** The AI model gave no usable answer (twice): try again. */
   ai_output_invalid: 503,
+  /** The Hevy sync isn't configured on the server, or Hevy can't be reached or limits us: try again later. */
+  hevy_unavailable: 503,
   /** The Watch's session can't be created: Auth isn't configured on the server or can't be reached. */
   device_link_unavailable: 503,
 } as const satisfies Record<string, number>;

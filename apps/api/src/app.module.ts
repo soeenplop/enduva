@@ -24,6 +24,8 @@ import { ExercisesModule } from './exercises/exercises.module.js';
 import { FoodsModule } from './foods/foods.module.js';
 import { StrengthModule } from './strength/strength.module.js';
 import { HealthModule } from './health/health.module.js';
+import { HEVY_WEBHOOK_MAX_BYTES } from './hevy/hevy-webhook.controller.js';
+import { HevyModule } from './hevy/hevy.module.js';
 import { createHttpLogger, loggerParams } from './logging/logging.js';
 import { MeModule } from './me/me.module.js';
 import { PrivacyLogModule } from './privacy-log/privacy-log.module.js';
@@ -77,6 +79,7 @@ export class AppModule {
         ExercisesModule,
         FoodsModule,
         StrengthModule,
+        HevyModule.register(env),
         TrainingLoadModule,
         Vo2maxModule,
         AiModule.register(env),
@@ -101,6 +104,10 @@ export function configureApp(app: NestExpressApplication, env: Env): NestExpress
   const pushParser = express.json({ limit: SYNC_PUSH_MAX_BYTES });
   const syncPushBody: RequestHandler = (request, response, next) => pushParser(request, response, next);
   app.use('/v1/sync/push', syncPushBody);
+  // Hevy's webhook body (a workout id) is ignored: a small limit keeps parsing cheap ahead of the route's throttle.
+  const hevyWebhookParser = express.json({ limit: HEVY_WEBHOOK_MAX_BYTES });
+  const hevyWebhookBody: RequestHandler = (request, response, next) => hevyWebhookParser(request, response, next);
+  app.use('/v1/integrations/hevy/webhook', hevyWebhookBody);
   app.use('/v1/contact', contactCors(env.CONTACT_ORIGINS));
   app.useLogger(app.get(Logger));
   // `/v1/…` through URI versioning rather than a global prefix, so unknown paths outside /v1 also get the

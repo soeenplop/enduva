@@ -169,6 +169,12 @@ const SYNCED_ACCESS = {
   enduva_worker: { insert: false, set: undefined, delete: 'expired' },
 } as const;
 
+/** A synced workout table: the Hevy import (#293) also writes it from the worker, creating rows and tombstoning them. */
+const IMPORTED_ACCESS = {
+  ...SYNCED_ACCESS,
+  enduva_worker: { insert: true, set: 'deleted_at = deleted_at', delete: 'expired' },
+} as const;
+
 export const TABLE_CASES: readonly TableCase[] = [
   {
     name: 'profiles',
@@ -382,21 +388,21 @@ export const TABLE_CASES: readonly TableCase[] = [
     newRow: (userId) =>
       sql`(id, user_id, title, started_at, time_zone, source, recording_mode, healthkit_save_owner) values (gen_random_uuid(), ${userId}, 'Workout', now(), 'Europe/Berlin', 'web', 'none', 'none')`,
     freshUser: undefined,
-    access: { ...SYNCED_ACCESS, enduva_api: { ...SYNCED_ACCESS.enduva_api, set: 'title = title' } },
+    access: { ...IMPORTED_ACCESS, enduva_api: { ...SYNCED_ACCESS.enduva_api, set: 'title = title' } },
   },
   {
     name: 'workout_exercises',
     newRow: (userId) =>
       sql`(id, user_id, workout_id, exercise_id, sort_order) values (gen_random_uuid(), ${userId}, ${SEEDED_WORKOUT[userId]?.[0] ?? null}, gen_random_uuid(), 1)`,
     freshUser: undefined,
-    access: SYNCED_ACCESS,
+    access: IMPORTED_ACCESS,
   },
   {
     name: 'workout_sets',
     newRow: (userId) =>
       sql`(id, user_id, workout_exercise_id, sort_order, kind) values (gen_random_uuid(), ${userId}, ${SEEDED_WORKOUT[userId]?.[1] ?? null}, 1, 'normal')`,
     freshUser: undefined,
-    access: SYNCED_ACCESS,
+    access: IMPORTED_ACCESS,
   },
   {
     name: 'privacy_zones',
