@@ -6,6 +6,7 @@ export * from './consent.js';
 export * from './contact.js';
 export * from './data-export.js';
 export * from './device.js';
+export * from './diary.js';
 export * from './exercise.js';
 export * from './food.js';
 export * from './health.js';
