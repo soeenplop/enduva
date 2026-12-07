@@ -45,7 +45,13 @@ import { openAiModels } from './ai/models.js';
 import { analysePending } from './ai/training/analysis.js';
 import { allObjects, purgeSync } from './sync/purge.js';
 import { hevyConfig } from './hevy/hevy-config.js';
-import { handleHevySyncJob, HEVY_QUEUE, type HevySyncJobData } from './hevy/sync.js';
+import {
+  handleHevySyncJob,
+  HEVY_POLL_INTERVAL_MS,
+  HEVY_QUEUE,
+  type HevySyncJobData,
+  queueDueHevySyncs,
+} from './hevy/sync.js';
 import { HevyApiError } from './hevy/hevy-api.js';
 
 export const SMOKE_QUEUE = 'smoke';
@@ -193,6 +199,7 @@ if (streamStorage !== undefined) {
 // expires an attempt, it makes no further request or write (its retry may already run beside it; the sync's row lock
 // lets them take turns). Without the encryption key the jobs wait.
 const hevy = hevyConfig(env);
+let hevyTimer: NodeJS.Timeout | undefined;
 if (hevy !== undefined) {
   const hevyDeps = { db, config: hevy };
   await boss.work(
@@ -207,6 +214,19 @@ if (hevy !== undefined) {
       logger.info({ jobId: job.id, outcome }, 'Hevy sync processed');
     },
   );
+  // The poll: syncs that are due (Hevy's webhook reports new workouts only), one waiting job per user, queued in SQL
+  // so that a purged account gets none. No user id in the log.
+  const pollHevy = async (): Promise<void> => {
+    try {
+      const due = (await queueDueHevySyncs(db)).length;
+      if (due > 0) logger.info({ due }, 'Hevy syncs due');
+    } catch (error) {
+      logger.error({ err: safeError(error) }, 'Hevy poll failed, retrying on the next run');
+      captureError(error);
+    }
+  };
+  await pollHevy();
+  hevyTimer = setInterval(() => void pollHevy(), HEVY_POLL_INTERVAL_MS);
 } else logger.info('Hevy sync not configured: HEVY_KEY_ENCRYPTION_KEY is not set');
 
 // Training load (ADR-0006): loads and daily series of users whose activities or thresholds changed. A run that is
@@ -369,6 +389,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     clearInterval(syncPurgeTimer);
     clearInterval(loadTimer);
     clearInterval(analysisTimer);
+    clearInterval(hevyTimer);
     void boss
       .stop()
       .then(() => pool.end())

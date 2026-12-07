@@ -1,5 +1,6 @@
 // Connecting Hevy end to end (#293) against the LOCAL Supabase stack and a fake of Hevy's API (test/hevy-fake.ts):
-// the key is checked with Hevy, stored encrypted, a sync is queued once, and disconnecting deletes it.
+// the key is checked with Hevy, stored encrypted, a sync is queued once, and disconnecting deletes it. Hevy's webhook
+// queues a sync for a matching token only, and the worker's poll finds the syncs that are due.
 import { randomUUID } from 'node:crypto';
 
 import { createDatabase, type Database, type Transaction, withWorkerScanTx, withWorkerTx } from '@enduva/db';
@@ -8,6 +9,8 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { decryptApiKey, hevyConfig, webhookTokenHash } from '../src/hevy/hevy-config.js';
+import { HEVY_WEBHOOK_LIMIT, HEVY_WEBHOOK_MAX_BYTES } from '../src/hevy/hevy-webhook.controller.js';
+import { queueDueHevySyncs } from '../src/hevy/sync.js';
 import { type FakeHevy, startFakeHevy } from './hevy-fake.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
@@ -181,4 +184,163 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
     expect(await stored(session.userId)).toEqual([]);
     expect((await status(session)).body).toMatchObject({ connected: false, webhookUrl: null });
   });
+
+  const clearJobs = (userId: string) =>
+    admin.execute(sql`delete from pgboss.job where name = 'hevy-sync' and data ->> 'userId' = ${userId}`);
+  const webhook = (webhookId: string, authorization?: string) => {
+    const request = http(app).post(`/v1/integrations/hevy/webhook/${webhookId}`).send({ workoutId: 'f1085cdb' });
+    return authorization === undefined ? request : request.set('authorization', authorization);
+  };
+
+  it("queues a sync for Hevy's webhook with the right token only, once while one waits", async () => {
+    const session = await user();
+    const connected = await connect(session, { apiKey: KEY });
+    const { webhookAuthorization } = connected.body as { webhookAuthorization: string };
+    const webhookId = (await stored(session.userId))[0]!.webhook_id;
+    await clearJobs(session.userId);
+
+    for (const authorization of [undefined, 'Bearer wrong', webhookAuthorization.toLowerCase(), 'Bearer a b']) {
+      const response = await webhook(webhookId, authorization);
+      expect(response.status).toBe(401);
+      expect(response.body).toMatchObject({ code: 'unauthorized' });
+    }
+    expect((await webhook(randomUUID(), webhookAuthorization)).status).toBe(401);
+    expect((await webhook('not-a-uuid', webhookAuthorization)).status).toBe(401);
+    expect(await jobs(session.userId)).toEqual([]);
+
+    const response = await webhook(webhookId, webhookAuthorization);
+    expect(response.status).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    // The token alone works too, and a sync already waiting is enough.
+    expect((await webhook(webhookId, webhookAuthorization.slice('Bearer '.length))).status).toBe(200);
+    expect(await jobs(session.userId)).toEqual([{ state: 'created', singleton_key: session.userId }]);
+    // Hevy isn't asked: the job fetches what changed.
+    expect(hevy.calls).toEqual([{ path: '/v1/user/info', apiKey: KEY }]);
+
+    // A new token replaces the old one; after disconnecting, the webhook is refused.
+    const renewed = ((await connect(session, { apiKey: KEY })).body as { webhookAuthorization: string })
+      .webhookAuthorization;
+    expect((await webhook(webhookId, webhookAuthorization)).status).toBe(401);
+    expect((await webhook(webhookId, renewed)).status).toBe(200);
+    await http(app).delete('/v1/integrations/hevy').set('authorization', bearer(session));
+    expect((await webhook(webhookId, renewed)).status).toBe(401);
+  });
+
+  const consent = (sessions: Session[]) =>
+    admin.execute(sql`insert into app.consents (user_id, purpose, consent_version)
+                      select unnest(${`{${sessions.map((session) => session.userId).join(',')}}`}::uuid[]), 'health_data', 'v1'`);
+
+  it('polls the syncs that are due: never synced or stale, not with a refused key', async () => {
+    const [fresh, stale, synced, refused] = [await user(), await user(), await user(), await user()];
+    for (const session of [fresh, stale, synced, refused])
+      expect((await connect(session, { apiKey: KEY })).status).toBe(200);
+    await consent([fresh, stale, synced, refused]);
+    const set = (session: Session, assignment: ReturnType<typeof sql>) =>
+      admin.execute(sql`update app.hevy_connections set ${assignment} where user_id = ${session.userId}`);
+    await set(stale, sql`synced_at = now() - interval '7 hours'`);
+    await set(synced, sql`synced_at = now() - interval '1 hour'`);
+    await set(refused, sql`sync_error = 'invalid_key'`);
+
+    await clearJobs(fresh.userId);
+    const due = await queueDueHevySyncs(worker);
+    expect(due).toEqual(expect.arrayContaining([fresh.userId, stale.userId]));
+    expect(await jobs(fresh.userId)).toEqual([{ state: 'created', singleton_key: fresh.userId }]);
+    expect(due).not.toContain(synced.userId);
+    expect(due).not.toContain(refused.userId);
+  });
+
+  it('polls past more never-synced connections without the consent than a batch holds', async () => {
+    const sessions = [await user(), await user(), await user(), await user(), await user()];
+    for (const session of sessions) expect((await connect(session, { apiKey: KEY })).status).toBe(200);
+    const [eligible, stale] = sessions;
+    await consent([eligible!, stale!]);
+    const ids = sessions.map((session) => session.userId);
+    // In one transaction rolled back at the end, so that other connections in the database are not due.
+    const due = await admin
+      .transaction(async (tx) => {
+        await tx.execute(
+          sql`update app.hevy_connections set synced_at = now() where user_id <> all(${`{${ids.join(',')}}`})`,
+        );
+        await tx.execute(sql`update app.hevy_connections set synced_at = now() - interval '7 hours'
+                             where user_id = ${stale!.userId}`);
+        const { rows } = await tx.execute<{ user_id: string }>(sql`select app.queue_due_hevy_syncs(6, 2) as user_id`);
+        throw new Rollback(rows.map((row) => row.user_id));
+      })
+      .catch((error: unknown) => (error instanceof Rollback ? error.due : Promise.reject(error)));
+    expect(due).toEqual([eligible!.userId, stale!.userId]);
+  });
+
+  /** Runs `hold` in a transaction on its own connection, then `during` while it is open; commits or rolls back after. */
+  async function whileHeld<T>(hold: string, params: unknown[], during: () => Promise<T>, end: 'commit' | 'rollback') {
+    const client = await admin.$client.connect();
+    try {
+      await client.query('begin');
+      await client.query(hold, params);
+      const pending = during();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await client.query(end);
+      return await pending;
+    } finally {
+      client.release();
+    }
+  }
+
+  it('answers the webhook at once while a sync holds the connection row', async () => {
+    const session = await user();
+    const { webhookAuthorization } = (await connect(session, { apiKey: KEY })).body as { webhookAuthorization: string };
+    const webhookId = (await stored(session.userId))[0]!.webhook_id;
+    await clearJobs(session.userId);
+    const answered = await whileHeld(
+      'select from app.hevy_connections where user_id = $1 for update',
+      [session.userId],
+      async () => {
+        const started = Date.now();
+        const response = await webhook(webhookId, webhookAuthorization);
+        return { status: response.status, ms: Date.now() - started };
+      },
+      'rollback',
+    );
+    expect(answered.status).toBe(200);
+    expect(answered.ms).toBeLessThan(300);
+    expect(await jobs(session.userId)).toEqual([{ state: 'created', singleton_key: session.userId }]);
+  });
+
+  it('queues no poll job for an account whose purge commits meanwhile', async () => {
+    const session = await user();
+    expect((await connect(session, { apiKey: KEY })).status).toBe(200);
+    await consent([session]);
+    await clearJobs(session.userId);
+    // The purge's transaction: clear the user's jobs, delete the profile. The poll waits for it, then finds nothing.
+    const due = await whileHeld(
+      'delete from app.profiles where user_id = $1',
+      [session.userId],
+      () => queueDueHevySyncs(worker),
+      'commit',
+    );
+    expect(due).not.toContain(session.userId);
+    expect(await jobs(session.userId)).toEqual([]);
+  });
+
+  it("refuses a webhook body over the limit, and throttles Hevy's calls", async () => {
+    const tooLarge = http(app)
+      .post(`/v1/integrations/hevy/webhook/${randomUUID()}`)
+      .send({ workoutId: 'x'.repeat(HEVY_WEBHOOK_MAX_BYTES) });
+    expect((await tooLarge).body).toMatchObject({ status: 413, code: 'payload_too_large' });
+    const statuses: number[] = [];
+    for (let i = 0; i <= HEVY_WEBHOOK_LIMIT; i += 50)
+      statuses.push(
+        ...(await Promise.all(Array.from({ length: 50 }, () => webhook(randomUUID(), 'Bearer x')))).map(
+          (r) => r.status,
+        ),
+      );
+    expect(statuses.filter((status) => status !== 401 && status !== 429)).toEqual([]);
+    expect(statuses.filter((status) => status === 401).length).toBeLessThanOrEqual(HEVY_WEBHOOK_LIMIT);
+    expect(statuses.at(-1)).toBe(429);
+  });
 });
+
+class Rollback extends Error {
+  constructor(readonly due: string[]) {
+    super('rollback');
+  }
+}

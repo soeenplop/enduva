@@ -5,7 +5,7 @@
 // locks this run's connection row: a disconnect or a new key ends the run, and overlapping runs of a user take turns.
 import { randomUUID } from 'node:crypto';
 
-import { type Database, type Transaction, withWorkerTx } from '@enduva/db';
+import { type Database, type Transaction, withWorkerScanTx, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
 import { withHealthDataConsent } from '../consent/consent.js';
@@ -382,4 +382,26 @@ export async function handleHevySyncJob(
     if (!lastAttempt || job.signal?.aborted === true) throw new HevySyncAttemptFailed();
     return error instanceof HevyApiError ? 'unavailable' : 'internal_error';
   }
+}
+
+/**
+ * How often the worker queues the syncs that are due. Hevy's webhook reports only new workouts, so a workout changed or
+ * deleted in Hevy arrives with the next poll: within about `HEVY_SYNC_MAX_AGE_HOURS` and an interval.
+ */
+export const HEVY_POLL_INTERVAL_MS = 60 * 60 * 1000;
+export const HEVY_SYNC_MAX_AGE_HOURS = 6;
+const HEVY_POLL_BATCH = 1000;
+
+/**
+ * Queues the syncs that are due and returns those users, least recently synced first: never synced, or not for
+ * `HEVY_SYNC_MAX_AGE_HOURS`, with an active health-data consent (app.queue_due_hevy_syncs, which checks the account and
+ * inserts the jobs in one statement). A refused key waits for the user to connect again.
+ */
+export async function queueDueHevySyncs(db: Database, limit = HEVY_POLL_BATCH): Promise<string[]> {
+  return withWorkerScanTx(db, async (tx) => {
+    const { rows } = await tx.execute<{ user_id: string }>(
+      sql`select user_id from app.queue_due_hevy_syncs(${HEVY_SYNC_MAX_AGE_HOURS}, ${limit}) as user_id`,
+    );
+    return rows.map((row) => row.user_id);
+  });
 }

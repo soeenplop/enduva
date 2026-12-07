@@ -76,6 +76,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/integrations/hevy`.
     /// - Remark: Generated from `#/paths//v1/integrations/hevy/delete(disconnectHevy)`.
     func disconnectHevy(_ input: Operations.disconnectHevy.Input) async throws -> Operations.disconnectHevy.Output
+    /// Hevy’s webhook: queue a sync of the connected account
+    ///
+    /// Called by Hevy, not by apps, when the user logs a workout. `Authorization` is the value the user entered in Hevy (`webhookAuthorization`; the token alone is accepted too). The body is ignored: the sync fetches what changed from Hevy. Unknown webhooks and wrong tokens get the same `401`.
+    ///
+    /// - Remark: HTTP `POST /v1/integrations/hevy/webhook/{webhookId}`.
+    /// - Remark: Generated from `#/paths//v1/integrations/hevy/webhook/{webhookId}/post(receiveHevyWebhook)`.
+    func receiveHevyWebhook(_ input: Operations.receiveHevyWebhook.Input) async throws -> Operations.receiveHevyWebhook.Output
     /// The current state of every consent purpose
     ///
     /// - Remark: HTTP `GET /v1/me/consents`.
@@ -582,6 +589,21 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//v1/integrations/hevy/delete(disconnectHevy)`.
     public func disconnectHevy(headers: Operations.disconnectHevy.Input.Headers = .init()) async throws -> Operations.disconnectHevy.Output {
         try await disconnectHevy(Operations.disconnectHevy.Input(headers: headers))
+    }
+    /// Hevy’s webhook: queue a sync of the connected account
+    ///
+    /// Called by Hevy, not by apps, when the user logs a workout. `Authorization` is the value the user entered in Hevy (`webhookAuthorization`; the token alone is accepted too). The body is ignored: the sync fetches what changed from Hevy. Unknown webhooks and wrong tokens get the same `401`.
+    ///
+    /// - Remark: HTTP `POST /v1/integrations/hevy/webhook/{webhookId}`.
+    /// - Remark: Generated from `#/paths//v1/integrations/hevy/webhook/{webhookId}/post(receiveHevyWebhook)`.
+    public func receiveHevyWebhook(
+        path: Operations.receiveHevyWebhook.Input.Path,
+        headers: Operations.receiveHevyWebhook.Input.Headers = .init()
+    ) async throws -> Operations.receiveHevyWebhook.Output {
+        try await receiveHevyWebhook(Operations.receiveHevyWebhook.Input(
+            path: path,
+            headers: headers
+        ))
     }
     /// The current state of every consent purpose
     ///
