@@ -51,6 +51,12 @@ services:
       # and the sending-only Resend key. Never sent to a client.
       TURNSTILE_SECRET: ${TURNSTILE_SECRET:?}
       RESEND_API_KEY: ${RESEND_API_KEY:?}
+      # AI provider (T17, OpenAI) and the model of each role (apps/api/.env.example). All four together; the key is
+      # never logged or sent to a client.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?}
+      AI_MODEL_FAST: ${AI_MODEL_FAST:?}
+      AI_MODEL_SMART: ${AI_MODEL_SMART:?}
+      AI_MODEL_VISION: ${AI_MODEL_VISION:?}
     depends_on:
       # Only with the `privacy-log` profile (see the top of this file).
       privacy-log-migrate:
@@ -80,6 +86,12 @@ services:
       # Records deletions that reached the privacy event log but not the database (ADR-0007). Runtime role only.
       PRIVACY_LOG_ENABLED: ${PRIVACY_LOG_ENABLED:-true}
       PRIVACY_LOG_DATABASE_URL: postgresql://privacy_log_app:${PRIVACY_LOG_APP_PASSWORD:-}@privacy-log:5432/privacy_log
+      # AI jobs (analyses, generation): AI provider (T17, OpenAI) and the model of each role (apps/api/.env.example). All four together; the key is
+      # never logged or sent to a client.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?}
+      AI_MODEL_FAST: ${AI_MODEL_FAST:?}
+      AI_MODEL_SMART: ${AI_MODEL_SMART:?}
+      AI_MODEL_VISION: ${AI_MODEL_VISION:?}
     depends_on:
       # Only with the `privacy-log` profile (see the top of this file).
       privacy-log-migrate:
