@@ -150,3 +150,31 @@ export async function seedStrength(admin: Database, userId: string): Promise<voi
     );
   });
 }
+
+/**
+ * Inserts a custom food, a diary entry logging it, a water entry and a favourite for `userId` as the migration role
+ * (task 3.3). Synced rows, so written as their own user like `seedStrength`.
+ */
+export async function seedDiary(admin: Database, userId: string): Promise<void> {
+  await admin.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: userId })}, true)`);
+    const food = randomUUID();
+    await tx.execute(
+      sql`insert into app.custom_foods (id, user_id, name, basis, nutrients, origin)
+          values (${food}, ${userId}, 'Granola', 'g', '{"energyKcal":450}', 'manual')`,
+    );
+    await tx.execute(
+      sql`insert into app.diary_entries (id, user_id, date, meal, food_source, food_ref, name, amount, amount_unit,
+            nutrients, source)
+          values (gen_random_uuid(), ${userId}, '2026-11-02', 'breakfast', 'custom', ${food}, 'Granola', 60, 'g',
+            '{"energyKcal":270}', 'manual')`,
+    );
+    await tx.execute(
+      sql`insert into app.water_entries (id, user_id, date, amount_ml) values (gen_random_uuid(), ${userId}, '2026-11-02', 500)`,
+    );
+    await tx.execute(
+      sql`insert into app.favourite_foods (id, user_id, food_source, food_ref, name)
+          values (gen_random_uuid(), ${userId}, 'custom', ${food}, 'Granola')`,
+    );
+  });
+}
