@@ -68,7 +68,7 @@ export const WorkoutData = z
     endedAt: orNull(z.iso.datetime({ offset: true })).meta({ description: 'Null while in progress' }),
     timeZone: text(64).meta({ example: 'Europe/Berlin' }),
     notes: orNull(text(4000)),
-    source: z.enum(['ios', 'watch', 'web']),
+    source: z.enum(['ios', 'watch', 'web', 'hevy']),
     recordingMode: z.enum(['watch_only', 'mirrored', 'phone_only', 'none']),
     healthkitSaveOwner: z.enum(['watch', 'iphone', 'none']),
     healthkitStatus: orNull(z.enum(['recording', 'saved', 'lost'])),

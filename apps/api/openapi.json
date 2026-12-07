@@ -12338,7 +12338,8 @@
             "enum": [
               "ios",
               "watch",
-              "web"
+              "web",
+              "hevy"
             ]
           },
           "recordingMode": {
@@ -12513,7 +12514,8 @@
             "enum": [
               "ios",
               "watch",
-              "web"
+              "web",
+              "hevy"
             ]
           },
           "recordingMode": {
@@ -13978,7 +13980,8 @@
             "enum": [
               "ios",
               "watch",
-              "web"
+              "web",
+              "hevy"
             ]
           },
           "recordingMode": {
