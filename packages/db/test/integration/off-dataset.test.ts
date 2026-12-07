@@ -46,8 +46,11 @@ const CHOCOLATE = {
 
 type Executor = Pick<Transaction, 'execute'>;
 let admin: Database;
+/** Writes products; a string is passed as raw JSON (for numbers JavaScript cannot hold, such as 1e400). */
 const upsert = (tx: Executor, products: unknown) =>
-  tx.execute<{ n: number }>(sql`select app.off_upsert_products(${JSON.stringify(products)}::jsonb) as n`);
+  tx.execute<{ n: number }>(
+    sql`select app.off_upsert_products(${typeof products === 'string' ? products : JSON.stringify(products)}::jsonb) as n`,
+  );
 const stored = async (tx: Executor, barcode: string) =>
   (
     await tx.execute<{
@@ -121,6 +124,37 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
     });
   });
 
+  it('skips unusable products without rolling back the valid ones in the batch', async () => {
+    const result = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        const batch = JSON.stringify([
+          {
+            code: '2999000000079',
+            product_name: 'Haferdrink',
+            quantity: '1 l',
+            serving_quantity: 250,
+            serving_quantity_unit: 'ml',
+            nutriments: { 'energy-kcal_100g': 'HUGE', fat_100g: 1.5 },
+          },
+          { code: '2999000000086', product_name_de: '\t\n ', product_name_en: 'Oats', serving_quantity: 40 },
+          { product_name: 'No code' },
+          { code: null, product_name: 'Null code' },
+          { code: '2999000000093', product_name: ' \t\n' },
+        ]).replace('"HUGE"', '1e400');
+        const { rows } = await upsert(tx, batch);
+        return { n: rows[0]?.n, drink: await stored(tx, '2999000000079'), oats: await stored(tx, '2999000000086') };
+      },
+    );
+    expect(result).toMatchObject({
+      n: 2,
+      // A volume serving has no known mass, so it is dropped; an out-of-range number is missing.
+      drink: { basis: 'ml', values: { fat: 1.5 }, servings: [] },
+      oats: { basis: 'g', names: { en: 'Oats' }, servings: ['portion 40.00'] },
+    });
+    expect(result.drink?.values).toEqual({ fat: 1.5 });
+  });
+
   it('replaces a product on a second write, also its names and servings', async () => {
     const after = await rolledBack(
       (fn) => admin.transaction(fn),
@@ -130,6 +164,139 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
       },
     );
     expect(after).toMatchObject({ brand: null, values: {}, names: { de: 'Neue Schokolade' }, servings: [] });
+  });
+
+  it('never replaces a product with an older version of it', async () => {
+    const names = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        const write = async (name: string, modified?: number) => {
+          await upsert(tx, [{ code: '2999000000109', lang: 'de', product_name: name, last_modified_t: modified }]);
+          return (await stored(tx, '2999000000109'))?.names?.de;
+        };
+        return [
+          await write('v2', 2000000000),
+          await write('undated'), // an unknown version never replaces a dated one ...
+          await write('v1', 1900000000), // ... so the stored version still turns away an older one
+          await write('v3', 2100000000),
+        ];
+      },
+    );
+    expect(names).toEqual(['v2', 'v2', 'v2', 'v3']);
+  });
+
+  it('stores tiny numbers as 0 instead of failing the batch', async () => {
+    const result = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        const batch = JSON.stringify([
+          { code: '2999000000147', product_name: 'Tiny', completeness: 'SMALL', nutriments: { fat_100g: 'TINY' } },
+        ])
+          .replace('"SMALL"', '1e-50')
+          .replace('"TINY"', '1e-400');
+        const { rows } = await upsert(tx, batch);
+        return { n: rows[0]?.n, tiny: await stored(tx, '2999000000147') };
+      },
+    );
+    expect(result).toMatchObject({ n: 1, tiny: { completeness: 0, values: { fat: 0 } } });
+  });
+
+  describe('concurrent writes of one barcode', () => {
+    const CONCURRENT = '2999000000154';
+    let other: Database;
+    beforeAll(() => {
+      other = openDatabase(adminUrl());
+    });
+    afterAll(async () => {
+      await admin.execute(sql`delete from app.off_products where barcode = ${CONCURRENT}`);
+      await other.$client.end();
+    });
+
+    /** Runs `first` in an open transaction, starts `second` until it waits on a lock, then commits `first`. */
+    async function race(first: string, second: string) {
+      const [a, b] = [await admin.$client.connect(), await other.$client.connect()];
+      try {
+        await a.query('begin');
+        await a.query(first);
+        const pid = (await b.query<{ pid: number }>('select pg_backend_pid() as pid')).rows[0]!.pid;
+        const later = b.query(`begin; ${second}; commit`);
+        for (let i = 0; i < 100; i++) {
+          const { rows } = await a.query<{ waiting: boolean }>(
+            `select wait_event_type = 'Lock' as waiting from pg_stat_activity where pid = ${pid}`,
+          );
+          if (rows[0]?.waiting) break;
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        await a.query('commit');
+        await later;
+      } finally {
+        a.release();
+        b.release();
+      }
+    }
+    const product = (name: string, modified: number) =>
+      `'${JSON.stringify([{ code: CONCURRENT, lang: 'de', product_name: name, last_modified_t: modified }])}'::jsonb`;
+
+    it('checks the version against the committed product, not the one seen before the lock', async () => {
+      await race(
+        `select app.off_upsert_products(${product('newer', 2100000000)})`,
+        `select app.off_import_products(${product('older', 1900000000)}, false)`,
+      );
+      expect((await stored(admin, CONCURRENT))?.names).toEqual({ de: 'newer' });
+    });
+
+    it('lets a delta not re-add a product deleted while it waits', async () => {
+      await admin.$client.query(`select app.off_upsert_products(${product('stored', 2000000000)})`);
+      await race(
+        `delete from app.off_products where barcode = '${CONCURRENT}'`,
+        `select app.off_import_products(${product('delta', 2200000000)}, true)`,
+      );
+      expect(await stored(admin, CONCURRENT)).toBeUndefined();
+      const translations = await admin.execute(sql`select 1 from app.off_translations where barcode = ${CONCURRENT}`);
+      expect(translations.rows).toEqual([]);
+    });
+  });
+
+  it('marks imported products, and a delta only replaces stored ones', async () => {
+    const result = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        const write = async (products: unknown[], delta: boolean) =>
+          (
+            await tx.execute<{ n: number }>(
+              sql`select app.off_import_products(${JSON.stringify(products)}::jsonb, ${delta}) as n`,
+            )
+          ).rows[0]?.n;
+        const imported = async () =>
+          (
+            await tx.execute<{ barcode: string }>(
+              sql`select barcode from app.off_products where barcode like '2999%' and imported_at = now() order by 1`,
+            )
+          ).rows.map((row) => row.barcode);
+        const full = await write([{ code: '2999000000116', product_name: 'Imported' }], false);
+        const delta = await write(
+          [
+            { code: '2999000000116', product_name: 'Imported, newer' },
+            { code: '2999000000123', product_name: 'Not imported' },
+          ],
+          true,
+        );
+        return {
+          full,
+          delta,
+          imported: await imported(),
+          name: (await stored(tx, '2999000000116'))?.names?.en,
+          added: await stored(tx, '2999000000123'),
+        };
+      },
+    );
+    expect(result).toEqual({
+      full: 1,
+      delta: 1,
+      imported: ['2999000000116'],
+      name: 'Imported, newer',
+      added: undefined,
+    });
   });
 
   it('refuses more than 1000 products or no array', async () => {
@@ -226,6 +393,22 @@ describe('OFF writes by the runtime roles', () => {
     }
   });
 
+  it('keeps the importer and the shared writer from enduva_api', async () => {
+    const api = openDatabase(apiUrl('direct'));
+    try {
+      const tryAsApi = (statement: SQL) =>
+        rolledBack(
+          (fn) => withUserTx(api, claimsFor(USER_A), fn),
+          async (tx) => attempt(async () => (await tx.execute(statement)).rowCount ?? 0),
+        );
+      const products = JSON.stringify([{ code: '2999000000130', product_name: 'x' }]);
+      expect(isBlocked(await tryAsApi(sql`select app.off_import_products(${products}::jsonb, false)`))).toBe(true);
+      expect(isBlocked(await tryAsApi(sql`select app.off_write(${products}::jsonb, 'import')`))).toBe(true);
+    } finally {
+      await api.$client.end();
+    }
+  });
+
   it('gives enduva_worker no way to write it', async () => {
     const worker = openDatabase(workerUrl('direct'));
     try {
@@ -242,30 +425,59 @@ describe('OFF writes by the runtime roles', () => {
 });
 
 describe('OFF importer', () => {
+  const read = async () =>
+    (
+      await readProducts(
+        Readable.from(readFileSync(new URL('../fixtures/off/products.jsonl', import.meta.url), 'utf8')),
+        { countries: ['germany'], limit: 100 },
+      )
+    ).products;
+  // The fixture's barcodes don't start with 2999, the lookups the other tests cache do.
+  const count = async (tx: Transaction) =>
+    (
+      await tx.execute<{ products: number; imported: number; names: number; nutella: string | null }>(
+        sql`select (select count(*)::int from app.off_products where barcode not like '2999%') as products,
+                   (select count(*)::int from app.off_products where imported_at is not null) as imported,
+                   (select count(*)::int from app.off_translations where barcode not like '2999%') as names,
+                   (select name from app.off_translations where barcode = '3017620422003' and locale = 'de') as nutella`,
+      )
+    ).rows[0]!;
+
   it('is idempotent, and the local seed holds the fixture', async () => {
-    const { products } = await readProducts(
-      Readable.from(readFileSync(new URL('../fixtures/off/products.jsonl', import.meta.url), 'utf8')),
-      { countries: ['germany'], limit: 100 },
-    );
+    const products = await read();
     const counts = await rolledBack(
       (fn) => admin.transaction(fn),
       async (tx) => {
-        const count = async () =>
-          (
-            await tx.execute<{ products: number; names: number; nutella: string | null }>(
-              sql`select (select count(*)::int from app.off_products where barcode not like '2999%') as products,
-                         (select count(*)::int from app.off_translations where barcode not like '2999%') as names,
-                         (select name from app.off_translations where barcode = '3017620422003' and locale = 'de') as nutella`,
-            )
-          ).rows[0];
-        const seeded = await count();
+        const seeded = await count(tx);
         await tx.execute(sql.raw(toSql(products)));
-        const once = await count();
+        const once = await count(tx);
         await tx.execute(sql.raw(toSql(products)));
-        return { seeded, once, twice: await count() };
+        return { seeded, once, twice: await count(tx) };
       },
     );
-    const expected = { products: 12, names: 21, nutella: 'Nutella' };
+    const expected = { products: 12, imported: 12, names: 21, nutella: 'Nutella' };
     expect(counts).toEqual({ seeded: expected, once: expected, twice: expected });
+  });
+
+  it('keeps the imported subset at the full import: deltas never add, a full import prunes', async () => {
+    const products = await read();
+    const [kept, dropped] = [products.slice(0, 5), products.slice(5)];
+    const counts = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        await tx.execute(sql.raw(toSql(kept)));
+        const full = await count(tx);
+        await tx.execute(sql.raw(toSql(products, { delta: true })));
+        const delta = await count(tx);
+        const unselected = (
+          await tx.execute<{ n: number }>(
+            sql`select count(*)::int as n from app.off_products
+                where barcode in (select jsonb_array_elements(${JSON.stringify(dropped)}::jsonb) ->> 'code')`,
+          )
+        ).rows[0]!.n;
+        return { full: full.imported, delta: delta.imported, products: delta.products, unselected };
+      },
+    );
+    expect(counts).toEqual({ full: 5, delta: 5, products: 5, unselected: 0 });
   });
 });

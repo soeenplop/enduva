@@ -189,6 +189,24 @@ const appleFields = {
     .default('https://appleid.apple.com'),
 };
 
+/**
+ * The Hevy sync (#293), the same in the API and the worker. Without the encryption key it is off: connecting answers
+ * `503 hevy_unavailable` and no sync runs.
+ */
+const hevyFields = {
+  /** The AES-256 key for stored Hevy API keys: 32 bytes, base64 (`openssl rand -base64 32`), or empty. Never logged. */
+  HEVY_KEY_ENCRYPTION_KEY: z
+    .string()
+    .transform((value) => (value === '' ? undefined : Buffer.from(value, 'base64')))
+    .refine((key) => key === undefined || key.length === 32, { error: 'must be 32 bytes, base64-encoded, or empty' })
+    .optional(),
+  /** Hevy's public API; a fake in tests. */
+  HEVY_API_URL: z
+    .string()
+    .refine(isIssuer, { error: 'must be an https URL without a trailing slash (http only on a loopback host)' })
+    .default('https://api.hevyapp.com'),
+};
+
 /** Comma-separated exact origins (`https://enduva.de`): scheme, host and port, no path or trailing slash. */
 const origins = z
   .string()
@@ -301,6 +319,12 @@ export const envSchema = z
     APPLE_WEB_REDIRECT_URI: z.url({ protocol: /^https?$/ }).default('https://app.enduva.de/auth/apple'),
     ...contactFields,
     ...aiFields,
+    ...hevyFields,
+    /** The API's public URL, without a trailing slash: the base of the Hevy webhook URL users enter in Hevy. */
+    API_PUBLIC_URL: z
+      .string()
+      .refine(isIssuer, { error: 'must be an https URL without a trailing slash (http only on a loopback host)' })
+      .default('https://api.enduva.de'),
   })
   .refine(supabaseTogether, supabaseTogetherError)
   .refine(appleTogether, appleTogetherError)
@@ -338,6 +362,7 @@ export const workerEnvSchema = z
       .optional(),
     ...appleFields,
     ...aiFields,
+    ...hevyFields,
   })
   .refine(supabaseTogether, supabaseTogetherError)
   .refine(appleTogether, appleTogetherError)

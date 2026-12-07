@@ -102,6 +102,9 @@ describe('schema app', () => {
       'entitlements',
       'exercise_translations',
       'exercises',
+      'hevy_connections',
+      'hevy_exercises',
+      'hevy_workouts',
       'off_nutrients',
       'off_products',
       'off_servings',
@@ -151,8 +154,11 @@ describe('schema app', () => {
                             'app.consume_device_link(text)'::regprocedure,
                             'app.end_current_session()'::regprocedure,
                             'app.end_revoked_device_session()'::regprocedure,
-                            'app.lock_device_link_issuer(uuid)'::regprocedure,
+                                                        'app.lock_device_link_issuer(uuid)'::regprocedure,
                             'app.public_activity_share(text)'::regprocedure,
+                            'app.queue_due_hevy_syncs(integer,integer)'::regprocedure,
+                            'app.queue_hevy_sync()'::regprocedure,
+                            'app.queue_hevy_webhook_sync(uuid,text)'::regprocedure,
                             'app.submit_activity_import(uuid)'::regprocedure)
           union all
           select 'schema', nspname::text from pg_namespace
@@ -172,9 +178,13 @@ describe('schema app', () => {
   // device's session in auth.sessions, which only the migration role may write (ADR-0005 → Revocation); as a trigger
   // function it has no EXECUTE grant. The eighth and ninth also touch auth.sessions for the Watch link (ADR-0005 →
   // Revocation): registration checks and locks the issuing iPhone session, and the iPhone's revoke-all ends its own.
-  // The tenth writes the Open Food Facts dataset, which the runtime roles may only read: the API's barcode cache goes
-  // through it (task 3.2), owned by enduva_owner, the only role with a write policy on `off_*`.
-  it('has exactly ten SECURITY DEFINER functions with a safe search path', async () => {
+  // The tenth queues a user's Hevy sync in pg-boss's job table, like the import submit (#293).
+  // The eleventh and twelfth write the Open Food Facts dataset, which the runtime roles may only read (task 3.2), owned
+  // by enduva_owner, the only role with a write policy on `off_*`: the API's barcode cache goes through the eleventh,
+  // the DACH importer (migration role) through the twelfth, which no runtime role may execute. The thirteenth and
+  // fourteenth serve Hevy's sync (#293): the webhook, which has no session, queues the sync of the connection with that
+  // webhook id and token hash, and the worker's poll queues the syncs that are due.
+  it('has exactly fourteen SECURITY DEFINER functions with a safe search path', async () => {
     const rows = await query(
       sql`select p.oid::regprocedure::text as function, pg_get_userbyid(p.proowner)::text as owner, p.proconfig as config,
                  p.provolatile as volatility,
@@ -226,6 +236,13 @@ describe('schema app', () => {
         execute: ['enduva_api'],
       },
       {
+        function: 'app.off_import_products(jsonb,boolean)',
+        owner: 'enduva_owner',
+        config: ['search_path=pg_catalog, pg_temp'],
+        volatility: 'v',
+        execute: [],
+      },
+      {
         function: 'app.off_upsert_products(jsonb)',
         owner: 'enduva_owner',
         config: ['search_path=pg_catalog, pg_temp'],
@@ -237,6 +254,27 @@ describe('schema app', () => {
         owner: 'postgres',
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 's',
+        execute: ['enduva_api'],
+      },
+      {
+        function: 'app.queue_due_hevy_syncs(integer,integer)',
+        owner: 'postgres',
+        config: ['search_path=pg_catalog, pg_temp'],
+        volatility: 'v',
+        execute: ['enduva_worker'],
+      },
+      {
+        function: 'app.queue_hevy_sync()',
+        owner: 'postgres',
+        config: ['search_path=pg_catalog, pg_temp'],
+        volatility: 'v',
+        execute: ['enduva_api'],
+      },
+      {
+        function: 'app.queue_hevy_webhook_sync(uuid,text)',
+        owner: 'postgres',
+        config: ['search_path=pg_catalog, pg_temp'],
+        volatility: 'v',
         execute: ['enduva_api'],
       },
       {
@@ -371,6 +409,7 @@ describe('runtime role grants', () => {
       'enduva_api DELETE device_links(*)',
       'enduva_api DELETE exercise_translations(*)',
       'enduva_api DELETE exercises(*)',
+      'enduva_api DELETE hevy_connections(*)',
       'enduva_api DELETE privacy_zones(*)',
       'enduva_api DELETE user_thresholds(*)',
       'enduva_api DELETE vo2max_estimates(*)',
@@ -389,6 +428,7 @@ describe('runtime role grants', () => {
       'enduva_api INSERT devices(auth_session_id, kind, last_seen_at, name, user_id)',
       'enduva_api INSERT exercise_translations(aliases, exercise_id, instructions, locale, name)',
       'enduva_api INSERT exercises(equipment, force, mechanic, owner_user_id, primary_muscles, secondary_muscles, type)',
+      'enduva_api INSERT hevy_connections(api_key_ciphertext, user_id, webhook_token_hash)',
       'enduva_api INSERT privacy_zones(center_lat, center_lng, label, radius_m, user_id)',
       'enduva_api INSERT profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, onboarding_completed_at, sex, time_zone, user_id)',
       'enduva_api INSERT routine_folders(id, name, sort_order, user_id)',
@@ -424,6 +464,7 @@ describe('runtime role grants', () => {
       'enduva_api SELECT entitlements(*)',
       'enduva_api SELECT exercise_translations(*)',
       'enduva_api SELECT exercises(*)',
+      'enduva_api SELECT hevy_connections(*)',
       'enduva_api SELECT off_nutrients(*)',
       'enduva_api SELECT off_products(*)',
       'enduva_api SELECT off_servings(*)',
@@ -456,6 +497,7 @@ describe('runtime role grants', () => {
       'enduva_api UPDATE devices(last_seen_at, name, revoked_at)',
       'enduva_api UPDATE exercise_translations(aliases, instructions, name)',
       'enduva_api UPDATE exercises(equipment, force, mechanic, primary_muscles, secondary_muscles, type)',
+      'enduva_api UPDATE hevy_connections(api_key_ciphertext, sync_error, webhook_token_hash)',
       'enduva_api UPDATE privacy_zones(center_lat, center_lng, label, radius_m)',
       'enduva_api UPDATE profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, onboarding_completed_at, sex, time_zone)',
       'enduva_api UPDATE routine_folders(deleted_at, name, sort_order)',
@@ -491,12 +533,19 @@ describe('runtime role grants', () => {
       'enduva_worker INSERT ai_usage(feature, input_tokens, model_id, output_tokens, prompt, user_id)',
       'enduva_worker INSERT daily_training_load(atl, ctl, date, load, tsb, user_id)',
       'enduva_worker INSERT entitlements(external_id, source, tier, user_id, valid_from, valid_until)',
+      'enduva_worker INSERT exercise_translations(exercise_id, locale, name)',
+      'enduva_worker INSERT exercises(equipment, owner_user_id, primary_muscles, secondary_muscles, type)',
+      'enduva_worker INSERT hevy_exercises(exercise_id, template_id, user_id)',
+      'enduva_worker INSERT hevy_workouts(hevy_updated_at, hevy_workout_id, user_id, workout_id)',
       'enduva_worker INSERT privacy_log_binding(log_instance)',
       'enduva_worker INSERT sync_mutations(base_version, entity, entity_id, mutation_id, op, reason, result_version, status, user_id)',
       'enduva_worker INSERT training_load_recompute(from_date, requested_at, user_id)',
       'enduva_worker INSERT user_thresholds(css_mps, hr_max, hr_rest, lthr, source, threshold_speed_mps, user_id, valid_from)',
       'enduva_worker INSERT vo2max_estimates(activity_id, activity_version, computed_at, method, user_id, value)',
+      'enduva_worker INSERT workout_exercises(exercise_id, id, notes, sort_order, superset_group, user_id, workout_id)',
       'enduva_worker INSERT workout_load(computed_at, intensity_factor, load_value, local_date, method, user_id, workout_id, workout_version)',
+      'enduva_worker INSERT workout_sets(completed_at, distance_m, duration_s, id, kind, reps, rpe, sort_order, user_id, weight_kg, workout_exercise_id)',
+      'enduva_worker INSERT workouts(ended_at, healthkit_save_owner, id, notes, recording_mode, source, started_at, time_zone, title, user_id)',
       'enduva_worker SELECT account_deletions(*)',
       'enduva_worker SELECT activities(*)',
       'enduva_worker SELECT activity_analyses(*)',
@@ -518,6 +567,9 @@ describe('runtime role grants', () => {
       'enduva_worker SELECT entitlements(*)',
       'enduva_worker SELECT exercise_translations(*)',
       'enduva_worker SELECT exercises(*)',
+      'enduva_worker SELECT hevy_connections(*)',
+      'enduva_worker SELECT hevy_exercises(*)',
+      'enduva_worker SELECT hevy_workouts(*)',
       'enduva_worker SELECT off_nutrients(*)',
       'enduva_worker SELECT off_products(*)',
       'enduva_worker SELECT off_servings(*)',
@@ -551,13 +603,19 @@ describe('runtime role grants', () => {
       'enduva_worker UPDATE data_exports(completed_at, expires_at, status)',
       'enduva_worker UPDATE devices(last_seen_at, revoked_at)',
       'enduva_worker UPDATE entitlements(tier, valid_from, valid_until)',
+      'enduva_worker UPDATE hevy_connections(events_since, imported_at, sync_error, synced_at)',
+      'enduva_worker UPDATE hevy_exercises(exercise_id)',
+      'enduva_worker UPDATE hevy_workouts(hevy_updated_at, workout_id)',
       'enduva_worker UPDATE profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, onboarding_completed_at, sex, time_zone)',
       'enduva_worker UPDATE sync_state(purged_seq)',
       'enduva_worker UPDATE training_load_recompute(from_date, requested_at)',
       'enduva_worker UPDATE user_settings(health_sync, notification_prefs, theme, week_start)',
       'enduva_worker UPDATE user_thresholds(css_mps, hr_max, hr_rest, lthr, threshold_speed_mps)',
       'enduva_worker UPDATE vo2max_estimates(activity_version, computed_at, method, value)',
+      'enduva_worker UPDATE workout_exercises(deleted_at)',
       'enduva_worker UPDATE workout_load(computed_at, intensity_factor, load_value, local_date, method, workout_version)',
+      'enduva_worker UPDATE workout_sets(deleted_at)',
+      'enduva_worker UPDATE workouts(deleted_at, ended_at, notes, started_at, title)',
     ]);
   });
 
@@ -580,7 +638,7 @@ describe('runtime role grants', () => {
     expect(rows).toEqual([]);
   });
 
-  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports, expired sync log rows, threshold overrides, privacy zones, revoked shares, custom exercises, Watch link codes, done load recomputes and workout-load backfills, stale VO2max estimates and activity analyses', async () => {
+  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports, expired sync log rows, threshold overrides, privacy zones, revoked shares, custom exercises, Hevy connections, Watch link codes, done load recomputes and workout-load backfills, stale VO2max estimates and activity analyses', async () => {
     const rows = await query(
       sql`select c.relname::text as table, r.role from pg_class c, unnest(array['enduva_api', 'enduva_worker']) r(role)
           where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p')
@@ -602,6 +660,8 @@ describe('runtime role grants', () => {
       // The user deleting a custom exercise or its names; RLS leaves the library alone (exercise_library_security).
       { table: 'exercise_translations', role: 'enduva_api' },
       { table: 'exercises', role: 'enduva_api' },
+      // The user disconnecting Hevy (hevy_connections_security migration).
+      { table: 'hevy_connections', role: 'enduva_api' },
       // The user deleting one of their privacy zones (shares_security migration).
       { table: 'privacy_zones', role: 'enduva_api' },
       { table: 'profiles', role: 'enduva_worker' },
@@ -683,9 +743,10 @@ describe('schema pgboss', () => {
     expect(publicFunctions).toEqual([]);
   });
 
-  it('has the smoke queue the worker checks at start and the activity import queue', async () => {
+  it('has the smoke queue the worker checks at start, the activity import and the Hevy sync queue', async () => {
     expect(await query(sql`select name, policy from pgboss.queue order by name`)).toEqual([
       { name: 'activity-import', policy: 'standard' },
+      { name: 'hevy-sync', policy: 'stately' },
       { name: 'smoke', policy: 'standard' },
     ]);
   });

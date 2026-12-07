@@ -98,6 +98,17 @@ describe.skipIf(auth === undefined)('data export (e2e, local Supabase)', () => {
       sql`insert into app.exercise_translations (exercise_id, locale, name)
           values (${exercise[0]!.id}, 'de', 'Eigene Übung')`,
     );
+    await admin.execute(
+      sql`insert into app.hevy_connections (user_id, api_key_ciphertext, webhook_token_hash)
+          values (${userId}, 'secret-hevy-ciphertext', encode(sha256('webhook-token'::bytea), 'hex'))`,
+    );
+    await admin.execute(
+      sql`insert into app.hevy_workouts (user_id, hevy_workout_id, workout_id, hevy_updated_at)
+          values (${userId}, 'hevy-workout-1', gen_random_uuid(), now())`,
+    );
+    await admin.execute(
+      sql`insert into app.hevy_exercises (user_id, template_id, exercise_id) values (${userId}, '79D0BB3A', gen_random_uuid())`,
+    );
     const encoder = new TextEncoder();
     await deps.storage.upload(FILES_BUCKET, `${userId}/a.txt`, encoder.encode(`a of ${userId}`), 'text/plain');
     await deps.storage.upload(
@@ -175,6 +186,11 @@ describe.skipIf(auth === undefined)('data export (e2e, local Supabase)', () => {
     const appleRows = JSON.parse(strFromU8(entries['data/apple_tokens.json']!)) as Record<string, unknown>[];
     expect(appleRows.map((row) => row['client_id'])).toEqual(['de.enduva.web']);
     expect(strFromU8(entries['data/apple_tokens.json']!)).not.toContain('secret-ciphertext');
+    // The Hevy connection row is exported, its encrypted key and webhook token hash aren't.
+    const hevy = strFromU8(entries['data/hevy_connections.json']!);
+    expect(JSON.parse(hevy)).toHaveLength(1);
+    expect(hevy).not.toContain('secret-hevy-ciphertext');
+    expect(hevy).not.toContain('webhook_token_hash');
     // The activity share row is exported, its live capability URL token isn't.
     expect(strFromU8(entries['data/activity_shares.json']!)).not.toContain('secret_share_token_');
     expect(strFromU8(entries[`files/${FILES_BUCKET}/a.txt`]!)).toBe(`a of ${user}`);

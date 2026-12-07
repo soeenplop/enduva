@@ -29,6 +29,8 @@ describe('loadEnv', () => {
       CONTACT_FROM: 'Enduva <noreply@enduva.de>',
       CONTACT_ORIGINS: ['https://enduva.de'],
       AI_DAILY_QUOTA: 20,
+      HEVY_API_URL: 'https://api.hevyapp.com',
+      API_PUBLIC_URL: 'https://api.enduva.de',
     });
   });
 
@@ -199,6 +201,7 @@ describe('loadWorkerEnv', () => {
       DATABASE_POOL_MAX: 5,
       PRIVACY_LOG_ENABLED: true,
       APPLE_AUTH_URL: 'https://appleid.apple.com',
+      HEVY_API_URL: 'https://api.hevyapp.com',
       AI_DAILY_QUOTA: 20,
       ...auth,
     });
