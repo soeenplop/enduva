@@ -1,8 +1,12 @@
 // Open Food Facts dataset (task 3.2): readable by every runtime role, never written directly by them. The API writes it
 // only through app.off_upsert_products(), which normalises OFF product JSON (missing nutrients stay missing).
+import { readFileSync } from 'node:fs';
+import { Readable } from 'node:stream';
+
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { readProducts, toSql } from '../../scripts/import-off.mjs';
 import { type Database, type Transaction, withUserTx, withWorkerTx } from '../../src/index.js';
 import {
   ACTORS,
@@ -417,5 +421,87 @@ describe('OFF writes by the runtime roles', () => {
     } finally {
       await worker.$client.end();
     }
+  });
+});
+
+describe('OFF importer', () => {
+  const read = async () =>
+    (
+      await readProducts(
+        Readable.from(readFileSync(new URL('../fixtures/off/products.jsonl', import.meta.url), 'utf8')),
+        { countries: ['germany'], limit: 100 },
+      )
+    ).products;
+  // The fixture's barcodes don't start with 2999, the lookups the other tests cache do.
+  const count = async (tx: Transaction) =>
+    (
+      await tx.execute<{ products: number; imported: number; names: number; nutella: string | null }>(
+        sql`select (select count(*)::int from app.off_products where barcode not like '2999%') as products,
+                   (select count(*)::int from app.off_products where imported_at is not null) as imported,
+                   (select count(*)::int from app.off_translations where barcode not like '2999%') as names,
+                   (select name from app.off_translations where barcode = '3017620422003' and locale = 'de') as nutella`,
+      )
+    ).rows[0]!;
+
+  it('is idempotent, and the local seed holds the fixture', async () => {
+    const products = await read();
+    const counts = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        const seeded = await count(tx);
+        await tx.execute(sql.raw(toSql(products)));
+        const once = await count(tx);
+        await tx.execute(sql.raw(toSql(products)));
+        return { seeded, once, twice: await count(tx) };
+      },
+    );
+    const expected = { products: 12, imported: 12, names: 21, nutella: 'Nutella' };
+    expect(counts).toEqual({ seeded: expected, once: expected, twice: expected });
+  });
+
+  it('keeps the imported subset at the full import: deltas never add, a full import prunes', async () => {
+    const products = await read();
+    const [kept, dropped] = [products.slice(0, 5), products.slice(5)];
+    const counts = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        await tx.execute(sql.raw(toSql(kept)));
+        const full = await count(tx);
+        await tx.execute(sql.raw(toSql(products, { delta: true })));
+        const delta = await count(tx);
+        const unselected = (
+          await tx.execute<{ n: number }>(
+            sql`select count(*)::int as n from app.off_products
+                where barcode in (select jsonb_array_elements(${JSON.stringify(dropped)}::jsonb) ->> 'code')`,
+          )
+        ).rows[0]!.n;
+        return { full: full.imported, delta: delta.imported, products: delta.products, unselected };
+      },
+    );
+    expect(counts).toEqual({ full: 5, delta: 5, products: 5, unselected: 0 });
+  });
+
+  it('keeps a product a lookup fetched when a full import drops it, only unmarked', async () => {
+    const products = await read();
+    const [a, others] = [products[0]!, products.slice(1)];
+    const state = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        await tx.execute(sql.raw(toSql(products)));
+        await tx.execute(sql`select app.off_upsert_products(${JSON.stringify([a])}::jsonb)`);
+        // A later import: a new transaction would have a later now(); move the earlier stamps back instead.
+        await tx.execute(sql`update app.off_products set imported_at = imported_at - interval '1 day'
+                             where imported_at is not null`);
+        await tx.execute(sql.raw(toSql(others)));
+        const row = (
+          await tx.execute<{ imported: boolean; looked_up: boolean }>(
+            sql`select imported_at is not null as imported, looked_up_at is not null as looked_up
+                from app.off_products where barcode = ${a.code}`,
+          )
+        ).rows;
+        return { row, ...(await count(tx)) };
+      },
+    );
+    expect(state).toMatchObject({ row: [{ imported: false, looked_up: true }], products: 12, imported: 11 });
   });
 });

@@ -131,9 +131,14 @@ export const offProducts = app.table(
     modifiedAt: timestamptz('modified_at'),
     /**
      * When the last full DACH import kept the product (import-off.mjs); null for products only cached by a barcode
-     * lookup. A full import deletes the imported products it no longer keeps, so the subset stays within its limit.
+     * lookup. A full import drops the products it no longer keeps from the subset, so it stays within its limit.
      */
     importedAt: timestamptz('imported_at'),
+    /**
+     * When a barcode lookup last fetched the product; null if only an import wrote it. A full import deletes the
+     * products it no longer keeps only if no lookup fetched them, and otherwise just clears `imported_at`.
+     */
+    lookedUpAt: timestamptz('looked_up_at'),
   },
   (t) => [
     check('off_products_barcode_check', sql`${t.barcode} ~ '^[0-9]{8,14}$'`),

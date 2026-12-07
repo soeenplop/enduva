@@ -138,6 +138,63 @@ values are kept, not their origin and reference columns; traces (`TR`) and value
 quantification limit become 0 with a qualifier; English search aliases are added (e.g. "Whole grain bread" for
 "Wholemeal bread"); typical servings are ours ([`seed/bls/servings.json`](seed/bls/servings.json)).
 
+## Open Food Facts dataset
+
+The Open Food Facts dataset (`app.off_*`, task 3.2) holds packaged products by barcode from
+[Open Food Facts](https://world.openfoodfacts.org) ("© Open Food Facts contributors", database under
+[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), contents under
+[DbCL 1.0](https://opendatacommons.org/licenses/dbcl/1-0/)). It is filled two ways, both through
+`app.off_write()`, so OFF data is normalised the same way everywhere (the function's migration,
+`…_open_food_facts_security.sql`, documents every change we make; it and this script are the method of our
+alterations that the data-sources page offers under ODbL 4.6). Neither replaces a product with an older version
+(`last_modified_t`):
+
+- **Barcode lookup** (API, task 3.2): a barcode the dataset doesn't have, or has for more than 30 days, is fetched from
+  the OFF API and cached.
+- **DACH import** (optional, this script): [`scripts/import-off.mjs`](scripts/import-off.mjs) streams the OFF JSONL
+  dump (~14 GB gzipped, millions of products) and keeps the products sold in Germany, Austria or Switzerland with a
+  valid energy value and the three macros per 100 g/ml, the most scanned first, up to `--limit`. It writes them with
+  `app.off_import_products()` and, in the same transaction, drops the products of earlier imports it no longer keeps
+  from the subset, so it never exceeds `--limit`: it deletes them, unless a barcode lookup fetched them
+  (`looked_up_at`), which stay cached and only lose their `imported_at`. With `--delta` it reads a
+  daily delta file instead and only updates products that are stored already: a delta never adds or deletes one. It
+  fails on a corrupt or truncated download (gzip checks every member), on more than 1 in 10,000 malformed lines, or
+  on a `--sha256` mismatch, and only then writes.
+
+Size: about 1.1 KB per product in Postgres with indexes (measured with 20,000 products), so the default limit of
+50,000 is about 60 MB, which fits the Free plan's 500 MB next to everything else (T13a). On Pro (8 GB) a limit of
+300,000 (about 350 MB) covers nearly all DACH products with nutrition data. The dry run prints the estimate.
+
+The operator runs it, never CI. `--apply` refuses to write without `--sha256`, the expected SHA-256 of the file as
+downloaded, from a source the operator trusts:
+
+- **Full import** (once per environment, and again whenever a delta is missing): use the OFF snapshot on
+  [Hugging Face](https://huggingface.co/datasets/openfoodfacts/openfoodfacts-jsonl-export/blob/main/openfoodfacts-products.jsonl.gz),
+  whose file page shows its SHA-256. Download it, check it with `shasum -a 256`, and import the local file.
+- **Deltas** (weekly): OFF publishes no digest for them. Download the files of
+  [the delta index](https://static.openfoodfacts.org/data/delta/index.txt) once, pin each with `shasum -a 256`, and
+  import the pinned local files. Apply them **oldest first** (the index lists the newest first), each file once after
+  the last one applied. If one is missing from the index (a gap), run a full import instead. Replaying a file is
+  safe: an older version never replaces a newer one.
+
+```sh
+# Dry run (default): stream, filter and print what would be imported, with the SHA-256, writing nothing.
+node packages/db/scripts/import-off.mjs --source openfoodfacts-products.jsonl.gz
+# Full import, then each delta file oldest first.
+export OFF_DATABASE_URL='<direct connection string of the migration role>'
+node packages/db/scripts/import-off.mjs --source openfoodfacts-products.jsonl.gz --sha256 <hex> --apply
+node packages/db/scripts/import-off.mjs --delta --source openfoodfacts_products_<from>_<to>.json.gz --sha256 <hex> --apply
+```
+
+Locally, `db:reset` loads 12 real OFF products from [`test/fixtures/off/products.jsonl`](test/fixtures/off) via the
+generated seed `supabase/seeds/off-fixture.sql`. After changing the script or the fixture, regenerate it; a unit test
+fails while it is stale:
+
+```sh
+node packages/db/scripts/import-off.mjs --source packages/db/test/fixtures/off/products.jsonl \
+  --out supabase/seeds/off-fixture.sql
+```
+
 ## Querying
 
 ```ts

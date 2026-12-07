@@ -1,0 +1,1 @@
+ALTER TABLE "app"."off_products" ADD COLUMN "looked_up_at" timestamp with time zone;
