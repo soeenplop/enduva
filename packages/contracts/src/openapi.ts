@@ -14,7 +14,14 @@ import {
 import { ActivityAnalysis, GeneratedProgram, RoutineGenerationRequest } from './ai.js';
 import { ActivityImport, ActivityImportCreate, ActivityImportList, ActivityImportUpload } from './activity-import.js';
 import { AppleStatus, AppleTokenGrant } from './apple.js';
-import { BodyMetricData } from './body.js';
+import {
+  BodyMetric,
+  BodyMetricData,
+  BodyMetricList,
+  BodyMetricListQuery,
+  BodyMetricTrend,
+  BodyMetricTrendQuery,
+} from './body.js';
 import { Consent, ConsentList, ConsentPurpose, ConsentUpdate } from './consent.js';
 import { ContactMessage } from './contact.js';
 import { DataExport } from './data-export.js';
@@ -225,6 +232,16 @@ function syncedCrudPaths(name: string, data: z.ZodType, one: z.ZodType, list: z.
 }
 const routineFolderPaths = syncedCrudPaths('RoutineFolder', RoutineFolderData, RoutineFolder, RoutineFolderList);
 const routinePaths = syncedCrudPaths('Routine', RoutineData, Routine, RoutineList);
+
+/** Body metrics (task 3.3b): health data, so everything but a delete needs the consent; the list takes a range. */
+const bodyMetricPaths = syncedCrudPaths('BodyMetric', BodyMetricData, BodyMetric, BodyMetricList);
+const noConsent = { '403': problem('`consent_required`: no active `health_data` consent') };
+for (const operation of [bodyMetricPaths.collection.post, bodyMetricPaths.item.get, bodyMetricPaths.item.put])
+  Object.assign(operation.responses, noConsent);
+Object.assign(bodyMetricPaths.collection.post, {
+  description:
+    'A manual value (`source: manual`); HealthKit samples come through the sync push, which stores each once.',
+});
 const shareToken = z.object({ token: z.string().min(1).max(128) });
 const hevyWebhookId = z.object({ webhookId: z.uuid() });
 
@@ -550,6 +567,38 @@ export const openApiDocument = createDocument(
           },
         },
       },
+      '/v1/body-metrics': {
+        get: {
+          operationId: 'listBodyMetrics',
+          summary: 'The user’s body metrics of a range of local days, newest first',
+          requestParams: { query: BodyMetricListQuery },
+          responses: {
+            '200': json('The live values of the range', BodyMetricList, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid kind or range'),
+            ...noConsent,
+            ...authenticatedErrors,
+          },
+        },
+        post: bodyMetricPaths.collection.post,
+      },
+      '/v1/body-metrics/trend': {
+        get: {
+          operationId: 'getBodyMetricTrend',
+          summary: 'Daily values of one body metric with their smoothed trend',
+          requestParams: { query: BodyMetricTrendQuery },
+          responses: {
+            '200': json(
+              'The days of the range that have a value',
+              BodyMetricTrend,
+              z.object({ 'Cache-Control': noStore }),
+            ),
+            '400': problem('`bad_request`: invalid kind or range'),
+            ...noConsent,
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/body-metrics/{id}': bodyMetricPaths.item,
       '/v1/activities': {
         get: {
           operationId: 'listActivities',

@@ -12,6 +12,7 @@ import { ActivitiesModule } from './activities/activities.module.js';
 import { AiModule } from './ai/ai.module.js';
 import { AppleModule } from './apple/apple.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { BodyMetricsModule } from './body/body-metrics.controller.js';
 import { clientIpTracker } from './client-ip.js';
 import type { Env } from './config/env.js';
 import { ConsentModule } from './consent/consent.module.js';
@@ -82,6 +83,7 @@ export class AppModule {
         HevyModule.register(env),
         TrainingLoadModule,
         Vo2maxModule,
+        BodyMetricsModule,
         AiModule.register(env),
         ContactModule.register(env),
       ],

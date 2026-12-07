@@ -145,6 +145,38 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/vo2max`.
     /// - Remark: Generated from `#/paths//v1/vo2max/get(getVo2maxTrend)`.
     func getVo2maxTrend(_ input: Operations.getVo2maxTrend.Input) async throws -> Operations.getVo2maxTrend.Output
+    /// The user’s body metrics of a range of local days, newest first
+    ///
+    /// - Remark: HTTP `GET /v1/body-metrics`.
+    /// - Remark: Generated from `#/paths//v1/body-metrics/get(listBodyMetrics)`.
+    func listBodyMetrics(_ input: Operations.listBodyMetrics.Input) async throws -> Operations.listBodyMetrics.Output
+    /// Create a bodymetric
+    ///
+    /// A manual value (`source: manual`); HealthKit samples come through the sync push, which stores each once.
+    ///
+    /// - Remark: HTTP `POST /v1/body-metrics`.
+    /// - Remark: Generated from `#/paths//v1/body-metrics/post(createBodyMetric)`.
+    func createBodyMetric(_ input: Operations.createBodyMetric.Input) async throws -> Operations.createBodyMetric.Output
+    /// Daily values of one body metric with their smoothed trend
+    ///
+    /// - Remark: HTTP `GET /v1/body-metrics/trend`.
+    /// - Remark: Generated from `#/paths//v1/body-metrics/trend/get(getBodyMetricTrend)`.
+    func getBodyMetricTrend(_ input: Operations.getBodyMetricTrend.Input) async throws -> Operations.getBodyMetricTrend.Output
+    /// A bodymetric
+    ///
+    /// - Remark: HTTP `GET /v1/body-metrics/{id}`.
+    /// - Remark: Generated from `#/paths//v1/body-metrics/{id}/get(getBodyMetric)`.
+    func getBodyMetric(_ input: Operations.getBodyMetric.Input) async throws -> Operations.getBodyMetric.Output
+    /// Replace a bodymetric
+    ///
+    /// - Remark: HTTP `PUT /v1/body-metrics/{id}`.
+    /// - Remark: Generated from `#/paths//v1/body-metrics/{id}/put(replaceBodyMetric)`.
+    func replaceBodyMetric(_ input: Operations.replaceBodyMetric.Input) async throws -> Operations.replaceBodyMetric.Output
+    /// Delete a bodymetric (a tombstone that devices pull)
+    ///
+    /// - Remark: HTTP `DELETE /v1/body-metrics/{id}`.
+    /// - Remark: Generated from `#/paths//v1/body-metrics/{id}/delete(deleteBodyMetric)`.
+    func deleteBodyMetric(_ input: Operations.deleteBodyMetric.Input) async throws -> Operations.deleteBodyMetric.Output
     /// The user’s activities, newest first
     ///
     /// - Remark: HTTP `GET /v1/activities`.
@@ -724,6 +756,88 @@ extension APIProtocol {
     ) async throws -> Operations.getVo2maxTrend.Output {
         try await getVo2maxTrend(Operations.getVo2maxTrend.Input(
             query: query,
+            headers: headers
+        ))
+    }
+    /// The user’s body metrics of a range of local days, newest first
+    ///
+    /// - Remark: HTTP `GET /v1/body-metrics`.
+    /// - Remark: Generated from `#/paths//v1/body-metrics/get(listBodyMetrics)`.
+    public func listBodyMetrics(
+        query: Operations.listBodyMetrics.Input.Query,
+        headers: Operations.listBodyMetrics.Input.Headers = .init()
+    ) async throws -> Operations.listBodyMetrics.Output {
+        try await listBodyMetrics(Operations.listBodyMetrics.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Create a bodymetric
+    ///
+    /// A manual value (`source: manual`); HealthKit samples come through the sync push, which stores each once.
+    ///
+    /// - Remark: HTTP `POST /v1/body-metrics`.
+    /// - Remark: Generated from `#/paths//v1/body-metrics/post(createBodyMetric)`.
+    public func createBodyMetric(
+        headers: Operations.createBodyMetric.Input.Headers = .init(),
+        body: Operations.createBodyMetric.Input.Body
+    ) async throws -> Operations.createBodyMetric.Output {
+        try await createBodyMetric(Operations.createBodyMetric.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Daily values of one body metric with their smoothed trend
+    ///
+    /// - Remark: HTTP `GET /v1/body-metrics/trend`.
+    /// - Remark: Generated from `#/paths//v1/body-metrics/trend/get(getBodyMetricTrend)`.
+    public func getBodyMetricTrend(
+        query: Operations.getBodyMetricTrend.Input.Query,
+        headers: Operations.getBodyMetricTrend.Input.Headers = .init()
+    ) async throws -> Operations.getBodyMetricTrend.Output {
+        try await getBodyMetricTrend(Operations.getBodyMetricTrend.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// A bodymetric
+    ///
+    /// - Remark: HTTP `GET /v1/body-metrics/{id}`.
+    /// - Remark: Generated from `#/paths//v1/body-metrics/{id}/get(getBodyMetric)`.
+    public func getBodyMetric(
+        path: Operations.getBodyMetric.Input.Path,
+        headers: Operations.getBodyMetric.Input.Headers = .init()
+    ) async throws -> Operations.getBodyMetric.Output {
+        try await getBodyMetric(Operations.getBodyMetric.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Replace a bodymetric
+    ///
+    /// - Remark: HTTP `PUT /v1/body-metrics/{id}`.
+    /// - Remark: Generated from `#/paths//v1/body-metrics/{id}/put(replaceBodyMetric)`.
+    public func replaceBodyMetric(
+        path: Operations.replaceBodyMetric.Input.Path,
+        headers: Operations.replaceBodyMetric.Input.Headers,
+        body: Operations.replaceBodyMetric.Input.Body
+    ) async throws -> Operations.replaceBodyMetric.Output {
+        try await replaceBodyMetric(Operations.replaceBodyMetric.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete a bodymetric (a tombstone that devices pull)
+    ///
+    /// - Remark: HTTP `DELETE /v1/body-metrics/{id}`.
+    /// - Remark: Generated from `#/paths//v1/body-metrics/{id}/delete(deleteBodyMetric)`.
+    public func deleteBodyMetric(
+        path: Operations.deleteBodyMetric.Input.Path,
+        headers: Operations.deleteBodyMetric.Input.Headers
+    ) async throws -> Operations.deleteBodyMetric.Output {
+        try await deleteBodyMetric(Operations.deleteBodyMetric.Input(
+            path: path,
             headers: headers
         ))
     }
