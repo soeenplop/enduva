@@ -1,6 +1,6 @@
 {
-  "id": "4c38c585-8dea-4fa6-ab27-cf98804fcf53",
-  "prevId": "94a565ce-d006-41ef-bfb8-2efdce3e9a37",
+  "id": "b1b75a76-caa1-40e4-ae60-953dbf1d53bd",
+  "prevId": "43b7c396-d792-4a2a-9538-2f3f52b62491",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -40,10 +40,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"app\".\"account_deletions\".\"completed_at\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -265,9 +265,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "activities_purge_idx": {
           "name": "activities_purge_idx",
@@ -280,10 +280,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"app\".\"activities\".\"deleted_at\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "activities_list_idx": {
           "name": "activities_list_idx",
@@ -308,9 +308,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "activities_external_id_key": {
           "name": "activities_external_id_key",
@@ -335,37 +335,37 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"app\".\"activities\".\"external_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "activities_user_id_profiles_user_id_fk": {
           "name": "activities_user_id_profiles_user_id_fk",
           "tableFrom": "activities",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "activities_id_user_id_key": {
           "name": "activities_id_user_id_key",
+          "nullsNotDistinct": false,
           "columns": [
             "id",
             "user_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -481,42 +481,42 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"app\".\"activity_analyses\".\"status\" = 'pending'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "activity_analyses_user_id_profiles_user_id_fk": {
           "name": "activity_analyses_user_id_profiles_user_id_fk",
           "tableFrom": "activity_analyses",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "activity_analyses_activity_id_user_id_activities_id_user_id_fk": {
           "name": "activity_analyses_activity_id_user_id_activities_id_user_id_fk",
           "tableFrom": "activity_analyses",
+          "tableTo": "activities",
+          "schemaTo": "app",
           "columnsFrom": [
             "activity_id",
             "user_id"
           ],
-          "tableTo": "activities",
-          "schemaTo": "app",
           "columnsTo": [
             "id",
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -622,25 +622,25 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "activity_imports_user_id_profiles_user_id_fk": {
           "name": "activity_imports_user_id_profiles_user_id_fk",
           "tableFrom": "activity_imports",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -744,32 +744,32 @@
         "activity_load_user_id_profiles_user_id_fk": {
           "name": "activity_load_user_id_profiles_user_id_fk",
           "tableFrom": "activity_load",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "activity_load_activity_id_user_id_activities_id_user_id_fk": {
           "name": "activity_load_activity_id_user_id_activities_id_user_id_fk",
           "tableFrom": "activity_load",
+          "tableTo": "activities",
+          "schemaTo": "app",
           "columnsFrom": [
             "activity_id",
             "user_id"
           ],
-          "tableTo": "activities",
-          "schemaTo": "app",
           "columnsTo": [
             "id",
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -854,9 +854,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "activity_shares_user_id_idx": {
           "name": "activity_shares_user_id_idx",
@@ -869,41 +869,41 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "activity_shares_user_id_profiles_user_id_fk": {
           "name": "activity_shares_user_id_profiles_user_id_fk",
           "tableFrom": "activity_shares",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "activity_shares_activity_id_user_id_activities_id_user_id_fk": {
           "name": "activity_shares_activity_id_user_id_activities_id_user_id_fk",
           "tableFrom": "activity_shares",
+          "tableTo": "activities",
+          "schemaTo": "app",
           "columnsFrom": [
             "activity_id",
             "user_id"
           ],
-          "tableTo": "activities",
-          "schemaTo": "app",
           "columnsTo": [
             "id",
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1003,32 +1003,32 @@
         "activity_streams_user_id_profiles_user_id_fk": {
           "name": "activity_streams_user_id_profiles_user_id_fk",
           "tableFrom": "activity_streams",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "activity_streams_activity_id_user_id_activities_id_user_id_fk": {
           "name": "activity_streams_activity_id_user_id_activities_id_user_id_fk",
           "tableFrom": "activity_streams",
+          "tableTo": "activities",
+          "schemaTo": "app",
           "columnsFrom": [
             "activity_id",
             "user_id"
           ],
-          "tableTo": "activities",
-          "schemaTo": "app",
           "columnsTo": [
             "id",
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1131,25 +1131,25 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "ai_usage_user_id_profiles_user_id_fk": {
           "name": "ai_usage_user_id_profiles_user_id_fk",
           "tableFrom": "ai_usage",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1200,16 +1200,16 @@
         "apple_tokens_user_id_profiles_user_id_fk": {
           "name": "apple_tokens_user_id_profiles_user_id_fk",
           "tableFrom": "apple_tokens",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1296,16 +1296,16 @@
         "bls_nutrients_bls_code_bls_foods_code_fk": {
           "name": "bls_nutrients_bls_code_bls_foods_code_fk",
           "tableFrom": "bls_nutrients",
+          "tableTo": "bls_foods",
+          "schemaTo": "app",
           "columnsFrom": [
             "bls_code"
           ],
-          "tableTo": "bls_foods",
-          "schemaTo": "app",
           "columnsTo": [
             "code"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1347,16 +1347,16 @@
         "bls_servings_bls_code_bls_foods_code_fk": {
           "name": "bls_servings_bls_code_bls_foods_code_fk",
           "tableFrom": "bls_servings",
+          "tableTo": "bls_foods",
+          "schemaTo": "app",
           "columnsFrom": [
             "bls_code"
           ],
-          "tableTo": "bls_foods",
-          "schemaTo": "app",
           "columnsTo": [
             "code"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1418,31 +1418,31 @@
           "columns": [
             {
               "expression": "lower(name) extensions.gin_trgm_ops",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "gin",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "bls_translations_bls_code_bls_foods_code_fk": {
           "name": "bls_translations_bls_code_bls_foods_code_fk",
           "tableFrom": "bls_translations",
+          "tableTo": "bls_foods",
+          "schemaTo": "app",
           "columnsFrom": [
             "bls_code"
           ],
-          "tableTo": "bls_foods",
-          "schemaTo": "app",
           "columnsTo": [
             "code"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1552,26 +1552,26 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"app\".\"consents\".\"revoked_at\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "consents_user_id_profiles_user_id_fk": {
           "name": "consents_user_id_profiles_user_id_fk",
           "tableFrom": "consents",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1643,16 +1643,16 @@
         "daily_training_load_user_id_profiles_user_id_fk": {
           "name": "daily_training_load_user_id_profiles_user_id_fk",
           "tableFrom": "daily_training_load",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1731,9 +1731,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "data_exports_one_pending_key": {
           "name": "data_exports_one_pending_key",
@@ -1746,26 +1746,26 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"app\".\"data_exports\".\"status\" = 'pending'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "data_exports_user_id_profiles_user_id_fk": {
           "name": "data_exports_user_id_profiles_user_id_fk",
           "tableFrom": "data_exports",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1845,9 +1845,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "device_links_code_hash_key": {
           "name": "device_links_code_hash_key",
@@ -1860,9 +1860,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "device_links_expires_at_idx": {
           "name": "device_links_expires_at_idx",
@@ -1875,25 +1875,25 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "device_links_user_id_profiles_user_id_fk": {
           "name": "device_links_user_id_profiles_user_id_fk",
           "tableFrom": "device_links",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1985,9 +1985,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "devices_auth_session_id_key": {
           "name": "devices_auth_session_id_key",
@@ -2000,25 +2000,25 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "devices_user_id_profiles_user_id_fk": {
           "name": "devices_user_id_profiles_user_id_fk",
           "tableFrom": "devices",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2107,9 +2107,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "entitlements_source_external_id_key": {
           "name": "entitlements_source_external_id_key",
@@ -2128,25 +2128,25 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "entitlements_user_id_profiles_user_id_fk": {
           "name": "entitlements_user_id_profiles_user_id_fk",
           "tableFrom": "entitlements",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2210,16 +2210,16 @@
         "exercise_translations_exercise_id_exercises_id_fk": {
           "name": "exercise_translations_exercise_id_exercises_id_fk",
           "tableFrom": "exercise_translations",
+          "tableTo": "exercises",
+          "schemaTo": "app",
           "columnsFrom": [
             "exercise_id"
           ],
-          "tableTo": "exercises",
-          "schemaTo": "app",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2350,10 +2350,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"app\".\"exercises\".\"owner_user_id\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "exercises_owner_user_id_idx": {
           "name": "exercises_owner_user_id_idx",
@@ -2366,25 +2366,25 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "exercises_owner_user_id_profiles_user_id_fk": {
           "name": "exercises_owner_user_id_profiles_user_id_fk",
           "tableFrom": "exercises",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "owner_user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2506,25 +2506,25 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "hevy_connections_user_id_profiles_user_id_fk": {
           "name": "hevy_connections_user_id_profiles_user_id_fk",
           "tableFrom": "hevy_connections",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2588,16 +2588,16 @@
         "hevy_exercises_user_id_profiles_user_id_fk": {
           "name": "hevy_exercises_user_id_profiles_user_id_fk",
           "tableFrom": "hevy_exercises",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2667,16 +2667,16 @@
         "hevy_workouts_user_id_profiles_user_id_fk": {
           "name": "hevy_workouts_user_id_profiles_user_id_fk",
           "tableFrom": "hevy_workouts",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2694,6 +2694,286 @@
         "hevy_workouts_hevy_workout_id_check": {
           "name": "hevy_workouts_hevy_workout_id_check",
           "value": "length(\"app\".\"hevy_workouts\".\"hevy_workout_id\") between 1 and 100"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.off_nutrients": {
+      "name": "off_nutrients",
+      "schema": "app",
+      "columns": {
+        "barcode": {
+          "name": "barcode",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "values": {
+          "name": "values",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "off_nutrients_barcode_off_products_barcode_fk": {
+          "name": "off_nutrients_barcode_off_products_barcode_fk",
+          "tableFrom": "off_nutrients",
+          "tableTo": "off_products",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "barcode"
+          ],
+          "columnsTo": [
+            "barcode"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "off_nutrients_shape_check": {
+          "name": "off_nutrients_shape_check",
+          "value": "jsonb_typeof(\"app\".\"off_nutrients\".\"values\") = 'object'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.off_products": {
+      "name": "off_products",
+      "schema": "app",
+      "columns": {
+        "barcode": {
+          "name": "barcode",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "brand": {
+          "name": "brand",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "basis": {
+          "name": "basis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "completeness": {
+          "name": "completeness",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "modified_at": {
+          "name": "modified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "imported_at": {
+          "name": "imported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "off_products_barcode_check": {
+          "name": "off_products_barcode_check",
+          "value": "\"app\".\"off_products\".\"barcode\" ~ '^[0-9]{8,14}$'"
+        },
+        "off_products_brand_check": {
+          "name": "off_products_brand_check",
+          "value": "length(\"app\".\"off_products\".\"brand\") between 1 and 100"
+        },
+        "off_products_quantity_check": {
+          "name": "off_products_quantity_check",
+          "value": "length(\"app\".\"off_products\".\"quantity\") between 1 and 100"
+        },
+        "off_products_basis_check": {
+          "name": "off_products_basis_check",
+          "value": "\"app\".\"off_products\".\"basis\" in ('g', 'ml')"
+        },
+        "off_products_completeness_check": {
+          "name": "off_products_completeness_check",
+          "value": "\"app\".\"off_products\".\"completeness\" between 0 and 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.off_servings": {
+      "name": "off_servings",
+      "schema": "app",
+      "columns": {
+        "barcode": {
+          "name": "barcode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unit": {
+          "name": "unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "grams": {
+          "name": "grams",
+          "type": "numeric(7, 2)",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "off_servings_barcode_off_products_barcode_fk": {
+          "name": "off_servings_barcode_off_products_barcode_fk",
+          "tableFrom": "off_servings",
+          "tableTo": "off_products",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "barcode"
+          ],
+          "columnsTo": [
+            "barcode"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "off_servings_barcode_unit_pk": {
+          "name": "off_servings_barcode_unit_pk",
+          "columns": [
+            "barcode",
+            "unit"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "off_servings_unit_check": {
+          "name": "off_servings_unit_check",
+          "value": "\"app\".\"off_servings\".\"unit\" in ('piece', 'slice', 'portion', 'cup', 'glass', 'tablespoon', 'teaspoon', 'handful')"
+        },
+        "off_servings_grams_check": {
+          "name": "off_servings_grams_check",
+          "value": "\"app\".\"off_servings\".\"grams\" > 0 and \"app\".\"off_servings\".\"grams\" <= 5000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.off_translations": {
+      "name": "off_translations",
+      "schema": "app",
+      "columns": {
+        "barcode": {
+          "name": "barcode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "locale": {
+          "name": "locale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "search_key": {
+          "name": "search_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "off_translations_search_key_trgm_idx": {
+          "name": "off_translations_search_key_trgm_idx",
+          "columns": [
+            {
+              "expression": "search_key extensions.gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "off_translations_barcode_off_products_barcode_fk": {
+          "name": "off_translations_barcode_off_products_barcode_fk",
+          "tableFrom": "off_translations",
+          "tableTo": "off_products",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "barcode"
+          ],
+          "columnsTo": [
+            "barcode"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "off_translations_barcode_locale_pk": {
+          "name": "off_translations_barcode_locale_pk",
+          "columns": [
+            "barcode",
+            "locale"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "off_translations_locale_check": {
+          "name": "off_translations_locale_check",
+          "value": "\"app\".\"off_translations\".\"locale\" in ('de', 'en')"
+        },
+        "off_translations_name_check": {
+          "name": "off_translations_name_check",
+          "value": "length(btrim(\"app\".\"off_translations\".\"name\")) between 1 and 200 and length(\"app\".\"off_translations\".\"name\") <= 200"
+        },
+        "off_translations_search_key_check": {
+          "name": "off_translations_search_key_check",
+          "value": "length(\"app\".\"off_translations\".\"search_key\") <= 400"
         }
       },
       "isRLSEnabled": false
@@ -2810,25 +3090,25 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "privacy_zones_user_id_profiles_user_id_fk": {
           "name": "privacy_zones_user_id_profiles_user_id_fk",
           "tableFrom": "privacy_zones",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2955,16 +3235,16 @@
         "profiles_user_id_users_id_fk": {
           "name": "profiles_user_id_users_id_fk",
           "tableFrom": "profiles",
+          "tableTo": "users",
+          "schemaTo": "auth",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3081,9 +3361,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "routine_folders_purge_idx": {
           "name": "routine_folders_purge_idx",
@@ -3096,26 +3376,26 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"app\".\"routine_folders\".\"deleted_at\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "routine_folders_user_id_profiles_user_id_fk": {
           "name": "routine_folders_user_id_profiles_user_id_fk",
           "tableFrom": "routine_folders",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3235,9 +3515,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "routines_purge_idx": {
           "name": "routines_purge_idx",
@@ -3250,26 +3530,26 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"app\".\"routines\".\"deleted_at\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "routines_user_id_profiles_user_id_fk": {
           "name": "routines_user_id_profiles_user_id_fk",
           "tableFrom": "routines",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3393,39 +3673,39 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "sync_mutations_user_id_profiles_user_id_fk": {
           "name": "sync_mutations_user_id_profiles_user_id_fk",
           "tableFrom": "sync_mutations",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "sync_mutations_entity_sync_entities_name_fk": {
           "name": "sync_mutations_entity_sync_entities_name_fk",
           "tableFrom": "sync_mutations",
+          "tableTo": "sync_entities",
+          "schemaTo": "app",
           "columnsFrom": [
             "entity"
           ],
-          "tableTo": "sync_entities",
-          "schemaTo": "app",
           "columnsTo": [
             "name"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3499,16 +3779,16 @@
         "sync_state_user_id_profiles_user_id_fk": {
           "name": "sync_state_user_id_profiles_user_id_fk",
           "tableFrom": "sync_state",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3551,16 +3831,16 @@
         "training_load_recompute_user_id_profiles_user_id_fk": {
           "name": "training_load_recompute_user_id_profiles_user_id_fk",
           "tableFrom": "training_load_recompute",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3634,16 +3914,16 @@
         "user_settings_user_id_profiles_user_id_fk": {
           "name": "user_settings_user_id_profiles_user_id_fk",
           "tableFrom": "user_settings",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3733,16 +4013,16 @@
         "user_thresholds_user_id_profiles_user_id_fk": {
           "name": "user_thresholds_user_id_profiles_user_id_fk",
           "tableFrom": "user_thresholds",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3820,32 +4100,32 @@
         "vo2max_estimates_user_id_profiles_user_id_fk": {
           "name": "vo2max_estimates_user_id_profiles_user_id_fk",
           "tableFrom": "vo2max_estimates",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "vo2max_estimates_activity_id_user_id_activities_id_user_id_fk": {
           "name": "vo2max_estimates_activity_id_user_id_activities_id_user_id_fk",
           "tableFrom": "vo2max_estimates",
+          "tableTo": "activities",
+          "schemaTo": "app",
           "columnsFrom": [
             "activity_id",
             "user_id"
           ],
-          "tableTo": "activities",
-          "schemaTo": "app",
           "columnsTo": [
             "id",
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3967,9 +4247,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "vo2max_readings_purge_idx": {
           "name": "vo2max_readings_purge_idx",
@@ -3982,10 +4262,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"app\".\"vo2max_readings\".\"deleted_at\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "vo2max_readings_trend_idx": {
           "name": "vo2max_readings_trend_idx",
@@ -4004,9 +4284,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "vo2max_readings_external_id_key": {
           "name": "vo2max_readings_external_id_key",
@@ -4031,25 +4311,25 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "vo2max_readings_user_id_profiles_user_id_fk": {
           "name": "vo2max_readings_user_id_profiles_user_id_fk",
           "tableFrom": "vo2max_readings",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4179,9 +4459,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "workout_exercises_purge_idx": {
           "name": "workout_exercises_purge_idx",
@@ -4194,10 +4474,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"app\".\"workout_exercises\".\"deleted_at\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "workout_exercises_workout_id_idx": {
           "name": "workout_exercises_workout_id_idx",
@@ -4210,9 +4490,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "workout_exercises_exercise_id_idx": {
           "name": "workout_exercises_exercise_id_idx",
@@ -4231,52 +4511,52 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "workout_exercises_user_id_profiles_user_id_fk": {
           "name": "workout_exercises_user_id_profiles_user_id_fk",
           "tableFrom": "workout_exercises",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "workout_exercises_workout_id_user_id_workouts_id_user_id_fk": {
           "name": "workout_exercises_workout_id_user_id_workouts_id_user_id_fk",
           "tableFrom": "workout_exercises",
+          "tableTo": "workouts",
+          "schemaTo": "app",
           "columnsFrom": [
             "workout_id",
             "user_id"
           ],
-          "tableTo": "workouts",
-          "schemaTo": "app",
           "columnsTo": [
             "id",
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "workout_exercises_id_user_id_key": {
           "name": "workout_exercises_id_user_id_key",
+          "nullsNotDistinct": false,
           "columns": [
             "id",
             "user_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -4355,32 +4635,32 @@
         "workout_load_user_id_profiles_user_id_fk": {
           "name": "workout_load_user_id_profiles_user_id_fk",
           "tableFrom": "workout_load",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "workout_load_workout_id_user_id_workouts_id_user_id_fk": {
           "name": "workout_load_workout_id_user_id_workouts_id_user_id_fk",
           "tableFrom": "workout_load",
+          "tableTo": "workouts",
+          "schemaTo": "app",
           "columnsFrom": [
             "workout_id",
             "user_id"
           ],
-          "tableTo": "workouts",
-          "schemaTo": "app",
           "columnsTo": [
             "id",
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4414,16 +4694,16 @@
         "workout_load_backfill_user_id_profiles_user_id_fk": {
           "name": "workout_load_backfill_user_id_profiles_user_id_fk",
           "tableFrom": "workout_load_backfill",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4566,9 +4846,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "workout_sets_purge_idx": {
           "name": "workout_sets_purge_idx",
@@ -4581,10 +4861,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"app\".\"workout_sets\".\"deleted_at\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "workout_sets_workout_exercise_id_idx": {
           "name": "workout_sets_workout_exercise_id_idx",
@@ -4597,41 +4877,41 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "workout_sets_user_id_profiles_user_id_fk": {
           "name": "workout_sets_user_id_profiles_user_id_fk",
           "tableFrom": "workout_sets",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "workout_sets_workout_exercise_id_user_id_workout_exercises_id_user_id_fk": {
           "name": "workout_sets_workout_exercise_id_user_id_workout_exercises_id_user_id_fk",
           "tableFrom": "workout_sets",
+          "tableTo": "workout_exercises",
+          "schemaTo": "app",
           "columnsFrom": [
             "workout_exercise_id",
             "user_id"
           ],
-          "tableTo": "workout_exercises",
-          "schemaTo": "app",
           "columnsTo": [
             "id",
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4837,9 +5117,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "workouts_purge_idx": {
           "name": "workouts_purge_idx",
@@ -4852,10 +5132,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"app\".\"workouts\".\"deleted_at\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "workouts_started_at_idx": {
           "name": "workouts_started_at_idx",
@@ -4874,36 +5154,36 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "workouts_user_id_profiles_user_id_fk": {
           "name": "workouts_user_id_profiles_user_id_fk",
           "tableFrom": "workouts",
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "workouts_id_user_id_key": {
           "name": "workouts_id_user_id_key",
+          "nullsNotDistinct": false,
           "columns": [
             "id",
             "user_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -4960,10 +5240,10 @@
   "schemas": {
     "app": "app"
   },
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},
