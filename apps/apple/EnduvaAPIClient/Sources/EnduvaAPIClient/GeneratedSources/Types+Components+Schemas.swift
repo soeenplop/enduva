@@ -602,6 +602,7 @@ extension Components {
         /// - Remark: Generated from `#/components/schemas/FoodSource`.
         @frozen public enum FoodSource: String, Codable, Hashable, Sendable, CaseIterable {
             case bls = "bls"
+            case off = "off"
         }
         /// - Remark: Generated from `#/components/schemas/ExerciseLocale`.
         @frozen public enum ExerciseLocale: String, Codable, Hashable, Sendable, CaseIterable {
@@ -1895,7 +1896,7 @@ extension Components {
             public var title: Swift.String
             /// - Remark: Generated from `#/components/schemas/Problem/status`.
             public var status: Swift.Int
-            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable
+            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
             ///
             /// - Remark: Generated from `#/components/schemas/Problem/code`.
             public var code: Swift.String
@@ -1907,7 +1908,7 @@ extension Components {
             ///   - _type: `about:blank`: `title` is the status phrase and `code` tells errors apart
             ///   - title:
             ///   - status:
-            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable
+            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
             ///   - detail:
             public init(
                 _type: Swift.String,
@@ -3710,6 +3711,10 @@ extension Components {
             public var locale: Components.Schemas.FoodLocale
             /// - Remark: Generated from `#/components/schemas/FoodSummary/name`.
             public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FoodSummary/brand`.
+            public var brand: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FoodSummary/basis`.
+            public var basis: Components.Schemas.FoodBasis
             /// - Remark: Generated from `#/components/schemas/FoodSummary/energyKcal`.
             public var energyKcal: Swift.Double?
             /// - Remark: Generated from `#/components/schemas/FoodSummary/protein`.
@@ -3725,6 +3730,8 @@ extension Components {
             ///   - ref:
             ///   - locale:
             ///   - name:
+            ///   - brand:
+            ///   - basis:
             ///   - energyKcal:
             ///   - protein:
             ///   - carbohydrate:
@@ -3734,6 +3741,8 @@ extension Components {
                 ref: Swift.String,
                 locale: Components.Schemas.FoodLocale,
                 name: Swift.String,
+                brand: Swift.String? = nil,
+                basis: Components.Schemas.FoodBasis,
                 energyKcal: Swift.Double? = nil,
                 protein: Swift.Double? = nil,
                 carbohydrate: Swift.Double? = nil,
@@ -3743,6 +3752,8 @@ extension Components {
                 self.ref = ref
                 self.locale = locale
                 self.name = name
+                self.brand = brand
+                self.basis = basis
                 self.energyKcal = energyKcal
                 self.protein = protein
                 self.carbohydrate = carbohydrate
@@ -3753,11 +3764,20 @@ extension Components {
                 case ref
                 case locale
                 case name
+                case brand
+                case basis
                 case energyKcal
                 case protein
                 case carbohydrate
                 case fat
             }
+        }
+        /// Nutrients are per 100 g, or per 100 ml for liquids
+        ///
+        /// - Remark: Generated from `#/components/schemas/FoodBasis`.
+        @frozen public enum FoodBasis: String, Codable, Hashable, Sendable, CaseIterable {
+            case g = "g"
+            case ml = "ml"
         }
         /// - Remark: Generated from `#/components/schemas/FoodAttribution`.
         public struct FoodAttribution: Codable, Hashable, Sendable {
@@ -3775,6 +3795,10 @@ extension Components {
             public var url: Swift.String
             /// - Remark: Generated from `#/components/schemas/FoodAttribution/modified`.
             public var modified: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/FoodAttribution/contentsLicence`.
+            public var contentsLicence: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FoodAttribution/contentsLicenceUrl`.
+            public var contentsLicenceUrl: Swift.String?
             /// Creates a new `FoodAttribution`.
             ///
             /// - Parameters:
@@ -3785,6 +3809,8 @@ extension Components {
             ///   - licenceUrl:
             ///   - url:
             ///   - modified:
+            ///   - contentsLicence:
+            ///   - contentsLicenceUrl:
             public init(
                 source: Components.Schemas.FoodSource,
                 name: Swift.String,
@@ -3792,7 +3818,9 @@ extension Components {
                 licence: Swift.String,
                 licenceUrl: Swift.String,
                 url: Swift.String,
-                modified: Swift.Bool
+                modified: Swift.Bool,
+                contentsLicence: Swift.String? = nil,
+                contentsLicenceUrl: Swift.String? = nil
             ) {
                 self.source = source
                 self.name = name
@@ -3801,6 +3829,8 @@ extension Components {
                 self.licenceUrl = licenceUrl
                 self.url = url
                 self.modified = modified
+                self.contentsLicence = contentsLicence
+                self.contentsLicenceUrl = contentsLicenceUrl
             }
             public enum CodingKeys: String, CodingKey {
                 case source
@@ -3810,6 +3840,8 @@ extension Components {
                 case licenceUrl
                 case url
                 case modified
+                case contentsLicence
+                case contentsLicenceUrl
             }
         }
         /// - Remark: Generated from `#/components/schemas/Food`.
@@ -3822,8 +3854,14 @@ extension Components {
             public var locale: Components.Schemas.FoodLocale
             /// - Remark: Generated from `#/components/schemas/Food/name`.
             public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Food/brand`.
+            public var brand: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Food/quantity`.
+            public var quantity: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Food/note`.
             public var note: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Food/basis`.
+            public var basis: Components.Schemas.FoodBasis
             /// - Remark: Generated from `#/components/schemas/Food/nutrients`.
             public var nutrients: Components.Schemas.FoodNutrients
             /// - Remark: Generated from `#/components/schemas/Food/servings`.
@@ -3837,7 +3875,10 @@ extension Components {
             ///   - ref:
             ///   - locale:
             ///   - name:
+            ///   - brand:
+            ///   - quantity:
             ///   - note:
+            ///   - basis:
             ///   - nutrients:
             ///   - servings:
             ///   - attribution:
@@ -3846,7 +3887,10 @@ extension Components {
                 ref: Swift.String,
                 locale: Components.Schemas.FoodLocale,
                 name: Swift.String,
+                brand: Swift.String? = nil,
+                quantity: Swift.String? = nil,
                 note: Swift.String? = nil,
+                basis: Components.Schemas.FoodBasis,
                 nutrients: Components.Schemas.FoodNutrients,
                 servings: [Components.Schemas.FoodServing],
                 attribution: Components.Schemas.FoodAttribution
@@ -3855,7 +3899,10 @@ extension Components {
                 self.ref = ref
                 self.locale = locale
                 self.name = name
+                self.brand = brand
+                self.quantity = quantity
                 self.note = note
+                self.basis = basis
                 self.nutrients = nutrients
                 self.servings = servings
                 self.attribution = attribution
@@ -3865,7 +3912,10 @@ extension Components {
                 case ref
                 case locale
                 case name
+                case brand
+                case quantity
                 case note
+                case basis
                 case nutrients
                 case servings
                 case attribution
