@@ -23,6 +23,7 @@ import { consentsQuery } from '../consent/queries';
 import { formGoals, GoalsField } from '../profile/GoalsField';
 import { dataSourcesUrl } from '../components/AppNav';
 import { PageHeader } from '../components/PageHeader';
+import { HevySection } from '../integrations/HevySection';
 import { PrivacyZonesSection } from '../shares/PrivacyZonesSection';
 import { privacyZonesQuery } from '../shares/queries';
 
@@ -283,6 +284,7 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
           </div>
         </section>
         <PrivacyZonesSection key={`zones-${me.id}`} userId={me.id} />
+        <HevySection key={`hevy-${me.id}`} userId={me.id} />
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">
           <DataExportSection key={`export-${me.id}`} userId={me.id} />
           {/* Keyed by account: a refetch that brings another account (another tab signed in) closes an open confirmation,
