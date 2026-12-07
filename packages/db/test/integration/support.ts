@@ -128,6 +128,10 @@ export interface TableCase {
     | 'workouts'
     | 'workout_exercises'
     | 'workout_sets'
+    | 'custom_foods'
+    | 'diary_entries'
+    | 'water_entries'
+    | 'favourite_foods'
     | 'profiles'
     | 'user_settings'
     | 'entitlements'
@@ -413,6 +417,34 @@ export const TABLE_CASES: readonly TableCase[] = [
       sql`(id, user_id, workout_exercise_id, sort_order, kind) values (gen_random_uuid(), ${userId}, ${SEEDED_WORKOUT[userId]?.[1] ?? null}, 1, 'normal')`,
     freshUser: undefined,
     access: IMPORTED_ACCESS,
+  },
+  // Nutrition diary (task 3.3): synced tables; custom foods are private like the rest.
+  {
+    name: 'custom_foods',
+    newRow: (userId) =>
+      sql`(id, user_id, name, basis, nutrients, origin) values (gen_random_uuid(), ${userId}, 'Food', 'g', '{}', 'manual')`,
+    freshUser: undefined,
+    access: { ...SYNCED_ACCESS, enduva_api: { ...SYNCED_ACCESS.enduva_api, set: 'name = name' } },
+  },
+  {
+    name: 'diary_entries',
+    newRow: (userId) =>
+      sql`(id, user_id, date, meal, nutrients, source) values (gen_random_uuid(), ${userId}, '2026-11-03', 'snack', '{}', 'manual')`,
+    freshUser: undefined,
+    access: { ...SYNCED_ACCESS, enduva_api: { ...SYNCED_ACCESS.enduva_api, set: 'meal = meal' } },
+  },
+  {
+    name: 'water_entries',
+    newRow: (userId) => sql`(id, user_id, date, amount_ml) values (gen_random_uuid(), ${userId}, '2026-11-03', 250)`,
+    freshUser: undefined,
+    access: { ...SYNCED_ACCESS, enduva_api: { ...SYNCED_ACCESS.enduva_api, set: 'amount_ml = amount_ml' } },
+  },
+  {
+    name: 'favourite_foods',
+    newRow: (userId) =>
+      sql`(id, user_id, food_source, food_ref, name) values (gen_random_uuid(), ${userId}, 'bls', 'B100000', 'Food')`,
+    freshUser: undefined,
+    access: { ...SYNCED_ACCESS, enduva_api: { ...SYNCED_ACCESS.enduva_api, set: 'name = name' } },
   },
   {
     name: 'privacy_zones',

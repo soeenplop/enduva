@@ -44,6 +44,11 @@ export const EXPORTED_TABLES = [
   // Custom exercises only: the global library rows (owner_user_id null) are nobody's data.
   'exercises',
   'exercise_translations',
+  // Nutrition diary (task 3.3), tombstones included like activities. Custom foods are the user's own, never a dataset's.
+  'custom_foods',
+  'diary_entries',
+  'water_entries',
+  'favourite_foods',
   // The Hevy connection's state (#293); the key and the webhook token hash are omitted below.
   'hevy_connections',
   // Which Enduva workout and exercise each Hevy workout and exercise template became.

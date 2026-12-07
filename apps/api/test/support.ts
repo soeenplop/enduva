@@ -8,6 +8,7 @@ import request from 'supertest';
 
 import type { ModelRegistry } from '../src/ai/models.js';
 import { AI_MODELS } from '../src/ai/tokens.js';
+import { OFF_PRODUCTS, type OffProducts } from '../src/foods/off-api.js';
 import { AppModule, configureApp } from '../src/app.module.js';
 import { type Env, loadEnv } from '../src/config/env.js';
 import type { PrivacyLog } from '../src/privacy-log/log.js';
@@ -40,11 +41,13 @@ export interface TestAppOptions {
   readonly syncEntities?: readonly SyncEntity[];
   /** Replaces the AI models the env would configure (recorded fixtures). */
   readonly models?: ModelRegistry;
+  /** Replaces the Open Food Facts product API (barcode lookup). */
+  readonly offProducts?: OffProducts;
 }
 
 /** Boots the real AppModule, compiled by SWC through the Vitest preset, with the same HTTP setup as `main.ts`. */
 export async function createTestApp(env: Env, options: TestAppOptions = {}): Promise<NestExpressApplication> {
-  const { logDestination, controllers = [], providers = [], privacyLog, syncEntities, models } = options;
+  const { logDestination, controllers = [], providers = [], privacyLog, syncEntities, models, offProducts } = options;
   const builder = Test.createTestingModule({
     imports: [
       AppModule.register(env, {
@@ -57,6 +60,7 @@ export async function createTestApp(env: Env, options: TestAppOptions = {}): Pro
   });
   if (privacyLog !== undefined) builder.overrideProvider(PRIVACY_LOG).useValue(privacyLog);
   if (models !== undefined) builder.overrideProvider(AI_MODELS).useValue(models);
+  if (offProducts !== undefined) builder.overrideProvider(OFF_PRODUCTS).useValue(offProducts);
   const moduleRef = await builder.compile();
   const app = configureApp(moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true }), env);
   await app.init();

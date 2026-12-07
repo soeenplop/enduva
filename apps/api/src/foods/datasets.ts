@@ -5,7 +5,7 @@ import { type SQL, sql } from 'drizzle-orm';
 
 // The food catalog's datasets (task 3.1, docs/plan/02-architecture.md → Food data pipeline). Each dataset keeps its
 // own tables; search composes them at query time: every dataset contributes a query of the same row shape, and the
-// union is ranked as one list. Open Food Facts (3.2) and custom foods (3.3) add a dataset here, never a shared table.
+// union is ranked as one list. Custom foods (3.3) add a dataset here, never a shared table.
 
 /** A search term: the whole query (lowercase) and its words. */
 export interface SearchTerm {
@@ -16,9 +16,9 @@ export interface SearchTerm {
 export interface FoodDataset {
   readonly source: FoodSource;
   /**
-   * The dataset's hits as rows `(source, ref, locale, name, score, energy_kcal, protein, carbohydrate, fat)`. `score`
-   * ranks across datasets: exact name or alias +4, prefix +2, first word +1, full-text match +1, trigram similarity
-   * (0–1), name in the requested locale +0.25.
+   * The dataset's hits as rows `(source, ref, locale, name, brand, basis, score, energy_kcal, protein, carbohydrate,
+   * fat)`. `score` ranks across datasets: exact name or alias +4, prefix +2, first word +1, full-text match +1, trigram
+   * similarity (0–1), name in the requested locale +0.25. A dataset may add its own source quality to it.
    */
   search(term: SearchTerm, locale: SQL): SQL;
   /** One food, or undefined if the dataset has no such ref. */
@@ -50,7 +50,8 @@ const bls: FoodDataset = {
     const q = sql`lower(extensions.unaccent(${text}::text))`;
     const qWords = sql`array(select lower(extensions.unaccent(w)) from jsonb_array_elements_text(${JSON.stringify(words)}::jsonb) w)`;
     const containsAll = (column: SQL) => sql`(select bool_and(strpos(${column}, w) > 0) from unnest(${qWords}) w)`;
-    return sql`select 'bls'::text as source, h.bls_code as ref, d.locale, d.name, h.score,
+    return sql`select 'bls'::text as source, h.bls_code as ref, d.locale, d.name, null::text as brand,
+        'g'::text as basis, h.score,
         ${blsValue(sql`n.values`, 'energyKcal')} as energy_kcal, ${blsValue(sql`n.values`, 'protein')} as protein,
         ${blsValue(sql`n.values`, 'carbohydrate')} as carbohydrate, ${blsValue(sql`n.values`, 'fat')} as fat
       from (
@@ -89,7 +90,8 @@ const bls: FoodDataset = {
     );
     const { rows } = await tx.execute<{ row: Omit<Food, 'attribution'> }>(
       sql`select jsonb_build_object(
-            'source', 'bls', 'ref', f.code, 'locale', d.locale, 'name', d.name, 'note', f.note,
+            'source', 'bls', 'ref', f.code, 'locale', d.locale, 'name', d.name, 'brand', null, 'quantity', null,
+            'note', f.note, 'basis', 'g',
             'nutrients', jsonb_build_object(${nutrients}),
             'servings', coalesce((select jsonb_agg(jsonb_build_object('unit', s.unit, 'grams', s.grams) order by s.grams)
                                   from app.bls_servings s where s.bls_code = f.code), '[]')) as row
@@ -106,13 +108,118 @@ const bls: FoodDataset = {
   },
 };
 
-export const FOOD_DATASETS: Readonly<Record<FoodSource, FoodDataset>> = { bls };
+/** OFF nutrient names of the shared nutrient fields; OFF has no water. Values are per 100 g or ml (`basis`). */
+const OFF_NUTRIENTS: Readonly<Record<keyof FoodNutrients, string | null>> = {
+  energyKcal: 'energy-kcal',
+  energyKj: 'energy-kj',
+  protein: 'proteins',
+  fat: 'fat',
+  saturatedFat: 'saturated-fat',
+  carbohydrate: 'carbohydrates',
+  sugar: 'sugars',
+  fibre: 'fiber',
+  salt: 'salt',
+  water: null,
+  alcohol: 'alcohol',
+};
+const offValue = (column: SQL, field: keyof FoodNutrients) => {
+  const name = OFF_NUTRIENTS[field];
+  return name === null ? sql`null::float8` : sql`(${column}->>${name})::float8`;
+};
+/** Escapes `%`, `_` and `\` for a LIKE pattern. */
+const likeText = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/** OFF products considered before ranking: enough for any page, bounded for broad words in a large dataset. */
+const OFF_CANDIDATES = 200;
+
+/** An OFF product and when it was last written from Open Food Facts (the barcode lookup refreshes stale ones). */
+export async function findOffProduct(
+  tx: Transaction,
+  barcode: string,
+  locale: SQL,
+): Promise<{ food: Food; syncedAt: Date } | undefined> {
+  const nutrients = sql.join(
+    Object.keys(OFF_NUTRIENTS).map(
+      (field) => sql`${field}::text, ${offValue(sql`n.values`, field as keyof FoodNutrients)}`,
+    ),
+    sql`, `,
+  );
+  const { rows } = await tx.execute<{ row: Omit<Food, 'attribution'>; synced_at: string }>(
+    sql`select jsonb_build_object(
+          'source', 'off', 'ref', p.barcode, 'locale', d.locale, 'name', d.name, 'brand', p.brand,
+          'quantity', p.quantity, 'note', null, 'basis', p.basis,
+          'nutrients', jsonb_build_object(${nutrients}),
+          'servings', coalesce((select jsonb_agg(jsonb_build_object('unit', s.unit, 'grams', s.grams) order by s.grams)
+                                from app.off_servings s where s.barcode = p.barcode), '[]')) as row,
+          p.synced_at
+        from app.off_products p
+        join app.off_nutrients n on n.barcode = p.barcode
+        cross join lateral (
+          select d.locale, d.name from app.off_translations d where d.barcode = p.barcode
+          order by d.locale = ${locale} desc limit 1
+        ) d
+        where p.barcode = ${barcode}`,
+  );
+  const row = rows[0];
+  return row && { food: { ...row.row, attribution: FOOD_ATTRIBUTIONS.off }, syncedAt: new Date(row.synced_at) };
+}
+
+/**
+ * Open Food Facts (ODbL): branded products by barcode, names in de/en, nutrients per 100 g or ml. Large, so it matches
+ * through the trigram index on `search_key` (name and brand, lowercase, unaccented): every word as a substring, or the
+ * whole query by word similarity. Ranked like BLS on the name, but 0.5 lower, so a generic BLS food comes before the
+ * branded products of the same name, and fuller entries (OFF completeness) first among products.
+ */
+const off: FoodDataset = {
+  source: 'off',
+  search({ text, words }, locale) {
+    const q = sql`app.food_search_key(${text}::text)`;
+    const containsAll = sql.join(
+      words.map((word) => sql`t.search_key like '%' || app.food_search_key(${likeText(word)}::text) || '%'`),
+      sql` and `,
+    );
+    // The candidates are cut off by the final score and tie-breaks (searchFoods()), completeness included.
+    return sql`select 'off'::text as source, c.barcode as ref, c.locale, c.name, c.brand, c.basis, c.score,
+        ${offValue(sql`n.values`, 'energyKcal')} as energy_kcal, ${offValue(sql`n.values`, 'protein')} as protein,
+        ${offValue(sql`n.values`, 'carbohydrate')} as carbohydrate, ${offValue(sql`n.values`, 'fat')} as fat
+      from (
+        select h.barcode, d.locale, d.name, p.brand, p.basis,
+          h.score - 0.5 + coalesce(p.completeness, 0) * 0.25 as score
+        from (
+          select t.barcode, max(
+              case when x.n = ${q} then 4 when starts_with(x.n, ${q}) then 2 else 0 end
+            + case when split_part(x.n, ' ', 1) = ${q} then 1 else 0 end
+            + extensions.similarity(${q}, t.search_key)
+            + case when t.locale = ${locale} then 0.25 else 0 end) as score
+          from app.off_translations t
+          cross join lateral (select app.food_search_key(t.name) as n) x
+          where (${containsAll}) or ${q} operator(extensions.<%) t.search_key
+          group by t.barcode
+        ) h
+        join app.off_products p on p.barcode = h.barcode
+        cross join lateral (
+          select d.locale, d.name from app.off_translations d where d.barcode = h.barcode
+          order by d.locale = ${locale} desc limit 1
+        ) d
+        order by score desc, length(d.name), h.barcode
+        limit ${OFF_CANDIDATES}
+      ) c
+      join app.off_nutrients n on n.barcode = c.barcode`;
+  },
+  async find(tx, ref, locale) {
+    return (await findOffProduct(tx, ref, locale))?.food;
+  },
+};
+
+export const FOOD_DATASETS: Readonly<Record<FoodSource, FoodDataset>> = { bls, off };
 
 type SearchRow = {
   source: FoodSource;
   ref: string;
   locale: FoodSummary['locale'];
   name: string;
+  brand: string | null;
+  basis: FoodSummary['basis'];
   energy_kcal: number | null;
   protein: number | null;
   carbohydrate: number | null;
@@ -132,6 +239,8 @@ export async function searchFoods(tx: Transaction, term: SearchTerm, locale: SQL
     ref: row.ref,
     locale: row.locale,
     name: row.name,
+    brand: row.brand,
+    basis: row.basis,
     energyKcal: row.energy_kcal,
     protein: row.protein,
     carbohydrate: row.carbohydrate,

@@ -78,3 +78,14 @@ export {
 } from './food.js';
 export { hevyConnections, hevyExercises, hevySyncErrors, hevyWorkouts } from './hevy.js';
 export { bodyMeasurementKinds, bodyMetricKinds, bodyMetrics, bodyMetricSources } from './body.js';
+export {
+  customFoodOrigins,
+  customFoods,
+  diaryEntries,
+  diaryEntrySources,
+  diaryFoodSources,
+  diaryMeals,
+  favouriteFoods,
+  foodAmountUnits,
+  waterEntries,
+} from './diary.js';

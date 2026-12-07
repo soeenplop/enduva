@@ -89,13 +89,13 @@ and a routine or folder purged while the workouts and routines that name them st
 | --- | --- |
 | **BLS dataset** (CC BY 4.0): `bls_foods`, `bls_nutrients`, `bls_translations`, `bls_servings` | BLS code (PK), category, nutrients per 100 g, de/en names. Read-only, replaced by the importer |
 | **OFF dataset** (ODbL): `off_products`, `off_nutrients`, `off_translations`, `off_servings` | barcode (PK), brand, nutrients per 100 g/ml, basis, quantity, completeness/quality score, last_synced_at. Only OFF-derived data, so the **ODbL offer export is scoped to these tables** |
-| **Custom foods** (private): `custom_foods`, `custom_food_servings` | owner_user_id, name, brand, nutrients per 100 g/ml, origin (`manual`/`ai_estimate`). RLS. Never part of the OFF/BLS datasets or the OFF export |
+| **Custom foods** (private, synced): `custom_foods` | user_id, name, brand, basis (`g`/`ml`), nutrients per 100 g/ml, servings (jsonb), origin (`manual`/`ai_estimate`). RLS. Never part of the OFF/BLS datasets or the OFF export |
 | Food reference (type) | **Source-qualified reference** `(food_source, food_ref)` with `food_source ∈ {bls, off, custom}`, used by diary entries, recipe ingredients and favourites instead of a shared `food_id` |
 | Search | `search_foods(query, locale, user)` composes per-dataset queries (no shared table) |
 | `recipes`, `recipe_ingredients` | private recipes, portions. Ingredients reference `(food_source, food_ref)` + amount + nutrient snapshot |
-| `diary_entries` | date (local), meal (`breakfast`/`lunch`/`dinner`/`snack`), `(food_source, food_ref)` or recipe_id or quick-add, amount_g, serving ref, multiplier, **nutrient snapshot**, source (`manual`/`barcode`/`ai_photo`/`ai_text`), ai_recognition_id, healthkit_sample_ids |
-| `water_entries` | date, amount_ml |
-| `favourite_foods` | user_id, `(food_source, food_ref)` |
+| `diary_entries` (synced) | date (local), meal (`breakfast`/`lunch`/`dinner`/`snack`), `(food_source, food_ref)` or quick-add (both null), name, amount + unit (`g`/`ml`), serving unit + count, **nutrient snapshot** of the logged amount, source (`manual`/`barcode`/`ai_photo`/`ai_text`). Later: recipe_id (3.9), ai_recognition_id (3.8), healthkit_sample_ids (3.7b) |
+| `water_entries` (synced) | date, amount_ml |
+| `favourite_foods` (synced) | user_id, `(food_source, food_ref)`, name when marked; one live row per food. Recents are derived from the entries |
 | `nutrition_goals` | goal type (`lose`/`maintain`/`gain`), pace kg/week, activity level, macro split, dynamic mode (`off`/`partial`/`full`) + training-energy factor |
 | `daily_targets` | (derived per day) base kcal, training kcal added, macro targets |
 | `ai_recognitions` | input (photo path, text), model output (items, questions), answers, final items, status |

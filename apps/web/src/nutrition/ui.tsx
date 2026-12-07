@@ -1,4 +1,5 @@
-import type { FoodAttribution, FoodNutrients, ServingUnit } from '@enduva/api-client';
+import type { FoodAttribution, FoodBasis, FoodNutrients, ServingUnit } from '@enduva/api-client';
+import { dataSourcesUrl } from '../components/AppNav';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 
@@ -32,9 +33,14 @@ export const nutrientRows: readonly { key: keyof FoodNutrients; label: () => str
 export const formatAmount = (value: number, unit: string) =>
   new Intl.NumberFormat(getLocale(), { maximumFractionDigits: unit === 'kcal' ? 0 : 1 }).format(value);
 
+/** "540 kcal per 100 g" or "per 100 ml", by the food's basis. */
+export const kcalPer100 = (kcal: number, basis: FoodBasis) =>
+  (basis === 'ml' ? m.foods_kcal_per_100ml : m.foods_kcal_per_100g)({ kcal: formatAmount(kcal, 'kcal') });
+
 /**
- * The credit a dataset's licence requires wherever its foods are shown: name, publisher, licence (linked) and that
- * we changed the data. The full data-sources page is G1.2.
+ * The credit a dataset's licence requires wherever its foods are shown: name, publisher, licences (linked), that we
+ * changed the data, and the data-sources page, which explains the changes and offers our adapted Open Food Facts
+ * data under the ODbL.
  */
 export function Attributions({ attributions }: Readonly<{ attributions: readonly FoodAttribution[] }>) {
   if (attributions.length === 0) return null;
@@ -49,9 +55,22 @@ export function Attributions({ attributions }: Readonly<{ attributions: readonly
           <a href={attribution.licenceUrl} target="_blank" rel="noreferrer license" className="underline">
             {m.food_attribution_licence({ licence: attribution.licence })}
           </a>
+          {attribution.contentsLicence !== null && attribution.contentsLicenceUrl !== null && (
+            <>
+              {' · '}
+              <a href={attribution.contentsLicenceUrl} target="_blank" rel="noreferrer license" className="underline">
+                {m.food_attribution_contents({ licence: attribution.contentsLicence })}
+              </a>
+            </>
+          )}
           {attribution.modified && ` · ${m.food_attribution_modified()}`}
         </p>
       ))}
+      <p>
+        <a href={dataSourcesUrl()} target="_blank" rel="noreferrer" className="underline">
+          {m.food_attribution_sources()}
+        </a>
+      </p>
     </aside>
   );
 }
