@@ -148,7 +148,11 @@ const privacyZoneId = z.object({ id: z.uuid() });
 const exerciseId = z.object({ id: z.uuid() });
 const foodRef = z.object({
   source: FoodSource,
-  ref: z.string().min(1).max(64).meta({ description: 'The food’s key in its dataset, e.g. a BLS code' }),
+  ref: z
+    .string()
+    .min(1)
+    .max(64)
+    .meta({ description: 'The food’s key in its dataset: a BLS code, or a barcode for `off`' }),
 });
 const workoutId = z.object({ id: z.uuid() });
 const routineId = z.object({ id: z.uuid() });
@@ -699,7 +703,7 @@ export const openApiDocument = createDocument(
       '/v1/foods': {
         get: {
           operationId: 'searchFoods',
-          summary: 'Search the food catalog across its datasets (BLS; Open Food Facts and custom foods later)',
+          summary: 'Search the food catalog across its datasets (BLS, Open Food Facts; custom foods later)',
           description: 'Show `attributions` with the results: the datasets’ licences require it.',
           requestParams: { query: FoodSearchQuery },
           responses: {
@@ -712,13 +716,20 @@ export const openApiDocument = createDocument(
       '/v1/foods/{source}/{ref}': {
         get: {
           operationId: 'getFood',
-          summary: 'A food with its nutrients per 100 g, servings and attribution',
+          summary: 'A food with its nutrients per 100 g/ml, servings and attribution; `off` looks barcodes up',
+          description:
+            'For `off`, `ref` is a barcode (EAN-8, UPC-A, EAN-13): a product the catalog lacks, or has for more than ' +
+            '30 days, is fetched from Open Food Facts and cached. The response `ref` is the barcode as stored (UPC-A ' +
+            'zero-padded to 13 digits).',
           requestParams: { path: foodRef, query: FoodQuery },
           responses: {
             '200': json('The food', Food, z.object({ 'Cache-Control': noStore })),
-            '400': problem('`bad_request`: invalid source or query'),
-            '404': problem('`not_found`: no such food'),
+            '400': problem('`bad_request`: invalid source, barcode or query'),
+            '404': problem('`not_found`: no such food (for `off`: Open Food Facts doesn’t know the barcode)'),
             ...authenticatedErrors,
+            '503': problem(
+              '`database_unavailable`, `auth_unavailable`, or `food_source_unavailable`: Open Food Facts can’t be reached and the barcode isn’t cached',
+            ),
           },
         },
       },

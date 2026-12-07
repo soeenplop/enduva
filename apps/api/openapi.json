@@ -3642,7 +3642,7 @@
     "/v1/foods": {
       "get": {
         "operationId": "searchFoods",
-        "summary": "Search the food catalog across its datasets (BLS; Open Food Facts and custom foods later)",
+        "summary": "Search the food catalog across its datasets (BLS, Open Food Facts; custom foods later)",
         "description": "Show `attributions` with the results: the datasets’ licences require it.",
         "parameters": [
           {
@@ -3652,10 +3652,10 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 100,
-              "description": "Words of a food name or alias, in German or English"
+              "description": "Words of a food name, alias or brand, in German or English"
             },
             "required": true,
-            "description": "Words of a food name or alias, in German or English"
+            "description": "Words of a food name, alias or brand, in German or English"
           },
           {
             "in": "query",
@@ -3770,7 +3770,8 @@
     "/v1/foods/{source}/{ref}": {
       "get": {
         "operationId": "getFood",
-        "summary": "A food with its nutrients per 100 g, servings and attribution",
+        "summary": "A food with its nutrients per 100 g/ml, servings and attribution; `off` looks barcodes up",
+        "description": "For `off`, `ref` is a barcode (EAN-8, UPC-A, EAN-13): a product the catalog lacks, or has for more than 30 days, is fetched from Open Food Facts and cached. The response `ref` is the barcode as stored (UPC-A zero-padded to 13 digits).",
         "parameters": [
           {
             "in": "path",
@@ -3788,10 +3789,10 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "The food’s key in its dataset, e.g. a BLS code"
+              "description": "The food’s key in its dataset: a BLS code, or a barcode for `off`"
             },
             "required": true,
-            "description": "The food’s key in its dataset, e.g. a BLS code"
+            "description": "The food’s key in its dataset: a BLS code, or a barcode for `off`"
           },
           {
             "in": "query",
@@ -3823,7 +3824,7 @@
             }
           },
           "400": {
-            "description": "`bad_request`: invalid source or query",
+            "description": "`bad_request`: invalid source, barcode or query",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3852,7 +3853,7 @@
             }
           },
           "404": {
-            "description": "`not_found`: no such food",
+            "description": "`not_found`: no such food (for `off`: Open Food Facts doesn’t know the barcode)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3882,7 +3883,7 @@
             }
           },
           "503": {
-            "description": "`database_unavailable` or `auth_unavailable`",
+            "description": "`database_unavailable`, `auth_unavailable`, or `food_source_unavailable`: Open Food Facts can’t be reached and the barcode isn’t cached",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8680,7 +8681,8 @@
       "FoodSource": {
         "type": "string",
         "enum": [
-          "bls"
+          "bls",
+          "off"
         ],
         "description": "The dataset a food comes from"
       },
@@ -9430,7 +9432,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, device_link_unavailable"
+            "description": "Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, device_link_unavailable, food_source_unavailable"
           },
           "detail": {
             "type": "string"
@@ -10970,6 +10972,15 @@
           "name": {
             "type": "string"
           },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "basis": {
+            "$ref": "#/components/schemas/FoodBasis"
+          },
           "energyKcal": {
             "type": [
               "number",
@@ -11000,11 +11011,21 @@
           "ref",
           "locale",
           "name",
+          "brand",
+          "basis",
           "energyKcal",
           "protein",
           "carbohydrate",
           "fat"
         ]
+      },
+      "FoodBasis": {
+        "type": "string",
+        "enum": [
+          "g",
+          "ml"
+        ],
+        "description": "Nutrients are per 100 g, or per 100 ml for liquids"
       },
       "FoodAttribution": {
         "type": "object",
@@ -11031,6 +11052,19 @@
           },
           "modified": {
             "type": "boolean"
+          },
+          "contentsLicence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contentsLicenceUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
           }
         },
         "required": [
@@ -11040,7 +11074,9 @@
           "licence",
           "licenceUrl",
           "url",
-          "modified"
+          "modified",
+          "contentsLicence",
+          "contentsLicenceUrl"
         ]
       },
       "Food": {
@@ -11058,11 +11094,26 @@
           "name": {
             "type": "string"
           },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "note": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "basis": {
+            "$ref": "#/components/schemas/FoodBasis"
           },
           "nutrients": {
             "$ref": "#/components/schemas/FoodNutrients"
@@ -11082,7 +11133,10 @@
           "ref",
           "locale",
           "name",
+          "brand",
+          "quantity",
           "note",
+          "basis",
           "nutrients",
           "servings",
           "attribution"

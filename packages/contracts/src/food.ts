@@ -1,18 +1,28 @@
 import * as z from 'zod';
 
 // Food catalog (task 3.1): a collection of separately maintained datasets, searched together. A food is referenced
-// as `(source, ref)`, the dataset and its own key (the BLS code for `bls`). The value lists match the database checks
-// (packages/db/src/schema/food.ts).
+// as `(source, ref)`, the dataset and its own key (the BLS code for `bls`, the barcode for `off`). The value lists
+// match the database checks (packages/db/src/schema/food.ts).
 
 export const FOOD_SEARCH_MAX_LIMIT = 50;
 
-export const FoodSource = z.enum(['bls']).meta({ id: 'FoodSource', description: 'The dataset a food comes from' });
+export const FoodSource = z.enum(['bls', 'off']).meta({ id: 'FoodSource', description: 'The dataset a food comes from' });
 export type FoodSource = z.output<typeof FoodSource>;
 export const FoodLocale = z.enum(['de', 'en']).meta({ id: 'FoodLocale' });
 export const ServingUnit = z
   .enum(['piece', 'slice', 'portion', 'cup', 'glass', 'tablespoon', 'teaspoon', 'handful'])
   .meta({ id: 'ServingUnit', description: 'What one serving is; clients translate it' });
 export type ServingUnit = z.output<typeof ServingUnit>;
+export const FoodBasis = z
+  .enum(['g', 'ml'])
+  .meta({ id: 'FoodBasis', description: 'Nutrients are per 100 g, or per 100 ml for liquids' });
+export type FoodBasis = z.output<typeof FoodBasis>;
+
+/** An Open Food Facts barcode: EAN-8, UPC-A (12 digits), EAN-13 or GTIN-14. */
+export const Barcode = z.string().regex(/^[0-9]{8,14}$/);
+/** The barcode as OFF stores it: UPC-A and other 9–12 digit codes zero-padded to EAN-13. */
+export const normaliseBarcode = (barcode: string) =>
+  barcode.length >= 9 && barcode.length <= 12 ? barcode.padStart(13, '0') : barcode;
 
 /** How a dataset must be credited wherever its foods are shown (licence obligations, docs/plan/02-architecture.md). */
 export const FoodAttribution = z
@@ -26,6 +36,9 @@ export const FoodAttribution = z
     url: z.url(),
     /** true: we changed the data (CC BY: changes must be indicated); the data-sources page says how. */
     modified: z.boolean(),
+    /** Licence of the dataset's contents, if it differs from the database's (OFF: DbCL 1.0). */
+    contentsLicence: z.string().nullable(),
+    contentsLicenceUrl: z.url().nullable(),
   })
   .meta({ id: 'FoodAttribution' });
 export type FoodAttribution = z.output<typeof FoodAttribution>;
@@ -39,11 +52,24 @@ export const FOOD_ATTRIBUTIONS: Readonly<Record<FoodSource, FoodAttribution>> = 
     licenceUrl: 'https://creativecommons.org/licenses/by/4.0/',
     url: 'https://blsdb.de',
     modified: true,
+    contentsLicence: null,
+    contentsLicenceUrl: null,
+  },
+  off: {
+    source: 'off',
+    name: 'Open Food Facts',
+    publisher: '© Open Food Facts contributors',
+    licence: 'ODbL 1.0',
+    licenceUrl: 'https://opendatacommons.org/licenses/odbl/1-0/',
+    url: 'https://world.openfoodfacts.org',
+    modified: true,
+    contentsLicence: 'DbCL 1.0',
+    contentsLicenceUrl: 'https://opendatacommons.org/licenses/dbcl/1-0/',
   },
 };
 
 const amount = z.number().nullable();
-/** Per 100 g edible portion. `null`: the dataset has no value (not the same as 0). */
+/** Per 100 g edible portion, or per 100 ml (`basis`). `null`: the dataset has no value (not the same as 0). */
 export const FoodNutrients = z
   .object({
     energyKcal: amount,
@@ -70,7 +96,7 @@ export const FoodNutrients = z
   .meta({ id: 'FoodNutrients' });
 export type FoodNutrients = z.output<typeof FoodNutrients>;
 
-/** A search hit: name in the requested locale (else the other one) and the main values per 100 g. */
+/** A search hit: name in the requested locale (else the other one) and the main values per 100 g or ml. */
 export const FoodSummary = z
   .object({
     source: FoodSource,
@@ -78,6 +104,9 @@ export const FoodSummary = z
     /** Locale of `name`. */
     locale: FoodLocale,
     name: z.string(),
+    /** The product's brand (Open Food Facts); null for generic foods. */
+    brand: z.string().nullable(),
+    basis: FoodBasis,
     energyKcal: amount,
     protein: amount,
     carbohydrate: amount,
@@ -94,8 +123,12 @@ export const Food = z
     ref: z.string(),
     locale: FoodLocale,
     name: z.string(),
+    brand: z.string().nullable(),
+    /** Package size as printed ("500 g"), for products. */
+    quantity: z.string().nullable(),
     /** The dataset's own note on the food, in its language. */
     note: z.string().nullable(),
+    basis: FoodBasis,
     nutrients: FoodNutrients,
     servings: z.array(FoodServing),
     attribution: FoodAttribution,
@@ -104,7 +137,12 @@ export const Food = z
 export type Food = z.output<typeof Food>;
 
 export const FoodSearchQuery = z.strictObject({
-  q: z.string().trim().min(1).max(100).meta({ description: 'Words of a food name or alias, in German or English' }),
+  q: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .meta({ description: 'Words of a food name, alias or brand, in German or English' }),
   /** Locale of the names; default: the profile's, else `en`. */
   locale: FoodLocale.optional(),
   limit: z.coerce.number().int().min(1).max(FOOD_SEARCH_MAX_LIMIT).optional(),

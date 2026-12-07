@@ -6340,7 +6340,7 @@ public struct Client: APIProtocol {
             }
         )
     }
-    /// Search the food catalog across its datasets (BLS; Open Food Facts and custom foods later)
+    /// Search the food catalog across its datasets (BLS, Open Food Facts; custom foods later)
     ///
     /// Show `attributions` with the results: the datasets’ licences require it.
     ///
@@ -6552,7 +6552,9 @@ public struct Client: APIProtocol {
             }
         )
     }
-    /// A food with its nutrients per 100 g, servings and attribution
+    /// A food with its nutrients per 100 g/ml, servings and attribution; `off` looks barcodes up
+    ///
+    /// For `off`, `ref` is a barcode (EAN-8, UPC-A, EAN-13): a product the catalog lacks, or has for more than 30 days, is fetched from Open Food Facts and cached. The response `ref` is the barcode as stored (UPC-A zero-padded to 13 digits).
     ///
     /// - Remark: HTTP `GET /v1/foods/{source}/{ref}`.
     /// - Remark: Generated from `#/paths//v1/foods/{source}/{ref}/get(getFood)`.

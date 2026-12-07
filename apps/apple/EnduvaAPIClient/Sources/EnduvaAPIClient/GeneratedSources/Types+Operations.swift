@@ -14572,7 +14572,7 @@ public enum Operations {
             }
         }
     }
-    /// Search the food catalog across its datasets (BLS; Open Food Facts and custom foods later)
+    /// Search the food catalog across its datasets (BLS, Open Food Facts; custom foods later)
     ///
     /// Show `attributions` with the results: the datasets’ licences require it.
     ///
@@ -14583,7 +14583,7 @@ public enum Operations {
         public struct Input: Sendable, Hashable {
             /// - Remark: Generated from `#/paths/v1/foods/GET/query`.
             public struct Query: Sendable, Hashable {
-                /// Words of a food name or alias, in German or English
+                /// Words of a food name, alias or brand, in German or English
                 ///
                 /// - Remark: Generated from `#/paths/v1/foods/GET/query/q`.
                 public var q: Swift.String
@@ -14594,7 +14594,7 @@ public enum Operations {
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
-                ///   - q: Words of a food name or alias, in German or English
+                ///   - q: Words of a food name, alias or brand, in German or English
                 ///   - locale:
                 ///   - limit:
                 public init(
@@ -15038,7 +15038,9 @@ public enum Operations {
             }
         }
     }
-    /// A food with its nutrients per 100 g, servings and attribution
+    /// A food with its nutrients per 100 g/ml, servings and attribution; `off` looks barcodes up
+    ///
+    /// For `off`, `ref` is a barcode (EAN-8, UPC-A, EAN-13): a product the catalog lacks, or has for more than 30 days, is fetched from Open Food Facts and cached. The response `ref` is the barcode as stored (UPC-A zero-padded to 13 digits).
     ///
     /// - Remark: HTTP `GET /v1/foods/{source}/{ref}`.
     /// - Remark: Generated from `#/paths//v1/foods/{source}/{ref}/get(getFood)`.
@@ -15051,7 +15053,7 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/v1/foods/{source}/{ref}/GET/path/source`.
                 public var source: Components.Schemas.FoodSource
-                /// The food’s key in its dataset, e.g. a BLS code
+                /// The food’s key in its dataset: a BLS code, or a barcode for `off`
                 ///
                 /// - Remark: Generated from `#/paths/v1/foods/{source}/{ref}/GET/path/ref`.
                 public var ref: Swift.String
@@ -15059,7 +15061,7 @@ public enum Operations {
                 ///
                 /// - Parameters:
                 ///   - source: The dataset a food comes from
-                ///   - ref: The food’s key in its dataset, e.g. a BLS code
+                ///   - ref: The food’s key in its dataset: a BLS code, or a barcode for `off`
                 public init(
                     source: Components.Schemas.FoodSource,
                     ref: Swift.String
@@ -15211,7 +15213,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `bad_request`: invalid source or query
+            /// `bad_request`: invalid source, barcode or query
             ///
             /// - Remark: Generated from `#/paths//v1/foods/{source}/{ref}/get(getFood)/responses/400`.
             ///
@@ -15336,7 +15338,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `not_found`: no such food
+            /// `not_found`: no such food (for `off`: Open Food Facts doesn’t know the barcode)
             ///
             /// - Remark: Generated from `#/paths//v1/foods/{source}/{ref}/get(getFood)/responses/404`.
             ///
@@ -15459,7 +15461,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `database_unavailable` or `auth_unavailable`
+            /// `database_unavailable`, `auth_unavailable`, or `food_source_unavailable`: Open Food Facts can’t be reached and the barcode isn’t cached
             ///
             /// - Remark: Generated from `#/paths//v1/foods/{source}/{ref}/get(getFood)/responses/503`.
             ///
