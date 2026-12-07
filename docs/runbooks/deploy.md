@@ -103,6 +103,8 @@ its environment and its domains, with DNS already resolving. To set it up from s
    | `PRIVACY_LOG_ENABLED` | Optional, default `true`. `false` runs the stack without the privacy event log (no profile, no log passwords needed): deletions and consent changes are not logged, readiness reports `"privacyLog": "disabled"` and the restore replay refuses to run, so a restore can bring deleted accounts and withdrawn consents back. An owner decision; see ADR-0007 → Modes |
    | `TURNSTILE_SECRET` | Secret of the production Cloudflare Turnstile widget (`0x4AAAAAAGXBOONCBWDjvHnR`, the same one Supabase Auth uses). API only (`POST /v1/contact`). The widget in Cloudflare must list both `app.enduva.de` and `enduva.de` |
    | `RESEND_API_KEY` | Sending-only Resend API key (the same one Supabase Auth and GlitchTip send with). API only (`POST /v1/contact`) |
+   | `OPENAI_API_KEY` | OpenAI API key of the Enduva project (T17). API and worker. Never logged |
+   | `AI_MODEL_FAST`, `AI_MODEL_SMART`, `AI_MODEL_VISION` | OpenAI model ID of each role, currently `gpt-6.1-terra` for all three (owner decision, 2026-12-07). API and worker; set together with the key |
    | `API_GLITCHTIP_DSN`, `WORKER_GLITCHTIP_DSN`, `WEB_GLITCHTIP_DSN` | DSNs of the GlitchTip `api`, `worker` and `web` projects, or empty (error tracking off) |
 
    Fixed in `deploy/compose.production.yaml`, not in Dokploy: `ENDUVA_WEB_ORIGIN=https://app.enduva.de` and the
