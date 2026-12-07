@@ -94,6 +94,7 @@ describe('schema app', () => {
       'bls_nutrients',
       'bls_servings',
       'bls_translations',
+      'body_metrics',
       'consents',
       'daily_training_load',
       'data_exports',
@@ -422,6 +423,7 @@ describe('runtime role grants', () => {
       'enduva_api INSERT activity_streams(activity_id, best_efforts, channels, duration_s, preview, revision, route_polyline, sample_count, splits, user_id)',
       'enduva_api INSERT ai_usage(feature, input_tokens, model_id, output_tokens, prompt, user_id)',
       'enduva_api INSERT apple_tokens(client_id, refresh_token_ciphertext, user_id)',
+      'enduva_api INSERT body_metrics(external_id, id, kind, measured_at, source, time_zone, user_id, value)',
       'enduva_api INSERT consents(consent_version, granted_source, purpose, user_id)',
       'enduva_api INSERT data_exports(user_id)',
       'enduva_api INSERT device_links(auth_session_id, code_hash, user_id)',
@@ -456,6 +458,7 @@ describe('runtime role grants', () => {
       'enduva_api SELECT bls_nutrients(*)',
       'enduva_api SELECT bls_servings(*)',
       'enduva_api SELECT bls_translations(*)',
+      'enduva_api SELECT body_metrics(*)',
       'enduva_api SELECT consents(*)',
       'enduva_api SELECT daily_training_load(*)',
       'enduva_api SELECT data_exports(*)',
@@ -493,6 +496,7 @@ describe('runtime role grants', () => {
       'enduva_api UPDATE activity_shares(include_heart_rate, include_route)',
       'enduva_api UPDATE activity_streams(best_efforts, channels, duration_s, preview, revision, route_polyline, sample_count, splits)',
       'enduva_api UPDATE apple_tokens(refresh_token_ciphertext)',
+      'enduva_api UPDATE body_metrics(deleted_at, external_id, kind, measured_at, source, time_zone, value)',
       'enduva_api UPDATE consents(revoked_at, revoked_source)',
       'enduva_api UPDATE devices(last_seen_at, name, revoked_at)',
       'enduva_api UPDATE exercise_translations(aliases, instructions, name)',
@@ -514,6 +518,7 @@ describe('runtime role grants', () => {
       'enduva_worker DELETE activities(*)',
       'enduva_worker DELETE activity_analyses(*)',
       'enduva_worker DELETE activity_imports(*)',
+      'enduva_worker DELETE body_metrics(*)',
       'enduva_worker DELETE profiles(*)',
       'enduva_worker DELETE routine_folders(*)',
       'enduva_worker DELETE routines(*)',
@@ -559,6 +564,7 @@ describe('runtime role grants', () => {
       'enduva_worker SELECT bls_nutrients(*)',
       'enduva_worker SELECT bls_servings(*)',
       'enduva_worker SELECT bls_translations(*)',
+      'enduva_worker SELECT body_metrics(*)',
       'enduva_worker SELECT consents(*)',
       'enduva_worker SELECT daily_training_load(*)',
       'enduva_worker SELECT data_exports(*)',
@@ -654,6 +660,8 @@ describe('runtime role grants', () => {
       { table: 'activity_imports', role: 'enduva_worker' },
       // The user revoking a public share link (shares_security migration).
       { table: 'activity_shares', role: 'enduva_api' },
+      // The sync purge of expired tombstones, limited by a restrictive policy (body_metrics_security migration).
+      { table: 'body_metrics', role: 'enduva_worker' },
       // A Watch registration using up its link code, a new code replacing old ones, and the sign-out removing pending
       // codes (device_links_security migration, ADR-0005).
       { table: 'device_links', role: 'enduva_api' },

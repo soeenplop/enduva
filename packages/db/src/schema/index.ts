@@ -77,3 +77,4 @@ export {
   servingUnits,
 } from './food.js';
 export { hevyConnections, hevyExercises, hevySyncErrors, hevyWorkouts } from './hevy.js';
+export { bodyMeasurementKinds, bodyMetricKinds, bodyMetrics, bodyMetricSources } from './body.js';

@@ -35,6 +35,11 @@ export async function seedActivity(admin: Database, userId: string): Promise<str
       sql`insert into app.vo2max_readings (id, user_id, measured_at, time_zone, value, source, external_id)
           values (gen_random_uuid(), ${userId}, now(), 'Europe/Berlin', 51, 'apple_health', gen_random_uuid()::text)`,
     );
+    // Body metrics (task 3.3b): a synced HealthKit weight.
+    await tx.execute(
+      sql`insert into app.body_metrics (id, user_id, kind, value, measured_at, time_zone, source, external_id)
+          values (gen_random_uuid(), ${userId}, 'weight', 72.4, now(), 'Europe/Berlin', 'healthkit', gen_random_uuid()::text)`,
+    );
     // AI (task 1.9): the activity's analysis and the call that wrote it.
     await tx.execute(
       sql`insert into app.activity_analyses (activity_id, user_id, status, text, prompt, model_id, locale)

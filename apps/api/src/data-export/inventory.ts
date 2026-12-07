@@ -28,6 +28,8 @@ export const EXPORTED_TABLES = [
   'daily_training_load',
   'vo2max_readings',
   'vo2max_estimates',
+  // Body metrics (task 3.3b), tombstones included like activities.
+  'body_metrics',
   'privacy_zones',
   'activity_shares',
   'activity_analyses',

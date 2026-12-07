@@ -477,6 +477,20 @@
       "when": 1796680038568,
       "tag": "20261207214718_off_looked_up_at_security",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796681716226,
+      "tag": "20261207221516_body_metrics",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796681718796,
+      "tag": "20261207221518_body_metrics_security",
+      "breakpoints": true
     }
   ]
 }

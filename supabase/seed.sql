@@ -185,6 +185,22 @@ values
   ('0000000a-0000-4000-8000-0000000000a4', '0000000a-0000-4000-8000-00000000000a', 47.2, 'acsm_hrr', 1),
   ('0000000b-0000-4000-8000-0000000000b4', '0000000b-0000-4000-8000-00000000000b', 43.1, 'acsm_hrr', 1);
 
+-- Body metrics (task 3.3b): a HealthKit weight and a manual waist measurement each (synced, written as their own user).
+select set_config('request.jwt.claims', '{"sub":"0000000a-0000-4000-8000-00000000000a"}', false);
+insert into app.body_metrics (id, user_id, kind, value, measured_at, time_zone, source, external_id)
+values
+  ('0000000a-0000-4000-8000-000000000a01', '0000000a-0000-4000-8000-00000000000a', 'weight', 72.4,
+    '2026-11-01T06:30:00Z', 'Europe/Berlin', 'healthkit', 'SEED-WEIGHT-A'),
+  ('0000000a-0000-4000-8000-000000000a02', '0000000a-0000-4000-8000-00000000000a', 'waist', 81,
+    '2026-11-01T06:35:00Z', 'Europe/Berlin', 'manual', null);
+select set_config('request.jwt.claims', '{"sub":"0000000b-0000-4000-8000-00000000000b"}', false);
+insert into app.body_metrics (id, user_id, kind, value, measured_at, time_zone, source, external_id)
+values
+  ('0000000b-0000-4000-8000-000000000b01', '0000000b-0000-4000-8000-00000000000b', 'weight', 85.0,
+    '2026-11-01T06:30:00Z', 'Europe/London', 'healthkit', 'SEED-WEIGHT-B'),
+  ('0000000b-0000-4000-8000-000000000b02', '0000000b-0000-4000-8000-00000000000b', 'waist', 92,
+    '2026-11-01T06:35:00Z', 'Europe/London', 'manual', null);
+
 -- Exercise library (task 2.1): one private custom exercise each, next to the seeded global library.
 insert into app.exercises (id, owner_user_id, type, equipment, primary_muscles)
 values
