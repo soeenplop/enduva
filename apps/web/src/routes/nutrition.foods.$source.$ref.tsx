@@ -39,9 +39,14 @@ function FoodPage() {
     return (
       <>
         <PageHeader id="food-title" title={m.food_detail_title()} actions={<BackLink />} />
-        <p className={`${box} mx-auto w-full max-w-4xl p-4 text-muted`}>
-          {source.data === 'off' ? m.food_barcode_not_found() : m.food_not_found()}
-        </p>
+        <div className={`${box} mx-auto flex w-full max-w-4xl flex-col items-start gap-3 p-4`}>
+          <p className="text-muted">{source.data === 'off' ? m.food_barcode_not_found() : m.food_not_found()}</p>
+          {source.data === 'off' && (
+            <Link to="/nutrition" search={{ q: params.ref }} className="font-semibold text-primary underline">
+              {m.food_barcode_search_text()}
+            </Link>
+          )}
+        </div>
       </>
     );
   }

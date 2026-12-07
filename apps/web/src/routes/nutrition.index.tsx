@@ -4,6 +4,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { controlClass, secondaryButton } from '../components/form';
 import { PageHeader } from '../components/PageHeader';
+import { isGtin } from '../nutrition/gtin';
 import { foodSearchQuery } from '../nutrition/queries';
 import { Attributions, kcalPer100 } from '../nutrition/ui';
 import { m } from '../paraglide/messages.js';
@@ -24,12 +25,9 @@ export const Route = createFileRoute('/nutrition/')({
   component: FoodSearchPage,
 });
 
-/** An Open Food Facts barcode typed into the search (EAN-8, UPC-A, EAN-13, GTIN-14) opens the product instead. */
-const isBarcode = (q: string) => /^[0-9]{8,14}$/.test(q);
-
 /**
- * The food search (tasks 3.1, 3.2): the catalog's datasets in de/en, with their attribution; a barcode looks the
- * product up. The diary comes in 3.6.
+ * The food search (tasks 3.1, 3.2): the catalog's datasets in de/en, with their attribution; a valid GTIN barcode
+ * looks the product up; anything else, numeric names included, is a text search. The diary comes in 3.6.
  */
 function FoodSearchPage() {
   const { userId } = Route.useRouteContext();
@@ -47,7 +45,7 @@ function FoodSearchPage() {
           onSubmit={(event) => {
             event.preventDefault();
             const search = validateSearch(Object.fromEntries(new FormData(event.currentTarget)));
-            if (search.q !== undefined && isBarcode(search.q)) {
+            if (search.q !== undefined && isGtin(search.q)) {
               void navigate({ to: '/nutrition/foods/$source/$ref', params: { source: 'off', ref: search.q } });
               return;
             }

@@ -753,6 +753,7 @@
   "food_error": "This food couldn't be loaded. Try again in a moment.",
   "food_not_found": "This food doesn’t exist.",
   "food_barcode_not_found": "Open Food Facts has no product with this barcode.",
+  "food_barcode_search_text": "Search the catalog as text",
   "food_nutrients": "Nutrients per 100 g",
   "food_nutrients_ml": "Nutrients per 100 ml",
   "food_no_value": "no data",

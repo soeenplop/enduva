@@ -752,6 +752,7 @@
   "food_detail_title": "Lebensmittel",
   "food_error": "Dieses Lebensmittel konnte nicht geladen werden. Versuch es gleich noch einmal.",
   "food_barcode_not_found": "Open Food Facts kennt kein Produkt mit diesem Barcode.",
+  "food_barcode_search_text": "Als Text im Katalog suchen",
   "food_not_found": "Dieses Lebensmittel gibt es nicht.",
   "food_nutrients_ml": "Nährwerte pro 100 ml",
   "food_nutrients": "Nährwerte pro 100 g",
