@@ -21,6 +21,7 @@ import { contactCors } from './contact/cors.js';
 import { DataExportModule } from './data-export/data-export.module.js';
 import { DatabaseModule } from './db/database.module.js';
 import { DevicesModule } from './devices/devices.module.js';
+import { DiaryModule } from './diary/diary.module.js';
 import { ExercisesModule } from './exercises/exercises.module.js';
 import { FoodsModule } from './foods/foods.module.js';
 import { StrengthModule } from './strength/strength.module.js';
@@ -80,6 +81,7 @@ export class AppModule {
         ExercisesModule,
         FoodsModule,
         StrengthModule,
+        DiaryModule,
         HevyModule.register(env),
         TrainingLoadModule,
         Vo2maxModule,

@@ -5,6 +5,7 @@ import type * as z from 'zod';
 
 import { activityEntity, analysedActivityEntity } from '../activities/activity-entity.js';
 import { bodyMetricEntity } from '../body/entity.js';
+import { DIARY_ENTITIES } from '../diary/entities.js';
 import { STRENGTH_ENTITIES } from '../strength/entities.js';
 import { vo2maxReadingEntity } from '../vo2max/reading-entity.js';
 
@@ -104,6 +105,7 @@ export const SYNC_ENTITIES: readonly SyncEntity[] = [
   activityEntity,
   vo2maxReadingEntity,
   ...STRENGTH_ENTITIES,
+  ...DIARY_ENTITIES,
   bodyMetricEntity,
 ];
 
@@ -111,4 +113,10 @@ export const SYNC_ENTITIES: readonly SyncEntity[] = [
 export const syncEntities = (ai: { readonly quota: number } | undefined): readonly SyncEntity[] =>
   ai === undefined
     ? SYNC_ENTITIES
-    : [analysedActivityEntity(ai.quota), vo2maxReadingEntity, ...STRENGTH_ENTITIES, bodyMetricEntity];
+    : [
+        analysedActivityEntity(ai.quota),
+        vo2maxReadingEntity,
+        ...STRENGTH_ENTITIES,
+        ...DIARY_ENTITIES,
+        bodyMetricEntity,
+      ];

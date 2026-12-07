@@ -14,25 +14,21 @@ import {
 } from '@nestjs/common';
 import type { Routine, RoutineFolder, RoutineFolderList, RoutineList } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
+import { type SQL, sql } from 'drizzle-orm';
 import type { Response } from 'express';
 
 import { RequestTx } from '../db/request-transaction.js';
-import type { SyncEntity } from '../sync/entity.js';
+import { ProblemException } from '../problem/problem.js';
+import { healthDataVisible, type SyncEntity } from '../sync/entity.js';
 import { routineEntity, routineFolderEntity } from './entities.js';
 import { create, listLive, readLive, remove, replace, resource } from './synced-resource.js';
 
 /**
- * REST create, read, replace and delete of a synced strength entity (task 2.2) for the web editor; devices use the
- * sync push. Deleting a folder leaves its routines, which then count as unfiled.
+ * REST read, create, replace and delete of one synced entity (tasks 2.2, 3.3) for the web; devices use the sync push.
+ * Writes take the whole payload and run the entity's admission check, like a sync upsert.
  */
-function crudController<T, L>(entity: SyncEntity) {
-  class SyncedCrud {
-    @Get()
-    @Header('Cache-Control', 'no-store')
-    async list(@RequestTx() tx: Transaction): Promise<L> {
-      return { items: (await listLive(tx, entity)).map((row) => resource<T>(entity, row)) } as L;
-    }
-
+export function itemController<T>(entity: SyncEntity) {
+  class SyncedItem {
     @Get(':id')
     @Header('Cache-Control', 'no-store')
     async get(
@@ -40,6 +36,8 @@ function crudController<T, L>(entity: SyncEntity) {
       @Param('id', new ParseUUIDPipe()) id: string,
       @Res({ passthrough: true }) res: Response,
     ): Promise<T> {
+      // Health data stays hidden after the consent is withdrawn, like in sync (task 0.13a).
+      if (entity.healthData === true && !(await healthDataVisible(tx))) throw new ProblemException('consent_required');
       return resource<T>(entity, await readLive(tx, entity, id, res));
     }
 
@@ -77,11 +75,29 @@ function crudController<T, L>(entity: SyncEntity) {
       await remove(tx, entity, id, ifMatch);
     }
   }
+  return SyncedItem;
+}
+
+/** `itemController` plus a list of all live rows in `order` (over the alias `t`). */
+export function crudController<T, L>(entity: SyncEntity, order: SQL) {
+  class SyncedCrud extends itemController<T>(entity) {
+    @Get()
+    @Header('Cache-Control', 'no-store')
+    async list(@RequestTx() tx: Transaction): Promise<L> {
+      return { items: (await listLive(tx, entity, order)).map((row) => resource<T>(entity, row)) } as L;
+    }
+  }
   return SyncedCrud;
 }
 
+const bySortOrder = sql`t.sort_order, t.name`;
+
+/** Deleting a folder leaves its routines, which then count as unfiled. */
 @Controller('routine-folders')
-export class RoutineFoldersController extends crudController<RoutineFolder, RoutineFolderList>(routineFolderEntity) {}
+export class RoutineFoldersController extends crudController<RoutineFolder, RoutineFolderList>(
+  routineFolderEntity,
+  bySortOrder,
+) {}
 
 @Controller('routines')
-export class RoutinesController extends crudController<Routine, RoutineList>(routineEntity) {}
+export class RoutinesController extends crudController<Routine, RoutineList>(routineEntity, bySortOrder) {}

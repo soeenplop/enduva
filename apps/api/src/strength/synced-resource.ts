@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
-import type { Transaction } from '@enduva/db';
-import { sql } from 'drizzle-orm';
+import { DatabaseError, type Transaction } from '@enduva/db';
+import { DrizzleQueryError, type SQL, sql } from 'drizzle-orm';
 import type { Response } from 'express';
 
 import { ProblemException } from '../problem/problem.js';
@@ -18,23 +18,36 @@ export function resource<T>(entity: SyncEntity, row: SyncRow): T {
 
 const etag = (row: SyncRow) => `"${row.version}"`;
 
-function payload(entity: SyncEntity, body: unknown): Record<string, unknown> {
+/** The parsed body, after the entity's admission check (e.g. the health-data consent: `403 consent_required`). */
+async function payload(tx: Transaction, entity: SyncEntity, body: unknown): Promise<Record<string, unknown>> {
   const parsed = entity.payload.safeParse(body);
   if (!parsed.success) throw new ProblemException('bad_request');
+  const refused = await entity.admit?.(tx, 'upsert');
+  if (refused !== undefined) throw new ProblemException(refused);
   return parsed.data;
 }
 
-/** Takes the sync sequence first, like every synced writer, then runs the write. */
+/**
+ * Takes the sync sequence first, like every synced writer, then runs the write. A unique key other than the id (one
+ * favourite per food) is `409 already_exists`.
+ */
 async function write(tx: Transaction, query: ReturnType<typeof sql>): Promise<SyncRow | undefined> {
   await tx.execute(sql`select app.sync_begin()`);
-  const { rows } = await tx.execute<{ row: SyncRow }>(query);
-  return rows[0]?.row;
+  try {
+    const { rows } = await tx.execute<{ row: SyncRow }>(query);
+    return rows[0]?.row;
+  } catch (error) {
+    const cause = error instanceof DrizzleQueryError ? error.cause : error;
+    if (cause instanceof DatabaseError && cause.code === '23505' && cause.constraint?.endsWith('_pkey') !== true)
+      throw new ProblemException('already_exists');
+    throw error;
+  }
 }
 
-export async function listLive(tx: Transaction, entity: SyncEntity): Promise<SyncRow[]> {
+/** The live rows, in `order` (over the alias `t`). */
+export async function listLive(tx: Transaction, entity: SyncEntity, order: SQL): Promise<SyncRow[]> {
   const { rows } = await tx.execute<{ row: SyncRow }>(
-    sql`select to_jsonb(t) as row from ${tableOf(entity)} t where t.deleted_at is null
-        order by t.sort_order, t.name, t.id`,
+    sql`select to_jsonb(t) as row from ${tableOf(entity)} t where t.deleted_at is null order by ${order}, t.id`,
   );
   return rows.map((r) => r.row);
 }
@@ -50,7 +63,7 @@ export async function readLive(tx: Transaction, entity: SyncEntity, id: string, 
 }
 
 export async function create(tx: Transaction, entity: SyncEntity, body: unknown, res: Response): Promise<SyncRow> {
-  const values = payload(entity, body);
+  const values = await payload(tx, entity, body);
   const columns = Object.entries(entity.columns);
   const row = await write(
     tx,
@@ -86,7 +99,7 @@ export async function replace(
   ifMatch: string | undefined,
   res: Response,
 ): Promise<SyncRow> {
-  const values = payload(entity, body);
+  const values = await payload(tx, entity, body);
   const version = expectedVersion(ifMatch);
   const set = Object.entries(entity.columns).map(
     ([field, column]) => sql`${sql.identifier(column)} = ${values[field] ?? null}`,

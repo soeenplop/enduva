@@ -36,6 +36,8 @@ export const problemStatus = {
   privacy_zone_limit: 409,
   /** The account already has the maximum number of active Watches: revoke one first. */
   device_limit: 409,
+  /** The user already has this, e.g. a favourite of the same food. */
+  already_exists: 409,
   /** The sync cursor may have missed purged deletes: fetch a snapshot (full resync), then pull from its cursor. */
   sync_cursor_expired: 410,
   /** `If-Match` names an outdated version: reload, then retry. */

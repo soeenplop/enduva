@@ -167,7 +167,7 @@ and columns. Push, pull and snapshot are generic over it. An entity task adds it
 payload contract and one registry entry. Entity-specific rules (e.g. the health-data consent check for activities,
 0.13a) are hooks of that entry and answer `rejected` with a reason.
 
-An entry flagged as health data (activities, VO2max readings, workouts with their exercises and sets, body metrics) is hidden while the user has no active `health_data`
+An entry flagged as health data (activities, VO2max readings, workouts with their exercises and sets, diary and water entries, body metrics) is hidden while the user has no active `health_data`
 consent: pull and snapshot return only its tombstones, and push results carry none of its live rows (a duplicate's or
 a conflict's record is left out). Deletes keep working. A pull cursor or snapshot page token issued while it was
 hidden carries a flag; once consent is active again, a pull with such a cursor is `410 sync_cursor_expired`, so the
