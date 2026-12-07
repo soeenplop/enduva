@@ -225,6 +225,7 @@ function syncedCrudPaths(name: string, data: z.ZodType, one: z.ZodType, list: z.
 const routineFolderPaths = syncedCrudPaths('RoutineFolder', RoutineFolderData, RoutineFolder, RoutineFolderList);
 const routinePaths = syncedCrudPaths('Routine', RoutineData, Routine, RoutineList);
 const shareToken = z.object({ token: z.string().min(1).max(128) });
+const hevyWebhookId = z.object({ webhookId: z.uuid() });
 
 export const openApiDocument = createDocument(
   {
@@ -393,6 +394,23 @@ export const openApiDocument = createDocument(
           responses: {
             '204': { description: 'Disconnected. No body', headers: z.object({ 'Cache-Control': noStore }) },
             ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/integrations/hevy/webhook/{webhookId}': {
+        post: {
+          operationId: 'receiveHevyWebhook',
+          summary: 'Hevy’s webhook: queue a sync of the connected account',
+          description:
+            'Called by Hevy, not by apps, when the user logs a workout. `Authorization` is the value the user entered in Hevy (`webhookAuthorization`; the token alone is accepted too). The body is ignored: the sync fetches what changed from Hevy. Unknown webhooks and wrong tokens get the same `401`.',
+          security: [],
+          requestParams: { path: hevyWebhookId },
+          responses: {
+            '200': { description: 'Sync queued. No body', headers: z.object({ 'Cache-Control': noStore }) },
+            '401': problem('`unauthorized`: unknown webhook or wrong token'),
+            '429': throttled,
+            '503': problem('`database_unavailable`'),
+            default: problem('Any other error'),
           },
         },
       },
