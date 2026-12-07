@@ -7,7 +7,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
-import { OffUnavailableError, type OffProducts } from '../src/foods/off-api.js';
+import { OffRateLimitedError, OffUnavailableError, type OffProducts } from '../src/foods/off-api.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const LOCAL_ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
@@ -16,12 +16,14 @@ const LOCAL_ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres
 const SCANNED = '2999100000016';
 const UPC = '299910000002';
 const UNREACHABLE = '2999100000030';
+const RATE_LIMITED = '2999100000054';
 const offApi: OffProducts & { calls: string[]; down: boolean } = {
   calls: [],
   down: false,
   async fetch(barcode) {
     this.calls.push(barcode);
     if (this.down || barcode === UNREACHABLE) throw new OffUnavailableError('down');
+    if (barcode === RATE_LIMITED) throw new OffRateLimitedError('user rate limit');
     if (barcode === SCANNED)
       return {
         code: SCANNED,
@@ -207,13 +209,16 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
       expect(Food.parse(res.body)).toMatchObject({ ref: `0${UPC}`, name: 'Test cola', basis: 'ml' });
     });
 
-    it('answers a barcode OFF does not know with 404 and an unreachable OFF with 503', async () => {
+    it('answers an unknown barcode with 404, an unreachable OFF with 503 and a used-up user allowance with 429', async () => {
       const unknown = await get('/v1/foods/off/2999100000047');
       expect(unknown.status).toBe(404);
       expect(Problem.parse(unknown.body).code).toBe('not_found');
       const down = await get(`/v1/foods/off/${UNREACHABLE}`);
       expect(down.status).toBe(503);
       expect(Problem.parse(down.body).code).toBe('food_source_unavailable');
+      const limited = await get(`/v1/foods/off/${RATE_LIMITED}`);
+      expect(limited.status).toBe(429);
+      expect(Problem.parse(limited.body).code).toBe('rate_limited');
     });
 
     it('serves a stale product while OFF is down', async () => {

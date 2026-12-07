@@ -178,29 +178,33 @@ const off: FoodDataset = {
       words.map((word) => sql`t.search_key like '%' || app.food_search_key(${likeText(word)}::text) || '%'`),
       sql` and `,
     );
-    return sql`select 'off'::text as source, h.barcode as ref, d.locale, d.name, p.brand, p.basis,
-        h.score - 0.5 + coalesce(p.completeness, 0) * 0.25 as score,
+    // The candidates are cut off by the final score and tie-breaks (searchFoods()), completeness included.
+    return sql`select 'off'::text as source, c.barcode as ref, c.locale, c.name, c.brand, c.basis, c.score,
         ${offValue(sql`n.values`, 'energyKcal')} as energy_kcal, ${offValue(sql`n.values`, 'protein')} as protein,
         ${offValue(sql`n.values`, 'carbohydrate')} as carbohydrate, ${offValue(sql`n.values`, 'fat')} as fat
       from (
-        select t.barcode, max(
-            case when x.n = ${q} then 4 when starts_with(x.n, ${q}) then 2 else 0 end
-          + case when split_part(x.n, ' ', 1) = ${q} then 1 else 0 end
-          + extensions.similarity(${q}, t.search_key)
-          + case when t.locale = ${locale} then 0.25 else 0 end) as score
-        from app.off_translations t
-        cross join lateral (select app.food_search_key(t.name) as n) x
-        where (${containsAll}) or ${q} operator(extensions.<%) t.search_key
-        group by t.barcode
-        order by score desc, t.barcode
+        select h.barcode, d.locale, d.name, p.brand, p.basis,
+          h.score - 0.5 + coalesce(p.completeness, 0) * 0.25 as score
+        from (
+          select t.barcode, max(
+              case when x.n = ${q} then 4 when starts_with(x.n, ${q}) then 2 else 0 end
+            + case when split_part(x.n, ' ', 1) = ${q} then 1 else 0 end
+            + extensions.similarity(${q}, t.search_key)
+            + case when t.locale = ${locale} then 0.25 else 0 end) as score
+          from app.off_translations t
+          cross join lateral (select app.food_search_key(t.name) as n) x
+          where (${containsAll}) or ${q} operator(extensions.<%) t.search_key
+          group by t.barcode
+        ) h
+        join app.off_products p on p.barcode = h.barcode
+        cross join lateral (
+          select d.locale, d.name from app.off_translations d where d.barcode = h.barcode
+          order by d.locale = ${locale} desc limit 1
+        ) d
+        order by score desc, length(d.name), h.barcode
         limit ${OFF_CANDIDATES}
-      ) h
-      join app.off_products p on p.barcode = h.barcode
-      join app.off_nutrients n on n.barcode = h.barcode
-      cross join lateral (
-        select d.locale, d.name from app.off_translations d where d.barcode = h.barcode
-        order by d.locale = ${locale} desc limit 1
-      ) d`;
+      ) c
+      join app.off_nutrients n on n.barcode = c.barcode`;
   },
   async find(tx, ref, locale) {
     return (await findOffProduct(tx, ref, locale))?.food;

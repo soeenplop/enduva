@@ -21,6 +21,7 @@ import { DeviceExchange, DeviceLink, DeviceList, DeviceSession } from './device.
 import { Exercise, ExerciseCreate, ExerciseList, ExerciseListQuery, ExerciseUpdate } from './exercise.js';
 import { Food, FoodQuery, FoodSearchQuery, FoodSearchResult, FoodSource } from './food.js';
 import { HealthStatus } from './health.js';
+import { HevyConnect, HevyConnection, HevyStatus } from './hevy.js';
 import { AccountDeletion, Me, MeUpdate } from './me.js';
 import { Problem, PROBLEM_CONTENT_TYPE } from './problem.js';
 import {
@@ -228,6 +229,7 @@ function syncedCrudPaths(name: string, data: z.ZodType, one: z.ZodType, list: z.
 const routineFolderPaths = syncedCrudPaths('RoutineFolder', RoutineFolderData, RoutineFolder, RoutineFolderList);
 const routinePaths = syncedCrudPaths('Routine', RoutineData, Routine, RoutineList);
 const shareToken = z.object({ token: z.string().min(1).max(128) });
+const hevyWebhookId = z.object({ webhookId: z.uuid() });
 
 export const openApiDocument = createDocument(
   {
@@ -363,6 +365,56 @@ export const openApiDocument = createDocument(
             '409': problem('`apple_not_linked`: no Apple identity. `apple_account_mismatch`: another Apple ID'),
             ...authenticatedErrors,
             '503': problem('`apple_unavailable`, `database_unavailable` or `auth_unavailable`'),
+          },
+        },
+      },
+      '/v1/integrations/hevy': {
+        get: {
+          operationId: 'getHevyStatus',
+          summary: 'Whether the account is connected to Hevy, and how its sync is doing',
+          responses: {
+            '200': json('The Hevy status', HevyStatus, z.object({ 'Cache-Control': noStore })),
+            ...authenticatedErrors,
+          },
+        },
+        put: {
+          operationId: 'connectHevy',
+          summary: 'Connect Hevy with a personal Hevy API key, or replace the key',
+          description:
+            'The server checks the key with Hevy, keeps it encrypted and starts importing the workouts in the background (once the user has the `health_data` consent). Also creates a new webhook token: enter `webhookUrl` and `webhookAuthorization` in Hevy’s developer settings so that new workouts sync right away.',
+          requestBody: { required: true, content: { 'application/json': { schema: HevyConnect } } },
+          responses: {
+            '200': json('Connected', HevyConnection, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid body. `hevy_key_invalid`: Hevy refused the key'),
+            ...authenticatedErrors,
+            '503': problem('`hevy_unavailable`, `database_unavailable` or `auth_unavailable`'),
+          },
+        },
+        delete: {
+          operationId: 'disconnectHevy',
+          summary: 'Disconnect Hevy',
+          description:
+            'Deletes the stored key and webhook token, so syncing stops and the webhook is refused; Hevy drops the webhook after its retries fail, or the user removes it in Hevy. Imported workouts stay. Idempotent.',
+          responses: {
+            '204': { description: 'Disconnected. No body', headers: z.object({ 'Cache-Control': noStore }) },
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/integrations/hevy/webhook/{webhookId}': {
+        post: {
+          operationId: 'receiveHevyWebhook',
+          summary: 'Hevy’s webhook: queue a sync of the connected account',
+          description:
+            'Called by Hevy, not by apps, when the user logs a workout. `Authorization` is the value the user entered in Hevy (`webhookAuthorization`; the token alone is accepted too). The body is ignored: the sync fetches what changed from Hevy. Unknown webhooks and wrong tokens get the same `401`.',
+          security: [],
+          requestParams: { path: hevyWebhookId },
+          responses: {
+            '200': { description: 'Sync queued. No body', headers: z.object({ 'Cache-Control': noStore }) },
+            '401': problem('`unauthorized`: unknown webhook or wrong token'),
+            '413': problem('`payload_too_large`: a body over 1 KiB'),
+            '429': throttled,
+            default: problem('Any other error'),
           },
         },
       },
@@ -718,15 +770,19 @@ export const openApiDocument = createDocument(
           operationId: 'getFood',
           summary: 'A food with its nutrients per 100 g/ml, servings and attribution; `off` looks barcodes up',
           description:
-            'For `off`, `ref` is a barcode (EAN-8, UPC-A, EAN-13): a product the catalog lacks, or has for more than ' +
-            '30 days, is fetched from Open Food Facts and cached. The response `ref` is the barcode as stored (UPC-A ' +
-            'zero-padded to 13 digits).',
+            'For `off`, `ref` is a barcode (EAN-8, UPC-A, EAN-13 or GTIN-14): a product the catalog lacks, or has for ' +
+            'more than 30 days, is fetched from Open Food Facts and cached. The response `ref` is the barcode as stored ' +
+            '(UPC-A and other 9–12 digit codes zero-padded to 13 digits).',
           requestParams: { path: foodRef, query: FoodQuery },
           responses: {
             '200': json('The food', Food, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid source, barcode or query'),
             '404': problem('`not_found`: no such food (for `off`: Open Food Facts doesn’t know the barcode)'),
             ...authenticatedErrors,
+            '429': problem(
+              '`rate_limited`: too many requests (with `Retry-After`), or the user’s live Open Food Facts lookups are ' +
+                'used up for a minute and the barcode isn’t cached',
+            ),
             '503': problem(
               '`database_unavailable`, `auth_unavailable`, or `food_source_unavailable`: Open Food Facts can’t be reached and the barcode isn’t cached',
             ),

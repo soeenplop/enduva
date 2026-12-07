@@ -11,6 +11,8 @@ CREATE TABLE "app"."off_products" (
 	"basis" text NOT NULL,
 	"completeness" real,
 	"synced_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"modified_at" timestamp with time zone,
+	"imported_at" timestamp with time zone,
 	CONSTRAINT "off_products_barcode_check" CHECK ("app"."off_products"."barcode" ~ '^[0-9]{8,14}$'),
 	CONSTRAINT "off_products_brand_check" CHECK (length("app"."off_products"."brand") between 1 and 100),
 	CONSTRAINT "off_products_quantity_check" CHECK (length("app"."off_products"."quantity") between 1 and 100),

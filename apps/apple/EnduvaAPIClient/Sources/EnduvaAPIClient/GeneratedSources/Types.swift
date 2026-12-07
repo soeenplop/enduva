@@ -57,6 +57,32 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/me/apple/tokens`.
     /// - Remark: Generated from `#/paths//v1/me/apple/tokens/post(storeAppleToken)`.
     func storeAppleToken(_ input: Operations.storeAppleToken.Input) async throws -> Operations.storeAppleToken.Output
+    /// Whether the account is connected to Hevy, and how its sync is doing
+    ///
+    /// - Remark: HTTP `GET /v1/integrations/hevy`.
+    /// - Remark: Generated from `#/paths//v1/integrations/hevy/get(getHevyStatus)`.
+    func getHevyStatus(_ input: Operations.getHevyStatus.Input) async throws -> Operations.getHevyStatus.Output
+    /// Connect Hevy with a personal Hevy API key, or replace the key
+    ///
+    /// The server checks the key with Hevy, keeps it encrypted and starts importing the workouts in the background (once the user has the `health_data` consent). Also creates a new webhook token: enter `webhookUrl` and `webhookAuthorization` in Hevy’s developer settings so that new workouts sync right away.
+    ///
+    /// - Remark: HTTP `PUT /v1/integrations/hevy`.
+    /// - Remark: Generated from `#/paths//v1/integrations/hevy/put(connectHevy)`.
+    func connectHevy(_ input: Operations.connectHevy.Input) async throws -> Operations.connectHevy.Output
+    /// Disconnect Hevy
+    ///
+    /// Deletes the stored key and webhook token, so syncing stops and the webhook is refused; Hevy drops the webhook after its retries fail, or the user removes it in Hevy. Imported workouts stay. Idempotent.
+    ///
+    /// - Remark: HTTP `DELETE /v1/integrations/hevy`.
+    /// - Remark: Generated from `#/paths//v1/integrations/hevy/delete(disconnectHevy)`.
+    func disconnectHevy(_ input: Operations.disconnectHevy.Input) async throws -> Operations.disconnectHevy.Output
+    /// Hevy’s webhook: queue a sync of the connected account
+    ///
+    /// Called by Hevy, not by apps, when the user logs a workout. `Authorization` is the value the user entered in Hevy (`webhookAuthorization`; the token alone is accepted too). The body is ignored: the sync fetches what changed from Hevy. Unknown webhooks and wrong tokens get the same `401`.
+    ///
+    /// - Remark: HTTP `POST /v1/integrations/hevy/webhook/{webhookId}`.
+    /// - Remark: Generated from `#/paths//v1/integrations/hevy/webhook/{webhookId}/post(receiveHevyWebhook)`.
+    func receiveHevyWebhook(_ input: Operations.receiveHevyWebhook.Input) async throws -> Operations.receiveHevyWebhook.Output
     /// The current state of every consent purpose
     ///
     /// - Remark: HTTP `GET /v1/me/consents`.
@@ -213,7 +239,7 @@ public protocol APIProtocol: Sendable {
     func searchFoods(_ input: Operations.searchFoods.Input) async throws -> Operations.searchFoods.Output
     /// A food with its nutrients per 100 g/ml, servings and attribution; `off` looks barcodes up
     ///
-    /// For `off`, `ref` is a barcode (EAN-8, UPC-A, EAN-13): a product the catalog lacks, or has for more than 30 days, is fetched from Open Food Facts and cached. The response `ref` is the barcode as stored (UPC-A zero-padded to 13 digits).
+    /// For `off`, `ref` is a barcode (EAN-8, UPC-A, EAN-13 or GTIN-14): a product the catalog lacks, or has for more than 30 days, is fetched from Open Food Facts and cached. The response `ref` is the barcode as stored (UPC-A and other 9–12 digit codes zero-padded to 13 digits).
     ///
     /// - Remark: HTTP `GET /v1/foods/{source}/{ref}`.
     /// - Remark: Generated from `#/paths//v1/foods/{source}/{ref}/get(getFood)`.
@@ -533,6 +559,52 @@ extension APIProtocol {
         try await storeAppleToken(Operations.storeAppleToken.Input(
             headers: headers,
             body: body
+        ))
+    }
+    /// Whether the account is connected to Hevy, and how its sync is doing
+    ///
+    /// - Remark: HTTP `GET /v1/integrations/hevy`.
+    /// - Remark: Generated from `#/paths//v1/integrations/hevy/get(getHevyStatus)`.
+    public func getHevyStatus(headers: Operations.getHevyStatus.Input.Headers = .init()) async throws -> Operations.getHevyStatus.Output {
+        try await getHevyStatus(Operations.getHevyStatus.Input(headers: headers))
+    }
+    /// Connect Hevy with a personal Hevy API key, or replace the key
+    ///
+    /// The server checks the key with Hevy, keeps it encrypted and starts importing the workouts in the background (once the user has the `health_data` consent). Also creates a new webhook token: enter `webhookUrl` and `webhookAuthorization` in Hevy’s developer settings so that new workouts sync right away.
+    ///
+    /// - Remark: HTTP `PUT /v1/integrations/hevy`.
+    /// - Remark: Generated from `#/paths//v1/integrations/hevy/put(connectHevy)`.
+    public func connectHevy(
+        headers: Operations.connectHevy.Input.Headers = .init(),
+        body: Operations.connectHevy.Input.Body
+    ) async throws -> Operations.connectHevy.Output {
+        try await connectHevy(Operations.connectHevy.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Disconnect Hevy
+    ///
+    /// Deletes the stored key and webhook token, so syncing stops and the webhook is refused; Hevy drops the webhook after its retries fail, or the user removes it in Hevy. Imported workouts stay. Idempotent.
+    ///
+    /// - Remark: HTTP `DELETE /v1/integrations/hevy`.
+    /// - Remark: Generated from `#/paths//v1/integrations/hevy/delete(disconnectHevy)`.
+    public func disconnectHevy(headers: Operations.disconnectHevy.Input.Headers = .init()) async throws -> Operations.disconnectHevy.Output {
+        try await disconnectHevy(Operations.disconnectHevy.Input(headers: headers))
+    }
+    /// Hevy’s webhook: queue a sync of the connected account
+    ///
+    /// Called by Hevy, not by apps, when the user logs a workout. `Authorization` is the value the user entered in Hevy (`webhookAuthorization`; the token alone is accepted too). The body is ignored: the sync fetches what changed from Hevy. Unknown webhooks and wrong tokens get the same `401`.
+    ///
+    /// - Remark: HTTP `POST /v1/integrations/hevy/webhook/{webhookId}`.
+    /// - Remark: Generated from `#/paths//v1/integrations/hevy/webhook/{webhookId}/post(receiveHevyWebhook)`.
+    public func receiveHevyWebhook(
+        path: Operations.receiveHevyWebhook.Input.Path,
+        headers: Operations.receiveHevyWebhook.Input.Headers = .init()
+    ) async throws -> Operations.receiveHevyWebhook.Output {
+        try await receiveHevyWebhook(Operations.receiveHevyWebhook.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// The current state of every consent purpose
@@ -871,7 +943,7 @@ extension APIProtocol {
     }
     /// A food with its nutrients per 100 g/ml, servings and attribution; `off` looks barcodes up
     ///
-    /// For `off`, `ref` is a barcode (EAN-8, UPC-A, EAN-13): a product the catalog lacks, or has for more than 30 days, is fetched from Open Food Facts and cached. The response `ref` is the barcode as stored (UPC-A zero-padded to 13 digits).
+    /// For `off`, `ref` is a barcode (EAN-8, UPC-A, EAN-13 or GTIN-14): a product the catalog lacks, or has for more than 30 days, is fetched from Open Food Facts and cached. The response `ref` is the barcode as stored (UPC-A and other 9–12 digit codes zero-padded to 13 digits).
     ///
     /// - Remark: HTTP `GET /v1/foods/{source}/{ref}`.
     /// - Remark: Generated from `#/paths//v1/foods/{source}/{ref}/get(getFood)`.

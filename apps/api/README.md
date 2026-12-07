@@ -49,6 +49,9 @@ process with exit code 1 and a list of the offending variable names (never their
 | `TURNSTILE_SECRET` + `RESEND_API_KEY` | unset | Contact form (`POST /v1/contact`, #281), set together: Turnstile widget secret and sending-only Resend API key. Unset: answers `503 contact_unavailable`. Never logged |
 | `CONTACT_TO` / `CONTACT_FROM` | `hello@binda.one` / `Enduva <noreply@enduva.de>` | Recipient inbox and verified Resend sender for `POST /v1/contact`; the user's address goes into `Reply-To` |
 | `CONTACT_ORIGINS` | `https://enduva.de` | Comma-separated exact origins allowed by CORS on `/v1/contact` (scheme, host and optional port; no path or trailing slash) |
+| `HEVY_KEY_ENCRYPTION_KEY` | unset | Hevy sync (see Hevy sync): AES-256 key for the stored Hevy API keys, 32 bytes, base64. Unset or empty: the sync is off and `PUT /v1/integrations/hevy` answers `503 hevy_unavailable`. API and worker. Never logged |
+| `HEVY_API_URL` | `https://api.hevyapp.com` | Hevy's public API (a fake in tests). API and worker |
+| `API_PUBLIC_URL` | `https://api.enduva.de` | The API's public URL without a trailing slash: the base of the Hevy webhook URL |
 | `AUTH_JWT_ALGORITHM` | `ES256` | The one asymmetric algorithm the project signs access tokens with: `ES256` or `RS256`. HS256 and `none` are never accepted |
 
 Locally, start the database with `pnpm --filter @enduva/db db:start` and `db:reset` ([`packages/db`](../db/README.md)).
@@ -59,7 +62,7 @@ Never point a local process at a hosted project.
 `dist/worker.js` runs [pg-boss](https://github.com/timgit/pg-boss) jobs from the same image
 ([`src/worker.ts`](src/worker.ts)). Its environment is `DATABASE_URL`, `DATABASE_POOL_MAX` (default `5`),
 `SUPABASE_URL` + `SUPABASE_SECRET_KEY` (see Account deletion), the four Apple variables above and `APPLE_AUTH_URL`
-(see Sign in with Apple), `GLITCHTIP_DSN` (its own `worker` project), `NODE_ENV` and `LOG_LEVEL`, validated like the API's. `DATABASE_URL`
+(see Sign in with Apple), `HEVY_KEY_ENCRYPTION_KEY` and `HEVY_API_URL` (see Hevy sync), `GLITCHTIP_DSN` (its own `worker` project), `NODE_ENV` and `LOG_LEVEL`, validated like the API's. `DATABASE_URL`
 must connect as `enduva_worker_login` through Supabase's **session** pooler (port 5432 on the pooler host), never
 the transaction pooler: each connection switches to `enduva_worker` once and keeps that role for its session. Locally use the direct port,
 `postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres`.
@@ -237,6 +240,34 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   reads the Apple subject, Apple is called, and a second one locks the profile row, runs the account check and stores
   the token. The purge locks the same row before it reads the tokens to revoke, so a capture racing a deletion is
   either revoked or refused (`401 device_revoked`). The data export lists the rows without the ciphertext.
+- **Hevy sync** (#293, [`src/hevy`](src/hevy)): the user connects Hevy with their personal Hevy API key (a Hevy Pro
+  feature) through `PUT /v1/integrations/hevy`. The API checks it with Hevy (`GET /v1/user/info`; `400
+  hevy_key_invalid` if refused, `503 hevy_unavailable` if Hevy is down, limits us or the sync is off), holding no
+  database connection meanwhile, stores it AES-256-GCM encrypted in `app.hevy_connections` (`HEVY_KEY_ENCRYPTION_KEY`,
+  bound to the user) and queues a `hevy-sync` job through `app.queue_hevy_sync()` (one waiting job per user). It also
+  answers a new webhook token, shown only then: Hevy has no API for webhook subscriptions, so the user enters
+  `webhookUrl` and `webhookAuthorization` in Hevy's developer settings (API key & webhooks); only the token's SHA-256
+  is stored. `GET` shows the state (`consentRequired`: connected, but nothing syncs without the `health_data`
+  consent); `DELETE` deletes the key and token, so the webhook is refused and Hevy drops it after its retries. The key
+  never leaves the server: not in a response, the export (which omits it and the hash) or a log (requests log no body
+  or headers; Hevy errors carry the status only). Account deletion takes the row with the profile cascade.
+- **Hevy import** (#293, [`src/hevy/sync.ts`](src/hevy/sync.ts)): the worker's `hevy-sync` job (only with
+  `HEVY_KEY_ENCRYPTION_KEY` set) runs under the `health_data` consent; without it the job does nothing and the
+  connection waits. The first run pages through all workouts (`GET /v1/workouts`); later runs apply Hevy's workout
+  events since the last run (`GET /v1/workouts/events`), oldest first, so updates and deletes follow. Each Hevy workout
+  becomes a `source: 'hevy'` workout with its exercises and sets ([`mapping.ts`](src/hevy/mapping.ts): set types,
+  supersets, RPE, notes; values outside Enduva's checks are dropped), deduplicated through `app.hevy_workouts` (Hevy
+  id → workout, skipped while Hevy's `updated_at` is unchanged); an update replaces the exercises and sets, a workout
+  the user deleted in Enduva stays deleted. Exercises map by template through `app.hevy_exercises`: first a reviewed
+  title table, then the library by name (`Name (Equipment)` as `Equipment Name`), else a custom exercise from the
+  Hevy template, named in the user's locale. Every written workout requests its training-load recompute. Errors land in
+  `sync_error` (`invalid_key` stops at once; `unavailable` is retried 3 times with backoff).
+- **Hevy webhook and poll** (#293): Hevy calls `POST /v1/integrations/hevy/webhook/{webhookId}` (public, 600 calls a
+  minute per IP, body up to 1 KiB) when the user logs a workout. Acting for no user, the API queues the sync of the
+  connection with that webhook id and the presented token's SHA-256 in one statement (`app.queue_hevy_webhook_sync`),
+  answering `200` at once; the body is ignored, the job fetches what changed. An unknown webhook or a wrong token is `401`, and Hevy removes a webhook after its retries fail. Hevy's
+  webhook reports new workouts only, so the worker also queues every hour the syncs that are due (never synced, or not
+  for 6 hours; with the `health_data` consent; not after `invalid_key`; `app.queue_due_hevy_syncs`, which also skips accounts being deleted): changes and deletes made in Hevy arrive within about 7 hours.
 
 ## Error tracking
 
