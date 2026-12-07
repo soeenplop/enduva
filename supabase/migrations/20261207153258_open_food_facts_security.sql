@@ -17,7 +17,8 @@
 --     OFF gives in % vol, is converted to g (× 0.789); nothing for products marked "no nutrition data";
 --   * serving: `serving_quantity` as a `portion`, only when it is in g and the product's basis is g (a volume serving
 --     is dropped: its mass is unknown);
---   * version: `last_modified_t` is kept; a product older than the stored version of its barcode is not written.
+--   * version: `last_modified_t` is kept; a product older than the stored version of its barcode is not written, nor
+--     one without a version over a dated one.
 
 alter table app.off_products owner to enduva_owner;
 alter table app.off_products enable row level security;
@@ -47,14 +48,15 @@ create policy read_dataset on app.off_servings for select to enduva_api, enduva_
 grant select on app.off_servings to enduva_api, enduva_worker;
 create policy write_dataset on app.off_servings for all to enduva_owner using (true) with check (true);
 
--- A number in [0, max] from an OFF value (a JSON number, or a string such as "12,5"), else null.
+-- A number in [0, max] from an OFF value (a JSON number, or a string such as "12,5"), else null. Rounded to 6 decimals
+-- before the cast, so a tiny value such as 1e-400 becomes 0 instead of underflowing float8 or real.
 create function app.off_number(p_value jsonb, p_max float8) returns float8
   language sql
   immutable
   parallel safe
   set search_path = pg_catalog, pg_temp
   as $$
-    select v::float8 from (
+    select round(v, 6)::float8 from (
       select case
         when jsonb_typeof(p_value) = 'number' then (p_value #>> '{}')::numeric
         when jsonb_typeof(p_value) = 'string' and p_value #>> '{}' ~ '^\s*[0-9]{1,6}([.,][0-9]{1,6})?\s*$'
@@ -169,19 +171,40 @@ create function app.off_write(p_products jsonb, p_mode text) returns integer
       where n is not null
       order by n ->> 'barcode', (n ->> 'modified')::float8 desc nulls last
     ) s;
-    select coalesce(jsonb_agg(n), '[]') into v_rows
-    from jsonb_array_elements(v_all) n
-    left join app.off_products o on o.barcode = n ->> 'barcode'
-    where (o.barcode is null and p_mode <> 'delta')
-       or (o.barcode is not null and not coalesce(o.modified_at > to_timestamp((n ->> 'modified')::float8), false));
-
-    insert into app.off_products as o (barcode, brand, quantity, basis, completeness, synced_at, modified_at)
-    select r.barcode, r.brand, r.quantity, r.basis, r.completeness, now(), to_timestamp(r.modified)
-    from jsonb_to_recordset(v_rows)
-      r(barcode text, brand text, quantity text, basis text, completeness real, modified float8)
-    on conflict (barcode) do update
-      set brand = excluded.brand, quantity = excluded.quantity, basis = excluded.basis,
-          completeness = excluded.completeness, synced_at = excluded.synced_at, modified_at = excluded.modified_at;
+    -- The version check runs in the write that locks the product row, so a concurrent writer of the same barcode waits
+    -- and is then checked against the committed version. A product is replaced only by one at least as new; one
+    -- without a known version never replaces a dated one. A delta only updates, so it can't re-add a product deleted
+    -- in the meantime. The written barcodes drive the child rows.
+    if p_mode = 'delta' then
+      with written as (
+        update app.off_products o
+        set brand = r.brand, quantity = r.quantity, basis = r.basis, completeness = r.completeness, synced_at = now(),
+            modified_at = to_timestamp(r.modified)
+        from jsonb_to_recordset(v_all)
+          r(barcode text, brand text, quantity text, basis text, completeness real, modified float8)
+        where o.barcode = r.barcode
+          and (o.modified_at is null or to_timestamp(r.modified) >= o.modified_at)
+        returning o.barcode
+      )
+      select coalesce(jsonb_agg(n), '[]') into v_rows
+      from jsonb_array_elements(v_all) n
+      where n ->> 'barcode' in (select barcode from written);
+    else
+      with written as (
+        insert into app.off_products as o (barcode, brand, quantity, basis, completeness, synced_at, modified_at)
+        select r.barcode, r.brand, r.quantity, r.basis, r.completeness, now(), to_timestamp(r.modified)
+        from jsonb_to_recordset(v_all)
+          r(barcode text, brand text, quantity text, basis text, completeness real, modified float8)
+        on conflict (barcode) do update
+          set brand = excluded.brand, quantity = excluded.quantity, basis = excluded.basis,
+              completeness = excluded.completeness, synced_at = excluded.synced_at, modified_at = excluded.modified_at
+          where o.modified_at is null or excluded.modified_at >= o.modified_at
+        returning o.barcode
+      )
+      select coalesce(jsonb_agg(n), '[]') into v_rows
+      from jsonb_array_elements(v_all) n
+      where n ->> 'barcode' in (select barcode from written);
+    end if;
 
     insert into app.off_nutrients (barcode, values)
     select r.barcode, r.nutrients

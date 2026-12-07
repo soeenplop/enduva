@@ -170,10 +170,87 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
           await upsert(tx, [{ code: '2999000000109', lang: 'de', product_name: name, last_modified_t: modified }]);
           return (await stored(tx, '2999000000109'))?.names?.de;
         };
-        return [await write('v2', 2000000000), await write('v1', 1900000000), await write('v3', 2100000000)];
+        return [
+          await write('v2', 2000000000),
+          await write('undated'), // an unknown version never replaces a dated one ...
+          await write('v1', 1900000000), // ... so the stored version still turns away an older one
+          await write('v3', 2100000000),
+        ];
       },
     );
-    expect(names).toEqual(['v2', 'v2', 'v3']);
+    expect(names).toEqual(['v2', 'v2', 'v2', 'v3']);
+  });
+
+  it('stores tiny numbers as 0 instead of failing the batch', async () => {
+    const result = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        const batch = JSON.stringify([
+          { code: '2999000000147', product_name: 'Tiny', completeness: 'SMALL', nutriments: { fat_100g: 'TINY' } },
+        ])
+          .replace('"SMALL"', '1e-50')
+          .replace('"TINY"', '1e-400');
+        const { rows } = await upsert(tx, batch);
+        return { n: rows[0]?.n, tiny: await stored(tx, '2999000000147') };
+      },
+    );
+    expect(result).toMatchObject({ n: 1, tiny: { completeness: 0, values: { fat: 0 } } });
+  });
+
+  describe('concurrent writes of one barcode', () => {
+    const CONCURRENT = '2999000000154';
+    let other: Database;
+    beforeAll(() => {
+      other = openDatabase(adminUrl());
+    });
+    afterAll(async () => {
+      await admin.execute(sql`delete from app.off_products where barcode = ${CONCURRENT}`);
+      await other.$client.end();
+    });
+
+    /** Runs `first` in an open transaction, starts `second` until it waits on a lock, then commits `first`. */
+    async function race(first: string, second: string) {
+      const [a, b] = [await admin.$client.connect(), await other.$client.connect()];
+      try {
+        await a.query('begin');
+        await a.query(first);
+        const pid = (await b.query<{ pid: number }>('select pg_backend_pid() as pid')).rows[0]!.pid;
+        const later = b.query(`begin; ${second}; commit`);
+        for (let i = 0; i < 100; i++) {
+          const { rows } = await a.query<{ waiting: boolean }>(
+            `select wait_event_type = 'Lock' as waiting from pg_stat_activity where pid = ${pid}`,
+          );
+          if (rows[0]?.waiting) break;
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        await a.query('commit');
+        await later;
+      } finally {
+        a.release();
+        b.release();
+      }
+    }
+    const product = (name: string, modified: number) =>
+      `'${JSON.stringify([{ code: CONCURRENT, lang: 'de', product_name: name, last_modified_t: modified }])}'::jsonb`;
+
+    it('checks the version against the committed product, not the one seen before the lock', async () => {
+      await race(
+        `select app.off_upsert_products(${product('newer', 2100000000)})`,
+        `select app.off_import_products(${product('older', 1900000000)}, false)`,
+      );
+      expect((await stored(admin, CONCURRENT))?.names).toEqual({ de: 'newer' });
+    });
+
+    it('lets a delta not re-add a product deleted while it waits', async () => {
+      await admin.$client.query(`select app.off_upsert_products(${product('stored', 2000000000)})`);
+      await race(
+        `delete from app.off_products where barcode = '${CONCURRENT}'`,
+        `select app.off_import_products(${product('delta', 2200000000)}, true)`,
+      );
+      expect(await stored(admin, CONCURRENT)).toBeUndefined();
+      const translations = await admin.execute(sql`select 1 from app.off_translations where barcode = ${CONCURRENT}`);
+      expect(translations.rows).toEqual([]);
+    });
   });
 
   it('marks imported products, and a delta only replaces stored ones', async () => {
