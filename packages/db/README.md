@@ -154,8 +154,9 @@ alterations that the data-sources page offers under ODbL 4.6). Neither replaces 
 - **DACH import** (optional, this script): [`scripts/import-off.mjs`](scripts/import-off.mjs) streams the OFF JSONL
   dump (~14 GB gzipped, millions of products) and keeps the products sold in Germany, Austria or Switzerland with a
   valid energy value and the three macros per 100 g/ml, the most scanned first, up to `--limit`. It writes them with
-  `app.off_import_products()` and, in the same transaction, deletes the products of earlier imports it no longer
-  keeps, so the imported subset never exceeds `--limit` (cached lookups are never deleted). With `--delta` it reads a
+  `app.off_import_products()` and, in the same transaction, drops the products of earlier imports it no longer keeps
+  from the subset, so it never exceeds `--limit`: it deletes them, unless a barcode lookup fetched them
+  (`looked_up_at`), which stay cached and only lose their `imported_at`. With `--delta` it reads a
   daily delta file instead and only updates products that are stored already: a delta never adds or deletes one. It
   fails on a corrupt or truncated download (gzip checks every member), on more than 1 in 10,000 malformed lines, or
   on a `--sha256` mismatch, and only then writes.

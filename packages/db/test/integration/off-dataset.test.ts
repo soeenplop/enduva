@@ -480,4 +480,28 @@ describe('OFF importer', () => {
     );
     expect(counts).toEqual({ full: 5, delta: 5, products: 5, unselected: 0 });
   });
+
+  it('keeps a product a lookup fetched when a full import drops it, only unmarked', async () => {
+    const products = await read();
+    const [a, others] = [products[0]!, products.slice(1)];
+    const state = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        await tx.execute(sql.raw(toSql(products)));
+        await tx.execute(sql`select app.off_upsert_products(${JSON.stringify([a])}::jsonb)`);
+        // A later import: a new transaction would have a later now(); move the earlier stamps back instead.
+        await tx.execute(sql`update app.off_products set imported_at = imported_at - interval '1 day'
+                             where imported_at is not null`);
+        await tx.execute(sql.raw(toSql(others)));
+        const row = (
+          await tx.execute<{ imported: boolean; looked_up: boolean }>(
+            sql`select imported_at is not null as imported, looked_up_at is not null as looked_up
+                from app.off_products where barcode = ${a.code}`,
+          )
+        ).rows;
+        return { row, ...(await count(tx)) };
+      },
+    );
+    expect(state).toMatchObject({ row: [{ imported: false, looked_up: true }], products: 12, imported: 11 });
+  });
 });

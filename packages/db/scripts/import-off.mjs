@@ -15,8 +15,8 @@
 //
 // The import is idempotent and goes through app.off_import_products(), which normalises OFF data like the API's
 // barcode lookup cache (the migration documents how) and never replaces a product with an older version. A full
-// import then deletes the products of earlier imports it no longer keeps, so the imported subset stays at --limit;
-// cached lookups are never deleted.
+// import then drops the products of earlier imports it no longer keeps from the subset, so it stays at --limit: it
+// deletes them, unless a barcode lookup fetched them (`looked_up_at`); those stay cached and are only unmarked.
 import { createHash } from 'node:crypto';
 import { createReadStream, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
@@ -219,8 +219,14 @@ export async function readProducts(stream, { countries, limit }) {
 
 const literal = (value) => `'${String(value).replaceAll("'", "''")}'`;
 
-/** After a full import, in its transaction: drops the products of earlier imports this one no longer keeps. */
-export const PRUNE = 'delete from app.off_products where imported_at < now();';
+/**
+ * After a full import, in its transaction: drops the products of earlier imports this one no longer keeps from the
+ * subset. Those a barcode lookup fetched stay cached, unmarked; the others are deleted.
+ */
+export const PRUNE = [
+  'update app.off_products set imported_at = null where imported_at < now() and looked_up_at is not null;',
+  'delete from app.off_products where imported_at < now();',
+];
 
 /**
  * The import as SQL statements, without BEGIN/COMMIT: one app.off_import_products() call per batch, then for a full
@@ -232,7 +238,7 @@ export function toSql(products, { delta = false } = {}) {
     const batch = literal(JSON.stringify(products.slice(i, i + BATCH)));
     out.push(`select app.off_import_products(${batch}::jsonb, ${delta});`);
   }
-  if (!delta) out.push(PRUNE);
+  if (!delta) out.push(...PRUNE);
   return out.join('\n');
 }
 
@@ -292,9 +298,10 @@ async function main(args) {
       ]);
       written += rows[0].n;
     }
-    const pruned = delta ? 0 : (await client.query(PRUNE)).rowCount;
+    let pruned = 0;
+    if (!delta) for (const statement of PRUNE) pruned += (await client.query(statement)).rowCount ?? 0;
     await client.query('commit');
-    console.log(`wrote ${written} OFF products, deleted ${pruned} no longer kept`);
+    console.log(`wrote ${written} OFF products, dropped ${pruned} no longer kept`);
   } catch (error) {
     await client.query('rollback').catch(() => {});
     throw error;
