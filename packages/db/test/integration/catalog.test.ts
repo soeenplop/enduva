@@ -102,6 +102,10 @@ describe('schema app', () => {
       'entitlements',
       'exercise_translations',
       'exercises',
+      'off_nutrients',
+      'off_products',
+      'off_servings',
+      'off_translations',
       'privacy_log_binding',
       'privacy_zones',
       'profiles',
@@ -168,7 +172,9 @@ describe('schema app', () => {
   // device's session in auth.sessions, which only the migration role may write (ADR-0005 → Revocation); as a trigger
   // function it has no EXECUTE grant. The eighth and ninth also touch auth.sessions for the Watch link (ADR-0005 →
   // Revocation): registration checks and locks the issuing iPhone session, and the iPhone's revoke-all ends its own.
-  it('has exactly nine SECURITY DEFINER functions with a safe search path', async () => {
+  // The tenth writes the Open Food Facts dataset, which the runtime roles may only read: the API's barcode cache goes
+  // through it (task 3.2), owned by enduva_owner, the only role with a write policy on `off_*`.
+  it('has exactly ten SECURITY DEFINER functions with a safe search path', async () => {
     const rows = await query(
       sql`select p.oid::regprocedure::text as function, pg_get_userbyid(p.proowner)::text as owner, p.proconfig as config,
                  p.provolatile as volatility,
@@ -215,6 +221,13 @@ describe('schema app', () => {
       {
         function: 'app.lock_device_link_issuer(uuid)',
         owner: 'postgres',
+        config: ['search_path=pg_catalog, pg_temp'],
+        volatility: 'v',
+        execute: ['enduva_api'],
+      },
+      {
+        function: 'app.off_upsert_products(jsonb)',
+        owner: 'enduva_owner',
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 'v',
         execute: ['enduva_api'],
@@ -411,6 +424,10 @@ describe('runtime role grants', () => {
       'enduva_api SELECT entitlements(*)',
       'enduva_api SELECT exercise_translations(*)',
       'enduva_api SELECT exercises(*)',
+      'enduva_api SELECT off_nutrients(*)',
+      'enduva_api SELECT off_products(*)',
+      'enduva_api SELECT off_servings(*)',
+      'enduva_api SELECT off_translations(*)',
       'enduva_api SELECT privacy_log_binding(*)',
       'enduva_api SELECT privacy_zones(*)',
       'enduva_api SELECT profiles(*)',
@@ -501,6 +518,10 @@ describe('runtime role grants', () => {
       'enduva_worker SELECT entitlements(*)',
       'enduva_worker SELECT exercise_translations(*)',
       'enduva_worker SELECT exercises(*)',
+      'enduva_worker SELECT off_nutrients(*)',
+      'enduva_worker SELECT off_products(*)',
+      'enduva_worker SELECT off_servings(*)',
+      'enduva_worker SELECT off_translations(*)',
       'enduva_worker SELECT privacy_log_binding(*)',
       'enduva_worker SELECT privacy_zones(*)',
       'enduva_worker SELECT profiles(*)',
