@@ -262,6 +262,13 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   title table, then the library by name (`Name (Equipment)` as `Equipment Name`), else a custom exercise from the
   Hevy template, named in the user's locale. Every written workout requests its training-load recompute. Errors land in
   `sync_error` (`invalid_key` stops at once; `unavailable` is retried 3 times with backoff).
+- **Hevy webhook and poll** (#293): Hevy calls `POST /v1/integrations/hevy/webhook/{webhookId}` (public, 600 calls a
+  minute per IP) when the user logs a workout. The API reads the token hash for the webhook id
+  (`app.hevy_webhook_token_hash`, acting for no user), compares it with the presented token's in constant time and
+  queues the user's sync (`app.queue_hevy_webhook_sync`), answering `200` at once; the body is ignored, the job fetches
+  what changed. An unknown webhook or a wrong token is `401`, and Hevy removes a webhook after its retries fail. Hevy's
+  webhook reports new workouts only, so the worker also queues every hour the syncs that are due (never synced, or not
+  for 6 hours; not after `invalid_key`): changes and deletes made in Hevy arrive within about 7 hours.
 
 ## Error tracking
 

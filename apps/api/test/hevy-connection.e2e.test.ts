@@ -1,5 +1,6 @@
 // Connecting Hevy end to end (#293) against the LOCAL Supabase stack and a fake of Hevy's API (test/hevy-fake.ts):
-// the key is checked with Hevy, stored encrypted, a sync is queued once, and disconnecting deletes it.
+// the key is checked with Hevy, stored encrypted, a sync is queued once, and disconnecting deletes it. Hevy's webhook
+// queues a sync for a matching token only, and the worker's poll finds the syncs that are due.
 import { randomUUID } from 'node:crypto';
 
 import { createDatabase, type Database } from '@enduva/db';
@@ -8,6 +9,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { decryptApiKey, hevyConfig, webhookTokenHash } from '../src/hevy/hevy-config.js';
+import { dueHevySyncs } from '../src/hevy/sync.js';
 import { type FakeHevy, startFakeHevy } from './hevy-fake.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
@@ -17,6 +19,7 @@ if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: Hevy e2e tests need `db:start` + `db:reset`');
 
 const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
 const ENCRYPTION_KEY = Buffer.alloc(32, 9).toString('base64');
 const KEY = 'fake';
 
@@ -25,6 +28,7 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
   let app: NestExpressApplication;
   let unconfigured: NestExpressApplication;
   let admin: Database;
+  let worker: Database;
   const users: string[] = [];
 
   beforeAll(async () => {
@@ -42,6 +46,7 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
     );
     unconfigured = await createTestApp(testEnv(base));
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
+    worker = createDatabase({ connectionString: WORKER_URL, max: 2 });
   });
 
   afterAll(async () => {
@@ -52,7 +57,7 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
       );
       await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
     }
-    await admin?.$client.end();
+    await Promise.all([admin?.$client.end(), worker?.$client.end()]);
   });
 
   beforeEach(() => {
@@ -158,5 +163,62 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
     }
     expect(await stored(session.userId)).toEqual([]);
     expect((await status(session)).body).toMatchObject({ connected: false, webhookUrl: null });
+  });
+
+  const clearJobs = (userId: string) =>
+    admin.execute(sql`delete from pgboss.job where name = 'hevy-sync' and data ->> 'userId' = ${userId}`);
+  const webhook = (webhookId: string, authorization?: string) => {
+    const request = http(app).post(`/v1/integrations/hevy/webhook/${webhookId}`).send({ workoutId: 'f1085cdb' });
+    return authorization === undefined ? request : request.set('authorization', authorization);
+  };
+
+  it("queues a sync for Hevy's webhook with the right token only, once while one waits", async () => {
+    const session = await user();
+    const connected = await connect(session, { apiKey: KEY });
+    const { webhookAuthorization } = connected.body as { webhookAuthorization: string };
+    const webhookId = (await stored(session.userId))[0]!.webhook_id;
+    await clearJobs(session.userId);
+
+    for (const authorization of [undefined, 'Bearer wrong', webhookAuthorization.toLowerCase(), 'Bearer a b']) {
+      const response = await webhook(webhookId, authorization);
+      expect(response.status).toBe(401);
+      expect(response.body).toMatchObject({ code: 'unauthorized' });
+    }
+    expect((await webhook(randomUUID(), webhookAuthorization)).status).toBe(401);
+    expect((await webhook('not-a-uuid', webhookAuthorization)).status).toBe(401);
+    expect(await jobs(session.userId)).toEqual([]);
+
+    const response = await webhook(webhookId, webhookAuthorization);
+    expect(response.status).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    // The token alone works too, and a sync already waiting is enough.
+    expect((await webhook(webhookId, webhookAuthorization.slice('Bearer '.length))).status).toBe(200);
+    expect(await jobs(session.userId)).toEqual([{ state: 'created', singleton_key: session.userId }]);
+    // Hevy isn't asked: the job fetches what changed.
+    expect(hevy.calls).toEqual([{ path: '/v1/user/info', apiKey: KEY }]);
+
+    // A new token replaces the old one; after disconnecting, the webhook is refused.
+    const renewed = ((await connect(session, { apiKey: KEY })).body as { webhookAuthorization: string })
+      .webhookAuthorization;
+    expect((await webhook(webhookId, webhookAuthorization)).status).toBe(401);
+    expect((await webhook(webhookId, renewed)).status).toBe(200);
+    await http(app).delete('/v1/integrations/hevy').set('authorization', bearer(session));
+    expect((await webhook(webhookId, renewed)).status).toBe(401);
+  });
+
+  it('polls the syncs that are due: never synced or stale, not with a refused key', async () => {
+    const [fresh, stale, synced, refused] = [await user(), await user(), await user(), await user()];
+    for (const session of [fresh, stale, synced, refused])
+      expect((await connect(session, { apiKey: KEY })).status).toBe(200);
+    const set = (session: Session, assignment: ReturnType<typeof sql>) =>
+      admin.execute(sql`update app.hevy_connections set ${assignment} where user_id = ${session.userId}`);
+    await set(stale, sql`synced_at = now() - interval '7 hours'`);
+    await set(synced, sql`synced_at = now() - interval '1 hour'`);
+    await set(refused, sql`sync_error = 'invalid_key'`);
+
+    const due = await dueHevySyncs(worker);
+    expect(due).toEqual(expect.arrayContaining([fresh.userId, stale.userId]));
+    expect(due).not.toContain(synced.userId);
+    expect(due).not.toContain(refused.userId);
   });
 });

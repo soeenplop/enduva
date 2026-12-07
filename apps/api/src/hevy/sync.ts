@@ -4,7 +4,7 @@
 // lock (task 0.13a): without the consent nothing is fetched or written, and the connection waits for a new grant.
 import { randomUUID } from 'node:crypto';
 
-import { type Database, type Transaction, withWorkerTx } from '@enduva/db';
+import { type Database, type Transaction, withWorkerScanTx, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
 import { withHealthDataConsent } from '../consent/consent.js';
@@ -328,4 +328,28 @@ export async function handleHevySyncJob(
     }
     return recorded;
   }
+}
+
+/**
+ * How often the worker queues the syncs that are due. Hevy's webhook reports only new workouts, so a workout changed or
+ * deleted in Hevy arrives with the next poll: within about `HEVY_SYNC_MAX_AGE_HOURS` and an interval.
+ */
+export const HEVY_POLL_INTERVAL_MS = 60 * 60 * 1000;
+export const HEVY_SYNC_MAX_AGE_HOURS = 6;
+const HEVY_POLL_BATCH = 1000;
+
+/**
+ * The users whose sync is due, least recently synced first: never synced, or not for `HEVY_SYNC_MAX_AGE_HOURS`. A
+ * refused key waits for the user to connect again. A user without the consent stays due, and the job finds it out.
+ */
+export async function dueHevySyncs(db: Database): Promise<string[]> {
+  return withWorkerScanTx(db, async (tx) => {
+    const { rows } = await tx.execute<{ user_id: string }>(
+      sql`select user_id from app.hevy_connections
+          where sync_error is distinct from 'invalid_key'
+            and (synced_at is null or synced_at < now() - make_interval(hours => ${HEVY_SYNC_MAX_AGE_HOURS}))
+          order by synced_at nulls first limit ${HEVY_POLL_BATCH}`,
+    );
+    return rows.map((row) => row.user_id);
+  });
 }

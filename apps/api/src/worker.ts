@@ -45,7 +45,13 @@ import { openAiModels } from './ai/models.js';
 import { analysePending } from './ai/training/analysis.js';
 import { allObjects, purgeSync } from './sync/purge.js';
 import { hevyConfig } from './hevy/hevy-config.js';
-import { handleHevySyncJob, HEVY_QUEUE, type HevySyncJobData } from './hevy/sync.js';
+import {
+  dueHevySyncs,
+  handleHevySyncJob,
+  HEVY_POLL_INTERVAL_MS,
+  HEVY_QUEUE,
+  type HevySyncJobData,
+} from './hevy/sync.js';
 import { HevyApiError } from './hevy/hevy-api.js';
 
 export const SMOKE_QUEUE = 'smoke';
@@ -191,6 +197,7 @@ if (streamStorage !== undefined) {
 // Hevy sync (#293): one user's sync at a time per worker. Only the job id and the outcome code are logged, never
 // workout data or the key; a Hevy error carries its status only. Without the encryption key the jobs wait.
 const hevy = hevyConfig(env);
+let hevyTimer: NodeJS.Timeout | undefined;
 if (hevy !== undefined) {
   const hevyDeps = { db, config: hevy };
   await boss.work(
@@ -205,6 +212,21 @@ if (hevy !== undefined) {
       logger.info({ jobId: job.id, outcome }, 'Hevy sync processed');
     },
   );
+  // The poll: syncs that are due (Hevy's webhook reports new workouts only), one waiting job per user. No user id in
+  // the log.
+  const pollHevy = async (): Promise<void> => {
+    try {
+      let queued = 0;
+      for (const userId of await dueHevySyncs(db))
+        if ((await boss.send(HEVY_QUEUE, { userId }, { singletonKey: userId })) !== null) queued += 1;
+      if (queued > 0) logger.info({ queued }, 'Hevy syncs queued');
+    } catch (error) {
+      logger.error({ err: safeError(error) }, 'Hevy poll failed, retrying on the next run');
+      captureError(error);
+    }
+  };
+  await pollHevy();
+  hevyTimer = setInterval(() => void pollHevy(), HEVY_POLL_INTERVAL_MS);
 } else logger.info('Hevy sync not configured: HEVY_KEY_ENCRYPTION_KEY is not set');
 
 // Training load (ADR-0006): loads and daily series of users whose activities or thresholds changed. A run that is
@@ -367,6 +389,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     clearInterval(syncPurgeTimer);
     clearInterval(loadTimer);
     clearInterval(analysisTimer);
+    clearInterval(hevyTimer);
     void boss
       .stop()
       .then(() => pool.end())
