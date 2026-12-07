@@ -1,6 +1,6 @@
 {
-  "id": "abd47d29-48ee-425f-a07f-a6a9bd3ea475",
-  "prevId": "9863ea70-8ab2-4d69-9af1-bfafcea66394",
+  "id": "ec9232b0-a83d-496c-b4bd-996d803b3aa5",
+  "prevId": "47f3e3a9-215a-47cb-b526-3c6212b370c0",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2426,82 +2426,38 @@
       },
       "isRLSEnabled": false
     },
-    "app.off_nutrients": {
-      "name": "off_nutrients",
+    "app.hevy_connections": {
+      "name": "hevy_connections",
       "schema": "app",
       "columns": {
-        "barcode": {
-          "name": "barcode",
-          "type": "text",
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
           "primaryKey": true,
           "notNull": true
         },
-        "values": {
-          "name": "values",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "off_nutrients_barcode_off_products_barcode_fk": {
-          "name": "off_nutrients_barcode_off_products_barcode_fk",
-          "tableFrom": "off_nutrients",
-          "columnsFrom": [
-            "barcode"
-          ],
-          "tableTo": "off_products",
-          "schemaTo": "app",
-          "columnsTo": [
-            "barcode"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "off_nutrients_shape_check": {
-          "name": "off_nutrients_shape_check",
-          "value": "jsonb_typeof(\"app\".\"off_nutrients\".\"values\") = 'object'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "app.off_products": {
-      "name": "off_products",
-      "schema": "app",
-      "columns": {
-        "barcode": {
-          "name": "barcode",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "brand": {
-          "name": "brand",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "quantity": {
-          "name": "quantity",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "basis": {
-          "name": "basis",
+        "api_key_ciphertext": {
+          "name": "api_key_ciphertext",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "completeness": {
-          "name": "completeness",
-          "type": "real",
+        "webhook_id": {
+          "name": "webhook_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "webhook_token_hash": {
+          "name": "webhook_token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "imported_at": {
+          "name": "imported_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -2509,199 +2465,83 @@
           "name": "synced_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
+          "notNull": false
+        },
+        "events_since": {
+          "name": "events_since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sync_error": {
+          "name": "sync_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
           "notNull": true,
           "default": "now()"
         },
-        "modified_at": {
-          "name": "modified_at",
+        "updated_at": {
+          "name": "updated_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": false
-        },
-        "imported_at": {
-          "name": "imported_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "off_products_barcode_check": {
-          "name": "off_products_barcode_check",
-          "value": "\"app\".\"off_products\".\"barcode\" ~ '^[0-9]{8,14}$'"
-        },
-        "off_products_brand_check": {
-          "name": "off_products_brand_check",
-          "value": "length(\"app\".\"off_products\".\"brand\") between 1 and 100"
-        },
-        "off_products_quantity_check": {
-          "name": "off_products_quantity_check",
-          "value": "length(\"app\".\"off_products\".\"quantity\") between 1 and 100"
-        },
-        "off_products_basis_check": {
-          "name": "off_products_basis_check",
-          "value": "\"app\".\"off_products\".\"basis\" in ('g', 'ml')"
-        },
-        "off_products_completeness_check": {
-          "name": "off_products_completeness_check",
-          "value": "\"app\".\"off_products\".\"completeness\" between 0 and 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "app.off_servings": {
-      "name": "off_servings",
-      "schema": "app",
-      "columns": {
-        "barcode": {
-          "name": "barcode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "unit": {
-          "name": "unit",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "grams": {
-          "name": "grams",
-          "type": "numeric(7, 2)",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "off_servings_barcode_off_products_barcode_fk": {
-          "name": "off_servings_barcode_off_products_barcode_fk",
-          "tableFrom": "off_servings",
-          "columnsFrom": [
-            "barcode"
-          ],
-          "tableTo": "off_products",
-          "schemaTo": "app",
-          "columnsTo": [
-            "barcode"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {
-        "off_servings_barcode_unit_pk": {
-          "name": "off_servings_barcode_unit_pk",
-          "columns": [
-            "barcode",
-            "unit"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "off_servings_unit_check": {
-          "name": "off_servings_unit_check",
-          "value": "\"app\".\"off_servings\".\"unit\" in ('piece', 'slice', 'portion', 'cup', 'glass', 'tablespoon', 'teaspoon', 'handful')"
-        },
-        "off_servings_grams_check": {
-          "name": "off_servings_grams_check",
-          "value": "\"app\".\"off_servings\".\"grams\" > 0 and \"app\".\"off_servings\".\"grams\" <= 5000"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "app.off_translations": {
-      "name": "off_translations",
-      "schema": "app",
-      "columns": {
-        "barcode": {
-          "name": "barcode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "locale": {
-          "name": "locale",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "search_key": {
-          "name": "search_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {
-        "off_translations_search_key_trgm_idx": {
-          "name": "off_translations_search_key_trgm_idx",
+        "hevy_connections_webhook_id_key": {
+          "name": "hevy_connections_webhook_id_key",
           "columns": [
             {
-              "expression": "search_key extensions.gin_trgm_ops",
-              "isExpression": true,
+              "expression": "webhook_id",
+              "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
-          "isUnique": false,
+          "isUnique": true,
           "with": {},
-          "method": "gin",
+          "method": "btree",
           "concurrently": false
         }
       },
       "foreignKeys": {
-        "off_translations_barcode_off_products_barcode_fk": {
-          "name": "off_translations_barcode_off_products_barcode_fk",
-          "tableFrom": "off_translations",
+        "hevy_connections_user_id_profiles_user_id_fk": {
+          "name": "hevy_connections_user_id_profiles_user_id_fk",
+          "tableFrom": "hevy_connections",
           "columnsFrom": [
-            "barcode"
+            "user_id"
           ],
-          "tableTo": "off_products",
+          "tableTo": "profiles",
           "schemaTo": "app",
           "columnsTo": [
-            "barcode"
+            "user_id"
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
       },
-      "compositePrimaryKeys": {
-        "off_translations_barcode_locale_pk": {
-          "name": "off_translations_barcode_locale_pk",
-          "columns": [
-            "barcode",
-            "locale"
-          ]
-        }
-      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "off_translations_locale_check": {
-          "name": "off_translations_locale_check",
-          "value": "\"app\".\"off_translations\".\"locale\" in ('de', 'en')"
+        "hevy_connections_webhook_token_hash_check": {
+          "name": "hevy_connections_webhook_token_hash_check",
+          "value": "\"app\".\"hevy_connections\".\"webhook_token_hash\" ~ '^[0-9a-f]{64}$'"
         },
-        "off_translations_name_check": {
-          "name": "off_translations_name_check",
-          "value": "length(btrim(\"app\".\"off_translations\".\"name\")) between 1 and 200 and length(\"app\".\"off_translations\".\"name\") <= 200"
+        "hevy_connections_sync_error_check": {
+          "name": "hevy_connections_sync_error_check",
+          "value": "\"app\".\"hevy_connections\".\"sync_error\" in ('invalid_key', 'unavailable', 'internal_error')"
         },
-        "off_translations_search_key_check": {
-          "name": "off_translations_search_key_check",
-          "value": "length(\"app\".\"off_translations\".\"search_key\") <= 400"
+        "hevy_connections_api_key_ciphertext_check": {
+          "name": "hevy_connections_api_key_ciphertext_check",
+          "value": "length(\"app\".\"hevy_connections\".\"api_key_ciphertext\") between 1 and 1000"
         }
       },
       "isRLSEnabled": false

@@ -1,0 +1,184 @@
+// Connecting Hevy end to end (#293) against the LOCAL Supabase stack and a fake of Hevy's API (test/hevy-fake.ts):
+// the key is checked with Hevy, stored encrypted, a sync is queued once, and disconnecting deletes it.
+import { randomUUID } from 'node:crypto';
+
+import { createDatabase, type Database, type Transaction, withWorkerScanTx, withWorkerTx } from '@enduva/db';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { decryptApiKey, hevyConfig, webhookTokenHash } from '../src/hevy/hevy-config.js';
+import { type FakeHevy, startFakeHevy } from './hevy-fake.js';
+import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
+import { createTestApp, http, testEnv } from './support.js';
+
+const auth = localAuth();
+if (auth === undefined)
+  console.warn('[skipped] local Supabase is not running: Hevy e2e tests need `db:start` + `db:reset`');
+
+const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
+const ENCRYPTION_KEY = Buffer.alloc(32, 9).toString('base64');
+const KEY = 'fake';
+
+describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake Hevy)', () => {
+  let hevy: FakeHevy;
+  let app: NestExpressApplication;
+  let unconfigured: NestExpressApplication;
+  let admin: Database;
+  let worker: Database;
+  const users: string[] = [];
+
+  beforeAll(async () => {
+    if (auth === undefined) return;
+    hevy = await startFakeHevy();
+    hevy.keys.add(KEY);
+    const base = { DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth.issuer };
+    app = await createTestApp(
+      testEnv({
+        ...base,
+        HEVY_KEY_ENCRYPTION_KEY: ENCRYPTION_KEY,
+        HEVY_API_URL: hevy.url,
+        API_PUBLIC_URL: 'https://api.example.test',
+      }),
+    );
+    unconfigured = await createTestApp(testEnv(base));
+    admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
+    worker = createDatabase({ connectionString: WORKER_URL, max: 2 });
+  });
+
+  afterAll(async () => {
+    await Promise.all([app?.close(), unconfigured?.close(), hevy?.close()]);
+    if (users.length > 0) {
+      await admin.execute(
+        sql`delete from pgboss.job where name = 'hevy-sync' and data ->> 'userId' = any(${`{${users.join(',')}}`})`,
+      );
+      await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    }
+    await Promise.all([admin?.$client.end(), worker?.$client.end()]);
+  });
+
+  beforeEach(() => {
+    if (hevy === undefined) return;
+    hevy.calls.length = 0;
+    hevy.status = undefined;
+  });
+
+  async function user(): Promise<Session> {
+    const session = await newUser(auth!);
+    users.push(session.userId);
+    return session;
+  }
+
+  const bearer = (session: Session) => `Bearer ${session.accessToken}`;
+  const status = (session: Session) => http(app).get('/v1/integrations/hevy').set('authorization', bearer(session));
+  const connect = (session: Session, body: object, target = app) =>
+    http(target).put('/v1/integrations/hevy').set('authorization', bearer(session)).send(body);
+  const stored = async (userId: string) =>
+    (
+      await admin.execute<{ ciphertext: string; hash: string; webhook_id: string }>(
+        sql`select api_key_ciphertext as ciphertext, webhook_token_hash as hash, webhook_id
+            from app.hevy_connections where user_id = ${userId}`,
+      )
+    ).rows;
+  const jobs = async (userId: string) =>
+    (
+      await admin.execute<{ state: string; singleton_key: string }>(
+        sql`select state::text, singleton_key from pgboss.job where name = 'hevy-sync' and data ->> 'userId' = ${userId}`,
+      )
+    ).rows;
+
+  it('checks the key with Hevy, stores it encrypted with the webhook token hash, and queues one sync', async () => {
+    const session = await user();
+    expect((await status(session)).body).toEqual({
+      connected: false,
+      importedAt: null,
+      syncedAt: null,
+      syncError: null,
+      consentRequired: false,
+      webhookUrl: null,
+    });
+
+    const response = await connect(session, { apiKey: ` ${KEY} ` });
+    expect(response.status).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(hevy.calls).toEqual([{ path: '/v1/user/info', apiKey: KEY }]);
+    const [row] = await stored(session.userId);
+    expect(row).toBeDefined();
+    expect(response.body).toEqual({
+      connected: true,
+      importedAt: null,
+      syncedAt: null,
+      syncError: null,
+      // A new account has no health-data consent: the sync waits for it.
+      consentRequired: true,
+      webhookUrl: `https://api.example.test/v1/integrations/hevy/webhook/${row!.webhook_id}`,
+      webhookAuthorization: expect.stringMatching(/^Bearer [A-Za-z0-9_-]{43}$/),
+    });
+    const config = hevyConfig({ HEVY_KEY_ENCRYPTION_KEY: Buffer.from(ENCRYPTION_KEY, 'base64'), HEVY_API_URL: '' })!;
+    expect(row!.ciphertext).not.toContain(KEY);
+    expect(decryptApiKey(config, session.userId, row!.ciphertext)).toBe(KEY);
+    // Bound to its user: another user's row can't use it.
+    expect(decryptApiKey(config, randomUUID(), row!.ciphertext)).toBeUndefined();
+    const token = (response.body as { webhookAuthorization: string }).webhookAuthorization.slice('Bearer '.length);
+    expect(row!.hash).toBe(webhookTokenHash(token));
+    expect(await jobs(session.userId)).toEqual([{ state: 'created', singleton_key: session.userId }]);
+
+    // Reconnecting replaces the key and the webhook token; the waiting sync is enough.
+    const again = await connect(session, { apiKey: KEY });
+    expect(again.status).toBe(200);
+    expect((again.body as { webhookUrl: string }).webhookUrl).toBe(response.body.webhookUrl);
+    expect(again.body.webhookAuthorization).not.toBe(response.body.webhookAuthorization);
+    expect((await stored(session.userId))[0]!.hash).not.toBe(row!.hash);
+    expect(await jobs(session.userId)).toHaveLength(1);
+    expect((await status(session)).body).toMatchObject({ connected: true, consentRequired: true });
+  });
+
+  it('refuses a key Hevy refuses, and answers 503 while Hevy is down or the sync is off', async () => {
+    const session = await user();
+    expect((await connect(session, { apiKey: 'wrong' })).body).toMatchObject({ status: 400, code: 'hevy_key_invalid' });
+    hevy.status = 503;
+    expect((await connect(session, { apiKey: KEY })).body).toMatchObject({ status: 503, code: 'hevy_unavailable' });
+    hevy.status = 429;
+    expect((await connect(session, { apiKey: KEY })).body).toMatchObject({ status: 503, code: 'hevy_unavailable' });
+    hevy.status = undefined;
+    expect((await connect(session, { apiKey: KEY }, unconfigured)).body).toMatchObject({
+      status: 503,
+      code: 'hevy_unavailable',
+    });
+    expect((await connect(session, { apiKey: '' })).body).toMatchObject({ status: 400, code: 'bad_request' });
+    expect((await connect(session, { apiKey: KEY, extra: 1 })).body).toMatchObject({ code: 'bad_request' });
+    expect(await stored(session.userId)).toEqual([]);
+    expect(await jobs(session.userId)).toEqual([]);
+  });
+
+  it('refuses a revoked session before sending the key to Hevy', async () => {
+    const session = await user();
+    expect((await status(session)).status).toBe(200); // creates the profile
+    await admin.execute(sql`insert into app.devices (user_id, kind, auth_session_id, revoked_at)
+                            values (${session.userId}, 'watch', ${session.sessionId}, now())`);
+    expect((await connect(session, { apiKey: KEY })).body).toMatchObject({ status: 401, code: 'device_revoked' });
+    expect(hevy.calls).toEqual([]);
+    expect(await stored(session.userId)).toEqual([]);
+  });
+
+  it('shows the worker a connection only for its own user, and none when acting for no user', async () => {
+    const [a, b] = [await user(), await user()];
+    for (const session of [a, b]) expect((await connect(session, { apiKey: KEY })).status).toBe(200);
+    const read = async (tx: Transaction) =>
+      (await tx.execute<{ user_id: string }>(sql`select user_id from app.hevy_connections`)).rows;
+    expect(await withWorkerScanTx(worker, read)).toEqual([]);
+    expect(await withWorkerTx(worker, a.userId, read)).toEqual([{ user_id: a.userId }]);
+  });
+
+  it('disconnects idempotently, deleting the key', async () => {
+    const session = await user();
+    expect((await connect(session, { apiKey: KEY })).status).toBe(200);
+    for (let i = 0; i < 2; i++) {
+      const response = await http(app).delete('/v1/integrations/hevy').set('authorization', bearer(session));
+      expect(response.status).toBe(204);
+    }
+    expect(await stored(session.userId)).toEqual([]);
+    expect((await status(session)).body).toMatchObject({ connected: false, webhookUrl: null });
+  });
+});

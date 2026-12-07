@@ -1,6 +1,6 @@
 {
-  "id": "9863ea70-8ab2-4d69-9af1-bfafcea66394",
-  "prevId": "e8e1727d-cc7f-4ae1-8e6d-1115e4f6c0a0",
+  "id": "ba3e5d57-b158-462a-904d-5200db15243d",
+  "prevId": "b84ce0b9-6e0d-401e-8c87-34248b1f735b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2422,6 +2422,126 @@
         "exercises_slug_check": {
           "name": "exercises_slug_check",
           "value": "\"app\".\"exercises\".\"slug\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and length(\"app\".\"exercises\".\"slug\") <= 120"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.hevy_connections": {
+      "name": "hevy_connections",
+      "schema": "app",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "api_key_ciphertext": {
+          "name": "api_key_ciphertext",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "webhook_id": {
+          "name": "webhook_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "webhook_token_hash": {
+          "name": "webhook_token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "imported_at": {
+          "name": "imported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "events_since": {
+          "name": "events_since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sync_error": {
+          "name": "sync_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "hevy_connections_webhook_id_key": {
+          "name": "hevy_connections_webhook_id_key",
+          "columns": [
+            {
+              "expression": "webhook_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "hevy_connections_user_id_profiles_user_id_fk": {
+          "name": "hevy_connections_user_id_profiles_user_id_fk",
+          "tableFrom": "hevy_connections",
+          "tableTo": "profiles",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "hevy_connections_webhook_token_hash_check": {
+          "name": "hevy_connections_webhook_token_hash_check",
+          "value": "\"app\".\"hevy_connections\".\"webhook_token_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "hevy_connections_sync_error_check": {
+          "name": "hevy_connections_sync_error_check",
+          "value": "\"app\".\"hevy_connections\".\"sync_error\" in ('invalid_key', 'unavailable', 'internal_error')"
+        },
+        "hevy_connections_api_key_ciphertext_check": {
+          "name": "hevy_connections_api_key_ciphertext_check",
+          "value": "length(\"app\".\"hevy_connections\".\"api_key_ciphertext\") between 1 and 1000"
         }
       },
       "isRLSEnabled": false

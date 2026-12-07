@@ -49,6 +49,9 @@ process with exit code 1 and a list of the offending variable names (never their
 | `TURNSTILE_SECRET` + `RESEND_API_KEY` | unset | Contact form (`POST /v1/contact`, #281), set together: Turnstile widget secret and sending-only Resend API key. Unset: answers `503 contact_unavailable`. Never logged |
 | `CONTACT_TO` / `CONTACT_FROM` | `hello@binda.one` / `Enduva <noreply@enduva.de>` | Recipient inbox and verified Resend sender for `POST /v1/contact`; the user's address goes into `Reply-To` |
 | `CONTACT_ORIGINS` | `https://enduva.de` | Comma-separated exact origins allowed by CORS on `/v1/contact` (scheme, host and optional port; no path or trailing slash) |
+| `HEVY_KEY_ENCRYPTION_KEY` | unset | Hevy sync (see Hevy sync): AES-256 key for the stored Hevy API keys, 32 bytes, base64. Unset or empty: the sync is off and `PUT /v1/integrations/hevy` answers `503 hevy_unavailable`. API and worker. Never logged |
+| `HEVY_API_URL` | `https://api.hevyapp.com` | Hevy's public API (a fake in tests). API and worker |
+| `API_PUBLIC_URL` | `https://api.enduva.de` | The API's public URL without a trailing slash: the base of the Hevy webhook URL |
 | `AUTH_JWT_ALGORITHM` | `ES256` | The one asymmetric algorithm the project signs access tokens with: `ES256` or `RS256`. HS256 and `none` are never accepted |
 
 Locally, start the database with `pnpm --filter @enduva/db db:start` and `db:reset` ([`packages/db`](../db/README.md)).
@@ -59,7 +62,7 @@ Never point a local process at a hosted project.
 `dist/worker.js` runs [pg-boss](https://github.com/timgit/pg-boss) jobs from the same image
 ([`src/worker.ts`](src/worker.ts)). Its environment is `DATABASE_URL`, `DATABASE_POOL_MAX` (default `5`),
 `SUPABASE_URL` + `SUPABASE_SECRET_KEY` (see Account deletion), the four Apple variables above and `APPLE_AUTH_URL`
-(see Sign in with Apple), `GLITCHTIP_DSN` (its own `worker` project), `NODE_ENV` and `LOG_LEVEL`, validated like the API's. `DATABASE_URL`
+(see Sign in with Apple), `HEVY_KEY_ENCRYPTION_KEY` and `HEVY_API_URL` (see Hevy sync), `GLITCHTIP_DSN` (its own `worker` project), `NODE_ENV` and `LOG_LEVEL`, validated like the API's. `DATABASE_URL`
 must connect as `enduva_worker_login` through Supabase's **session** pooler (port 5432 on the pooler host), never
 the transaction pooler: each connection switches to `enduva_worker` once and keeps that role for its session. Locally use the direct port,
 `postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres`.
@@ -237,6 +240,17 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   reads the Apple subject, Apple is called, and a second one locks the profile row, runs the account check and stores
   the token. The purge locks the same row before it reads the tokens to revoke, so a capture racing a deletion is
   either revoked or refused (`401 device_revoked`). The data export lists the rows without the ciphertext.
+- **Hevy sync** (#293, [`src/hevy`](src/hevy)): the user connects Hevy with their personal Hevy API key (a Hevy Pro
+  feature) through `PUT /v1/integrations/hevy`. The API checks it with Hevy (`GET /v1/user/info`; `400
+  hevy_key_invalid` if refused, `503 hevy_unavailable` if Hevy is down, limits us or the sync is off), holding no
+  database connection meanwhile, stores it AES-256-GCM encrypted in `app.hevy_connections` (`HEVY_KEY_ENCRYPTION_KEY`,
+  bound to the user) and queues a `hevy-sync` job through `app.queue_hevy_sync()` (one waiting job per user). It also
+  answers a new webhook token, shown only then: Hevy has no API for webhook subscriptions, so the user enters
+  `webhookUrl` and `webhookAuthorization` in Hevy's developer settings (API key & webhooks); only the token's SHA-256
+  is stored. `GET` shows the state (`consentRequired`: connected, but nothing syncs without the `health_data`
+  consent); `DELETE` deletes the key and token, so the webhook is refused and Hevy drops it after its retries. The key
+  never leaves the server: not in a response, the export (which omits it and the hash) or a log (requests log no body
+  or headers; Hevy errors carry the status only). Account deletion takes the row with the profile cascade.
 
 ## Error tracking
 
