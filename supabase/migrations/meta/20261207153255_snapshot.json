@@ -1,6 +1,6 @@
 {
-  "id": "17ecbe53-f96d-43cb-8f49-d9968c0fc099",
-  "prevId": "4c38c585-8dea-4fa6-ab27-cf98804fcf53",
+  "id": "b84ce0b9-6e0d-401e-8c87-34248b1f735b",
+  "prevId": "ec9232b0-a83d-496c-b4bd-996d803b3aa5",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2546,158 +2546,6 @@
       },
       "isRLSEnabled": false
     },
-    "app.hevy_exercises": {
-      "name": "hevy_exercises",
-      "schema": "app",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "template_id": {
-          "name": "template_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "exercise_id": {
-          "name": "exercise_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "hevy_exercises_user_id_profiles_user_id_fk": {
-          "name": "hevy_exercises_user_id_profiles_user_id_fk",
-          "tableFrom": "hevy_exercises",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
-          "columnsTo": [
-            "user_id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {
-        "hevy_exercises_user_id_template_id_pk": {
-          "name": "hevy_exercises_user_id_template_id_pk",
-          "columns": [
-            "user_id",
-            "template_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "hevy_exercises_template_id_check": {
-          "name": "hevy_exercises_template_id_check",
-          "value": "length(\"app\".\"hevy_exercises\".\"template_id\") between 1 and 100"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "app.hevy_workouts": {
-      "name": "hevy_workouts",
-      "schema": "app",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "hevy_workout_id": {
-          "name": "hevy_workout_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "workout_id": {
-          "name": "workout_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "hevy_updated_at": {
-          "name": "hevy_updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "hevy_workouts_user_id_profiles_user_id_fk": {
-          "name": "hevy_workouts_user_id_profiles_user_id_fk",
-          "tableFrom": "hevy_workouts",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "tableTo": "profiles",
-          "schemaTo": "app",
-          "columnsTo": [
-            "user_id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {
-        "hevy_workouts_user_id_hevy_workout_id_pk": {
-          "name": "hevy_workouts_user_id_hevy_workout_id_pk",
-          "columns": [
-            "user_id",
-            "hevy_workout_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "hevy_workouts_hevy_workout_id_check": {
-          "name": "hevy_workouts_hevy_workout_id_check",
-          "value": "length(\"app\".\"hevy_workouts\".\"hevy_workout_id\") between 1 and 100"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "app.privacy_log_binding": {
       "name": "privacy_log_binding",
       "schema": "app",
@@ -4926,7 +4774,7 @@
         },
         "workouts_source_check": {
           "name": "workouts_source_check",
-          "value": "\"app\".\"workouts\".\"source\" in ('ios', 'watch', 'web', 'hevy')"
+          "value": "\"app\".\"workouts\".\"source\" in ('ios', 'watch', 'web')"
         },
         "workouts_recording_mode_check": {
           "name": "workouts_recording_mode_check",

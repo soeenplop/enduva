@@ -1209,6 +1209,16 @@
               }
             }
           },
+          "413": {
+            "description": "`payload_too_large`: a body over 1 KiB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`rate_limited`",
             "headers": {
@@ -1221,16 +1231,6 @@
                 }
               }
             },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`database_unavailable`",
             "content": {
               "application/problem+json": {
                 "schema": {

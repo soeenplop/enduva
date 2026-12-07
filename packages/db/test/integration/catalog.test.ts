@@ -105,6 +105,10 @@ describe('schema app', () => {
       'hevy_connections',
       'hevy_exercises',
       'hevy_workouts',
+      'off_nutrients',
+      'off_products',
+      'off_servings',
+      'off_translations',
       'privacy_log_binding',
       'privacy_zones',
       'profiles',
@@ -150,11 +154,11 @@ describe('schema app', () => {
                             'app.consume_device_link(text)'::regprocedure,
                             'app.end_current_session()'::regprocedure,
                             'app.end_revoked_device_session()'::regprocedure,
-                            'app.hevy_webhook_token_hash(uuid)'::regprocedure,
-                            'app.lock_device_link_issuer(uuid)'::regprocedure,
+                                                        'app.lock_device_link_issuer(uuid)'::regprocedure,
                             'app.public_activity_share(text)'::regprocedure,
+                            'app.queue_due_hevy_syncs(integer,integer)'::regprocedure,
                             'app.queue_hevy_sync()'::regprocedure,
-                            'app.queue_hevy_webhook_sync(uuid)'::regprocedure,
+                            'app.queue_hevy_webhook_sync(uuid,text)'::regprocedure,
                             'app.submit_activity_import(uuid)'::regprocedure)
           union all
           select 'schema', nspname::text from pg_namespace
@@ -174,9 +178,13 @@ describe('schema app', () => {
   // device's session in auth.sessions, which only the migration role may write (ADR-0005 → Revocation); as a trigger
   // function it has no EXECUTE grant. The eighth and ninth also touch auth.sessions for the Watch link (ADR-0005 →
   // Revocation): registration checks and locks the issuing iPhone session, and the iPhone's revoke-all ends its own.
-  // The tenth queues a user's Hevy sync in pg-boss's job table, like the import submit (#293). The eleventh and twelfth
-  // serve Hevy's webhook, which has no session: the token hash for a webhook id, and that connection's sync job.
-  it('has exactly twelve SECURITY DEFINER functions with a safe search path', async () => {
+  // The tenth queues a user's Hevy sync in pg-boss's job table, like the import submit (#293).
+  // The eleventh and twelfth write the Open Food Facts dataset, which the runtime roles may only read (task 3.2), owned
+  // by enduva_owner, the only role with a write policy on `off_*`: the API's barcode cache goes through the eleventh,
+  // the DACH importer (migration role) through the twelfth, which no runtime role may execute. The thirteenth and
+  // fourteenth serve Hevy's sync (#293): the webhook, which has no session, queues the sync of the connection with that
+  // webhook id and token hash, and the worker's poll queues the syncs that are due.
+  it('has exactly fourteen SECURITY DEFINER functions with a safe search path', async () => {
     const rows = await query(
       sql`select p.oid::regprocedure::text as function, pg_get_userbyid(p.proowner)::text as owner, p.proconfig as config,
                  p.provolatile as volatility,
@@ -221,15 +229,22 @@ describe('schema app', () => {
         execute: [],
       },
       {
-        function: 'app.hevy_webhook_token_hash(uuid)',
+        function: 'app.lock_device_link_issuer(uuid)',
         owner: 'postgres',
         config: ['search_path=pg_catalog, pg_temp'],
-        volatility: 's',
+        volatility: 'v',
         execute: ['enduva_api'],
       },
       {
-        function: 'app.lock_device_link_issuer(uuid)',
-        owner: 'postgres',
+        function: 'app.off_import_products(jsonb,boolean)',
+        owner: 'enduva_owner',
+        config: ['search_path=pg_catalog, pg_temp'],
+        volatility: 'v',
+        execute: [],
+      },
+      {
+        function: 'app.off_upsert_products(jsonb)',
+        owner: 'enduva_owner',
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 'v',
         execute: ['enduva_api'],
@@ -242,6 +257,13 @@ describe('schema app', () => {
         execute: ['enduva_api'],
       },
       {
+        function: 'app.queue_due_hevy_syncs(integer,integer)',
+        owner: 'postgres',
+        config: ['search_path=pg_catalog, pg_temp'],
+        volatility: 'v',
+        execute: ['enduva_worker'],
+      },
+      {
         function: 'app.queue_hevy_sync()',
         owner: 'postgres',
         config: ['search_path=pg_catalog, pg_temp'],
@@ -249,7 +271,7 @@ describe('schema app', () => {
         execute: ['enduva_api'],
       },
       {
-        function: 'app.queue_hevy_webhook_sync(uuid)',
+        function: 'app.queue_hevy_webhook_sync(uuid,text)',
         owner: 'postgres',
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 'v',
@@ -443,6 +465,10 @@ describe('runtime role grants', () => {
       'enduva_api SELECT exercise_translations(*)',
       'enduva_api SELECT exercises(*)',
       'enduva_api SELECT hevy_connections(*)',
+      'enduva_api SELECT off_nutrients(*)',
+      'enduva_api SELECT off_products(*)',
+      'enduva_api SELECT off_servings(*)',
+      'enduva_api SELECT off_translations(*)',
       'enduva_api SELECT privacy_log_binding(*)',
       'enduva_api SELECT privacy_zones(*)',
       'enduva_api SELECT profiles(*)',
@@ -544,6 +570,10 @@ describe('runtime role grants', () => {
       'enduva_worker SELECT hevy_connections(*)',
       'enduva_worker SELECT hevy_exercises(*)',
       'enduva_worker SELECT hevy_workouts(*)',
+      'enduva_worker SELECT off_nutrients(*)',
+      'enduva_worker SELECT off_products(*)',
+      'enduva_worker SELECT off_servings(*)',
+      'enduva_worker SELECT off_translations(*)',
       'enduva_worker SELECT privacy_log_binding(*)',
       'enduva_worker SELECT privacy_zones(*)',
       'enduva_worker SELECT profiles(*)',

@@ -46,6 +46,10 @@ export function text(value: string | null | undefined, max: number): string | nu
   return trimmed === '' ? null : Array.from(trimmed).slice(0, max).join('').trimEnd();
 }
 
+/** A lookup of an upstream string: own keys only, so `toString` or `__proto__` fall back like any unknown value. */
+const own = <V>(table: Readonly<Record<string, V>>, key: string | null | undefined): V | undefined =>
+  key !== null && key !== undefined && Object.hasOwn(table, key) ? table[key] : undefined;
+
 const SET_KINDS: Readonly<Record<string, SetKind>> = {
   normal: 'normal',
   warmup: 'warmup',
@@ -57,7 +61,7 @@ function mapSet(set: HevySet, sortOrder: number, completedAt: string): MappedSet
   const reps = inRange(set.reps, 0, 10_000);
   return {
     sortOrder,
-    kind: SET_KINDS[set.type] ?? 'normal',
+    kind: own(SET_KINDS, set.type) ?? 'normal',
     weightKg: inRange(set.weight_kg, 0, 1000),
     reps: reps === null ? null : Math.round(reps),
     durationS: inRange(set.duration_seconds, 0, 1e6),
@@ -78,7 +82,8 @@ export function mapWorkout(workout: HevyWorkout): MappedWorkout {
       templateId: exercise.exercise_template_id,
       title: text(exercise.title, 120) ?? exercise.exercise_template_id,
       sortOrder,
-      supersetGroup: inRange(exercise.superset_id, 0, 100),
+      // Enduva stores the group as a smallint.
+      supersetGroup: Number.isInteger(exercise.superset_id) ? inRange(exercise.superset_id, 0, 100) : null,
       notes: text(exercise.notes, 4000),
       sets: [...exercise.sets].sort((a, b) => a.index - b.index).map((set, index) => mapSet(set, index, endedAt)),
     }));
@@ -158,6 +163,9 @@ export const HEVY_LIBRARY_SLUGS: Readonly<Record<string, string>> = {
   'russian twist (weighted)': 'russian-twist',
   'russian twist (bodyweight)': 'russian-twist',
 };
+
+/** The library slug of a lower-case Hevy title from the reviewed table, if any. */
+export const librarySlug = (lowerTitle: string): string | undefined => own(HEVY_LIBRARY_SLUGS, lowerTitle);
 
 /**
  * Library names (lower case) a Hevy title may match, best first: the title itself, then `Equipment Name` for Hevy's
@@ -258,8 +266,8 @@ export function customExercise(title: string, template: HevyExerciseTemplate | u
   ].filter((m) => m !== primary);
   return {
     name: text(template?.title, 120) ?? text(title, 120) ?? 'Hevy',
-    type: TYPES[template?.type ?? ''] ?? 'weight_reps',
-    equipment: EQUIPMENT[template?.equipment ?? ''] ?? 'other',
+    type: own(TYPES, template?.type) ?? 'weight_reps',
+    equipment: own(EQUIPMENT, template?.equipment) ?? 'other',
     primaryMuscles,
     secondaryMuscles,
   };

@@ -4774,6 +4774,57 @@ public enum Operations {
                     }
                 }
             }
+            public struct ContentTooLarge: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/integrations/hevy/webhook/{webhookId}/POST/responses/413/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/integrations/hevy/webhook/{webhookId}/POST/responses/413/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.receiveHevyWebhook.Output.ContentTooLarge.Body
+                /// Creates a new `ContentTooLarge`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.receiveHevyWebhook.Output.ContentTooLarge.Body) {
+                    self.body = body
+                }
+            }
+            /// `payload_too_large`: a body over 1 KiB
+            ///
+            /// - Remark: Generated from `#/paths//v1/integrations/hevy/webhook/{webhookId}/post(receiveHevyWebhook)/responses/413`.
+            ///
+            /// HTTP response code: `413 contentTooLarge`.
+            case contentTooLarge(Operations.receiveHevyWebhook.Output.ContentTooLarge)
+            /// The associated value of the enum case if `self` is `.contentTooLarge`.
+            ///
+            /// - Throws: An error if `self` is not `.contentTooLarge`.
+            /// - SeeAlso: `.contentTooLarge`.
+            public var contentTooLarge: Operations.receiveHevyWebhook.Output.ContentTooLarge {
+                get throws {
+                    switch self {
+                    case let .contentTooLarge(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "contentTooLarge",
+                            response: self
+                        )
+                    }
+                }
+            }
             public struct TooManyRequests: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/v1/integrations/hevy/webhook/{webhookId}/POST/responses/429/headers`.
                 public struct Headers: Sendable, Hashable {
@@ -4841,57 +4892,6 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "tooManyRequests",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ServiceUnavailable: Sendable, Hashable {
-                /// - Remark: Generated from `#/paths/v1/integrations/hevy/webhook/{webhookId}/POST/responses/503/content`.
-                @frozen public enum Body: Sendable, Hashable {
-                    /// - Remark: Generated from `#/paths/v1/integrations/hevy/webhook/{webhookId}/POST/responses/503/content/application\/problem+json`.
-                    case application_problem_plus_json(Components.Schemas.Problem)
-                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
-                    ///
-                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
-                    /// - SeeAlso: `.application_problem_plus_json`.
-                    public var application_problem_plus_json: Components.Schemas.Problem {
-                        get throws {
-                            switch self {
-                            case let .application_problem_plus_json(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                /// Received HTTP response body
-                public var body: Operations.receiveHevyWebhook.Output.ServiceUnavailable.Body
-                /// Creates a new `ServiceUnavailable`.
-                ///
-                /// - Parameters:
-                ///   - body: Received HTTP response body
-                public init(body: Operations.receiveHevyWebhook.Output.ServiceUnavailable.Body) {
-                    self.body = body
-                }
-            }
-            /// `database_unavailable`
-            ///
-            /// - Remark: Generated from `#/paths//v1/integrations/hevy/webhook/{webhookId}/post(receiveHevyWebhook)/responses/503`.
-            ///
-            /// HTTP response code: `503 serviceUnavailable`.
-            case serviceUnavailable(Operations.receiveHevyWebhook.Output.ServiceUnavailable)
-            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
-            ///
-            /// - Throws: An error if `self` is not `.serviceUnavailable`.
-            /// - SeeAlso: `.serviceUnavailable`.
-            public var serviceUnavailable: Operations.receiveHevyWebhook.Output.ServiceUnavailable {
-                get throws {
-                    switch self {
-                    case let .serviceUnavailable(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "serviceUnavailable",
                             response: self
                         )
                     }
