@@ -213,7 +213,7 @@ public protocol APIProtocol: Sendable {
     func searchFoods(_ input: Operations.searchFoods.Input) async throws -> Operations.searchFoods.Output
     /// A food with its nutrients per 100 g/ml, servings and attribution; `off` looks barcodes up
     ///
-    /// For `off`, `ref` is a barcode (EAN-8, UPC-A, EAN-13): a product the catalog lacks, or has for more than 30 days, is fetched from Open Food Facts and cached. The response `ref` is the barcode as stored (UPC-A zero-padded to 13 digits).
+    /// For `off`, `ref` is a barcode (EAN-8, UPC-A, EAN-13 or GTIN-14): a product the catalog lacks, or has for more than 30 days, is fetched from Open Food Facts and cached. The response `ref` is the barcode as stored (UPC-A and other 9–12 digit codes zero-padded to 13 digits).
     ///
     /// - Remark: HTTP `GET /v1/foods/{source}/{ref}`.
     /// - Remark: Generated from `#/paths//v1/foods/{source}/{ref}/get(getFood)`.
@@ -871,7 +871,7 @@ extension APIProtocol {
     }
     /// A food with its nutrients per 100 g/ml, servings and attribution; `off` looks barcodes up
     ///
-    /// For `off`, `ref` is a barcode (EAN-8, UPC-A, EAN-13): a product the catalog lacks, or has for more than 30 days, is fetched from Open Food Facts and cached. The response `ref` is the barcode as stored (UPC-A zero-padded to 13 digits).
+    /// For `off`, `ref` is a barcode (EAN-8, UPC-A, EAN-13 or GTIN-14): a product the catalog lacks, or has for more than 30 days, is fetched from Open Food Facts and cached. The response `ref` is the barcode as stored (UPC-A and other 9–12 digit codes zero-padded to 13 digits).
     ///
     /// - Remark: HTTP `GET /v1/foods/{source}/{ref}`.
     /// - Remark: Generated from `#/paths//v1/foods/{source}/{ref}/get(getFood)`.

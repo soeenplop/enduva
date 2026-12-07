@@ -16,7 +16,7 @@ import { DATABASE } from '../db/database.js';
 import { type IdentifiedRequest, OwnTransactions, RequestTx, withRequestUser } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
 import { FOOD_DATASETS, findOffProduct, searchFoods } from './datasets.js';
-import { OFF_PRODUCTS, type OffProducts, OffUnavailableError } from './off-api.js';
+import { OFF_PRODUCTS, type OffProducts, OffRateLimitedError, OffUnavailableError } from './off-api.js';
 
 const DEFAULT_LIMIT = 20;
 const MAX_WORDS = 8;
@@ -68,7 +68,7 @@ export class FoodsController {
     if (!parsedSource.success || !parsed.success || ref.length > 64) throw new ProblemException('bad_request');
     const locale = localeOf(parsed.data.locale);
     const read = <T>(fn: (tx: Transaction) => Promise<T>) => withRequestUser(this.db, claims, fn);
-    if (parsedSource.data === 'off') return this.lookUpBarcode(ref, locale, read);
+    if (parsedSource.data === 'off') return this.lookUpBarcode(ref, claims.sub, locale, read);
     const food = await read((tx) => FOOD_DATASETS[parsedSource.data].find(tx, ref, locale));
     if (food === undefined) throw new ProblemException('not_found');
     return food;
@@ -76,10 +76,12 @@ export class FoodsController {
 
   /**
    * An Open Food Facts product by barcode: from the catalog while fresh, else fetched from OFF and cached through
-   * app.off_upsert_products(). If OFF can't be reached, a stale product is still returned.
+   * app.off_upsert_products(). If OFF can't be reached or the user's live reads are used up, a stale product is still
+   * returned.
    */
   private async lookUpBarcode(
     ref: string,
+    userId: string,
     locale: SQL,
     read: <T>(fn: (tx: Transaction) => Promise<T>) => Promise<T>,
   ): Promise<Food> {
@@ -89,11 +91,11 @@ export class FoodsController {
     if (cached !== undefined && Date.now() - cached.syncedAt.getTime() < OFF_MAX_AGE_MS) return cached.food;
     let product: Record<string, unknown> | null;
     try {
-      product = await this.off.fetch(barcode);
+      product = await this.off.fetch(barcode, userId);
     } catch (error) {
       if (!(error instanceof OffUnavailableError)) throw error;
       if (cached !== undefined) return cached.food;
-      throw new ProblemException('food_source_unavailable');
+      throw new ProblemException(error instanceof OffRateLimitedError ? 'rate_limited' : 'food_source_unavailable');
     }
     if (product === null) {
       if (cached !== undefined) return cached.food;

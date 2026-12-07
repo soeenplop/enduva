@@ -718,15 +718,19 @@ export const openApiDocument = createDocument(
           operationId: 'getFood',
           summary: 'A food with its nutrients per 100 g/ml, servings and attribution; `off` looks barcodes up',
           description:
-            'For `off`, `ref` is a barcode (EAN-8, UPC-A, EAN-13): a product the catalog lacks, or has for more than ' +
-            '30 days, is fetched from Open Food Facts and cached. The response `ref` is the barcode as stored (UPC-A ' +
-            'zero-padded to 13 digits).',
+            'For `off`, `ref` is a barcode (EAN-8, UPC-A, EAN-13 or GTIN-14): a product the catalog lacks, or has for ' +
+            'more than 30 days, is fetched from Open Food Facts and cached. The response `ref` is the barcode as stored ' +
+            '(UPC-A and other 9–12 digit codes zero-padded to 13 digits).',
           requestParams: { path: foodRef, query: FoodQuery },
           responses: {
             '200': json('The food', Food, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid source, barcode or query'),
             '404': problem('`not_found`: no such food (for `off`: Open Food Facts doesn’t know the barcode)'),
             ...authenticatedErrors,
+            '429': problem(
+              '`rate_limited`: too many requests (with `Retry-After`), or the user’s live Open Food Facts lookups are ' +
+                'used up for a minute and the barcode isn’t cached',
+            ),
             '503': problem(
               '`database_unavailable`, `auth_unavailable`, or `food_source_unavailable`: Open Food Facts can’t be reached and the barcode isn’t cached',
             ),

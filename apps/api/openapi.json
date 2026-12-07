@@ -3771,7 +3771,7 @@
       "get": {
         "operationId": "getFood",
         "summary": "A food with its nutrients per 100 g/ml, servings and attribution; `off` looks barcodes up",
-        "description": "For `off`, `ref` is a barcode (EAN-8, UPC-A, EAN-13): a product the catalog lacks, or has for more than 30 days, is fetched from Open Food Facts and cached. The response `ref` is the barcode as stored (UPC-A zero-padded to 13 digits).",
+        "description": "For `off`, `ref` is a barcode (EAN-8, UPC-A, EAN-13 or GTIN-14): a product the catalog lacks, or has for more than 30 days, is fetched from Open Food Facts and cached. The response `ref` is the barcode as stored (UPC-A and other 9–12 digit codes zero-padded to 13 digits).",
         "parameters": [
           {
             "in": "path",
@@ -3863,17 +3863,7 @@
             }
           },
           "429": {
-            "description": "`rate_limited`",
-            "headers": {
-              "Retry-After": {
-                "required": true,
-                "description": "Seconds to wait",
-                "schema": {
-                  "type": "string",
-                  "description": "Seconds to wait"
-                }
-              }
-            },
+            "description": "`rate_limited`: too many requests (with `Retry-After`), or the user’s live Open Food Facts lookups are used up for a minute and the barcode isn’t cached",
             "content": {
               "application/problem+json": {
                 "schema": {
