@@ -1561,6 +1561,178 @@ extension Components {
             case auto_km = "auto_km"
             case pool_length = "pool_length"
         }
+        /// Grams, or millilitres for liquids
+        ///
+        /// - Remark: Generated from `#/components/schemas/AmountUnit`.
+        @frozen public enum AmountUnit: String, Codable, Hashable, Sendable, CaseIterable {
+            case g = "g"
+            case ml = "ml"
+        }
+        /// - Remark: Generated from `#/components/schemas/DiaryNutrients`.
+        public struct DiaryNutrients: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrients/energyKcal`.
+            public var energyKcal: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrients/energyKj`.
+            public var energyKj: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrients/protein`.
+            public var protein: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrients/fat`.
+            public var fat: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrients/saturatedFat`.
+            public var saturatedFat: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrients/carbohydrate`.
+            public var carbohydrate: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrients/sugar`.
+            public var sugar: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrients/fibre`.
+            public var fibre: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrients/salt`.
+            public var salt: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrients/water`.
+            public var water: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrients/alcohol`.
+            public var alcohol: Swift.Double?
+            /// Creates a new `DiaryNutrients`.
+            ///
+            /// - Parameters:
+            ///   - energyKcal:
+            ///   - energyKj:
+            ///   - protein:
+            ///   - fat:
+            ///   - saturatedFat:
+            ///   - carbohydrate:
+            ///   - sugar:
+            ///   - fibre:
+            ///   - salt:
+            ///   - water:
+            ///   - alcohol:
+            public init(
+                energyKcal: Swift.Double? = nil,
+                energyKj: Swift.Double? = nil,
+                protein: Swift.Double? = nil,
+                fat: Swift.Double? = nil,
+                saturatedFat: Swift.Double? = nil,
+                carbohydrate: Swift.Double? = nil,
+                sugar: Swift.Double? = nil,
+                fibre: Swift.Double? = nil,
+                salt: Swift.Double? = nil,
+                water: Swift.Double? = nil,
+                alcohol: Swift.Double? = nil
+            ) {
+                self.energyKcal = energyKcal
+                self.energyKj = energyKj
+                self.protein = protein
+                self.fat = fat
+                self.saturatedFat = saturatedFat
+                self.carbohydrate = carbohydrate
+                self.sugar = sugar
+                self.fibre = fibre
+                self.salt = salt
+                self.water = water
+                self.alcohol = alcohol
+            }
+            public enum CodingKeys: String, CodingKey {
+                case energyKcal
+                case energyKj
+                case protein
+                case fat
+                case saturatedFat
+                case carbohydrate
+                case sugar
+                case fibre
+                case salt
+                case water
+                case alcohol
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.energyKcal = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .energyKcal
+                )
+                self.energyKj = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .energyKj
+                )
+                self.protein = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .protein
+                )
+                self.fat = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .fat
+                )
+                self.saturatedFat = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .saturatedFat
+                )
+                self.carbohydrate = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .carbohydrate
+                )
+                self.sugar = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .sugar
+                )
+                self.fibre = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .fibre
+                )
+                self.salt = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .salt
+                )
+                self.water = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .water
+                )
+                self.alcohol = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .alcohol
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "energyKcal",
+                    "energyKj",
+                    "protein",
+                    "fat",
+                    "saturatedFat",
+                    "carbohydrate",
+                    "sugar",
+                    "fibre",
+                    "salt",
+                    "water",
+                    "alcohol"
+                ])
+            }
+        }
+        /// What one serving is; clients translate it
+        ///
+        /// - Remark: Generated from `#/components/schemas/ServingUnit`.
+        @frozen public enum ServingUnit: String, Codable, Hashable, Sendable, CaseIterable {
+            case piece = "piece"
+            case slice = "slice"
+            case portion = "portion"
+            case cup = "cup"
+            case glass = "glass"
+            case tablespoon = "tablespoon"
+            case teaspoon = "teaspoon"
+            case handful = "handful"
+        }
+        /// - Remark: Generated from `#/components/schemas/DiaryMeal`.
+        @frozen public enum DiaryMeal: String, Codable, Hashable, Sendable, CaseIterable {
+            case breakfast = "breakfast"
+            case lunch = "lunch"
+            case dinner = "dinner"
+            case snack = "snack"
+        }
+        /// A catalog dataset, or one of the user’s custom foods
+        ///
+        /// - Remark: Generated from `#/components/schemas/DiaryFoodSource`.
+        @frozen public enum DiaryFoodSource: String, Codable, Hashable, Sendable, CaseIterable {
+            case bls = "bls"
+            case off = "off"
+            case custom = "custom"
+        }
         /// - Remark: Generated from `#/components/schemas/RoutineFolderData`.
         public struct RoutineFolderData: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/RoutineFolderData/name`.
@@ -3971,19 +4143,6 @@ extension Components {
                 case grams
             }
         }
-        /// What one serving is; clients translate it
-        ///
-        /// - Remark: Generated from `#/components/schemas/ServingUnit`.
-        @frozen public enum ServingUnit: String, Codable, Hashable, Sendable, CaseIterable {
-            case piece = "piece"
-            case slice = "slice"
-            case portion = "portion"
-            case cup = "cup"
-            case glass = "glass"
-            case tablespoon = "tablespoon"
-            case teaspoon = "teaspoon"
-            case handful = "handful"
-        }
         /// - Remark: Generated from `#/components/schemas/ExerciseList`.
         public struct ExerciseList: Codable, Hashable, Sendable {
             /// Sorted by name
@@ -5967,6 +6126,83 @@ extension Components {
                 case cursor
             }
         }
+        /// - Remark: Generated from `#/components/schemas/DiaryNutrientsOutput`.
+        public struct DiaryNutrientsOutput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrientsOutput/energyKcal`.
+            public var energyKcal: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrientsOutput/energyKj`.
+            public var energyKj: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrientsOutput/protein`.
+            public var protein: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrientsOutput/fat`.
+            public var fat: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrientsOutput/saturatedFat`.
+            public var saturatedFat: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrientsOutput/carbohydrate`.
+            public var carbohydrate: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrientsOutput/sugar`.
+            public var sugar: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrientsOutput/fibre`.
+            public var fibre: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrientsOutput/salt`.
+            public var salt: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrientsOutput/water`.
+            public var water: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryNutrientsOutput/alcohol`.
+            public var alcohol: Swift.Double?
+            /// Creates a new `DiaryNutrientsOutput`.
+            ///
+            /// - Parameters:
+            ///   - energyKcal:
+            ///   - energyKj:
+            ///   - protein:
+            ///   - fat:
+            ///   - saturatedFat:
+            ///   - carbohydrate:
+            ///   - sugar:
+            ///   - fibre:
+            ///   - salt:
+            ///   - water:
+            ///   - alcohol:
+            public init(
+                energyKcal: Swift.Double? = nil,
+                energyKj: Swift.Double? = nil,
+                protein: Swift.Double? = nil,
+                fat: Swift.Double? = nil,
+                saturatedFat: Swift.Double? = nil,
+                carbohydrate: Swift.Double? = nil,
+                sugar: Swift.Double? = nil,
+                fibre: Swift.Double? = nil,
+                salt: Swift.Double? = nil,
+                water: Swift.Double? = nil,
+                alcohol: Swift.Double? = nil
+            ) {
+                self.energyKcal = energyKcal
+                self.energyKj = energyKj
+                self.protein = protein
+                self.fat = fat
+                self.saturatedFat = saturatedFat
+                self.carbohydrate = carbohydrate
+                self.sugar = sugar
+                self.fibre = fibre
+                self.salt = salt
+                self.water = water
+                self.alcohol = alcohol
+            }
+            public enum CodingKeys: String, CodingKey {
+                case energyKcal
+                case energyKj
+                case protein
+                case fat
+                case saturatedFat
+                case carbohydrate
+                case sugar
+                case fibre
+                case salt
+                case water
+                case alcohol
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/RoutineDataOutput`.
         public struct RoutineDataOutput: Codable, Hashable, Sendable {
             /// A routine folder; null: not in a folder
@@ -6633,6 +6869,272 @@ extension Components {
                 case rpe
                 case rir
                 case completedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CustomFoodData`.
+        public struct CustomFoodData: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CustomFoodData/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CustomFoodData/brand`.
+            public var brand: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/CustomFoodData/basis`.
+            public var basis: Components.Schemas.AmountUnit
+            /// Per 100 g, or per 100 ml (`basis`)
+            ///
+            /// - Remark: Generated from `#/components/schemas/CustomFoodData/nutrients`.
+            public var nutrients: Components.Schemas.DiaryNutrientsOutput
+            /// - Remark: Generated from `#/components/schemas/CustomFoodData/servingsPayload`.
+            public struct servingsPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/CustomFoodData/servingsPayload/unit`.
+                public var unit: Components.Schemas.ServingUnit
+                /// - Remark: Generated from `#/components/schemas/CustomFoodData/servingsPayload/grams`.
+                public var grams: Swift.Double
+                /// Creates a new `servingsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - unit:
+                ///   - grams:
+                public init(
+                    unit: Components.Schemas.ServingUnit,
+                    grams: Swift.Double
+                ) {
+                    self.unit = unit
+                    self.grams = grams
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case unit
+                    case grams
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/CustomFoodData/servings`.
+            public typealias servingsPayload = [Components.Schemas.CustomFoodData.servingsPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/CustomFoodData/servings`.
+            public var servings: Components.Schemas.CustomFoodData.servingsPayload
+            /// - Remark: Generated from `#/components/schemas/CustomFoodData/origin`.
+            @frozen public enum originPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case manual = "manual"
+                case ai_estimate = "ai_estimate"
+            }
+            /// - Remark: Generated from `#/components/schemas/CustomFoodData/origin`.
+            public var origin: Components.Schemas.CustomFoodData.originPayload
+            /// Creates a new `CustomFoodData`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - brand:
+            ///   - basis:
+            ///   - nutrients: Per 100 g, or per 100 ml (`basis`)
+            ///   - servings:
+            ///   - origin:
+            public init(
+                name: Swift.String,
+                brand: Swift.String? = nil,
+                basis: Components.Schemas.AmountUnit,
+                nutrients: Components.Schemas.DiaryNutrientsOutput,
+                servings: Components.Schemas.CustomFoodData.servingsPayload,
+                origin: Components.Schemas.CustomFoodData.originPayload
+            ) {
+                self.name = name
+                self.brand = brand
+                self.basis = basis
+                self.nutrients = nutrients
+                self.servings = servings
+                self.origin = origin
+            }
+            public enum CodingKeys: String, CodingKey {
+                case name
+                case brand
+                case basis
+                case nutrients
+                case servings
+                case origin
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DiaryEntryData`.
+        public struct DiaryEntryData: Codable, Hashable, Sendable {
+            /// The day in the user’s time zone
+            ///
+            /// - Remark: Generated from `#/components/schemas/DiaryEntryData/date`.
+            public var date: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DiaryEntryData/meal`.
+            public var meal: Components.Schemas.DiaryMeal
+            /// Null with `foodRef` for a quick-add
+            ///
+            /// - Remark: Generated from `#/components/schemas/DiaryEntryData/foodSource`.
+            @frozen public enum foodSourcePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case bls = "bls"
+                case off = "off"
+                case custom = "custom"
+                case _empty = ""
+            }
+            /// Null with `foodRef` for a quick-add
+            ///
+            /// - Remark: Generated from `#/components/schemas/DiaryEntryData/foodSource`.
+            public var foodSource: Components.Schemas.DiaryEntryData.foodSourcePayload?
+            /// BLS code, OFF barcode or custom food id
+            ///
+            /// - Remark: Generated from `#/components/schemas/DiaryEntryData/foodRef`.
+            public var foodRef: Swift.String?
+            /// The food’s name when logged (required with a food), or a label
+            ///
+            /// - Remark: Generated from `#/components/schemas/DiaryEntryData/name`.
+            public var name: Swift.String?
+            /// Required with a food
+            ///
+            /// - Remark: Generated from `#/components/schemas/DiaryEntryData/amount`.
+            public var amount: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryEntryData/amountUnit`.
+            @frozen public enum amountUnitPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case g = "g"
+                case ml = "ml"
+                case _empty = ""
+            }
+            /// - Remark: Generated from `#/components/schemas/DiaryEntryData/amountUnit`.
+            public var amountUnit: Components.Schemas.DiaryEntryData.amountUnitPayload?
+            /// The serving the amount was chosen as
+            ///
+            /// - Remark: Generated from `#/components/schemas/DiaryEntryData/servingUnit`.
+            @frozen public enum servingUnitPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case piece = "piece"
+                case slice = "slice"
+                case portion = "portion"
+                case cup = "cup"
+                case glass = "glass"
+                case tablespoon = "tablespoon"
+                case teaspoon = "teaspoon"
+                case handful = "handful"
+                case _empty = ""
+            }
+            /// The serving the amount was chosen as
+            ///
+            /// - Remark: Generated from `#/components/schemas/DiaryEntryData/servingUnit`.
+            public var servingUnit: Components.Schemas.DiaryEntryData.servingUnitPayload?
+            /// - Remark: Generated from `#/components/schemas/DiaryEntryData/servingCount`.
+            public var servingCount: Swift.Double?
+            /// Snapshot of the logged amount’s totals
+            ///
+            /// - Remark: Generated from `#/components/schemas/DiaryEntryData/nutrients`.
+            public var nutrients: Components.Schemas.DiaryNutrientsOutput
+            /// - Remark: Generated from `#/components/schemas/DiaryEntryData/source`.
+            @frozen public enum sourcePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case manual = "manual"
+                case barcode = "barcode"
+                case ai_photo = "ai_photo"
+                case ai_text = "ai_text"
+            }
+            /// - Remark: Generated from `#/components/schemas/DiaryEntryData/source`.
+            public var source: Components.Schemas.DiaryEntryData.sourcePayload
+            /// Creates a new `DiaryEntryData`.
+            ///
+            /// - Parameters:
+            ///   - date: The day in the user’s time zone
+            ///   - meal:
+            ///   - foodSource: Null with `foodRef` for a quick-add
+            ///   - foodRef: BLS code, OFF barcode or custom food id
+            ///   - name: The food’s name when logged (required with a food), or a label
+            ///   - amount: Required with a food
+            ///   - amountUnit:
+            ///   - servingUnit: The serving the amount was chosen as
+            ///   - servingCount:
+            ///   - nutrients: Snapshot of the logged amount’s totals
+            ///   - source:
+            public init(
+                date: Swift.String,
+                meal: Components.Schemas.DiaryMeal,
+                foodSource: Components.Schemas.DiaryEntryData.foodSourcePayload? = nil,
+                foodRef: Swift.String? = nil,
+                name: Swift.String? = nil,
+                amount: Swift.Double? = nil,
+                amountUnit: Components.Schemas.DiaryEntryData.amountUnitPayload? = nil,
+                servingUnit: Components.Schemas.DiaryEntryData.servingUnitPayload? = nil,
+                servingCount: Swift.Double? = nil,
+                nutrients: Components.Schemas.DiaryNutrientsOutput,
+                source: Components.Schemas.DiaryEntryData.sourcePayload
+            ) {
+                self.date = date
+                self.meal = meal
+                self.foodSource = foodSource
+                self.foodRef = foodRef
+                self.name = name
+                self.amount = amount
+                self.amountUnit = amountUnit
+                self.servingUnit = servingUnit
+                self.servingCount = servingCount
+                self.nutrients = nutrients
+                self.source = source
+            }
+            public enum CodingKeys: String, CodingKey {
+                case date
+                case meal
+                case foodSource
+                case foodRef
+                case name
+                case amount
+                case amountUnit
+                case servingUnit
+                case servingCount
+                case nutrients
+                case source
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/WaterEntryData`.
+        public struct WaterEntryData: Codable, Hashable, Sendable {
+            /// The day in the user’s time zone
+            ///
+            /// - Remark: Generated from `#/components/schemas/WaterEntryData/date`.
+            public var date: Swift.String
+            /// - Remark: Generated from `#/components/schemas/WaterEntryData/amountMl`.
+            public var amountMl: Swift.Double
+            /// Creates a new `WaterEntryData`.
+            ///
+            /// - Parameters:
+            ///   - date: The day in the user’s time zone
+            ///   - amountMl:
+            public init(
+                date: Swift.String,
+                amountMl: Swift.Double
+            ) {
+                self.date = date
+                self.amountMl = amountMl
+            }
+            public enum CodingKeys: String, CodingKey {
+                case date
+                case amountMl
+            }
+        }
+        /// One live favourite per food
+        ///
+        /// - Remark: Generated from `#/components/schemas/FavouriteFoodData`.
+        public struct FavouriteFoodData: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FavouriteFoodData/foodSource`.
+            public var foodSource: Components.Schemas.DiaryFoodSource
+            /// BLS code, OFF barcode or custom food id
+            ///
+            /// - Remark: Generated from `#/components/schemas/FavouriteFoodData/foodRef`.
+            public var foodRef: Swift.String
+            /// The food’s name when marked
+            ///
+            /// - Remark: Generated from `#/components/schemas/FavouriteFoodData/name`.
+            public var name: Swift.String
+            /// Creates a new `FavouriteFoodData`.
+            ///
+            /// - Parameters:
+            ///   - foodSource:
+            ///   - foodRef: BLS code, OFF barcode or custom food id
+            ///   - name: The food’s name when marked
+            public init(
+                foodSource: Components.Schemas.DiaryFoodSource,
+                foodRef: Swift.String,
+                name: Swift.String
+            ) {
+                self.foodSource = foodSource
+                self.foodRef = foodRef
+                self.name = name
+            }
+            public enum CodingKeys: String, CodingKey {
+                case foodSource
+                case foodRef
+                case name
             }
         }
     }

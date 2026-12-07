@@ -9582,6 +9582,151 @@
           "pool_length"
         ]
       },
+      "AmountUnit": {
+        "type": "string",
+        "enum": [
+          "g",
+          "ml"
+        ],
+        "description": "Grams, or millilitres for liquids"
+      },
+      "DiaryNutrients": {
+        "type": "object",
+        "properties": {
+          "energyKcal": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "energyKj": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 500000
+          },
+          "protein": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "fat": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "saturatedFat": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "carbohydrate": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "sugar": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "fibre": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "salt": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "water": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "alcohol": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          }
+        },
+        "additionalProperties": false
+      },
+      "ServingUnit": {
+        "type": "string",
+        "enum": [
+          "piece",
+          "slice",
+          "portion",
+          "cup",
+          "glass",
+          "tablespoon",
+          "teaspoon",
+          "handful"
+        ],
+        "description": "What one serving is; clients translate it"
+      },
+      "DiaryMeal": {
+        "type": "string",
+        "enum": [
+          "breakfast",
+          "lunch",
+          "dinner",
+          "snack"
+        ]
+      },
+      "DiaryFoodSource": {
+        "type": "string",
+        "enum": [
+          "bls",
+          "off",
+          "custom"
+        ],
+        "description": "A catalog dataset, or one of the user’s custom foods"
+      },
       "RoutineFolderData": {
         "type": "object",
         "properties": {
@@ -11682,20 +11827,6 @@
           "grams"
         ]
       },
-      "ServingUnit": {
-        "type": "string",
-        "enum": [
-          "piece",
-          "slice",
-          "portion",
-          "cup",
-          "glass",
-          "tablespoon",
-          "teaspoon",
-          "handful"
-        ],
-        "description": "What one serving is; clients translate it"
-      },
       "ExerciseList": {
         "type": "object",
         "properties": {
@@ -13537,6 +13668,123 @@
           "cursor"
         ]
       },
+      "DiaryNutrientsOutput": {
+        "type": "object",
+        "properties": {
+          "energyKcal": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "energyKj": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 500000
+          },
+          "protein": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "fat": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "saturatedFat": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "carbohydrate": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "sugar": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "fibre": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "salt": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "water": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "alcohol": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100000
+          }
+        },
+        "required": [
+          "energyKcal",
+          "energyKj",
+          "protein",
+          "fat",
+          "saturatedFat",
+          "carbohydrate",
+          "sugar",
+          "fibre",
+          "salt",
+          "water",
+          "alcohol"
+        ]
+      },
       "RoutineDataOutput": {
         "type": "object",
         "properties": {
@@ -14308,6 +14556,243 @@
           "rir",
           "completedAt"
         ]
+      },
+      "CustomFoodData": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "brand": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "basis": {
+            "$ref": "#/components/schemas/AmountUnit"
+          },
+          "nutrients": {
+            "additionalProperties": false,
+            "description": "Per 100 g, or per 100 ml (`basis`)",
+            "$ref": "#/components/schemas/DiaryNutrientsOutput"
+          },
+          "servings": {
+            "default": [],
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "unit": {
+                  "$ref": "#/components/schemas/ServingUnit"
+                },
+                "grams": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 5000
+                }
+              },
+              "required": [
+                "unit",
+                "grams"
+              ]
+            }
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "ai_estimate"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "brand",
+          "basis",
+          "nutrients",
+          "servings",
+          "origin"
+        ]
+      },
+      "DiaryEntryData": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "The day in the user’s time zone",
+            "example": "2026-12-07"
+          },
+          "meal": {
+            "$ref": "#/components/schemas/DiaryMeal"
+          },
+          "foodSource": {
+            "default": null,
+            "description": "Null with `foodRef` for a quick-add",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "bls",
+              "off",
+              "custom",
+              null
+            ]
+          },
+          "foodRef": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "BLS code, OFF barcode or custom food id"
+          },
+          "name": {
+            "default": null,
+            "description": "The food’s name when logged (required with a food), or a label",
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "amount": {
+            "default": null,
+            "description": "Required with a food",
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 10000
+          },
+          "amountUnit": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "g",
+              "ml",
+              null
+            ]
+          },
+          "servingUnit": {
+            "default": null,
+            "description": "The serving the amount was chosen as",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "piece",
+              "slice",
+              "portion",
+              "cup",
+              "glass",
+              "tablespoon",
+              "teaspoon",
+              "handful",
+              null
+            ]
+          },
+          "servingCount": {
+            "default": null,
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 100
+          },
+          "nutrients": {
+            "additionalProperties": false,
+            "description": "Snapshot of the logged amount’s totals",
+            "$ref": "#/components/schemas/DiaryNutrientsOutput"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "barcode",
+              "ai_photo",
+              "ai_text"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "meal",
+          "foodSource",
+          "foodRef",
+          "name",
+          "amount",
+          "amountUnit",
+          "servingUnit",
+          "servingCount",
+          "nutrients",
+          "source"
+        ]
+      },
+      "WaterEntryData": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "The day in the user’s time zone",
+            "example": "2026-12-07"
+          },
+          "amountMl": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 5000
+          }
+        },
+        "required": [
+          "date",
+          "amountMl"
+        ]
+      },
+      "FavouriteFoodData": {
+        "type": "object",
+        "properties": {
+          "foodSource": {
+            "$ref": "#/components/schemas/DiaryFoodSource"
+          },
+          "foodRef": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "BLS code, OFF barcode or custom food id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The food’s name when marked"
+          }
+        },
+        "required": [
+          "foodSource",
+          "foodRef",
+          "name"
+        ],
+        "description": "One live favourite per food"
       }
     },
     "securitySchemes": {

@@ -18,6 +18,7 @@ import { Consent, ConsentList, ConsentPurpose, ConsentUpdate } from './consent.j
 import { ContactMessage } from './contact.js';
 import { DataExport } from './data-export.js';
 import { DeviceExchange, DeviceLink, DeviceList, DeviceSession } from './device.js';
+import { CustomFoodData, DiaryEntryData, FavouriteFoodData, WaterEntryData } from './diary.js';
 import { Exercise, ExerciseCreate, ExerciseList, ExerciseListQuery, ExerciseUpdate } from './exercise.js';
 import { Food, FoodQuery, FoodSearchQuery, FoodSearchResult, FoodSource } from './food.js';
 import { HealthStatus } from './health.js';
@@ -1186,6 +1187,10 @@ export const openApiDocument = createDocument(
         WorkoutData,
         WorkoutExerciseData,
         WorkoutSetData,
+        CustomFoodData,
+        DiaryEntryData,
+        WaterEntryData,
+        FavouriteFoodData,
       },
       securitySchemes: {
         bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Supabase access token' },
