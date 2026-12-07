@@ -6,7 +6,9 @@ import * as z from 'zod';
 
 export const FOOD_SEARCH_MAX_LIMIT = 50;
 
-export const FoodSource = z.enum(['bls', 'off']).meta({ id: 'FoodSource', description: 'The dataset a food comes from' });
+export const FoodSource = z
+  .enum(['bls', 'off'])
+  .meta({ id: 'FoodSource', description: 'The dataset a food comes from' });
 export type FoodSource = z.output<typeof FoodSource>;
 export const FoodLocale = z.enum(['de', 'en']).meta({ id: 'FoodLocale' });
 export const ServingUnit = z
