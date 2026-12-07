@@ -425,30 +425,59 @@ describe('OFF writes by the runtime roles', () => {
 });
 
 describe('OFF importer', () => {
+  const read = async () =>
+    (
+      await readProducts(
+        Readable.from(readFileSync(new URL('../fixtures/off/products.jsonl', import.meta.url), 'utf8')),
+        { countries: ['germany'], limit: 100 },
+      )
+    ).products;
+  // The fixture's barcodes don't start with 2999, the lookups the other tests cache do.
+  const count = async (tx: Transaction) =>
+    (
+      await tx.execute<{ products: number; imported: number; names: number; nutella: string | null }>(
+        sql`select (select count(*)::int from app.off_products where barcode not like '2999%') as products,
+                   (select count(*)::int from app.off_products where imported_at is not null) as imported,
+                   (select count(*)::int from app.off_translations where barcode not like '2999%') as names,
+                   (select name from app.off_translations where barcode = '3017620422003' and locale = 'de') as nutella`,
+      )
+    ).rows[0]!;
+
   it('is idempotent, and the local seed holds the fixture', async () => {
-    const { products } = await readProducts(
-      Readable.from(readFileSync(new URL('../fixtures/off/products.jsonl', import.meta.url), 'utf8')),
-      { countries: ['germany'], limit: 100 },
-    );
+    const products = await read();
     const counts = await rolledBack(
       (fn) => admin.transaction(fn),
       async (tx) => {
-        const count = async () =>
-          (
-            await tx.execute<{ products: number; names: number; nutella: string | null }>(
-              sql`select (select count(*)::int from app.off_products where barcode not like '2999%') as products,
-                         (select count(*)::int from app.off_translations where barcode not like '2999%') as names,
-                         (select name from app.off_translations where barcode = '3017620422003' and locale = 'de') as nutella`,
-            )
-          ).rows[0];
-        const seeded = await count();
+        const seeded = await count(tx);
         await tx.execute(sql.raw(toSql(products)));
-        const once = await count();
+        const once = await count(tx);
         await tx.execute(sql.raw(toSql(products)));
-        return { seeded, once, twice: await count() };
+        return { seeded, once, twice: await count(tx) };
       },
     );
-    const expected = { products: 12, names: 21, nutella: 'Nutella' };
+    const expected = { products: 12, imported: 12, names: 21, nutella: 'Nutella' };
     expect(counts).toEqual({ seeded: expected, once: expected, twice: expected });
+  });
+
+  it('keeps the imported subset at the full import: deltas never add, a full import prunes', async () => {
+    const products = await read();
+    const [kept, dropped] = [products.slice(0, 5), products.slice(5)];
+    const counts = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        await tx.execute(sql.raw(toSql(kept)));
+        const full = await count(tx);
+        await tx.execute(sql.raw(toSql(products, { delta: true })));
+        const delta = await count(tx);
+        const unselected = (
+          await tx.execute<{ n: number }>(
+            sql`select count(*)::int as n from app.off_products
+                where barcode in (select jsonb_array_elements(${JSON.stringify(dropped)}::jsonb) ->> 'code')`,
+          )
+        ).rows[0]!.n;
+        return { full: full.imported, delta: delta.imported, products: delta.products, unselected };
+      },
+    );
+    expect(counts).toEqual({ full: 5, delta: 5, products: 5, unselected: 0 });
   });
 });
