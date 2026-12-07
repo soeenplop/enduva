@@ -122,6 +122,7 @@ export interface TableCase {
     | 'training_load_recompute'
     | 'vo2max_readings'
     | 'vo2max_estimates'
+    | 'body_metrics'
     | 'routine_folders'
     | 'routines'
     | 'workouts'
@@ -362,6 +363,15 @@ export const TABLE_CASES: readonly TableCase[] = [
       enduva_api: { insert: true, set: 'value = value', delete: false },
       enduva_worker: { insert: false, set: undefined, delete: 'expired' },
     },
+  },
+  {
+    // Body metrics (task 3.3b): a synced table like the VO2max readings.
+    name: 'body_metrics',
+    newRow: (userId) =>
+      sql`(id, user_id, kind, value, measured_at, time_zone, source) values (gen_random_uuid(), ${userId}, 'weight', 80, now(), 'Europe/Berlin', 'manual')`,
+    freshUser: undefined,
+    seeded: 2,
+    access: { ...SYNCED_ACCESS, enduva_api: { ...SYNCED_ACCESS.enduva_api, set: 'value = value' } },
   },
   {
     // Written with the activity's load (API, import and recompute worker), removed when no estimate applies.

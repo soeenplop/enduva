@@ -106,7 +106,7 @@ Diary entries store a **nutrient snapshot**, so later changes to food data don't
 
 | Entity | Key fields |
 | --- | --- |
-| `body_metrics` | kind (`weight`/`body_fat`/`waist`/`vo2max`/`resting_hr`/…), value, measured_at, source (`manual`/`healthkit`), external_id |
+| `body_metrics` (synced) | kind (`weight` kg, `body_fat` %, circumferences in cm: `waist`/`hip`/`chest`/`neck`/`upper_arm`/`thigh`), value, measured_at, time_zone, source (`manual`/`healthkit`), external_id (the HealthKit sample UUID, unique per source, tombstones included). VO2max has its own tables (1.13) |
 
 ## Plans & coach
 

@@ -4,6 +4,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import type * as z from 'zod';
 
 import { activityEntity, analysedActivityEntity } from '../activities/activity-entity.js';
+import { bodyMetricEntity } from '../body/entity.js';
 import { DIARY_ENTITIES } from '../diary/entities.js';
 import { STRENGTH_ENTITIES } from '../strength/entities.js';
 import { vo2maxReadingEntity } from '../vo2max/reading-entity.js';
@@ -105,10 +106,17 @@ export const SYNC_ENTITIES: readonly SyncEntity[] = [
   vo2maxReadingEntity,
   ...STRENGTH_ENTITIES,
   ...DIARY_ENTITIES,
+  bodyMetricEntity,
 ];
 
 /** The production entities; with AI configured, a new activity also queues its analysis (task 1.9). */
 export const syncEntities = (ai: { readonly quota: number } | undefined): readonly SyncEntity[] =>
   ai === undefined
     ? SYNC_ENTITIES
-    : [analysedActivityEntity(ai.quota), vo2maxReadingEntity, ...STRENGTH_ENTITIES, ...DIARY_ENTITIES];
+    : [
+        analysedActivityEntity(ai.quota),
+        vo2maxReadingEntity,
+        ...STRENGTH_ENTITIES,
+        ...DIARY_ENTITIES,
+        bodyMetricEntity,
+      ];
