@@ -42,8 +42,8 @@ export class HevyController {
   }
 
   /**
-   * Checks the key with Hevy, then stores it and a new webhook token and queues a sync. No database connection is held
-   * while Hevy answers (`OwnTransactions`). Replaces an earlier key and token.
+   * Checks the session, then the key with Hevy, then stores it and a new webhook token and queues a sync. No database
+   * connection is held while Hevy answers (`OwnTransactions`). Replaces an earlier key and token.
    */
   @Put()
   @OwnTransactions()
@@ -57,6 +57,9 @@ export class HevyController {
     const { config } = this;
     if (config === undefined) throw new ProblemException('hevy_unavailable');
     const { apiKey } = parsed.data;
+    // A revoked session or an account being deleted gets its 401 before Enduva sends the key anywhere. The check runs
+    // again before the write, for a revocation while Hevy answers.
+    await withRequestUser(this.db, claims, () => Promise.resolve());
     try {
       await new HevyApi(config.apiUrl, apiKey).userId();
     } catch (error) {

@@ -51,7 +51,8 @@ export class HevyApi {
     }
     const { status } = response;
     if (!response.ok) {
-      await response.body?.cancel();
+      // Best effort: a body stream that already failed must not hide the status.
+      await response.body?.cancel().catch(() => undefined);
       if (status === 401 || status === 403) throw new HevyApiError('invalid_key', status);
       if (status === 404) throw new HevyApiError(notFound, status);
       if (status === 429) throw new HevyApiError('rate_limited', status);
