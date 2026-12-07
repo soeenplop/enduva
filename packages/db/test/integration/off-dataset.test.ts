@@ -46,8 +46,11 @@ const CHOCOLATE = {
 
 type Executor = Pick<Transaction, 'execute'>;
 let admin: Database;
+/** Writes products; a string is passed as raw JSON (for numbers JavaScript cannot hold, such as 1e400). */
 const upsert = (tx: Executor, products: unknown) =>
-  tx.execute<{ n: number }>(sql`select app.off_upsert_products(${JSON.stringify(products)}::jsonb) as n`);
+  tx.execute<{ n: number }>(
+    sql`select app.off_upsert_products(${typeof products === 'string' ? products : JSON.stringify(products)}::jsonb) as n`,
+  );
 const stored = async (tx: Executor, barcode: string) =>
   (
     await tx.execute<{
@@ -119,6 +122,37 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
         servings: [],
       },
     });
+  });
+
+  it('skips unusable products without rolling back the valid ones in the batch', async () => {
+    const result = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        const batch = JSON.stringify([
+          {
+            code: '2999000000079',
+            product_name: 'Haferdrink',
+            quantity: '1 l',
+            serving_quantity: 250,
+            serving_quantity_unit: 'ml',
+            nutriments: { 'energy-kcal_100g': 'HUGE', fat_100g: 1.5 },
+          },
+          { code: '2999000000086', product_name_de: '\t\n ', product_name_en: 'Oats', serving_quantity: 40 },
+          { product_name: 'No code' },
+          { code: null, product_name: 'Null code' },
+          { code: '2999000000093', product_name: ' \t\n' },
+        ]).replace('"HUGE"', '1e400');
+        const { rows } = await upsert(tx, batch);
+        return { n: rows[0]?.n, drink: await stored(tx, '2999000000079'), oats: await stored(tx, '2999000000086') };
+      },
+    );
+    expect(result).toMatchObject({
+      n: 2,
+      // A volume serving has no known mass, so it is dropped; an out-of-range number is missing.
+      drink: { basis: 'ml', values: { fat: 1.5 }, servings: [] },
+      oats: { basis: 'g', names: { en: 'Oats' }, servings: ['portion 40.00'] },
+    });
+    expect(result.drink?.values).toEqual({ fat: 1.5 });
   });
 
   it('replaces a product on a second write, also its names and servings', async () => {

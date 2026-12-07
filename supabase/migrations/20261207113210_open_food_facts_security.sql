@@ -8,12 +8,14 @@
 -- making the alterations, linked from the data-sources page):
 --   * barcode: digits only; 9 to 12 digits are zero-padded to EAN-13 (UPC-A), as OFF stores them;
 --   * names: `product_name_de`/`_en`, else `product_name` for the product's own language (de or en), else
---     `product_name` as the English name; whitespace collapsed, at most 200 characters;
+--     `product_name` as the English name; whitespace collapsed and trimmed (a blank name counts as missing), at most
+--     200 characters;
 --   * brand: the first of `brands`; quantity as printed; basis `ml` when the quantity is a volume, else `g`;
 --   * nutrients per 100 g/ml (`<name>_100g`): a value that is no number or out of range is dropped (missing, never
 --     0); energy in kcal is derived from kJ (÷ 4.184) when only kJ is given, and the other way round; alcohol, which
 --     OFF gives in % vol, is converted to g (× 0.789); nothing for products marked "no nutrition data";
---   * serving: `serving_quantity` in g or ml as a `portion`.
+--   * serving: `serving_quantity` as a `portion`, only when it is in g and the product's basis is g (a volume serving
+--     is dropped: its mass is unknown).
 
 alter table app.off_products owner to enduva_owner;
 alter table app.off_products enable row level security;
@@ -50,14 +52,14 @@ create function app.off_number(p_value jsonb, p_max float8) returns float8
   parallel safe
   set search_path = pg_catalog, pg_temp
   as $$
-    select v from (
+    select v::float8 from (
       select case
-        when jsonb_typeof(p_value) = 'number' then (p_value #>> '{}')::float8
+        when jsonb_typeof(p_value) = 'number' then (p_value #>> '{}')::numeric
         when jsonb_typeof(p_value) = 'string' and p_value #>> '{}' ~ '^\s*[0-9]{1,6}([.,][0-9]{1,6})?\s*$'
-          then replace(btrim(p_value #>> '{}'), ',', '.')::float8
+          then replace(btrim(p_value #>> '{}'), ',', '.')::numeric
       end as v
     ) s
-    where v >= 0 and v <= p_max
+    where v >= 0 and v <= p_max::numeric
   $$;
 
 -- One OFF product (API or dump JSON) as the row we store, or null if it has no valid barcode or no name.
@@ -69,16 +71,17 @@ create function app.off_normalise(p jsonb) returns jsonb
   as $$
   declare
     v_code text := btrim(p ->> 'code');
-    v_any text := left(nullif(regexp_replace(btrim(p ->> 'product_name'), '\s+', ' ', 'g'), ''), 200);
-    v_de text := left(nullif(regexp_replace(btrim(p ->> 'product_name_de'), '\s+', ' ', 'g'), ''), 200);
-    v_en text := left(nullif(regexp_replace(btrim(p ->> 'product_name_en'), '\s+', ' ', 'g'), ''), 200);
+    v_any text := left(nullif(btrim(regexp_replace(p ->> 'product_name', '\s+', ' ', 'g')), ''), 200);
+    v_de text := left(nullif(btrim(regexp_replace(p ->> 'product_name_de', '\s+', ' ', 'g')), ''), 200);
+    v_en text := left(nullif(btrim(regexp_replace(p ->> 'product_name_en', '\s+', ' ', 'g')), ''), 200);
     v_quantity text := left(nullif(btrim(p ->> 'quantity'), ''), 100);
     v_n jsonb := case when jsonb_typeof(p -> 'nutriments') = 'object' then p -> 'nutriments' else '{}' end;
     v_kcal float8;
     v_kj float8;
     v_serving float8;
+    v_basis text;
   begin
-    if jsonb_typeof(p) <> 'object' or v_code !~ '^[0-9]{8,14}$' then
+    if jsonb_typeof(p) is distinct from 'object' or v_code is null or v_code !~ '^[0-9]{8,14}$' then
       return null;
     end if;
     if length(v_code) between 9 and 12 then
@@ -99,17 +102,18 @@ create function app.off_normalise(p jsonb) returns jsonb
     v_kj := app.off_number(v_n -> 'energy-kj_100g', 3800);
     v_kcal := coalesce(v_kcal, round((v_kj / 4.184)::numeric, 1)::float8);
     v_kj := coalesce(v_kj, round((v_kcal * 4.184)::numeric, 1)::float8);
-    if coalesce(lower(p ->> 'serving_quantity_unit'), 'g') in ('g', 'ml') then
+    v_basis := case
+      when lower(p ->> 'product_quantity_unit') = 'ml' or v_quantity ~* '[0-9]\s*(ml|cl|dl|l)\M' then 'ml'
+      else 'g'
+    end;
+    if v_basis = 'g' and coalesce(lower(btrim(p ->> 'serving_quantity_unit')), 'g') = 'g' then
       v_serving := nullif(app.off_number(p -> 'serving_quantity', 5000), 0);
     end if;
     return jsonb_build_object(
       'barcode', v_code,
       'brand', left(nullif(btrim(split_part(p ->> 'brands', ',', 1)), ''), 100),
       'quantity', v_quantity,
-      'basis', case
-        when lower(p ->> 'product_quantity_unit') = 'ml' or v_quantity ~* '[0-9]\s*(ml|cl|dl|l)\M' then 'ml'
-        else 'g'
-      end,
+      'basis', v_basis,
       'completeness', app.off_number(p -> 'completeness', 1),
       'name_de', v_de,
       'name_en', v_en,
