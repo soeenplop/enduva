@@ -138,6 +138,47 @@ values are kept, not their origin and reference columns; traces (`TR`) and value
 quantification limit become 0 with a qualifier; English search aliases are added (e.g. "Whole grain bread" for
 "Wholemeal bread"); typical servings are ours ([`seed/bls/servings.json`](seed/bls/servings.json)).
 
+## Open Food Facts dataset
+
+The Open Food Facts dataset (`app.off_*`, task 3.2) holds packaged products by barcode from
+[Open Food Facts](https://world.openfoodfacts.org) ("© Open Food Facts contributors", database under
+[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), contents under
+[DbCL 1.0](https://opendatacommons.org/licenses/dbcl/1-0/)). It is filled two ways, both through
+`app.off_upsert_products()`, so OFF data is normalised the same way everywhere (the function's migration,
+`…_open_food_facts_security.sql`, documents every change we make; it and this script are the method of our
+alterations that the data-sources page offers under ODbL 4.6):
+
+- **Barcode lookup** (API, task 3.2): a barcode the dataset doesn't have, or has for more than 30 days, is fetched from
+  the OFF API and cached.
+- **DACH import** (optional, this script): [`scripts/import-off.mjs`](scripts/import-off.mjs) streams the OFF JSONL
+  dump (~14 GB gzipped, millions of products) or a daily delta file and keeps the products sold in Germany, Austria
+  or Switzerland that have energy and the three macros per 100 g/ml, the most scanned first, up to `--limit`. It
+  fails on a corrupt or truncated download (gzip checks every member), on more than 1 in 10,000 malformed lines, or
+  on a `--sha256` mismatch, and only then writes. It upserts by barcode and never deletes.
+
+Size: about 1.1 KB per product in Postgres with indexes (measured with 20,000 products), so the default limit of
+50,000 is about 60 MB, which fits the Free plan's 500 MB next to everything else (T13a). On Pro (8 GB) a limit of
+300,000 (about 350 MB) covers nearly all DACH products with nutrition data. The dry run prints the estimate.
+
+```sh
+# Dry run (default): stream, filter and print what would be imported, writing nothing.
+node packages/db/scripts/import-off.mjs
+# Operator, once per environment, then weekly with the newest delta files of
+# https://static.openfoodfacts.org/data/delta/index.txt (--source <delta url>). Never from CI.
+OFF_DATABASE_URL='<direct connection string of the migration role>' node packages/db/scripts/import-off.mjs --apply
+# or write the SQL and apply it with psql -v ON_ERROR_STOP=1 -f off.sql:
+node packages/db/scripts/import-off.mjs --out off.sql
+```
+
+Locally, `db:reset` loads 12 real OFF products from [`test/fixtures/off/products.jsonl`](test/fixtures/off) via the
+generated seed `supabase/seeds/off-fixture.sql`. After changing the script or the fixture, regenerate it; a unit test
+fails while it is stale:
+
+```sh
+node packages/db/scripts/import-off.mjs --source packages/db/test/fixtures/off/products.jsonl \
+  --out supabase/seeds/off-fixture.sql
+```
+
 ## Querying
 
 ```ts

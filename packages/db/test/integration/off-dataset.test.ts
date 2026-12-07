@@ -1,8 +1,12 @@
 // Open Food Facts dataset (task 3.2): readable by every runtime role, never written directly by them. The API writes it
 // only through app.off_upsert_products(), which normalises OFF product JSON (missing nutrients stay missing).
+import { readFileSync } from 'node:fs';
+import { Readable } from 'node:stream';
+
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { readProducts, toSql } from '../../scripts/import-off.mjs';
 import { type Database, type Transaction, withUserTx, withWorkerTx } from '../../src/index.js';
 import {
   ACTORS,
@@ -234,5 +238,34 @@ describe('OFF writes by the runtime roles', () => {
     } finally {
       await worker.$client.end();
     }
+  });
+});
+
+describe('OFF importer', () => {
+  it('is idempotent, and the local seed holds the fixture', async () => {
+    const { products } = await readProducts(
+      Readable.from(readFileSync(new URL('../fixtures/off/products.jsonl', import.meta.url), 'utf8')),
+      { countries: ['germany'], limit: 100 },
+    );
+    const counts = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        const count = async () =>
+          (
+            await tx.execute<{ products: number; names: number; nutella: string | null }>(
+              sql`select (select count(*)::int from app.off_products where barcode not like '2999%') as products,
+                         (select count(*)::int from app.off_translations where barcode not like '2999%') as names,
+                         (select name from app.off_translations where barcode = '3017620422003' and locale = 'de') as nutella`,
+            )
+          ).rows[0];
+        const seeded = await count();
+        await tx.execute(sql.raw(toSql(products)));
+        const once = await count();
+        await tx.execute(sql.raw(toSql(products)));
+        return { seeded, once, twice: await count() };
+      },
+    );
+    const expected = { products: 12, names: 21, nutella: 'Nutella' };
+    expect(counts).toEqual({ seeded: expected, once: expected, twice: expected });
   });
 });
