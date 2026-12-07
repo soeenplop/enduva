@@ -1,0 +1,134 @@
+[
+  {
+    "id": "b459cba5-cd6d-463c-abd6-54f8eafcadcb",
+    "title": "Push Day 💪",
+    "routine_id": null,
+    "description": "Pushed myself to the limit today!",
+    "start_time": "2026-11-30T17:00:00+00:00",
+    "end_time": "2026-11-30T18:05:00+00:00",
+    "updated_at": "2026-11-30T18:06:12.341Z",
+    "created_at": "2026-11-30T18:06:12.341Z",
+    "media": [],
+    "exercises": [
+      {
+        "index": 0,
+        "title": "Bench Press (Barbell)",
+        "notes": "Paid closer attention to form today.",
+        "exercise_template_id": "79D0BB3A",
+        "superset_id": null,
+        "sets": [
+          {
+            "index": 0,
+            "type": "warmup",
+            "weight_kg": 40,
+            "reps": 12,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          },
+          {
+            "index": 1,
+            "type": "normal",
+            "weight_kg": 80,
+            "reps": 8,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": 8.5,
+            "custom_metric": null
+          },
+          {
+            "index": 2,
+            "type": "failure",
+            "weight_kg": 80,
+            "reps": 6,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": 10,
+            "custom_metric": null
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "title": "Lateral Raise (Dumbbell)",
+        "notes": "",
+        "exercise_template_id": "422B08F1",
+        "superset_id": 0,
+        "sets": [
+          {
+            "index": 0,
+            "type": "normal",
+            "weight_kg": 10,
+            "reps": 15,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          },
+          {
+            "index": 1,
+            "type": "dropset",
+            "weight_kg": 6,
+            "reps": 12,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Landmine Press",
+        "notes": null,
+        "exercise_template_id": "2f5c1a1e-8f0b-4a6a-9b8f-1c2d3e4f5a6b",
+        "superset_id": 0,
+        "sets": [
+          {
+            "index": 0,
+            "type": "normal",
+            "weight_kg": 20,
+            "reps": 10,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": 7,
+            "custom_metric": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "efe6801c-4aee-4959-bcdd-fca3f272821b",
+    "title": "Core",
+    "routine_id": null,
+    "description": null,
+    "start_time": "2026-11-28T07:30:00+00:00",
+    "end_time": "2026-11-28T07:50:00+00:00",
+    "updated_at": "2026-11-28T07:51:00.000Z",
+    "created_at": "2026-11-28T07:51:00.000Z",
+    "media": [],
+    "exercises": [
+      {
+        "index": 0,
+        "title": "Plank",
+        "notes": null,
+        "exercise_template_id": "C6C9B8A0",
+        "superset_id": null,
+        "sets": [
+          {
+            "index": 0,
+            "type": "normal",
+            "weight_kg": null,
+            "reps": null,
+            "distance_meters": null,
+            "duration_seconds": 90,
+            "rpe": null,
+            "custom_metric": null
+          }
+        ]
+      }
+    ]
+  }
+]
