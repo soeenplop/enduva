@@ -408,8 +408,8 @@ export const openApiDocument = createDocument(
           responses: {
             '200': { description: 'Sync queued. No body', headers: z.object({ 'Cache-Control': noStore }) },
             '401': problem('`unauthorized`: unknown webhook or wrong token'),
+            '413': problem('`payload_too_large`: a body over 1 KiB'),
             '429': throttled,
-            '503': problem('`database_unavailable`'),
             default: problem('Any other error'),
           },
         },
