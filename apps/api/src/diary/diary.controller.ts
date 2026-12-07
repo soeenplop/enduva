@@ -6,6 +6,7 @@ import {
   type DiaryEntry,
   type DiaryNutrients,
   type DiaryRecentList,
+  type DiaryTotals,
   DiaryRecentsQuery,
   type FavouriteFood,
   type FavouriteFoodList,
@@ -19,11 +20,12 @@ import { RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
 import { crudController, itemController } from '../strength/routines.controller.js';
 import { resource } from '../strength/synced-resource.js';
-import type { SyncRow } from '../sync/entity.js';
+import { healthDataVisible, type SyncRow } from '../sync/entity.js';
 import { customFoodEntity, diaryEntryEntity, favouriteFoodEntity, waterEntryEntity } from './entities.js';
 
 // REST view of the nutrition diary (task 3.3) for the web. Devices write through the sync push (ADR-0004); writes
-// here have the same semantics. Like workouts, reads and deletes work without the health-data consent.
+// here have the same semantics. Reading diary and water entries needs the health-data consent, as their sync does;
+// deletes work without it.
 
 const DEFAULT_RECENTS = 20;
 const NUTRIENT_FIELDS = [
@@ -40,14 +42,19 @@ const NUTRIENT_FIELDS = [
   'alcohol',
 ] as const satisfies readonly (keyof DiaryNutrients)[];
 
+/** Diary data is health data: hidden while the user has no active `health_data` consent (task 0.13a). */
+async function requireHealthData(tx: Transaction): Promise<void> {
+  if (!(await healthDataVisible(tx))) throw new ProblemException('consent_required');
+}
+
 /** Sum of the snapshots, per field; null where no entry has a value. */
-function totals(entries: readonly DiaryEntry[]): DiaryNutrients {
+function totals(entries: readonly DiaryEntry[]): DiaryTotals {
   const sum = (field: keyof DiaryNutrients) =>
     entries.reduce<number | null>((total, e) => {
       const value = e.nutrients[field];
       return value === null || value === undefined ? total : (total ?? 0) + value;
     }, null);
-  return Object.fromEntries(NUTRIENT_FIELDS.map((field) => [field, sum(field)])) as DiaryNutrients;
+  return Object.fromEntries(NUTRIENT_FIELDS.map((field) => [field, sum(field)])) as DiaryTotals;
 }
 
 @Controller('custom-foods')
@@ -75,6 +82,7 @@ export class DiaryController {
   @Header('Cache-Control', 'no-store')
   async day(@RequestTx() tx: Transaction, @Param('date') date: string): Promise<DiaryDay> {
     if (!z.iso.date().safeParse(date).success) throw new ProblemException('bad_request');
+    await requireHealthData(tx);
     const { rows: entryRows } = await tx.execute<{ row: SyncRow }>(
       sql`select to_jsonb(t) as row from app.diary_entries t where t.date = ${date} and t.deleted_at is null
           order by array_position(array['breakfast', 'lunch', 'dinner', 'snack'], t.meal), t.created_at, t.id`,
@@ -100,6 +108,7 @@ export class DiaryController {
   async recents(@RequestTx() tx: Transaction, @Query() query: unknown): Promise<DiaryRecentList> {
     const parsed = DiaryRecentsQuery.safeParse(query);
     if (!parsed.success) throw new ProblemException('bad_request');
+    await requireHealthData(tx);
     const { rows } = await tx.execute<{ row: SyncRow }>(
       sql`select row from (
             select distinct on (t.food_source, t.food_ref) to_jsonb(t) as row, t.created_at

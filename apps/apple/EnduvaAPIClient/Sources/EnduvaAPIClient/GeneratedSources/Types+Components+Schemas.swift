@@ -4914,10 +4914,8 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/DiaryDay/water`.
             public var water: [Components.Schemas.WaterEntry]
-            /// Sum of the entries’ snapshots; null where no entry has a value
-            ///
             /// - Remark: Generated from `#/components/schemas/DiaryDay/totals`.
-            public var totals: Components.Schemas.DiaryNutrientsOutput
+            public var totals: Components.Schemas.DiaryTotals
             /// - Remark: Generated from `#/components/schemas/DiaryDay/waterMl`.
             public var waterMl: Swift.Double
             /// Creates a new `DiaryDay`.
@@ -4926,13 +4924,13 @@ extension Components {
             ///   - date: The day in the user’s time zone
             ///   - entries: By meal, then in logging order
             ///   - water: In logging order
-            ///   - totals: Sum of the entries’ snapshots; null where no entry has a value
+            ///   - totals:
             ///   - waterMl:
             public init(
                 date: Swift.String,
                 entries: [Components.Schemas.DiaryEntry],
                 water: [Components.Schemas.WaterEntry],
-                totals: Components.Schemas.DiaryNutrientsOutput,
+                totals: Components.Schemas.DiaryTotals,
                 waterMl: Swift.Double
             ) {
                 self.date = date
@@ -4947,6 +4945,83 @@ extension Components {
                 case water
                 case totals
                 case waterMl
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DiaryTotals`.
+        public struct DiaryTotals: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DiaryTotals/energyKcal`.
+            public var energyKcal: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryTotals/energyKj`.
+            public var energyKj: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryTotals/protein`.
+            public var protein: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryTotals/fat`.
+            public var fat: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryTotals/saturatedFat`.
+            public var saturatedFat: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryTotals/carbohydrate`.
+            public var carbohydrate: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryTotals/sugar`.
+            public var sugar: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryTotals/fibre`.
+            public var fibre: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryTotals/salt`.
+            public var salt: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryTotals/water`.
+            public var water: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DiaryTotals/alcohol`.
+            public var alcohol: Swift.Double?
+            /// Creates a new `DiaryTotals`.
+            ///
+            /// - Parameters:
+            ///   - energyKcal:
+            ///   - energyKj:
+            ///   - protein:
+            ///   - fat:
+            ///   - saturatedFat:
+            ///   - carbohydrate:
+            ///   - sugar:
+            ///   - fibre:
+            ///   - salt:
+            ///   - water:
+            ///   - alcohol:
+            public init(
+                energyKcal: Swift.Double? = nil,
+                energyKj: Swift.Double? = nil,
+                protein: Swift.Double? = nil,
+                fat: Swift.Double? = nil,
+                saturatedFat: Swift.Double? = nil,
+                carbohydrate: Swift.Double? = nil,
+                sugar: Swift.Double? = nil,
+                fibre: Swift.Double? = nil,
+                salt: Swift.Double? = nil,
+                water: Swift.Double? = nil,
+                alcohol: Swift.Double? = nil
+            ) {
+                self.energyKcal = energyKcal
+                self.energyKj = energyKj
+                self.protein = protein
+                self.fat = fat
+                self.saturatedFat = saturatedFat
+                self.carbohydrate = carbohydrate
+                self.sugar = sugar
+                self.fibre = fibre
+                self.salt = salt
+                self.water = water
+                self.alcohol = alcohol
+            }
+            public enum CodingKeys: String, CodingKey {
+                case energyKcal
+                case energyKj
+                case protein
+                case fat
+                case saturatedFat
+                case carbohydrate
+                case sugar
+                case fibre
+                case salt
+                case water
+                case alcohol
             }
         }
         /// - Remark: Generated from `#/components/schemas/DiaryRecentList`.

@@ -18,7 +18,8 @@ import { type SQL, sql } from 'drizzle-orm';
 import type { Response } from 'express';
 
 import { RequestTx } from '../db/request-transaction.js';
-import type { SyncEntity } from '../sync/entity.js';
+import { ProblemException } from '../problem/problem.js';
+import { healthDataVisible, type SyncEntity } from '../sync/entity.js';
 import { routineEntity, routineFolderEntity } from './entities.js';
 import { create, listLive, readLive, remove, replace, resource } from './synced-resource.js';
 
@@ -35,6 +36,8 @@ export function itemController<T>(entity: SyncEntity) {
       @Param('id', new ParseUUIDPipe()) id: string,
       @Res({ passthrough: true }) res: Response,
     ): Promise<T> {
+      // Health data stays hidden after the consent is withdrawn, like in sync (task 0.13a).
+      if (entity.healthData === true && !(await healthDataVisible(tx))) throw new ProblemException('consent_required');
       return resource<T>(entity, await readLive(tx, entity, id, res));
     }
 

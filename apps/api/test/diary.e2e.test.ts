@@ -178,6 +178,47 @@ describe.skipIf(auth === undefined)('diary API (e2e, local Supabase)', () => {
     ]);
   });
 
+  it('hides diary and water entries after the health-data consent is withdrawn, and still deletes them', async () => {
+    const user = await newUser();
+    const logged = DiaryEntry.parse(
+      (
+        await http(app)
+          .post('/v1/diary/entries')
+          .set(as(user))
+          .send(entry({ foodSource: 'bls', foodRef: 'B100000', name: 'Vollkornbrot', amount: 50, amountUnit: 'g' }))
+      ).body,
+    );
+    const water = await http(app).post('/v1/diary/water').set(as(user)).send({ date: '2026-12-07', amountMl: 250 });
+    const revoked = await http(app)
+      .put('/v1/me/consents/health_data')
+      .set(as(user))
+      .send({ granted: false, source: 'web' });
+    expect(revoked.status).toBe(200);
+
+    for (const path of [
+      '/v1/diary/days/2026-12-07',
+      '/v1/diary/recents',
+      `/v1/diary/entries/${logged.id}`,
+      `/v1/diary/water/${water.body.id}`,
+    ]) {
+      const res = await http(app).get(path).set(as(user));
+      expect([path, res.status, res.body.code]).toEqual([path, 403, 'consent_required']);
+    }
+    const deleted = await http(app).delete(`/v1/diary/entries/${logged.id}`).set(as(user)).set('if-match', '"1"');
+    expect(deleted.status).toBe(204);
+  });
+
+  it('sums day totals beyond one entry’s limits', async () => {
+    const user = await newUser();
+    for (let i = 0; i < 2; i++)
+      await http(app)
+        .post('/v1/diary/entries')
+        .set(as(user))
+        .send(entry({ nutrients: { energyKcal: 60_000 } }));
+    const day = DiaryDay.parse((await http(app).get('/v1/diary/days/2026-12-07').set(as(user))).body);
+    expect(day.totals.energyKcal).toBe(120_000);
+  });
+
   it("keeps custom foods private: another user can't read, list, replace or delete them", async () => {
     const [owner, other] = [await newUser(false), await newUser(false)];
     const { id } = CustomFood.parse((await http(app).post('/v1/custom-foods').set(as(owner)).send(food)).body);

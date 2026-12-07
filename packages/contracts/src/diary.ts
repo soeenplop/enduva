@@ -130,12 +130,31 @@ export type DiaryEntry = z.output<typeof DiaryEntry>;
 export const WaterEntry = z.object({ ...synced, ...WaterEntryData.shape }).meta({ id: 'WaterEntry' });
 export type WaterEntry = z.output<typeof WaterEntry>;
 
+const total = z.number().min(0).nullable();
+/** Sums of the entries' snapshots, without the per-entry caps; null where no entry has a value. */
+export const DiaryTotals = z
+  .object({
+    energyKcal: total,
+    energyKj: total,
+    protein: total,
+    fat: total,
+    saturatedFat: total,
+    carbohydrate: total,
+    sugar: total,
+    fibre: total,
+    salt: total,
+    water: total,
+    alcohol: total,
+  })
+  .meta({ id: 'DiaryTotals' });
+export type DiaryTotals = z.output<typeof DiaryTotals>;
+
 export const DiaryDay = z
   .object({
     date: localDate,
     entries: z.array(DiaryEntry).meta({ description: 'By meal, then in logging order' }),
     water: z.array(WaterEntry).meta({ description: 'In logging order' }),
-    totals: DiaryNutrients.meta({ description: 'Sum of the entries’ snapshots; null where no entry has a value' }),
+    totals: DiaryTotals,
     waterMl: z.number(),
   })
   .meta({ id: 'DiaryDay' });

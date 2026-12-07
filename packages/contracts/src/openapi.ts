@@ -255,13 +255,17 @@ const favouriteFoodPaths = {
     put: { ...favouritePaths.item.put, responses: { ...favouritePaths.item.put.responses, ...alreadyFavourite } },
   },
 } satisfies Record<string, ZodOpenApiPathItemObject>;
-/** Diary and water entries are health data: writes need the `health_data` consent. No list: read them by day. */
+/** Diary and water entries are health data: reads and writes need the `health_data` consent. No list: by day. */
 function healthDataItemPaths(name: string, data: z.ZodType, one: z.ZodType) {
   const { collection, item } = syncedCrudPaths(name, data, one, z.never());
   const consent = { '403': problem('`consent_required`: no active `health_data` consent') };
   return {
     collection: { post: { ...collection.post, responses: { ...collection.post.responses, ...consent } } },
-    item: { ...item, put: { ...item.put, responses: { ...item.put.responses, ...consent } } },
+    item: {
+      ...item,
+      get: { ...item.get, responses: { ...item.get.responses, ...consent } },
+      put: { ...item.put, responses: { ...item.put.responses, ...consent } },
+    },
   } satisfies Record<string, ZodOpenApiPathItemObject>;
 }
 const diaryEntryPaths = healthDataItemPaths('DiaryEntry', DiaryEntryData, DiaryEntry);
@@ -832,6 +836,7 @@ export const openApiDocument = createDocument(
           responses: {
             '200': json('The day (empty if nothing was logged)', DiaryDay, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid date'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
             ...authenticatedErrors,
           },
         },
@@ -844,6 +849,7 @@ export const openApiDocument = createDocument(
           responses: {
             '200': json('Most recent first', DiaryRecentList, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid limit'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
             ...authenticatedErrors,
           },
         },
