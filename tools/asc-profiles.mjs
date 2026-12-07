@@ -178,7 +178,7 @@ async function main([plistPath, xcconfigPath, ...entitlementArgs]) {
       );
     }
     if (needed.length) {
-      const enabled = await call('GET', `/bundleIds/${bundleIdId}/bundleIdCapabilities?limit=200`);
+      const enabled = await call('GET', `/bundleIds/${bundleIdId}/bundleIdCapabilities`);
       const have = new Set(enabled.data.map((c) => c.attributes.capabilityType));
       const missing = needed.filter((c) => !have.has(c));
       if (missing.length) {
