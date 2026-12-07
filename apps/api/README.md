@@ -267,7 +267,7 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   connection with that webhook id and the presented token's SHA-256 in one statement (`app.queue_hevy_webhook_sync`),
   answering `200` at once; the body is ignored, the job fetches what changed. An unknown webhook or a wrong token is `401`, and Hevy removes a webhook after its retries fail. Hevy's
   webhook reports new workouts only, so the worker also queues every hour the syncs that are due (never synced, or not
-  for 6 hours; with the `health_data` consent; not after `invalid_key`; `app.due_hevy_syncs`): changes and deletes made in Hevy arrive within about 7 hours.
+  for 6 hours; with the `health_data` consent; not after `invalid_key`; `app.queue_due_hevy_syncs`, which also skips accounts being deleted): changes and deletes made in Hevy arrive within about 7 hours.
 
 ## Error tracking
 

@@ -393,13 +393,14 @@ export const HEVY_SYNC_MAX_AGE_HOURS = 6;
 const HEVY_POLL_BATCH = 1000;
 
 /**
- * The users whose sync is due, least recently synced first: never synced, or not for `HEVY_SYNC_MAX_AGE_HOURS`, with an
- * active health-data consent (app.due_hevy_syncs). A refused key waits for the user to connect again.
+ * Queues the syncs that are due and returns those users, least recently synced first: never synced, or not for
+ * `HEVY_SYNC_MAX_AGE_HOURS`, with an active health-data consent (app.queue_due_hevy_syncs, which checks the account and
+ * inserts the jobs in one statement). A refused key waits for the user to connect again.
  */
-export async function dueHevySyncs(db: Database): Promise<string[]> {
+export async function queueDueHevySyncs(db: Database, limit = HEVY_POLL_BATCH): Promise<string[]> {
   return withWorkerScanTx(db, async (tx) => {
     const { rows } = await tx.execute<{ user_id: string }>(
-      sql`select user_id from app.due_hevy_syncs(${HEVY_SYNC_MAX_AGE_HOURS}, ${HEVY_POLL_BATCH}) as user_id`,
+      sql`select user_id from app.queue_due_hevy_syncs(${HEVY_SYNC_MAX_AGE_HOURS}, ${limit}) as user_id`,
     );
     return rows.map((row) => row.user_id);
   });

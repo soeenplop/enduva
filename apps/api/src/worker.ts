@@ -46,11 +46,11 @@ import { analysePending } from './ai/training/analysis.js';
 import { allObjects, purgeSync } from './sync/purge.js';
 import { hevyConfig } from './hevy/hevy-config.js';
 import {
-  dueHevySyncs,
   handleHevySyncJob,
   HEVY_POLL_INTERVAL_MS,
   HEVY_QUEUE,
   type HevySyncJobData,
+  queueDueHevySyncs,
 } from './hevy/sync.js';
 import { HevyApiError } from './hevy/hevy-api.js';
 
@@ -214,14 +214,12 @@ if (hevy !== undefined) {
       logger.info({ jobId: job.id, outcome }, 'Hevy sync processed');
     },
   );
-  // The poll: syncs that are due (Hevy's webhook reports new workouts only), one waiting job per user. No user id in
-  // the log.
+  // The poll: syncs that are due (Hevy's webhook reports new workouts only), one waiting job per user, queued in SQL
+  // so that a purged account gets none. No user id in the log.
   const pollHevy = async (): Promise<void> => {
     try {
-      let queued = 0;
-      for (const userId of await dueHevySyncs(db))
-        if ((await boss.send(HEVY_QUEUE, { userId }, { singletonKey: userId })) !== null) queued += 1;
-      if (queued > 0) logger.info({ queued }, 'Hevy syncs queued');
+      const due = (await queueDueHevySyncs(db)).length;
+      if (due > 0) logger.info({ due }, 'Hevy syncs due');
     } catch (error) {
       logger.error({ err: safeError(error) }, 'Hevy poll failed, retrying on the next run');
       captureError(error);

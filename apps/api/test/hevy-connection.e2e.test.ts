@@ -10,7 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { decryptApiKey, hevyConfig, webhookTokenHash } from '../src/hevy/hevy-config.js';
 import { HEVY_WEBHOOK_LIMIT, HEVY_WEBHOOK_MAX_BYTES } from '../src/hevy/hevy-webhook.controller.js';
-import { dueHevySyncs } from '../src/hevy/sync.js';
+import { queueDueHevySyncs } from '../src/hevy/sync.js';
 import { type FakeHevy, startFakeHevy } from './hevy-fake.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
@@ -241,8 +241,10 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
     await set(synced, sql`synced_at = now() - interval '1 hour'`);
     await set(refused, sql`sync_error = 'invalid_key'`);
 
-    const due = await dueHevySyncs(worker);
+    await clearJobs(fresh.userId);
+    const due = await queueDueHevySyncs(worker);
     expect(due).toEqual(expect.arrayContaining([fresh.userId, stale.userId]));
+    expect(await jobs(fresh.userId)).toEqual([{ state: 'created', singleton_key: fresh.userId }]);
     expect(due).not.toContain(synced.userId);
     expect(due).not.toContain(refused.userId);
   });
@@ -261,11 +263,62 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
         );
         await tx.execute(sql`update app.hevy_connections set synced_at = now() - interval '7 hours'
                              where user_id = ${stale!.userId}`);
-        const { rows } = await tx.execute<{ user_id: string }>(sql`select app.due_hevy_syncs(6, 2) as user_id`);
+        const { rows } = await tx.execute<{ user_id: string }>(sql`select app.queue_due_hevy_syncs(6, 2) as user_id`);
         throw new Rollback(rows.map((row) => row.user_id));
       })
       .catch((error: unknown) => (error instanceof Rollback ? error.due : Promise.reject(error)));
     expect(due).toEqual([eligible!.userId, stale!.userId]);
+  });
+
+  /** Runs `hold` in a transaction on its own connection, then `during` while it is open; commits or rolls back after. */
+  async function whileHeld<T>(hold: string, params: unknown[], during: () => Promise<T>, end: 'commit' | 'rollback') {
+    const client = await admin.$client.connect();
+    try {
+      await client.query('begin');
+      await client.query(hold, params);
+      const pending = during();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await client.query(end);
+      return await pending;
+    } finally {
+      client.release();
+    }
+  }
+
+  it('answers the webhook at once while a sync holds the connection row', async () => {
+    const session = await user();
+    const { webhookAuthorization } = (await connect(session, { apiKey: KEY })).body as { webhookAuthorization: string };
+    const webhookId = (await stored(session.userId))[0]!.webhook_id;
+    await clearJobs(session.userId);
+    const answered = await whileHeld(
+      'select from app.hevy_connections where user_id = $1 for update',
+      [session.userId],
+      async () => {
+        const started = Date.now();
+        const response = await webhook(webhookId, webhookAuthorization);
+        return { status: response.status, ms: Date.now() - started };
+      },
+      'rollback',
+    );
+    expect(answered.status).toBe(200);
+    expect(answered.ms).toBeLessThan(300);
+    expect(await jobs(session.userId)).toEqual([{ state: 'created', singleton_key: session.userId }]);
+  });
+
+  it('queues no poll job for an account whose purge commits meanwhile', async () => {
+    const session = await user();
+    expect((await connect(session, { apiKey: KEY })).status).toBe(200);
+    await consent([session]);
+    await clearJobs(session.userId);
+    // The purge's transaction: clear the user's jobs, delete the profile. The poll waits for it, then finds nothing.
+    const due = await whileHeld(
+      'delete from app.profiles where user_id = $1',
+      [session.userId],
+      () => queueDueHevySyncs(worker),
+      'commit',
+    );
+    expect(due).not.toContain(session.userId);
+    expect(await jobs(session.userId)).toEqual([]);
   });
 
   it("refuses a webhook body over the limit, and throttles Hevy's calls", async () => {
