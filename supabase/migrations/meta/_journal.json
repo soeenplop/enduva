@@ -421,6 +421,27 @@
       "when": 1796643223917,
       "tag": "20261207113343_hevy_connections_security",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796657575328,
+      "tag": "20261207153255_off_search_key",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796657576853,
+      "tag": "20261207153256_open_food_facts",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1796657578353,
+      "tag": "20261207153258_open_food_facts_security",
+      "breakpoints": true
     }
   ]
 }

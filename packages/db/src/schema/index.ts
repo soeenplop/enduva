@@ -69,6 +69,11 @@ export {
   blsTranslations,
   foodLocales,
   foodSources,
+  offBases,
+  offNutrients,
+  offProducts,
+  offServings,
+  offTranslations,
   servingUnits,
 } from './food.js';
 export { hevyConnections, hevySyncErrors } from './hevy.js';
