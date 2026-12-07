@@ -9,6 +9,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { decryptApiKey, hevyConfig, webhookTokenHash } from '../src/hevy/hevy-config.js';
+import { HEVY_WEBHOOK_LIMIT, HEVY_WEBHOOK_MAX_BYTES } from '../src/hevy/hevy-webhook.controller.js';
 import { dueHevySyncs } from '../src/hevy/sync.js';
 import { type FakeHevy, startFakeHevy } from './hevy-fake.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
@@ -225,10 +226,15 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
     expect((await webhook(webhookId, renewed)).status).toBe(401);
   });
 
+  const consent = (sessions: Session[]) =>
+    admin.execute(sql`insert into app.consents (user_id, purpose, consent_version)
+                      select unnest(${`{${sessions.map((session) => session.userId).join(',')}}`}::uuid[]), 'health_data', 'v1'`);
+
   it('polls the syncs that are due: never synced or stale, not with a refused key', async () => {
     const [fresh, stale, synced, refused] = [await user(), await user(), await user(), await user()];
     for (const session of [fresh, stale, synced, refused])
       expect((await connect(session, { apiKey: KEY })).status).toBe(200);
+    await consent([fresh, stale, synced, refused]);
     const set = (session: Session, assignment: ReturnType<typeof sql>) =>
       admin.execute(sql`update app.hevy_connections set ${assignment} where user_id = ${session.userId}`);
     await set(stale, sql`synced_at = now() - interval '7 hours'`);
@@ -240,4 +246,48 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
     expect(due).not.toContain(synced.userId);
     expect(due).not.toContain(refused.userId);
   });
+
+  it('polls past more never-synced connections without the consent than a batch holds', async () => {
+    const sessions = [await user(), await user(), await user(), await user(), await user()];
+    for (const session of sessions) expect((await connect(session, { apiKey: KEY })).status).toBe(200);
+    const [eligible, stale] = sessions;
+    await consent([eligible!, stale!]);
+    const ids = sessions.map((session) => session.userId);
+    // In one transaction rolled back at the end, so that other connections in the database are not due.
+    const due = await admin
+      .transaction(async (tx) => {
+        await tx.execute(
+          sql`update app.hevy_connections set synced_at = now() where user_id <> all(${`{${ids.join(',')}}`})`,
+        );
+        await tx.execute(sql`update app.hevy_connections set synced_at = now() - interval '7 hours'
+                             where user_id = ${stale!.userId}`);
+        const { rows } = await tx.execute<{ user_id: string }>(sql`select app.due_hevy_syncs(6, 2) as user_id`);
+        throw new Rollback(rows.map((row) => row.user_id));
+      })
+      .catch((error: unknown) => (error instanceof Rollback ? error.due : Promise.reject(error)));
+    expect(due).toEqual([eligible!.userId, stale!.userId]);
+  });
+
+  it("refuses a webhook body over the limit, and throttles Hevy's calls", async () => {
+    const tooLarge = http(app)
+      .post(`/v1/integrations/hevy/webhook/${randomUUID()}`)
+      .send({ workoutId: 'x'.repeat(HEVY_WEBHOOK_MAX_BYTES) });
+    expect((await tooLarge).body).toMatchObject({ status: 413, code: 'payload_too_large' });
+    const statuses: number[] = [];
+    for (let i = 0; i <= HEVY_WEBHOOK_LIMIT; i += 50)
+      statuses.push(
+        ...(await Promise.all(Array.from({ length: 50 }, () => webhook(randomUUID(), 'Bearer x')))).map(
+          (r) => r.status,
+        ),
+      );
+    expect(statuses.filter((status) => status !== 401 && status !== 429)).toEqual([]);
+    expect(statuses.filter((status) => status === 401).length).toBeLessThanOrEqual(HEVY_WEBHOOK_LIMIT);
+    expect(statuses.at(-1)).toBe(429);
+  });
 });
+
+class Rollback extends Error {
+  constructor(readonly due: string[]) {
+    super('rollback');
+  }
+}

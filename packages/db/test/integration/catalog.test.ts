@@ -154,11 +154,11 @@ describe('schema app', () => {
                             'app.consume_device_link(text)'::regprocedure,
                             'app.end_current_session()'::regprocedure,
                             'app.end_revoked_device_session()'::regprocedure,
-                            'app.hevy_webhook_token_hash(uuid)'::regprocedure,
+                            'app.due_hevy_syncs(integer,integer)'::regprocedure,
                             'app.lock_device_link_issuer(uuid)'::regprocedure,
                             'app.public_activity_share(text)'::regprocedure,
                             'app.queue_hevy_sync()'::regprocedure,
-                            'app.queue_hevy_webhook_sync(uuid)'::regprocedure,
+                            'app.queue_hevy_webhook_sync(uuid,text)'::regprocedure,
                             'app.submit_activity_import(uuid)'::regprocedure)
           union all
           select 'schema', nspname::text from pg_namespace
@@ -182,8 +182,8 @@ describe('schema app', () => {
   // The eleventh and twelfth write the Open Food Facts dataset, which the runtime roles may only read (task 3.2), owned
   // by enduva_owner, the only role with a write policy on `off_*`: the API's barcode cache goes through the eleventh,
   // the DACH importer (migration role) through the twelfth, which no runtime role may execute. The thirteenth and
-  // fourteenth serve Hevy's webhook, which has no session: the token hash for a webhook id, and that connection's sync
-  // job (#293).
+  // fourteenth serve Hevy's sync (#293): the webhook, which has no session, queues the sync of the connection with that
+  // webhook id and token hash, and the worker's poll gets the users whose sync is due.
   it('has exactly fourteen SECURITY DEFINER functions with a safe search path', async () => {
     const rows = await query(
       sql`select p.oid::regprocedure::text as function, pg_get_userbyid(p.proowner)::text as owner, p.proconfig as config,
@@ -215,6 +215,13 @@ describe('schema app', () => {
         execute: ['enduva_api'],
       },
       {
+        function: 'app.due_hevy_syncs(integer,integer)',
+        owner: 'postgres',
+        config: ['search_path=pg_catalog, pg_temp'],
+        volatility: 's',
+        execute: ['enduva_worker'],
+      },
+      {
         function: 'app.end_current_session()',
         owner: 'postgres',
         config: ['search_path=pg_catalog, pg_temp'],
@@ -227,13 +234,6 @@ describe('schema app', () => {
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 'v',
         execute: [],
-      },
-      {
-        function: 'app.hevy_webhook_token_hash(uuid)',
-        owner: 'postgres',
-        config: ['search_path=pg_catalog, pg_temp'],
-        volatility: 's',
-        execute: ['enduva_api'],
       },
       {
         function: 'app.lock_device_link_issuer(uuid)',
@@ -271,7 +271,7 @@ describe('schema app', () => {
         execute: ['enduva_api'],
       },
       {
-        function: 'app.queue_hevy_webhook_sync(uuid)',
+        function: 'app.queue_hevy_webhook_sync(uuid,text)',
         owner: 'postgres',
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 'v',
