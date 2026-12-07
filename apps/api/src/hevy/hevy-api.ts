@@ -91,6 +91,8 @@ export class HevyApi {
     private readonly baseUrl: string,
     private readonly apiKey: string,
     private readonly fetchFn: typeof fetch = fetch,
+    /** Aborts every request, e.g. when pg-boss gives up on the job's attempt. */
+    private readonly signal?: AbortSignal,
   ) {}
 
   /** Checks the key: Hevy answers the user's own info only for a valid one. */
@@ -120,7 +122,10 @@ export class HevyApi {
       response = await this.fetchFn(`${this.baseUrl}${path}`, {
         headers: { 'api-key': this.apiKey, accept: 'application/json' },
         redirect: 'error',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal:
+          this.signal === undefined
+            ? AbortSignal.timeout(TIMEOUT_MS)
+            : AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), this.signal]),
       });
     } catch {
       throw new HevyApiError('unavailable', undefined);

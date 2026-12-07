@@ -44,6 +44,9 @@ export const EXPORTED_TABLES = [
   'exercise_translations',
   // The Hevy connection's state (#293); the key and the webhook token hash are omitted below.
   'hevy_connections',
+  // Which Enduva workout and exercise each Hevy workout and exercise template became.
+  'hevy_workouts',
+  'hevy_exercises',
 ] as const;
 
 /**

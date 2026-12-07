@@ -4721,6 +4721,7 @@ extension Components {
                 case ios = "ios"
                 case watch = "watch"
                 case web = "web"
+                case hevy = "hevy"
             }
             /// - Remark: Generated from `#/components/schemas/WorkoutSummary/source`.
             public var source: Components.Schemas.WorkoutSummary.sourcePayload
@@ -4878,6 +4879,7 @@ extension Components {
                 case ios = "ios"
                 case watch = "watch"
                 case web = "web"
+                case hevy = "hevy"
             }
             /// - Remark: Generated from `#/components/schemas/Workout/source`.
             public var source: Components.Schemas.Workout.sourcePayload
@@ -6402,6 +6404,7 @@ extension Components {
                 case ios = "ios"
                 case watch = "watch"
                 case web = "web"
+                case hevy = "hevy"
             }
             /// - Remark: Generated from `#/components/schemas/WorkoutData/source`.
             public var source: Components.Schemas.WorkoutData.sourcePayload

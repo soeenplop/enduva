@@ -442,6 +442,20 @@
       "when": 1796657578353,
       "tag": "20261207153258_open_food_facts_security",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1796658769638,
+      "tag": "20261207155249_hevy_import",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1796658774294,
+      "tag": "20261207155254_hevy_import_security",
+      "breakpoints": true
     }
   ]
 }

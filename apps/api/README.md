@@ -251,6 +251,17 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   consent); `DELETE` deletes the key and token, so the webhook is refused and Hevy drops it after its retries. The key
   never leaves the server: not in a response, the export (which omits it and the hash) or a log (requests log no body
   or headers; Hevy errors carry the status only). Account deletion takes the row with the profile cascade.
+- **Hevy import** (#293, [`src/hevy/sync.ts`](src/hevy/sync.ts)): the worker's `hevy-sync` job (only with
+  `HEVY_KEY_ENCRYPTION_KEY` set) runs under the `health_data` consent; without it the job does nothing and the
+  connection waits. The first run pages through all workouts (`GET /v1/workouts`); later runs apply Hevy's workout
+  events since the last run (`GET /v1/workouts/events`), oldest first, so updates and deletes follow. Each Hevy workout
+  becomes a `source: 'hevy'` workout with its exercises and sets ([`mapping.ts`](src/hevy/mapping.ts): set types,
+  supersets, RPE, notes; values outside Enduva's checks are dropped), deduplicated through `app.hevy_workouts` (Hevy
+  id → workout, skipped while Hevy's `updated_at` is unchanged); an update replaces the exercises and sets, a workout
+  the user deleted in Enduva stays deleted. Exercises map by template through `app.hevy_exercises`: first a reviewed
+  title table, then the library by name (`Name (Equipment)` as `Equipment Name`), else a custom exercise from the
+  Hevy template, named in the user's locale. Every written workout requests its training-load recompute. Errors land in
+  `sync_error` (`invalid_key` stops at once; `unavailable` is retried 3 times with backoff).
 
 ## Error tracking
 

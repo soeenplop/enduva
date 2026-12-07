@@ -116,6 +116,13 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
       sql`insert into app.hevy_connections (user_id, api_key_ciphertext, webhook_token_hash)
           values (${session.userId}, 'ciphertext', encode(sha256('webhook-token'::bytea), 'hex'))`,
     );
+    await admin.execute(
+      sql`insert into app.hevy_workouts (user_id, hevy_workout_id, workout_id, hevy_updated_at)
+          values (${session.userId}, 'hevy-workout-1', gen_random_uuid(), now())`,
+    );
+    await admin.execute(
+      sql`insert into app.hevy_exercises (user_id, template_id, exercise_id) values (${session.userId}, '79D0BB3A', gen_random_uuid())`,
+    );
     await admin.execute(sql`insert into app.sync_state (user_id, last_seq) values (${session.userId}, 1)`);
     await admin.execute(
       sql`insert into app.sync_mutations (user_id, mutation_id, entity_id, op, status, reason)

@@ -7,7 +7,8 @@
 // deletions (src/account-deletion) and builds and expires data exports (src/data-export) at start and then every
 // `DELETION_INTERVAL_MS`, and purges expired sync tombstones (src/sync/purge.ts) at start and then hourly. With Storage,
 // it works the `activity-import` queue (src/activity-import/job.ts), cleans up imports past retention hourly and
-// recomputes pending training loads (src/training-load/recompute.ts) every `LOAD_RECOMPUTE_INTERVAL_MS`. With an AI
+// recomputes pending training loads (src/training-load/recompute.ts) every `LOAD_RECOMPUTE_INTERVAL_MS`. With
+// `HEVY_KEY_ENCRYPTION_KEY`, it works the `hevy-sync` queue (src/hevy/sync.ts). With an AI
 // provider, it writes the pending activity analyses (src/ai/training/analysis.ts) every `ANALYSIS_INTERVAL_MS`.
 import { createDatabase } from '@enduva/db';
 import { type JobWithMetadata, PgBoss } from 'pg-boss';
@@ -43,6 +44,9 @@ import { SyncRegistry, syncEntities } from './sync/entity.js';
 import { openAiModels } from './ai/models.js';
 import { analysePending } from './ai/training/analysis.js';
 import { allObjects, purgeSync } from './sync/purge.js';
+import { hevyConfig } from './hevy/hevy-config.js';
+import { handleHevySyncJob, HEVY_QUEUE, type HevySyncJobData } from './hevy/sync.js';
+import { HevyApiError } from './hevy/hevy-api.js';
 
 export const SMOKE_QUEUE = 'smoke';
 
@@ -183,6 +187,27 @@ if (streamStorage !== undefined) {
     },
   );
 }
+
+// Hevy sync (#293): one user's sync at a time per worker. Only the job id and the outcome code are logged, never
+// workout data or the key; a Hevy error carries its status only. The handler gets the job's abort signal: once pg-boss
+// expires an attempt, it makes no further request or write (its retry may already run beside it; the sync's row lock
+// lets them take turns). Without the encryption key the jobs wait.
+const hevy = hevyConfig(env);
+if (hevy !== undefined) {
+  const hevyDeps = { db, config: hevy };
+  await boss.work(
+    HEVY_QUEUE,
+    { includeMetadata: true, batchSize: 1 },
+    async ([job]: JobWithMetadata<HevySyncJobData>[]) => {
+      if (job === undefined) return;
+      const outcome = await handleHevySyncJob(hevyDeps, job, (error) => {
+        logger.error({ err: safeError(error), ...statusOf(error), jobId: job.id }, 'Hevy sync attempt failed');
+        captureError(error);
+      });
+      logger.info({ jobId: job.id, outcome }, 'Hevy sync processed');
+    },
+  );
+} else logger.info('Hevy sync not configured: HEVY_KEY_ENCRYPTION_KEY is not set');
 
 // Training load (ADR-0006): loads and daily series of users whose activities or thresholds changed. A run that is
 // still going skips the next tick. Without Storage (streams) the requests wait.
@@ -329,9 +354,11 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
   deletionTimer = setInterval(() => void runAccountJobs(), DELETION_INTERVAL_MS);
 }
 
-/** The HTTP status (and Apple's error code) of a failed Supabase or Apple request, the only details logged about it. */
+/** The HTTP status (and Apple's or Hevy's error code) of a failed Supabase, Apple or Hevy request, the only details logged about it. */
 function statusOf(error: unknown): { status?: number; code?: string } {
   if (error instanceof AppleAuthError) return { status: error.status, code: error.code };
+  if (error instanceof HevyApiError)
+    return error.status === undefined ? { code: error.kind } : { status: error.status, code: error.kind };
   return error instanceof AuthAdminError || error instanceof StorageError ? { status: error.status } : {};
 }
 
