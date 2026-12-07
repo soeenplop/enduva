@@ -9582,6 +9582,27 @@
           "pool_length"
         ]
       },
+      "BodyMetricKind": {
+        "type": "string",
+        "enum": [
+          "weight",
+          "body_fat",
+          "waist",
+          "hip",
+          "chest",
+          "neck",
+          "upper_arm",
+          "thigh"
+        ],
+        "description": "`weight` in kg, `body_fat` in percent, the circumferences in cm"
+      },
+      "BodyMetricSource": {
+        "type": "string",
+        "enum": [
+          "manual",
+          "healthkit"
+        ]
+      },
       "RoutineFolderData": {
         "type": "object",
         "properties": {
@@ -14307,6 +14328,53 @@
           "rpe",
           "rir",
           "completedAt"
+        ]
+      },
+      "BodyMetricData": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/BodyMetricKind"
+          },
+          "value": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 400,
+            "description": "In the kind’s unit and range"
+          },
+          "measuredAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "timeZone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "IANA time zone of the measurement",
+            "example": "Europe/Berlin"
+          },
+          "source": {
+            "$ref": "#/components/schemas/BodyMetricSource"
+          },
+          "externalId": {
+            "default": null,
+            "description": "The HealthKit sample UUID, required for `healthkit` and null for `manual`. One value per sample, also after a delete: a second one is rejected.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "kind",
+          "value",
+          "measuredAt",
+          "timeZone",
+          "source",
+          "externalId"
         ]
       }
     },

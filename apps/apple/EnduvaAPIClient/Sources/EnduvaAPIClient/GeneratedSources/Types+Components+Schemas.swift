@@ -1561,6 +1561,24 @@ extension Components {
             case auto_km = "auto_km"
             case pool_length = "pool_length"
         }
+        /// `weight` in kg, `body_fat` in percent, the circumferences in cm
+        ///
+        /// - Remark: Generated from `#/components/schemas/BodyMetricKind`.
+        @frozen public enum BodyMetricKind: String, Codable, Hashable, Sendable, CaseIterable {
+            case weight = "weight"
+            case body_fat = "body_fat"
+            case waist = "waist"
+            case hip = "hip"
+            case chest = "chest"
+            case neck = "neck"
+            case upper_arm = "upper_arm"
+            case thigh = "thigh"
+        }
+        /// - Remark: Generated from `#/components/schemas/BodyMetricSource`.
+        @frozen public enum BodyMetricSource: String, Codable, Hashable, Sendable, CaseIterable {
+            case manual = "manual"
+            case healthkit = "healthkit"
+        }
         /// - Remark: Generated from `#/components/schemas/RoutineFolderData`.
         public struct RoutineFolderData: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/RoutineFolderData/name`.
@@ -6633,6 +6651,59 @@ extension Components {
                 case rpe
                 case rir
                 case completedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/BodyMetricData`.
+        public struct BodyMetricData: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/BodyMetricData/kind`.
+            public var kind: Components.Schemas.BodyMetricKind
+            /// In the kind’s unit and range
+            ///
+            /// - Remark: Generated from `#/components/schemas/BodyMetricData/value`.
+            public var value: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/BodyMetricData/measuredAt`.
+            public var measuredAt: Foundation.Date
+            /// IANA time zone of the measurement
+            ///
+            /// - Remark: Generated from `#/components/schemas/BodyMetricData/timeZone`.
+            public var timeZone: Swift.String
+            /// - Remark: Generated from `#/components/schemas/BodyMetricData/source`.
+            public var source: Components.Schemas.BodyMetricSource
+            /// The HealthKit sample UUID, required for `healthkit` and null for `manual`. One value per sample, also after a delete: a second one is rejected.
+            ///
+            /// - Remark: Generated from `#/components/schemas/BodyMetricData/externalId`.
+            public var externalId: Swift.String?
+            /// Creates a new `BodyMetricData`.
+            ///
+            /// - Parameters:
+            ///   - kind:
+            ///   - value: In the kind’s unit and range
+            ///   - measuredAt:
+            ///   - timeZone: IANA time zone of the measurement
+            ///   - source:
+            ///   - externalId: The HealthKit sample UUID, required for `healthkit` and null for `manual`. One value per sample, also after a delete: a second one is rejected.
+            public init(
+                kind: Components.Schemas.BodyMetricKind,
+                value: Swift.Double,
+                measuredAt: Foundation.Date,
+                timeZone: Swift.String,
+                source: Components.Schemas.BodyMetricSource,
+                externalId: Swift.String? = nil
+            ) {
+                self.kind = kind
+                self.value = value
+                self.measuredAt = measuredAt
+                self.timeZone = timeZone
+                self.source = source
+                self.externalId = externalId
+            }
+            public enum CodingKeys: String, CodingKey {
+                case kind
+                case value
+                case measuredAt
+                case timeZone
+                case source
+                case externalId
             }
         }
     }

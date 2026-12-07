@@ -14,6 +14,7 @@ import {
 import { ActivityAnalysis, GeneratedProgram, RoutineGenerationRequest } from './ai.js';
 import { ActivityImport, ActivityImportCreate, ActivityImportList, ActivityImportUpload } from './activity-import.js';
 import { AppleStatus, AppleTokenGrant } from './apple.js';
+import { BodyMetricData } from './body.js';
 import { Consent, ConsentList, ConsentPurpose, ConsentUpdate } from './consent.js';
 import { ContactMessage } from './contact.js';
 import { DataExport } from './data-export.js';
@@ -1186,6 +1187,7 @@ export const openApiDocument = createDocument(
         WorkoutData,
         WorkoutExerciseData,
         WorkoutSetData,
+        BodyMetricData,
       },
       securitySchemes: {
         bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Supabase access token' },
