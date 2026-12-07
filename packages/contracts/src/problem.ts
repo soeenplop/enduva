@@ -67,6 +67,8 @@ export const problemStatus = {
   hevy_unavailable: 503,
   /** The Watch's session can't be created: Auth isn't configured on the server or can't be reached. */
   device_link_unavailable: 503,
+  /** Open Food Facts can't be reached (or is busy) and the barcode isn't in the catalog yet: try again later. */
+  food_source_unavailable: 503,
 } as const satisfies Record<string, number>;
 
 export type ProblemCode = keyof typeof problemStatus;

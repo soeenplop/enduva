@@ -16099,7 +16099,7 @@ public enum Operations {
             }
         }
     }
-    /// Search the food catalog across its datasets (BLS; Open Food Facts and custom foods later)
+    /// Search the food catalog across its datasets (BLS, Open Food Facts; custom foods later)
     ///
     /// Show `attributions` with the results: the datasets’ licences require it.
     ///
@@ -16110,7 +16110,7 @@ public enum Operations {
         public struct Input: Sendable, Hashable {
             /// - Remark: Generated from `#/paths/v1/foods/GET/query`.
             public struct Query: Sendable, Hashable {
-                /// Words of a food name or alias, in German or English
+                /// Words of a food name, alias or brand, in German or English
                 ///
                 /// - Remark: Generated from `#/paths/v1/foods/GET/query/q`.
                 public var q: Swift.String
@@ -16121,7 +16121,7 @@ public enum Operations {
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
-                ///   - q: Words of a food name or alias, in German or English
+                ///   - q: Words of a food name, alias or brand, in German or English
                 ///   - locale:
                 ///   - limit:
                 public init(
@@ -16565,7 +16565,9 @@ public enum Operations {
             }
         }
     }
-    /// A food with its nutrients per 100 g, servings and attribution
+    /// A food with its nutrients per 100 g/ml, servings and attribution; `off` looks barcodes up
+    ///
+    /// For `off`, `ref` is a barcode (EAN-8, UPC-A, EAN-13 or GTIN-14): a product the catalog lacks, or has for more than 30 days, is fetched from Open Food Facts and cached. The response `ref` is the barcode as stored (UPC-A and other 9–12 digit codes zero-padded to 13 digits).
     ///
     /// - Remark: HTTP `GET /v1/foods/{source}/{ref}`.
     /// - Remark: Generated from `#/paths//v1/foods/{source}/{ref}/get(getFood)`.
@@ -16578,7 +16580,7 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/v1/foods/{source}/{ref}/GET/path/source`.
                 public var source: Components.Schemas.FoodSource
-                /// The food’s key in its dataset, e.g. a BLS code
+                /// The food’s key in its dataset: a BLS code, or a barcode for `off`
                 ///
                 /// - Remark: Generated from `#/paths/v1/foods/{source}/{ref}/GET/path/ref`.
                 public var ref: Swift.String
@@ -16586,7 +16588,7 @@ public enum Operations {
                 ///
                 /// - Parameters:
                 ///   - source: The dataset a food comes from
-                ///   - ref: The food’s key in its dataset, e.g. a BLS code
+                ///   - ref: The food’s key in its dataset: a BLS code, or a barcode for `off`
                 public init(
                     source: Components.Schemas.FoodSource,
                     ref: Swift.String
@@ -16738,7 +16740,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `bad_request`: invalid source or query
+            /// `bad_request`: invalid source, barcode or query
             ///
             /// - Remark: Generated from `#/paths//v1/foods/{source}/{ref}/get(getFood)/responses/400`.
             ///
@@ -16863,7 +16865,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `not_found`: no such food
+            /// `not_found`: no such food (for `off`: Open Food Facts doesn’t know the barcode)
             ///
             /// - Remark: Generated from `#/paths//v1/foods/{source}/{ref}/get(getFood)/responses/404`.
             ///
@@ -16887,22 +16889,6 @@ public enum Operations {
                 }
             }
             public struct TooManyRequests: Sendable, Hashable {
-                /// - Remark: Generated from `#/paths/v1/foods/{source}/{ref}/GET/responses/429/headers`.
-                public struct Headers: Sendable, Hashable {
-                    /// Seconds to wait
-                    ///
-                    /// - Remark: Generated from `#/paths/v1/foods/{source}/{ref}/GET/responses/429/headers/Retry-After`.
-                    public var Retry_hyphen_After: Swift.String
-                    /// Creates a new `Headers`.
-                    ///
-                    /// - Parameters:
-                    ///   - Retry_hyphen_After: Seconds to wait
-                    public init(Retry_hyphen_After: Swift.String) {
-                        self.Retry_hyphen_After = Retry_hyphen_After
-                    }
-                }
-                /// Received HTTP response headers
-                public var headers: Operations.getFood.Output.TooManyRequests.Headers
                 /// - Remark: Generated from `#/paths/v1/foods/{source}/{ref}/GET/responses/429/content`.
                 @frozen public enum Body: Sendable, Hashable {
                     /// - Remark: Generated from `#/paths/v1/foods/{source}/{ref}/GET/responses/429/content/application\/problem+json`.
@@ -16925,17 +16911,12 @@ public enum Operations {
                 /// Creates a new `TooManyRequests`.
                 ///
                 /// - Parameters:
-                ///   - headers: Received HTTP response headers
                 ///   - body: Received HTTP response body
-                public init(
-                    headers: Operations.getFood.Output.TooManyRequests.Headers,
-                    body: Operations.getFood.Output.TooManyRequests.Body
-                ) {
-                    self.headers = headers
+                public init(body: Operations.getFood.Output.TooManyRequests.Body) {
                     self.body = body
                 }
             }
-            /// `rate_limited`
+            /// `rate_limited`: too many requests (with `Retry-After`), or the user’s live Open Food Facts lookups are used up for a minute and the barcode isn’t cached
             ///
             /// - Remark: Generated from `#/paths//v1/foods/{source}/{ref}/get(getFood)/responses/429`.
             ///
@@ -16986,7 +16967,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `database_unavailable` or `auth_unavailable`
+            /// `database_unavailable`, `auth_unavailable`, or `food_source_unavailable`: Open Food Facts can’t be reached and the barcode isn’t cached
             ///
             /// - Remark: Generated from `#/paths//v1/foods/{source}/{ref}/get(getFood)/responses/503`.
             ///

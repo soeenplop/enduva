@@ -6993,7 +6993,7 @@ public struct Client: APIProtocol {
             }
         )
     }
-    /// Search the food catalog across its datasets (BLS; Open Food Facts and custom foods later)
+    /// Search the food catalog across its datasets (BLS, Open Food Facts; custom foods later)
     ///
     /// Show `attributions` with the results: the datasets’ licences require it.
     ///
@@ -7205,7 +7205,9 @@ public struct Client: APIProtocol {
             }
         )
     }
-    /// A food with its nutrients per 100 g, servings and attribution
+    /// A food with its nutrients per 100 g/ml, servings and attribution; `off` looks barcodes up
+    ///
+    /// For `off`, `ref` is a barcode (EAN-8, UPC-A, EAN-13 or GTIN-14): a product the catalog lacks, or has for more than 30 days, is fetched from Open Food Facts and cached. The response `ref` is the barcode as stored (UPC-A and other 9–12 digit codes zero-padded to 13 digits).
     ///
     /// - Remark: HTTP `GET /v1/foods/{source}/{ref}`.
     /// - Remark: Generated from `#/paths//v1/foods/{source}/{ref}/get(getFood)`.
@@ -7346,11 +7348,6 @@ public struct Client: APIProtocol {
                     }
                     return .notFound(.init(body: body))
                 case 429:
-                    let headers: Operations.getFood.Output.TooManyRequests.Headers = .init(Retry_hyphen_After: try converter.getRequiredHeaderFieldAsURI(
-                        in: response.headerFields,
-                        name: "Retry-After",
-                        as: Swift.String.self
-                    ))
                     let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
                     let body: Operations.getFood.Output.TooManyRequests.Body
                     let chosenContentType = try converter.bestContentType(
@@ -7371,10 +7368,7 @@ public struct Client: APIProtocol {
                     default:
                         preconditionFailure("bestContentType chose an invalid content type.")
                     }
-                    return .tooManyRequests(.init(
-                        headers: headers,
-                        body: body
-                    ))
+                    return .tooManyRequests(.init(body: body))
                 case 503:
                     let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
                     let body: Operations.getFood.Output.ServiceUnavailable.Body
