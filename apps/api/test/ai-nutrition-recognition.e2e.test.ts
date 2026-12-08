@@ -372,6 +372,37 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     expect(Problem.parse(res.body).code).toBe('ai_quota_exceeded');
   });
 
+  it('returns the same recognition for a retried create with the client’s id, without quota', async () => {
+    const user = await newUser('health_data', 'ai_nutrition');
+    const other = await newUser('health_data', 'ai_nutrition');
+    const id = crypto.randomUUID();
+    const first = await create(user, { id, text: 'Auflauf' });
+    expect(first.status).toBe(201);
+    expect(AiRecognitionUpload.parse(first.body).recognition.id).toBe(id);
+    // The quota is used up by the others; the replay needs none.
+    for (let i = 1; i < QUOTA; i++) await createText(user);
+    const again = await create(user, { id, text: 'Auflauf' });
+    expect(again.status).toBe(201);
+    expect(AiRecognitionUpload.parse(again.body).recognition.id).toBe(id);
+    const rows = await admin.execute(
+      sql`select count(*)::int as n from app.ai_recognitions where user_id = ${user.userId}`,
+    );
+    expect(rows.rows).toEqual([{ n: QUOTA }]);
+    // Another body under the id, or another user's id, is refused.
+    expect(Problem.parse((await create(user, { id, text: 'Pizza' })).body).code).toBe('already_exists');
+    const taken = await create(other, { id, text: 'Auflauf' });
+    expect(taken.status).toBe(409);
+    expect(Problem.parse(taken.body).code).toBe('already_exists');
+
+    // A photo recognition awaiting its upload gets a new upload URL on a retry.
+    const photoId = crypto.randomUUID();
+    const photoUser = await newUser('health_data', 'ai_nutrition');
+    expect((await create(photoUser, { id: photoId, photo: true })).status).toBe(201);
+    const retried = AiRecognitionUpload.parse((await create(photoUser, { id: photoId, photo: true })).body);
+    expect(retried.recognition.status).toBe('awaiting_upload');
+    expect(retried.upload?.url).toBeDefined();
+  });
+
   it('is its owner’s only, and unavailable without a provider', async () => {
     const owner = await newUser('health_data', 'ai_nutrition');
     const other = await newUser('health_data', 'ai_nutrition');
