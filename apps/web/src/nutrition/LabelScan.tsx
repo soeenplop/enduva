@@ -15,7 +15,7 @@ import { type LabelScanError, readLabelScan, startLabelScan } from './label.func
 // decoded in the browser where `BarcodeDetector` exists, with the model's digits as the fallback. A barcode Open Food
 // Facts knows is offered instead.
 
-const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const BARCODE_FORMATS = ['ean_13', 'ean_8', 'upc_a'];
 
 interface DetectedBarcode {

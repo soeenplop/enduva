@@ -94,6 +94,17 @@ function AddPage() {
         {search.q === undefined ? (
           <>
             <p className="text-muted">{m.foods_hint()}</p>
+            <Link
+              to="/nutrition/recognize"
+              search={target}
+              className={`${box} flex flex-col gap-1 p-4 hover:bg-surface-muted`}
+            >
+              <span className="flex items-center gap-2 font-semibold text-primary">
+                <Icon name="uploadFile" size={18} />
+                {m.recognition_entry()}
+              </span>
+              <span className="text-small text-muted">{m.recognition_entry_text()}</span>
+            </Link>
             <Recents userId={userId} date={date} meal={meal} redirectTo={redirectTo} />
             <Favourites userId={userId} target={target} redirectTo={redirectTo} />
             <CustomFoods userId={userId} target={target} redirectTo={redirectTo} />
