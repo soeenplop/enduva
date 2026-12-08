@@ -16,6 +16,7 @@ import {
 import { ConsentCards } from '../consent/ConsentCard';
 import { consentsQuery } from '../consent/queries';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import { type Profile, type ProfileSave, updateProfile } from '../profile/functions';
 import { formGoals, GoalsField } from '../profile/GoalsField';
 import { profileQuery } from '../profile/queries';
@@ -23,6 +24,7 @@ import { profileQuery } from '../profile/queries';
 /**
  * Onboarding (task 0.13a): the health-data consent, body data and goals, then the optional AI consents. Each consent
  * is its own decision with its own button; nothing is required, and "Skip for now" only marks onboarding as done.
+ * Either way the language the user is onboarding in becomes the profile's (#143): until then it is only the default.
  * Once done, the page sends the user to the profile, where everything stays editable.
  */
 export const Route = createFileRoute('/onboarding')({
@@ -66,7 +68,8 @@ function OnboardingPage() {
 
   async function save(patch: MeUpdate) {
     setPending(true);
-    const saved = await updateProfile({ data: { userId: profile.me.id, etag: profile.etag, patch } }).catch(
+    const data = { userId: profile.me.id, etag: profile.etag, patch: { ...patch, locale: getLocale() } };
+    const saved = await updateProfile({ data }).catch(
       (): ProfileSave => ({ ok: false, error: 'unavailable' }),
     );
     if (saved.ok) return window.location.assign('/profile');

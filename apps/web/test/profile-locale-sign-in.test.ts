@@ -7,8 +7,8 @@ vi.mock('@tanstack/react-start/server', () => ({
 }));
 const { applyProfileLocale } = await import('../src/auth/locale.server');
 
-const me = (locale: string) =>
-  new Response(JSON.stringify({ id: '5f0c4c1e-2a7b-4d3e-9f10-6b8a7c9d0e1f', locale }), {
+const me = (locale: string, onboardingCompletedAt: string | null = '2026-12-01T10:00:00.000Z') =>
+  new Response(JSON.stringify({ id: '5f0c4c1e-2a7b-4d3e-9f10-6b8a7c9d0e1f', locale, onboardingCompletedAt }), {
     headers: { 'content-type': 'application/json', etag: '"1"' },
   });
 
@@ -35,6 +35,12 @@ describe('applyProfileLocale', () => {
     expect(cookies).toEqual([
       ['enduva-locale', 'de', { path: '/', maxAge: 34_560_000, sameSite: 'lax', secure: true }],
     ]);
+  });
+
+  it('keeps the browser language for a profile that has not been onboarded (its locale is only the default)', async () => {
+    fetchMock.mockResolvedValue(me('de', null));
+    await applyProfileLocale('token');
+    expect(cookies).toEqual([]);
   });
 
   it('leaves the cookie alone when the profile cannot be read', async () => {
