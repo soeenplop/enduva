@@ -505,6 +505,20 @@
       "when": 1796683868900,
       "tag": "20261207225108_body_metrics_security",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796689078741,
+      "tag": "20261208001758_nutrition_goals",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796689079144,
+      "tag": "20261208001759_nutrition_goals_security",
+      "breakpoints": true
     }
   ]
 }
