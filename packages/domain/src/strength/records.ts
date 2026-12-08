@@ -45,7 +45,8 @@ function recordValue(kind: StrengthRecordKind, set: StrengthSet, formula: OneRep
 
 /**
  * Best value per record kind over the working sets of one exercise. Warm-ups and uncompleted sets never count. On
- * ties the earliest set wins, so a record keeps pointing at the set that first achieved it.
+ * ties the earliest set wins, so a record keeps pointing at the set that first achieved it. Sets completed at the same
+ * time are ordered by `setId`, so the result never depends on the input order.
  */
 export function computeStrengthRecords(
   sets: readonly StrengthRecordSetInput[],
@@ -53,7 +54,11 @@ export function computeStrengthRecords(
 ): StrengthRecords {
   const ordered = sets
     .flatMap((set) => (isWorkingSet(set) && set.completedAt !== null ? [{ set, achievedAt: set.completedAt }] : []))
-    .toSorted((a, b) => Date.parse(a.achievedAt) - Date.parse(b.achievedAt));
+    .toSorted(
+      (a, b) =>
+        Date.parse(a.achievedAt) - Date.parse(b.achievedAt) ||
+        (a.set.setId < b.set.setId ? -1 : a.set.setId > b.set.setId ? 1 : 0),
+    );
   const records: StrengthRecords = {};
   for (const { set, achievedAt } of ordered) {
     for (const kind of STRENGTH_RECORD_KINDS) {
