@@ -235,6 +235,27 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
   };
   const photoModel = () => replay(loadRecording('nutrition-recognition-photo-de', nutritionRecognitionPrompt));
 
+  it('fails closed on a photo it cannot strip: nothing is sent, the photo is deleted', async () => {
+    const user = await newUser('health_data', 'ai_nutrition');
+    const { recognition, upload } = AiRecognitionUpload.parse((await create(user, { photo: true })).body);
+    // A JPEG whose scan runs to the end of the file, without EOI.
+    const truncated = TEST_PHOTO.subarray(0, TEST_PHOTO.length - 2);
+    const put = await fetch(upload!.url, {
+      method: 'PUT',
+      body: truncated,
+      headers: { 'content-type': 'image/jpeg' },
+    });
+    expect(put.status).toBe(200);
+    await submit(user, recognition.id);
+    const model = photoModel();
+    expect(await recognize({ db: worker, models: fixtureModels(model), storage }, user.userId, recognition.id)).toBe(
+      'failed',
+    );
+    expect(model.doGenerateCalls).toHaveLength(0);
+    expect(await view(user, recognition.id)).toMatchObject({ status: 'failed', error: 'invalid_photo' });
+    expect(await storage.download(MEAL_PHOTO_BUCKET, `${user.userId}/${recognition.id}`)).toBeUndefined();
+  });
+
   it('deletes the photo unread when a consent was withdrawn before the run', async () => {
     const user = await newUser('health_data', 'ai_nutrition');
     const { id, path } = await submittedPhoto(user);

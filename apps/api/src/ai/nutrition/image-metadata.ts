@@ -2,6 +2,9 @@
 // EXIF (GPS position, capture time, camera and device), XMP, text chunks and comments. Only the container is rewritten;
 // the image data is copied byte for byte, so nothing is re-encoded and no image library is needed.
 //
+// The parsers fail closed: a container they can't walk from start to end (a bad signature, a length out of bounds, a
+// missing end marker, trailing bytes) is refused, never sent.
+//
 // Orientation lives in EXIF, so it goes too: a photo taken sideways reaches the model sideways, which a vision model
 // reads well enough to recognise food. Clients that want an upright image normalise the orientation before upload.
 
@@ -31,15 +34,19 @@ const concat = (parts: readonly Uint8Array[]) => {
 const ascii = (bytes: Uint8Array, start: number, length: number) =>
   String.fromCharCode(...bytes.subarray(start, start + length));
 
+const isRst = (marker: number) => marker >= 0xd0 && marker <= 0xd7;
+
 /**
- * JPEG: keeps every segment up to the scan but APP1–APP15 (EXIF, XMP, ICC, maker data) and COM, and APP0 only as JFIF.
- * From the start of scan on, the entropy-coded data and what follows are copied as they are.
+ * JPEG: walks every segment from SOI to EOI, the entropy-coded data after each start of scan included (stuffed
+ * `FF 00` and restart markers belong to it; any other marker ends it), so segments between the scans of a progressive
+ * or multi-scan file are seen too. Drops APP1–APP15 (EXIF, XMP, ICC, maker data), APP0 unless JFIF, and COM, wherever
+ * they are. Bytes after EOI (camera trailers, e.g. a depth map) are dropped, not sent.
  */
 function stripJpeg(bytes: Uint8Array): Uint8Array | undefined {
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return undefined;
   const parts: Uint8Array[] = [bytes.subarray(0, 2)];
   let offset = 2;
-  while (offset + 4 <= bytes.length) {
+  while (offset + 2 <= bytes.length) {
     if (bytes[offset] !== 0xff) return undefined;
     const marker = bytes[offset + 1]!;
     // Fill bytes before a marker.
@@ -47,18 +54,37 @@ function stripJpeg(bytes: Uint8Array): Uint8Array | undefined {
       offset++;
       continue;
     }
-    // Start of scan: the rest is image data.
-    if (marker === 0xda) {
-      parts.push(bytes.subarray(offset));
+    if (marker === 0xd9) {
+      parts.push(bytes.subarray(offset, offset + 2));
       return concat(parts);
     }
+    // Markers without a length: TEM and stray restart markers. Anything else without a length (a second SOI, `FF 00`
+    // outside a scan) is malformed.
+    if (marker === 0x01 || isRst(marker)) {
+      parts.push(bytes.subarray(offset, offset + 2));
+      offset += 2;
+      continue;
+    }
+    if (marker === 0x00 || marker === 0xd8 || offset + 4 > bytes.length) return undefined;
     const length = (bytes[offset + 2]! << 8) | bytes[offset + 3]!;
     const end = offset + 2 + length;
     if (length < 2 || end > bytes.length) return undefined;
-    const jfif = marker === 0xe0 && ascii(bytes, offset + 4, 5) === 'JFIF\0';
+    const jfif = marker === 0xe0 && length >= 7 && ascii(bytes, offset + 4, 5) === 'JFIF\0';
     const metadata = (marker >= 0xe0 && marker <= 0xef && !jfif) || marker === 0xfe;
     if (!metadata) parts.push(bytes.subarray(offset, end));
     offset = end;
+    if (marker === 0xda) {
+      // The scan's entropy-coded data, up to the next marker.
+      let next = offset;
+      for (;;) {
+        if (next + 1 >= bytes.length) return undefined;
+        if (bytes[next] !== 0xff) next++;
+        else if (bytes[next + 1] === 0x00 || isRst(bytes[next + 1]!)) next += 2;
+        else break;
+      }
+      parts.push(bytes.subarray(offset, next));
+      offset = next;
+    }
   }
   return undefined;
 }
@@ -66,10 +92,14 @@ function stripJpeg(bytes: Uint8Array): Uint8Array | undefined {
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 /** Text, EXIF and timestamp chunks. */
 const PNG_METADATA = new Set(['eXIf', 'tEXt', 'iTXt', 'zTXt', 'tIME']);
+const isChunkType = (type: string) => /^[A-Za-z]{4}$/.test(type);
 
-/** PNG: copies every chunk up to `IEND` but the metadata ones. */
+/**
+ * PNG: copies every chunk but the metadata ones. Strict: the signature, `IHDR` first, every chunk within the file with
+ * a letter type, an empty `IEND` last and nothing after it.
+ */
 function stripPng(bytes: Uint8Array): Uint8Array | undefined {
-  if (!PNG_SIGNATURE.every((value, i) => bytes[i] === value)) return undefined;
+  if (bytes.length < 8 || !PNG_SIGNATURE.every((value, i) => bytes[i] === value)) return undefined;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const parts: Uint8Array[] = [bytes.subarray(0, 8)];
   let offset = 8;
@@ -77,35 +107,42 @@ function stripPng(bytes: Uint8Array): Uint8Array | undefined {
     const length = view.getUint32(offset);
     const type = ascii(bytes, offset + 4, 4);
     const end = offset + 12 + length;
-    if (end > bytes.length) return undefined;
+    if (length > 0x7fffffff || end > bytes.length || !isChunkType(type)) return undefined;
+    if ((offset === 8) !== (type === 'IHDR')) return undefined;
     if (!PNG_METADATA.has(type)) parts.push(bytes.subarray(offset, end));
-    if (type === 'IEND') return concat(parts);
+    if (type === 'IEND') return length === 0 && end === bytes.length ? concat(parts) : undefined;
     offset = end;
   }
   return undefined;
 }
 
-/** WebP: copies every chunk but `EXIF` and `XMP `, clears their flags in `VP8X` and rewrites the RIFF size. */
+const isFourCc = (type: string) => /^[\x20-\x7e]{4}$/.test(type);
+
+/**
+ * WebP: copies every chunk but `EXIF` and `XMP `, clears their flags in `VP8X` and rewrites the RIFF size. Strict: the
+ * RIFF size is the file's, and the chunks (padded to even sizes) fill it exactly.
+ */
 function stripWebp(bytes: Uint8Array): Uint8Array | undefined {
-  if (ascii(bytes, 0, 4) !== 'RIFF' || ascii(bytes, 8, 4) !== 'WEBP') return undefined;
+  if (bytes.length < 20 || ascii(bytes, 0, 4) !== 'RIFF' || ascii(bytes, 8, 4) !== 'WEBP') return undefined;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const riffEnd = Math.min(8 + view.getUint32(4, true), bytes.length);
+  if (8 + view.getUint32(4, true) !== bytes.length) return undefined;
   const parts: Uint8Array[] = [];
   let offset = 12;
-  while (offset + 8 <= riffEnd) {
+  while (offset < bytes.length) {
+    if (offset + 8 > bytes.length) return undefined;
     const type = ascii(bytes, offset, 4);
     const size = view.getUint32(offset + 4, true);
     const end = offset + 8 + size + (size % 2);
-    if (offset + 8 + size > riffEnd) return undefined;
+    if (!isFourCc(type) || end > bytes.length) return undefined;
     if (type === 'VP8X') {
-      const chunk = bytes.slice(offset, Math.min(end, riffEnd));
+      if (size < 10) return undefined;
+      const chunk = bytes.slice(offset, end);
       // Flags: 0x08 EXIF, 0x04 XMP.
       chunk[8] = chunk[8]! & ~0x0c;
       parts.push(chunk);
-    } else if (type !== 'EXIF' && type !== 'XMP ') parts.push(bytes.subarray(offset, Math.min(end, riffEnd)));
+    } else if (type !== 'EXIF' && type !== 'XMP ') parts.push(bytes.subarray(offset, end));
     offset = end;
   }
-  if (offset < riffEnd) return undefined;
   const body = concat(parts);
   const header = new Uint8Array(12);
   header.set(bytes.subarray(0, 12));

@@ -179,29 +179,52 @@ describe('stripping photo metadata', () => {
     for (const leak of ['GPS', 'iPhone', '2026:12:08', 'Lunch']) expect(has(stripped, leak)).toBe(false);
     expect(has(stripped, 'JFIF')).toBe(true);
     expect(has(stripped, 'enduva-test-meal-photo-scan')).toBe(true);
-    // XMP in APP1 and an ICC profile in APP2 go too.
-    const xmp = Uint8Array.from([
+    // A progressive (multi-scan) JPEG with an ICC profile, XMP and a comment between and after its scans: all go,
+    // the scans' data (stuffed FF 00 and restart markers included) stays as it is.
+    const seg = (marker: number, ...body: number[]) => [0xff, marker, 0, body.length + 2, ...body];
+    const scan1 = [1, 2, 0xff, 0x00, 3, 0xff, 0xd0, 4];
+    const scan2 = [5, 0xff, 0x00, 6];
+    const multiScan = Uint8Array.from([
       0xff,
       0xd8,
+      ...seg(0xe2, ...text('ICC_PROFILE')),
+      ...seg(0xc2, 8, 0, 1),
+      ...seg(0xda, 1, 1),
+      ...scan1,
+      ...seg(0xfe, ...text('GPS 52N after scan 1')),
+      ...seg(0xe1, ...text('http://ns.adobe.com/xap/1.0/')),
+      ...seg(0xc4, 0, 1),
+      ...seg(0xda, 1, 2),
+      ...scan2,
+      ...seg(0xfe, ...text('after scan 2')),
       0xff,
-      0xe1,
-      0,
-      7,
-      ...text('XMP!!'),
-      0xff,
-      0xe2,
-      0,
-      5,
-      1,
-      2,
-      3,
-      0xff,
-      0xda,
-      0,
-      2,
-      9,
+      0xd9,
+      ...text('trailer'),
     ]);
-    expect(stripImageMetadata(xmp, 'image/jpeg')).toEqual(Uint8Array.from([0xff, 0xd8, 0xff, 0xda, 0, 2, 9]));
+    expect(stripImageMetadata(multiScan, 'image/jpeg')).toEqual(
+      Uint8Array.from([
+        0xff,
+        0xd8,
+        ...seg(0xc2, 8, 0, 1),
+        ...seg(0xda, 1, 1),
+        ...scan1,
+        ...seg(0xc4, 0, 1),
+        ...seg(0xda, 1, 2),
+        ...scan2,
+        0xff,
+        0xd9,
+      ]),
+    );
+    // Malformed multi-scan files are refused: a scan running to the end without EOI, a segment past the end, a
+    // segment length below 2, a second SOI.
+    const malformed = [
+      [0xff, 0xd8, ...seg(0xda, 1, 1), ...scan1, ...seg(0xda, 1, 2), ...scan2],
+      [0xff, 0xd8, ...seg(0xda, 1, 1), ...scan1, 0xff, 0xfe, 0, 40, 1, 2, 0xff, 0xd9],
+      [0xff, 0xd8, ...seg(0xda, 1, 1), ...scan1, 0xff, 0xe1, 0, 1, 0xff, 0xd9],
+      [0xff, 0xd8, ...seg(0xda, 1, 1), ...scan1, 0xff, 0xd8, 0xff, 0xd9],
+      [0xff, 0xd8, ...seg(0xdb, 1), 0x42, 0xff, 0xd9],
+    ];
+    for (const bytes of malformed) expect(stripImageMetadata(Uint8Array.from(bytes), 'image/jpeg')).toBeUndefined();
   });
 
   const pngChunk = (type: string, data: string) => {
@@ -258,10 +281,39 @@ describe('stripping photo metadata', () => {
     expect(stripImageMetadata(original, 'image/webp')).toEqual(webp(vp8x(0x10), riffChunk('VP8 ', [1, 2, 3])));
   });
 
-  it('refuses a malformed container', () => {
-    expect(stripImageMetadata(Uint8Array.from([0xff, 0xd8, 0xff, 0xe1, 0xff, 0xff]), 'image/jpeg')).toBeUndefined();
-    expect(stripImageMetadata(Uint8Array.from([...PNG, 0, 0, 0, 99]), 'image/png')).toBeUndefined();
-    expect(stripImageMetadata(webp([...text('VP8 '), 50, 0, 0, 0]), 'image/webp')).toBeUndefined();
+  it('refuses a malformed PNG or WebP', () => {
+    const valid = [...PNG, ...pngChunk('IHDR', 'header-data..'), ...pngChunk('IDAT', 'px'), ...pngChunk('IEND', '')];
+    expect(stripImageMetadata(Uint8Array.from(valid), 'image/png')).toBeDefined();
+    for (const bytes of [
+      [...PNG, 0, 0, 0, 99],
+      // Bad signature, IDAT before IHDR, a chunk past the end, no IEND, IEND with data, trailing junk, a bad type.
+      [0x89, 0x50, 0x4e, 0x46, ...valid.slice(4)],
+      [...PNG, ...pngChunk('IDAT', 'px'), ...pngChunk('IHDR', 'header-data..'), ...pngChunk('IEND', '')],
+      [...PNG, ...pngChunk('IHDR', 'header-data..'), 0, 0, 1, 0, ...text('IDAT'), 1, 2],
+      [...PNG, ...pngChunk('IHDR', 'header-data..'), ...pngChunk('IDAT', 'px')],
+      [...PNG, ...pngChunk('IHDR', 'header-data..'), ...pngChunk('IEND', 'x')],
+      [...valid, 0x42],
+      [...PNG, ...pngChunk('IHDR', 'header-data..'), ...pngChunk('ID 1', 'px'), ...pngChunk('IEND', '')],
+    ])
+      expect(stripImageMetadata(Uint8Array.from(bytes), 'image/png')).toBeUndefined();
+
+    expect(stripImageMetadata(webp(riffChunk('VP8 ', [1, 2, 3])), 'image/webp')).toBeDefined();
+    const withSize = (bytes: Uint8Array, size: number) => {
+      const copy = bytes.slice();
+      new DataView(copy.buffer).setUint32(4, size, true);
+      return copy;
+    };
+    const good = webp(riffChunk('VP8 ', [1, 2, 3]));
+    for (const bytes of [
+      webp([...text('VP8 '), 50, 0, 0, 0]),
+      // RIFF size too large or too small, trailing junk, a truncated chunk header, a short VP8X.
+      withSize(good, good.length),
+      withSize(good, good.length - 10),
+      Uint8Array.from([...good, 0, 0]),
+      webp(riffChunk('VP8 ', [1, 2, 3]), [...text('EXIF')]),
+      webp(riffChunk('VP8X', [0, 0, 0, 0]), riffChunk('VP8 ', [1, 2, 3])),
+    ])
+      expect(stripImageMetadata(bytes, 'image/webp')).toBeUndefined();
   });
 });
 
