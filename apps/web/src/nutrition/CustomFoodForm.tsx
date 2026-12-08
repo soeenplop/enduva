@@ -1,4 +1,4 @@
-import type { CustomFood, FoodBasis, ServingUnit } from '@enduva/api-client';
+import type { CustomFood, FoodBasis, NutritionLabel, ServingUnit } from '@enduva/api-client';
 import { ServingUnit as ServingUnitSchema } from '@enduva/contracts';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -8,6 +8,7 @@ import { m } from '../paraglide/messages.js';
 import { type Nutrients, nutrientKeys } from './diary';
 import { addCustomFood, editCustomFood } from './diary.functions';
 import { writeErrorText } from './DiaryUi';
+import { LabelScan } from './LabelScan';
 import { nutrientRows, servingName } from './ui';
 import { type Status, useWrite } from './write';
 
@@ -33,6 +34,22 @@ export function CustomFoodForm({ userId, food }: Readonly<{ userId: string; food
     (food?.servings ?? []).map((s) => ({ unit: s.unit, grams: String(s.grams) })),
   );
   const [state, setState] = useState<Status>('idle');
+
+  /** Pre-fills the form from a nutrition label photo (#472): every nutrient as read, unreadable ones empty. */
+  function applyLabel(label: NutritionLabel) {
+    if (label.name !== null) setName(label.name);
+    if (label.brand !== null) setBrand(label.brand);
+    if (label.basis !== null) setBasis(label.basis);
+    setValues(Object.fromEntries(nutrientKeys.map((key) => [key, text(label.nutrients[key])])));
+    const { serving } = label;
+    if (serving !== null)
+      setServings((current) =>
+        [
+          ...current.filter((s) => s.unit !== 'portion'),
+          { unit: 'portion' as const, grams: String(serving.amount) },
+        ].slice(-10),
+      );
+  }
 
   function payload() {
     const nutrients = Object.fromEntries(nutrientKeys.map((key) => [key, num(values[key] ?? '')])) as Nutrients;
@@ -79,6 +96,7 @@ export function CustomFoodForm({ userId, food }: Readonly<{ userId: string; food
         <h2 id="custom-food-basics" className="text-lead font-bold sm:col-span-3">
           {m.custom_food_basics()}
         </h2>
+        {food === undefined && <LabelScan userId={userId} onRead={applyLabel} />}
         <label className={field}>
           {m.custom_food_name()}
           <input
