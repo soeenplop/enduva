@@ -117,6 +117,23 @@ describe('TopProducts', () => {
     top.add({ product: { code: '1', product_name: 'new' }, scans: 1 });
     expect(top.products()).toEqual([{ code: '1', product_name: 'new' }]);
   });
+
+  it('ranks a barcode by its better line, so a later, weaker line cannot let a cut product in', () => {
+    // Limit 2 cuts at 4 entries: the first cut drops C and D, then A comes again with fewer scans.
+    const top = new TopProducts(2);
+    const lines = [
+      ['A', 100],
+      ['B', 90],
+      ['C', 80],
+      ['D', 70],
+      ['A', 60],
+    ] as const;
+    for (const [code, scans] of lines) top.add({ product: { code, scans }, scans });
+    expect(top.products()).toEqual([
+      { code: 'A', scans: 60 },
+      { code: 'B', scans: 90 },
+    ]);
+  });
 });
 
 describe('readProducts', () => {

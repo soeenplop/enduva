@@ -111,13 +111,14 @@ export function pick(product, countries) {
 /** Most scanned first, then the more complete, then by barcode, so the cut is deterministic. */
 const rank = (a, b) =>
   b.scans - a.scans ||
-  (Number(b.product.completeness) || 0) - (Number(a.product.completeness) || 0) ||
+  b.completeness - a.completeness ||
   (a.product.code < b.product.code ? -1 : a.product.code > b.product.code ? 1 : 0);
 
 /**
- * Keeps the `limit` best-ranked products of a stream without holding all of them. A later line of a barcode replaces
- * the earlier one; with a finite limit that is exact only while the barcode wasn't cut in between, which holds for a
- * full dump (one line per barcode). Delta files have no limit, so nothing is cut.
+ * Keeps the `limit` best-ranked products of a stream without holding all of them. Lines are grouped by the canonical
+ * barcode (a UPC-A and its EAN-13 form are one product): a later line's data replaces the earlier one, but the product
+ * keeps the better rank of the two. A kept product's rank never drops, so a product a cut dropped (beaten by `limit`
+ * others) could never have come back, and the kept top `limit` are exact however a barcode's lines are spread.
  */
 export class TopProducts {
   #items = [];
@@ -125,13 +126,13 @@ export class TopProducts {
   constructor(limit) {
     this.limit = limit;
   }
-  add(item) {
-    const code = item.product.code;
-    const previous = this.#byCode.get(code);
-    // A later line of the same barcode (delta files) replaces the earlier one.
-    if (previous) this.#items[this.#items.indexOf(previous)] = item;
-    else this.#items.push(item);
-    this.#byCode.set(code, item);
+  add({ product, scans }) {
+    const line = { product, scans, completeness: Number(product.completeness) || 0 };
+    const previous = this.#byCode.get(product.code);
+    const entry = previous && rank(previous, line) < 0 ? { ...previous, product } : line;
+    if (previous) this.#items[this.#items.indexOf(previous)] = entry;
+    else this.#items.push(entry);
+    this.#byCode.set(product.code, entry);
     if (this.#items.length >= this.limit * 2) this.#cut();
   }
   #cut() {
