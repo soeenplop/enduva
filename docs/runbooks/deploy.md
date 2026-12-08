@@ -122,11 +122,15 @@ its environment and its domains, with DNS already resolving. To set it up from s
    | `api` | `api.enduva.de` | 3000 |
    | `web` | `app.enduva.de` | 3000 |
    | `landing` | `enduva.de` | 8080 |
+   | `landing` | `www.enduva.de` | 8080 |
    | `tiles` | `tiles.enduva.de` | 8080 |
 
    **DNS** for `enduva.de`: `A` (and `AAAA`, if the server has IPv6) records for `enduva.de`, `www`, `app` and
    `api`, or one wildcard plus the apex, pointing at the Dokploy server. Let's Encrypt can only issue a
-   certificate once they resolve. The redirect from `www.enduva.de` to `enduva.de` isn't set up by this stack yet.
+   certificate once they resolve. `www.enduva.de` needs its own domain entry (and so its own certificate): the landing
+   image answers that host with a permanent `301` to `https://enduva.de`, keeping the path and query (#160). On a
+   deployment set up before #160, the owner adds this entry once in the Domains tab and redeploys, then checks
+   `curl -sI 'https://www.enduva.de/de/?a=1'` shows `301` and `location: https://enduva.de/de/?a=1`.
    The Dokploy dashboard stays under `soeenplop.dev`.
 
 **`TRUST_PROXY`:** the API honours `X-Forwarded-For` only from these peers (apps/api README, Client IPs). Find
