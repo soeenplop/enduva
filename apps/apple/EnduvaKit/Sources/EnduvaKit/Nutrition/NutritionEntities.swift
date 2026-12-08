@@ -1,0 +1,53 @@
+import EnduvaAPIClient
+import Foundation
+
+public typealias DiaryEntryData = Components.Schemas.DiaryEntryData
+public typealias WaterEntryData = Components.Schemas.WaterEntryData
+public typealias CustomFoodData = Components.Schemas.CustomFoodData
+public typealias CustomFoodServing = Components.Schemas.CustomFoodData.servingsPayloadPayload
+public typealias FavouriteFoodData = Components.Schemas.FavouriteFoodData
+public typealias DiaryFoodSource = Components.Schemas.DiaryFoodSource
+public typealias DiaryNutrients = Components.Schemas.DiaryNutrients
+public typealias DiaryMeal = Components.Schemas.DiaryMeal
+public typealias ServingUnit = Components.Schemas.ServingUnit
+public typealias AmountUnit = Components.Schemas.AmountUnit
+public typealias BodyMetricData = Components.Schemas.BodyMetricData
+public typealias FoodSummary = Components.Schemas.FoodSummary
+public typealias CatalogFood = Components.Schemas.Food
+public typealias NutritionTargets = Components.Schemas.NutritionTargets
+public typealias NutritionTargetInput = Components.Schemas.NutritionTargetInput
+public typealias DailyNutritionTarget = Components.Schemas.DailyNutritionTarget
+
+// The synced nutrition entities (task 3.3, ADR-0004). Diary entries, water and body metrics are health data: the
+// server refuses their writes without the `health_data` consent and hides their rows from pull and snapshot. Custom
+// foods and favourites are not.
+
+/// One logged food or quick-add, with the nutrient snapshot the client computed. Health data.
+public enum DiaryEntryEntity: SyncEntity {
+    public typealias Payload = DiaryEntryData
+    public static let key = "diary_entry"
+}
+
+/// Water drunk on a day. Health data.
+public enum WaterEntryEntity: SyncEntity {
+    public typealias Payload = WaterEntryData
+    public static let key = "water_entry"
+}
+
+/// A food the user entered, per 100 g or ml. Not health data.
+public enum CustomFoodEntity: SyncEntity {
+    public typealias Payload = CustomFoodData
+    public static let key = "custom_food"
+}
+
+/// A food marked as favourite; one live favourite per food. Not health data.
+public enum FavouriteFoodEntity: SyncEntity {
+    public typealias Payload = FavouriteFoodData
+    public static let key = "favourite_food"
+}
+
+/// A weight, body fat or circumference (task 3.3b). Health data.
+public enum BodyMetricEntity: SyncEntity {
+    public typealias Payload = BodyMetricData
+    public static let key = "body_metric"
+}

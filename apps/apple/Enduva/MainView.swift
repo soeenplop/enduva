@@ -1,9 +1,8 @@
 import EnduvaKit
 import SwiftUI
 
-/// The signed-in app: the design's four tabs. Training lists the activities and the profile has its features; Today
-/// and Nutrition say honestly what is coming instead of showing sample data. Loads the profile once for all tabs and shows onboarding
-/// first while it isn't done.
+/// The signed-in app: the design's four tabs. Training lists the activities, Nutrition is the diary and the profile
+/// has its features. Loads the profile once for all tabs and shows onboarding first while it isn't done.
 struct MainView: View {
     enum Tab: Hashable { case today, training, nutrition, profile }
 
@@ -34,7 +33,13 @@ struct MainView: View {
                 }
             }
             SwiftUI.Tab("tab.nutrition", systemImage: "fork.knife", value: Tab.nutrition) {
-                ComingSoonView(title: "tab.nutrition", systemImage: "fork.knife", text: "nutrition.text")
+                NavigationStack {
+                    if let nutrition = healthSync.nutrition {
+                        NutritionView(model: nutrition) { AnyView(ConsentsView(model: consents)) }
+                    } else {
+                        ProgressView()
+                    }
+                }
             }
             SwiftUI.Tab("profile.title", systemImage: "person", value: Tab.profile) {
                 ProfileView(
@@ -135,30 +140,4 @@ struct MainView: View {
             await healthSync.loadActivities(auth: auth, consents: consents)
         }
     }
-}
-
-/// A tab whose feature doesn't exist yet: what it will hold, and no sample data.
-struct ComingSoonView: View {
-    let title: LocalizedStringKey
-    let systemImage: String
-    let text: LocalizedStringKey
-
-    var body: some View {
-        CardPage {
-            PageTitle(text: title)
-            FjordCard {
-                HStack(alignment: .top, spacing: 16) {
-                    IconTile(systemName: systemImage)
-                    VStack(alignment: .leading, spacing: 4) {
-                        CardTitle(text: "comingSoon.title")
-                        Text(text).font(.subheadline).foregroundStyle(Palette.muted)
-                    }
-                }
-            }
-        }
-    }
-}
-
-#Preview {
-    ComingSoonView(title: "tab.nutrition", systemImage: "fork.knife", text: "nutrition.text")
 }

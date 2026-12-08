@@ -35,12 +35,16 @@ final class HealthSyncController {
     private(set) var activitySyncs = 0
     /// The account's strength workouts, on the same sync store.
     private(set) var strength: WorkoutModel?
+    /// The account's nutrition diary, on the same sync store.
+    private(set) var nutrition: NutritionModel?
 
     /// The account whose store and anchors are open, if any.
     @ObservationIgnored private(set) var accountId: UUID?
     @ObservationIgnored private var boundSessionId: UUID?
     @ObservationIgnored private var importer: HealthKitImporter?
     @ObservationIgnored private var engine: SyncEngine?
+    /// The account's cached catalog foods; closed and deleted when the session ends.
+    @ObservationIgnored private var foodCache: FoodCache?
     @ObservationIgnored private let healthStore: any HealthKitStoreProtocol
     /// Replaces the API sync transport (tests); nil uses the account session's API client.
     @ObservationIgnored private let syncTransport: (any SyncTransport)?
@@ -75,10 +79,14 @@ final class HealthSyncController {
         workouts = []
         activities = []
         strength = nil
+        nutrition = nil
+        let oldFoodCache = foodCache
+        foodCache = nil
         workoutMirror?.reset()
         liveActivity.invalidate()
         notice = nil
         if let oldImporter { await oldImporter.invalidate() }
+        await oldFoodCache?.close()
     }
 
     /// MainView's load: reads the profile and the consents for the session that is current when it starts, then sets
@@ -92,6 +100,12 @@ final class HealthSyncController {
         loadConsents: () async -> Void
     ) async -> ProfileResult? {
         let session = auth.sessionId
+        // The store of the token's account opens before the profile arrives, so the diary and strength work on a
+        // cold launch offline; the profile's id confirms it (or switches) once it loads.
+        if accountId == nil, let tokenAccount = auth.accountId {
+            await configure(accountId: tokenAccount, session: session, auth: auth, consents: consents)
+            guard auth.isSessionActive(session) else { return nil }
+        }
         let result = await loadProfile(session)
         guard auth.isSessionActive(session) else { return nil }
         await loadConsents()
@@ -201,36 +215,6 @@ final class HealthSyncController {
         return report
     }
 
-    /// The activity list's data on load and pull to refresh: a HealthKit catch-up when connected, then a sync with the
-    /// server. The sync doesn't depend on HealthKit, so activities uploaded on the web show up on a fresh install too.
-    func loadActivities(auth: AuthModel, consents: ConsentsModel) async {
-        await catchUpIfEligible(auth: auth, consents: consents)
-        await syncActivities(auth: auth)
-    }
-
-    /// Sends pending changes and pulls the account's activities from the server.
-    func syncActivities(auth: AuthModel) async {
-        guard let engine, let session = boundSessionId, auth.isSessionActive(session) else { return }
-        _ = await engine.sync()
-        guard auth.isSessionActive(session), boundSessionId == session else { return }
-        await refreshState()
-        activitySyncs += 1
-    }
-
-    /// Stores a local change, shows it at once and sends it. A change that isn't sent yet stays in the outbox
-    /// (`.savedOnDevice`); only a change the store refused is lost (`.failed`).
-    private func change(auth: AuthModel, _ write: (SyncEngine) async throws -> Void) async -> ActivityChange {
-        guard let engine, let session = boundSessionId, auth.isSessionActive(session) else { return .failed }
-        do { try await write(engine) } catch { return .failed }
-        await refreshState()
-        let outcome = await engine.sync()
-        guard auth.isSessionActive(session), boundSessionId == session else { return .savedOnDevice }
-        await refreshState()
-        activitySyncs += 1
-        if outcome == .signedOut { auth.sessionRejected() }
-        return outcome == .synced ? .synced : .savedOnDevice
-    }
-
     private func makeImporter(
         accountId: UUID,
         session: UUID,
@@ -269,6 +253,12 @@ final class HealthSyncController {
         strength = makeStrength(
             engine: engine, search: APIExerciseSearch(client: client), accountId: accountId, session: session,
             auth: auth)
+        let foodCache = FoodCache(file: try? FoodCache.file(account: accountId))
+        self.foodCache = foodCache
+        nutrition = NutritionModel(
+            diary: Diary(engine: engine, foods: foodCache),
+            remote: APINutritionSource(client: client),
+            sync: { [weak self] in await self?.sync(auth: auth) })
         return HealthKitImporter(
             healthStore: healthStore,
             syncEngine: engine,
@@ -308,6 +298,44 @@ final class HealthSyncController {
         case .failed:
             notice = .failed
         }
+    }
+}
+
+// Syncing with the server, for the activity list and the other screens on the account's store.
+extension HealthSyncController {
+    /// The activity list's data on load and pull to refresh: a HealthKit catch-up when connected, then a sync with the
+    /// server. The sync doesn't depend on HealthKit, so activities uploaded on the web show up on a fresh install too.
+    func loadActivities(auth: AuthModel, consents: ConsentsModel) async {
+        await catchUpIfEligible(auth: auth, consents: consents)
+        await syncActivities(auth: auth)
+    }
+
+    /// Sends pending changes and pulls the account's activities from the server.
+    func syncActivities(auth: AuthModel) async { await sync(auth: auth) }
+
+    /// Sends pending changes and pulls every synced entity; nil when no sync ran or its session ended meanwhile.
+    @discardableResult
+    func sync(auth: AuthModel) async -> SyncOutcome? {
+        guard let engine, let session = boundSessionId, auth.isSessionActive(session) else { return nil }
+        let outcome = await engine.sync()
+        guard auth.isSessionActive(session), boundSessionId == session else { return nil }
+        await refreshState()
+        activitySyncs += 1
+        return outcome
+    }
+
+    /// Stores a local change, shows it at once and sends it. A change that isn't sent yet stays in the outbox
+    /// (`.savedOnDevice`); only a change the store refused is lost (`.failed`).
+    private func change(auth: AuthModel, _ write: (SyncEngine) async throws -> Void) async -> ActivityChange {
+        guard let engine, let session = boundSessionId, auth.isSessionActive(session) else { return .failed }
+        do { try await write(engine) } catch { return .failed }
+        await refreshState()
+        let outcome = await engine.sync()
+        guard auth.isSessionActive(session), boundSessionId == session else { return .savedOnDevice }
+        await refreshState()
+        activitySyncs += 1
+        if outcome == .signedOut { auth.sessionRejected() }
+        return outcome == .synced ? .synced : .savedOnDevice
     }
 }
 
