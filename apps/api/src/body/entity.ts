@@ -8,7 +8,8 @@ import type { SyncEntity } from '../sync/entity.js';
  * sample. Health data: writes need an active `health_data` consent, a delete doesn't, and pull and snapshot hide its
  * live rows without one. `(source, externalId)` is unique per user, tombstones included, so a HealthKit sample is
  * stored once: a re-push with the same entity id is a conflict, one with another id is `rejected`
- * (`constraint_violation`).
+ * (`constraint_violation`). The sample id is stored in lower case, and a HealthKit tombstone is never purged, so the key
+ * holds for good. Source and sample id are fixed at create (a trigger; an update changing them is `rejected`).
  */
 export const bodyMetricEntity: SyncEntity = {
   name: 'body_metric',

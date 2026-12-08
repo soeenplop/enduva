@@ -2059,7 +2059,7 @@ extension Components {
             public var timeZone: Swift.String
             /// - Remark: Generated from `#/components/schemas/BodyMetricData/source`.
             public var source: Components.Schemas.BodyMetricSource
-            /// The HealthKit sample UUID, required for `healthkit` and null for `manual`. One value per sample, also after a delete: a second one is rejected.
+            /// The HealthKit sample UUID, required for `healthkit` and null for `manual`, stored in lower case. One value per sample, also after a delete: a second one is rejected. The source and sample id are fixed at create.
             ///
             /// - Remark: Generated from `#/components/schemas/BodyMetricData/externalId`.
             public var externalId: Swift.String?
@@ -2071,7 +2071,7 @@ extension Components {
             ///   - measuredAt:
             ///   - timeZone: IANA time zone of the measurement
             ///   - source:
-            ///   - externalId: The HealthKit sample UUID, required for `healthkit` and null for `manual`. One value per sample, also after a delete: a second one is rejected.
+            ///   - externalId: The HealthKit sample UUID, required for `healthkit` and null for `manual`, stored in lower case. One value per sample, also after a delete: a second one is rejected. The source and sample id are fixed at create.
             public init(
                 kind: Components.Schemas.BodyMetricKind,
                 value: Swift.Double,
@@ -3286,7 +3286,7 @@ extension Components {
             public var timeZone: Swift.String
             /// - Remark: Generated from `#/components/schemas/BodyMetric/source`.
             public var source: Components.Schemas.BodyMetricSource
-            /// The HealthKit sample UUID, required for `healthkit` and null for `manual`. One value per sample, also after a delete: a second one is rejected.
+            /// The HealthKit sample UUID, required for `healthkit` and null for `manual`, stored in lower case. One value per sample, also after a delete: a second one is rejected. The source and sample id are fixed at create.
             ///
             /// - Remark: Generated from `#/components/schemas/BodyMetric/externalId`.
             public var externalId: Swift.String?
@@ -3300,7 +3300,7 @@ extension Components {
             ///   - measuredAt:
             ///   - timeZone: IANA time zone of the measurement
             ///   - source:
-            ///   - externalId: The HealthKit sample UUID, required for `healthkit` and null for `manual`. One value per sample, also after a delete: a second one is rejected.
+            ///   - externalId: The HealthKit sample UUID, required for `healthkit` and null for `manual`, stored in lower case. One value per sample, also after a delete: a second one is rejected. The source and sample id are fixed at create.
             public init(
                 id: Swift.String,
                 version: Swift.Int,

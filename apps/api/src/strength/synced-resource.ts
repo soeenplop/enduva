@@ -29,7 +29,8 @@ async function payload(tx: Transaction, entity: SyncEntity, body: unknown): Prom
 
 /**
  * Takes the sync sequence first, like every synced writer, then runs the write. A unique key other than the id (one
- * favourite per food) is `409 already_exists`.
+ * favourite per food) is `409 already_exists`, a check the payload can't express (a body metric's fixed source) `400
+ * bad_request`.
  */
 async function write(tx: Transaction, query: ReturnType<typeof sql>): Promise<SyncRow | undefined> {
   await tx.execute(sql`select app.sync_begin()`);
@@ -40,6 +41,7 @@ async function write(tx: Transaction, query: ReturnType<typeof sql>): Promise<Sy
     const cause = error instanceof DrizzleQueryError ? error.cause : error;
     if (cause instanceof DatabaseError && cause.code === '23505' && cause.constraint?.endsWith('_pkey') !== true)
       throw new ProblemException('already_exists');
+    if (cause instanceof DatabaseError && cause.code === '23514') throw new ProblemException('bad_request');
     throw error;
   }
 }

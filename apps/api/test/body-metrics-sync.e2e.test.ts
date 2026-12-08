@@ -1,5 +1,6 @@
 // Body metrics sync (task 3.3b) against the LOCAL Supabase stack: manual values and HealthKit samples through push and
-// pull (ADR-0004), each sample stored once, the per-kind ranges, and the health-data consent for writes and reads.
+// pull (ADR-0004), each sample stored once (also past the tombstone purge), its fixed provenance, the per-kind ranges,
+// and the health-data consent for writes and reads.
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -10,9 +11,13 @@ import {
   SyncPushResponse,
   SyncSnapshotResponse,
 } from '@enduva/contracts';
+import { createDatabase, type Database } from '@enduva/db';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { SYNC_ENTITIES, SyncRegistry } from '../src/sync/entity.js';
+import { purgeUser } from '../src/sync/purge.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
 import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
 import { createTestApp, http, testEnv } from './support.js';
@@ -20,6 +25,9 @@ import { createTestApp, http, testEnv } from './support.js';
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: body metrics sync e2e tests need `db:start` + `db:reset`');
+
+const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
 
 const weight = (overrides: Partial<BodyMetricData> = {}): BodyMetricData => ({
   kind: 'weight',
@@ -41,6 +49,8 @@ interface Mutation {
 
 describe.skipIf(auth === undefined)('body metrics sync (e2e, local Supabase)', () => {
   let app: NestExpressApplication;
+  let admin: Database;
+  let worker: Database;
   const created: string[] = [];
 
   beforeAll(async () => {
@@ -54,10 +64,13 @@ describe.skipIf(auth === undefined)('body metrics sync (e2e, local Supabase)', (
         PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       }),
     );
+    admin = createDatabase({ connectionString: ADMIN_URL, max: 1 });
+    worker = createDatabase({ connectionString: WORKER_URL, max: 1 });
   });
 
   afterAll(async () => {
     await app?.close();
+    await Promise.all([admin?.$client.end(), worker?.$client.end()]);
     await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
   });
 
@@ -120,7 +133,8 @@ describe.skipIf(auth === undefined)('body metrics sync (e2e, local Supabase)', (
     expect(data).toHaveLength(3);
     expect(data).toEqual(
       expect.arrayContaining([
-        values[0],
+        // HealthKit's upper-case sample UUID is stored in lower case.
+        { ...values[0], externalId: (values[0] as BodyMetricData).externalId!.toLowerCase() },
         values[1],
         { ...values[2], measuredAt: '2026-12-07T05:35:00.000Z', externalId: null },
       ]),
@@ -146,6 +160,56 @@ describe.skipIf(auth === undefined)('body metrics sync (e2e, local Supabase)', (
       ['applied', null],
       ['rejected', 'constraint_violation'],
     ]);
+  });
+
+  it('matches sample ids in any case and keeps a value’s source and sample id', async () => {
+    const user = await newUser();
+    const id = randomUUID();
+    const sample = weight();
+    await push(user, { entityId: id, payload: sample });
+    const results = await push(
+      user,
+      { payload: { ...sample, externalId: sample.externalId!.toLowerCase() } },
+      { entityId: id, baseVersion: 1, payload: { ...sample, externalId: randomUUID() } },
+      { entityId: id, baseVersion: 1, payload: { ...sample, source: 'manual', externalId: null } },
+      { entityId: id, baseVersion: 1, payload: { ...sample, value: 72 } },
+    );
+    expect(statuses(results)).toEqual([
+      ['rejected', 'constraint_violation'],
+      ['rejected', 'constraint_violation'],
+      ['rejected', 'constraint_violation'],
+      ['applied', null],
+    ]);
+  });
+
+  it('keeps a HealthKit tombstone through the purge, so the sample isn’t imported again', async () => {
+    const user = await newUser();
+    const [sample, manual] = [randomUUID(), randomUUID()];
+    const payload = weight();
+    await push(
+      user,
+      { entityId: sample, payload },
+      { entityId: manual, payload: weight({ source: 'manual', externalId: null }) },
+    );
+    await push(
+      user,
+      { entityId: sample, op: 'delete', baseVersion: 1 },
+      { entityId: manual, op: 'delete', baseVersion: 1 },
+    );
+    // Past the retention window, written as the user (the stamp trigger).
+    await admin.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: user.userId })}, true)`);
+      await tx.execute(
+        sql`update app.body_metrics set deleted_at = now() - interval '91 days' where user_id = ${user.userId}`,
+      );
+    });
+
+    await purgeUser(worker, new SyncRegistry(SYNC_ENTITIES), user.userId);
+    const { rows } = await admin.execute<{ id: string }>(
+      sql`select id from app.body_metrics where user_id = ${user.userId}`,
+    );
+    expect(rows.map((row) => row.id)).toEqual([sample]);
+    expect(statuses(await push(user, { payload }))).toEqual([['rejected', 'constraint_violation']]);
   });
 
   it('refuses values out of their kind’s range and a sample id that does not match the source', async () => {
