@@ -2,6 +2,7 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "language_name": "English",
   "language_switch_label": "Choose language",
+  "language_switch_error": "Couldn’t save the language on your profile. Please try again.",
   "skip_to_content": "Skip to content",
   "home_link_label": "Enduva home",
   "nav_label": "Main",
