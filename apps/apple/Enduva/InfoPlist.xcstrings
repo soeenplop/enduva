@@ -1,36 +1,53 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "NSHealthShareUsageDescription" : {
-      "comment" : "iOS system prompt explaining why Enduva reads Apple Health workouts and samples.",
+    "NSCameraUsageDescription" : {
+      "comment" : "iOS system prompt explaining why Enduva uses the camera: scanning food barcodes.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enduva liest deine Trainings, GPS-Strecken, Herzfrequenz und Schwimmdaten aus Apple Health, um dein Ausdauertraining zu importieren."
+            "value" : "Enduva nutzt die Kamera, um Barcodes von Lebensmitteln für dein Ernährungstagebuch zu scannen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enduva reads your workouts, routes, heart rate, and swimming data from Apple Health to import your endurance training."
+            "value" : "Enduva uses the camera to scan food barcodes for your nutrition diary."
+          }
+        }
+      }
+    },
+    "NSHealthShareUsageDescription" : {
+      "comment" : "iOS system prompt explaining why Enduva reads Apple Health workouts, samples and weight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enduva liest deine Trainings, GPS-Strecken, Herzfrequenz, Schwimmdaten und dein Gewicht aus Apple Health, um dein Ausdauertraining zu importieren und deine Ernährungsziele aktuell zu halten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enduva reads your workouts, routes, heart rate, swimming data and weight from Apple Health to import your endurance training and keep your nutrition targets current."
           }
         }
       }
     },
     "NSHealthUpdateUsageDescription" : {
-      "comment" : "iOS system prompt explaining why Enduva saves workouts to Apple Health.",
+      "comment" : "iOS system prompt explaining why Enduva saves workouts, nutrition, water and weight to Apple Health.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enduva speichert Trainings, die du mit Enduva aufzeichnest, in Apple Health, damit sie für deine Ringe zählen und alles an einem Ort bleibt."
+            "value" : "Enduva speichert Trainings, die du mit Enduva aufzeichnest, sowie eingetragene Mahlzeiten, Wasser und Gewicht in Apple Health, damit sie für deine Ringe zählen und alles an einem Ort bleibt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enduva saves workouts you record with Enduva to Apple Health so they count toward your rings and stay in one place."
+            "value" : "Enduva saves workouts you record with Enduva, and the food, water and weight you log, to Apple Health so they count toward your rings and stay in one place."
           }
         }
       }

@@ -114,6 +114,35 @@ final class NutritionDiaryUITests: XCTestCase {
         waitForLabel(total, "149")
     }
 
+    @MainActor func testScanningABarcodeLogsItsFoodOrOffersACustomFood() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["fixture.reconnect"].waitForExistence(timeout: 10))
+        app.buttons["fixture.reconnect"].tap()
+
+        // A known barcode opens its food; adding it logs 100 g.
+        app.buttons["nutrition.add.lunch"].tap()
+        let scan = app.buttons["nutrition.barcode.scan"]
+        XCTAssertTrue(scan.waitForExistence(timeout: 5))
+        scan.tap()
+        app.buttons["fixture.scan.4006381333931"].tap()
+        let add = app.buttons["nutrition.amount.add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        waitForLabel(app.staticTexts["nutrition.total.kcal"], "380")
+
+        // An unknown one offers a custom food with the barcode shown.
+        app.buttons["nutrition.add.dinner"].tap()
+        XCTAssertTrue(scan.waitForExistence(timeout: 5))
+        scan.tap()
+        app.buttons["fixture.scan.96385074"].tap()
+        let create = app.buttons["nutrition.barcode.create"]
+        XCTAssertTrue(create.waitForExistence(timeout: 10))
+        create.tap()
+        let barcode = app.staticTexts["nutrition.custom.barcode"]
+        XCTAssertTrue(barcode.waitForExistence(timeout: 10))
+        XCTAssertTrue(barcode.label.contains("96385074"), barcode.label)
+    }
+
     @MainActor func testShowsTheConsentHintWithoutHealthDataConsent() {
         let app = launch(["-ui-test-nutrition-no-consent"])
         XCTAssertTrue(app.descendants(matching: .any)["nutrition.consent"].waitForExistence(timeout: 10))

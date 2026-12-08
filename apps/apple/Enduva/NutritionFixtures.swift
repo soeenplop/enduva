@@ -19,6 +19,16 @@
                 source: .bls, name: "BLS", publisher: "MRI", licence: "CC BY 4.0", licenceUrl: "", url: "",
                 modified: false))
 
+        /// A product Open Food Facts knows by its barcode.
+        nonisolated static let crispbread = CatalogFood(
+            source: .off, ref: "4006381333931", locale: .en, name: "Crispbread", basis: .g,
+            nutrients: .init(energyKcal: 380, protein: 10, fat: 2, carbohydrate: 70), servings: [],
+            attribution: .init(
+                source: .off, name: "Open Food Facts", publisher: "Open Food Facts", licence: "ODbL", licenceUrl: "",
+                url: "", modified: false))
+        /// What the fixture's scanner offers: the crispbread and a barcode nobody knows.
+        static let barcodes = [crispbread.ref, "96385074"]
+
         /// Applies every mutation while online; unreachable while offline. Knows whether a weight was sent.
         actor Server: SyncTransport, NutritionRemote {
             var online = false
@@ -62,9 +72,11 @@
                         energyKcal: $0.nutrients.energyKcal)
                 }
             }
-            func food(source _: DiaryFoodSource, ref _: String) async throws(NutritionReadError) -> CatalogFood {
+            func food(source: DiaryFoodSource, ref: String) async throws(NutritionReadError) -> CatalogFood {
                 guard online else { throw .unavailable }
-                return oats
+                guard source == .off else { return oats }
+                guard ref == crispbread.ref else { throw .notFound }
+                return crispbread
             }
         }
 
