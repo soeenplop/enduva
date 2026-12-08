@@ -1,7 +1,7 @@
 -- Activity source of the nutrition goal and daily active energy (#496): the API writes the new goal columns, and the
 -- user's own daily active kcal (REST only, not synced, only with the health_data consent); the worker reads them for
--- the data export; the account deletion removes them through the profile cascade. Grants on the dropped dynamic_mode
--- and training_energy_factor columns went with them. Hand-written.
+-- the data export; the account deletion removes them through the profile cascade. The old dynamic_mode and
+-- training_energy_factor columns keep their grants until the contract step drops them. Hand-written.
 
 grant insert (activity_source, active_energy_share, active_energy_window_days),
   update (activity_source, active_energy_share, active_energy_window_days)

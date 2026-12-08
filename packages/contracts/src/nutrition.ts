@@ -87,6 +87,12 @@ export type NutritionTargetInput = z.output<typeof NutritionTargetInput>;
 /** Upper bound of a day's active energy, as in the database check. */
 export const MAX_DAILY_ACTIVE_KCAL = 20000;
 
+/** The first day active energy is taken for. */
+export const MIN_ACTIVE_ENERGY_DATE = '2000-01-01';
+
+/** `YYYY-MM-DD` of tomorrow in UTC: no time zone is more than a day ahead of it. */
+const tomorrowUtc = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+
 /**
  * Body of `PUT /v1/nutrition/active-energy` (#496): Apple Health's all-day active energy per local day, today's as
  * the running total. Days already stored are replaced; days left out stay.
@@ -96,7 +102,10 @@ export const DailyActiveEnergyUpload = z
     days: z
       .array(
         z.strictObject({
-          date: z.iso.date().meta({ description: 'The local day on the device' }),
+          date: z.iso
+            .date()
+            .refine((date) => date >= MIN_ACTIVE_ENERGY_DATE && date <= tomorrowUtc(), 'from 2000-01-01 to tomorrow')
+            .meta({ description: 'The local day on the device, from 2000-01-01 to tomorrow (UTC)' }),
           kcal: z.number().min(0).max(MAX_DAILY_ACTIVE_KCAL),
         }),
       )
@@ -211,6 +220,20 @@ export const DailyNutritionTarget = z
       description:
         'BMR plus the activity energy: estimated from the activity level, or the credited measured active energy (BMR × 1.2 when no day of the window has data)',
     }),
+    baseKcal: z.int().meta({
+      deprecated: true,
+      description: 'Deprecated (#496), for app versions before it: `totalKcal − trainingKcalAdded`. Will be removed',
+    }),
+    trainingKcal: z.int().meta({
+      deprecated: true,
+      description:
+        'Deprecated (#496), for app versions before it: the measured average active energy per day when the goal measures, otherwise 0. Will be removed',
+    }),
+    trainingKcalAdded: z.int().meta({
+      deprecated: true,
+      description:
+        'Deprecated (#496), for app versions before it: the credited measured active energy when the goal measures, otherwise 0. Will be removed',
+    }),
     proteinG: z.int(),
     fatG: z.int(),
     carbsG: z.int(),
@@ -246,6 +269,10 @@ export const NutritionTargets = z
       .number()
       .nullable()
       .meta({ description: 'The latest body fat on or before the day; switches BMR to Katch–McArdle' }),
+    trainingSessions: z.int().min(0).meta({
+      deprecated: true,
+      description: 'Deprecated (#496), for app versions before it: always 0. Will be removed',
+    }),
     activeEnergy: MeasuredActiveEnergy.optional().meta({
       description: 'The measured active energy when the goal’s activity source is `measure`; left out otherwise',
     }),

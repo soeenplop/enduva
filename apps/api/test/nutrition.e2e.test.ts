@@ -198,6 +198,9 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
       tdeeKcal: Math.round(expected.tdeeKcal),
       medicationKcal: 0,
       proteinCapped: false,
+      baseKcal: Math.round(expected.totalKcal),
+      trainingKcal: 0,
+      trainingKcalAdded: 0,
     });
   });
 
@@ -240,6 +243,10 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     });
     expect(measured.target!.tdeeKcal).toBe(measured.target!.bmrKcal + 200);
     expect(measured.target!.totalKcal).toBe(measured.target!.tdeeKcal);
+    // The deprecated fields app versions before #496 require still add up.
+    expect(measured.trainingSessions).toBe(0);
+    expect(measured.target).toMatchObject({ trainingKcal: 400, trainingKcalAdded: 200 });
+    expect(measured.target!.baseKcal + measured.target!.trainingKcalAdded).toBe(measured.target!.totalKcal);
 
     // Today's running total is replaced; a 1-day window uses only today.
     await putActive(user, [{ date: DAY, kcal: 1000 }]);
@@ -258,6 +265,11 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     expect((await putActive(user, [{ date: DAY, kcal: -1 }])).status).toBe(400);
     expect((await putActive(user, [{ date: DAY, kcal: 20001 }])).status).toBe(400);
     expect((await putActive(user, [{ date: '2026-13-01', kcal: 10 }])).status).toBe(400);
+    // Dates Postgres can't take, or far from now, are refused instead of failing in the database.
+    expect((await putActive(user, [{ date: '0000-01-01', kcal: 10 }])).status).toBe(400);
+    expect((await putActive(user, [{ date: '1999-12-31', kcal: 10 }])).status).toBe(400);
+    const nextWeek = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+    expect((await putActive(user, [{ date: nextWeek, kcal: 10 }])).status).toBe(400);
     expect(
       (
         await putActive(user, [

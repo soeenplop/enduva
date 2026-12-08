@@ -46,6 +46,21 @@ async function readGoal(tx: Transaction): Promise<GoalRow | undefined> {
   return rows[0];
 }
 
+/**
+ * The pre-#496 columns for an API version still running during the rollout (expand step; the contract step drops
+ * them): estimate is `off`, measure is `full` at share 1 and `partial` with the share otherwise.
+ */
+export function legacyGoalColumns(goal: Pick<NutritionGoalData, 'activitySource' | 'activeEnergyShare'>): {
+  dynamicMode: 'off' | 'partial' | 'full';
+  trainingEnergyFactor: number | null;
+} {
+  if (goal.activitySource === 'estimate') return { dynamicMode: 'off', trainingEnergyFactor: null };
+  return {
+    dynamicMode: goal.activeEnergyShare === 1 ? 'full' : 'partial',
+    trainingEnergyFactor: goal.activeEnergyShare,
+  };
+}
+
 /** Full years between a `YYYY-MM-DD` birth date and a day. */
 export function ageOn(birthDate: string, day: string): number {
   const [by, bm, bd] = birthDate.split('-').map(Number) as [number, number, number];
@@ -121,16 +136,20 @@ export class NutritionController {
     if (!parsed.success) throw new ProblemException('bad_request');
     await assertHealthDataConsent(tx);
     const g = parsed.data;
+    const legacy = legacyGoalColumns(g);
     await tx.execute(
       sql`insert into app.nutrition_goals (user_id, goal, pace_kg_per_week, activity_source, activity_level,
-                                           active_energy_share, active_energy_window_days, protein_g_per_kg, fat_share)
+                                           active_energy_share, active_energy_window_days, protein_g_per_kg, fat_share,
+                                           dynamic_mode, training_energy_factor)
           values (app.current_user_id(), ${g.goal}, ${g.paceKgPerWeek}, ${g.activitySource}, ${g.activityLevel},
-                  ${g.activeEnergyShare}, ${g.activeEnergyWindowDays}, ${g.proteinGPerKg}, ${g.fatShare})
+                  ${g.activeEnergyShare}, ${g.activeEnergyWindowDays}, ${g.proteinGPerKg}, ${g.fatShare},
+                  ${legacy.dynamicMode}, ${legacy.trainingEnergyFactor})
           on conflict (user_id) do update set goal = excluded.goal, pace_kg_per_week = excluded.pace_kg_per_week,
             activity_source = excluded.activity_source, activity_level = excluded.activity_level,
             active_energy_share = excluded.active_energy_share,
             active_energy_window_days = excluded.active_energy_window_days,
-            protein_g_per_kg = excluded.protein_g_per_kg, fat_share = excluded.fat_share`,
+            protein_g_per_kg = excluded.protein_g_per_kg, fat_share = excluded.fat_share,
+            dynamic_mode = excluded.dynamic_mode, training_energy_factor = excluded.training_energy_factor`,
     );
     return (await readGoal(tx))!;
   }
@@ -206,6 +225,8 @@ export class NutritionController {
       missing,
       weightKg,
       bodyFatPercent,
+      // Deprecated (#496): app versions before it require it.
+      trainingSessions: 0,
       ...(medication === undefined ? {} : { medication }),
     };
     if (goal === undefined || profile.birthDate === null || profile.heightCm === null || weightKg === null) return base;
@@ -229,6 +250,9 @@ export class NutritionController {
     const medicationKcal = totalKcal - Math.round(target.totalKcal - target.medicationKcal);
     const macros = macroTargets(totalKcal, weightKg, goalInput.macroSplit);
     const active = target.activeEnergy;
+    // Deprecated fields for app versions before #496, which require them: the credited measured energy takes the place
+    // of the training energy added, and the parts still add up to the total.
+    const trainingKcalAdded = active === undefined ? 0 : Math.round(active.creditedKcal);
     return {
       ...base,
       ...(active === undefined
@@ -248,6 +272,9 @@ export class NutritionController {
         medicationKcal,
         bmrKcal: Math.round(target.bmrKcal),
         tdeeKcal: Math.round(target.tdeeKcal),
+        baseKcal: totalKcal - trainingKcalAdded,
+        trainingKcal: active === undefined ? 0 : Math.round(active.averageKcal ?? 0),
+        trainingKcalAdded,
         proteinG: Math.floor(macros.proteinG),
         fatG: Math.floor(macros.fatG),
         carbsG: Math.floor(macros.carbsG),
