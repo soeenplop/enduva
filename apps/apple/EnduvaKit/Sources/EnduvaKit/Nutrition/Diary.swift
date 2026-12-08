@@ -32,15 +32,31 @@ public struct Diary: Sendable {
     let engine: SyncEngine
     let now: @Sendable () -> Date
     let timeZone: @Sendable () -> TimeZone
+    /// Catalog foods read or marked as favourite, for logging them offline.
+    public let foods: FoodCache
 
     public init(
-        engine: SyncEngine, now: @escaping @Sendable () -> Date = Date.init,
+        engine: SyncEngine, foods: FoodCache = FoodCache(file: nil), now: @escaping @Sendable () -> Date = Date.init,
         timeZone: @escaping @Sendable () -> TimeZone = { .current }
     ) {
         self.engine = engine
+        self.foods = foods
         self.now = now
         self.timeZone = timeZone
     }
+
+    /// The entities whose sync notices the diary shows.
+    static let entityKeys: Set<String> = [
+        DiaryEntryEntity.key, WaterEntryEntity.key, CustomFoodEntity.key, FavouriteFoodEntity.key,
+        BodyMetricEntity.key,
+    ]
+
+    /// Changes of the diary the server didn't take (a conflict, a rejected or expired write), oldest first.
+    public func notices() async throws -> [SyncNotice] {
+        try await engine.notices().filter { Self.entityKeys.contains($0.entity) }
+    }
+
+    public func dismiss(_ notice: SyncNotice) async throws { try await engine.dismiss(notice) }
 
     /// How many changes wait to be sent.
     public func pendingCount() async throws -> Int { try await engine.pendingCount() }
@@ -77,13 +93,15 @@ public struct Diary: Sendable {
             .sorted { $0.payload.name.localizedStandardCompare($1.payload.name) == .orderedAscending }
     }
 
-    /// A food this device knows without a connection: a custom food, else the latest entry of it.
+    /// A food this device knows without a connection: a custom food, a cached catalog food, else the latest entry of
+    /// it.
     public func localFood(source: DiaryFoodSource, ref: String) async throws -> LoggableFood? {
         if source == .custom, let id = UUID(uuidString: ref),
             let food = try await engine.item(CustomFoodEntity.self, id: id)
         {
             return LoggableFood(custom: id, food.payload)
         }
+        if let cached = await foods.food("\(source.rawValue)/\(ref)") { return cached }
         return try await recents(limit: .max).first { $0.source == source && $0.ref == ref }
     }
 
@@ -103,16 +121,19 @@ public struct Diary: Sendable {
     /// Logs a portion of a food; the snapshot is computed from its values per 100 g or ml.
     @discardableResult
     public func log(_ food: LoggableFood, _ portion: Portion, meal: DiaryMeal, date: String) async throws -> UUID {
-        guard let amount = portion.amount(of: food), amount > 0 else { throw DiaryError.invalidAmount }
-        return try await engine.create(DiaryEntryEntity.self, Self.entry(food, portion, amount, meal: meal, date: date))
+        guard let amount = portion.amount(of: food) else { throw DiaryError.invalidAmount }
+        let entry = Self.entry(food, portion, amount, meal: meal, date: date)
+        guard DiaryLimits.isValid(entry) else { throw DiaryError.invalidAmount }
+        await foods.remember(food)
+        return try await engine.create(DiaryEntryEntity.self, entry)
     }
 
     /// Logs nutrients without a food, e.g. "Dinner out, 800 kcal".
     @discardableResult
     public func quickAdd(name: String?, nutrients: DiaryNutrients, meal: DiaryMeal, date: String) async throws -> UUID {
-        try await engine.create(
-            DiaryEntryEntity.self,
-            DiaryEntryData(date: date, meal: meal, name: name, nutrients: nutrients, source: .manual))
+        let entry = DiaryEntryData(date: date, meal: meal, name: name, nutrients: nutrients, source: .manual)
+        guard DiaryLimits.isValid(entry) else { throw DiaryError.invalidAmount }
+        return try await engine.create(DiaryEntryEntity.self, entry)
     }
 
     /// Changes an entry's meal and, for a food, its portion. The snapshot is recomputed only when the amount changes,
@@ -130,11 +151,14 @@ public struct Diary: Sendable {
                         source: $0.source, ref: $0.ref, name: $0.name, brand: nil, basis: $0.basis,
                         nutrients: $0.nutrients, servings: [.init(unit: unit, grams: oldAmount / count)])
                 }
-            guard let reference, let amount = portion.amount(of: reference), amount > 0 else { return false }
-            entry.nutrients = DiaryMath.editedSnapshot(
+            guard let reference, let amount = portion.amount(of: reference) else { return false }
+            var edited = entry
+            edited.amount = amount
+            Self.setPortion(&edited, portion)
+            edited.nutrients = DiaryMath.editedSnapshot(
                 stored: entry.nutrients, oldAmount: oldAmount, amount: amount, per100: food?.nutrients)
-            entry.amount = amount
-            Self.setPortion(&entry, portion)
+            guard DiaryLimits.isValid(edited) else { return false }
+            entry = edited
             return true
         }
         guard changed else { throw DiaryError.invalidAmount }
@@ -142,12 +166,14 @@ public struct Diary: Sendable {
 
     /// Changes a quick-add's label and nutrients.
     public func editQuickAdd(_ id: UUID, name: String?, nutrients: DiaryNutrients, meal: DiaryMeal) async throws {
-        try await engine.modify(DiaryEntryEntity.self, id: id) { entry in
-            entry.name = name
-            entry.nutrients = nutrients
-            entry.meal = meal
+        let changed = try await engine.modify(DiaryEntryEntity.self, id: id) { entry in
+            var edited = entry
+            (edited.name, edited.nutrients, edited.meal) = (name, nutrients, meal)
+            guard DiaryLimits.isValid(edited) else { return false }
+            entry = edited
             return true
         }
+        guard changed else { throw DiaryError.invalidAmount }
     }
 
     public func delete(_ id: UUID) async throws { try await engine.delete(DiaryEntryEntity.self, id: id) }
@@ -178,7 +204,8 @@ public struct Diary: Sendable {
 
     @discardableResult
     public func addWater(ml: Double, date: String) async throws -> UUID {
-        try await engine.create(WaterEntryEntity.self, WaterEntryData(date: date, amountMl: ml))
+        guard DiaryLimits.isWater(ml) else { throw DiaryError.invalidAmount }
+        return try await engine.create(WaterEntryEntity.self, WaterEntryData(date: date, amountMl: ml))
     }
 
     public func deleteWater(_ id: UUID) async throws { try await engine.delete(WaterEntryEntity.self, id: id) }
@@ -187,6 +214,7 @@ public struct Diary: Sendable {
 
     @discardableResult
     public func saveCustomFood(_ id: UUID?, _ food: CustomFoodData) async throws -> UUID {
+        guard DiaryLimits.isValid(food) else { throw DiaryError.invalidAmount }
         guard let id else { return try await engine.create(CustomFoodEntity.self, food) }
         try await engine.update(CustomFoodEntity.self, id: id, food)
         return id
@@ -211,6 +239,7 @@ public struct Diary: Sendable {
             for favourite in existing { try await engine.delete(FavouriteFoodEntity.self, id: favourite.id) }
             return false
         }
+        await foods.remember(food)
         try await engine.create(
             FavouriteFoodEntity.self, FavouriteFoodData(foodSource: food.source, foodRef: food.ref, name: food.name))
         return true
@@ -221,7 +250,7 @@ public struct Diary: Sendable {
     /// Logs a weight measured now, in kg.
     @discardableResult
     public func logWeight(kg: Double) async throws -> UUID {
-        guard kg > 0 else { throw DiaryError.invalidAmount }
+        guard DiaryLimits.isWeight(kg) else { throw DiaryError.invalidAmount }
         return try await engine.create(
             BodyMetricEntity.self,
             BodyMetricData(
@@ -230,6 +259,6 @@ public struct Diary: Sendable {
 }
 
 public enum DiaryError: Error, Equatable {
-    /// No amount, a serving the food doesn't have, or a value out of range.
+    /// No amount, a serving the food doesn't have, or a value outside the API's bounds (`DiaryLimits`).
     case invalidAmount
 }

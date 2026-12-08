@@ -172,9 +172,10 @@ struct AmountView: View {
                 }
                 .fjordCard()
                 Section { NutrientPreview(nutrients: snapshot(food)) }.fjordCard()
+                if amount != nil && !isValid(food) { LimitsHint() }
                 Section {
                     Button("nutrition.add") { Task { await add(food) } }
-                        .disabled(snapshot(food) == nil || saving).accessibilityIdentifier("nutrition.amount.add")
+                        .disabled(!isValid(food) || saving).accessibilityIdentifier("nutrition.amount.add")
                 }
                 .fjordCard()
             } else if loaded {
@@ -215,6 +216,9 @@ struct AmountView: View {
         guard let amount, amount > 0 else { return nil }
         return unit.map { .serving($0, count: amount) } ?? .base(amount)
     }
+
+    /// Within the API's bounds, so the entry syncs (`DiaryLimits`).
+    private func isValid(_ food: LoggableFood) -> Bool { portion().map { DiaryLimits.isValid($0, of: food) } ?? false }
 
     private func snapshot(_ food: LoggableFood) -> DiaryNutrients? {
         guard let grams = portion()?.amount(of: food), grams > 0 else { return nil }

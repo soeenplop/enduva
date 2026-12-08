@@ -27,6 +27,9 @@ final class NutritionModel {
     private(set) var pending = 0
     /// A change the store refused; shown until the next one succeeds.
     private(set) var failed = false
+    /// Diary changes the server didn't take (conflict, rejected, expired): the local version was replaced by the
+    /// server's, so the user is told until they dismiss it.
+    private(set) var notices: [SyncNotice] = []
 
     @ObservationIgnored let diary: Diary
     @ObservationIgnored private let remote: any NutritionRemote
@@ -53,6 +56,12 @@ final class NutritionModel {
         favourites = (try? await diary.favourites()) ?? []
         customFoods = (try? await diary.customFoods()) ?? []
         pending = (try? await diary.pendingCount()) ?? 0
+        notices = (try? await diary.notices()) ?? []
+    }
+
+    func dismiss(_ notice: SyncNotice) async {
+        try? await diary.dismiss(notice)
+        notices = (try? await diary.notices()) ?? []
     }
 
     /// Syncs, shows what the server has (e.g. entries made on the web) and reads the day's targets.
@@ -109,6 +118,7 @@ final class NutritionModel {
         if source != .custom, let catalog = try? await remote.food(source: source, ref: ref) {
             let food = LoggableFood(catalog: catalog)
             foods[key] = food
+            await diary.foods.remember(food)
             return food
         }
         return try? await diary.localFood(source: source, ref: ref)

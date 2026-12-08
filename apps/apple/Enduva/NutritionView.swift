@@ -17,6 +17,7 @@ struct NutritionView: View {
     @State private var adding: MealPick?
     @State private var editing: SyncItem<DiaryEntryData>?
     @State private var loggingWeight = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         CardPage {
@@ -24,6 +25,7 @@ struct NutritionView: View {
             if model.consentRequired { consentHint }
             targetsCard
             if model.failed { NoteBox(text: "nutrition.failed") }
+            ForEach(model.notices) { notice in noticeCard(notice) }
             ForEach(NutritionFormat.meals, id: \.self) { meal in mealCard(meal) }
             waterCard
             if model.pending > 0 {
@@ -50,6 +52,36 @@ struct NutritionView: View {
         .task {
             await model.load()
             await model.refresh()
+        }
+        // Sends the outbox as soon as the connection is back, and whenever the app returns to the foreground.
+        .task {
+            for await _ in NetworkPath.reconnects() { await model.refresh() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await model.refresh() } }
+        }
+    }
+
+    /// A change the server didn't take: the diary shows the server's version now.
+    private func noticeCard(_ notice: SyncNotice) -> some View {
+        FjordCard(spacing: 8) {
+            Label("nutrition.notice.title", systemImage: "exclamationmark.arrow.triangle.2.circlepath")
+                .font(.headline)
+            Text(Self.noticeText(notice.kind)).font(.subheadline).foregroundStyle(Palette.muted)
+            Button("nutrition.notice.dismiss") { Task { await model.dismiss(notice) } }
+                .buttonStyle(.fjordSecondary).accessibilityIdentifier("nutrition.notice.dismiss")
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("nutrition.notice")
+    }
+
+    static func noticeText(_ kind: SyncNotice.Kind) -> LocalizedStringKey {
+        switch kind {
+        case .conflict: "nutrition.notice.conflict"
+        case .gone: "nutrition.notice.gone"
+        case .rejected(let reason) where reason == "consent_required": "nutrition.notice.consent"
+        case .rejected: "nutrition.notice.rejected"
+        case .expired: "nutrition.notice.expired"
         }
     }
 

@@ -87,8 +87,8 @@ extension DiaryNutrients {
 
 /// A food the diary can log: a catalog food, one of the user's custom foods, or a food known only from an earlier
 /// entry (offline recents), with its nutrients per 100 g or ml.
-public struct LoggableFood: Sendable, Hashable, Identifiable {
-    public struct Serving: Sendable, Hashable {
+public struct LoggableFood: Codable, Sendable, Hashable, Identifiable {
+    public struct Serving: Codable, Sendable, Hashable {
         public let unit: ServingUnit
         public let grams: Double
 

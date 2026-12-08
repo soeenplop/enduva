@@ -1,0 +1,54 @@
+import Foundation
+
+/// The API's bounds for diary payloads (`packages/contracts/src/diary.ts`, `body.ts`). Checked before a change is
+/// queued, so nothing that looks saved offline is rejected when it syncs; the forms use the same checks.
+public enum DiaryLimits {
+    public static let nameLength = 200
+    public static let brandLength = 100
+    public static let servingsCount = 10
+
+    public static func isAmount(_ value: Double) -> Bool { value > 0 && value <= 10_000 }
+    public static func isServingCount(_ value: Double) -> Bool { value > 0 && value <= 100 }
+    public static func isServingGrams(_ value: Double) -> Bool { value > 0 && value <= 5000 }
+    public static func isWater(_ ml: Double) -> Bool { ml > 0 && ml <= 5000 }
+    public static func isWeight(_ kg: Double) -> Bool { kg >= 20 && kg <= 400 }
+
+    /// A label or name: 1 to `max` characters once trimmed, or nil (left out).
+    public static func isText(_ text: String?, max: Int) -> Bool {
+        guard let text else { return true }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && trimmed.count <= max
+    }
+
+    /// Every known nutrient within its range: energy up to 100,000 kcal or 500,000 kJ, the rest up to 100 kg.
+    public static func isValid(_ nutrients: DiaryNutrients) -> Bool {
+        func within(_ value: Double?, _ max: Double) -> Bool { value.map { $0 >= 0 && $0 <= max } ?? true }
+        let grams = [
+            nutrients.protein, nutrients.fat, nutrients.saturatedFat, nutrients.carbohydrate, nutrients.sugar,
+            nutrients.fibre, nutrients.salt, nutrients.water, nutrients.alcohol,
+        ]
+        return within(nutrients.energyKcal, 100_000) && within(nutrients.energyKj, 500_000)
+            && grams.allSatisfy { within($0, 100_000) }
+    }
+
+    public static func isValid(_ entry: DiaryEntryData) -> Bool {
+        isText(entry.name, max: nameLength) && isValid(entry.nutrients)
+            && (entry.amount.map(isAmount) ?? true) && (entry.servingCount.map(isServingCount) ?? true)
+            && (entry.foodSource == nil || (entry.name != nil && entry.amount != nil))
+    }
+
+    public static func isValid(_ food: CustomFoodData) -> Bool {
+        isText(food.name, max: nameLength) && isText(food.brand, max: brandLength) && isValid(food.nutrients)
+            && (food.servings ?? []).count <= servingsCount
+            && (food.servings ?? []).allSatisfy { isServingGrams($0.grams) }
+    }
+}
+
+extension DiaryLimits {
+    /// Whether logging `portion` of `food` stays within the bounds: the amount, the serving count and the snapshot.
+    public static func isValid(_ portion: Portion, of food: LoggableFood) -> Bool {
+        guard let amount = portion.amount(of: food), isAmount(amount) else { return false }
+        if case .serving(_, let count) = portion, !isServingCount(count) { return false }
+        return isValid(DiaryMath.snapshot(per100: food.nutrients, amount: amount))
+    }
+}

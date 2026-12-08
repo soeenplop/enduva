@@ -95,6 +95,12 @@ final class HealthSyncController {
         loadConsents: () async -> Void
     ) async -> ProfileResult? {
         let session = auth.sessionId
+        // The store of the token's account opens before the profile arrives, so the diary and strength work on a
+        // cold launch offline; the profile's id confirms it (or switches) once it loads.
+        if accountId == nil, let tokenAccount = auth.accountId {
+            await configure(accountId: tokenAccount, session: session, auth: auth, consents: consents)
+            guard auth.isSessionActive(session) else { return nil }
+        }
         let result = await loadProfile(session)
         guard auth.isSessionActive(session) else { return nil }
         await loadConsents()
@@ -243,7 +249,8 @@ final class HealthSyncController {
             engine: engine, search: APIExerciseSearch(client: client), accountId: accountId, session: session,
             auth: auth)
         nutrition = NutritionModel(
-            diary: Diary(engine: engine), remote: APINutritionSource(client: client),
+            diary: Diary(engine: engine, foods: FoodCache(file: try? FoodCache.file(account: accountId))),
+            remote: APINutritionSource(client: client),
             sync: { [weak self] in await self?.sync(auth: auth) })
         return HealthKitImporter(
             healthStore: healthStore,

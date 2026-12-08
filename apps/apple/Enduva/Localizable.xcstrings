@@ -3010,6 +3010,40 @@
         }
       }
     },
+    "nutrition.limits" : {
+      "comment" : "Nutrition forms: a value is outside what the server accepts; saving is disabled.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe die Werte: Mengen bis 10.000 g oder ml, bis 100 Portionen, Portionen bis 5.000 g, Namen bis 200 und Marken bis 100 Zeichen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the values: amounts up to 10,000 g or ml, up to 100 servings, servings up to 5,000 g, names up to 200 and brands up to 100 characters."
+          }
+        }
+      }
+    },
+    "nutrition.limits.weight" : {
+      "comment" : "Weight sheet: the value is out of range.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib ein Gewicht zwischen 20 und 400 kg ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a weight between 20 and 400 kg."
+          }
+        }
+      }
+    },
     "nutrition.meal" : {
       "comment" : "Picker label: the meal.",
       "localizations" : {
@@ -3091,6 +3125,125 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Snacks"
+          }
+        }
+      }
+    },
+    "nutrition.notice.conflict" : {
+      "comment" : "Diary notice: sync conflict.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie wurde zuerst auf einem anderen Gerät geändert oder gelöscht. Das Tagebuch zeigt jetzt diese Version."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It was changed or deleted on another device first. The diary now shows that version."
+          }
+        }
+      }
+    },
+    "nutrition.notice.consent" : {
+      "comment" : "Diary notice: rejected for missing consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie wurde nicht synchronisiert, weil die Einwilligung für Gesundheitsdaten fehlt. Erteile sie und trage die Änderung erneut ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It wasn't synced because the health data consent is missing. Give it and log the change again."
+          }
+        }
+      }
+    },
+    "nutrition.notice.dismiss" : {
+      "comment" : "Diary notice: dismisses it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "nutrition.notice.expired" : {
+      "comment" : "Diary notice: expired after 90 days unsent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie hat zu lange ohne Verbindung gewartet und wurde verworfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It waited too long without a connection and was dropped."
+          }
+        }
+      }
+    },
+    "nutrition.notice.gone" : {
+      "comment" : "Diary notice: the row is gone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Eintrag existiert auf dem Server nicht mehr."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The entry no longer exists on the server."
+          }
+        }
+      }
+    },
+    "nutrition.notice.rejected" : {
+      "comment" : "Diary notice: rejected write.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server hat sie nicht angenommen, daher zeigt das Tagebuch die Version des Servers."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server didn't accept it, so the diary shows the server's version."
+          }
+        }
+      }
+    },
+    "nutrition.notice.title" : {
+      "comment" : "Diary: a synced change the server didn't take.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Änderung wurde nicht übernommen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A change wasn't saved"
           }
         }
       }

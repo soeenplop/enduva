@@ -159,7 +159,10 @@ import Testing
         #expect(try await engine.pendingCount() == 0)
         // Delete wins only on the version it saw; the newer edit stays and the user is told.
         #expect(try await diary.day(day).entries.map(\.payload.amount) == [200])
-        #expect(try await engine.notices().count == 1)
+        let notices = try await diary.notices()
+        #expect(notices.map(\.kind) == [.conflict] && notices.first?.entity == DiaryEntryEntity.key)
+        try await diary.dismiss(try #require(notices.first))
+        #expect(try await diary.notices().isEmpty)
         #expect(await serverRows(DiaryEntryEntity.self) == (try await localRows(DiaryEntryEntity.self)))
         #expect(await serverRows(WaterEntryEntity.self) == (try await localRows(WaterEntryEntity.self)))
     }
@@ -186,5 +189,40 @@ import Testing
         try await diary.edit(entry, meal: .breakfast, portion: .serving(.slice, count: 3), food: nil)
         let edited = try #require(try await diary.day(day).entries.first?.payload)
         #expect(edited.amount == 120 && edited.servingCount == 3 && edited.nutrients.energyKcal == 300)
+    }
+
+    @Test func aFavouriteCatalogFoodIsLoggableOfflineWithItsServings() async throws {
+        let cache = FoodCache(file: FileManager.default.temporaryDirectory.appending(path: "foods-\(UUID()).json"))
+        let diary = Diary(engine: engine, foods: cache, now: { [clock] in clock.now }, timeZone: { .gmt })
+        await server.setOffline(true)
+        try await diary.toggleFavourite(bread)
+        // A new launch reads the same file; no entry of the food exists.
+        let relaunched = Diary(engine: engine, foods: FoodCache(file: await cache.fileURL), timeZone: { .gmt })
+        let food = try #require(try await relaunched.localFood(source: .bls, ref: "B100"))
+        #expect(food.servings == bread.servings)
+        try await relaunched.log(food, .serving(.slice, count: 2), meal: .snack, date: day)
+        #expect(try await relaunched.day(day).totals.energyKcal == 200)
+    }
+
+    @Test func refusesValuesTheAPIWouldRejectBeforeQueueingThem() async throws {
+        await #expect(throws: DiaryError.invalidAmount) {
+            try await diary.log(bread, .base(10_001), meal: .lunch, date: day)
+        }
+        await #expect(throws: DiaryError.invalidAmount) {
+            try await diary.log(bread, .serving(.slice, count: 101), meal: .lunch, date: day)
+        }
+        await #expect(throws: DiaryError.invalidAmount) { try await diary.addWater(ml: 5001, date: day) }
+        await #expect(throws: DiaryError.invalidAmount) { try await diary.logWeight(kg: 19) }
+        let brand = String(repeating: "x", count: 101)
+        await #expect(throws: DiaryError.invalidAmount) {
+            try await diary.saveCustomFood(
+                nil,
+                CustomFoodData(name: "Bar", brand: brand, basis: .g, nutrients: DiaryNutrients(), origin: .manual))
+        }
+        let entry = try await diary.log(bread, .base(100), meal: .lunch, date: day)
+        await #expect(throws: DiaryError.invalidAmount) {
+            try await diary.edit(entry, meal: .lunch, portion: .base(20_000), food: bread)
+        }
+        #expect(try await engine.pendingCount() == 1)
     }
 }

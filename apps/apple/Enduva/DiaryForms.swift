@@ -30,6 +30,7 @@ struct EntryEditView: View {
                 } else if let food {
                     Section { PortionPicker(food: food, unit: $unit, amount: $amount) }.fjordCard()
                 }
+                if hasInput && !isValid { LimitsHint() }
                 Section {
                     Picker("nutrition.meal", selection: $meal) {
                         ForEach(NutritionFormat.meals, id: \.self) { Text(NutritionFormat.meal($0)).tag($0) }
@@ -61,7 +62,14 @@ struct EntryEditView: View {
         .fjordDefaults()
     }
 
-    private var isValid: Bool { isQuickAdd ? macros.energyKcal != nil : (amount ?? 0) > 0 }
+    private var hasInput: Bool { isQuickAdd ? macros.energyKcal != nil || !name.isEmpty : amount != nil }
+
+    /// Within the API's bounds, so the change syncs (`DiaryLimits`).
+    private var isValid: Bool {
+        if isQuickAdd { return macros.isValid(label: name) }
+        guard let food, let amount else { return false }
+        return DiaryLimits.isValid(unit.map { .serving($0, count: amount) } ?? .base(amount), of: food)
+    }
 
     private func start() {
         guard !started else { return }
@@ -119,6 +127,13 @@ struct MacroFields: Equatable {
         fat = nutrients.fat
     }
 
+    /// Energy is given, the values and the optional label are within the API's bounds.
+    func isValid(label: String) -> Bool {
+        let label = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        return energyKcal != nil && DiaryLimits.isValid(nutrients())
+            && DiaryLimits.isText(label.isEmpty ? nil : label, max: DiaryLimits.nameLength)
+    }
+
     /// The typed values over `base`, whose other nutrients stay as they are.
     func nutrients(keeping base: DiaryNutrients = DiaryNutrients()) -> DiaryNutrients {
         var nutrients = base
@@ -168,6 +183,7 @@ struct QuickAddView: View {
                 }
             }
             .fjordCard()
+            if (macros.energyKcal != nil || !name.isEmpty) && !macros.isValid(label: name) { LimitsHint() }
             Section {
                 Button("nutrition.add") {
                     Task {
@@ -179,7 +195,7 @@ struct QuickAddView: View {
                         }
                     }
                 }
-                .disabled(macros.energyKcal == nil).accessibilityIdentifier("nutrition.quickAdd.add")
+                .disabled(!macros.isValid(label: name)).accessibilityIdentifier("nutrition.quickAdd.add")
             }
             .fjordCard()
         }
@@ -241,6 +257,9 @@ struct CustomFoodForm: View {
                 }
                 .fjordCard()
             }
+            .safeAreaInset(edge: .bottom) {
+                if !name.isEmpty && food == nil { LimitsHint().padding(16).background(Palette.background) }
+            }
             .fjordList()
             .navigationTitle(Text(existing == nil ? "nutrition.custom.new" : "nutrition.custom.edit"))
             .navigationBarTitleDisplayMode(.inline)
@@ -260,7 +279,7 @@ struct CustomFoodForm: View {
         .fjordDefaults()
     }
 
-    /// The form as a payload; nil while it lacks a name or a valid serving.
+    /// The form as a payload; nil while it lacks a name or a valid serving, or is outside the API's bounds.
     private var food: CustomFoodData? {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let brand = brand.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -272,9 +291,10 @@ struct CustomFoodForm: View {
         }
         var nutrients = macros.nutrients(keeping: existing?.payload.nutrients ?? DiaryNutrients())
         (nutrients.sugar, nutrients.fibre, nutrients.salt) = (sugar, fibre, salt)
-        return CustomFoodData(
-            name: String(name.prefix(200)), brand: brand.isEmpty ? nil : String(brand.prefix(200)), basis: basis,
-            nutrients: nutrients, servings: servings, origin: existing?.payload.origin ?? .manual)
+        let food = CustomFoodData(
+            name: name, brand: brand.isEmpty ? nil : brand, basis: basis, nutrients: nutrients, servings: servings,
+            origin: existing?.payload.origin ?? .manual)
+        return DiaryLimits.isValid(food) ? food : nil
     }
 
     private func start() {
@@ -303,7 +323,11 @@ struct WeightSheet: View {
                 Section {
                     NumberField(title: "nutrition.weight", value: $kg, unit: "kg", identifier: "nutrition.weight.field")
                 } footer: {
-                    Text("nutrition.weight.footer")
+                    if let kg, !DiaryLimits.isWeight(kg) {
+                        Text("nutrition.limits.weight").foregroundStyle(Palette.danger)
+                    } else {
+                        Text("nutrition.weight.footer")
+                    }
                 }
                 .fjordCard()
             }
@@ -318,11 +342,19 @@ struct WeightSheet: View {
                             if let kg, await model.logWeight(kg: kg) { dismiss() }
                         }
                     }
-                    .disabled(!(20...400).contains(kg ?? 0)).accessibilityIdentifier("nutrition.weight.save")
+                    .disabled(!DiaryLimits.isWeight(kg ?? 0)).accessibilityIdentifier("nutrition.weight.save")
                 }
             }
         }
         .fjordDefaults()
         .presentationDetents([.medium])
+    }
+}
+
+/// What to fix when a value is outside the API's bounds (`DiaryLimits`); the save stays disabled meanwhile.
+struct LimitsHint: View {
+    var body: some View {
+        Text("nutrition.limits").font(.footnote).foregroundStyle(Palette.danger)
+            .accessibilityIdentifier("nutrition.limits")
     }
 }
