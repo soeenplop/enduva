@@ -42,4 +42,4 @@ metrics, the nutrition diary, share links and the first AI features. §3 (data c
 processes no user data), §4.5 (says the only stored health data is the height and that it stays visible after a
 withdrawal; synced health data is hidden without the consent), §4.6 and §6 (say there are no AI features and no AI
 provider, but food recognition, label scans, activity analyses and routine generation send data to OpenAI), §5 (no
-mention of the apps' offline storage) and §8 (the meal-photo retention of at most 3 hours).
+mention of the apps' offline storage) and §8 (the meal-photo retention of at most 4 hours).
