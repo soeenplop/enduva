@@ -57,8 +57,9 @@ import {
   writeStream,
 } from './streams.js';
 
-// REST view of the synced activities (task 1.1). Reads and deletes work without consent; edits need the health-data
-// consent like a sync upsert. Writers outside the push lock the user's feed first (`app.sync_begin()`, ADR-0004), and
+// REST view of the synced activities (task 1.1). Reads and edits need the health-data consent (`403
+// consent_required`), like a sync pull or upsert; deletes work without it, as export and deletion stay available
+// after a withdrawal (02-architecture → health-data consent). Writers outside the push lock the user's feed first (`app.sync_begin()`, ADR-0004), and
 // the stamp trigger bumps the version, so a device's queued edit against the old one becomes a conflict.
 
 /** An `app.activities` row as `to_jsonb` renders it. */
@@ -176,7 +177,7 @@ export class ActivitiesController {
     @Inject(DATABASE) private readonly db: Database,
   ) {}
 
-  /** Live activities, newest first, with optional sport and start-time filters; cursor-paginated. */
+  /** Live activities, newest first, with optional sport and start-time filters; cursor-paginated. Needs consent. */
   @Get()
   @Header('Cache-Control', 'no-store')
   async list(@RequestTx() tx: Transaction, @Query() query: unknown): Promise<ActivityList> {
@@ -184,6 +185,7 @@ export class ActivitiesController {
     if (!parsed.success) throw new ProblemException('bad_request');
     const { sport, from, to, cursor, limit = ACTIVITY_LIST_DEFAULT_LIMIT } = parsed.data;
     const after = cursor === undefined ? undefined : decodeCursor(cursor);
+    await assertHealthDataConsent(tx);
     const conditions: SQL[] = [sql`a.deleted_at is null`];
     if (sport !== undefined) conditions.push(sql`a.sport = ${sport}`);
     if (from !== undefined) conditions.push(sql`a.started_at >= ${from}::timestamptz`);
@@ -199,15 +201,19 @@ export class ActivitiesController {
     return { items: page.map(summary), nextCursor: rows.length > limit && last ? encodeCursor(last) : null };
   }
 
-  /** Personal records across the user's live activities (best efforts from streams + summary records). */
+  /**
+   * Personal records across the user's live activities (best efforts from streams + summary records). Needs consent.
+   */
   @Get('records')
   @Header('Cache-Control', 'no-store')
   async records(@RequestTx() tx: Transaction, @Query() query: unknown): Promise<PersonalRecordList> {
     const parsed = PersonalRecordsQuery.safeParse(query);
     if (!parsed.success) throw new ProblemException('bad_request');
+    await assertHealthDataConsent(tx);
     return listPersonalRecords(tx, this.storage, parsed.data.sport);
   }
 
+  /** The detail with laps, stream summaries and heart-rate zones. Needs consent. */
   @Get(':id')
   @Header('Cache-Control', 'no-store')
   async get(
@@ -215,6 +221,7 @@ export class ActivitiesController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Res({ passthrough: true }) response: Response,
   ): Promise<Activity> {
+    await assertHealthDataConsent(tx);
     const found = await liveRow(tx, id);
     if (found === undefined) throw new ProblemException('not_found');
     const { row, localDate } = found;
@@ -272,7 +279,7 @@ export class ActivitiesController {
 
   /**
    * The full stream, streamed from Storage as gzip JSON (`Content-Encoding: gzip`), authorised on this request and
-   * never as a signed URL (02-architecture → Authorisation).
+   * never as a signed URL (02-architecture → Authorisation). Needs consent.
    */
   @Get(':id/streams')
   @Header('Cache-Control', 'no-store')
@@ -282,6 +289,7 @@ export class ActivitiesController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile> {
     if (this.storage === undefined) throw new ProblemException('storage_unavailable');
+    await assertHealthDataConsent(tx);
     const body = await openCurrentStream(tx, this.storage, id);
     if (body === undefined) throw new ProblemException('not_found');
     response.setHeader('Content-Encoding', 'gzip');

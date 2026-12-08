@@ -16455,6 +16455,8 @@ public enum Operations {
     }
     /// The user’s activities, newest first
     ///
+    /// Needs an active `health_data` consent.
+    ///
     /// - Remark: HTTP `GET /v1/activities`.
     /// - Remark: Generated from `#/paths//v1/activities/get(listActivities)`.
     public enum listActivities {
@@ -16724,6 +16726,57 @@ public enum Operations {
                     }
                 }
             }
+            public struct Forbidden: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/activities/GET/responses/403/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/activities/GET/responses/403/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.listActivities.Output.Forbidden.Body
+                /// Creates a new `Forbidden`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.listActivities.Output.Forbidden.Body) {
+                    self.body = body
+                }
+            }
+            /// `consent_required`: no active `health_data` consent
+            ///
+            /// - Remark: Generated from `#/paths//v1/activities/get(listActivities)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.listActivities.Output.Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Operations.listActivities.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
             public struct TooManyRequests: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/v1/activities/GET/responses/429/headers`.
                 public struct Headers: Sendable, Hashable {
@@ -16933,7 +16986,7 @@ public enum Operations {
     }
     /// Personal records across the user’s activities
     ///
-    /// Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport.
+    /// Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport. Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/activities/records`.
     /// - Remark: Generated from `#/paths//v1/activities/records/get(listPersonalRecords)`.
@@ -17176,6 +17229,57 @@ public enum Operations {
                     }
                 }
             }
+            public struct Forbidden: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/activities/records/GET/responses/403/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/activities/records/GET/responses/403/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.listPersonalRecords.Output.Forbidden.Body
+                /// Creates a new `Forbidden`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.listPersonalRecords.Output.Forbidden.Body) {
+                    self.body = body
+                }
+            }
+            /// `consent_required`: no active `health_data` consent
+            ///
+            /// - Remark: Generated from `#/paths//v1/activities/records/get(listPersonalRecords)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.listPersonalRecords.Output.Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Operations.listPersonalRecords.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
             public struct TooManyRequests: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/v1/activities/records/GET/responses/429/headers`.
                 public struct Headers: Sendable, Hashable {
@@ -17385,6 +17489,8 @@ public enum Operations {
     }
     /// One activity with its laps
     ///
+    /// Needs an active `health_data` consent.
+    ///
     /// - Remark: HTTP `GET /v1/activities/{id}`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/get(getActivity)`.
     public enum getActivity {
@@ -17579,6 +17685,57 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Forbidden: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/activities/{id}/GET/responses/403/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/activities/{id}/GET/responses/403/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getActivity.Output.Forbidden.Body
+                /// Creates a new `Forbidden`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.getActivity.Output.Forbidden.Body) {
+                    self.body = body
+                }
+            }
+            /// `consent_required`: no active `health_data` consent
+            ///
+            /// - Remark: Generated from `#/paths//v1/activities/{id}/get(getActivity)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.getActivity.Output.Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Operations.getActivity.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
                             response: self
                         )
                     }
@@ -19934,7 +20091,7 @@ public enum Operations {
     }
     /// The full stream of an activity
     ///
-    /// The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`.
+    /// The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`. Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/activities/{id}/streams`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/streams/get(getActivityStreams)`.
@@ -20139,6 +20296,57 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Forbidden: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/activities/{id}/streams/GET/responses/403/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/activities/{id}/streams/GET/responses/403/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getActivityStreams.Output.Forbidden.Body
+                /// Creates a new `Forbidden`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.getActivityStreams.Output.Forbidden.Body) {
+                    self.body = body
+                }
+            }
+            /// `consent_required`: no active `health_data` consent
+            ///
+            /// - Remark: Generated from `#/paths//v1/activities/{id}/streams/get(getActivityStreams)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.getActivityStreams.Output.Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Operations.getActivityStreams.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
                             response: self
                         )
                     }

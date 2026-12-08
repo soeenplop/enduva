@@ -233,17 +233,21 @@ public protocol APIProtocol: Sendable {
     func getNutritionTargets(_ input: Operations.getNutritionTargets.Input) async throws -> Operations.getNutritionTargets.Output
     /// The user’s activities, newest first
     ///
+    /// Needs an active `health_data` consent.
+    ///
     /// - Remark: HTTP `GET /v1/activities`.
     /// - Remark: Generated from `#/paths//v1/activities/get(listActivities)`.
     func listActivities(_ input: Operations.listActivities.Input) async throws -> Operations.listActivities.Output
     /// Personal records across the user’s activities
     ///
-    /// Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport.
+    /// Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport. Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/activities/records`.
     /// - Remark: Generated from `#/paths//v1/activities/records/get(listPersonalRecords)`.
     func listPersonalRecords(_ input: Operations.listPersonalRecords.Input) async throws -> Operations.listPersonalRecords.Output
     /// One activity with its laps
+    ///
+    /// Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/activities/{id}`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/get(getActivity)`.
@@ -278,7 +282,7 @@ public protocol APIProtocol: Sendable {
     func regenerateActivityAnalysis(_ input: Operations.regenerateActivityAnalysis.Input) async throws -> Operations.regenerateActivityAnalysis.Output
     /// The full stream of an activity
     ///
-    /// The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`.
+    /// The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`. Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/activities/{id}/streams`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/streams/get(getActivityStreams)`.
@@ -1143,6 +1147,8 @@ extension APIProtocol {
     }
     /// The user’s activities, newest first
     ///
+    /// Needs an active `health_data` consent.
+    ///
     /// - Remark: HTTP `GET /v1/activities`.
     /// - Remark: Generated from `#/paths//v1/activities/get(listActivities)`.
     public func listActivities(
@@ -1156,7 +1162,7 @@ extension APIProtocol {
     }
     /// Personal records across the user’s activities
     ///
-    /// Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport.
+    /// Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport. Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/activities/records`.
     /// - Remark: Generated from `#/paths//v1/activities/records/get(listPersonalRecords)`.
@@ -1170,6 +1176,8 @@ extension APIProtocol {
         ))
     }
     /// One activity with its laps
+    ///
+    /// Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/activities/{id}`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/get(getActivity)`.
@@ -1246,7 +1254,7 @@ extension APIProtocol {
     }
     /// The full stream of an activity
     ///
-    /// The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`.
+    /// The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`. Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/activities/{id}/streams`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/streams/get(getActivityStreams)`.

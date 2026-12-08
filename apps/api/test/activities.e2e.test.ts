@@ -1,5 +1,6 @@
 // REST activities (task 1.1) against the LOCAL Supabase stack: list with filters and cursor pagination, detail with
-// ETag, edit with If-Match and consent, delete as a tombstone, and cross-tenant denial on every route.
+// ETag, reads and edits only with the health-data consent, delete as a tombstone, and cross-tenant denial on every
+// route.
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -171,18 +172,39 @@ describe.skipIf(auth === undefined)('activities REST (e2e, local Supabase)', () 
     expect(Problem.parse(refused.body).code).toBe('consent_required');
   });
 
+  it('reads the list, the records and the detail only while the health-data consent is granted', async () => {
+    const user = await newUser();
+    const [id] = await seed(user, activityData());
+    const reads = ['', '/records', `/${id}`];
+    for (const path of reads) expect((await get(user, path)).status).toBe(200);
+
+    await setConsent(user, false);
+    for (const path of reads) {
+      const refused = await get(user, path);
+      expect(refused.status).toBe(403);
+      expect(Problem.parse(refused.body).code).toBe('consent_required');
+    }
+    // Invalid input still answers 400 first, like the other health-data reads.
+    expect((await get(user, '', { limit: 0 })).status).toBe(400);
+
+    await setConsent(user, true);
+    expect(ActivityList.parse((await get(user, '')).body).items.map((a) => a.id)).toEqual([id]);
+    expect((await get(user, `/${id}`)).status).toBe(200);
+  });
+
   it('deletes into a tombstone, also without consent', async () => {
     const user = await newUser();
     const [id] = await seed(user, activityData());
     await setConsent(user, false);
     expect((await remove(user, id!)).status).toBe(204);
-    expect((await get(user, `/${id}`)).status).toBe(404);
-    expect(ActivityList.parse((await get(user, '')).body).items).toEqual([]);
     expect((await remove(user, id!)).status).toBe(404);
     const pulled = SyncPullResponse.parse(
       (await http(app).get('/v1/sync/pull').set('authorization', bearer(user))).body,
     );
     expect(pulled.changes).toMatchObject([{ id, version: 2, deleted: true }]);
+    await setConsent(user, true);
+    expect((await get(user, `/${id}`)).status).toBe(404);
+    expect(ActivityList.parse((await get(user, '')).body).items).toEqual([]);
   });
 
   it("denies every route on another user's activity", async () => {

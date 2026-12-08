@@ -1,6 +1,6 @@
 // Personal records (`GET /v1/activities/records`) and HR zone distribution (`GET /v1/activities/:id`) against the
 // LOCAL Supabase stack: stream best efforts, summary records, deleted-activity exclusion, sport filtering,
-// cross-tenant isolation, consent withdrawal read access, revoked account 401, and HR zone boundary bases.
+// cross-tenant isolation, no records after a consent withdrawal, revoked account 401, and HR zone boundary bases.
 import { randomUUID } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 
@@ -303,11 +303,11 @@ describe.skipIf(auth === undefined)('personal records & HR zones (e2e, local Sup
     );
     expect(afterDelete.records.find((r) => r.category === 'longest_distance')?.activityId).toBe(fastRunId);
 
-    // Withdrawing health_data consent still allows reading existing records (Art. 9 GDPR).
+    // After a withdrawal only export and deletion stay available (02-architecture → health-data consent): no records.
     await setConsent(alice, false);
     const afterWithdraw = await http(app).get('/v1/activities/records').set('authorization', bearer(alice));
-    expect(afterWithdraw.status).toBe(200);
-    expect(PersonalRecordList.parse(afterWithdraw.body).records.length).toBeGreaterThan(0);
+    expect(afterWithdraw.status).toBe(403);
+    expect(Problem.parse(afterWithdraw.body).code).toBe('consent_required');
 
     // Account deletion revokes access immediately (401 device_revoked).
     const delAccount = await http(app)

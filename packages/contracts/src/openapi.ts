@@ -775,10 +775,12 @@ export const openApiDocument = createDocument(
         get: {
           operationId: 'listActivities',
           summary: 'The user’s activities, newest first',
+          description: 'Needs an active `health_data` consent.',
           requestParams: { query: ActivityListQuery },
           responses: {
             '200': json('A page of activities', ActivityList, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid filter, cursor or limit'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
             ...authenticatedErrors,
           },
         },
@@ -788,11 +790,12 @@ export const openApiDocument = createDocument(
           operationId: 'listPersonalRecords',
           summary: 'Personal records across the user’s activities',
           description:
-            'Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport.',
+            'Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport. Needs an active `health_data` consent.',
           requestParams: { query: PersonalRecordsQuery },
           responses: {
             '200': json('The user’s personal records', PersonalRecordList, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid sport filter'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
             ...authenticatedErrors,
           },
         },
@@ -801,9 +804,11 @@ export const openApiDocument = createDocument(
         get: {
           operationId: 'getActivity',
           summary: 'One activity with its laps',
+          description: 'Needs an active `health_data` consent.',
           requestParams: { path: activityId },
           responses: {
             '200': json('The activity', Activity, cacheHeaders(strongEtag)),
+            '403': problem('`consent_required`: no active `health_data` consent'),
             '404': problem('`not_found`: no such live activity of the user'),
             ...authenticatedErrors,
           },
@@ -879,7 +884,7 @@ export const openApiDocument = createDocument(
           operationId: 'getActivityStreams',
           summary: 'The full stream of an activity',
           description:
-            'The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`.',
+            'The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`. Needs an active `health_data` consent.',
           requestParams: { path: activityId },
           responses: {
             '200': {
@@ -887,6 +892,7 @@ export const openApiDocument = createDocument(
               headers: z.object({ 'Cache-Control': noStore }),
               content: { 'application/json': { schema: z.record(z.string(), z.unknown()) } },
             },
+            '403': problem('`consent_required`: no active `health_data` consent'),
             '404': problem('`not_found`: no such live activity, or it has no stream'),
             ...authenticatedErrors,
             '503': problem('`database_unavailable`, `auth_unavailable` or `storage_unavailable`'),
