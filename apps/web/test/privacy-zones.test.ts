@@ -76,6 +76,8 @@ describe('privacy zone form helpers', () => {
     expect(html).toContain(m.privacy_zones_delete_confirm_text());
     expect(html).toContain(m.privacy_zones_delete_confirm());
     expect(html).toContain(m.privacy_zones_cancel());
+    // Focus moves into the confirmation, onto Cancel (#348).
+    expect(html).toMatch(new RegExp(`<button[^>]*autofocus=""[^>]*>${m.privacy_zones_cancel()}</button>`));
     for (const locale of ['de', 'en'] as const) {
       expect(m.privacy_zones_delete_confirm_title({ label: 'Home' }, { locale })).toContain('Home');
       expect(m.privacy_zones_delete_confirm_text({}, { locale })).not.toBe('');
