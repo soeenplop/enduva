@@ -6,6 +6,7 @@ import { getWeights, getWeightTrend } from './body.functions';
 import { getCustomFoods, getDay, getEntry, getFavourites, getRecents } from './diary.functions';
 import { getGoal, getTargets } from './goal.functions';
 import { getFoodDetail, searchFoodCatalog } from './foods.functions';
+import { getMedications } from './medication.functions';
 
 /** The food search, keyed by account and locale (names come in the page's language). */
 export const foodSearchQuery = (userId: string, locale: FoodLocale, q: string) =>
@@ -92,4 +93,11 @@ export const targetsQuery = (userId: string, date: string) =>
   queryOptions({
     queryKey: ['targets', userId, 'day', date],
     queryFn: ({ signal }) => readHealth(getTargets({ data: { userId, date }, signal })),
+  });
+
+/** The medication periods (#488). Under ['targets', userId], so a period's change refreshes the targets too. */
+export const medicationsQuery = (userId: string) =>
+  queryOptions({
+    queryKey: ['targets', userId, 'medications'],
+    queryFn: ({ signal }) => read(getMedications({ data: { userId }, signal })),
   });
