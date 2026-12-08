@@ -15,6 +15,7 @@
     "supabase/migrations/meta/**",
     "tools/fixtures/**",
     "packages/domain/test/fixtures/*.json",
+    "apps/api/test/fixtures/nutrition/*.json",
     "apps/api/openapi.json",
     "packages/api-client/src/generated/**",
     "apps/apple/**/*.xcassets/**",
