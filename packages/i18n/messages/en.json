@@ -806,6 +806,7 @@
   "hevy_webhook_authorization": "Authorization header",
   "hevy_webhook_token_once": "Copy it now: the authorization header is shown only once.",
   "hevy_webhook_token_hidden": "The authorization header was shown when you connected. To get a new one, choose “New authorization header” and enter your API key again; the old header then stops working.",
+  "hevy_webhook_token_hidden_form": "The authorization header was shown when you connected. To get a new one, enter your API key in the form above; the old header then stops working.",
   "hevy_new_authorization": "New authorization header",
   "hevy_copy": "Copy",
   "hevy_copied": "Copied",
