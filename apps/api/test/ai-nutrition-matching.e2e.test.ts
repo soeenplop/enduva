@@ -1,6 +1,7 @@
 // Catalog matching of recognised items (task 3.8b) against the LOCAL Supabase stack. The acceptance check: for 30
 // meals (test/fixtures/ai/nutrition-matching-meals.json: items in the shape of nutrition-recognition@1 answers, no live
-// model call), a correct food is among an item's top 3 for at least 80 % of the items. The catalog is a fixed BLS
+// model call), a correct catalog food is among an item's top 3 for at least 80 % of the items the catalog has; an item
+// it doesn't have (Injera) must get the AI estimate alone, reported and checked separately. The catalog is a fixed BLS
 // subset (test/fixtures/nutrition/bls-matching.json: every food whose name contains a word of a search term or that is
 // a correct match, plus every 10th food as noise), the OFF seed and two custom foods of the user. It is written over
 // the seeded BLS foods inside a transaction that is rolled back, so matching runs with the migration role and the
@@ -23,7 +24,10 @@ const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const TARGET_RATE = 0.8;
 
 interface FixtureItem extends ModelItem {
-  /** Correct matches: `bls:<regex on the German name>`, `off:<barcode>`, `custom:<name>` or `estimate`. */
+  /**
+   * Correct matches: `bls:<regex on the German name>`, `off:<barcode>` or `custom:<name>`; or only `estimate`: the
+   * catalog has no such food, so the AI estimate must be the single candidate.
+   */
   readonly accept: readonly string[];
 }
 interface FixtureMeal {
@@ -121,38 +125,47 @@ describe.skipIf(auth === undefined)('AI catalog matching (e2e, local Supabase)',
   }
 
   const BLS_NAMES = new Map(BLS.map(([code, de]) => [code, de]));
+  /** A catalog candidate one of the rules accepts. */
   const correct = (accept: readonly string[], match: { source: string; ref: string | null; name: string }) =>
     accept.some((rule) => {
       const [kind, value = ''] = rule.split(/:(.*)/s);
-      if (kind === 'estimate') return match.source === 'ai_estimate';
       if (kind !== match.source) return false;
       if (kind === 'bls') return new RegExp(value).test(BLS_NAMES.get(match.ref!) ?? '');
       if (kind === 'off') return match.ref === value;
       return match.name === value;
     });
 
-  it(`finds a correct food among the top 3 for at least ${TARGET_RATE * 100} % of the items of 30 meals`, async () => {
+  it(`finds a correct catalog food among the top 3 for at least ${TARGET_RATE * 100} % of the items of 30 meals`, async () => {
     expect(MEALS).toHaveLength(30);
     const report = await withFixtureCatalog(async (tx) => {
-      const lines: { hit: boolean; line: string }[] = [];
+      const lines: { fallback: boolean; hit: boolean; line: string }[] = [];
       for (const meal of MEALS) {
         const items = recognitionItems(meal.items.map((item) => ModelItem.parse(item)));
         const matched = await matchItems(tx, items, meal.locale);
         matched.forEach((item, index) => {
           const { accept } = meal.items[index]!;
-          const hit = item.matches.some((match) => correct(accept, match));
+          const fallback = accept.every((rule) => rule === 'estimate');
+          // A catalog item counts only with a correct catalog food; a fallback item only with the AI estimate alone.
+          const hit = fallback
+            ? item.matches.length === 1 && item.matches[0]!.source === 'ai_estimate'
+            : item.matches.some((match) => match.source !== 'ai_estimate' && correct(accept, match));
           const top = item.matches.map((match) => `${match.source}:${match.name}`).join(' | ');
-          lines.push({ hit, line: `${hit ? 'ok  ' : 'MISS'} ${meal.text} › ${item.name}: ${top}` });
+          lines.push({ fallback, hit, line: `${hit ? 'ok  ' : 'MISS'} ${meal.text} › ${item.name}: ${top}` });
         });
       }
       return lines;
     });
-    const rate = report.filter(({ hit }) => hit).length / report.length;
+    const catalog = report.filter(({ fallback }) => !fallback);
+    const fallbacks = report.filter(({ fallback }) => fallback);
+    const rate = catalog.filter(({ hit }) => hit).length / catalog.length;
     console.info(
-      `[catalog matching] top-3 match rate ${(rate * 100).toFixed(1)} % of ${report.length} items\n` +
+      `[catalog matching] catalog top-3 match rate ${(rate * 100).toFixed(1)} % of ${catalog.length} items; ` +
+        `AI estimate fallback ${fallbacks.filter(({ hit }) => hit).length} of ${fallbacks.length} items\n` +
         report.map(({ line }) => line).join('\n'),
     );
     expect(rate).toBeGreaterThanOrEqual(TARGET_RATE);
+    expect(fallbacks.length).toBeGreaterThan(0);
+    expect(fallbacks.every(({ hit }) => hit)).toBe(true);
   }, 60_000);
 
   it('matches only the user’s own live custom foods, and falls back to the AI estimate', async () => {

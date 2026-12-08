@@ -1035,7 +1035,7 @@
             "salt": null,
             "alcohol": 0
           },
-          "accept": ["bls:^Cappuccino \\(Getränk\\) mit Milch|^Latte macchiato", "estimate"]
+          "accept": ["bls:^Cappuccino \\(Getränk\\) mit Milch|^Latte macchiato"]
         },
         {
           "name": "Croissant",
