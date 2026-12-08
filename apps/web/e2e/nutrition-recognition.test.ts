@@ -142,6 +142,7 @@ describe.skipIf(stack === undefined)(
       // Nothing is saved before the confirmation.
       expect(await diaryEntries(user)).toEqual([]);
 
+      const recognitionUrl = page.url();
       await page.getByRole('button', { name: 'Add to diary' }).click();
       await page.waitForURL(/\/nutrition\?date=2026-12-08$/);
       const entries = await diaryEntries(user);
@@ -172,6 +173,15 @@ describe.skipIf(stack === undefined)(
           }),
         ]),
       );
+
+      // Confirming the same recognition again (a reload after a lost answer), even for another meal, logs nothing twice.
+      await page.goto(recognitionUrl);
+      await page.getByRole('heading', { name: 'Check the items' }).waitFor();
+      await page.getByLabel('Meal').selectOption('breakfast');
+      await item('Salad dressing (vinaigrette)').getByLabel('Add this item').uncheck();
+      await page.getByRole('button', { name: 'Add to diary' }).click();
+      await page.waitForURL(/\/nutrition\?date=2026-12-08$/);
+      expect(await diaryEntries(user)).toEqual(entries);
       expect(errors).toEqual([]);
       await close();
     });

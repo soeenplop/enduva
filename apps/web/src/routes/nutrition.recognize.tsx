@@ -16,7 +16,6 @@ import {
 import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { fromCatalog, fromCustom, type LoggableFood, meals } from '../nutrition/diary';
-import { addEntry } from '../nutrition/diary.functions';
 import { formatDay, kcal, mealName, useToday, writeErrorText } from '../nutrition/DiaryUi';
 import type { LabelScanError } from '../nutrition/label.functions';
 import { PHOTO_TYPES } from '../nutrition/LabelScan';
@@ -33,6 +32,7 @@ import {
 } from '../nutrition/recognition';
 import {
   answerRecognition,
+  saveRecognitionEntries,
   getRecognition,
   startRecognition,
   submitRecognition,
@@ -377,7 +377,7 @@ function Questions({
           >
             {m.recognition_answer_submit()}
           </button>
-          <button type="button" className={secondaryButton} onClick={onSkip}>
+          <button type="button" className={secondaryButton} disabled={state === 'sending'} onClick={onSkip}>
             {m.recognition_skip()}
           </button>
         </div>
@@ -398,7 +398,7 @@ function Review({
   const [drafts, setDrafts] = useState<ItemDraft[]>(() => initialDrafts(recognition.items));
   const [meal, setMeal] = useState<DiaryMeal>(target.meal);
   const [state, setState] = useState<Status>('idle');
-  // Items already written, so a retry after a failed write doesn't log them twice.
+  // Items in the diary after a partly failed save: locked, left out of the retry, and they lock the meal.
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
   const update = (id: string, change: Partial<ItemDraft>) =>
     setDrafts((current) => current.map((draft) => (draft.id === id ? { ...draft, ...change } : draft)));
@@ -430,22 +430,24 @@ function Review({
     if (kept.some(({ draft }) => parseAmount(draft.amount) === undefined))
       return setState({ error: m.recognition_invalid_amount() });
     setState('pending');
-    const done = new Set(saved);
-    for (const { item, draft } of kept) {
-      if (done.has(item.id)) continue;
+    const entries = [];
+    for (const { item, draft } of kept.filter(({ item }) => !saved.has(item.id))) {
       const food = await foodOf(item, draft.choice).catch(() => undefined);
-      if (food === undefined) {
-        setSaved(done);
-        return setState({ error: m.recognition_food_error() });
-      }
+      if (food === undefined) return setState({ error: m.recognition_food_error() });
       const entry = entryFor({ date: target.date, meal }, recognition, item, parseAmount(draft.amount)!, food);
-      const result = await write(addEntry({ data: { userId, entry } }));
-      if (!result.ok) {
-        setSaved(done);
-        return setState({ error: writeErrorText(result.error) });
-      }
-      done.add(item.id);
+      entries.push({ itemId: item.id, entry });
     }
+    // One push with an id per item: a retry (after a lost answer or a reload) is answered as done, never logged twice.
+    const result = await write(
+      saveRecognitionEntries({ data: { userId, id: recognition.id, refined: recognition.refined, entries } }),
+    );
+    if (!result.ok) return setState({ error: writeErrorText(result.error) });
+    const done = new Set([...saved, ...result.data.saved]);
+    setSaved(done);
+    if (result.data.error !== null)
+      return setState({
+        error: writeErrorText(result.data.error === 'consent_required' ? 'consent_required' : 'failed'),
+      });
     void navigate({ to: '/nutrition', search: { date: target.date } });
   }
 
@@ -477,6 +479,8 @@ function Review({
                 id={id}
                 value={meal}
                 className={selectControl}
+                // Locked once an item is saved, so the rest can't land in another meal.
+                disabled={saved.size > 0}
                 onChange={(event) => setMeal(event.target.value as DiaryMeal)}
               >
                 {meals.map((value) => (
