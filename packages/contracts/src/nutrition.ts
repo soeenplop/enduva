@@ -71,10 +71,102 @@ export const NutritionTargetInput = z
   .meta({ id: 'NutritionTargetInput' });
 export type NutritionTargetInput = z.output<typeof NutritionTargetInput>;
 
+// Medication periods (#488): GLP-1 and similar medication with the effect on the kcal target the user chose for it.
+// Special-category health data. The value lists and ranges match the database checks
+// (packages/db/src/schema/medication.ts).
+
+export const MedicationSubstance = z
+  .enum(['semaglutide', 'tirzepatide', 'liraglutide', 'dulaglutide', 'other'])
+  .meta({ id: 'MedicationSubstance', description: '`other` takes the name in `customSubstance`' });
+export type MedicationSubstance = z.output<typeof MedicationSubstance>;
+
+export const MedicationDoseUnit = z.enum(['mg', 'mcg']).meta({ id: 'MedicationDoseUnit' });
+export type MedicationDoseUnit = z.output<typeof MedicationDoseUnit>;
+
+export const MedicationFrequency = z.enum(['daily', 'weekly']).meta({ id: 'MedicationFrequency' });
+export type MedicationFrequency = z.output<typeof MedicationFrequency>;
+
+export const MedicationEffect = z.enum(['none', 'fixed', 'percent']).meta({
+  id: 'MedicationEffect',
+  description:
+    'The effect on the day’s kcal target, chosen by the user: `none` only tracks the period, `fixed` adds `effectValue` kcal per day (−1500 to 1500), `percent` adds `effectValue` percent of the computed target (−50 to 50). The minimum intake still applies',
+});
+export type MedicationEffect = z.output<typeof MedicationEffect>;
+
+/** The kcal and percent ranges of `effectValue`, as in the database check. */
+export const MEDICATION_EFFECT_RANGES = { fixed: [-1500, 1500], percent: [-50, 50] } as const;
+
+const medicationFields = {
+  substance: MedicationSubstance,
+  customSubstance: z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .nullable()
+    .default(null)
+    .meta({ description: 'The substance’s name; set exactly when `substance` is `other`' }),
+  startDate: z.iso.date().meta({ description: 'The first day, inclusive' }),
+  endDate: z.iso.date().nullable().default(null).meta({ description: 'The last day, inclusive; null while ongoing' }),
+  doseAmount: z.number().positive().max(10000),
+  doseUnit: MedicationDoseUnit,
+  frequency: MedicationFrequency,
+  effect: MedicationEffect,
+  effectValue: z
+    .number()
+    .nullable()
+    .default(null)
+    .meta({ description: 'kcal per day for `fixed`, percent for `percent`, null for `none`' }),
+};
+
+/** Body of `POST /v1/nutrition/medications` and `PUT /v1/nutrition/medications/{id}`: the whole period. */
+export const MedicationPeriodData = z
+  .strictObject(medicationFields)
+  .superRefine((value, ctx) => {
+    if ((value.substance === 'other') !== (value.customSubstance !== null))
+      ctx.addIssue({ code: 'custom', path: ['customSubstance'], message: 'set exactly for `other`' });
+    if (value.endDate !== null && value.endDate < value.startDate)
+      ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'before startDate' });
+    if (value.effect === 'none' ? value.effectValue !== null : !inEffectRange(value.effect, value.effectValue))
+      ctx.addIssue({ code: 'custom', path: ['effectValue'], message: 'out of range for the effect' });
+  })
+  .meta({ id: 'MedicationPeriodData' });
+export type MedicationPeriodData = z.output<typeof MedicationPeriodData>;
+
+function inEffectRange(effect: 'fixed' | 'percent', value: number | null): boolean {
+  const [min, max] = MEDICATION_EFFECT_RANGES[effect];
+  return value !== null && value >= min && value <= max;
+}
+
+export const MedicationPeriod = z
+  .object({
+    id: z.uuid(),
+    ...medicationFields,
+    customSubstance: z.string().nullable(),
+    endDate: z.iso.date().nullable(),
+    effectValue: z.number().nullable(),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'MedicationPeriod' });
+export type MedicationPeriod = z.output<typeof MedicationPeriod>;
+
+export const MedicationPeriodList = z
+  .object({ items: z.array(MedicationPeriod).meta({ description: 'Newest start first' }) })
+  .meta({ id: 'MedicationPeriodList' });
+export type MedicationPeriodList = z.output<typeof MedicationPeriodList>;
+
 export const DailyNutritionTarget = z
   .object({
     totalKcal: z.int().meta({ description: 'The day’s target: `baseKcal + trainingKcalAdded`' }),
-    baseKcal: z.int().meta({ description: 'TDEE plus the goal’s daily delta, never below BMR or the minimum intake' }),
+    baseKcal: z.int().meta({
+      description:
+        'TDEE plus the goal’s daily delta plus the medication adjustment, never below BMR or the minimum intake',
+    }),
+    medicationKcal: z.int().meta({
+      description:
+        'What the active medication period’s effect changed in `baseKcal`, after the minimum intake; 0 without one',
+    }),
     bmrKcal: z.int(),
     trainingKcal: z.int().meta({ description: 'Active energy of the day’s activities and strength workouts' }),
     trainingKcalAdded: z.int().meta({ description: 'The part of `trainingKcal` the dynamic mode adds' }),
@@ -101,6 +193,9 @@ export const NutritionTargets = z
       .nullable()
       .meta({ description: 'The latest body fat on or before the day; switches BMR to Katch–McArdle' }),
     trainingSessions: z.int().min(0).meta({ description: 'Activities and workouts of the day with an energy value' }),
+    medication: MedicationPeriod.optional().meta({
+      description: 'The medication period active on the day (the latest start wins); left out without one',
+    }),
   })
   .meta({ id: 'NutritionTargets' });
 export type NutritionTargets = z.output<typeof NutritionTargets>;

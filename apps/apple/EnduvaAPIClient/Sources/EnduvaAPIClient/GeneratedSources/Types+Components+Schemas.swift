@@ -607,6 +607,157 @@ extension Components {
             case partial = "partial"
             case full = "full"
         }
+        /// - Remark: Generated from `#/components/schemas/MedicationPeriodData`.
+        public struct MedicationPeriodData: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriodData/substance`.
+            public var substance: Components.Schemas.MedicationSubstance
+            /// The substance’s name; set exactly when `substance` is `other`
+            ///
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriodData/customSubstance`.
+            public var customSubstance: Swift.String?
+            /// The first day, inclusive
+            ///
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriodData/startDate`.
+            public var startDate: Swift.String
+            /// The last day, inclusive; null while ongoing
+            ///
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriodData/endDate`.
+            public var endDate: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriodData/doseAmount`.
+            public var doseAmount: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriodData/doseUnit`.
+            public var doseUnit: Components.Schemas.MedicationDoseUnit
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriodData/frequency`.
+            public var frequency: Components.Schemas.MedicationFrequency
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriodData/effect`.
+            public var effect: Components.Schemas.MedicationEffect
+            /// kcal per day for `fixed`, percent for `percent`, null for `none`
+            ///
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriodData/effectValue`.
+            public var effectValue: Swift.Double?
+            /// Creates a new `MedicationPeriodData`.
+            ///
+            /// - Parameters:
+            ///   - substance:
+            ///   - customSubstance: The substance’s name; set exactly when `substance` is `other`
+            ///   - startDate: The first day, inclusive
+            ///   - endDate: The last day, inclusive; null while ongoing
+            ///   - doseAmount:
+            ///   - doseUnit:
+            ///   - frequency:
+            ///   - effect:
+            ///   - effectValue: kcal per day for `fixed`, percent for `percent`, null for `none`
+            public init(
+                substance: Components.Schemas.MedicationSubstance,
+                customSubstance: Swift.String? = nil,
+                startDate: Swift.String,
+                endDate: Swift.String? = nil,
+                doseAmount: Swift.Double,
+                doseUnit: Components.Schemas.MedicationDoseUnit,
+                frequency: Components.Schemas.MedicationFrequency,
+                effect: Components.Schemas.MedicationEffect,
+                effectValue: Swift.Double? = nil
+            ) {
+                self.substance = substance
+                self.customSubstance = customSubstance
+                self.startDate = startDate
+                self.endDate = endDate
+                self.doseAmount = doseAmount
+                self.doseUnit = doseUnit
+                self.frequency = frequency
+                self.effect = effect
+                self.effectValue = effectValue
+            }
+            public enum CodingKeys: String, CodingKey {
+                case substance
+                case customSubstance
+                case startDate
+                case endDate
+                case doseAmount
+                case doseUnit
+                case frequency
+                case effect
+                case effectValue
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.substance = try container.decode(
+                    Components.Schemas.MedicationSubstance.self,
+                    forKey: .substance
+                )
+                self.customSubstance = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .customSubstance
+                )
+                self.startDate = try container.decode(
+                    Swift.String.self,
+                    forKey: .startDate
+                )
+                self.endDate = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .endDate
+                )
+                self.doseAmount = try container.decode(
+                    Swift.Double.self,
+                    forKey: .doseAmount
+                )
+                self.doseUnit = try container.decode(
+                    Components.Schemas.MedicationDoseUnit.self,
+                    forKey: .doseUnit
+                )
+                self.frequency = try container.decode(
+                    Components.Schemas.MedicationFrequency.self,
+                    forKey: .frequency
+                )
+                self.effect = try container.decode(
+                    Components.Schemas.MedicationEffect.self,
+                    forKey: .effect
+                )
+                self.effectValue = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .effectValue
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "substance",
+                    "customSubstance",
+                    "startDate",
+                    "endDate",
+                    "doseAmount",
+                    "doseUnit",
+                    "frequency",
+                    "effect",
+                    "effectValue"
+                ])
+            }
+        }
+        /// `other` takes the name in `customSubstance`
+        ///
+        /// - Remark: Generated from `#/components/schemas/MedicationSubstance`.
+        @frozen public enum MedicationSubstance: String, Codable, Hashable, Sendable, CaseIterable {
+            case semaglutide = "semaglutide"
+            case tirzepatide = "tirzepatide"
+            case liraglutide = "liraglutide"
+            case dulaglutide = "dulaglutide"
+            case other = "other"
+        }
+        /// - Remark: Generated from `#/components/schemas/MedicationDoseUnit`.
+        @frozen public enum MedicationDoseUnit: String, Codable, Hashable, Sendable, CaseIterable {
+            case mg = "mg"
+            case mcg = "mcg"
+        }
+        /// - Remark: Generated from `#/components/schemas/MedicationFrequency`.
+        @frozen public enum MedicationFrequency: String, Codable, Hashable, Sendable, CaseIterable {
+            case daily = "daily"
+            case weekly = "weekly"
+        }
+        /// The effect on the day’s kcal target, chosen by the user: `none` only tracks the period, `fixed` adds `effectValue` kcal per day (−1500 to 1500), `percent` adds `effectValue` percent of the computed target (−50 to 50). The minimum intake still applies
+        ///
+        /// - Remark: Generated from `#/components/schemas/MedicationEffect`.
+        @frozen public enum MedicationEffect: String, Codable, Hashable, Sendable, CaseIterable {
+            case none = "none"
+            case fixed = "fixed"
+            case percent = "percent"
+        }
         /// - Remark: Generated from `#/components/schemas/ActivitySport`.
         @frozen public enum ActivitySport: String, Codable, Hashable, Sendable, CaseIterable {
             case run = "run"
@@ -3690,6 +3841,108 @@ extension Components {
                 case updatedAt
             }
         }
+        /// - Remark: Generated from `#/components/schemas/MedicationPeriodList`.
+        public struct MedicationPeriodList: Codable, Hashable, Sendable {
+            /// Newest start first
+            ///
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriodList/items`.
+            public var items: [Components.Schemas.MedicationPeriod]
+            /// Creates a new `MedicationPeriodList`.
+            ///
+            /// - Parameters:
+            ///   - items: Newest start first
+            public init(items: [Components.Schemas.MedicationPeriod]) {
+                self.items = items
+            }
+            public enum CodingKeys: String, CodingKey {
+                case items
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/MedicationPeriod`.
+        public struct MedicationPeriod: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriod/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriod/substance`.
+            public var substance: Components.Schemas.MedicationSubstance
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriod/customSubstance`.
+            public var customSubstance: Swift.String?
+            /// The first day, inclusive
+            ///
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriod/startDate`.
+            public var startDate: Swift.String
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriod/endDate`.
+            public var endDate: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriod/doseAmount`.
+            public var doseAmount: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriod/doseUnit`.
+            public var doseUnit: Components.Schemas.MedicationDoseUnit
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriod/frequency`.
+            public var frequency: Components.Schemas.MedicationFrequency
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriod/effect`.
+            public var effect: Components.Schemas.MedicationEffect
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriod/effectValue`.
+            public var effectValue: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriod/createdAt`.
+            public var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/MedicationPeriod/updatedAt`.
+            public var updatedAt: Foundation.Date
+            /// Creates a new `MedicationPeriod`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - substance:
+            ///   - customSubstance:
+            ///   - startDate: The first day, inclusive
+            ///   - endDate:
+            ///   - doseAmount:
+            ///   - doseUnit:
+            ///   - frequency:
+            ///   - effect:
+            ///   - effectValue:
+            ///   - createdAt:
+            ///   - updatedAt:
+            public init(
+                id: Swift.String,
+                substance: Components.Schemas.MedicationSubstance,
+                customSubstance: Swift.String? = nil,
+                startDate: Swift.String,
+                endDate: Swift.String? = nil,
+                doseAmount: Swift.Double,
+                doseUnit: Components.Schemas.MedicationDoseUnit,
+                frequency: Components.Schemas.MedicationFrequency,
+                effect: Components.Schemas.MedicationEffect,
+                effectValue: Swift.Double? = nil,
+                createdAt: Foundation.Date,
+                updatedAt: Foundation.Date
+            ) {
+                self.id = id
+                self.substance = substance
+                self.customSubstance = customSubstance
+                self.startDate = startDate
+                self.endDate = endDate
+                self.doseAmount = doseAmount
+                self.doseUnit = doseUnit
+                self.frequency = frequency
+                self.effect = effect
+                self.effectValue = effectValue
+                self.createdAt = createdAt
+                self.updatedAt = updatedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case substance
+                case customSubstance
+                case startDate
+                case endDate
+                case doseAmount
+                case doseUnit
+                case frequency
+                case effect
+                case effectValue
+                case createdAt
+                case updatedAt
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/NutritionTargets`.
         public struct NutritionTargets: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/NutritionTargets/date`.
@@ -3714,6 +3967,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/NutritionTargets/trainingSessions`.
             public var trainingSessions: Swift.Int
+            /// The medication period active on the day (the latest start wins); left out without one
+            ///
+            /// - Remark: Generated from `#/components/schemas/NutritionTargets/medication`.
+            public var medication: Components.Schemas.MedicationPeriod?
             /// Creates a new `NutritionTargets`.
             ///
             /// - Parameters:
@@ -3723,13 +3980,15 @@ extension Components {
             ///   - weightKg: The latest weight on or before the day
             ///   - bodyFatPercent: The latest body fat on or before the day; switches BMR to Katch–McArdle
             ///   - trainingSessions: Activities and workouts of the day with an energy value
+            ///   - medication: The medication period active on the day (the latest start wins); left out without one
             public init(
                 date: Swift.String,
                 missing: [Components.Schemas.NutritionTargetInput],
                 target: Components.Schemas.DailyNutritionTarget? = nil,
                 weightKg: Swift.Double? = nil,
                 bodyFatPercent: Swift.Double? = nil,
-                trainingSessions: Swift.Int
+                trainingSessions: Swift.Int,
+                medication: Components.Schemas.MedicationPeriod? = nil
             ) {
                 self.date = date
                 self.missing = missing
@@ -3737,6 +3996,7 @@ extension Components {
                 self.weightKg = weightKg
                 self.bodyFatPercent = bodyFatPercent
                 self.trainingSessions = trainingSessions
+                self.medication = medication
             }
             public enum CodingKeys: String, CodingKey {
                 case date
@@ -3745,6 +4005,7 @@ extension Components {
                 case weightKg
                 case bodyFatPercent
                 case trainingSessions
+                case medication
             }
         }
         /// - Remark: Generated from `#/components/schemas/NutritionTargetInput`.
@@ -3760,10 +4021,14 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/totalKcal`.
             public var totalKcal: Swift.Int
-            /// TDEE plus the goal’s daily delta, never below BMR or the minimum intake
+            /// TDEE plus the goal’s daily delta plus the medication adjustment, never below BMR or the minimum intake
             ///
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/baseKcal`.
             public var baseKcal: Swift.Int
+            /// What the active medication period’s effect changed in `baseKcal`, after the minimum intake; 0 without one
+            ///
+            /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/medicationKcal`.
+            public var medicationKcal: Swift.Int
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/bmrKcal`.
             public var bmrKcal: Swift.Int
             /// Active energy of the day’s activities and strength workouts
@@ -3788,7 +4053,8 @@ extension Components {
             ///
             /// - Parameters:
             ///   - totalKcal: The day’s target: `baseKcal + trainingKcalAdded`
-            ///   - baseKcal: TDEE plus the goal’s daily delta, never below BMR or the minimum intake
+            ///   - baseKcal: TDEE plus the goal’s daily delta plus the medication adjustment, never below BMR or the minimum intake
+            ///   - medicationKcal: What the active medication period’s effect changed in `baseKcal`, after the minimum intake; 0 without one
             ///   - bmrKcal:
             ///   - trainingKcal: Active energy of the day’s activities and strength workouts
             ///   - trainingKcalAdded: The part of `trainingKcal` the dynamic mode adds
@@ -3799,6 +4065,7 @@ extension Components {
             public init(
                 totalKcal: Swift.Int,
                 baseKcal: Swift.Int,
+                medicationKcal: Swift.Int,
                 bmrKcal: Swift.Int,
                 trainingKcal: Swift.Int,
                 trainingKcalAdded: Swift.Int,
@@ -3809,6 +4076,7 @@ extension Components {
             ) {
                 self.totalKcal = totalKcal
                 self.baseKcal = baseKcal
+                self.medicationKcal = medicationKcal
                 self.bmrKcal = bmrKcal
                 self.trainingKcal = trainingKcal
                 self.trainingKcalAdded = trainingKcalAdded
@@ -3820,6 +4088,7 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case totalKcal
                 case baseKcal
+                case medicationKcal
                 case bmrKcal
                 case trainingKcal
                 case trainingKcalAdded

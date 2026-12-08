@@ -16,6 +16,7 @@ erDiagram
   PROFILE ||--o{ BODY_METRIC : owns
   PROFILE ||--o{ TRAINING_PLAN : owns
   PROFILE ||--|| NUTRITION_GOAL : has
+  PROFILE ||--o{ MEDICATION_PERIOD : owns
   PROFILE ||--o{ ENTITLEMENT : has
 
   ACTIVITY ||--o| ACTIVITY_STREAMS : has
@@ -97,7 +98,8 @@ and a routine or folder purged while the workouts and routines that name them st
 | `water_entries` (synced) | date, amount_ml |
 | `favourite_foods` (synced) | user_id, `(food_source, food_ref)`, name when marked; one live row per food. Recents are derived from the entries |
 | `nutrition_goals` | one row per user (REST only, not synced): goal type (`lose`/`maintain`/`gain`), pace kg/week, activity level, optional protein g/kg and fat share, dynamic mode (`off`/`partial`/`full`) + training-energy factor |
-| `daily_targets` | not stored: `GET /v1/nutrition/targets` computes base kcal, training kcal added and macro targets per request from the goal, the profile (sex, birth date, height), the latest weight/body fat on or before the day and the energy of that day's activities and strength workouts. Macros never exceed the kcal target; a protein target above it is capped and flagged (`proteinCapped`) |
+| `medication_periods` | REST only, not synced (#488): substance (`semaglutide`/`tirzepatide`/`liraglutide`/`dulaglutide` or `other` + free text), start and optional end date (inclusive), dose amount + unit (`mg`/`mcg`), frequency (`daily`/`weekly`), effect on the kcal target chosen by the user (`none`, `fixed` kcal/day, `percent` of the computed target). Special-category health data: written only with the `health_data` consent, exported, deleted with the account, never sent to AI |
+| `daily_targets` | not stored: `GET /v1/nutrition/targets` computes base kcal, training kcal added and macro targets per request from the goal, the profile (sex, birth date, height), the latest weight/body fat on or before the day, the energy of that day's activities and strength workouts and the effect of the medication period active on the day (the latest start wins; the floor still applies). Macros never exceed the kcal target; a protein target above it is capped and flagged (`proteinCapped`) |
 | `ai_recognitions` | input (photo path, text), model output (items, questions), answers, final items, status |
 
 Diary entries store a **nutrient snapshot**, so later changes to food data don't rewrite history.
