@@ -139,6 +139,8 @@ import Testing
         #expect(await other.engine.sync() == .synced)
         #expect(try await other.day(day).totals == local.totals)
         #expect(try await other.latestWeight(onOrBefore: day) == 72.5)
+        let latest = try #require(try await other.latestWeight())
+        #expect(latest.value == 72.5 && latest.source == .manual)
     }
 
     @Test func aConflictingOfflineEditEndsAtTheServerStateWithANotice() async throws {
