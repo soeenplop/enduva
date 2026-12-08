@@ -37,12 +37,13 @@ Agents don't do this; the lead does it once after the merge.
    `postgres` and `valkey` run.
 5. **Operator account** (the only account), still without a domain: in the `web` container's terminal in Dokploy
    run `./manage.py createsuperuser --noinput --email <operator email>`. This creates the account without a usable
-   password, so no password passes through whoever runs the command; the operator sets it after step 5 with
-   **Forgot password** on `https://errors.enduva.de` (this also proves that mail works). Then check, in the same terminal, that registration is closed:
+   password, so no password passes through whoever runs the command. Then check, in the same terminal, that
+   registration is closed:
    `python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/api/settings/').read())"`
    must show `"enableUserRegistration": false`. Only then: **Domains** tab, service `web`, host
    `errors.enduva.de`, port `8000`, HTTPS with Let's Encrypt, and redeploy. Check
-   `https://errors.enduva.de/api/settings/` once more and that the sign-up page refuses.
+   `https://errors.enduva.de/api/settings/` once more and that the sign-up page refuses. Finally the operator sets
+   the password with **Forgot password** on `https://errors.enduva.de` (this also proves that mail works).
 6. **2FA:** sign in, **Profile → Security**, add an authenticator app (TOTP), store the recovery codes in the
    password manager. Every further operator account (created by the operator only, never by sign-up) does the
    same before getting access.
@@ -54,13 +55,10 @@ Agents don't do this; the lead does it once after the merge.
 8. **DSNs:** each project's **Settings → Client Keys (DSN)**. In the `production` compose service's
    **Environment** tab set `API_GLITCHTIP_DSN`, `WORKER_GLITCHTIP_DSN` and `WEB_GLITCHTIP_DSN` (see the
    [deploy runbook](deploy.md)). The next deploy from `main` picks them up; empty values keep error tracking off.
-9. **Backups (30 days):** **Settings → S3 Destinations**: add the encrypted backup bucket (the same as for the
-   nightly dumps, 06-deployment → Backups). As of 2026-11-29 no destination exists yet (owner decision pending),
-   so GlitchTip has no backup; events expire after 30 days anyway. In the `glitchtip` compose service → **Backups**: service `postgres`,
-   type PostgreSQL, database `glitchtip`, user `glitchtip`, password `GLITCHTIP_DB_PASSWORD`, daily (e.g.
-   `0 3 * * *`), **keep the latest 30**. Run it once by hand and check that the dump arrives. The `uploads`
-   volume holds only source maps and debug files (none uploaded yet) and needs no backup; Valkey holds nothing
-   durable.
+9. **Backups:** none. GlitchTip is not backed up (owner decision 2026-11-29): don't add an S3 destination or a
+   backup job for the `glitchtip` compose service. If its Postgres volume is lost, the error history is gone; repeat
+   steps 4–8, starting without a domain, because an instance without users accepts any sign-up. The 30-day
+   retention above is independent of this: events, files and release metadata are deleted after 30 days either way.
 
 ## Verify (test exception)
 
@@ -103,5 +101,5 @@ After the DSNs are set and a deploy from `main` went through:
   `worker` start. Read GlitchTip's release notes for a new major version first.
 - **Rotate the secret key or DB password:** change the value in Dokploy and redeploy (the DB password also needs
   `ALTER ROLE glitchtip PASSWORD …` in the `postgres` container first). Rotating `SECRET_KEY` signs everyone out.
-- **Restore:** restore the latest dump into the `postgres` service (stop `web` and `worker` first), then start
-  them again. Events older than 30 days are gone by design.
+- **Restore:** there is no backup (setup step 9). After losing the `postgres` volume, remove the domain first, then
+  repeat setup steps 4–8; the new DSNs replace the old ones.
