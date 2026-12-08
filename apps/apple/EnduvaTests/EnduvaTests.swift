@@ -80,6 +80,34 @@ struct EnduvaTests {
         #expect(ProfileView.dataSourcesURL(language: language).absoluteString == expected)
     }
 
+    /// #497: the height is shown in cm as entered, not converted to the locale's metres and rounded ("1,8 m").
+    @Test(arguments: [("de_DE", 182.0, "182 cm"), ("en_US", 182, "182 cm"), ("de_DE", 175.5, "175,5 cm")])
+    func theHeightIsShownInCentimetres(locale: String, cm: Double, expected: String) {
+        #expect(BodyFormat.height(cm: cm, locale: Locale(identifier: locale)) == expected)
+    }
+
+    /// #497: the weight is shown in kg with up to one decimal, also where the locale prefers pounds.
+    @Test(arguments: [("de_DE", 72.5, "72,5 kg"), ("en_US", 72.5, "72.5 kg"), ("en_GB", 80, "80 kg")])
+    func theWeightIsShownInKilograms(locale: String, kg: Double, expected: String) {
+        #expect(BodyFormat.weight(kg: kg, locale: Locale(identifier: locale)) == expected)
+    }
+
+    /// The day of a weight is the day in the time zone it was measured in, not the device's.
+    @Test func theWeightDayIsTheDayWhereItWasMeasured() throws {
+        let measured = try #require(ISO8601DateFormatter().date(from: "2026-12-07T23:30:00Z"))
+        let metric = BodyMetricData(
+            kind: .weight, value: 72.5, measuredAt: measured, timeZone: "Europe/Berlin", source: .manual)
+        #expect(BodyFormat.measuredOn(metric, locale: Locale(identifier: "en_US")) == "Dec 8, 2026")
+    }
+
+    @Test(arguments: [
+        ("en", "profile.weight.source.manual", "Logged manually"),
+        ("de", "profile.weight.source.healthkit", "Apple Health"),
+    ])
+    func theWeightSourceIsTranslated(language: String, key: String, expected: String) throws {
+        #expect(try localized(key, in: .main, language: language) == expected)
+    }
+
     private func watchApp() throws -> Bundle {
         try #require(Bundle(url: Bundle.main.bundleURL.appending(path: "Watch/EnduvaWatch.app")))
     }
