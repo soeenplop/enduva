@@ -3,6 +3,7 @@ import { deleteCookie, getCookie, getRequest, setCookie } from '@tanstack/react-
 import { webOrigin } from '../config.server';
 import { handOverAppleToken } from './apple.server';
 import { authorizeUrl, exchangeCode, type OAuthProvider, signOut } from './gotrue.server';
+import { applyProfileLocale } from './locale.server';
 import { safeRedirect } from './redirect';
 import { authCookie, startLogin } from './session.server';
 
@@ -48,6 +49,7 @@ export async function finishOAuth(request: Request): Promise<Response> {
         deleteCookie(name, options);
         if (await startLogin(result.value)) {
           target = state.redirect;
+          await applyProfileLocale(result.value.accessToken);
           // Apple: the API keeps the provider refresh token to revoke the authorization on account deletion.
           const { providerRefreshToken } = result.value;
           if (state.provider === 'apple' && providerRefreshToken !== undefined)
