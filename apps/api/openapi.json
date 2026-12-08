@@ -2219,10 +2219,10 @@
               "type": "string",
               "format": "date",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-              "description": "Last day (inclusive), at most 731 days after `from`"
+              "description": "Last day (inclusive), at most 730 days after `from` (731 days in all)"
             },
             "required": true,
-            "description": "Last day (inclusive), at most 731 days after `from`"
+            "description": "Last day (inclusive), at most 730 days after `from` (731 days in all)"
           }
         ],
         "responses": {
@@ -2343,10 +2343,10 @@
               "type": "string",
               "format": "date",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-              "description": "Last day (inclusive), at most 731 days after `from`"
+              "description": "Last day (inclusive), at most 730 days after `from` (731 days in all)"
             },
             "required": true,
-            "description": "Last day (inclusive), at most 731 days after `from`"
+            "description": "Last day (inclusive), at most 730 days after `from` (731 days in all)"
           }
         ],
         "responses": {
@@ -2485,10 +2485,10 @@
               "type": "string",
               "format": "date",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-              "description": "Last local day (inclusive), at most 731 days after `from`"
+              "description": "Last local day (inclusive), at most 730 days after `from` (731 days in all)"
             },
             "required": true,
-            "description": "Last local day (inclusive), at most 731 days after `from`"
+            "description": "Last local day (inclusive), at most 730 days after `from` (731 days in all)"
           }
         ],
         "responses": {
@@ -2752,10 +2752,10 @@
               "type": "string",
               "format": "date",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-              "description": "Last local day (inclusive), at most 731 days after `from`"
+              "description": "Last local day (inclusive), at most 730 days after `from` (731 days in all)"
             },
             "required": true,
-            "description": "Last local day (inclusive), at most 731 days after `from`"
+            "description": "Last local day (inclusive), at most 730 days after `from` (731 days in all)"
           }
         ],
         "responses": {

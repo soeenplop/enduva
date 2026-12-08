@@ -42,3 +42,9 @@ test('no estimate outside the method’s limits', () => {
   // Implausible: 19 km in 50 min at 50 % HRR.
   expect(estimateVo2max({ ...run, distanceM: 19_000, avgHeartRate: 120 }, thresholds)).toBeNull();
 });
+
+test('no estimate from non-finite inputs', () => {
+  expect(estimateVo2max({ ...run, avgHeartRate: Number.NaN }, thresholds)).toBeNull();
+  expect(estimateVo2max({ ...run, distanceM: Number.NaN }, thresholds)).toBeNull();
+  expect(estimateVo2max(run, { ...thresholds, hrRest: Number.NaN })).toBeNull();
+});
