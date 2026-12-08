@@ -1,6 +1,6 @@
 {
   "id": "0b81d5b9-1cc6-4662-9105-afb33d1a788f",
-  "prevId": "03ec1d3a-fb39-4532-a0b8-f7504e52248a",
+  "prevId": "9c96455a-cfe7-4f1b-a513-b3be8d95f5f1",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3510,6 +3510,125 @@
         "hevy_workouts_hevy_workout_id_check": {
           "name": "hevy_workouts_hevy_workout_id_check",
           "value": "length(\"app\".\"hevy_workouts\".\"hevy_workout_id\") between 1 and 100"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.nutrition_goals": {
+      "name": "nutrition_goals",
+      "schema": "app",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "goal": {
+          "name": "goal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pace_kg_per_week": {
+          "name": "pace_kg_per_week",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "activity_level": {
+          "name": "activity_level",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dynamic_mode": {
+          "name": "dynamic_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "training_energy_factor": {
+          "name": "training_energy_factor",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "protein_g_per_kg": {
+          "name": "protein_g_per_kg",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fat_share": {
+          "name": "fat_share",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "nutrition_goals_user_id_profiles_user_id_fk": {
+          "name": "nutrition_goals_user_id_profiles_user_id_fk",
+          "tableFrom": "nutrition_goals",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "profiles",
+          "schemaTo": "app",
+          "columnsTo": [
+            "user_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "nutrition_goals_goal_check": {
+          "name": "nutrition_goals_goal_check",
+          "value": "\"app\".\"nutrition_goals\".\"goal\" in ('lose', 'maintain', 'gain')"
+        },
+        "nutrition_goals_pace_check": {
+          "name": "nutrition_goals_pace_check",
+          "value": "\"app\".\"nutrition_goals\".\"pace_kg_per_week\" between 0 and 1"
+        },
+        "nutrition_goals_activity_level_check": {
+          "name": "nutrition_goals_activity_level_check",
+          "value": "\"app\".\"nutrition_goals\".\"activity_level\" in ('sedentary', 'light', 'moderate', 'active', 'very_active')"
+        },
+        "nutrition_goals_dynamic_mode_check": {
+          "name": "nutrition_goals_dynamic_mode_check",
+          "value": "\"app\".\"nutrition_goals\".\"dynamic_mode\" in ('off', 'partial', 'full')"
+        },
+        "nutrition_goals_training_energy_factor_check": {
+          "name": "nutrition_goals_training_energy_factor_check",
+          "value": "\"app\".\"nutrition_goals\".\"training_energy_factor\" between 0 and 1"
+        },
+        "nutrition_goals_protein_check": {
+          "name": "nutrition_goals_protein_check",
+          "value": "\"app\".\"nutrition_goals\".\"protein_g_per_kg\" between 0.5 and 4"
+        },
+        "nutrition_goals_fat_share_check": {
+          "name": "nutrition_goals_fat_share_check",
+          "value": "\"app\".\"nutrition_goals\".\"fat_share\" between 0.1 and 0.6"
         }
       },
       "isRLSEnabled": false

@@ -134,6 +134,7 @@ export interface TableCase {
     | 'favourite_foods'
     | 'profiles'
     | 'user_settings'
+    | 'nutrition_goals'
     | 'entitlements'
     | 'consents'
     | 'device_links'
@@ -197,6 +198,17 @@ export const TABLE_CASES: readonly TableCase[] = [
     access: {
       enduva_api: { insert: true, set: 'theme = theme', delete: false },
       enduva_worker: { insert: false, set: 'theme = theme', delete: false },
+    },
+  },
+  {
+    // Nutrition goal (task 3.5): one row per user, written by the API; the worker reads it for the data export.
+    name: 'nutrition_goals',
+    newRow: (userId) =>
+      sql`(user_id, goal, pace_kg_per_week, activity_level, dynamic_mode) values (${userId}, 'gain', 0.25, 'active', 'partial')`,
+    freshUser: USER_D,
+    access: {
+      enduva_api: { insert: true, set: 'goal = goal', delete: true },
+      enduva_worker: { insert: false, ...NO_UPDATE_OR_DELETE },
     },
   },
   {

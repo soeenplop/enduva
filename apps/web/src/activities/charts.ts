@@ -167,8 +167,11 @@ export interface ChartGeometry {
   readonly xTicks: readonly { readonly x: number; readonly timeS: number }[];
 }
 
-/** Projects a `ChartSeries` into SVG coordinates, paths and axis ticks. */
-export function buildChartGeometry(series: ChartSeries, box: ChartBox): ChartGeometry {
+/** Projects a `ChartSeries` (or any series of timed points, like the weight trend) into SVG coordinates, paths and axis ticks. */
+export function buildChartGeometry(
+  series: Pick<ChartSeries, 'points' | 'min' | 'max' | 'invertY'>,
+  box: ChartBox,
+): ChartGeometry {
   const plotW = Math.max(1, box.width - box.left - box.right);
   const plotH = Math.max(1, box.height - box.top - box.bottom);
   const firstT = series.points[0]!.timeS;

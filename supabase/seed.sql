@@ -61,6 +61,11 @@ values
   ('0000000a-0000-4000-8000-00000000000a', 'dark', 1),
   ('0000000b-0000-4000-8000-00000000000b', 'light', 7);
 
+insert into app.nutrition_goals (user_id, goal, pace_kg_per_week, activity_level, dynamic_mode)
+values
+  ('0000000a-0000-4000-8000-00000000000a', 'lose', 0.5, 'moderate', 'full'),
+  ('0000000b-0000-4000-8000-00000000000b', 'maintain', 0, 'light', 'off');
+
 insert into app.entitlements (user_id, tier, source)
 values
   ('0000000a-0000-4000-8000-00000000000a', 'free', 'manual'),
