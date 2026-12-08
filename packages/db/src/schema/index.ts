@@ -97,8 +97,9 @@ export {
   waterEntries,
 } from './diary.js';
 export {
+  dailyActiveEnergy,
   nutritionActivityLevels,
-  nutritionDynamicModes,
+  nutritionActivitySources,
   nutritionGoals,
   nutritionGoalTypes,
 } from './nutrition-goal.js';

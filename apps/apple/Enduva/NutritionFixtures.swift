@@ -56,14 +56,13 @@
             func targets(date: String) async throws(NutritionReadError) -> NutritionTargets {
                 guard consent else { throw .consentRequired }
                 guard online else { throw .unavailable }
-                guard hasWeight else { return NutritionTargets(date: date, missing: [.weight], trainingSessions: 0) }
+                guard hasWeight else { return NutritionTargets(date: date, missing: [.weight]) }
                 return NutritionTargets(
                     date: date, missing: [],
                     target: .init(
-                        totalKcal: 2400, baseKcal: 2400, medicationKcal: 0, bmrKcal: 1700, trainingKcal: 0,
-                        trainingKcalAdded: 0,
+                        totalKcal: 2400, medicationKcal: 0, bmrKcal: 1700, tdeeKcal: 2400,
                         proteinG: 140, fatG: 80, carbsG: 280, proteinCapped: false),
-                    weightKg: 72, trainingSessions: 0)
+                    weightKg: 72)
             }
             func search(_ query: String) async throws(NutritionReadError) -> [FoodSummary] {
                 guard online else { throw .unavailable }

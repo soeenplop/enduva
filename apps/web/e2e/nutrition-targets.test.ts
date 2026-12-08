@@ -1,6 +1,6 @@
 // The diary's daily targets (tasks 3.5, 3.6) end to end: what is missing links to where it is given, a goal set on the
 // goal page and a logged weight make the day view show the totals against the targets from the API; a medication
-// period added on the goal page adjusts them (#488).
+// period added on the goal page adjusts them (#488); a measured goal shows the active energy it counts (#496).
 import { consentVersions } from '@enduva/contracts';
 import { describe, expect, it } from 'vitest';
 import { stack, strengthApp } from './strength-app';
@@ -36,8 +36,8 @@ describe.skipIf(stack === undefined)(`diary targets (local Supabase${stack ? '' 
     await page.getByRole('heading', { level: 1, name: 'Goal' }).waitFor();
     await page.getByLabel(/^Goal/).selectOption('lose');
     await page.getByLabel('Pace (kg per week)').fill('0.5');
+    await page.getByLabel('Activity energy').selectOption('estimate');
     await page.getByLabel('Activity level').selectOption('moderate');
-    await page.getByLabel('Training energy').selectOption('off');
     await page.getByLabel('Protein (g per kg body weight, optional)').fill('2');
     await page.getByRole('button', { name: 'Save goal' }).click();
     await page.getByText('Goal saved.').waitFor();
@@ -50,7 +50,7 @@ describe.skipIf(stack === undefined)(`diary targets (local Supabase${stack ? '' 
     await page.getByText('Weight saved.').waitFor();
 
     const goal = (await app.call(user, 'GET', '/nutrition/goal')) as Record<string, unknown>;
-    expect(goal).toMatchObject({ goal: 'lose', paceKgPerWeek: 0.5, dynamicMode: 'off', proteinGPerKg: 2 });
+    expect(goal).toMatchObject({ goal: 'lose', paceKgPerWeek: 0.5, activitySource: 'estimate', proteinGPerKg: 2 });
     const date = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(
       new Date(),
     );
@@ -81,8 +81,8 @@ describe.skipIf(stack === undefined)(`diary targets (local Supabase${stack ? '' 
     const stored = {
       goal: 'lose',
       paceKgPerWeek: 0.33,
+      activitySource: 'estimate',
       activityLevel: 'light',
-      dynamicMode: 'partial',
       proteinGPerKg: 1.85,
       fatShare: 0.325,
     };
@@ -116,8 +116,8 @@ describe.skipIf(stack === undefined)(`diary targets (local Supabase${stack ? '' 
     await app.call(user, 'PUT', '/nutrition/goal', {
       goal: 'lose',
       paceKgPerWeek: 0.5,
+      activitySource: 'estimate',
       activityLevel: 'moderate',
-      dynamicMode: 'off',
     });
     const yesterday = new Date(Date.now() - 86_400_000).toISOString();
     await app.call(
@@ -166,6 +166,59 @@ describe.skipIf(stack === undefined)(`diary targets (local Supabase${stack ? '' 
     const totals = page.getByRole('region', { name: 'Day totals' });
     await totals.getByText(`of ${n(adjusted)} kcal`).waitFor();
     await totals.getByText('Adjusted by -300 kcal for your medication.').waitFor();
+    expect(errors).toEqual([]);
+    await close();
+  });
+
+  it('measures activity energy: hides the activity level and shows the active calories counted (#496)', async () => {
+    const user = await app.newUser();
+    await app.call(user, 'PUT', '/me/consents/health_data', {
+      granted: true,
+      consentVersion: consentVersions.health_data,
+      source: 'web',
+    });
+    const headers = { authorization: `Bearer ${user.accessToken}` };
+    const me = await fetch(`${app.apiUrl()}/v1/me`, { headers });
+    const patched = await fetch(`${app.apiUrl()}/v1/me`, {
+      method: 'PATCH',
+      headers: { ...headers, 'content-type': 'application/json', 'if-match': me.headers.get('etag') ?? '' },
+      body: JSON.stringify({ birthDate: '1990-05-01', heightCm: 180, sex: 'male' }),
+    });
+    expect(patched.status).toBe(200);
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString();
+    await app.call(
+      user,
+      'POST',
+      '/body-metrics',
+      { kind: 'weight', value: 80, measuredAt: yesterday, timeZone: 'UTC', source: 'manual', externalId: null },
+      201,
+    );
+    const date = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+      new Date(),
+    );
+    await app.call(user, 'PUT', '/nutrition/active-energy', { days: [{ date, kcal: 600 }] }, 204);
+    const { page, errors, close } = await app.open(user);
+
+    await page.goto(`${app.origin()}/nutrition/goal`);
+    await page.getByLabel(/^Goal/).selectOption('maintain');
+    await page.getByLabel('Activity energy').selectOption('measure');
+    expect(await page.getByLabel('Activity level').count()).toBe(0);
+    await page.getByLabel('Active calories counted: 70 %').fill('50');
+    await page.getByLabel('Active calories counted: 50 %').waitFor();
+    await page.getByLabel('Average over').selectOption('1');
+    await page.getByRole('button', { name: 'Save goal' }).click();
+    await page.getByText('Goal saved.').waitFor();
+    expect(await app.call(user, 'GET', '/nutrition/goal')).toMatchObject({
+      activitySource: 'measure',
+      activeEnergyShare: 0.5,
+      activeEnergyWindowDays: 1,
+    });
+
+    const line = 'Active calories today: 600 kcal; 50 % counted: +300 kcal.';
+    const today = page.getByRole('region', { name: 'Today’s targets' });
+    await today.getByText(line).waitFor();
+    await page.getByRole('navigation', { name: 'Nutrition pages' }).getByRole('link', { name: 'Diary' }).click();
+    await page.getByRole('region', { name: 'Day totals' }).getByText(line).waitFor();
     expect(errors).toEqual([]);
     await close();
   });

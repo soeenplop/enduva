@@ -1,6 +1,6 @@
 import type {
   NutritionActivityLevel,
-  NutritionDynamicMode,
+  NutritionActivitySource,
   NutritionGoal,
   NutritionGoalType,
 } from '@enduva/api-client';
@@ -15,7 +15,7 @@ import { saveGoal } from '../nutrition/goal.functions';
 import { type GoalForm as GoalFormValues, goalForm, goalPayload } from '../nutrition/goal';
 import { goalQuery, loaded, targetsQuery } from '../nutrition/queries';
 import { MedicationSection } from '../nutrition/MedicationSection';
-import { MedicationAdjustment, MissingInputs } from '../nutrition/Targets';
+import { MeasuredActivity, MedicationAdjustment, MissingInputs } from '../nutrition/Targets';
 import { type Status, useWrite } from '../nutrition/write';
 import { m } from '../paraglide/messages.js';
 
@@ -36,11 +36,11 @@ const activityLevels: Readonly<Record<NutritionActivityLevel, () => string>> = {
   active: m.goal_activity_active,
   very_active: m.goal_activity_very_active,
 };
-const dynamicModes: Readonly<Record<NutritionDynamicMode, () => string>> = {
-  off: m.goal_dynamic_off,
-  partial: m.goal_dynamic_partial,
-  full: m.goal_dynamic_full,
+const activitySources: Readonly<Record<NutritionActivitySource, () => string>> = {
+  estimate: m.goal_source_estimate,
+  measure: m.goal_source_measure,
 };
+const windowOptions = [1, 2, 3, 4, 5, 6, 7] as const;
 
 /** The nutrition goal (task 3.5), the targets it gives today and the medication periods (#488). */
 function GoalPage() {
@@ -125,34 +125,18 @@ function GoalForm({ userId, goal }: Readonly<{ userId: string; goal: NutritionGo
           />
         </label>
         <Field
-          label={m.goal_activity()}
-          control={(id) => (
-            <select
-              id={id}
-              value={form.activityLevel}
-              className={selectControl}
-              onChange={(e) => set({ activityLevel: e.target.value as NutritionActivityLevel })}
-            >
-              {Object.entries(activityLevels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label()}
-                </option>
-              ))}
-            </select>
-          )}
-        />
-        <Field
-          label={m.goal_dynamic()}
-          hint={m.goal_dynamic_hint()}
+          label={m.goal_source()}
+          hint={m.goal_source_hint()}
           control={(id) => (
             <select
               aria-describedby={`${id}-hint`}
               id={id}
-              value={form.dynamicMode}
+              name="activitySource"
+              value={form.activitySource}
               className={selectControl}
-              onChange={(e) => set({ dynamicMode: e.target.value as NutritionDynamicMode })}
+              onChange={(e) => set({ activitySource: e.target.value as NutritionActivitySource })}
             >
-              {Object.entries(dynamicModes).map(([value, label]) => (
+              {Object.entries(activitySources).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label()}
                 </option>
@@ -160,6 +144,68 @@ function GoalForm({ userId, goal }: Readonly<{ userId: string; goal: NutritionGo
             </select>
           )}
         />
+        {form.activitySource === 'estimate' ? (
+          <Field
+            label={m.goal_activity()}
+            control={(id) => (
+              <select
+                id={id}
+                name="activityLevel"
+                value={form.activityLevel}
+                className={selectControl}
+                onChange={(e) => set({ activityLevel: e.target.value as NutritionActivityLevel })}
+              >
+                {Object.entries(activityLevels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label()}
+                  </option>
+                ))}
+              </select>
+            )}
+          />
+        ) : (
+          <>
+            <Field
+              label={m.goal_share({ percent: form.sharePercent })}
+              hint={m.goal_share_hint()}
+              control={(id) => (
+                <input
+                  id={id}
+                  name="activeEnergyShare"
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={10}
+                  aria-describedby={`${id}-hint`}
+                  aria-valuetext={`${form.sharePercent} %`}
+                  value={form.sharePercent}
+                  className="h-11 accent-primary"
+                  onChange={(e) => set({ sharePercent: Number(e.target.value) })}
+                />
+              )}
+            />
+            <Field
+              label={m.goal_window()}
+              hint={m.goal_window_hint()}
+              control={(id) => (
+                <select
+                  aria-describedby={`${id}-hint`}
+                  id={id}
+                  name="activeEnergyWindowDays"
+                  value={form.windowDays}
+                  className={selectControl}
+                  onChange={(e) => set({ windowDays: Number(e.target.value) })}
+                >
+                  {windowOptions.map((days) => (
+                    <option key={days} value={days}>
+                      {days === 1 ? m.goal_window_today() : m.goal_window_days({ days })}
+                    </option>
+                  ))}
+                </select>
+              )}
+            />
+          </>
+        )}
         <label className={field}>
           {m.goal_protein()}
           <input
@@ -240,12 +286,9 @@ function TodayTargets({ userId, date }: Readonly<{ userId: string; date: string 
             ))}
           </dl>
           <p className="text-small text-muted">
-            {m.goal_targets_basis({
-              bmr: kcal(target.bmrKcal),
-              base: kcal(target.baseKcal),
-              training: kcal(target.trainingKcalAdded),
-            })}
+            {m.goal_targets_basis({ bmr: kcal(target.bmrKcal), tdee: kcal(target.tdeeKcal) })}
           </p>
+          {answer.activeEnergy !== undefined && <MeasuredActivity active={answer.activeEnergy} />}
           <MedicationAdjustment kcal={target.medicationKcal} />
           {target.proteinCapped && <p className="text-small text-warning">{m.goal_protein_capped()}</p>}
         </>

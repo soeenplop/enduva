@@ -53,6 +53,8 @@ export const EXPORTED_TABLES = [
   'favourite_foods',
   // The nutrition goal (task 3.5); the daily targets are computed per request, not stored.
   'nutrition_goals',
+  // Daily active energy from Apple Health (#496): health data, exported in full.
+  'daily_active_energy',
   // Medication periods (#488): special-category health data, exported in full.
   'medication_periods',
   // The Hevy connection's state (#293); the key and the webhook token hash are omitted below.

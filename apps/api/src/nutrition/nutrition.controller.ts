@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Module, Put, Query } from '@nestjs/common';
 import {
+  DailyActiveEnergyUpload,
   type NutritionGoal,
   NutritionGoalData,
   type NutritionTargetInput,
@@ -25,17 +26,18 @@ import { MedicationsController, medicationEffect, readMedicationPeriods } from '
 type GoalRow = {
   goal: NutritionGoal['goal'];
   paceKgPerWeek: number;
+  activitySource: NutritionGoal['activitySource'];
   activityLevel: NutritionGoal['activityLevel'];
-  dynamicMode: NutritionGoal['dynamicMode'];
-  trainingEnergyFactor: number | null;
+  activeEnergyShare: number;
+  activeEnergyWindowDays: number;
   proteinGPerKg: number | null;
   fatShare: number | null;
   updatedAt: string;
 };
 
-const goalColumns = sql`goal, pace_kg_per_week as "paceKgPerWeek", activity_level as "activityLevel",
-  dynamic_mode as "dynamicMode", training_energy_factor as "trainingEnergyFactor", protein_g_per_kg as "proteinGPerKg",
-  fat_share as "fatShare", to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "updatedAt"`;
+const goalColumns = sql`goal, pace_kg_per_week as "paceKgPerWeek", activity_source as "activitySource",
+  activity_level as "activityLevel", active_energy_share as "activeEnergyShare",
+  active_energy_window_days as "activeEnergyWindowDays", protein_g_per_kg as "proteinGPerKg", fat_share as "fatShare", to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "updatedAt"`;
 
 async function readGoal(tx: Transaction): Promise<GoalRow | undefined> {
   const { rows } = await tx.execute<GoalRow>(
@@ -56,9 +58,10 @@ function domainGoal(row: GoalRow): DomainGoal {
   return {
     goal: row.goal,
     paceKgPerWeek: row.paceKgPerWeek,
+    activitySource: row.activitySource,
     activityLevel: row.activityLevel,
-    dynamicMode: row.dynamicMode,
-    ...(row.trainingEnergyFactor === null ? {} : { trainingEnergyFactor: row.trainingEnergyFactor }),
+    activeEnergyShare: row.activeEnergyShare,
+    activeEnergyWindowDays: row.activeEnergyWindowDays,
     ...(row.proteinGPerKg === null && row.fatShare === null
       ? {}
       : {
@@ -71,10 +74,9 @@ function domainGoal(row: GoalRow): DomainGoal {
 }
 
 /**
- * UTC bounds around a local day that hold for every offset (−12 h to +14 h, padded to ±14 h), independent of the
- * session time zone: they only narrow the index scan, the exact check is each record's own local day.
+ * UTC bound after a local day that holds for every offset (up to +14 h, padded to 38 h after the day's UTC start),
+ * independent of the session time zone: it only narrows the index scan, the exact check is each record's local day.
  */
-const dayStartUtc = (day: string) => sql`((${day}::date::timestamp - interval '14 hours') at time zone 'UTC')`;
 const dayEndUtc = (day: string) => sql`((${day}::date::timestamp + interval '38 hours') at time zone 'UTC')`;
 
 /** The latest live value of a body metric whose local day is on or before `day`. */
@@ -84,30 +86,23 @@ const latestMetric = (kind: 'weight' | 'body_fat', day: string) =>
          and app.local_date(m.measured_at, m.time_zone) <= ${day}::date
        order by m.measured_at desc, m.id limit 1)`;
 
-/** Live records of `table` whose local day is `day`. */
-const onDay = (day: string) =>
-  sql`t.deleted_at is null and t.energy_kcal is not null
-      and t.started_at >= ${dayStartUtc(day)} and t.started_at < ${dayEndUtc(day)}
-      and app.local_date(t.started_at, t.time_zone) = ${day}::date`;
-
-/**
- * Active energy of the day's strength workouts and activities. A HealthKit activity that is the same HealthKit
- * workout as a strength workout (its external id is the workout's HealthKit UUID) counts once, as the workout.
- */
-const trainingOn = (day: string) =>
-  sql`select t.energy_kcal::float8 as kcal from app.workouts t where ${onDay(day)}
-      union all
-      select t.energy_kcal::float8 as kcal from app.activities t where ${onDay(day)}
-        and not (t.source = 'healthkit' and exists (
-          select from app.workouts w
-          where w.deleted_at is null and w.healthkit_workout_uuid::text = lower(t.external_id)))`;
+/** The stored daily active energy of `day` and the `windowDays − 1` days before it, `day` first; null without data. */
+async function activeEnergyWindow(tx: Transaction, day: string, windowDays: number): Promise<(number | null)[]> {
+  const { rows } = await tx.execute<{ kcal: number | null }>(
+    sql`select e.kcal from generate_series(0, ${windowDays - 1}) as d(i)
+        left join app.daily_active_energy e
+          on e.user_id = app.current_user_id() and e.day = ${day}::date - d.i
+        order by d.i`,
+  );
+  return rows.map((row) => row.kcal);
+}
 
 /**
  * Nutrition goal and daily targets (task 3.5). The goal is one row per user, REST only. The targets are computed per
  * request with the domain's `dailyTarget` (task 3.4) from the goal, the profile, the latest weight and body fat on or
- * before the day, the day's training energy (activities and strength workouts) and the effect of the medication
- * period active on the day (#488). Health data: setting the goal and
- * reading the targets need an active `health_data` consent; reading and removing the goal don't.
+ * before the day, the measured daily active energy of the goal's window when it measures (#496) and the effect of the
+ * medication period active on the day (#488). Health data: setting the goal, storing active energy and reading the
+ * targets need an active `health_data` consent; reading and removing the goal don't.
  */
 @Controller('nutrition')
 export class NutritionController {
@@ -127,14 +122,15 @@ export class NutritionController {
     await assertHealthDataConsent(tx);
     const g = parsed.data;
     await tx.execute(
-      sql`insert into app.nutrition_goals (user_id, goal, pace_kg_per_week, activity_level, dynamic_mode,
-                                           training_energy_factor, protein_g_per_kg, fat_share)
-          values (app.current_user_id(), ${g.goal}, ${g.paceKgPerWeek}, ${g.activityLevel}, ${g.dynamicMode},
-                  ${g.trainingEnergyFactor}, ${g.proteinGPerKg}, ${g.fatShare})
+      sql`insert into app.nutrition_goals (user_id, goal, pace_kg_per_week, activity_source, activity_level,
+                                           active_energy_share, active_energy_window_days, protein_g_per_kg, fat_share)
+          values (app.current_user_id(), ${g.goal}, ${g.paceKgPerWeek}, ${g.activitySource}, ${g.activityLevel},
+                  ${g.activeEnergyShare}, ${g.activeEnergyWindowDays}, ${g.proteinGPerKg}, ${g.fatShare})
           on conflict (user_id) do update set goal = excluded.goal, pace_kg_per_week = excluded.pace_kg_per_week,
-            activity_level = excluded.activity_level, dynamic_mode = excluded.dynamic_mode,
-            training_energy_factor = excluded.training_energy_factor, protein_g_per_kg = excluded.protein_g_per_kg,
-            fat_share = excluded.fat_share`,
+            activity_source = excluded.activity_source, activity_level = excluded.activity_level,
+            active_energy_share = excluded.active_energy_share,
+            active_energy_window_days = excluded.active_energy_window_days,
+            protein_g_per_kg = excluded.protein_g_per_kg, fat_share = excluded.fat_share`,
     );
     return (await readGoal(tx))!;
   }
@@ -145,6 +141,22 @@ export class NutritionController {
   async deleteGoal(@RequestTx() tx: Transaction): Promise<void> {
     const { rowCount } = await tx.execute(sql`delete from app.nutrition_goals where user_id = app.current_user_id()`);
     if ((rowCount ?? 0) === 0) throw new ProblemException('not_found');
+  }
+
+  @Put('active-energy')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  async putActiveEnergy(@RequestTx() tx: Transaction, @Body() body: unknown): Promise<void> {
+    const parsed = DailyActiveEnergyUpload.safeParse(body);
+    if (!parsed.success) throw new ProblemException('bad_request');
+    await assertHealthDataConsent(tx);
+    await tx.execute(
+      sql`insert into app.daily_active_energy (user_id, day, kcal)
+          select app.current_user_id(), d.date, d.kcal
+          from jsonb_to_recordset(${JSON.stringify(parsed.data.days)}::jsonb) as d(date date, kcal float8)
+          on conflict (user_id, day) do update set kcal = excluded.kcal
+            where app.daily_active_energy.kcal is distinct from excluded.kcal`,
+    );
   }
 
   @Get('targets')
@@ -173,8 +185,8 @@ export class NutritionController {
       sql`select ${latestMetric('weight', date)} as "weightKg", ${latestMetric('body_fat', date)} as "bodyFatPercent"`,
     );
     const { weightKg, bodyFatPercent } = body[0]!;
-    const { rows: sessions } = await tx.execute<{ kcal: number }>(trainingOn(date));
-    const trainingKcal = sessions.map((row) => row.kcal);
+    const activeKcal =
+      goal?.activitySource === 'measure' ? await activeEnergyWindow(tx, date, goal.activeEnergyWindowDays) : [];
     const medication = activeMedicationPeriod(
       await readMedicationPeriods(
         tx,
@@ -194,7 +206,6 @@ export class NutritionController {
       missing,
       weightKg,
       bodyFatPercent,
-      trainingSessions: trainingKcal.length,
       ...(medication === undefined ? {} : { medication }),
     };
     if (goal === undefined || profile.birthDate === null || profile.heightCm === null || weightKg === null) return base;
@@ -209,26 +220,34 @@ export class NutritionController {
         bodyFatFraction: bodyFatPercent === null ? null : bodyFatPercent / 100,
       },
       goalInput,
-      trainingKcal,
+      activeKcal,
       medication === undefined ? undefined : medicationEffect(medication),
     );
-    const training = trainingKcal.reduce((sum, kcal) => sum + kcal, 0);
-    // The parts are rounded and the total is their sum, so the reported numbers add up exactly; the macros are split
-    // from that total and rounded down, so they never exceed it either.
-    const baseKcal = Math.round(target.baseKcal);
-    const medicationKcal = baseKcal - Math.round(target.baseKcal - target.medicationKcal);
-    const trainingKcalAdded = Math.round(target.trainingKcalAdded);
-    const totalKcal = baseKcal + trainingKcalAdded;
+    // The total is rounded first and the medication change is reported against the rounded unadjusted total, so the
+    // numbers add up; the macros are split from that total and rounded down, so they never exceed it either.
+    const totalKcal = Math.round(target.totalKcal);
+    const medicationKcal = totalKcal - Math.round(target.totalKcal - target.medicationKcal);
     const macros = macroTargets(totalKcal, weightKg, goalInput.macroSplit);
+    const active = target.activeEnergy;
     return {
       ...base,
+      ...(active === undefined
+        ? {}
+        : {
+            activeEnergy: {
+              windowDays: active.windowDays,
+              daysWithData: active.daysWithData,
+              todayKcal: activeKcal[0] == null ? null : Math.round(activeKcal[0]),
+              averageKcal: active.averageKcal === null ? null : Math.round(active.averageKcal),
+              share: goal.activeEnergyShare,
+              creditedKcal: Math.round(active.creditedKcal),
+            },
+          }),
       target: {
         totalKcal,
-        baseKcal,
         medicationKcal,
         bmrKcal: Math.round(target.bmrKcal),
-        trainingKcal: Math.round(training),
-        trainingKcalAdded,
+        tdeeKcal: Math.round(target.tdeeKcal),
         proteinG: Math.floor(macros.proteinG),
         fatG: Math.floor(macros.fatG),
         carbsG: Math.floor(macros.carbsG),

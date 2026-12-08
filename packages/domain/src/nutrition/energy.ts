@@ -1,6 +1,6 @@
 /**
- * Energy targets for the nutrition goal (roadmap 3.4): BMR → TDEE → goal pace → daily kcal target → macros, plus the
- * dynamic target that adds training energy. All energy is in kcal, mass in kg, macros in g.
+ * Energy targets for the nutrition goal (roadmap 3.4): BMR → TDEE → goal pace → daily kcal target → macros. The
+ * activity energy in the TDEE is either estimated from an activity level or measured by Apple Health (#496). All energy is in kcal, mass in kg, macros in g.
  *
  * Not medical advice: these are population estimates with roughly ±10 % error for an individual.
  */
@@ -51,7 +51,7 @@ export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'ver
 
 /**
  * Classic TDEE multipliers that already include planned exercise (McArdle et al.; the FAO/WHO/UNU 2004 PAL bands
- * cover the same 1.2–1.9 range). Used when the dynamic target is off.
+ * cover the same 1.2–1.9 range). Used when the activity energy is estimated.
  */
 export const ACTIVITY_FACTORS: Readonly<Record<ActivityLevel, number>> = {
   sedentary: 1.2,
@@ -59,19 +59,6 @@ export const ACTIVITY_FACTORS: Readonly<Record<ActivityLevel, number>> = {
   moderate: 1.55,
   active: 1.725,
   very_active: 1.9,
-};
-
-/**
- * Multipliers for daily life **without** exercise (job, steps, chores; NEAT). Used when training energy is added
- * separately, so exercise isn't counted twice. Enduva's own values: sedentary keeps the classic 1.2 (desk day), the
- * other levels rise in smaller steps because the classic ones mostly add exercise sessions per week.
- */
-export const NON_EXERCISE_ACTIVITY_FACTORS: Readonly<Record<ActivityLevel, number>> = {
-  sedentary: 1.2,
-  light: 1.3,
-  moderate: 1.4,
-  active: 1.5,
-  very_active: 1.6,
 };
 
 /** Total daily energy expenditure in kcal/day: `BMR × activity factor`. */
@@ -142,37 +129,86 @@ export function macroTargets(kcal: number, weightKg: number, split: MacroSplit =
   };
 }
 
-/** How training energy enters the daily target: not at all, scaled by a factor, or fully. */
-export type DynamicMode = 'off' | 'partial' | 'full';
+/**
+ * Where the activity energy in the TDEE comes from (#496): `estimate` from the activity level (exercise included),
+ * `measure` from the active energy Apple Health recorded (steps, everyday movement and workouts).
+ */
+export type ActivitySource = 'estimate' | 'measure';
 
-/** Share of training energy eaten back in `partial` mode when the goal doesn't set one (device kcal tend to overshoot). */
-export const DEFAULT_PARTIAL_TRAINING_FACTOR = 0.5;
+/** Share of the measured active energy credited when the goal doesn't set one: device kcal tend to run high. */
+export const DEFAULT_ACTIVE_ENERGY_SHARE = 0.7;
+
+/** The measured active energy is averaged over today and the previous n − 1 days; n is 1 to 7, 7 by default. */
+export const ACTIVE_ENERGY_WINDOW_DAYS = { min: 1, max: 7, default: 7 } as const;
+
+/** TDEE factor when the activity energy is measured but no day of the window has data (a sedentary day). */
+export const MEASURE_FALLBACK_FACTOR = ACTIVITY_FACTORS.sedentary;
 
 export interface NutritionGoal {
   readonly goal: GoalType;
   /** Magnitude in kg/week; ignored for `maintain`. */
   readonly paceKgPerWeek: number;
+  readonly activitySource: ActivitySource;
+  /** Used only for `estimate`. */
   readonly activityLevel: ActivityLevel;
-  readonly dynamicMode: DynamicMode;
-  /** Share of training energy added in `partial` mode, 0–1. */
-  readonly trainingEnergyFactor?: number;
+  /** Share of the measured active energy credited, 0–1; used only for `measure`. */
+  readonly activeEnergyShare?: number;
+  /** Days in the averaging window, 1–7; used only for `measure`. */
+  readonly activeEnergyWindowDays?: number;
   readonly macroSplit?: MacroSplit;
+}
+
+export interface MeasuredActiveEnergy {
+  /** Days in the window, today included. */
+  readonly windowDays: number;
+  /** Days of the window with data; the others count as 0 kcal. */
+  readonly daysWithData: number;
+  /** Average active kcal per day over the window; null when no day has data. */
+  readonly averageKcal: number | null;
+  /** The share of the average added to BMR; 0 when no day has data (the target then uses BMR × 1.2). */
+  readonly creditedKcal: number;
+}
+
+/**
+ * The measured active energy of the averaging window. `dailyKcal` lists the window's days, today first; null (or a
+ * missing entry) is a day without data, which counts as 0 kcal but still counts in the average. Entries past the
+ * window are ignored, and negative or non-finite values count as days without data.
+ */
+export function measuredActiveEnergy(
+  dailyKcal: readonly (number | null)[],
+  windowDays: number,
+  share: number,
+): MeasuredActiveEnergy {
+  const { min, max } = ACTIVE_ENERGY_WINDOW_DAYS;
+  const n = Math.min(Math.max(Math.round(windowDays), min), max);
+  const days = dailyKcal
+    .slice(0, n)
+    .filter((kcal): kcal is number => kcal !== null && Number.isFinite(kcal) && kcal >= 0);
+  if (days.length === 0) return { windowDays: n, daysWithData: 0, averageKcal: null, creditedKcal: 0 };
+  const averageKcal = days.reduce((sum, kcal) => sum + kcal, 0) / n;
+  return {
+    windowDays: n,
+    daysWithData: days.length,
+    averageKcal,
+    creditedKcal: averageKcal * Math.min(Math.max(share, 0), 1),
+  };
 }
 
 export interface DailyTarget extends MacroTargets {
   readonly bmrKcal: number;
-  /** Target before training energy: TDEE + goal delta + medication adjustment, floored. */
-  readonly baseKcal: number;
-  /** What the medication adjustment changed in `baseKcal` after the floor; 0 without one. */
+  /** BMR plus the activity energy: estimated (BMR × activity factor) or measured (BMR + credited active energy). */
+  readonly tdeeKcal: number;
+  /** For `measure` only. */
+  readonly activeEnergy?: MeasuredActiveEnergy;
+  /** What the medication adjustment changed in the target after the floor; 0 without one. */
   readonly medicationKcal: number;
-  readonly trainingKcalAdded: number;
+  /** TDEE + goal delta + medication adjustment, never below the floor. */
   readonly totalKcal: number;
 }
 
 /**
  * A medication period's effect on the kcal target (#488), chosen by the user: Enduva gives no medical recommendation.
- * `fixed` adds `kcalPerDay` (negative lowers the target), `percent` adds that share of the computed day target
- * (base plus the training energy added).
+ * `fixed` adds `kcalPerDay` (negative lowers the target), `percent` adds that share of the computed day target.
  */
 export type MedicationEffect =
   | { readonly kind: 'none' }
@@ -211,43 +247,42 @@ export function activeMedicationPeriod<T extends MedicationPeriodSpan>(
 }
 
 /**
- * Daily target. `trainingKcal` lists the active energy (excluding basal) of the day's activities and strength
- * workouts; sessions without a value are left out. With the dynamic target on, the base uses
- * `NON_EXERCISE_ACTIVITY_FACTORS` so exercise is only counted through `trainingKcal`. `medication` is the effect of
- * the medication period active on the day: a percentage applies to the whole day target, training included. The
- * adjustment is carried in the base, and the floor still applies to it.
+ * Daily target. With `estimate` the TDEE is BMR × the activity level's factor. With `measure` it is BMR plus the
+ * credited share of the average active energy over the window (`activeEnergyKcal`: today first, see
+ * `measuredActiveEnergy`), or BMR × 1.2 when no day of the window has data. Then the goal delta, the floor and the
+ * medication effect active on the day apply; the floor holds after the medication adjustment as well.
  */
 export function dailyTarget(
   body: BodyInput,
   goal: NutritionGoal,
-  trainingKcal: readonly number[] = [],
+  activeEnergyKcal: readonly (number | null)[] = [],
   medication: MedicationEffect = { kind: 'none' },
 ): DailyTarget {
   const bmrKcal = basalMetabolicRate(body);
-  const dynamic = goal.dynamicMode !== 'off';
-  const factor = (dynamic ? NON_EXERCISE_ACTIVITY_FACTORS : ACTIVITY_FACTORS)[goal.activityLevel];
-  const tdee = totalDailyEnergyExpenditure(bmrKcal, factor);
+  let tdeeKcal: number;
+  let activeEnergy: MeasuredActiveEnergy | undefined;
+  if (goal.activitySource === 'measure') {
+    activeEnergy = measuredActiveEnergy(
+      activeEnergyKcal,
+      goal.activeEnergyWindowDays ?? ACTIVE_ENERGY_WINDOW_DAYS.default,
+      goal.activeEnergyShare ?? DEFAULT_ACTIVE_ENERGY_SHARE,
+    );
+    tdeeKcal =
+      activeEnergy.averageKcal === null
+        ? totalDailyEnergyExpenditure(bmrKcal, MEASURE_FALLBACK_FACTOR)
+        : bmrKcal + activeEnergy.creditedKcal;
+  } else {
+    tdeeKcal = totalDailyEnergyExpenditure(bmrKcal, ACTIVITY_FACTORS[goal.activityLevel]);
+  }
   const floor = kcalFloor(bmrKcal, body.sex);
-  const unadjustedKcal = Math.max(tdee + goalKcalDelta(goal.goal, goal.paceKgPerWeek), floor);
-
-  const share =
-    goal.dynamicMode === 'full'
-      ? 1
-      : goal.dynamicMode === 'partial'
-        ? Math.min(Math.max(goal.trainingEnergyFactor ?? DEFAULT_PARTIAL_TRAINING_FACTOR, 0), 1)
-        : 0;
-  const training = trainingKcal.reduce((sum, kcal) => sum + (Number.isFinite(kcal) && kcal > 0 ? kcal : 0), 0);
-  const trainingKcalAdded = training * share;
-  // The adjustment applies to the day target (floored base + training) and the floor holds for the base afterwards.
-  const adjustment = medicationAdjustmentKcal(unadjustedKcal + trainingKcalAdded, medication);
-  const baseKcal = Math.max(unadjustedKcal + adjustment, floor);
-  const totalKcal = baseKcal + trainingKcalAdded;
+  const unadjustedKcal = Math.max(tdeeKcal + goalKcalDelta(goal.goal, goal.paceKgPerWeek), floor);
+  const totalKcal = Math.max(unadjustedKcal + medicationAdjustmentKcal(unadjustedKcal, medication), floor);
 
   return {
     bmrKcal,
-    baseKcal,
-    medicationKcal: baseKcal - unadjustedKcal,
-    trainingKcalAdded,
+    tdeeKcal,
+    ...(activeEnergy === undefined ? {} : { activeEnergy }),
+    medicationKcal: totalKcal - unadjustedKcal,
     totalKcal,
     ...macroTargets(totalKcal, body.weightKg, goal.macroSplit),
   };

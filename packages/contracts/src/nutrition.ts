@@ -1,7 +1,8 @@
 import * as z from 'zod';
 
 // Nutrition goal and daily targets (task 3.5, 03-domain-model → Nutrition). The goal is one row per user, REST only
-// (not a synced entity); the targets are computed per request with the domain's `dailyTarget` (task 3.4). The value
+// (not a synced entity); the targets are computed per request with the domain's `dailyTarget` (task 3.4), from an
+// estimated or a measured activity energy (#496). The value
 // lists and ranges match the database checks (packages/db/src/schema/nutrition-goal.ts).
 
 export const NutritionGoalType = z.enum(['lose', 'maintain', 'gain']).meta({ id: 'NutritionGoalType' });
@@ -9,15 +10,18 @@ export type NutritionGoalType = z.output<typeof NutritionGoalType>;
 
 export const NutritionActivityLevel = z
   .enum(['sedentary', 'light', 'moderate', 'active', 'very_active'])
-  .meta({ id: 'NutritionActivityLevel', description: 'Daily life, with exercise (dynamic mode off) or without it' });
+  .meta({ id: 'NutritionActivityLevel', description: 'Daily life with exercise; used only for `estimate`' });
 export type NutritionActivityLevel = z.output<typeof NutritionActivityLevel>;
 
-export const NutritionDynamicMode = z.enum(['off', 'partial', 'full']).meta({
-  id: 'NutritionDynamicMode',
+export const NutritionActivitySource = z.enum(['estimate', 'measure']).meta({
+  id: 'NutritionActivitySource',
   description:
-    'How the day’s training energy enters the target: `off` not at all (the activity level includes exercise), `partial` scaled by `trainingEnergyFactor` (default 0.5), `full` completely',
+    'Where the activity energy comes from: `estimate` from `activityLevel` (exercise included, workouts don’t change the target), `measure` from the all-day active energy Apple Health recorded: BMR plus `activeEnergyShare` of its average over `activeEnergyWindowDays`',
 });
-export type NutritionDynamicMode = z.output<typeof NutritionDynamicMode>;
+export type NutritionActivitySource = z.output<typeof NutritionActivitySource>;
+
+/** The measured active energy's credit share: 0–1 in 0.1 steps. */
+const isTenth = (value: number) => Math.abs(value * 10 - Math.round(value * 10)) < 1e-9;
 
 /** Body of `PUT /v1/nutrition/goal`: the whole goal. Optional fields left out or null use the defaults. */
 export const NutritionGoalData = z
@@ -28,15 +32,19 @@ export const NutritionGoalData = z
       .min(0)
       .max(1)
       .meta({ description: 'Weight change per week in kg, a magnitude; ignored for `maintain`' }),
+    activitySource: NutritionActivitySource,
     activityLevel: NutritionActivityLevel,
-    dynamicMode: NutritionDynamicMode,
-    trainingEnergyFactor: z
+    activeEnergyShare: z
       .number()
       .min(0)
       .max(1)
-      .nullable()
-      .default(null)
-      .meta({ description: 'Share of training energy added in `partial` mode; null is 0.5' }),
+      .refine(isTenth, 'a multiple of 0.1')
+      .default(0.7)
+      .meta({ description: 'Share of the measured active energy credited, in 0.1 steps; used only for `measure`' }),
+    activeEnergyWindowDays: z.int().min(1).max(7).default(7).meta({
+      description:
+        'Days the measured active energy is averaged over: today (its running total) and the n − 1 days before; used only for `measure`',
+    }),
     proteinGPerKg: z
       .number()
       .min(0.5)
@@ -56,7 +64,12 @@ export const NutritionGoalData = z
 export type NutritionGoalData = z.output<typeof NutritionGoalData>;
 
 export const NutritionGoal = z
-  .object({ ...NutritionGoalData.shape, updatedAt: z.iso.datetime() })
+  .object({
+    ...NutritionGoalData.shape,
+    activeEnergyShare: z.number(),
+    activeEnergyWindowDays: z.int(),
+    updatedAt: z.iso.datetime(),
+  })
   .meta({ id: 'NutritionGoal' });
 export type NutritionGoal = z.output<typeof NutritionGoal>;
 
@@ -70,6 +83,29 @@ export const NutritionTargetInput = z
   .enum(['goal', 'birth_date', 'height', 'weight'])
   .meta({ id: 'NutritionTargetInput' });
 export type NutritionTargetInput = z.output<typeof NutritionTargetInput>;
+
+/** Upper bound of a day's active energy, as in the database check. */
+export const MAX_DAILY_ACTIVE_KCAL = 20000;
+
+/**
+ * Body of `PUT /v1/nutrition/active-energy` (#496): Apple Health's all-day active energy per local day, today's as
+ * the running total. Days already stored are replaced; days left out stay.
+ */
+export const DailyActiveEnergyUpload = z
+  .strictObject({
+    days: z
+      .array(
+        z.strictObject({
+          date: z.iso.date().meta({ description: 'The local day on the device' }),
+          kcal: z.number().min(0).max(MAX_DAILY_ACTIVE_KCAL),
+        }),
+      )
+      .min(1)
+      .max(31)
+      .refine((days) => new Set(days.map((day) => day.date)).size === days.length, 'each date once'),
+  })
+  .meta({ id: 'DailyActiveEnergyUpload' });
+export type DailyActiveEnergyUpload = z.output<typeof DailyActiveEnergyUpload>;
 
 // Medication periods (#488): GLP-1 and similar medication with the effect on the kcal target the user chose for it.
 // Special-category health data. The value lists and ranges match the database checks
@@ -162,18 +198,19 @@ export type MedicationPeriodList = z.output<typeof MedicationPeriodList>;
 
 export const DailyNutritionTarget = z
   .object({
-    totalKcal: z.int().meta({ description: 'The day’s target: `baseKcal + trainingKcalAdded`' }),
-    baseKcal: z.int().meta({
+    totalKcal: z.int().meta({
       description:
-        'TDEE plus the goal’s daily delta plus the medication adjustment, never below BMR or the minimum intake',
+        'The day’s target: TDEE plus the goal’s daily delta plus the medication adjustment, never below BMR or the minimum intake',
     }),
     medicationKcal: z.int().meta({
       description:
-        'What the active medication period’s effect changed in `baseKcal`, after the minimum intake; 0 without one',
+        'What the active medication period’s effect changed in `totalKcal`, after the minimum intake; 0 without one',
     }),
     bmrKcal: z.int(),
-    trainingKcal: z.int().meta({ description: 'Active energy of the day’s activities and strength workouts' }),
-    trainingKcalAdded: z.int().meta({ description: 'The part of `trainingKcal` the dynamic mode adds' }),
+    tdeeKcal: z.int().meta({
+      description:
+        'BMR plus the activity energy: estimated from the activity level, or the credited measured active energy (BMR × 1.2 when no day of the window has data)',
+    }),
     proteinG: z.int(),
     fatG: z.int(),
     carbsG: z.int(),
@@ -184,6 +221,19 @@ export const DailyNutritionTarget = z
   })
   .meta({ id: 'DailyNutritionTarget' });
 export type DailyNutritionTarget = z.output<typeof DailyNutritionTarget>;
+
+/** The measured active energy behind a `measure` target (#496), in kcal. */
+export const MeasuredActiveEnergy = z
+  .object({
+    windowDays: z.int().min(1).max(7),
+    daysWithData: z.int().min(0).meta({ description: 'Days of the window with data; the others count as 0' }),
+    todayKcal: z.int().nullable().meta({ description: 'The running total of the target’s day; null without data' }),
+    averageKcal: z.int().nullable().meta({ description: 'Average per day over the window; null when no day has data' }),
+    share: z.number().meta({ description: 'The goal’s credit share, 0–1' }),
+    creditedKcal: z.int().meta({ description: 'The part of the average added to BMR; 0 when no day has data' }),
+  })
+  .meta({ id: 'MeasuredActiveEnergy' });
+export type MeasuredActiveEnergy = z.output<typeof MeasuredActiveEnergy>;
 
 /** `GET /v1/nutrition/targets`: the day's targets, or what is missing to compute them. */
 export const NutritionTargets = z
@@ -196,7 +246,9 @@ export const NutritionTargets = z
       .number()
       .nullable()
       .meta({ description: 'The latest body fat on or before the day; switches BMR to Katch–McArdle' }),
-    trainingSessions: z.int().min(0).meta({ description: 'Activities and workouts of the day with an energy value' }),
+    activeEnergy: MeasuredActiveEnergy.optional().meta({
+      description: 'The measured active energy when the goal’s activity source is `measure`; left out otherwise',
+    }),
     medication: MedicationPeriod.optional().meta({
       description:
         'The medication period active on the day (the latest start wins, then the most recently changed); left out without one',

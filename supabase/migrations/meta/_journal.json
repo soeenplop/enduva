@@ -561,6 +561,27 @@
       "when": 1796733890032,
       "tag": "20261208124450_medication_periods_security",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1796754211441,
+      "tag": "20261208182331_nutrition_activity_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1796754215861,
+      "tag": "20261208182335_nutrition_dynamic_mode_drop",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796754231086,
+      "tag": "20261208182351_nutrition_activity_source_security",
+      "breakpoints": true
     }
   ]
 }

@@ -84,49 +84,85 @@ describe('macroTargets', () => {
 });
 
 describe('dailyTarget', () => {
-  const goal: NutritionGoal = { goal: 'lose', paceKgPerWeek: 0.5, activityLevel: 'moderate', dynamicMode: 'off' };
+  const goal: NutritionGoal = {
+    goal: 'lose',
+    paceKgPerWeek: 0.5,
+    activitySource: 'estimate',
+    activityLevel: 'moderate',
+  };
+  const measure: NutritionGoal = {
+    ...goal,
+    activitySource: 'measure',
+    activeEnergyShare: 0.5,
+    activeEnergyWindowDays: 3,
+  };
 
-  test('static mode: classic factor, training energy ignored', () => {
-    const target = dailyTarget(man, goal, [600]);
+  test('estimate: classic factor, measured energy ignored', () => {
+    const target = dailyTarget(man, goal, [600, 600, 600]);
     expect(target.bmrKcal).toBe(1780);
-    expect(target.baseKcal).toBeCloseTo(2209);
-    expect(target.trainingKcalAdded).toBe(0);
+    expect(target.tdeeKcal).toBeCloseTo(2759);
+    expect(target.activeEnergy).toBeUndefined();
     expect(target.totalKcal).toBeCloseTo(2209);
   });
 
-  test('full mode: non-exercise factor plus all training energy', () => {
-    const target = dailyTarget(man, { ...goal, dynamicMode: 'full' }, [450, 150]);
-    expect(target.baseKcal).toBeCloseTo(1780 * 1.4 - 550);
-    expect(target.trainingKcalAdded).toBe(600);
-    expect(target.totalKcal).toBeCloseTo(2542);
+  test('measure: BMR plus the credited share of the window average, activity level ignored', () => {
+    const target = dailyTarget(man, { ...measure, activityLevel: 'very_active' }, [300, 600, 900]);
+    expect(target.activeEnergy).toEqual({ windowDays: 3, daysWithData: 3, averageKcal: 600, creditedKcal: 300 });
+    expect(target.tdeeKcal).toBe(2080);
+    // −550 for 0.5 kg/week would go below BMR, so the floor holds.
+    expect(target.totalKcal).toBe(1780);
+    expect(dailyTarget(man, { ...measure, goal: 'gain' }, [300, 600, 900]).totalKcal).toBe(2080 + 550);
   });
 
-  test('partial mode scales training energy, defaulting to half', () => {
-    expect(dailyTarget(man, { ...goal, dynamicMode: 'partial' }, [600]).trainingKcalAdded).toBe(300);
-    const scaled = dailyTarget(man, { ...goal, dynamicMode: 'partial', trainingEnergyFactor: 0.25 }, [600]);
-    expect(scaled.trainingKcalAdded).toBe(150);
+  test('measure: the share defaults to 70 % and the window to 7 days', () => {
+    const target = dailyTarget(
+      man,
+      { ...goal, goal: 'maintain', activitySource: 'measure' },
+      [700, 700, 700, 700, 700, 700, 700],
+    );
+    expect(target.activeEnergy).toMatchObject({ windowDays: 7, averageKcal: 700 });
+    expect(target.totalKcal).toBeCloseTo(1780 + 490);
   });
 
-  test('a rest day in dynamic mode is below the static target', () => {
-    const rest = dailyTarget(man, { ...goal, dynamicMode: 'full' });
-    expect(rest.totalKcal).toBeLessThan(dailyTarget(man, goal).totalKcal);
+  test('measure: n = 1 is today only, and days past the window are ignored', () => {
+    const target = dailyTarget(man, { ...measure, activeEnergyWindowDays: 1 }, [200, 2000]);
+    expect(target.activeEnergy).toEqual({ windowDays: 1, daysWithData: 1, averageKcal: 200, creditedKcal: 100 });
   });
 
-  test('ignores negative and non-finite training energy', () => {
-    const target = dailyTarget(man, { ...goal, dynamicMode: 'full' }, [300, -50, Number.NaN]);
-    expect(target.trainingKcalAdded).toBe(300);
+  test('measure: days without data count as 0 but stay in the average', () => {
+    const target = dailyTarget(man, measure, [null, 900]);
+    expect(target.activeEnergy).toEqual({ windowDays: 3, daysWithData: 1, averageKcal: 300, creditedKcal: 150 });
+    expect(dailyTarget(man, measure, [Number.NaN, -50, 900]).activeEnergy?.averageKcal).toBe(300);
+  });
+
+  test('measure: without any data the TDEE falls back to BMR × 1.2', () => {
+    const target = dailyTarget(man, { ...measure, goal: 'maintain' }, [null, null, null]);
+    expect(target.activeEnergy).toEqual({ windowDays: 3, daysWithData: 0, averageKcal: null, creditedKcal: 0 });
+    expect(target.tdeeKcal).toBeCloseTo(2136);
+    expect(dailyTarget(man, { ...measure, goal: 'maintain' }).totalKcal).toBeCloseTo(2136);
+  });
+
+  test('measure: share 0 gives BMR, and the window is clamped to 1–7 days', () => {
+    expect(dailyTarget(man, { ...measure, goal: 'maintain', activeEnergyShare: 0 }, [800]).totalKcal).toBe(1780);
+    expect(dailyTarget(man, { ...measure, activeEnergyWindowDays: 30 }).activeEnergy?.windowDays).toBe(7);
+    expect(dailyTarget(man, { ...measure, activeEnergyWindowDays: 0 }).activeEnergy?.windowDays).toBe(1);
+  });
+
+  test('measure: the floor still holds on a quiet day', () => {
+    const target = dailyTarget(woman, { ...measure, paceKgPerWeek: 1 }, [50, 50, 50]);
+    expect(target.totalKcal).toBeCloseTo(1320.25);
   });
 
   test('an aggressive deficit is floored at BMR', () => {
     const target = dailyTarget(woman, { ...goal, paceKgPerWeek: 1, activityLevel: 'sedentary' });
-    expect(target.baseKcal).toBeCloseTo(1320.25);
+    expect(target.totalKcal).toBeCloseTo(1320.25);
   });
 
-  test('macros follow the total, so training energy adds fat and carbs', () => {
-    const rest = dailyTarget(man, { ...goal, dynamicMode: 'full' });
-    const training = dailyTarget(man, { ...goal, dynamicMode: 'full' }, [600]);
-    expect(training.proteinG).toBe(rest.proteinG);
-    expect(training.carbsG).toBeGreaterThan(rest.carbsG);
-    expect(training.fatG).toBeGreaterThan(rest.fatG);
+  test('macros follow the total, so measured energy adds fat and carbs', () => {
+    const quiet = dailyTarget(man, { ...measure, goal: 'maintain' }, [100, 100, 100]);
+    const busy = dailyTarget(man, { ...measure, goal: 'maintain' }, [900, 900, 900]);
+    expect(busy.proteinG).toBe(quiet.proteinG);
+    expect(busy.carbsG).toBeGreaterThan(quiet.carbsG);
+    expect(busy.fatG).toBeGreaterThan(quiet.fatG);
   });
 });

@@ -1,4 +1,4 @@
-import type { NutritionTargetInput } from '@enduva/api-client';
+import type { MeasuredActiveEnergy, NutritionTargetInput } from '@enduva/api-client';
 import { Link } from '@tanstack/react-router';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -43,6 +43,27 @@ export function MedicationAdjustment({ kcal }: Readonly<{ kcal: number }>) {
   return (
     <p className="text-small text-muted" data-target="medication">
       {m.targets_medication({ kcal: signed(kcal) })}
+    </p>
+  );
+}
+
+/** The measured active energy behind a `measure` target (#496): today, the window average and the share counted. */
+export function MeasuredActivity({ active }: Readonly<{ active: MeasuredActiveEnergy }>) {
+  const whole = (value: number) => new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 }).format(value);
+  const values = {
+    today: whole(active.todayKcal ?? 0),
+    average: whole(active.averageKcal ?? 0),
+    days: active.windowDays,
+    percent: Math.round(active.share * 100),
+    credited: whole(active.creditedKcal),
+  };
+  let text: string;
+  if (active.averageKcal === null) text = m.targets_active_none();
+  else if (active.windowDays === 1) text = m.targets_active_today(values);
+  else text = m.targets_active_window(values);
+  return (
+    <p className="text-small text-muted" data-target="active-energy">
+      {text}
     </p>
   );
 }
