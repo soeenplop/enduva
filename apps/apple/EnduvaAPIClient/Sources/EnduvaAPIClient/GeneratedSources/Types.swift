@@ -327,6 +327,20 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/custom-foods/{id}`.
     /// - Remark: Generated from `#/paths//v1/custom-foods/{id}/delete(deleteCustomFood)`.
     func deleteCustomFood(_ input: Operations.deleteCustomFood.Input) async throws -> Operations.deleteCustomFood.Output
+    /// Start reading a nutrition label from a photo
+    ///
+    /// `PUT` the JPEG, PNG or WebP photo of the nutrition facts table (at most 8 MiB) to `upload.url`, then read it. Checks the consents and the quota before the upload. Needs the `health_data` and the AI nutrition consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/nutrition/label-scans`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/label-scans/post(createNutritionLabelScan)`.
+    func createNutritionLabelScan(_ input: Operations.createNutritionLabelScan.Input) async throws -> Operations.createNutritionLabelScan.Output
+    /// Read an uploaded nutrition label
+    ///
+    /// Synchronous: the vision model reads the uploaded photo (up to a minute) and the photo is deleted right after, whatever the outcome; a second read finds no photo. Returns the name, brand, nutrients per 100 g or ml, serving size and barcode as far as they are readable, `null` otherwise. Nothing is saved: the client pre-fills the custom-food form with it. Counts towards the daily AI quota. Needs the `health_data` and the AI nutrition consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/nutrition/label-scans/{id}/read`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/label-scans/{id}/read/post(readNutritionLabelScan)`.
+    func readNutritionLabelScan(_ input: Operations.readNutritionLabelScan.Input) async throws -> Operations.readNutritionLabelScan.Output
     /// The user’s favouritefoods
     ///
     /// - Remark: HTTP `GET /v1/favourite-foods`.
@@ -1329,6 +1343,30 @@ extension APIProtocol {
         headers: Operations.deleteCustomFood.Input.Headers
     ) async throws -> Operations.deleteCustomFood.Output {
         try await deleteCustomFood(Operations.deleteCustomFood.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Start reading a nutrition label from a photo
+    ///
+    /// `PUT` the JPEG, PNG or WebP photo of the nutrition facts table (at most 8 MiB) to `upload.url`, then read it. Checks the consents and the quota before the upload. Needs the `health_data` and the AI nutrition consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/nutrition/label-scans`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/label-scans/post(createNutritionLabelScan)`.
+    public func createNutritionLabelScan(headers: Operations.createNutritionLabelScan.Input.Headers = .init()) async throws -> Operations.createNutritionLabelScan.Output {
+        try await createNutritionLabelScan(Operations.createNutritionLabelScan.Input(headers: headers))
+    }
+    /// Read an uploaded nutrition label
+    ///
+    /// Synchronous: the vision model reads the uploaded photo (up to a minute) and the photo is deleted right after, whatever the outcome; a second read finds no photo. Returns the name, brand, nutrients per 100 g or ml, serving size and barcode as far as they are readable, `null` otherwise. Nothing is saved: the client pre-fills the custom-food form with it. Counts towards the daily AI quota. Needs the `health_data` and the AI nutrition consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/nutrition/label-scans/{id}/read`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/label-scans/{id}/read/post(readNutritionLabelScan)`.
+    public func readNutritionLabelScan(
+        path: Operations.readNutritionLabelScan.Input.Path,
+        headers: Operations.readNutritionLabelScan.Input.Headers = .init()
+    ) async throws -> Operations.readNutritionLabelScan.Output {
+        try await readNutritionLabelScan(Operations.readNutritionLabelScan.Input(
             path: path,
             headers: headers
         ))
