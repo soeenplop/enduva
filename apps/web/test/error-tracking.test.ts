@@ -61,7 +61,8 @@ beforeAll(async () => {
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   throw new Error('server.mjs did not start within 15 s');
-});
+  // Above the 15 s start-up polling, so a slow start fails with the message above.
+}, 20_000);
 
 afterAll(() => {
   child.kill();
@@ -79,7 +80,8 @@ it('reports a failing server function from a real request, scrubbed', async () =
   expect(sent).toContain('"service":"web"');
   expect(sent).toContain('"user":{"ip_address":null}');
   for (const leak of ['TURNSTILE', 'runner-7f3', '81.4729']) expect(sent).not.toContain(leak);
-});
+  // Above the 10 s envelope polling, so a slow envelope fails with the assertions above.
+}, 15_000);
 
 it("forwards the browser SDK's envelopes from the same-origin tunnel to GlitchTip", async () => {
   const envelope = `${JSON.stringify({ dsn })}\n{"type":"event"}\n{"message":"tunnel-probe"}`;
