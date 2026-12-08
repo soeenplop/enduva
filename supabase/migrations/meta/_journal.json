@@ -547,6 +547,20 @@
       "when": 1796700482689,
       "tag": "20261208032802_ai_recognitions_security",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796733891290,
+      "tag": "20261208124451_hevy_routines",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796733894441,
+      "tag": "20261208124454_hevy_routines_security",
+      "breakpoints": true
     }
   ]
 }
