@@ -3741,6 +3741,23 @@
         }
       }
     },
+    "nutrition.targets.active.noToday %@ %lld %@ %@" : {
+      "comment" : "Diary: no measured active calories for the day yet, but earlier days of the window have some: the average per day over the window's days, the share counted (e.g. 70 %) and the kcal it adds.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivkalorien: heute noch keine aufgezeichnet, %1$@ kcal pro Tag über %2$lld Tage; %3$@ angerechnet: +%4$@ kcal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active calories: none recorded yet today, %1$@ kcal per day over %2$lld days; %3$@ counted: +%4$@ kcal."
+          }
+        }
+      }
+    },
     "nutrition.targets.active.none" : {
       "comment" : "Diary: the goal measures activity energy, but Apple Health has no active calories for the window yet.",
       "localizations" : {

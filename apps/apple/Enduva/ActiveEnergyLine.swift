@@ -2,7 +2,7 @@ import EnduvaKit
 import SwiftUI
 
 /// The measured active energy behind a target that measures activity energy (#496): today, the window's average and
-/// the share counted, or that no day of the window has data yet.
+/// the share counted, or which days have no data yet.
 struct ActiveEnergyLine: View {
     let active: MeasuredActiveEnergy
 
@@ -10,6 +10,11 @@ struct ActiveEnergyLine: View {
         Group {
             if active.averageKcal == nil {
                 Text("nutrition.targets.active.none")
+            } else if active.todayKcal == nil {
+                // Earlier days have data, the target's day none yet: not a measured zero.
+                Text(
+                    "nutrition.targets.active.noToday \(kcal(active.averageKcal)) \(active.windowDays) \(percent) \(kcal(active.creditedKcal))"
+                )
             } else if active.windowDays == 1 {
                 Text("nutrition.targets.active.today \(kcal(active.todayKcal)) \(percent) \(kcal(active.creditedKcal))")
             } else {

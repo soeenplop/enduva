@@ -13,11 +13,20 @@ public struct HealthActiveEnergyDay: Sendable, Equatable {
     }
 }
 
+/// One local day's bounds: midnight to the next midnight in the user's time zone, so 23 or 25 hours across a DST
+/// change.
+public struct HealthActiveEnergyRange: Sendable, Equatable {
+    /// `YYYY-MM-DD` in that time zone.
+    public var date: String
+    public var start: Date
+    public var end: Date
+}
+
 /// Reads Apple Health's active energy. A protocol, so tests can answer without HealthKit.
 public protocol HealthActiveEnergyStoring: Sendable {
-    /// The active energy per local day from `start` (a midnight in `timeZone`) to `end`, Enduva's own samples
-    /// excluded. Days without samples are left out, so they stay days without data.
-    func dailyActiveEnergy(from start: Date, to end: Date, timeZone: TimeZone) async throws -> [HealthActiveEnergyDay]
+    /// The active energy between `start` and `end`, Enduva's own samples excluded; nil without samples, so a day
+    /// without data stays one.
+    func activeEnergy(from start: Date, to end: Date) async throws -> Double?
 }
 
 /// Sends daily totals to the API. A protocol, so tests can answer without a server.
@@ -42,7 +51,7 @@ public struct APIActiveEnergyUploader: ActiveEnergyUploading {
 /// Sends the all-day active energy of today and the days before to the API (#496), so a goal that measures activity
 /// energy gets its target from it. Today's value is the running total, so each run sends it again when it grew.
 /// Gated like `HealthNutritionSync`: the health-data consent, Health access and a live session, checked before reading
-/// and again before sending.
+/// and again before sending. Runs one at a time, so an older read can't overwrite a newer total on the server.
 public actor HealthActiveEnergySync {
     /// Today and the 6 days before: the longest averaging window.
     static let days = 7
@@ -56,6 +65,8 @@ public actor HealthActiveEnergySync {
     private let timeZone: @Sendable () -> TimeZone
     /// What the API has from this launch, by day, so an unchanged day isn't sent again.
     private var sent: [String: Double] = [:]
+    /// The last pass queued or running; the next one starts after it.
+    private var tail: Task<Int?, Never>?
 
     public init(
         store: any HealthActiveEnergyStoring, uploader: any ActiveEnergyUploading,
@@ -69,21 +80,42 @@ public actor HealthActiveEnergySync {
         self.timeZone = timeZone
     }
 
-    /// Reads the window's days and sends those that changed. Returns how many were sent; nil when it isn't allowed.
+    /// The local days from `days − 1` days before `now` to today, oldest first; today ends at `now`. The bounds are
+    /// civil midnights in `timeZone`.
+    static func ranges(endingAt now: Date, days: Int, timeZone: TimeZone) -> [HealthActiveEnergyRange] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let today = calendar.startOfDay(for: now)
+        return (0..<days).reversed().compactMap { back in
+            guard let start = calendar.date(byAdding: .day, value: -back, to: today),
+                let next = calendar.date(byAdding: .day, value: 1, to: start)
+            else { return nil }
+            return HealthActiveEnergyRange(
+                date: DiaryMath.day(start, timeZone: timeZone), start: start, end: min(next, now))
+        }
+    }
+
+    /// Reads the window's days and sends those that changed, after any pass still running. Returns how many were
+    /// sent; nil when it isn't allowed.
     @discardableResult
     public func run() async -> Int? {
-        guard await isAllowed() else { return nil }
-        let zone = timeZone()
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = zone
-        let end = now()
-        guard let start = calendar.date(byAdding: .day, value: 1 - Self.days, to: calendar.startOfDay(for: end)),
-            let read = try? await store.dailyActiveEnergy(from: start, to: end, timeZone: zone)
-        else { return 0 }
-        let changed = read.map {
-            HealthActiveEnergyDay(date: $0.date, kcal: min(max($0.kcal, 0), Self.maxKcal).rounded())
+        let previous = tail
+        let next = Task {
+            _ = await previous?.value
+            return await self.pass()
         }
-        .filter { sent[$0.date] != $0.kcal }
+        tail = next
+        return await next.value
+    }
+
+    private func pass() async -> Int? {
+        guard await isAllowed() else { return nil }
+        var read: [HealthActiveEnergyDay] = []
+        for range in Self.ranges(endingAt: now(), days: Self.days, timeZone: timeZone()) {
+            guard let kcal = try? await store.activeEnergy(from: range.start, to: range.end) else { continue }
+            read.append(HealthActiveEnergyDay(date: range.date, kcal: min(max(kcal, 0), Self.maxKcal).rounded()))
+        }
+        let changed = read.filter { sent[$0.date] != $0.kcal }
         // Consent or the session may have changed while Health was read.
         guard !changed.isEmpty, await isAllowed(), await uploader.upload(changed) else { return 0 }
         for day in changed { sent[day.date] = day.kcal }
