@@ -130,6 +130,7 @@ describe('OpenAPI document', () => {
       'POST /v1/diary/water',
       'POST /v1/exercises',
       'POST /v1/favourite-foods',
+      'POST /v1/integrations/hevy/routines/import',
       'POST /v1/integrations/hevy/webhook/{webhookId}',
       'POST /v1/me/apple/tokens',
       'POST /v1/me/export',

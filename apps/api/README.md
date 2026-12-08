@@ -268,6 +268,16 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   answering `200` at once; the body is ignored, the job fetches what changed. An unknown webhook or a wrong token is `401`, and Hevy removes a webhook after its retries fail. Hevy's
   webhook reports new workouts only, so the worker also queues every hour the syncs that are due (never synced, or not
   for 6 hours; with the `health_data` consent; not after `invalid_key`; `app.queue_due_hevy_syncs`, which also skips accounts being deleted): changes and deletes made in Hevy arrive within about 7 hours.
+- **Hevy routine import** (#487, [`src/hevy/routines.ts`](src/hevy/routines.ts)): on the user's request,
+  `POST /v1/integrations/hevy/routines/import` reads every routine (`GET /v1/routines`, every page) and the templates
+  of exercises that map to nothing yet with the stored key, holding no database connection, then writes them in one
+  transaction that locks the connection row and asks Hevy nothing (a disconnect or new key meanwhile is `409
+  hevy_not_connected`). Routines are training plans, so no consent is needed.
+  Each Hevy routine maps through `app.hevy_routines` (Hevy id → routine, Hevy's `updated_at`, and the routine version
+  the import wrote): unchanged in Hevy is left as is, a routine edited (version moved on) or deleted in Enduva is
+  skipped and reported, otherwise it is created or its name, notes and exercises replaced (folder and order stay).
+  Exercises map like the workout import's. What routines can't hold (steps/floors, the Hevy folder, more than 50
+  exercises or sets, rests over an hour) is dropped and named in the answer.
 
 ## Error tracking
 

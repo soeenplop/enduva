@@ -10,6 +10,7 @@ import {
   hevySyncState,
   submitHevyKey,
 } from '../src/integrations/HevySection';
+import { routineImportLines } from '../src/integrations/HevyRoutineImport';
 import { m } from '../src/paraglide/messages.js';
 
 const USER = '5f0c4c1e-2a7b-4d3e-9f10-6b8a7c9d0e1f';
@@ -77,6 +78,39 @@ describe('HevySection', () => {
     expect(html).toContain(m.hevy_webhook_token_hidden_form());
     expect(html).not.toContain(m.hevy_webhook_token_hidden());
     expect(html).not.toContain(m.hevy_new_authorization());
+  });
+
+  it('offers the routine import while the key works', () => {
+    expect(render(connected)).toContain(m.hevy_routines_import());
+    expect(render({ ...connected, syncError: 'invalid_key' })).not.toContain(m.hevy_routines_import());
+    expect(
+      render({ ...connected, connected: false, importedAt: null, syncedAt: null, webhookUrl: null }),
+    ).not.toContain(m.hevy_routines_import());
+  });
+});
+
+describe('routineImportLines', () => {
+  it('sums up the import: counts, routines left alone and features left out', () => {
+    const lines = routineImportLines({
+      created: 2,
+      updated: 1,
+      unchanged: 3,
+      skipped: [
+        { name: 'Push', reason: 'edited' },
+        { name: 'Pull', reason: 'deleted' },
+      ],
+      dropped: [{ name: 'Cardio', features: ['custom_metric', 'folder'] }],
+    });
+    expect(lines).toEqual({
+      counts: m.hevy_routines_counts({ created: 2, updated: 1, unchanged: 3 }),
+      skipped: [m.hevy_routines_skipped_edited({ name: 'Push' }), m.hevy_routines_skipped_deleted({ name: 'Pull' })],
+      dropped: [
+        m.hevy_routines_dropped({
+          name: 'Cardio',
+          features: `${m.hevy_routines_drop_custom_metric()}, ${m.hevy_routines_drop_folder()}`,
+        }),
+      ],
+    });
   });
 });
 

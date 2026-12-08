@@ -294,6 +294,37 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     await close();
   });
 
+  it('shows the Apple value, not the estimate, on a day with both', async () => {
+    const user = await newUser();
+    const utcDay = (offsetDays: number) => new Date(Date.now() + offsetDays * DAY).toISOString().slice(0, 10);
+    await call(user, 'PUT', `/me/thresholds/${utcDay(-60)}`, { hrMax: 190, hrRest: 50 });
+    // Midday UTC three days ago: the same Berlin day for the reading and the run.
+    const sameDay = new Date(`${utcDay(-3)}T12:00:00Z`);
+    const reading = {
+      measuredAt: sameDay.toISOString(),
+      timeZone: 'Europe/Berlin',
+      value: 48.5,
+      source: 'apple_health',
+      externalId: randomUUID().toUpperCase(),
+    };
+    const mutation = { mutationId: randomUUID(), entity: 'vo2max_reading', entityId: randomUUID(), op: 'upsert' };
+    await call(user, 'POST', '/sync/push', { mutations: [{ ...mutation, payload: reading }] });
+    // A steady 50-minute run an hour later on that day: it gets an estimate, which must not replace the Apple value.
+    await seed(user, [
+      { sport: 'run', startedAt: new Date(sameDay.getTime() + 3_600_000), distanceM: 10_000, durationS: 3000 },
+    ]);
+    const { page, errors, close } = await open(user);
+    await page.goto(`${origin}/endurance`);
+    const vo2max = page.getByRole('region', { name: 'VO2max' });
+    await vo2max
+      .getByRole('img', { name: /^VO2max over the selected range, 1 days with a value\. Latest: 48\.5 ml\/kg\/min/ })
+      .waitFor();
+    expect(await vo2max.textContent()).not.toContain('(estimate)');
+    expect(await vo2max.locator('circle').count()).toBe(1);
+    expect(errors).toEqual([]);
+    await close();
+  });
+
   it('shows the month calendar with today marked', async () => {
     const user = await newUser();
     await seed(user, [{ sport: 'run', startedAt: new Date(Date.now() - 1000), distanceM: 8200, durationS: 2700 }]);
