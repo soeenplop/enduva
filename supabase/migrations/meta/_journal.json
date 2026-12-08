@@ -505,6 +505,20 @@
       "when": 1796683868900,
       "tag": "20261207225108_body_metrics_security",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796689207128,
+      "tag": "20261208002007_ai_recognitions",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796689209545,
+      "tag": "20261208002009_ai_recognitions_security",
+      "breakpoints": true
     }
   ]
 }

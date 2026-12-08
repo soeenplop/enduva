@@ -47,7 +47,14 @@ export {
   exerciseTranslations,
   exerciseTypes,
 } from './exercise.js';
-export { activityAnalyses, activityAnalysisStatuses, aiUsage } from './ai.js';
+export {
+  activityAnalyses,
+  activityAnalysisStatuses,
+  aiRecognitionErrors,
+  aiRecognitions,
+  aiRecognitionStatuses,
+  aiUsage,
+} from './ai.js';
 export {
   routineFolders,
   routines,
