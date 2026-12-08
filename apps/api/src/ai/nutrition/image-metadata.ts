@@ -3,7 +3,8 @@
 // the image data is copied byte for byte, so nothing is re-encoded and no image library is needed.
 //
 // The parsers fail closed: a container they can't walk from start to end (a bad signature, a length out of bounds, a
-// missing end marker, trailing bytes) is refused, never sent.
+// missing end marker, trailing bytes) or without any image data (a JPEG without a scan, a PNG without IDAT) is
+// refused, never sent.
 //
 // Orientation lives in EXIF, so it goes too: a photo taken sideways reaches the model sideways, which a vision model
 // reads well enough to recognise food. Clients that want an upright image normalise the orientation before upload.
@@ -38,7 +39,8 @@ const isRst = (marker: number) => marker >= 0xd0 && marker <= 0xd7;
 
 /**
  * JPEG: walks every segment from SOI to EOI, the entropy-coded data after each start of scan included (stuffed
- * `FF 00` and restart markers belong to it; any other marker ends it), so segments between the scans of a progressive
+ * `FF 00` and restart markers, with any fill bytes before them, belong to it; any other marker ends it), so segments
+ * between the scans of a progressive
  * or multi-scan file are seen too. Drops APP1–APP15 (EXIF, XMP, ICC, maker data), APP0 unless JFIF, and COM, wherever
  * they are. Bytes after EOI (camera trailers, e.g. a depth map) are dropped, not sent.
  */
@@ -46,6 +48,7 @@ function stripJpeg(bytes: Uint8Array): Uint8Array | undefined {
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return undefined;
   const parts: Uint8Array[] = [bytes.subarray(0, 2)];
   let offset = 2;
+  let scans = 0;
   while (offset + 2 <= bytes.length) {
     if (bytes[offset] !== 0xff) return undefined;
     const marker = bytes[offset + 1]!;
@@ -55,6 +58,7 @@ function stripJpeg(bytes: Uint8Array): Uint8Array | undefined {
       continue;
     }
     if (marker === 0xd9) {
+      if (scans === 0) return undefined;
       parts.push(bytes.subarray(offset, offset + 2));
       return concat(parts);
     }
@@ -74,13 +78,25 @@ function stripJpeg(bytes: Uint8Array): Uint8Array | undefined {
     if (!metadata) parts.push(bytes.subarray(offset, end));
     offset = end;
     if (marker === 0xda) {
-      // The scan's entropy-coded data, up to the next marker.
+      scans++;
+      // The scan's entropy-coded data, up to the next marker other than a restart marker.
       let next = offset;
       for (;;) {
         if (next + 1 >= bytes.length) return undefined;
-        if (bytes[next] !== 0xff) next++;
-        else if (bytes[next + 1] === 0x00 || isRst(bytes[next + 1]!)) next += 2;
-        else break;
+        if (bytes[next] !== 0xff) {
+          next++;
+          continue;
+        }
+        if (bytes[next + 1] === 0x00) {
+          next += 2;
+          continue;
+        }
+        // Fill bytes (`FF FF …`) may precede a marker; a restart marker after them still belongs to the scan.
+        let marked = next + 1;
+        while (marked < bytes.length && bytes[marked] === 0xff) marked++;
+        if (marked >= bytes.length) return undefined;
+        if (!isRst(bytes[marked]!)) break;
+        next = marked + 1;
       }
       parts.push(bytes.subarray(offset, next));
       offset = next;
@@ -96,13 +112,14 @@ const isChunkType = (type: string) => /^[A-Za-z]{4}$/.test(type);
 
 /**
  * PNG: copies every chunk but the metadata ones. Strict: the signature, `IHDR` first, every chunk within the file with
- * a letter type, an empty `IEND` last and nothing after it.
+ * a letter type, at least one `IDAT`, an empty `IEND` last and nothing after it.
  */
 function stripPng(bytes: Uint8Array): Uint8Array | undefined {
   if (bytes.length < 8 || !PNG_SIGNATURE.every((value, i) => bytes[i] === value)) return undefined;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const parts: Uint8Array[] = [bytes.subarray(0, 8)];
   let offset = 8;
+  let idat = false;
   while (offset + 12 <= bytes.length) {
     const length = view.getUint32(offset);
     const type = ascii(bytes, offset + 4, 4);
@@ -110,7 +127,8 @@ function stripPng(bytes: Uint8Array): Uint8Array | undefined {
     if (length > 0x7fffffff || end > bytes.length || !isChunkType(type)) return undefined;
     if ((offset === 8) !== (type === 'IHDR')) return undefined;
     if (!PNG_METADATA.has(type)) parts.push(bytes.subarray(offset, end));
-    if (type === 'IEND') return length === 0 && end === bytes.length ? concat(parts) : undefined;
+    if (type === 'IDAT') idat = true;
+    if (type === 'IEND') return length === 0 && end === bytes.length && idat ? concat(parts) : undefined;
     offset = end;
   }
   return undefined;

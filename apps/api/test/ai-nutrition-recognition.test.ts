@@ -225,6 +225,17 @@ describe('stripping photo metadata', () => {
       [0xff, 0xd8, ...seg(0xdb, 1), 0x42, 0xff, 0xd9],
     ];
     for (const bytes of malformed) expect(stripImageMetadata(Uint8Array.from(bytes), 'image/jpeg')).toBeUndefined();
+
+    // Fill bytes may precede a restart marker inside a scan and EOI after it; the scan stays as it is.
+    const filled = [1, 0xff, 0xff, 0xff, 0xd3, 2, 0xff, 0x00, 3];
+    const withFill = Uint8Array.from([0xff, 0xd8, ...seg(0xc0, 8), ...seg(0xda, 1, 1), ...filled, 0xff, 0xff, 0xd9]);
+    expect(stripImageMetadata(withFill, 'image/jpeg')).toEqual(
+      Uint8Array.from([0xff, 0xd8, ...seg(0xc0, 8), ...seg(0xda, 1, 1), ...filled, 0xff, 0xd9]),
+    );
+    // Without a scan there is no image: refused, also when the rest is well formed.
+    expect(
+      stripImageMetadata(Uint8Array.from([0xff, 0xd8, ...seg(0xc0, 8), 0xff, 0xd9]), 'image/jpeg'),
+    ).toBeUndefined();
   });
 
   const pngChunk = (type: string, data: string) => {
@@ -286,7 +297,7 @@ describe('stripping photo metadata', () => {
     expect(stripImageMetadata(Uint8Array.from(valid), 'image/png')).toBeDefined();
     for (const bytes of [
       [...PNG, 0, 0, 0, 99],
-      // Bad signature, IDAT before IHDR, a chunk past the end, no IEND, IEND with data, trailing junk, a bad type.
+      // Bad signature, IDAT before IHDR, a chunk past the end, no IEND, IEND with data, trailing junk, a bad type, no IDAT.
       [0x89, 0x50, 0x4e, 0x46, ...valid.slice(4)],
       [...PNG, ...pngChunk('IDAT', 'px'), ...pngChunk('IHDR', 'header-data..'), ...pngChunk('IEND', '')],
       [...PNG, ...pngChunk('IHDR', 'header-data..'), 0, 0, 1, 0, ...text('IDAT'), 1, 2],
@@ -294,6 +305,8 @@ describe('stripping photo metadata', () => {
       [...PNG, ...pngChunk('IHDR', 'header-data..'), ...pngChunk('IEND', 'x')],
       [...valid, 0x42],
       [...PNG, ...pngChunk('IHDR', 'header-data..'), ...pngChunk('ID 1', 'px'), ...pngChunk('IEND', '')],
+      // Well formed, but without image data.
+      [...PNG, ...pngChunk('IHDR', 'header-data..'), ...pngChunk('IEND', '')],
     ])
       expect(stripImageMetadata(Uint8Array.from(bytes), 'image/png')).toBeUndefined();
 
