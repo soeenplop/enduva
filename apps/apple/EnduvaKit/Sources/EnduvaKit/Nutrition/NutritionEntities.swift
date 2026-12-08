@@ -14,6 +14,7 @@ public typealias DiaryMeal = Components.Schemas.DiaryMeal
 public typealias ServingUnit = Components.Schemas.ServingUnit
 public typealias AmountUnit = Components.Schemas.AmountUnit
 public typealias BodyMetricData = Components.Schemas.BodyMetricData
+public typealias BodyMetricSource = Components.Schemas.BodyMetricSource
 public typealias FoodSummary = Components.Schemas.FoodSummary
 public typealias CatalogFood = Components.Schemas.Food
 public typealias NutritionTargets = Components.Schemas.NutritionTargets

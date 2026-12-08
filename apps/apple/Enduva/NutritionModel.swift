@@ -38,6 +38,8 @@ final class NutritionModel {
     /// Diary changes the server didn't take (conflict, rejected, expired): the local version was replaced by the
     /// server's, so the user is told until they dismiss it.
     private(set) var notices: [SyncNotice] = []
+    /// The latest weight this device has, for the profile and the diary's toolbar.
+    private(set) var latestWeight: BodyMetricData?
 
     @ObservationIgnored let diary: Diary
     @ObservationIgnored private let remote: any NutritionRemote
@@ -74,7 +76,10 @@ final class NutritionModel {
         customFoods = (try? await diary.customFoods()) ?? []
         pending = (try? await diary.pendingCount()) ?? 0
         notices = (try? await diary.notices()) ?? []
+        await loadWeight()
     }
+
+    func loadWeight() async { latestWeight = try? await diary.latestWeight() }
 
     func dismiss(_ notice: SyncNotice) async {
         try? await diary.dismiss(notice)

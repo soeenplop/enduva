@@ -67,8 +67,8 @@ export async function seedThresholds(admin: Database, userId: string): Promise<v
     sql`insert into app.user_thresholds (user_id, source, valid_from, lthr) values (${userId}, 'user', '2026-01-01', 160)`,
   );
   await admin.execute(
-    sql`insert into app.nutrition_goals (user_id, goal, pace_kg_per_week, activity_source, activity_level)
-        values (${userId}, 'lose', 0.5, 'measure', 'moderate')`,
+    sql`insert into app.nutrition_goals (user_id, goal, pace_kg_per_week, activity_source, activity_level, dynamic_mode)
+        values (${userId}, 'lose', 0.5, 'measure', 'moderate', 'partial')`,
   );
   await admin.execute(
     sql`insert into app.daily_active_energy (user_id, day, kcal) values (${userId}, '2026-11-30', 540)`,

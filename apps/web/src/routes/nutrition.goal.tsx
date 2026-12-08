@@ -288,7 +288,7 @@ function TodayTargets({ userId, date }: Readonly<{ userId: string; date: string 
           <p className="text-small text-muted">
             {m.goal_targets_basis({ bmr: kcal(target.bmrKcal), tdee: kcal(target.tdeeKcal) })}
           </p>
-          {answer.activeEnergy !== undefined && <MeasuredActivity active={answer.activeEnergy} />}
+          {answer.activeEnergy !== undefined && <MeasuredActivity active={answer.activeEnergy} isToday />}
           <MedicationAdjustment kcal={target.medicationKcal} />
           {target.proteinCapped && <p className="text-small text-warning">{m.goal_protein_capped()}</p>}
         </>

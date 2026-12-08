@@ -3979,6 +3979,23 @@
         }
       }
     },
+    "nutrition.weight.log.current %@" : {
+      "comment" : "Diary toolbar, VoiceOver: logs a weight; the button shows the latest weight, e.g. \"72.5 kg\".",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gewicht eintragen, aktuell %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log weight, currently %@"
+          }
+        }
+      }
+    },
     "onboarding.body.text" : {
       "comment" : "Onboarding: why body data is asked for.",
       "localizations" : {
@@ -4434,6 +4451,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not specified"
+          }
+        }
+      }
+    },
+    "profile.weight" : {
+      "comment" : "Label of the latest body weight on the profile screen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gewicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weight"
+          }
+        }
+      }
+    },
+    "profile.weight.measured %@ %@" : {
+      "comment" : "Profile: when and where the latest weight was measured, e.g. \"Dec 8, 2026 · Apple Health\". 1: the day, 2: the source.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "profile.weight.source.healthkit" : {
+      "comment" : "Profile: source of a weight imported from Apple Health (product name, not translated).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health"
+          }
+        }
+      }
+    },
+    "profile.weight.source.manual" : {
+      "comment" : "Profile: source of a weight that was logged by hand in the app or on the web.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manuell eingetragen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logged manually"
           }
         }
       }

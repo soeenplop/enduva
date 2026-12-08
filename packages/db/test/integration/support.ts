@@ -206,7 +206,7 @@ export const TABLE_CASES: readonly TableCase[] = [
     // Nutrition goal (task 3.5): one row per user, written by the API; the worker reads it for the data export.
     name: 'nutrition_goals',
     newRow: (userId) =>
-      sql`(user_id, goal, pace_kg_per_week, activity_source, activity_level) values (${userId}, 'gain', 0.25, 'measure', 'active')`,
+      sql`(user_id, goal, pace_kg_per_week, activity_source, activity_level, dynamic_mode) values (${userId}, 'gain', 0.25, 'measure', 'active', 'partial')`,
     freshUser: USER_D,
     access: {
       enduva_api: { insert: true, set: 'goal = goal', delete: true },

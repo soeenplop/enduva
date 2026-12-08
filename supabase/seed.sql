@@ -61,10 +61,11 @@ values
   ('0000000a-0000-4000-8000-00000000000a', 'dark', 1),
   ('0000000b-0000-4000-8000-00000000000b', 'light', 7);
 
-insert into app.nutrition_goals (user_id, goal, pace_kg_per_week, activity_source, activity_level)
+insert into app.nutrition_goals (user_id, goal, pace_kg_per_week, activity_source, activity_level, dynamic_mode,
+  training_energy_factor)
 values
-  ('0000000a-0000-4000-8000-00000000000a', 'lose', 0.5, 'measure', 'moderate'),
-  ('0000000b-0000-4000-8000-00000000000b', 'maintain', 0, 'estimate', 'light');
+  ('0000000a-0000-4000-8000-00000000000a', 'lose', 0.5, 'measure', 'moderate', 'partial', 0.7),
+  ('0000000b-0000-4000-8000-00000000000b', 'maintain', 0, 'estimate', 'light', 'off', null);
 
 insert into app.daily_active_energy (user_id, day, kcal)
 values

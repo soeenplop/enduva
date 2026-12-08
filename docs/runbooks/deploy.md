@@ -122,18 +122,23 @@ its environment and its domains, with DNS already resolving. To set it up from s
    | `api` | `api.enduva.de` | 3000 |
    | `web` | `app.enduva.de` | 3000 |
    | `landing` | `enduva.de` | 8080 |
+   | `landing` | `www.enduva.de` | 8080 |
    | `tiles` | `tiles.enduva.de` | 8080 |
 
    **DNS** for `enduva.de`: `A` (and `AAAA`, if the server has IPv6) records for `enduva.de`, `www`, `app` and
    `api`, or one wildcard plus the apex, pointing at the Dokploy server. Let's Encrypt can only issue a
-   certificate once they resolve. The redirect from `www.enduva.de` to `enduva.de` isn't set up by this stack yet.
+   certificate once they resolve. `www.enduva.de` needs its own domain entry (and so its own certificate): the landing
+   image answers that host with a permanent `301` to `https://enduva.de`, keeping the path and query (#160). On a
+   deployment set up before #160, the owner adds this entry once in the Domains tab and redeploys, then checks
+   `curl -sI 'https://www.enduva.de/de/?a=1'` shows `301` and `location: https://enduva.de/de/?a=1`.
    The Dokploy dashboard stays under `soeenplop.dev`.
 
 **`TRUST_PROXY`:** the API honours `X-Forwarded-For` only from these peers (apps/api README, Client IPs). Find
 Traefik's address on the server with
 `docker inspect dokploy-traefik -f '{{(index .NetworkSettings.Networks "dokploy-network").IPAddress}}'`. Never use
-the whole network's subnet. If it's empty, every request appears to come from Traefik, so all clients share one
-throttle bucket. That is acceptable while only synthetic accounts exist, but set it before real users arrive.
+the whole network's subnet. It is required: `deploy/compose.production.yaml` fails to deploy when it is unset or
+empty, because with no trusted proxy every request would appear to come from Traefik and all clients would share one
+throttle bucket.
 
 **Ingress logs:** Traefik's access log must stay **off** for these hosts — never merely stripping query strings —
 because `/auth/confirm` carries a single-use token in its query string, public share URLs (`/s/<token>` on
@@ -167,7 +172,7 @@ With these defaults nothing cuts a 150 s generation. Two settings look relevant 
 - Traefik's `idleTimeout` (180 s) and Node's `keepAliveTimeout` apply between requests on a kept-alive connection.
 
 The one real risk is a proxy in front of Traefik. The `enduva.de` DNS records point straight at the Dokploy server and
-must stay DNS-only: a proxying CDN (e.g. Cloudflare, which ends a request after 100 s) would cut generations off.
+must stay DNS-only: a proxying CDN (e.g. Cloudflare, which ends a request after 125 s by default) would cut generations off.
 
 The iOS app doesn't call this endpoint yet. When it does (app → Traefik `api.enduva.de` → `api`, the same Traefik
 timeouts), its `URLSession` request needs a `timeoutIntervalForRequest` above 150 s: the 60 s default is an inactivity
