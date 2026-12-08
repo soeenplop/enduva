@@ -1,0 +1,171 @@
+import type { DiaryMeal, FoodSummary } from '@enduva/api-client';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { type ReactNode, useSyncExternalStore } from 'react';
+import { box, LoadError, useAccountGuard } from '../activities/ui';
+import { controlClass, secondaryButton } from '../components/form';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { localDay } from './diary';
+import { foodSearchQuery } from './queries';
+import { Attributions, formatAmount, kcalPer100 } from './ui';
+
+export const mealName: Readonly<Record<DiaryMeal, () => string>> = {
+  breakfast: m.diary_meal_breakfast,
+  lunch: m.diary_meal_lunch,
+  dinner: m.diary_meal_dinner,
+  snack: m.diary_meal_snack,
+};
+
+const tab =
+  'flex min-h-11 items-center rounded-md border border-transparent px-4 font-semibold text-muted hover:bg-surface-strong hover:text-text';
+
+/** The nutrition section's pages. */
+export function NutritionTabs() {
+  return (
+    <nav aria-label={m.nutrition_tabs()} className="mx-auto mb-4 flex w-full max-w-4xl flex-wrap gap-2">
+      {(
+        [
+          ['/nutrition', m.diary_title()],
+          ['/nutrition/foods', m.foods_title()],
+          ['/nutrition/custom-foods', m.custom_foods_title()],
+          ['/nutrition/weight', m.weight_title()],
+        ] as const
+      ).map(([to, label]) => (
+        <Link
+          key={to}
+          to={to}
+          activeOptions={{ exact: to === '/nutrition', includeSearch: false }}
+          className={tab}
+          activeProps={{ className: 'border-border! bg-surface! text-primary!', 'aria-current': 'page' }}
+        >
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** The API answered `consent_required`: what is missing and where to give the consent. */
+export function ConsentRequired({ text }: Readonly<{ text: string }>) {
+  return (
+    <div role="status" className={`${box} flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-4`}>
+      <p>{text}</p>
+      <Link to="/profile" hash="consent-title" className="font-semibold text-primary underline">
+        {m.endurance_consent_link()}
+      </Link>
+    </div>
+  );
+}
+
+const noSubscription = () => () => {};
+
+/**
+ * Today in the browser's time zone; null in the server render and until hydration, since the server can't know the
+ * user's day.
+ */
+export const useToday = () =>
+  useSyncExternalStore(
+    noSubscription,
+    () => localDay(),
+    () => null,
+  );
+
+/** The browser's IANA time zone. */
+export const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** A day as "Monday, 7 December 2026" in the page's language. */
+export const formatDay = (day: string, style: 'long' | 'short' = 'long') =>
+  new Intl.DateTimeFormat(getLocale(), {
+    timeZone: 'UTC',
+    ...(style === 'long'
+      ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
+      : { day: 'numeric', month: 'short' }),
+  }).format(new Date(`${day}T00:00:00Z`));
+
+export const kcal = (value: number | null) => m.diary_kcal({ kcal: formatAmount(value ?? 0, 'kcal') });
+export const grams = (value: number | null) => `${formatAmount(value ?? 0, 'g')} g`;
+
+/** The catalog search form (task 3.2): `q` in the URL; the caller decides what a submit does. */
+export function FoodSearchForm({ q, onSearch }: Readonly<{ q: string | undefined; onSearch: (q: string) => void }>) {
+  return (
+    <form
+      key={q ?? ''}
+      role="search"
+      aria-label={m.foods_search_label()}
+      className={`${box} flex flex-wrap items-end gap-3 p-4`}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const value = new FormData(event.currentTarget).get('q');
+        onSearch(typeof value === 'string' ? value.trim().slice(0, 100) : '');
+      }}
+    >
+      <label className="flex min-w-48 flex-1 flex-col gap-1 text-small font-semibold">
+        {m.foods_search()}
+        <input type="search" name="q" defaultValue={q ?? ''} className={controlClass} />
+      </label>
+      <button type="submit" className={`${secondaryButton} h-11`}>
+        {m.foods_search_submit()}
+      </button>
+    </form>
+  );
+}
+
+/** The search's hits with the datasets' attribution; `row` renders one hit's link around `content`. */
+export function FoodResults({
+  userId,
+  q,
+  redirectTo,
+  row,
+}: Readonly<{
+  userId: string;
+  q: string;
+  redirectTo: string;
+  row: (food: FoodSummary, content: ReactNode) => ReactNode;
+}>) {
+  const query = useQuery(foodSearchQuery(userId, getLocale(), q));
+  useAccountGuard([query.data], redirectTo);
+  if (query.isError) return <LoadError message={m.foods_error()} onRetry={() => void query.refetch()} />;
+  if (query.isPending) return <p className="text-muted">{m.foods_loading()}</p>;
+  const result = typeof query.data === 'object' && query.data !== null ? query.data : undefined;
+  const items = result?.items ?? [];
+  return (
+    <section aria-label={m.foods_list_label()} className="flex flex-col gap-3">
+      {items.length === 0 ? (
+        <p className={`${box} p-4 text-muted`}>{m.foods_empty()}</p>
+      ) : (
+        <ul className={`${box} divide-y divide-border`}>
+          {items.map((food) => (
+            <li key={`${food.source}:${food.ref}`}>
+              {row(
+                food,
+                <>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate font-semibold">{food.name}</span>
+                    {food.brand !== null && <span className="truncate text-small text-muted">{food.brand}</span>}
+                  </span>
+                  {food.energyKcal !== null && (
+                    <span className="shrink-0 text-small text-muted">{kcalPer100(food.energyKcal, food.basis)}</span>
+                  )}
+                </>,
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <Attributions attributions={result?.attributions ?? []} />
+    </section>
+  );
+}
+
+export const rowLink = 'flex min-h-14 items-center justify-between gap-4 px-4 py-2 hover:bg-surface-muted';
+
+/** What a failed write tells the user. */
+export const writeErrorText = (error: string) =>
+  error === 'consent_required'
+    ? m.diary_consent_write()
+    : error === 'conflict'
+      ? m.diary_conflict()
+      : error === 'invalid'
+        ? m.diary_invalid()
+        : m.diary_save_error();

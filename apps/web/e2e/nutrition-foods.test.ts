@@ -12,7 +12,12 @@ describe.skipIf(stack === undefined)(`food search (local Supabase${stack ? '' : 
     const { page, errors, close } = await app.open(user);
     await page.goto(`${app.origin()}/`);
     await page.getByRole('link', { name: 'Nutrition' }).first().click();
-    await page.getByRole('heading', { level: 1, name: 'Nutrition' }).waitFor();
+    await page.getByRole('heading', { level: 1, name: 'Diary' }).waitFor();
+    await page
+      .getByRole('navigation', { name: 'Nutrition pages' })
+      .getByRole('link', { name: 'Foods', exact: true })
+      .click();
+    await page.getByRole('heading', { level: 1, name: 'Foods' }).waitFor();
 
     const search = page.getByRole('search', { name: 'Search foods' });
     await search.getByLabel('Food').fill('whole grain bread');
@@ -40,7 +45,7 @@ describe.skipIf(stack === undefined)(`food search (local Supabase${stack ? '' : 
   it('finds Vollkornbrot in the German app', async () => {
     const user = await app.newUser();
     const { page, close } = await app.open(user, 'de-DE');
-    await page.goto(`${app.origin()}/nutrition?q=Vollkornbrot`);
+    await page.goto(`${app.origin()}/nutrition/foods?q=Vollkornbrot`);
     const results = page.getByRole('region', { name: 'Lebensmittel' });
     await expect.poll(() => results.getByRole('link').first().textContent()).toMatch(/^Vollkornbrot\d/);
     await page
@@ -61,7 +66,7 @@ describe.skipIf(stack === undefined)(`food search (local Supabase${stack ? '' : 
   it('finds Open Food Facts products by brand and opens one by barcode, with the ODbL attribution', async () => {
     const user = await app.newUser();
     const { page, errors, close } = await app.open(user);
-    await page.goto(`${app.origin()}/nutrition?q=haferdrink`);
+    await page.goto(`${app.origin()}/nutrition/foods?q=haferdrink`);
     const results = page.getByRole('region', { name: 'Foods' });
     await expect.poll(() => results.getByRole('link').first().textContent()).toMatch(/Danone.*kcal per 100 ml/);
     const credit = page.getByRole('complementary', { name: 'Data source' });

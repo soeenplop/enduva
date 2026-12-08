@@ -16,7 +16,8 @@ interface ApiResponse {
 
 /**
  * Runs `request` with the session's token if it belongs to `userId`, and maps the answer: `okStatus` → `map`, `401`
- * → `signed_out`, `404` → `not_found`, `412` → `conflict`, `400` → `invalid`, anything else → `unavailable`.
+ * → `signed_out`, `404` → `not_found`, `412` → `conflict`, `400` → `invalid`, `403 consent_required` (health data
+ * without the consent) → `consent_required`, anything else → `unavailable`.
  */
 export async function callApi<T>(
   session: AuthSession | null,
@@ -38,6 +39,8 @@ export async function callApi<T>(
     if (res.status === 404) return { ok: false, error: 'not_found' };
     if (res.status === 412) return { ok: false, error: 'conflict' };
     if (res.status === 400) return { ok: false, error: 'invalid' };
+    if (res.status === 403 && (res.data as { code?: unknown } | null)?.code === 'consent_required')
+      return { ok: false, error: 'consent_required' };
     console.error(`${label} failed`, res.status);
   } catch (error) {
     console.error(`${label} failed`, error);
