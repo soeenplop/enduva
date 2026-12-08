@@ -956,5 +956,6 @@
   "targets_missing_goal": "Dein Ziel",
   "targets_missing_weight": "Dein Gewicht: jetzt eintragen",
   "targets_missing_birth_date": "Dein Geburtsdatum (Profil)",
-  "targets_missing_height": "Deine Körpergröße (Profil)"
+  "targets_missing_height": "Deine Körpergröße (Profil)",
+  "diary_targets_error": "Deine Tagesziele konnten nicht geladen werden."
 }

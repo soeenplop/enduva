@@ -170,15 +170,18 @@ function Totals({ userId, date, totals }: Readonly<{ userId: string; date: strin
               {goal !== undefined && (
                 <dd className="flex flex-col gap-1 text-small text-muted">
                   {m.diary_of_target({ target: format(goal) })}
-                  <progress
-                    className="h-1.5 w-full appearance-none overflow-hidden rounded-full bg-surface-strong [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-surface-strong [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary"
-                    max={Math.max(goal, 1)}
-                    value={Math.min(value, goal)}
-                    aria-label={m.diary_target_progress({
-                      nutrient: label(),
-                      percent: Math.round((value / Math.max(goal, 1)) * 100),
-                    })}
-                  />
+                  {/* A zero target (carbs and fat when protein is capped) has no share to show; the text says it. */}
+                  {goal > 0 && (
+                    <progress
+                      className="h-1.5 w-full appearance-none overflow-hidden rounded-full bg-surface-strong [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-surface-strong [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary"
+                      max={goal}
+                      value={Math.min(value, goal)}
+                      aria-label={m.diary_target_progress({
+                        nutrient: label(),
+                        percent: Math.round((value / goal) * 100),
+                      })}
+                    />
+                  )}
                 </dd>
               )}
             </div>
@@ -192,6 +195,18 @@ function Totals({ userId, date, totals }: Readonly<{ userId: string; date: strin
       )}
       {target?.proteinCapped === true && <p className="text-small text-warning">{m.goal_protein_capped()}</p>}
       {answer !== undefined && target === undefined && <MissingInputs missing={answer.missing} />}
+      {query.isError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-small">
+          <p className="text-danger">{m.diary_targets_error()}</p>
+          <button
+            type="button"
+            className="rounded-md border border-border px-3 py-1 font-semibold hover:bg-surface-muted"
+            onClick={() => void query.refetch()}
+          >
+            {m.endurance_retry()}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

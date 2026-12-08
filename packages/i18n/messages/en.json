@@ -956,5 +956,6 @@
   "targets_missing_goal": "Your goal",
   "targets_missing_weight": "Your weight: log one",
   "targets_missing_birth_date": "Your date of birth (profile)",
-  "targets_missing_height": "Your height (profile)"
+  "targets_missing_height": "Your height (profile)",
+  "diary_targets_error": "Your daily targets couldn't be loaded."
 }
