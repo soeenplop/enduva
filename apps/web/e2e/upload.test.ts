@@ -180,16 +180,32 @@ describe.skipIf(stack === undefined)(`file upload (local Supabase${stack ? '' : 
     await page.goto(`${origin}/endurance/upload`);
     await expect.poll(() => fileInput(page).isDisabled()).toBe(false);
 
-    // Hold the create server function (the first POST after choosing a file) until the user has cancelled.
+    // Hold the create server function (the first POST after choosing a file) until the user has cancelled, and the
+    // cancel server function (the first POST naming the import) until the panel has been checked after create.
     let releaseCreate!: () => void;
     const createHeld = new Promise<void>((resolve) => {
       releaseCreate = resolve;
     });
-    let held = false;
+    let releaseCancel!: () => void;
+    const cancelHeld = new Promise<void>((resolve) => {
+      releaseCancel = resolve;
+    });
+    let cancelArrived!: () => void;
+    const cancelSent = new Promise<void>((resolve) => {
+      cancelArrived = resolve;
+    });
+    let createSeen = false;
+    let cancelSeen = false;
     await page.route('**/_serverFn/**', async (route) => {
-      if (!held && route.request().method() === 'POST') {
-        held = true;
-        await createHeld;
+      if (route.request().method() === 'POST') {
+        if (!createSeen) {
+          createSeen = true;
+          await createHeld;
+        } else if (!cancelSeen && (route.request().postData() ?? '').includes('importId')) {
+          cancelSeen = true;
+          cancelArrived();
+          await cancelHeld;
+        }
       }
       await route.continue();
     });
@@ -202,7 +218,14 @@ describe.skipIf(stack === undefined)(`file upload (local Supabase${stack ? '' : 
     expect(await page.getByRole('heading', { name: 'Upload cancelled' }).count()).toBe(0);
     expect(await page.getByRole('button', { name: 'Choose another file' }).count()).toBe(0);
 
+    // Create has resolved and the cancel is on its way: still cancelling until the server confirms it.
     releaseCreate();
+    await cancelSent;
+    expect(await page.getByRole('status').filter({ hasText: 'Cancelling…' }).count()).toBe(1);
+    expect(await page.getByRole('heading', { name: 'Upload cancelled' }).count()).toBe(0);
+    expect(await page.getByRole('button', { name: 'Choose another file' }).count()).toBe(0);
+
+    releaseCancel();
     await page.getByRole('heading', { name: 'Upload cancelled' }).waitFor({ timeout: 10_000 });
     await page.unroute('**/_serverFn/**');
     await page.reload();

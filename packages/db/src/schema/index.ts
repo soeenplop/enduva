@@ -83,7 +83,7 @@ export {
   offTranslations,
   servingUnits,
 } from './food.js';
-export { hevyConnections, hevyExercises, hevySyncErrors, hevyWorkouts } from './hevy.js';
+export { hevyConnections, hevyExercises, hevyRoutines, hevySyncErrors, hevyWorkouts } from './hevy.js';
 export { bodyMeasurementKinds, bodyMetricKinds, bodyMetrics, bodyMetricSources } from './body.js';
 export {
   customFoodOrigins,
