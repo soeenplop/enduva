@@ -14,11 +14,11 @@ public enum HealthDataSendGate {
     /// The synced entities that are health data.
     static let healthEntityKeys: Set<String> = [
         ActivityEntity.key, Vo2maxReadingEntity.key, WorkoutEntity.key, WorkoutExerciseEntity.key,
-        WorkoutSetEntity.key,
+        WorkoutSetEntity.key, DiaryEntryEntity.key, WaterEntryEntity.key, BodyMetricEntity.key,
     ]
 
-    /// Whether a sync batch writes activities, VO2max readings or strength workouts (health data). Deletes need no
-    /// consent.
+    /// Whether a sync batch writes activities, VO2max readings, strength workouts, diary or water entries or body
+    /// metrics (health data). Deletes need no consent.
     public static func carriesHealthData(_ batch: [SyncMutation]) -> Bool {
         batch.contains { healthEntityKeys.contains($0.entity) && $0.op != .delete }
     }
