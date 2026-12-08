@@ -3,9 +3,10 @@ import Foundation
 /// Keeps Apple Health in step with the diary (task 3.7b): writes entries' nutrients, water and weights logged in
 /// Enduva, deletes the samples of deleted rows, and reads weights other apps saved.
 ///
-/// Exactly once: every sample has a stable sync identifier (`HealthNutritionMapping`) and is saved with a version
-/// from the clock, so an edit replaces it. A ledger remembers what was written, so unchanged samples aren't written
-/// again and a row that is gone has its samples deleted. Weights read from Health are remembered by their HealthKit
+/// Exactly once: every sample has a stable sync identifier (`HealthNutritionMapping`) and is saved with a strictly
+/// increasing version (`HealthNutritionLedger.nextVersion`), so an edit replaces it. A ledger remembers what was
+/// written, so unchanged samples aren't written again and a row that is gone has its samples deleted. Passes run one
+/// at a time, so a pass can't write back a row a later one deleted. Weights read from Health are remembered by their HealthKit
 /// id and never written back; Enduva's own weights are never read in.
 public actor HealthNutritionSync {
     /// What one run did.
@@ -27,6 +28,10 @@ public actor HealthNutritionSync {
     private let now: @Sendable () -> Date
     private let timeZone: @Sendable () -> TimeZone
     private var ledger: HealthNutritionLedger
+    /// The last pass queued or running; the next one waits for it.
+    private var tail: Task<Report?, Never>?
+    /// A pass that is queued but hasn't started: refreshes meanwhile share it, as it reads the diary when it starts.
+    private var queued: Task<Report?, Never>?
 
     /// `file` keeps the ledger across launches (nil: in memory). `isAllowed` is checked before every run: the
     /// health-data consent, Health access and a live session.
@@ -57,9 +62,26 @@ public actor HealthNutritionSync {
     }
 
     /// Reads new weights, then writes and deletes samples until Health matches the diary. Nil when it isn't allowed.
-    /// A failed save or delete is retried on the next run.
+    /// A failed save or delete is retried on the next run. A call during a pass gets a fresh pass after it.
     @discardableResult
     public func run() async -> Report? {
+        if let queued { return await queued.value }
+        let previous = tail
+        let next = Task {
+            _ = await previous?.value
+            return await self.startQueued()
+        }
+        queued = next
+        tail = next
+        return await next.value
+    }
+
+    private func startQueued() async -> Report? {
+        queued = nil
+        return await pass()
+    }
+
+    private func pass() async -> Report? {
         guard await isAllowed() else { return nil }
         var report = Report()
         report.imported = await importWeights()
@@ -71,25 +93,35 @@ public actor HealthNutritionSync {
         let changed = wanted.values.filter {
             writable.contains($0.kind) && ledger.written[$0.syncIdentifier]?.fingerprint != $0.fingerprint
         }
-        let version = Int(now().timeIntervalSince1970 * 1000)
         for start in stride(from: 0, to: changed.count, by: Self.batch) {
             let samples = Array(changed[start..<min(start + Self.batch, changed.count)])
-            guard await isAllowed(), (try? await store.save(samples, version: version)) != nil else { break }
+            guard await isAllowed() else { break }
+            // Taken and stored before the save: a save that went through but threw must not reuse its version.
+            let version = ledger.nextVersion(now: now())
+            persist()
+            guard (try? await store.save(samples, version: version)) != nil else { break }
             for sample in samples {
                 ledger.written[sample.syncIdentifier] = .init(kind: sample.kind, fingerprint: sample.fingerprint)
             }
             report.saved += samples.count
         }
 
+        report.deleted = await deleteGone(wanted: wanted, writable: writable)
+        persist()
+        return report
+    }
+
+    /// Deletes the samples of rows that are gone; returns how many.
+    private func deleteGone(wanted: [String: HealthNutritionSample], writable: Set<HealthNutritionKind>) async -> Int {
+        var deleted = 0
         let gone = Dictionary(grouping: ledger.written.filter { wanted[$0.key] == nil }, by: { $0.value.kind })
         for (kind, rows) in gone where writable.contains(kind) {
             let ids = rows.map(\.key)
             guard await isAllowed(), (try? await store.delete(kind, syncIdentifiers: ids)) != nil else { continue }
             for id in ids { ledger.written[id] = nil }
-            report.deleted += ids.count
+            deleted += ids.count
         }
-        persist()
-        return report
+        return deleted
     }
 
     /// Every sample the diary wants in Health now, unsent changes included, by sync identifier.
@@ -122,6 +154,11 @@ public actor HealthNutritionSync {
             ledger.imported.insert(reading.uuid)
             let kg = (reading.kg * 100).rounded() / 100
             guard !known.contains(reading.uuid.uuidString), DiaryLimits.isWeight(kg) else { continue }
+            // Consent or the session may have changed while Health was read.
+            guard await isAllowed() else {
+                ledger.imported.remove(reading.uuid)
+                break
+            }
             let metric = BodyMetricData(
                 kind: .weight, value: kg, measuredAt: reading.date,
                 timeZone: reading.timeZone ?? timeZone().identifier, source: .healthkit,
@@ -155,4 +192,13 @@ struct HealthNutritionLedger: Codable, Equatable {
     var written: [String: Written] = [:]
     /// HealthKit ids of the weights read in.
     var imported: Set<UUID> = []
+    /// The last `HKMetadataKeySyncVersion` given out.
+    var version = 0
+
+    /// A version above every earlier one, also after the clock went back. It starts from the clock, so a lost ledger
+    /// (reinstall) still gives versions above the old ones unless the clock is behind as well.
+    mutating func nextVersion(now: Date) -> Int {
+        version = max(version + 1, Int(now.timeIntervalSince1970 * 1000))
+        return version
+    }
 }

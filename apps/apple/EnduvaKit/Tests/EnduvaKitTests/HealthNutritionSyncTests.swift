@@ -16,8 +16,27 @@ actor MockHealthNutritionStore: HealthNutritionStoring {
     var foreignWeights: [HealthWeightReading] = []
     var denied: Set<HealthNutritionKind> = []
     var failSaves = false
+    /// Holds the next `canWrite` until `release()`, to interleave a second pass.
+    var hold = false
+    private var held: [CheckedContinuation<Void, Never>] = []
+    /// Runs while weights are read.
+    var onWeights: (@Sendable () -> Void)?
 
-    func canWrite(_ kind: HealthNutritionKind) -> Bool { !denied.contains(kind) }
+    func canWrite(_ kind: HealthNutritionKind) async -> Bool {
+        if hold {
+            hold = false
+            await withCheckedContinuation { held.append($0) }
+        }
+        return !denied.contains(kind)
+    }
+
+    var isHolding: Bool { !held.isEmpty }
+    func setHold() { hold = true }
+    func release() {
+        held.forEach { $0.resume() }
+        held = []
+    }
+    func setOnWeights(_ action: @escaping @Sendable () -> Void) { onWeights = action }
 
     func save(_ samples: [HealthNutritionSample], version: Int) throws {
         if failSaves { throw CancellationError() }
@@ -32,6 +51,7 @@ actor MockHealthNutritionStore: HealthNutritionStoring {
 
     /// Enduva's own samples come back as its own, like HealthKit's source revision.
     func weights(since date: Date) -> [HealthWeightReading] {
+        onWeights?()
         let own = samples.values.filter { $0.sample.kind == .bodyMass }.map {
             HealthWeightReading(
                 uuid: UUID(), kg: $0.sample.value, date: $0.sample.date, timeZone: nil,
@@ -178,11 +198,61 @@ actor MockHealthNutritionStore: HealthNutritionStoring {
         #expect(await health.samples.isEmpty)
     }
 
+    @Test func aPassDuringAnotherRunsAfterItSoADeleteWins() async throws {
+        let id = try await diary.log(bread, .base(100), meal: .lunch, date: day)
+        await health.setHold()
+        async let first = sync.run()
+        while await !health.isHolding { await Task.yield() }
+        // The first pass read the entry; the delete and its refresh come while it waits.
+        try await diary.delete(id)
+        async let second = sync.run()
+        for _ in 0..<20 { await Task.yield() }
+        await health.release()
+        _ = await (first, second)
+        #expect(await health.samples.isEmpty)
+    }
+
+    @Test func anEditAfterTheClockWentBackStillReplacesTheSample() async throws {
+        let id = try await diary.log(bread, .base(100), meal: .lunch, date: day)
+        await run()
+        clock.advance(days: -1)
+        try await diary.edit(id, meal: .lunch, portion: .base(200), food: bread)
+        #expect(await sync.run()?.saved == 4)
+        #expect(await health.values(.energy) == [500])
+    }
+
+    @Test func doesNotImportAWeightOnceConsentEndsDuringTheRead() async throws {
+        let allowed = ConsentFlag(true)
+        let blocked = HealthNutritionSync(
+            engine: engine, store: health, file: nil, isAllowed: { allowed.value }, now: { [clock] in clock.now })
+        await health.addForeignWeight(
+            HealthWeightReading(
+                uuid: UUID(), kg: 70, date: clock.now, timeZone: nil, syncIdentifier: nil, isOwn: false))
+        await health.setOnWeights { allowed.value = false }
+        _ = await blocked.run()
+        #expect(try await engine.items(BodyMetricEntity.self).isEmpty)
+        // With consent back, the weight is read in after all.
+        allowed.value = true
+        await health.setOnWeights {}
+        #expect(await blocked.run()?.imported == 1)
+    }
+
     @Test func barcodesAreGtinsWithACheckDigit() {
         #expect(Barcode.gtin("4006381333931") == "4006381333931")
         #expect(Barcode.gtin("96385074") == "96385074")
         #expect(Barcode.gtin("4006381333932") == nil)
         #expect(Barcode.gtin("1234567") == nil)
         #expect(Barcode.gtin("abc") == nil)
+    }
+}
+
+/// A thread-safe Bool for closures the sync calls.
+private final class ConsentFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: Bool
+    init(_ value: Bool) { stored = value }
+    var value: Bool {
+        get { lock.withLock { stored } }
+        set { lock.withLock { stored = newValue } }
     }
 }
