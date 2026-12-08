@@ -69,9 +69,7 @@ function OnboardingPage() {
   async function save(patch: MeUpdate) {
     setPending(true);
     const data = { userId: profile.me.id, etag: profile.etag, patch: { ...patch, locale: getLocale() } };
-    const saved = await updateProfile({ data }).catch(
-      (): ProfileSave => ({ ok: false, error: 'unavailable' }),
-    );
+    const saved = await updateProfile({ data }).catch((): ProfileSave => ({ ok: false, error: 'unavailable' }));
     if (saved.ok) return window.location.assign('/profile');
     if (saved.error === 'signed_out') return window.location.assign('/sign-in?redirect=%2Fonboarding');
     if (saved.error === 'account_changed' || saved.error === 'conflict') return window.location.reload();
