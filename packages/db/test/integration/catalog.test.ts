@@ -110,6 +110,7 @@ describe('schema app', () => {
       'hevy_connections',
       'hevy_exercises',
       'hevy_workouts',
+      'medication_periods',
       'nutrition_goals',
       'off_nutrients',
       'off_products',
@@ -417,6 +418,7 @@ describe('runtime role grants', () => {
       'enduva_api DELETE exercise_translations(*)',
       'enduva_api DELETE exercises(*)',
       'enduva_api DELETE hevy_connections(*)',
+      'enduva_api DELETE medication_periods(*)',
       'enduva_api DELETE nutrition_goals(*)',
       'enduva_api DELETE privacy_zones(*)',
       'enduva_api DELETE user_thresholds(*)',
@@ -442,6 +444,7 @@ describe('runtime role grants', () => {
       'enduva_api INSERT exercises(equipment, force, mechanic, owner_user_id, primary_muscles, secondary_muscles, type)',
       'enduva_api INSERT favourite_foods(food_ref, food_source, id, name, user_id)',
       'enduva_api INSERT hevy_connections(api_key_ciphertext, user_id, webhook_token_hash)',
+      'enduva_api INSERT medication_periods(custom_substance, dose_amount, dose_unit, effect, effect_value, end_date, frequency, start_date, substance, user_id)',
       'enduva_api INSERT nutrition_goals(activity_level, dynamic_mode, fat_share, goal, pace_kg_per_week, protein_g_per_kg, training_energy_factor, user_id)',
       'enduva_api INSERT privacy_zones(center_lat, center_lng, label, radius_m, user_id)',
       'enduva_api INSERT profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, onboarding_completed_at, sex, time_zone, user_id)',
@@ -485,6 +488,7 @@ describe('runtime role grants', () => {
       'enduva_api SELECT exercises(*)',
       'enduva_api SELECT favourite_foods(*)',
       'enduva_api SELECT hevy_connections(*)',
+      'enduva_api SELECT medication_periods(*)',
       'enduva_api SELECT nutrition_goals(*)',
       'enduva_api SELECT off_nutrients(*)',
       'enduva_api SELECT off_products(*)',
@@ -525,6 +529,7 @@ describe('runtime role grants', () => {
       'enduva_api UPDATE exercises(equipment, force, mechanic, primary_muscles, secondary_muscles, type)',
       'enduva_api UPDATE favourite_foods(deleted_at, food_ref, food_source, name)',
       'enduva_api UPDATE hevy_connections(api_key_ciphertext, sync_error, webhook_token_hash)',
+      'enduva_api UPDATE medication_periods(custom_substance, dose_amount, dose_unit, effect, effect_value, end_date, frequency, start_date, substance)',
       'enduva_api UPDATE nutrition_goals(activity_level, dynamic_mode, fat_share, goal, pace_kg_per_week, protein_g_per_kg, training_energy_factor)',
       'enduva_api UPDATE privacy_zones(center_lat, center_lng, label, radius_m)',
       'enduva_api UPDATE profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, onboarding_completed_at, sex, time_zone)',
@@ -609,6 +614,7 @@ describe('runtime role grants', () => {
       'enduva_worker SELECT hevy_connections(*)',
       'enduva_worker SELECT hevy_exercises(*)',
       'enduva_worker SELECT hevy_workouts(*)',
+      'enduva_worker SELECT medication_periods(*)',
       'enduva_worker SELECT nutrition_goals(*)',
       'enduva_worker SELECT off_nutrients(*)',
       'enduva_worker SELECT off_products(*)',
@@ -680,7 +686,7 @@ describe('runtime role grants', () => {
     expect(rows).toEqual([]);
   });
 
-  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports, expired sync log rows, threshold overrides, privacy zones, revoked shares, custom exercises, Hevy connections, nutrition goals, Watch link codes, done load recomputes and workout-load backfills, stale VO2max estimates and activity analyses', async () => {
+  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports, expired sync log rows, threshold overrides, privacy zones, revoked shares, custom exercises, Hevy connections, nutrition goals, medication periods, Watch link codes, done load recomputes and workout-load backfills, stale VO2max estimates and activity analyses', async () => {
     const rows = await query(
       sql`select c.relname::text as table, r.role from pg_class c, unnest(array['enduva_api', 'enduva_worker']) r(role)
           where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p')
@@ -712,6 +718,8 @@ describe('runtime role grants', () => {
       { table: 'favourite_foods', role: 'enduva_worker' },
       // The user disconnecting Hevy (hevy_connections_security migration).
       { table: 'hevy_connections', role: 'enduva_api' },
+      // The user removing one of their medication periods (medication_periods_security migration).
+      { table: 'medication_periods', role: 'enduva_api' },
       // The user removing their nutrition goal (nutrition_goals_security migration).
       { table: 'nutrition_goals', role: 'enduva_api' },
       // The user deleting one of their privacy zones (shares_security migration).
