@@ -2,7 +2,7 @@ import { FoodSource } from '@enduva/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
-import { card, secondaryButton } from '../components/form';
+import { card, primaryButton, secondaryButton } from '../components/form';
 import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { foodQuery } from '../nutrition/queries';
@@ -18,7 +18,7 @@ export const Route = createFileRoute('/nutrition/foods/$source/$ref')({
 /** Rendered per request, so the label resolves in the active locale (not the one at module load). */
 function BackLink() {
   return (
-    <Link to="/nutrition" className={`${secondaryButton} min-h-11 gap-2`}>
+    <Link to="/nutrition/foods" className={`${secondaryButton} min-h-11 gap-2`}>
       <Icon name="arrowBack" size={18} />
       {m.foods_back()}
     </Link>
@@ -42,7 +42,7 @@ function FoodPage() {
         <div className={`${box} mx-auto flex w-full max-w-4xl flex-col items-start gap-3 p-4`}>
           <p className="text-muted">{source.data === 'off' ? m.food_barcode_not_found() : m.food_not_found()}</p>
           {source.data === 'off' && (
-            <Link to="/nutrition" search={{ q: params.ref }} className="font-semibold text-primary underline">
+            <Link to="/nutrition/foods" search={{ q: params.ref }} className="font-semibold text-primary underline">
               {m.food_barcode_search_text()}
             </Link>
           )}
@@ -58,7 +58,24 @@ function FoodPage() {
   const subtitle = [food.brand, food.quantity, food.note].filter((part) => part !== null).join(' · ');
   return (
     <>
-      <PageHeader id="food-title" title={food.name} subtitle={subtitle || undefined} actions={<BackLink />} />
+      <PageHeader
+        id="food-title"
+        title={food.name}
+        subtitle={subtitle || undefined}
+        actions={
+          <>
+            <BackLink />
+            <Link
+              to="/nutrition/log/$source/$ref"
+              params={{ source: food.source, ref: food.ref }}
+              className={`${primaryButton} min-h-11 gap-2`}
+            >
+              <Icon name="add" size={18} />
+              {m.diary_add_food()}
+            </Link>
+          </>
+        }
+      />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
         <section aria-labelledby="food-nutrients" className={card}>
           <h2 id="food-nutrients" className="mb-3 text-title font-bold">
