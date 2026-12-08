@@ -32,7 +32,6 @@ updated in **both** locales, the `todo` entry is removed, and this list is updat
 | Privacy §2 (and §3) | Describe planned features once live: workouts and the Apple Health import, FIT/GPX import, sync with a device list and offline storage, food diary, maps, public share links, profile picture | 1.3a, 1.7, 1.10, … |
 | Privacy §4.6, §6 | AI provider (planned: OpenAI), data sent per feature, data processing agreement, provider retention, region, transfer basis, no training on user data, deletion period for meal photos | 1.8 |
 | Disclaimer | Align the AI section with the actual features | 1.8 |
-| Privacy §3 | Medication periods (e.g. GLP-1) and their effect on the energy target | [#491](https://github.com/soeenplop/enduva/pull/491) |
 
 ## Content drift to check
 
