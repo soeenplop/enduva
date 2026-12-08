@@ -95,13 +95,17 @@ function stripJpeg(bytes: Uint8Array): Uint8Array | undefined {
     if (marker === 0xda) {
       // The scan's entropy-coded data, up to the next marker other than a restart marker.
       let next = offset;
+      // Restart markers alone are no image data: a scan counts once it has an entropy-coded byte.
+      let data = false;
       for (;;) {
         if (next + 1 >= bytes.length) return undefined;
         if (bytes[next] !== 0xff) {
+          data = true;
           next++;
           continue;
         }
         if (bytes[next + 1] === 0x00) {
+          data = true;
           next += 2;
           continue;
         }
@@ -112,7 +116,7 @@ function stripJpeg(bytes: Uint8Array): Uint8Array | undefined {
         if (!isRst(bytes[marked]!)) break;
         next = marked + 1;
       }
-      if (next > offset) scans++;
+      if (data) scans++;
       parts.push(bytes.subarray(offset, next));
       offset = next;
     }
@@ -128,12 +132,52 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
  */
 const PNG_KEPT = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'gAMA', 'cHRM', 'sRGB', 'sBIT', 'pHYs']);
 const isChunkType = (type: string) => /^[A-Za-z]{4}$/.test(type);
+/** Sample count per pixel by IHDR colour type: grey, RGB, palette index, grey + alpha, RGBA. */
+const PNG_CHANNELS: ReadonlyMap<number, number> = new Map([
+  [0, 1],
+  [2, 3],
+  [3, 3],
+  [4, 2],
+  [6, 4],
+]);
+
+/**
+ * Whether a kept chunk has the length the PNG spec gives it for `colourType`, so no kept chunk can carry extra bytes.
+ * `IDAT` is image data of any length.
+ */
+function validPngLength(type: string, length: number, colourType: number): boolean {
+  switch (type) {
+    case 'IHDR':
+      return length === 13;
+    case 'IEND':
+      return length === 0;
+    case 'sRGB':
+      return length === 1;
+    case 'gAMA':
+      return length === 4;
+    case 'cHRM':
+      return length === 32;
+    case 'pHYs':
+      return length === 9;
+    case 'sBIT':
+      // One byte per channel; a palette image gives the palette's RGB.
+      return length === PNG_CHANNELS.get(colourType);
+    case 'tRNS':
+      // A grey or RGB sample value (2 bytes per channel), or up to one alpha per palette entry; none with alpha.
+      return colourType === 0 ? length === 2 : colourType === 2 ? length === 6 : colourType === 3 && length <= 256;
+    case 'PLTE':
+      return length > 0 && length <= 768 && length % 3 === 0;
+    default:
+      return true;
+  }
+}
 /** Critical chunks have an uppercase first letter; a decoder can't skip an unknown one. */
 const isCritical = (type: string) => type.charCodeAt(0) < 0x61;
 
 /**
- * PNG: copies only the allowlisted chunks. Strict: the signature, `IHDR` first, every chunk within the file with a
- * letter type, no unknown critical chunk, at least one non-empty `IDAT`, an empty `IEND` last and nothing after it.
+ * PNG: copies only the allowlisted chunks. Strict: the signature, `IHDR` first with a known colour type, every chunk
+ * within the file with a letter type, every kept chunk with its spec length, no unknown critical chunk, at least one
+ * non-empty `IDAT`, an empty `IEND` last and nothing after it.
  */
 function stripPng(bytes: Uint8Array): Uint8Array | undefined {
   if (bytes.length < 8 || !PNG_SIGNATURE.every((value, i) => bytes[i] === value)) return undefined;
@@ -141,16 +185,22 @@ function stripPng(bytes: Uint8Array): Uint8Array | undefined {
   const parts: Uint8Array[] = [bytes.subarray(0, 8)];
   let offset = 8;
   let idat = false;
+  let colourType = -1;
   while (offset + 12 <= bytes.length) {
     const length = view.getUint32(offset);
     const type = ascii(bytes, offset + 4, 4);
     const end = offset + 12 + length;
     if (length > 0x7fffffff || end > bytes.length || !isChunkType(type)) return undefined;
     if ((offset === 8) !== (type === 'IHDR')) return undefined;
+    if (type === 'IHDR' && length === 13) {
+      colourType = bytes[offset + 8 + 9]!;
+      if (!PNG_CHANNELS.has(colourType)) return undefined;
+    }
+    if (PNG_KEPT.has(type) && !validPngLength(type, length, colourType)) return undefined;
     if (PNG_KEPT.has(type)) parts.push(bytes.subarray(offset, end));
     else if (isCritical(type)) return undefined;
     if (type === 'IDAT' && length > 0) idat = true;
-    if (type === 'IEND') return length === 0 && end === bytes.length && idat ? concat(parts) : undefined;
+    if (type === 'IEND') return end === bytes.length && idat ? concat(parts) : undefined;
     offset = end;
   }
   return undefined;

@@ -260,7 +260,10 @@ describe('stripping photo metadata', () => {
       ]),
     );
 
-    // Without a scan there is no image: refused, also when the rest is well formed, and so is an empty scan.
+    // Without a scan there is no image: refused, also when the rest is well formed, and so is an empty scan or one of
+    // restart markers only.
+    const rstOnly = [0xff, 0xd8, ...seg(0xda, 1, 1), 0xff, 0xd0, 0xff, 0xff, 0xd1, 0xff, 0xd9];
+    expect(stripImageMetadata(Uint8Array.from(rstOnly), 'image/jpeg')).toBeUndefined();
     expect(
       stripImageMetadata(Uint8Array.from([0xff, 0xd8, ...seg(0xda, 1, 1), 0xff, 0xd9]), 'image/jpeg'),
     ).toBeUndefined();
@@ -274,11 +277,13 @@ describe('stripping photo metadata', () => {
     return [0, 0, (body.length >> 8) & 0xff, body.length & 0xff, ...text(type), ...body, 0, 0, 0, 0];
   };
   const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  /** 1×1, 8 bits, the given colour type (palette by default), no interlace. */
+  const ihdr = (colourType = 3) => pngChunk('IHDR', `\0\0\0\x01\0\0\0\x01\x08${String.fromCharCode(colourType)}\0\0\0`);
 
   it('keeps only the allowlisted chunks of a PNG', () => {
     const png = Uint8Array.from([
       ...PNG,
-      ...pngChunk('IHDR', 'header-data..'),
+      ...ihdr(),
       ...pngChunk('eXIf', 'GPS 52N'),
       ...pngChunk('tEXt', 'Author\0me'),
       ...pngChunk('iTXt', 'XML:com.adobe.xmp'),
@@ -289,6 +294,8 @@ describe('stripping photo metadata', () => {
       ...pngChunk('acTL', 'animation'),
       ...pngChunk('sRGB', '\0'),
       ...pngChunk('gAMA', 'gama'),
+      ...pngChunk('cHRM', 'c'.repeat(32)),
+      ...pngChunk('sBIT', '888'),
       ...pngChunk('pHYs', 'dpi-data.'),
       ...pngChunk('PLTE', 'rgb'),
       ...pngChunk('tRNS', 'a'),
@@ -299,9 +306,11 @@ describe('stripping photo metadata', () => {
     expect(stripImageMetadata(png, 'image/png')).toEqual(
       Uint8Array.from([
         ...PNG,
-        ...pngChunk('IHDR', 'header-data..'),
+        ...ihdr(),
         ...pngChunk('sRGB', '\0'),
         ...pngChunk('gAMA', 'gama'),
+        ...pngChunk('cHRM', 'c'.repeat(32)),
+        ...pngChunk('sBIT', '888'),
         ...pngChunk('pHYs', 'dpi-data.'),
         ...pngChunk('PLTE', 'rgb'),
         ...pngChunk('tRNS', 'a'),
@@ -338,30 +347,62 @@ describe('stripping photo metadata', () => {
   });
 
   it('refuses a malformed PNG or WebP', () => {
-    const valid = [...PNG, ...pngChunk('IHDR', 'header-data..'), ...pngChunk('IDAT', 'px'), ...pngChunk('IEND', '')];
+    const valid = [...PNG, ...ihdr(), ...pngChunk('IDAT', 'px'), ...pngChunk('IEND', '')];
     expect(stripImageMetadata(Uint8Array.from(valid), 'image/png')).toBeDefined();
     for (const bytes of [
       [...PNG, 0, 0, 0, 99],
       // Bad signature, IDAT before IHDR, a chunk past the end, no IEND, IEND with data, trailing junk, a bad type, no IDAT, an empty IDAT, an unknown critical chunk.
       [0x89, 0x50, 0x4e, 0x46, ...valid.slice(4)],
-      [...PNG, ...pngChunk('IDAT', 'px'), ...pngChunk('IHDR', 'header-data..'), ...pngChunk('IEND', '')],
-      [...PNG, ...pngChunk('IHDR', 'header-data..'), 0, 0, 1, 0, ...text('IDAT'), 1, 2],
-      [...PNG, ...pngChunk('IHDR', 'header-data..'), ...pngChunk('IDAT', 'px')],
-      [...PNG, ...pngChunk('IHDR', 'header-data..'), ...pngChunk('IEND', 'x')],
+      [...PNG, ...pngChunk('IDAT', 'px'), ...ihdr(), ...pngChunk('IEND', '')],
+      [...PNG, ...ihdr(), 0, 0, 1, 0, ...text('IDAT'), 1, 2],
+      [...PNG, ...ihdr(), ...pngChunk('IDAT', 'px')],
+      [...PNG, ...ihdr(), ...pngChunk('IEND', 'x')],
       [...valid, 0x42],
-      [...PNG, ...pngChunk('IHDR', 'header-data..'), ...pngChunk('ID 1', 'px'), ...pngChunk('IEND', '')],
+      [...PNG, ...ihdr(), ...pngChunk('ID 1', 'px'), ...pngChunk('IEND', '')],
       // Well formed, but without image data or with only an empty IDAT; an unknown critical chunk.
-      [...PNG, ...pngChunk('IHDR', 'header-data..'), ...pngChunk('IEND', '')],
-      [...PNG, ...pngChunk('IHDR', 'header-data..'), ...pngChunk('IDAT', ''), ...pngChunk('IEND', '')],
-      [
-        ...PNG,
-        ...pngChunk('IHDR', 'header-data..'),
-        ...pngChunk('ABCD', 'x'),
-        ...pngChunk('IDAT', 'px'),
-        ...pngChunk('IEND', ''),
-      ],
+      [...PNG, ...ihdr(), ...pngChunk('IEND', '')],
+      [...PNG, ...ihdr(), ...pngChunk('IDAT', ''), ...pngChunk('IEND', '')],
+      [...PNG, ...ihdr(), ...pngChunk('ABCD', 'x'), ...pngChunk('IDAT', 'px'), ...pngChunk('IEND', '')],
     ])
       expect(stripImageMetadata(Uint8Array.from(bytes), 'image/png')).toBeUndefined();
+
+    // Every kept chunk has its spec length for the colour type, so none can carry extra bytes.
+    const png = (header: number[], ...chunks: number[][]) =>
+      Uint8Array.from([...PNG, ...header, ...chunks.flat(), ...pngChunk('IDAT', 'px'), ...pngChunk('IEND', '')]);
+    const fits: [number, string, string][] = [
+      [3, 'sRGB', '\0'],
+      [3, 'gAMA', 'gama'],
+      [3, 'cHRM', 'c'.repeat(32)],
+      [3, 'pHYs', 'dpi-data.'],
+      [0, 'sBIT', '8'],
+      [4, 'sBIT', '88'],
+      [6, 'sBIT', '8888'],
+      [0, 'tRNS', 'gg'],
+      [2, 'tRNS', 'rrggbb'],
+      [3, 'tRNS', 'a'.repeat(256)],
+      [3, 'PLTE', 'rgb'.repeat(256)],
+    ];
+    for (const [colourType, type, data] of fits)
+      expect(stripImageMetadata(png(ihdr(colourType), pngChunk(type, data)), 'image/png')).toBeDefined();
+    const misfits: [number, string, string][] = [
+      [3, 'sRGB', '\0 GPS 52N'],
+      [3, 'gAMA', 'gam'],
+      [3, 'cHRM', 'c'.repeat(33)],
+      [3, 'pHYs', 'dpi-data.+'],
+      [2, 'sBIT', '8888'],
+      [0, 'tRNS', 'g'],
+      [2, 'tRNS', 'rrggbbx'],
+      [3, 'tRNS', 'a'.repeat(257)],
+      [6, 'tRNS', 'aa'],
+      [3, 'PLTE', 'rg'],
+      [3, 'PLTE', 'rgb'.repeat(257)],
+      [3, 'PLTE', ''],
+    ];
+    for (const [colourType, type, data] of misfits)
+      expect(stripImageMetadata(png(ihdr(colourType), pngChunk(type, data)), 'image/png')).toBeUndefined();
+    // IHDR itself: 13 bytes and a known colour type.
+    expect(stripImageMetadata(png(pngChunk('IHDR', 'header-data..+')), 'image/png')).toBeUndefined();
+    expect(stripImageMetadata(png(ihdr(5)), 'image/png')).toBeUndefined();
 
     expect(stripImageMetadata(webp(riffChunk('VP8 ', [1, 2, 3])), 'image/webp')).toBeDefined();
     const withSize = (bytes: Uint8Array, size: number) => {
