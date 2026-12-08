@@ -288,6 +288,7 @@ export function WeightChart({ trend, from, to }: Readonly<{ trend: BodyMetricTre
 function Weights({ userId, from, to }: Readonly<{ userId: string; from: string; to: string }>) {
   const query = useQuery(weightsQuery(userId, from, to));
   useAccountGuard([query.data], '/nutrition/weight');
+  if (query.isError) return <LoadError message={m.weight_values_error()} onRetry={() => void query.refetch()} />;
   const items = loaded(query.data)?.items;
   if (items === undefined || items.length === 0) return null;
   return (

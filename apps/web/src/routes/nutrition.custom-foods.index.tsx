@@ -36,7 +36,7 @@ function CustomFoodsPage() {
       <NutritionTabs />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
         {query.isError ? (
-          <LoadError message={m.diary_error()} onRetry={() => void query.refetch()} />
+          <LoadError message={m.custom_foods_error()} onRetry={() => void query.refetch()} />
         ) : items === undefined ? (
           <p className="text-muted">{m.foods_loading()}</p>
         ) : items.length === 0 ? (

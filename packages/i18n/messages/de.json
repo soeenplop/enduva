@@ -912,5 +912,9 @@
   "weight_point": "{date}: {value}, Trend {trend}",
   "weight_values": "Eingetragene Werte",
   "weight_source_healthkit": "Apple Health",
-  "weight_delete": "{value} vom {when} löschen"
+  "weight_delete": "{value} vom {when} löschen",
+  "diary_recents_error": "Deine zuletzt eingetragenen Lebensmittel konnten nicht geladen werden.",
+  "diary_favourites_error": "Deine Favoriten konnten nicht geladen werden.",
+  "custom_foods_error": "Deine eigenen Lebensmittel konnten nicht geladen werden.",
+  "weight_values_error": "Deine eingetragenen Gewichte konnten nicht geladen werden."
 }

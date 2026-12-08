@@ -3,7 +3,7 @@ import { DiaryMeal as DiaryMealSchema } from '@enduva/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
-import { box, useAccountGuard } from '../activities/ui';
+import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { card, Field, primaryButton, secondaryButton, selectControl, useHydrated } from '../components/form';
 import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
@@ -166,6 +166,7 @@ function Recents({
   const query = useQuery(diaryRecentsQuery(userId));
   useAccountGuard([query.data], redirectTo);
   if (query.data === 'consent_required') return <ConsentRequired text={m.diary_consent()} />;
+  if (query.isError) return <LoadError message={m.diary_recents_error()} onRetry={() => void query.refetch()} />;
   const items = loaded(query.data)?.items;
   if (items === undefined || items.length === 0) return null;
   return (
@@ -261,6 +262,7 @@ function Favourites({
 }: Readonly<{ userId: string; target: { date: string; meal: DiaryMeal }; redirectTo: string }>) {
   const query = useQuery(favouritesQuery(userId));
   useAccountGuard([query.data], redirectTo);
+  if (query.isError) return <LoadError message={m.diary_favourites_error()} onRetry={() => void query.refetch()} />;
   const items = loaded(query.data)?.items;
   if (items === undefined || items.length === 0) return null;
   return (
@@ -293,6 +295,7 @@ function CustomFoods({
 }: Readonly<{ userId: string; target: { date: string; meal: DiaryMeal }; redirectTo: string }>) {
   const query = useQuery(customFoodsQuery(userId));
   useAccountGuard([query.data], redirectTo);
+  if (query.isError) return <LoadError message={m.custom_foods_error()} onRetry={() => void query.refetch()} />;
   const items = loaded(query.data)?.items;
   if (items === undefined || items.length === 0) return null;
   return (

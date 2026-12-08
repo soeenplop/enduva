@@ -1,6 +1,6 @@
 import type { DiaryDay, DiaryEntry, DiaryMeal, DiaryTotals } from '@enduva/api-client';
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useState } from 'react';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { card, controlClass, primaryButton, secondaryButton } from '../components/form';
@@ -26,11 +26,18 @@ import { m } from '../paraglide/messages.js';
 
 interface DaySearch {
   readonly date?: string;
+  /** Only from food-search links made before the search moved to /nutrition/foods; redirected there. */
+  readonly q?: string;
 }
 
 export const Route = createFileRoute('/nutrition/')({
-  validateSearch: (search: Record<string, unknown>): DaySearch =>
-    isDay(search['date']) ? { date: search['date'] } : {},
+  validateSearch: (search: Record<string, unknown>): DaySearch => {
+    const q = typeof search['q'] === 'string' ? search['q'].trim().slice(0, 100) : '';
+    return { ...(isDay(search['date']) && { date: search['date'] }), ...(q !== '' && { q }) };
+  },
+  beforeLoad: ({ search }) => {
+    if (search.q !== undefined) throw redirect({ to: '/nutrition/foods', search: { q: search.q }, replace: true });
+  },
   head: () => ({ meta: [{ title: `${m.diary_title()} · ${m.meta_title()}` }] }),
   component: DiaryPage,
 });
