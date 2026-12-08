@@ -1,4 +1,4 @@
-import type { DiaryDay, DiaryEntry, DiaryMeal, DiaryTotals } from '@enduva/api-client';
+import type { DailyNutritionTarget, DiaryDay, DiaryEntry, DiaryMeal, DiaryTotals } from '@enduva/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -18,7 +18,8 @@ import {
   useToday,
   writeErrorText,
 } from '../nutrition/DiaryUi';
-import { diaryDayQuery, loaded } from '../nutrition/queries';
+import { diaryDayQuery, loaded, targetsQuery } from '../nutrition/queries';
+import { MissingInputs } from '../nutrition/Targets';
 import { formatAmount, servingName } from '../nutrition/ui';
 import { type Status, useWrite } from '../nutrition/write';
 import type { Outcome } from '../strength/outcome';
@@ -42,11 +43,15 @@ export const Route = createFileRoute('/nutrition/')({
   component: DiaryPage,
 });
 
-/**
- * The daily targets the totals are shown against. Nutrition goals (task 3.5) provide them; until that is wired up
- * there are none and the totals stand alone.
- */
-type DayTargets = Partial<Record<'energyKcal' | 'protein' | 'carbohydrate' | 'fat', number>>;
+/** The daily targets (task 3.5) the totals are shown against. */
+type DayTargets = Record<'energyKcal' | 'protein' | 'carbohydrate' | 'fat', number>;
+
+const dayTargets = (target: DailyNutritionTarget): DayTargets => ({
+  energyKcal: target.totalKcal,
+  protein: target.proteinG,
+  carbohydrate: target.carbsG,
+  fat: target.fatG,
+});
 
 /** The diary (task 3.6): one day's meals, water and totals, with day navigation. */
 function DiaryPage() {
@@ -117,11 +122,9 @@ function Day({ userId, date }: Readonly<{ userId: string; date: string }>) {
   if (query.data === 'consent_required') return <ConsentRequired text={m.diary_consent()} />;
   const day = loaded(query.data);
   if (day === undefined) return <p className="text-muted">{m.foods_loading()}</p>;
-  // Nutrition goals (task 3.5) fill in the targets.
-  const targets: DayTargets | undefined = undefined;
   return (
     <>
-      <Totals totals={day.totals} targets={targets} />
+      <Totals userId={userId} date={date} totals={day.totals} />
       {meals.map((meal) => (
         <Meal key={meal} userId={userId} date={date} meal={meal} entries={day.entries.filter((e) => e.meal === meal)} />
       ))}
@@ -137,31 +140,58 @@ const totalRows = [
   { key: 'fat', label: m.nutrient_fat, format: grams },
 ] as const;
 
-/** The day's sums; with a target, also how much of it is reached. */
-function Totals({ totals, targets }: Readonly<{ totals: DiaryTotals; targets: DayTargets | undefined }>) {
+/**
+ * The day's sums against the day's targets, with how much of each is reached; while the targets can't be computed,
+ * what is missing for them, with where to add it.
+ */
+function Totals({ userId, date, totals }: Readonly<{ userId: string; date: string; totals: DiaryTotals }>) {
+  const query = useQuery(targetsQuery(userId, date));
+  const answer = loaded(query.data);
+  const target = answer?.target;
+  const targets = target === undefined ? undefined : dayTargets(target);
   return (
-    <section aria-labelledby="diary-totals" className={card}>
-      <h2 id="diary-totals" className="mb-3 text-lead font-bold">
-        {m.diary_totals()}
-      </h2>
+    <section aria-labelledby="diary-totals" className={`${card} flex flex-col gap-3`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="diary-totals" className="text-lead font-bold">
+          {m.diary_totals()}
+        </h2>
+        <Link to="/nutrition/goal" className="text-small font-semibold text-primary underline">
+          {m.goal_link()}
+        </Link>
+      </div>
       <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {totalRows.map(({ key, label, format }) => {
-          const target = targets?.[key];
+          const goal = targets?.[key];
           const value = totals[key] ?? 0;
           return (
             <div key={key} data-total={key} className="flex flex-col gap-1">
               <dt className="text-small text-muted">{label()}</dt>
               <dd className="font-headline text-lead font-bold tabular-nums">{format(totals[key])}</dd>
-              {target !== undefined && (
+              {goal !== undefined && (
                 <dd className="flex flex-col gap-1 text-small text-muted">
-                  {m.diary_of_target({ target: format(target) })}
-                  <progress className="h-1.5 w-full" max={target} value={Math.min(value, target)} />
+                  {m.diary_of_target({ target: format(goal) })}
+                  <progress
+                    className="h-1.5 w-full appearance-none overflow-hidden rounded-full bg-surface-strong [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-surface-strong [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary"
+                    max={Math.max(goal, 1)}
+                    value={Math.min(value, goal)}
+                    aria-label={m.diary_target_progress({
+                      nutrient: label(),
+                      percent: Math.round((value / Math.max(goal, 1)) * 100),
+                    })}
+                  />
                 </dd>
               )}
             </div>
           );
         })}
       </dl>
+      {target !== undefined && target.trainingKcalAdded > 0 && (
+        <p className="text-small text-muted">
+          {m.diary_target_training({ kcal: formatAmount(target.trainingKcalAdded, 'kcal') })}
+        </p>
+      )}
+      {target?.proteinCapped === true && <p className="text-small text-warning">{m.goal_protein_capped()}</p>}
+      {answer !== undefined && target === undefined && <MissingInputs missing={answer.missing} />}
     </section>
   );
 }

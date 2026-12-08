@@ -4,6 +4,7 @@ import type { Outcome } from '../strength/outcome';
 import { type Read, read } from '../strength/queries';
 import { getWeights, getWeightTrend } from './body.functions';
 import { getCustomFoods, getDay, getEntry, getFavourites, getRecents } from './diary.functions';
+import { getGoal, getTargets } from './goal.functions';
 import { getFoodDetail, searchFoodCatalog } from './foods.functions';
 
 /** The food search, keyed by account and locale (names come in the page's language). */
@@ -77,4 +78,18 @@ export const weightTrendQuery = (userId: string, from: string, to: string) =>
   queryOptions({
     queryKey: ['body', userId, 'trend', from, to],
     queryFn: ({ signal }) => readHealth(getWeightTrend({ data: { userId, from, to }, signal })),
+  });
+
+/** The nutrition goal; `not_found` until one is set. */
+export const goalQuery = (userId: string) =>
+  queryOptions({
+    queryKey: ['targets', userId, 'goal'],
+    queryFn: ({ signal }) => read(getGoal({ data: { userId }, signal })),
+  });
+
+/** A day's targets. Under ['targets', userId], which every diary, body and goal write refreshes (see `useWrite`). */
+export const targetsQuery = (userId: string, date: string) =>
+  queryOptions({
+    queryKey: ['targets', userId, 'day', date],
+    queryFn: ({ signal }) => readHealth(getTargets({ data: { userId, date }, signal })),
   });
