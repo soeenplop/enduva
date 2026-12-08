@@ -108,6 +108,18 @@ describe.skipIf(auth === undefined)('body metrics API (e2e, local Supabase)', ()
     }
   });
 
+  it('keeps a value’s source: a PUT can’t turn it into a HealthKit sample', async () => {
+    const user = await newUser();
+    const metric = await create(user, manual());
+    const res = await http(app)
+      .put(`/v1/body-metrics/${metric.id}`)
+      .set('authorization', bearer(user))
+      .set('if-match', '"1"')
+      .send(manual({ source: 'healthkit', externalId: 'a0a0a0a0-0000-4000-8000-000000000000' }));
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ code: 'bad_request' });
+  });
+
   it('lists the values of a range of local days, newest first, optionally of one kind', async () => {
     const user = await newUser();
     // 23:30 UTC on 6 December is already 7 December in Berlin.
@@ -150,6 +162,13 @@ describe.skipIf(auth === undefined)('body metrics API (e2e, local Supabase)', ()
     });
     // The warm-up value of 20 November pulls the trend above the range's own values.
     expect(days[0]!.trend).toBeGreaterThan(80.5);
+  });
+
+  it('returns a trend whose range starts on the first day of year 1', async () => {
+    const user = await newUser();
+    const res = await get(user, '/v1/body-metrics/trend', { kind: 'weight', from: '0001-01-01', to: '0001-12-31' });
+    expect(res.status).toBe(200);
+    expect(BodyMetricTrend.parse(res.body).days).toEqual([]);
   });
 
   it('needs the health-data consent for every read and write, not for a delete', async () => {

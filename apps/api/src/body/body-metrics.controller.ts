@@ -36,6 +36,8 @@ import { bodyMetricEntity } from './entity.js';
 
 /** Days before `from` whose values still feed the trend, so it doesn't restart at the range's first day. */
 const TREND_WARM_UP_DAYS = 90;
+/** PostgreSQL has no year 0, so the warm-up starts no earlier than this. */
+const FIRST_DAY = '0001-01-01';
 
 /** A measurement's local day, and bounds that narrow the instant scan (local days are at most 14 h off UTC). */
 const localDay = sql`app.local_date(t.measured_at, t.time_zone)`;
@@ -74,7 +76,9 @@ export class BodyMetricsController {
     if (!parsed.success) throw new ProblemException('bad_request');
     await assertHealthDataConsent(tx);
     const { kind, from, to } = parsed.data;
-    const warmUp = new Date(Date.parse(from) - TREND_WARM_UP_DAYS * 86_400_000).toISOString().slice(0, 10);
+    const lead = new Date(Date.parse(from) - TREND_WARM_UP_DAYS * 86_400_000).toISOString().slice(0, 10);
+    // An earlier year renders as `0000-…` or `-0000…`, both sorting before the first day.
+    const warmUp = lead < FIRST_DAY ? FIRST_DAY : lead;
     const { rows } = await tx.execute<{ date: string; value: number }>(
       sql`select ${localDay}::text as date, avg(t.value)::float8 as value from app.body_metrics t
           where t.deleted_at is null and t.kind = ${kind} and ${inDays(warmUp, to)}

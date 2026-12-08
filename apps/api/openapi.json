@@ -2947,7 +2947,7 @@
             }
           },
           "400": {
-            "description": "`bad_request`: invalid id or body",
+            "description": "`bad_request`: invalid id or body, or a changed `source` or `externalId`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2987,6 +2987,16 @@
           },
           "404": {
             "description": "`not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`already_exists`: another value has this HealthKit sample id",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5489,6 +5499,15 @@
           },
           "429": {
             "description": "`rate_limited`: too many requests (with `Retry-After`), or the user’s live Open Food Facts lookups are used up for a minute and the barcode isn’t cached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait, on too many requests",
+                "schema": {
+                  "description": "Seconds to wait, on too many requests",
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13920,7 +13939,7 @@
           },
           "externalId": {
             "default": null,
-            "description": "The HealthKit sample UUID, required for `healthkit` and null for `manual`. One value per sample, also after a delete: a second one is rejected.",
+            "description": "The HealthKit sample UUID, required for `healthkit` and null for `manual`, stored in lower case. One value per sample, also after a delete: a second one is rejected. The source and sample id are fixed at create.",
             "type": [
               "string",
               "null"
@@ -14846,7 +14865,7 @@
           },
           "externalId": {
             "default": null,
-            "description": "The HealthKit sample UUID, required for `healthkit` and null for `manual`. One value per sample, also after a delete: a second one is rejected.",
+            "description": "The HealthKit sample UUID, required for `healthkit` and null for `manual`, stored in lower case. One value per sample, also after a delete: a second one is rejected. The source and sample id are fixed at create.",
             "type": [
               "string",
               "null"

@@ -37,9 +37,9 @@ export const BodyMetricData = z
       .max(64)
       .meta({ description: 'IANA time zone of the measurement', example: 'Europe/Berlin' }),
     source: BodyMetricSource,
-    externalId: z.string().min(1).max(200).nullable().default(null).meta({
+    externalId: z.string().min(1).max(200).toLowerCase().nullable().default(null).meta({
       description:
-        'The HealthKit sample UUID, required for `healthkit` and null for `manual`. One value per sample, also after a delete: a second one is rejected.',
+        'The HealthKit sample UUID, required for `healthkit` and null for `manual`, stored in lower case. One value per sample, also after a delete: a second one is rejected. The source and sample id are fixed at create.',
     }),
   })
   .refine(({ kind, value }) => value >= BODY_METRIC_RANGES[kind][0] && value <= BODY_METRIC_RANGES[kind][1], {

@@ -258,6 +258,10 @@ const bodyMetricPaths = syncedCrudPaths('BodyMetric', BodyMetricData, BodyMetric
 const noConsent = { '403': problem('`consent_required`: no active `health_data` consent') };
 for (const operation of [bodyMetricPaths.collection.post, bodyMetricPaths.item.get, bodyMetricPaths.item.put])
   Object.assign(operation.responses, noConsent);
+Object.assign(bodyMetricPaths.item.put.responses, {
+  '400': problem('`bad_request`: invalid id or body, or a changed `source` or `externalId`'),
+  '409': problem('`already_exists`: another value has this HealthKit sample id'),
+});
 Object.assign(bodyMetricPaths.collection.post, {
   description:
     'A manual value (`source: manual`); HealthKit samples come through the sync push, which stores each once.',
@@ -927,6 +931,9 @@ export const openApiDocument = createDocument(
             '429': problem(
               '`rate_limited`: too many requests (with `Retry-After`), or the user’s live Open Food Facts lookups are ' +
                 'used up for a minute and the barcode isn’t cached',
+              z.object({
+                'Retry-After': z.string().optional().meta({ description: 'Seconds to wait, on too many requests' }),
+              }),
             ),
             '503': problem(
               '`database_unavailable`, `auth_unavailable`, or `food_source_unavailable`: Open Food Facts can’t be reached and the barcode isn’t cached',

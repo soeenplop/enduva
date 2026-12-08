@@ -11662,7 +11662,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `bad_request`: invalid id or body
+            /// `bad_request`: invalid id or body, or a changed `source` or `externalId`
             ///
             /// - Remark: Generated from `#/paths//v1/body-metrics/{id}/put(replaceBodyMetric)/responses/400`.
             ///
@@ -11856,6 +11856,57 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Conflict: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/body-metrics/{id}/PUT/responses/409/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/body-metrics/{id}/PUT/responses/409/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.replaceBodyMetric.Output.Conflict.Body
+                /// Creates a new `Conflict`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.replaceBodyMetric.Output.Conflict.Body) {
+                    self.body = body
+                }
+            }
+            /// `already_exists`: another value has this HealthKit sample id
+            ///
+            /// - Remark: Generated from `#/paths//v1/body-metrics/{id}/put(replaceBodyMetric)/responses/409`.
+            ///
+            /// HTTP response code: `409 conflict`.
+            case conflict(Operations.replaceBodyMetric.Output.Conflict)
+            /// The associated value of the enum case if `self` is `.conflict`.
+            ///
+            /// - Throws: An error if `self` is not `.conflict`.
+            /// - SeeAlso: `.conflict`.
+            public var conflict: Operations.replaceBodyMetric.Output.Conflict {
+                get throws {
+                    switch self {
+                    case let .conflict(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "conflict",
                             response: self
                         )
                     }
@@ -21991,6 +22042,22 @@ public enum Operations {
                 }
             }
             public struct TooManyRequests: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/foods/{source}/{ref}/GET/responses/429/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// Seconds to wait, on too many requests
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/foods/{source}/{ref}/GET/responses/429/headers/Retry-After`.
+                    public var Retry_hyphen_After: Swift.String?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - Retry_hyphen_After: Seconds to wait, on too many requests
+                    public init(Retry_hyphen_After: Swift.String? = nil) {
+                        self.Retry_hyphen_After = Retry_hyphen_After
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.getFood.Output.TooManyRequests.Headers
                 /// - Remark: Generated from `#/paths/v1/foods/{source}/{ref}/GET/responses/429/content`.
                 @frozen public enum Body: Sendable, Hashable {
                     /// - Remark: Generated from `#/paths/v1/foods/{source}/{ref}/GET/responses/429/content/application\/problem+json`.
@@ -22013,8 +22080,13 @@ public enum Operations {
                 /// Creates a new `TooManyRequests`.
                 ///
                 /// - Parameters:
+                ///   - headers: Received HTTP response headers
                 ///   - body: Received HTTP response body
-                public init(body: Operations.getFood.Output.TooManyRequests.Body) {
+                public init(
+                    headers: Operations.getFood.Output.TooManyRequests.Headers = .init(),
+                    body: Operations.getFood.Output.TooManyRequests.Body
+                ) {
+                    self.headers = headers
                     self.body = body
                 }
             }
