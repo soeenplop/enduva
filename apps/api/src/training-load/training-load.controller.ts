@@ -56,11 +56,13 @@ async function thresholdsView(tx: Transaction, date: string): Promise<Thresholds
  */
 @Controller()
 export class TrainingLoadController {
+  /** Health data: `403 consent_required` without consent. */
   @Get('me/thresholds')
   @Header('Cache-Control', 'no-store')
   async thresholds(@RequestTx() tx: Transaction, @Query() query: unknown): Promise<Thresholds> {
     const parsed = ThresholdsQuery.safeParse(query);
     if (!parsed.success) throw new ProblemException('bad_request');
+    await assertHealthDataConsent(tx);
     const today = await tx.execute<{ today: string }>(
       sql`select (now() at time zone time_zone)::date::text as today from app.profiles
           where user_id = app.current_user_id()`,
@@ -108,11 +110,13 @@ export class TrainingLoadController {
     await requestRecompute(tx, validFrom);
   }
 
+  /** The daily series of the range. Health data: `403 consent_required` without consent. */
   @Get('training-load')
   @Header('Cache-Control', 'no-store')
   async trainingLoad(@RequestTx() tx: Transaction, @Query() query: unknown): Promise<TrainingLoad> {
     const parsed = TrainingLoadQuery.safeParse(query);
     if (!parsed.success) throw new ProblemException('bad_request');
+    await assertHealthDataConsent(tx);
     const { rows } = await tx.execute<TrainingLoad['days'][number] & Record<string, unknown>>(
       sql`select date::text, load, ctl, atl, tsb from app.daily_training_load
           where user_id = app.current_user_id() and date between ${parsed.data.from}::date and ${parsed.data.to}::date

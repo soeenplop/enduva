@@ -186,6 +186,13 @@ describe.skipIf(auth === undefined)('activities REST (e2e, local Supabase)', () 
     }
     // Invalid input still answers 400 first, like the other health-data reads.
     expect((await get(user, '', { limit: 0 })).status).toBe(400);
+    expect((await get(user, '/records', { sport: 'curling' })).status).toBe(400);
+    expect((await get(user, '/not-a-uuid')).status).toBe(400);
+    expect((await get(user, '/not-a-uuid/streams')).status).toBe(400);
+    // Without Storage in this app, the stream read still answers the missing consent, not the missing Storage.
+    const stream = await get(user, `/${id}/streams`);
+    expect(stream.status).toBe(403);
+    expect(Problem.parse(stream.body).code).toBe('consent_required');
 
     await setConsent(user, true);
     expect(ActivityList.parse((await get(user, '')).body).items.map((a) => a.id)).toEqual([id]);

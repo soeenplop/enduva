@@ -116,6 +116,8 @@ public protocol APIProtocol: Sendable {
     func downloadDataExport(_ input: Operations.downloadDataExport.Input) async throws -> Operations.downloadDataExport.Output
     /// The thresholds on a day, which are estimates, and the user’s overrides
     ///
+    /// Needs an active `health_data` consent.
+    ///
     /// - Remark: HTTP `GET /v1/me/thresholds`.
     /// - Remark: Generated from `#/paths//v1/me/thresholds/get(getThresholds)`.
     func getThresholds(_ input: Operations.getThresholds.Input) async throws -> Operations.getThresholds.Output
@@ -134,6 +136,8 @@ public protocol APIProtocol: Sendable {
     /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/delete(deleteThresholdOverride)`.
     func deleteThresholdOverride(_ input: Operations.deleteThresholdOverride.Input) async throws -> Operations.deleteThresholdOverride.Output
     /// Daily load with CTL (fitness), ATL (fatigue) and TSB (form)
+    ///
+    /// Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/training-load`.
     /// - Remark: Generated from `#/paths//v1/training-load/get(getTrainingLoad)`.
@@ -890,6 +894,8 @@ extension APIProtocol {
     }
     /// The thresholds on a day, which are estimates, and the user’s overrides
     ///
+    /// Needs an active `health_data` consent.
+    ///
     /// - Remark: HTTP `GET /v1/me/thresholds`.
     /// - Remark: Generated from `#/paths//v1/me/thresholds/get(getThresholds)`.
     public func getThresholds(
@@ -934,6 +940,8 @@ extension APIProtocol {
         ))
     }
     /// Daily load with CTL (fitness), ATL (fatigue) and TSB (form)
+    ///
+    /// Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/training-load`.
     /// - Remark: Generated from `#/paths//v1/training-load/get(getTrainingLoad)`.

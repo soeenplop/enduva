@@ -288,8 +288,8 @@ export class ActivitiesController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile> {
-    if (this.storage === undefined) throw new ProblemException('storage_unavailable');
     await assertHealthDataConsent(tx);
+    if (this.storage === undefined) throw new ProblemException('storage_unavailable');
     const body = await openCurrentStream(tx, this.storage, id);
     if (body === undefined) throw new ProblemException('not_found');
     response.setHeader('Content-Encoding', 'gzip');

@@ -578,10 +578,12 @@ export const openApiDocument = createDocument(
         get: {
           operationId: 'getThresholds',
           summary: 'The thresholds on a day, which are estimates, and the user’s overrides',
+          description: 'Needs an active `health_data` consent.',
           requestParams: { query: ThresholdsQuery },
           responses: {
             '200': json('The thresholds', Thresholds, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid date'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
             ...authenticatedErrors,
           },
         },
@@ -617,10 +619,12 @@ export const openApiDocument = createDocument(
         get: {
           operationId: 'getTrainingLoad',
           summary: 'Daily load with CTL (fitness), ATL (fatigue) and TSB (form)',
+          description: 'Needs an active `health_data` consent.',
           requestParams: { query: TrainingLoadQuery },
           responses: {
             '200': json('The stored days of the range', TrainingLoad, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid range'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
             ...authenticatedErrors,
           },
         },
@@ -808,6 +812,7 @@ export const openApiDocument = createDocument(
           requestParams: { path: activityId },
           responses: {
             '200': json('The activity', Activity, cacheHeaders(strongEtag)),
+            '400': problem('`bad_request`: the id is not a UUID'),
             '403': problem('`consent_required`: no active `health_data` consent'),
             '404': problem('`not_found`: no such live activity of the user'),
             ...authenticatedErrors,
@@ -892,6 +897,7 @@ export const openApiDocument = createDocument(
               headers: z.object({ 'Cache-Control': noStore }),
               content: { 'application/json': { schema: z.record(z.string(), z.unknown()) } },
             },
+            '400': problem('`bad_request`: the id is not a UUID'),
             '403': problem('`consent_required`: no active `health_data` consent'),
             '404': problem('`not_found`: no such live activity, or it has no stream'),
             ...authenticatedErrors,
