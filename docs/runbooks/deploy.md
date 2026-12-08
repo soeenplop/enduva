@@ -168,7 +168,7 @@ With these defaults nothing cuts a 150 s generation. Two settings look relevant 
 - Traefik's `idleTimeout` (180 s) and Node's `keepAliveTimeout` apply between requests on a kept-alive connection.
 
 The one real risk is a proxy in front of Traefik. The `enduva.de` DNS records point straight at the Dokploy server and
-must stay DNS-only: a proxying CDN (e.g. Cloudflare, which ends a request after 100 s) would cut generations off.
+must stay DNS-only: a proxying CDN (e.g. Cloudflare, which ends a request after 125 s by default) would cut generations off.
 
 The iOS app doesn't call this endpoint yet. When it does (app → Traefik `api.enduva.de` → `api`, the same Traefik
 timeouts), its `URLSession` request needs a `timeoutIntervalForRequest` above 150 s: the 60 s default is an inactivity
