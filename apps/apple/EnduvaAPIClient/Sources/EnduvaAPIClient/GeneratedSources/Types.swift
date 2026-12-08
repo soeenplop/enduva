@@ -76,6 +76,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/integrations/hevy`.
     /// - Remark: Generated from `#/paths//v1/integrations/hevy/delete(disconnectHevy)`.
     func disconnectHevy(_ input: Operations.disconnectHevy.Input) async throws -> Operations.disconnectHevy.Output
+    /// Import the user’s routines from Hevy
+    ///
+    /// Reads every routine from Hevy with the stored key and creates or updates the Enduva routines, matching each by its Hevy id: importing again creates no duplicates. A routine edited or deleted in Enduva since its last import is left alone and listed in `skipped`. Exercises map like the workout import’s; one the library lacks becomes a custom exercise. Routines are training plans, not health data: no consent needed.
+    ///
+    /// - Remark: HTTP `POST /v1/integrations/hevy/routines/import`.
+    /// - Remark: Generated from `#/paths//v1/integrations/hevy/routines/import/post(importHevyRoutines)`.
+    func importHevyRoutines(_ input: Operations.importHevyRoutines.Input) async throws -> Operations.importHevyRoutines.Output
     /// Hevy’s webhook: queue a sync of the connected account
     ///
     /// Called by Hevy, not by apps, when the user logs a workout. `Authorization` is the value the user entered in Hevy (`webhookAuthorization`; the token alone is accepted too). The body is ignored: the sync fetches what changed from Hevy. Unknown webhooks and wrong tokens get the same `401`.
@@ -819,6 +826,15 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//v1/integrations/hevy/delete(disconnectHevy)`.
     public func disconnectHevy(headers: Operations.disconnectHevy.Input.Headers = .init()) async throws -> Operations.disconnectHevy.Output {
         try await disconnectHevy(Operations.disconnectHevy.Input(headers: headers))
+    }
+    /// Import the user’s routines from Hevy
+    ///
+    /// Reads every routine from Hevy with the stored key and creates or updates the Enduva routines, matching each by its Hevy id: importing again creates no duplicates. A routine edited or deleted in Enduva since its last import is left alone and listed in `skipped`. Exercises map like the workout import’s; one the library lacks becomes a custom exercise. Routines are training plans, not health data: no consent needed.
+    ///
+    /// - Remark: HTTP `POST /v1/integrations/hevy/routines/import`.
+    /// - Remark: Generated from `#/paths//v1/integrations/hevy/routines/import/post(importHevyRoutines)`.
+    public func importHevyRoutines(headers: Operations.importHevyRoutines.Input.Headers = .init()) async throws -> Operations.importHevyRoutines.Output {
+        try await importHevyRoutines(Operations.importHevyRoutines.Input(headers: headers))
     }
     /// Hevy’s webhook: queue a sync of the connected account
     ///

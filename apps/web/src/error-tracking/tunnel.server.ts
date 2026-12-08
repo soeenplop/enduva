@@ -40,10 +40,18 @@ async function readCapped(request: Request, limit: number): Promise<Uint8Array<A
   const chunks: Uint8Array[] = [];
   let size = 0;
   if (request.body !== null) {
-    for await (const chunk of request.body) {
-      size += chunk.byteLength;
-      if (size > limit) return undefined;
-      chunks.push(chunk);
+    const reader = request.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) {
+        // Not awaited: on Node (srvx, `Readable.toWeb`) the cancel of an unfinished upload never settles, so awaiting
+        // it, as a `for await` loop's early exit does, would hold back the 413 forever.
+        reader.cancel().catch(() => undefined);
+        return undefined;
+      }
+      chunks.push(value);
     }
   }
   const body = new Uint8Array(size);

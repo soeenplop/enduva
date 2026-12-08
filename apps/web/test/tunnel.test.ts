@@ -66,8 +66,12 @@ describe('tunnelEnvelope', () => {
   });
 
   it('answers 413 above the size cap, declared or streamed', async () => {
+    // Declared: an oversized Content-Length is rejected before the (small) body is read.
+    const declared = post(envelope(DSN), { 'content-length': String(MAX_ENVELOPE_BYTES + 1) });
+    expect((await tunnelEnvelope(declared, DSN)).status).toBe(413);
+    expect(declared.bodyUsed).toBe(false);
+    // Streamed: without Content-Length, the body is counted while it is read.
     const big = `${envelope(DSN)}${' '.repeat(MAX_ENVELOPE_BYTES)}`;
-    expect((await tunnelEnvelope(post(big), DSN)).status).toBe(413);
     const stream = new Blob([big]).stream();
     // `duplex` is required for a stream body but missing from the DOM types.
     const init = { method: 'POST', body: stream, duplex: 'half' } as RequestInit;

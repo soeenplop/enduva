@@ -2983,7 +2983,7 @@ extension Components {
             public var title: Swift.String
             /// - Remark: Generated from `#/components/schemas/Problem/status`.
             public var status: Swift.Int
-            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, already_exists, recognition_not_answerable, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
+            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, recognition_not_answerable, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
             ///
             /// - Remark: Generated from `#/components/schemas/Problem/code`.
             public var code: Swift.String
@@ -2995,7 +2995,7 @@ extension Components {
             ///   - _type: `about:blank`: `title` is the status phrase and `code` tells errors apart
             ///   - title:
             ///   - status:
-            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, already_exists, recognition_not_answerable, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
+            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, recognition_not_answerable, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
             ///   - detail:
             public init(
                 _type: Swift.String,
@@ -3278,6 +3278,132 @@ extension Components {
                 case consentRequired
                 case webhookUrl
                 case webhookAuthorization
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/HevyRoutineImport`.
+        public struct HevyRoutineImport: Codable, Hashable, Sendable {
+            /// Hevy routines imported as new Enduva routines
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyRoutineImport/created`.
+            public var created: Swift.Int
+            /// Routines changed in Hevy since the last import and updated
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyRoutineImport/updated`.
+            public var updated: Swift.Int
+            /// Routines unchanged in Hevy since the last import
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyRoutineImport/unchanged`.
+            public var unchanged: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/HevyRoutineImport/skippedPayload`.
+            public struct skippedPayloadPayload: Codable, Hashable, Sendable {
+                /// The routine’s name in Hevy
+                ///
+                /// - Remark: Generated from `#/components/schemas/HevyRoutineImport/skippedPayload/name`.
+                public var name: Swift.String
+                /// `edited`: changed in Enduva since the last import, so the Hevy changes are not applied. `deleted`: deleted in Enduva, so it stays deleted
+                ///
+                /// - Remark: Generated from `#/components/schemas/HevyRoutineImport/skippedPayload/reason`.
+                @frozen public enum reasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case edited = "edited"
+                    case deleted = "deleted"
+                }
+                /// `edited`: changed in Enduva since the last import, so the Hevy changes are not applied. `deleted`: deleted in Enduva, so it stays deleted
+                ///
+                /// - Remark: Generated from `#/components/schemas/HevyRoutineImport/skippedPayload/reason`.
+                public var reason: Components.Schemas.HevyRoutineImport.skippedPayloadPayload.reasonPayload
+                /// Creates a new `skippedPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - name: The routine’s name in Hevy
+                ///   - reason: `edited`: changed in Enduva since the last import, so the Hevy changes are not applied. `deleted`: deleted in Enduva, so it stays deleted
+                public init(
+                    name: Swift.String,
+                    reason: Components.Schemas.HevyRoutineImport.skippedPayloadPayload.reasonPayload
+                ) {
+                    self.name = name
+                    self.reason = reason
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case name
+                    case reason
+                }
+            }
+            /// Routines changed in Hevy whose Enduva routine was left alone
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyRoutineImport/skipped`.
+            public typealias skippedPayload = [Components.Schemas.HevyRoutineImport.skippedPayloadPayload]
+            /// Routines changed in Hevy whose Enduva routine was left alone
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyRoutineImport/skipped`.
+            public var skipped: Components.Schemas.HevyRoutineImport.skippedPayload
+            /// - Remark: Generated from `#/components/schemas/HevyRoutineImport/droppedPayload`.
+            public struct droppedPayloadPayload: Codable, Hashable, Sendable {
+                /// The routine’s name in Hevy
+                ///
+                /// - Remark: Generated from `#/components/schemas/HevyRoutineImport/droppedPayload/name`.
+                public var name: Swift.String
+                /// - Remark: Generated from `#/components/schemas/HevyRoutineImport/droppedPayload/featuresPayload`.
+                @frozen public enum featuresPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case custom_metric = "custom_metric"
+                    case folder = "folder"
+                    case limits = "limits"
+                }
+                /// - Remark: Generated from `#/components/schemas/HevyRoutineImport/droppedPayload/features`.
+                public typealias featuresPayload = [Components.Schemas.HevyRoutineImport.droppedPayloadPayload.featuresPayloadPayload]
+                /// - Remark: Generated from `#/components/schemas/HevyRoutineImport/droppedPayload/features`.
+                public var features: Components.Schemas.HevyRoutineImport.droppedPayloadPayload.featuresPayload
+                /// Creates a new `droppedPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - name: The routine’s name in Hevy
+                ///   - features:
+                public init(
+                    name: Swift.String,
+                    features: Components.Schemas.HevyRoutineImport.droppedPayloadPayload.featuresPayload
+                ) {
+                    self.name = name
+                    self.features = features
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case name
+                    case features
+                }
+            }
+            /// Created or updated routines with Hevy features Enduva routines can’t hold
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyRoutineImport/dropped`.
+            public typealias droppedPayload = [Components.Schemas.HevyRoutineImport.droppedPayloadPayload]
+            /// Created or updated routines with Hevy features Enduva routines can’t hold
+            ///
+            /// - Remark: Generated from `#/components/schemas/HevyRoutineImport/dropped`.
+            public var dropped: Components.Schemas.HevyRoutineImport.droppedPayload
+            /// Creates a new `HevyRoutineImport`.
+            ///
+            /// - Parameters:
+            ///   - created: Hevy routines imported as new Enduva routines
+            ///   - updated: Routines changed in Hevy since the last import and updated
+            ///   - unchanged: Routines unchanged in Hevy since the last import
+            ///   - skipped: Routines changed in Hevy whose Enduva routine was left alone
+            ///   - dropped: Created or updated routines with Hevy features Enduva routines can’t hold
+            public init(
+                created: Swift.Int,
+                updated: Swift.Int,
+                unchanged: Swift.Int,
+                skipped: Components.Schemas.HevyRoutineImport.skippedPayload,
+                dropped: Components.Schemas.HevyRoutineImport.droppedPayload
+            ) {
+                self.created = created
+                self.updated = updated
+                self.unchanged = unchanged
+                self.skipped = skipped
+                self.dropped = dropped
+            }
+            public enum CodingKeys: String, CodingKey {
+                case created
+                case updated
+                case unchanged
+                case skipped
+                case dropped
             }
         }
         /// - Remark: Generated from `#/components/schemas/ConsentList`.
