@@ -10,13 +10,14 @@ alter policy delete_expired_only on app.body_metrics
   using (deleted_at < (select app.sync_retention_cutoff()) and source = 'manual');
 
 -- A value's provenance is fixed at create: an update can't change its source or HealthKit sample id. A violation is a
--- check violation, so the sync push rejects it (`constraint_violation`) and REST answers 400.
+-- check violation, so the sync push rejects it (`constraint_violation`) and REST answers 400. The sample id compares
+-- case-insensitively: the API stores new ids in lower case, older ones may be upper case (an update lower-cases them).
 create function app.body_metrics_keep_provenance() returns trigger
   language plpgsql
   set search_path = pg_catalog, pg_temp
 as $$
 begin
-  if new.source is distinct from old.source or new.external_id is distinct from old.external_id then
+  if new.source is distinct from old.source or lower(new.external_id) is distinct from lower(old.external_id) then
     raise exception 'A body metric''s source and external_id can''t change'
       using errcode = 'check_violation', table = 'body_metrics', constraint = 'body_metrics_provenance_check';
   end if;

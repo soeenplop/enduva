@@ -182,6 +182,32 @@ describe.skipIf(auth === undefined)('body metrics sync (e2e, local Supabase)', (
     ]);
   });
 
+  it('dedups and edits a sample whose id an older version stored in upper case', async () => {
+    const user = await newUser();
+    const [id, sample] = [randomUUID(), weight()];
+    // Written before ids were lower-cased: as the user (the stamp trigger), with the id as HealthKit sends it.
+    await admin.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: user.userId })}, true)`);
+      await tx.execute(
+        sql`insert into app.body_metrics (id, user_id, kind, value, measured_at, time_zone, source, external_id)
+            values (${id}, ${user.userId}, 'weight', 72.4, ${sample.measuredAt}, 'Europe/Berlin', 'healthkit',
+                    ${sample.externalId})`,
+      );
+    });
+    expect(statuses(await push(user, { payload: sample }))).toEqual([['rejected', 'constraint_violation']]);
+
+    const put = await http(app)
+      .put(`/v1/body-metrics/${id}`)
+      .set('authorization', bearer(user))
+      .set('if-match', '"1"')
+      .send({ ...sample, value: 72 });
+    expect(put.status).toBe(200);
+    expect(put.body).toMatchObject({ version: 2, value: 72, externalId: sample.externalId!.toLowerCase() });
+
+    await push(user, { entityId: id, op: 'delete', baseVersion: 2 });
+    expect(statuses(await push(user, { payload: sample }))).toEqual([['rejected', 'constraint_violation']]);
+  });
+
   it('keeps a HealthKit tombstone through the purge, so the sample isn’t imported again', async () => {
     const user = await newUser();
     const [sample, manual] = [randomUUID(), randomUUID()];
