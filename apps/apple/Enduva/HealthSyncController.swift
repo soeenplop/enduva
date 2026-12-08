@@ -258,19 +258,9 @@ final class HealthSyncController {
         strength = makeStrength(
             engine: engine, search: APIExerciseSearch(client: client), accountId: accountId, session: session,
             auth: auth)
-        let foodCache = FoodCache(file: try? FoodCache.file(account: accountId))
-        self.foodCache = foodCache
-        nutrition = NutritionModel(
-            diary: Diary(engine: engine, foods: foodCache), remote: APINutritionSource(client: client),
-            sync: { [weak self] in await self?.sync(auth: auth) },
-            health: makeHealthNutrition(
-                engine: engine, accountId: accountId, session: session, auth: auth, consents: consents))
-        if let nutrition {
-            recognition = RecognitionCenter(
-                nutrition: nutrition,
-                queue: RecognitionQueue(directory: try? RecognitionQueue.directory(account: accountId)),
-                remote: APIRecognitionSource(client: client))
-        }
+        let diary = makeDiary(
+            engine: engine, client: client, session: session, auth: auth, consents: consents)
+        (foodCache, nutrition, recognition) = (diary.0, diary.1, diary.2)
         return HealthKitImporter(
             healthStore: healthStore,
             syncEngine: engine,

@@ -3,21 +3,30 @@ import Testing
 
 @testable import EnduvaKit
 
-/// A recognition API that is offline until told otherwise, and refuses with a problem when set.
+/// A recognition API that is offline until told otherwise, refuses with a problem when set, and can lose its next
+/// answer after it created the recognition. Like the server, it keeps one recognition per client id.
 private actor FakeRecognitionRemote: RecognitionRemote {
     var online = false
     var refusal: RecognitionProblem?
-    private(set) var started: [(text: String?, photo: Data?)] = []
+    var loseNextAnswer = false
+    private(set) var started: [(id: UUID, text: String?, photo: Data?)] = []
+    private(set) var created: Set<UUID> = []
 
     func connect() { online = true }
     func refuse(_ problem: RecognitionProblem?) { refusal = problem }
+    func loseAnswer() { loseNextAnswer = true }
 
-    func start(text: String?, photo: Data?) async throws(RecognitionProblem) -> AiRecognition {
+    func start(id: UUID, text: String?, photo: Data?) async throws(RecognitionProblem) -> AiRecognition {
         guard online else { throw .unavailable }
         if let refusal { throw refusal }
-        started.append((text, photo))
+        started.append((id, text, photo))
+        created.insert(id)
+        if loseNextAnswer {
+            loseNextAnswer = false
+            throw .unavailable
+        }
         return AiRecognition(
-            id: "r\(started.count)", status: .pending, source: photo == nil ? .ai_text : .ai_photo, items: [],
+            id: id.uuidString.lowercased(), status: .pending, source: photo == nil ? .ai_text : .ai_photo, items: [],
             questions: [], answers: [], refined: false, answerable: false, createdAt: .now)
     }
 
@@ -51,7 +60,7 @@ private actor FakeRecognitionRemote: RecognitionRemote {
         await remote.connect()
         await reopened.sendAll(via: remote)
         let sent = try #require(await reopened.request(request.id))
-        #expect(sent.recognitionId == "r1" && sent.problem == nil)
+        #expect(sent.recognitionId == request.id.uuidString.lowercased() && sent.problem == nil)
         #expect(await reopened.photo(for: request.id) == nil)
         #expect(await remote.started.first?.photo == photo)
         #expect(await remote.started.first?.text == "Pasta")
@@ -84,6 +93,80 @@ private actor FakeRecognitionRemote: RecognitionRemote {
         #expect(!FileManager.default.fileExists(atPath: folder.path()))
     }
 
+    @Test func aRetryAfterALostAnswerSendsTheSameRecognitionId() async throws {
+        let remote = FakeRecognitionRemote()
+        await remote.connect()
+        await remote.loseAnswer()
+        let queue = RecognitionQueue(directory: nil)
+        let request = try await queue.enqueue(text: "Soup", photo: nil, meal: .lunch, date: "2026-12-08")
+        // The server made it, but the answer was lost: still unsent here.
+        #expect(await queue.send(request.id, via: remote)?.isSent == false)
+        #expect(await queue.send(request.id, via: remote)?.isSent == true)
+        #expect(await remote.started.map(\.id) == [request.id, request.id])
+        #expect(await remote.created == [request.id])
+    }
+
+    @Test func sendsOneAtATimeInTheOrderAsked() async throws {
+        let remote = FakeRecognitionRemote()
+        await remote.connect()
+        let queue = RecognitionQueue(directory: nil)
+        var ids: [UUID] = []
+        for text in ["a", "b", "c"] {
+            ids.append(try await queue.enqueue(text: text, photo: nil, meal: .lunch, date: "2026-12-08").id)
+        }
+        async let drain: Void = queue.sendAll(via: remote)
+        async let again: Void = queue.sendAll(via: remote)
+        _ = await (drain, again)
+        #expect(await remote.started.map(\.id) == ids)
+    }
+
+    @Test func dropsUnsentRequestsWithTheirPhotos() async throws {
+        let folder = directory()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let remote = FakeRecognitionRemote()
+        let queue = RecognitionQueue(directory: folder)
+        let unsent = try await queue.enqueue(text: nil, photo: Data([1]), meal: .snack, date: "2026-12-08")
+        let sent = try await queue.enqueue(text: "Soup", photo: nil, meal: .lunch, date: "2026-12-08")
+        await remote.connect()
+        await queue.send(sent.id, via: remote)
+        await queue.dropUnsent()
+        #expect(await queue.all().map(\.id) == [sent.id])
+        #expect(await queue.photo(for: unsent.id) == nil)
+    }
+
+    @Test func aFailedSaveLeavesNoPhotoBehind() async throws {
+        let folder = directory()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        // queue.json as a folder: the photo can be written, the index can't.
+        try FileManager.default.createDirectory(
+            at: folder.appending(path: "queue.json"), withIntermediateDirectories: true)
+        let queue = RecognitionQueue(directory: folder)
+        await #expect(throws: (any Error).self) {
+            try await queue.enqueue(text: nil, photo: Data([1]), meal: .snack, date: "2026-12-08")
+        }
+        #expect(await queue.all().isEmpty)
+        let files = try FileManager.default.contentsOfDirectory(atPath: folder.path())
+        #expect(files == ["queue.json"])
+    }
+
+    @Test func openingDeletesOrphanPhotosAndMarksRequestsWithoutOne() async throws {
+        let folder = directory()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let queue = RecognitionQueue(directory: folder)
+        let kept = try await queue.enqueue(text: nil, photo: Data([1]), meal: .snack, date: "2026-12-08")
+        let lost = try await queue.enqueue(text: nil, photo: Data([2]), meal: .snack, date: "2026-12-08")
+        // A crash between writing a photo and its entry, and a photo lost from under its entry.
+        let orphan = folder.appending(path: "\(UUID().uuidString.lowercased()).jpg")
+        try Data([3]).write(to: orphan)
+        try FileManager.default.removeItem(at: folder.appending(path: "\(lost.id.uuidString.lowercased()).jpg"))
+
+        let reopened = RecognitionQueue(directory: folder)
+        #expect(!FileManager.default.fileExists(atPath: orphan.path()))
+        #expect(await reopened.photo(for: kept.id) == Data([1]))
+        #expect(await reopened.request(kept.id)?.problem == nil)
+        #expect(await reopened.request(lost.id)?.problem == .notFound)
+    }
+
     @Test func recognitionRequestsCarryHealthData() {
         #expect(HealthDataSendGate.carriesHealthData(operationID: "createAiRecognition", batch: nil))
         #expect(HealthDataSendGate.carriesHealthData(operationID: "answerAiRecognition", batch: nil))
@@ -113,8 +196,8 @@ private actor FakeRecognitionRemote: RecognitionRemote {
     @Test func logsACatalogMatchLikeACatalogFood() throws {
         let entry = try #require(
             RecognitionDraft.entry(
-                pasta, .init(pick: .match(1), grams: 200), food: nil, meal: .dinner, date: "2026-12-08",
-                source: .ai_photo))
+                pasta, .init(pick: .match(1), grams: 200), food: nil,
+                to: .init(meal: .dinner, date: "2026-12-08", source: .ai_photo)))
         #expect(entry.foodSource == .off && entry.foodRef == "123" && entry.amount == 200)
         #expect(entry.nutrients.energyKcal == 280)
         #expect(entry.source == .ai_photo)
@@ -123,8 +206,8 @@ private actor FakeRecognitionRemote: RecognitionRemote {
     @Test func logsTheEstimateScaledToTheAmount() throws {
         let entry = try #require(
             RecognitionDraft.entry(
-                pasta, .init(pick: .estimate, grams: 175), food: nil, meal: .dinner, date: "2026-12-08",
-                source: .ai_text))
+                pasta, .init(pick: .estimate, grams: 175), food: nil,
+                to: .init(meal: .dinner, date: "2026-12-08", source: .ai_text)))
         #expect(entry.foodSource == nil && entry.name == "Spaghetti" && entry.amount == 175)
         #expect(entry.nutrients.energyKcal == 280 && entry.nutrients.protein == 10)
         #expect(entry.source == .ai_text)
@@ -133,9 +216,41 @@ private actor FakeRecognitionRemote: RecognitionRemote {
 
     @Test func leavesOutExcludedOrOutOfBoundsItems() {
         func entry(_ choice: RecognitionChoice) -> DiaryEntryData? {
-            RecognitionDraft.entry(salad, choice, food: nil, meal: .lunch, date: "2026-12-08", source: .ai_text)
+            RecognitionDraft.entry(
+                salad, choice, food: nil, to: .init(meal: .lunch, date: "2026-12-08", source: .ai_text))
         }
         #expect(entry(RecognitionChoice(pick: .estimate, grams: 100, included: false)) == nil)
         #expect(entry(RecognitionChoice(pick: .estimate, grams: 20_000)) == nil)
+    }
+}
+
+/// Confirming a recognition twice, or after a partial write, logs each item once.
+@Suite struct RecognizedEntryTests {
+    let entry = DiaryEntryData(
+        date: "2026-12-08", meal: .dinner, name: "Salad", amount: 100, amountUnit: .g,
+        nutrients: DiaryNutrients(energyKcal: 40), source: .ai_text)
+
+    @Test func entryIdsMatchTheWebs() throws {
+        let account = try #require(UUID(uuidString: "00000000-0000-4000-8000-000000000001"))
+        // apps/web/src/nutrition/entry-ids.server.ts: uuidV5('<user>:r1:refined:3', NAMESPACE).
+        #expect(
+            Diary.recognizedEntryId(account: account, recognitionId: "r1", refined: true, itemId: "3")
+                == UUID(uuidString: "c6295819-a4b6-586f-af2d-55fc59e23508"))
+        #expect(
+            Diary.recognizedEntryId(account: account, recognitionId: "r1", refined: false, itemId: "3")
+                != Diary.recognizedEntryId(account: account, recognitionId: "r1", refined: true, itemId: "3"))
+    }
+
+    @Test func confirmingAgainAfterAPartialWriteLogsEachItemOnce() async throws {
+        let engine = try SyncEngine(
+            container: SyncEngine.inMemoryContainer(), account: UUID(), transport: FakeSyncServer())
+        let diary = Diary(engine: engine)
+        let items = ["1", "2", "3"].map { RecognizedEntry(itemId: $0, entry: entry) }
+        // The first try wrote only the first item before it stopped.
+        try await diary.logRecognized(recognitionId: "r1", refined: false, Array(items.prefix(1)))
+        try await diary.logRecognized(recognitionId: "r1", refined: false, items)
+        try await diary.logRecognized(recognitionId: "r1", refined: false, items)
+        #expect(try await diary.day("2026-12-08").entries.count == 3)
+        #expect(try await diary.pendingCount() == 3)
     }
 }

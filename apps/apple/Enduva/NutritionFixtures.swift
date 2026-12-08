@@ -104,7 +104,7 @@
                 model = NutritionModel(diary: Diary(engine: engine), remote: server, sync: { await engine.sync() })
                 recognition = RecognitionCenter(
                     nutrition: model, queue: RecognitionQueue(directory: nil),
-                    remote: RecognitionFixtures.AI(server: server))
+                    remote: RecognitionFixtures.MockAI(server: server), isAllowed: { true })
             }
 
             func reconnect() async {

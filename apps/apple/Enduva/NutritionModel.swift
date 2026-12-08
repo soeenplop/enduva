@@ -194,8 +194,10 @@ final class NutritionModel {
     }
 
     /// Logs the confirmed items of an AI recognition (`RecognitionCenter`).
-    func logRecognized(_ entries: [DiaryEntryData]) async -> Bool {
-        await change { try await $0.logRecognized(entries) }
+    func logRecognized(_ recognition: AiRecognition, _ entries: [RecognizedEntry]) async -> Bool {
+        await change {
+            try await $0.logRecognized(recognitionId: recognition.id, refined: recognition.refined, entries)
+        }
     }
 
     func delete(_ entry: SyncItem<DiaryEntryData>) async -> Bool { await change { try await $0.delete(entry.id) } }

@@ -78,7 +78,7 @@ public actor SyncEngine: ModelActor {
     /// The sync in flight, which a second `sync()` call joins.
     var running: Task<SyncOutcome, Never>?
     /// The account this engine was opened for; every read and write checks the store still belongs to it.
-    let account: UUID
+    public nonisolated let account: UUID
     private var faultBeforeSave: (@Sendable () throws -> Void)?
 
     var context: ModelContext { modelExecutor.modelContext }

@@ -3,6 +3,8 @@ import Foundation
 /// A meal to recognise: a description and/or a photo, for a meal of a day. Queued on the device until it reaches the
 /// server, then kept with the server's id until the user confirms or discards its items.
 public struct RecognitionRequest: Codable, Sendable, Hashable, Identifiable {
+    /// Also the recognition's id on the server: chosen here and stored before the first send, so a retry after a lost
+    /// answer gets the same recognition back instead of creating a second one.
     public let id: UUID
     public let text: String?
     public let hasPhoto: Bool
@@ -20,15 +22,16 @@ public struct RecognitionRequest: Codable, Sendable, Hashable, Identifiable {
 }
 
 /// The recognition requests of an account, in a folder next to its sync store: `queue.json` and each unsent photo as
-/// `<id>.jpg`, so a meal photographed offline is recognised once the device is online again. A photo is deleted as soon
-/// as it is uploaded, or with its request.
+/// `<id>.jpg`, so a meal photographed offline is recognised once the device is online again. A photo is written
+/// before its entry and deleted only after the entry no longer needs it; opening the queue deletes photos no unsent
+/// entry needs and marks unsent entries whose photo is gone. Sends run one at a time, oldest first.
 public actor RecognitionQueue {
     private let directory: URL?
     private var requests: [RecognitionRequest]
     /// Photos when there is no folder (tests, fixtures).
     private var memoryPhotos: [UUID: Data] = [:]
-    /// Requests being sent, so a reconnect and the user's own start don't send one twice.
-    private var sending: Set<UUID> = []
+    /// The last send in line: each send waits for the one before, so drains and the user's starts keep their order.
+    private var tail: Task<Void, Never>?
     private var closed = false
 
     /// `directory` nil: in memory only (tests, fixtures).
@@ -37,6 +40,7 @@ public actor RecognitionQueue {
         requests =
             directory.flatMap { try? Data(contentsOf: $0.appending(path: "queue.json")) }
             .flatMap { try? JSONDecoder().decode([RecognitionRequest].self, from: $0) } ?? []
+        if let directory { requests = Self.reconcile(requests, in: directory) }
     }
 
     /// The account's queue folder, next to its sync store.
@@ -50,9 +54,11 @@ public actor RecognitionQueue {
         if let directory = try? directory(account: account) { try? FileManager.default.removeItem(at: directory) }
     }
 
-    /// Forgets every request and deletes the folder, for good: the session ended.
+    /// Forgets every request and deletes the folder, for good: the session ended. A send in flight stops after its
+    /// current step.
     public func close() {
         closed = true
+        tail?.cancel()
         requests = []
         memoryPhotos = [:]
         if let directory { try? FileManager.default.removeItem(at: directory) }
@@ -62,41 +68,38 @@ public actor RecognitionQueue {
 
     public func request(_ id: UUID) -> RecognitionRequest? { requests.first { $0.id == id } }
 
-    /// Stores a request and its photo on the device.
+    /// Stores a request and its photo on the device: the photo first, then the entry; if the entry can't be saved, the
+    /// photo is deleted again.
     public func enqueue(text: String?, photo: Data?, meal: DiaryMeal, date: String, now: Date = .now) throws
         -> RecognitionRequest
     {
+        guard !closed else { throw CocoaError(.userCancelled) }
         let request = RecognitionRequest(
             id: UUID(), text: text, hasPhoto: photo != nil, meal: meal, date: date, createdAt: now)
         if let photo { try store(photo, for: request.id) }
         requests.append(request)
-        try save()
+        do {
+            try save()
+        } catch {
+            requests.removeLast()
+            deletePhoto(request.id)
+            throw error
+        }
         return request
     }
 
-    /// Sends a request that isn't sent yet. Returns it as it is now: sent, still waiting (offline) or with a problem.
+    /// Sends a request that isn't sent yet, after the sends before it. Returns it as it is now: sent, still waiting
+    /// (offline) or with a problem; nil once it is gone.
     @discardableResult
     public func send(_ id: UUID, via remote: any RecognitionRemote) async -> RecognitionRequest? {
-        guard let request = request(id), !request.isSent, sending.insert(id).inserted else { return request(id) }
-        defer { sending.remove(id) }
-        let photo = request.hasPhoto ? photo(for: id) : nil
-        if request.hasPhoto, photo == nil {
-            update(id) { $0.problem = .notFound }
-            return self.request(id)
+        let previous = tail
+        let task = Task {
+            await previous?.value
+            await sendNow(id, via: remote)
         }
-        do {
-            let recognition = try await remote.start(text: request.text, photo: photo)
-            update(id) {
-                $0.recognitionId = recognition.id
-                $0.problem = nil
-            }
-            deletePhoto(id)
-        } catch .unavailable {
-            update(id) { $0.problem = nil }
-        } catch {
-            update(id) { $0.problem = error }
-        }
-        return self.request(id)
+        tail = task
+        await task.value
+        return request(id)
     }
 
     /// Sends every unsent request without a problem, oldest first.
@@ -112,8 +115,17 @@ public actor RecognitionQueue {
     /// Deletes a request and its photo: confirmed or discarded.
     public func remove(_ id: UUID) {
         requests.removeAll { $0.id == id }
-        deletePhoto(id)
         try? save()
+        deletePhoto(id)
+    }
+
+    /// Deletes every request not sent yet, with its photo: a consent they need was withdrawn.
+    public func dropUnsent() {
+        let unsent = requests.filter { !$0.isSent }.map(\.id)
+        guard !unsent.isEmpty else { return }
+        requests.removeAll { !$0.isSent }
+        try? save()
+        for id in unsent { deletePhoto(id) }
     }
 
     func photo(for id: UUID) -> Data? {
@@ -121,14 +133,43 @@ public actor RecognitionQueue {
         return try? Data(contentsOf: photoURL(directory, id))
     }
 
-    private func update(_ id: UUID, _ change: (inout RecognitionRequest) -> Void) {
-        guard let index = requests.firstIndex(where: { $0.id == id }) else { return }
+    private func sendNow(_ id: UUID, via remote: any RecognitionRemote) async {
+        guard !closed, !Task.isCancelled, let request = request(id), !request.isSent else { return }
+        let photo = request.hasPhoto ? photo(for: id) : nil
+        if request.hasPhoto, photo == nil {
+            update(id) { $0.problem = .notFound }
+            return
+        }
+        do {
+            let recognition = try await remote.start(id: id, text: request.text, photo: photo)
+            guard !closed else { return }
+            // The photo goes only once the entry says it was sent; otherwise a relaunch retries with the same id.
+            let recorded = update(id) {
+                $0.recognitionId = recognition.id
+                $0.problem = nil
+            }
+            if recorded { deletePhoto(id) }
+        } catch .unavailable {
+            update(id) { $0.problem = nil }
+        } catch {
+            update(id) { $0.problem = error }
+        }
+    }
+
+    /// Changes a request and saves the queue; false when it is gone or the save failed (the change stays in memory).
+    @discardableResult
+    private func update(_ id: UUID, _ change: (inout RecognitionRequest) -> Void) -> Bool {
+        guard !closed, let index = requests.firstIndex(where: { $0.id == id }) else { return false }
         change(&requests[index])
-        try? save()
+        do {
+            try save()
+            return true
+        } catch {
+            return false
+        }
     }
 
     private func store(_ photo: Data, for id: UUID) throws {
-        guard !closed else { return }
         guard let directory else {
             memoryPhotos[id] = photo
             return
@@ -151,6 +192,30 @@ public actor RecognitionQueue {
     }
 
     private func photoURL(_ directory: URL, _ id: UUID) -> URL {
+        Self.photoURL(directory, id)
+    }
+
+    private static func photoURL(_ directory: URL, _ id: UUID) -> URL {
         directory.appending(path: "\(id.uuidString.lowercased()).jpg")
+    }
+
+    /// After a crash or a failed save: deletes photos no unsent request needs, and marks an unsent request whose
+    /// photo is gone, so the user can discard it.
+    static func reconcile(_ requests: [RecognitionRequest], in directory: URL) -> [RecognitionRequest] {
+        let fileManager = FileManager.default
+        let needed = Set(
+            requests.filter { $0.hasPhoto && !$0.isSent }.map { photoURL(directory, $0.id).lastPathComponent })
+        let files = (try? fileManager.contentsOfDirectory(atPath: directory.path())) ?? []
+        for file in files where file.hasSuffix(".jpg") && !needed.contains(file) {
+            try? fileManager.removeItem(at: directory.appending(path: file))
+        }
+        return requests.map { request in
+            guard request.hasPhoto, !request.isSent, request.problem == nil,
+                !fileManager.fileExists(atPath: photoURL(directory, request.id).path())
+            else { return request }
+            var marked = request
+            marked.problem = .notFound
+            return marked
+        }
     }
 }

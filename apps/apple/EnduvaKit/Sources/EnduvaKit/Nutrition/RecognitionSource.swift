@@ -26,30 +26,37 @@ public enum RecognitionProblem: Error, Equatable, Sendable, Codable {
 /// The AI food recognition API (task 3.8a): create, upload the photo and submit, poll, answer. A protocol, so tests
 /// and fixtures can answer without a server or a model.
 public protocol RecognitionRemote: Sendable {
-    /// `POST /v1/ai/nutrition/recognitions`, then for a photo its upload and `…/{id}/submit`. Returns the recognition,
-    /// pending once it is queued on the server.
-    func start(text: String?, photo: Data?) async throws(RecognitionProblem) -> AiRecognition
+    /// `POST /v1/ai/nutrition/recognitions` with the client's `id`, then for a photo its upload and `…/{id}/submit`.
+    /// Returns the recognition, pending once it is queued on the server. Safe to retry with the same id: the server
+    /// returns the recognition it made, and a submitted one isn't uploaded again.
+    func start(id: UUID, text: String?, photo: Data?) async throws(RecognitionProblem) -> AiRecognition
     /// `GET /v1/ai/nutrition/recognitions/{id}`.
     func recognition(_ id: String) async throws(RecognitionProblem) -> AiRecognition
     /// `POST /v1/ai/nutrition/recognitions/{id}/answers`: queues the refinement.
     func answer(_ id: String, _ answers: [AiRecognitionAnswer]) async throws(RecognitionProblem) -> AiRecognition
 }
 
-/// `RecognitionRemote` over the API. The photo goes to the signed upload URL with a plain `PUT`; the create before it
-/// passes the health-data send gate (`HealthDataSendGate`), so nothing is uploaded without consent.
+/// `RecognitionRemote` over the API. The create, submit and answers pass the health-data send gate
+/// (`HealthDataSendGate`) in the client; the photo goes to the signed upload URL with a plain `PUT`, so `admitUpload`
+/// checks the session and the consents again right before it.
 public struct APIRecognitionSource: RecognitionRemote {
     private let client: Client
     private let session: URLSession
+    private let admitUpload: @Sendable () async -> Bool
 
-    public init(client: Client, session: URLSession = .shared) {
+    public init(
+        client: Client, session: URLSession = .shared, admitUpload: @escaping @Sendable () async -> Bool
+    ) {
         self.client = client
         self.session = session
+        self.admitUpload = admitUpload
     }
 
-    public func start(text: String?, photo: Data?) async throws(RecognitionProblem) -> AiRecognition {
+    public func start(id: UUID, text: String?, photo: Data?) async throws(RecognitionProblem) -> AiRecognition {
         let output: Operations.createAiRecognition.Output
         do {
-            output = try await client.createAiRecognition(body: .json(.init(text: text, photo: photo != nil)))
+            output = try await client.createAiRecognition(
+                body: .json(.init(text: text, photo: photo != nil, id: id.uuidString.lowercased())))
         } catch {
             throw Self.problem(error)
         }
@@ -63,11 +70,18 @@ public struct APIRecognitionSource: RecognitionRemote {
             throw Self.problem(code: try? tooMany.body.application_problem_plus_json.code)
         case .serviceUnavailable(let unavailable):
             throw Self.problem(code: try? unavailable.body.application_problem_plus_json.code)
+        // The id is taken by another recognition: retrying can't help.
+        case .conflict: throw .notFound
         default: throw .unavailable
         }
-        guard let photo else { return created.recognition }
-        guard let upload = created.upload, let url = URL(string: upload.url) else { throw .unavailable }
-        try await put(photo, to: url)
+        // A retry of a recognition already submitted gets it back as it is.
+        guard let photo, created.recognition.status == .awaiting_upload else { return created.recognition }
+        // Without a URL on a retry, the photo is uploaded already (Storage refuses a second one): submit it.
+        if let upload = created.upload {
+            guard let url = URL(string: upload.url) else { throw .unavailable }
+            guard await admitUpload() else { throw .consentRequired }
+            try await put(photo, to: url)
+        }
         return try await submit(created.recognition.id)
     }
 
@@ -127,7 +141,9 @@ public struct APIRecognitionSource: RecognitionRemote {
         request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
         do {
             let (_, response) = try await session.upload(for: request, from: photo)
-            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            guard let http = response as? HTTPURLResponse else { throw RecognitionProblem.unavailable }
+            // 409 (or Storage's 400 "Duplicate"): uploaded by an attempt whose answer was lost; the submit goes on.
+            guard (200..<300).contains(http.statusCode) || http.statusCode == 409 || http.statusCode == 400 else {
                 throw RecognitionProblem.unavailable
             }
         } catch {

@@ -18,17 +18,17 @@
                     modified: false))
         }
 
-        actor AI: RecognitionRemote {
+        actor MockAI: RecognitionRemote {
             private let server: NutritionFixtures.Server
             private var polls: [String: Int] = [:]
             private var answered: Set<String> = []
 
             init(server: NutritionFixtures.Server) { self.server = server }
 
-            func start(text: String?, photo _: Data?) async throws(RecognitionProblem) -> AiRecognition {
+            func start(id: UUID, text _: String?, photo _: Data?) async throws(RecognitionProblem) -> AiRecognition {
                 guard await server.online else { throw .unavailable }
-                let id = UUID().uuidString.lowercased()
-                polls[id] = 0
+                let id = id.uuidString.lowercased()
+                polls[id] = polls[id] ?? 0
                 return Self.recognition(id, status: .pending, refined: false)
             }
 

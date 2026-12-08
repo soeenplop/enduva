@@ -52,6 +52,7 @@ struct RecognitionCaptureView: View {
     @State private var takingPhoto = false
     @State private var busy = false
     @State private var failed = false
+    @State private var consentMissing = false
 
     private static let maxText = 500
 
@@ -88,6 +89,10 @@ struct RecognitionCaptureView: View {
             }
             .fjordCard()
             if failed { Text("nutrition.failed").font(.footnote).foregroundStyle(Palette.danger) }
+            if consentMissing {
+                Text("recognition.problem.consents").font(.footnote).foregroundStyle(Palette.danger)
+                    .accessibilityIdentifier("recognition.consents")
+            }
             Section {
                 Button {
                     Task { await start() }
@@ -125,14 +130,11 @@ struct RecognitionCaptureView: View {
             failed = true
             return
         }
-        guard
-            let request = await center.start(
-                text: trimmed.isEmpty ? nil : trimmed, photo: photo, meal: meal, date: date)
-        else {
-            failed = true
-            return
+        switch await center.start(text: trimmed.isEmpty ? nil : trimmed, photo: photo, meal: meal, date: date) {
+        case .started(let request): started(request)
+        case .consentRequired: consentMissing = true
+        case .failed: failed = true
         }
-        started(request)
     }
 
     /// An upright JPEG of at most 2048 px on the long side: the server strips the orientation tag with the rest of the

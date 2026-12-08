@@ -4877,6 +4877,22 @@
         }
       }
     },
+    "recognition.problem.consents" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für die Erkennung von Mahlzeiten brauchen wir deine Einwilligungen zur Verarbeitung von Gesundheitsdaten und zur KI-Ernährungsanalyse. Du kannst sie im Profil unter Einwilligungen geben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recognising meals needs your consents to process health data and to AI nutrition analysis. You can give them in your profile under consents."
+          }
+        }
+      }
+    },
     "recognition.problem.notConfigured" : {
       "localizations" : {
         "de" : {

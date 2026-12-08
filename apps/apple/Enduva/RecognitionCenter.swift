@@ -7,20 +7,42 @@ import Observation
 /// the diary and its outbox.
 @MainActor @Observable
 final class RecognitionCenter {
+    enum Start {
+        /// Stored; sent, or waiting for a connection.
+        case started(RecognitionRequest)
+        /// The health-data or AI nutrition consent isn't given: nothing was stored.
+        case consentRequired
+        case failed
+    }
+
     /// Requests not confirmed or discarded yet, oldest first: waiting for a connection, refused, or sent.
     private(set) var requests: [RecognitionRequest] = []
 
     @ObservationIgnored let nutrition: NutritionModel
     @ObservationIgnored private let queue: RecognitionQueue
     @ObservationIgnored private let remote: any RecognitionRemote
+    /// The session is active and both consents a recognition needs are given (health data, AI nutrition).
+    @ObservationIgnored private let isAllowed: @MainActor () -> Bool
 
-    init(nutrition: NutritionModel, queue: RecognitionQueue, remote: any RecognitionRemote) {
+    init(
+        nutrition: NutritionModel, queue: RecognitionQueue, remote: any RecognitionRemote,
+        isAllowed: @escaping @MainActor () -> Bool
+    ) {
         self.nutrition = nutrition
         self.queue = queue
         self.remote = remote
+        self.isAllowed = isAllowed
     }
 
     func load() async { requests = await queue.all() }
+
+    /// Without the session or a consent, requests not sent yet are deleted with their photos; sent ones stay to
+    /// review (their photos are gone already). Runs when a consent changes and before every send.
+    func enforceConsent() async {
+        guard !isAllowed() else { return }
+        await queue.dropUnsent()
+        await load()
+    }
 
     /// Deletes the queue and its photos: the session ended.
     func close() async {
@@ -30,21 +52,26 @@ final class RecognitionCenter {
 
     /// Sends what waits for a connection; runs on appear, on reconnect and in the foreground.
     func sendQueued() async {
+        await enforceConsent()
+        guard isAllowed() else { return }
         await queue.sendAll(via: remote)
         await load()
     }
 
-    /// Stores the request on the device first, then tries to send it. Nil when it couldn't be stored.
-    func start(text: String?, photo: Data?, meal: DiaryMeal, date: String) async -> RecognitionRequest? {
+    /// Stores the request on the device first, then tries to send it.
+    func start(text: String?, photo: Data?, meal: DiaryMeal, date: String) async -> Start {
+        guard isAllowed() else { return .consentRequired }
         guard let request = try? await queue.enqueue(text: text, photo: photo, meal: meal, date: date) else {
-            return nil
+            return .failed
         }
         let sent = await queue.send(request.id, via: remote)
         await load()
-        return sent
+        return sent.map(Start.started) ?? .failed
     }
 
     func retry(_ id: UUID) async -> RecognitionRequest? {
+        await enforceConsent()
+        guard isAllowed() else { return nil }
         await queue.retry(id)
         let sent = await queue.send(id, via: remote)
         await load()
@@ -70,7 +97,8 @@ final class RecognitionCenter {
         _ request: RecognitionRequest, _ recognition: AiRecognition, choices: [String: RecognitionChoice],
         meal: DiaryMeal
     ) async -> Bool {
-        var entries: [DiaryEntryData] = []
+        let target = RecognitionTarget(meal: meal, date: request.date, source: recognition.source)
+        var entries: [RecognizedEntry] = []
         for item in recognition.items {
             guard let choice = choices[item.id], choice.included else { continue }
             var food: LoggableFood?
@@ -79,13 +107,10 @@ final class RecognitionCenter {
             {
                 food = await nutrition.food(source: source, ref: ref)
             }
-            guard
-                let entry = RecognitionDraft.entry(
-                    item, choice, food: food, meal: meal, date: request.date, source: recognition.source)
-            else { return false }
-            entries.append(entry)
+            guard let entry = RecognitionDraft.entry(item, choice, food: food, to: target) else { return false }
+            entries.append(RecognizedEntry(itemId: item.id, entry: entry))
         }
-        guard await nutrition.logRecognized(entries) else { return false }
+        guard await nutrition.logRecognized(recognition, entries) else { return false }
         await discard(request.id)
         return true
     }
