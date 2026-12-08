@@ -547,6 +547,20 @@
       "when": 1796700482689,
       "tag": "20261208032802_ai_recognitions_security",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796733886327,
+      "tag": "20261208124446_medication_periods",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796733890032,
+      "tag": "20261208124450_medication_periods_security",
+      "breakpoints": true
     }
   ]
 }
