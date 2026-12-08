@@ -2,7 +2,7 @@ import type { AiRecognition, AiRecognitionItem, DiaryMeal } from '@enduva/api-cl
 import { AI_RECOGNITION_MAX_PHOTO_BYTES, AI_RECOGNITION_MAX_TEXT } from '@enduva/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { box } from '../activities/ui';
 import {
   card,
@@ -24,11 +24,14 @@ import {
   catalogMatches,
   choiceKcal,
   type Choice,
+  type Destination,
   entryFor,
   initialDrafts,
   type ItemDraft,
   parseAmount,
   stepOf,
+  storeDestination,
+  storedDestination,
 } from '../nutrition/recognition';
 import {
   answerRecognition,
@@ -397,8 +400,12 @@ function Review({
   const write = useWrite(['diary', userId], `/nutrition/recognize?id=${recognition.id}`);
   const [drafts, setDrafts] = useState<ItemDraft[]>(() => initialDrafts(recognition.items));
   const [meal, setMeal] = useState<DiaryMeal>(target.meal);
+  // Fixed before the first write (and kept in this browser), so a retry or a reload can't send items elsewhere.
+  const [destination, setDestination] = useState<Destination | undefined>(() => storedDestination(recognition.id));
+  // One write attempt's id: reused only while its outcome is unknown, so a definite rejection isn't replayed.
+  const attempt = useRef(crypto.randomUUID());
   const [state, setState] = useState<Status>('idle');
-  // Items in the diary after a partly failed save: locked, left out of the retry, and they lock the meal.
+  // Items in the diary after a partly failed save: locked and left out of the retry.
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
   const update = (id: string, change: Partial<ItemDraft>) =>
     setDrafts((current) => current.map((draft) => (draft.id === id ? { ...draft, ...change } : draft)));
@@ -430,17 +437,21 @@ function Review({
     if (kept.some(({ draft }) => parseAmount(draft.amount) === undefined))
       return setState({ error: m.recognition_invalid_amount() });
     setState('pending');
+    const to = destination ?? { date: target.date, meal };
+    storeDestination(recognition.id, to);
+    setDestination(to);
     const entries = [];
     for (const { item, draft } of kept.filter(({ item }) => !saved.has(item.id))) {
       const food = await foodOf(item, draft.choice).catch(() => undefined);
       if (food === undefined) return setState({ error: m.recognition_food_error() });
-      const entry = entryFor({ date: target.date, meal }, recognition, item, parseAmount(draft.amount)!, food);
+      const entry = entryFor(to, recognition, item, parseAmount(draft.amount)!, food);
       entries.push({ itemId: item.id, entry });
     }
-    // One push with an id per item: a retry (after a lost answer or a reload) is answered as done, never logged twice.
+    // One push with an entry id per item: an item written before (a lost answer, a reload) is never logged twice.
     const result = await write(
-      saveRecognitionEntries({ data: { userId, id: recognition.id, refined: recognition.refined, entries } }),
+      saveRecognitionEntries({ data: { userId, id: recognition.id, attempt: attempt.current, entries } }),
     );
+    if (result.ok || result.error !== 'unavailable') attempt.current = crypto.randomUUID();
     if (!result.ok) return setState({ error: writeErrorText(result.error) });
     const done = new Set([...saved, ...result.data.saved]);
     setSaved(done);
@@ -448,7 +459,7 @@ function Review({
       return setState({
         error: writeErrorText(result.data.error === 'consent_required' ? 'consent_required' : 'failed'),
       });
-    void navigate({ to: '/nutrition', search: { date: target.date } });
+    void navigate({ to: '/nutrition', search: { date: to.date } });
   }
 
   return (
@@ -477,10 +488,9 @@ function Review({
             control={(id) => (
               <select
                 id={id}
-                value={meal}
+                value={destination?.meal ?? meal}
                 className={selectControl}
-                // Locked once an item is saved, so the rest can't land in another meal.
-                disabled={saved.size > 0}
+                disabled={destination !== undefined}
                 onChange={(event) => setMeal(event.target.value as DiaryMeal)}
               >
                 {meals.map((value) => (

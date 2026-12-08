@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 
-// Deterministic ids for the diary entries of an AI meal recognition (task 3.8c): the same recognised item always maps
-// to the same entry id and sync mutation id, so writing it again (a retry after a lost answer or a reload) is answered
-// by the sync push as already done instead of creating a second entry.
+// Deterministic ids for the diary entries of an AI meal recognition (task 3.8c): the same user's recognised item always
+// maps to the same entry id, so writing it again (a retry after a lost answer or a reload) meets the entry written
+// before instead of creating a second one.
 
 /** Namespace of these ids (a random v4 UUID, fixed). */
 const NAMESPACE = 'b6f1b0c2-3f4e-4d8a-9c1e-5a7d2e8f9b30';
@@ -20,12 +20,21 @@ export function uuidV5(name: string, namespace: string): string {
 }
 
 /**
- * The entry id and the mutation id of a recognised item. Item ids are stable within the recognition's current items;
- * the refined items replace the first ones, so `refined` is part of the name.
+ * The ids of a recognised item's diary entry. The entry id is the same on every attempt of the same user (item ids are
+ * stable within the recognition's current items; the refined items replace the first ones, so `refined` counts), so a
+ * second write meets the first entry. The mutation id belongs to one attempt (`attempt`, chosen by the page): the page
+ * reuses it only while the outcome is unknown (a lost answer), so the push answers the stored result; after a definite
+ * answer it starts a new attempt, so a rejection isn't replayed once the cause is fixed.
  */
-export function recognitionEntryIds(recognitionId: string, refined: boolean, itemId: string) {
-  const name = `${recognitionId}:${refined ? 'refined' : 'first'}:${itemId}`;
-  return { entityId: uuidV5(`${name}:entry`, NAMESPACE), mutationId: uuidV5(`${name}:mutation`, NAMESPACE) };
+export function recognitionEntryIds(
+  userId: string,
+  recognitionId: string,
+  refined: boolean,
+  itemId: string,
+  attempt: string,
+) {
+  const entityId = uuidV5(`${userId}:${recognitionId}:${refined ? 'refined' : 'first'}:${itemId}`, NAMESPACE);
+  return { entityId, mutationId: uuidV5(`${attempt}:${entityId}`, NAMESPACE) };
 }
 
 /** What a push of a recognition's entries did: the items now in the diary, and why the others aren't. */

@@ -174,14 +174,30 @@ describe.skipIf(stack === undefined)(
         ]),
       );
 
-      // Confirming the same recognition again (a reload after a lost answer), even for another meal, logs nothing twice.
+      // Confirming the same recognition again (a reload after a lost answer) logs nothing twice; the meal stays locked.
       await page.goto(recognitionUrl);
       await page.getByRole('heading', { name: 'Check the items' }).waitFor();
-      await page.getByLabel('Meal').selectOption('breakfast');
+      expect(await page.getByLabel('Meal').isDisabled()).toBe(true);
+      expect(await page.getByLabel('Meal').inputValue()).toBe('dinner');
       await item('Salad dressing (vinaigrette)').getByLabel('Add this item').uncheck();
       await page.getByRole('button', { name: 'Add to diary' }).click();
       await page.waitForURL(/\/nutrition\?date=2026-12-08$/);
       expect(await diaryEntries(user)).toEqual(entries);
+
+      // Another browser (no stored destination) for another meal: the entries written before stay where they are.
+      const other = await app.open(user);
+      await other.page.goto(recognitionUrl);
+      await other.page.getByRole('heading', { name: 'Check the items' }).waitFor();
+      await other.page.getByLabel('Meal').selectOption('breakfast');
+      await other.page
+        .getByRole('group', { name: 'Salad dressing (vinaigrette)', exact: true })
+        .getByLabel('Add this item')
+        .uncheck();
+      await other.page.getByRole('button', { name: 'Add to diary' }).click();
+      await other.page.waitForURL(/\/nutrition\?date=2026-12-08$/);
+      expect(await diaryEntries(user)).toEqual(entries);
+      expect(other.errors).toEqual([]);
+      await other.close();
       expect(errors).toEqual([]);
       await close();
     });
@@ -213,6 +229,35 @@ describe.skipIf(stack === undefined)(
           source: 'ai_photo',
           nutrients: expect.objectContaining({ energyKcal: 70 }),
         }),
+      ]);
+      expect(errors).toEqual([]);
+      await close();
+    });
+
+    it('saves after a refused write once its cause is fixed', async () => {
+      const user = await newUser();
+      const { page, errors, close } = await app.open(user);
+      await page.goto(`${app.origin()}/nutrition/recognize?date=${DATE}&meal=snack`);
+      await page.getByLabel('What did you eat?').fill('Pasta bake with salad');
+      await page.getByRole('button', { name: 'Recognise' }).click();
+      await page.getByRole('button', { name: 'Skip' }).click({ timeout: 30_000 });
+      await page.getByRole('heading', { name: 'Check the items' }).waitFor();
+      for (const name of ['Mixed salad', 'Salad dressing (vinaigrette)'])
+        await page.getByRole('group', { name, exact: true }).getByLabel('Add this item').uncheck();
+      await page.getByRole('group', { name: 'Pasta bake', exact: true }).getByLabel('Food').selectOption('estimate');
+
+      // The health data consent is withdrawn meanwhile: the write is refused and nothing is saved.
+      await app.call(user, 'PUT', '/me/consents/health_data', { granted: false, source: 'web' });
+      await page.getByRole('button', { name: 'Add to diary' }).click();
+      await page.getByRole('alert').waitFor();
+      await consent(user, 'health_data');
+      expect(await diaryEntries(user)).toEqual([]);
+
+      // Granted again, the same confirmation saves the entry.
+      await page.getByRole('button', { name: 'Add to diary' }).click();
+      await page.waitForURL(/\/nutrition\?date=2026-12-08$/);
+      expect(await diaryEntries(user)).toEqual([
+        expect.objectContaining({ meal: 'snack', name: 'Pasta bake', foodSource: null, source: 'ai_text' }),
       ]);
       expect(errors).toEqual([]);
       await close();

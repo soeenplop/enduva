@@ -5,7 +5,7 @@ import type {
   DiaryEntryData,
   DiaryMeal,
 } from '@enduva/api-client';
-import { type LoggableFood, type Nutrients, scaleNutrients, snapshot } from './diary';
+import { isDay, type LoggableFood, meals, type Nutrients, scaleNutrients, snapshot } from './diary';
 
 // The review step of an AI meal recognition (task 3.8c): per recognised item the user picks one of its catalog matches
 // or the AI's own estimate and sets the amount; confirming turns each kept item into a diary entry. Nothing is saved
@@ -92,4 +92,34 @@ export function stepOf(recognition: AiRecognition, skippedQuestions: boolean): S
   if (recognition.questions.length > 0 && !recognition.refined && recognition.answerable && !skippedQuestions)
     return 'questions';
   return 'review';
+}
+
+/** Where a recognition's entries go: fixed before its first write, so retries and reloads keep it. */
+export interface Destination {
+  readonly date: string;
+  readonly meal: DiaryMeal;
+}
+
+const destinationKey = (recognitionId: string) => `enduva.recognition.${recognitionId}.destination`;
+
+/** The destination stored for a recognition in this browser, if any (storage may be unavailable). */
+export function storedDestination(recognitionId: string): Destination | undefined {
+  try {
+    const value: unknown = JSON.parse(globalThis.localStorage.getItem(destinationKey(recognitionId)) ?? 'null');
+    if (typeof value !== 'object' || value === null) return undefined;
+    const { date, meal } = value as Record<string, unknown>;
+    return isDay(date) && typeof meal === 'string' && (meals as readonly string[]).includes(meal)
+      ? { date, meal: meal as DiaryMeal }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function storeDestination(recognitionId: string, destination: Destination): void {
+  try {
+    globalThis.localStorage.setItem(destinationKey(recognitionId), JSON.stringify(destination));
+  } catch {
+    // Without storage the destination holds while the page stays open.
+  }
 }
