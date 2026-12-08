@@ -127,8 +127,9 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     expect(await targets(user)).toMatchObject({
       date: DAY,
       missing: ['goal', 'birth_date', 'height', 'weight'],
-      target: null,
     });
+    expect((await targets(user)).target).toBeUndefined();
+    expect(await targets(user)).toMatchObject({});
     await putGoal(user, goalData());
     await setProfile(user);
     expect((await targets(user)).missing).toEqual(['weight']);
@@ -137,7 +138,7 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     expect((await targets(user)).missing).toEqual(['weight']);
     const next = await targets(user, '2026-12-06');
     expect(next).toMatchObject({ missing: [], weightKg: 80 });
-    expect(next.target).not.toBeNull();
+    expect(next.target).toBeDefined();
   });
 
   it('changes the targets after a logged activity and workout', async () => {
@@ -199,6 +200,43 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     expect(partial.bodyFatPercent).toBe(20);
     expect(partial.target!.trainingKcalAdded).toBe(340);
     expect(partial.target!.bmrKcal).toBe(Math.round(370 + 21.6 * 82 * 0.8));
+    // The reported parts add up exactly, and the macros stay within the total.
+    const { totalKcal, baseKcal, trainingKcalAdded, proteinG, fatG, carbsG } = partial.target!;
+    expect(totalKcal).toBe(baseKcal + trainingKcalAdded);
+    expect(proteinG * 4 + fatG * 9 + carbsG * 4).toBeLessThanOrEqual(totalKcal);
+  });
+
+  it('counts a HealthKit workout stored as both an activity and a strength workout once, as the workout', async () => {
+    const user = await newUser();
+    await setProfile(user);
+    await putGoal(user, goalData());
+    await addWeight(user, 80, '2026-12-01T07:00:00Z');
+    const uuid = randomUUID();
+    await push(user, 'workout', {
+      routineId: null,
+      title: 'Legs',
+      startedAt: `${DAY}T17:00:00.000Z`,
+      endedAt: `${DAY}T18:00:00.000Z`,
+      timeZone: 'Europe/Berlin',
+      notes: null,
+      source: 'watch',
+      recordingMode: 'watch_only',
+      healthkitSaveOwner: 'watch',
+      healthkitStatus: 'saved',
+      healthkitWorkoutUuid: uuid,
+      avgHeartRate: null,
+      maxHeartRate: null,
+      energyKcal: 300,
+      rpe: 7,
+    });
+    await push(
+      user,
+      'activity',
+      activityData({ startedAt: `${DAY}T17:00:00.000Z`, energyKcal: 320, externalId: uuid.toUpperCase() }),
+    );
+    const day = await targets(user);
+    expect(day.trainingSessions).toBe(1);
+    expect(day.target).toMatchObject({ trainingKcal: 300, trainingKcalAdded: 300 });
   });
 
   it('caps a protein target above the kcal target (#462)', async () => {

@@ -93,8 +93,8 @@ export type DailyNutritionTarget = z.output<typeof DailyNutritionTarget>;
 export const NutritionTargets = z
   .object({
     date: z.iso.date(),
-    missing: z.array(NutritionTargetInput).meta({ description: 'Empty when `target` is set' }),
-    target: DailyNutritionTarget.nullable().meta({ description: 'Null while anything is `missing`' }),
+    missing: z.array(NutritionTargetInput).meta({ description: 'Empty exactly when `target` is there' }),
+    target: DailyNutritionTarget.optional().meta({ description: 'Left out while anything is `missing`' }),
     weightKg: z.number().nullable().meta({ description: 'The latest weight on or before the day' }),
     bodyFatPercent: z
       .number()

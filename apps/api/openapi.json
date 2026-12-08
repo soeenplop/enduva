@@ -3495,7 +3495,7 @@
       "get": {
         "operationId": "getNutritionTargets",
         "summary": "The day’s kcal and macro targets",
-        "description": "Computed per request from the goal, the profile (sex, birth date, height), the latest weight and body fat on or before the day (body metrics) and the active energy of the day’s activities and strength workouts, so it changes when one of them does. A missing input leaves `target` null and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.",
+        "description": "Computed per request from the goal, the profile (sex, birth date, height), the latest weight and body fat on or before the day (body metrics) and the active energy of the day’s activities and strength workouts, so it changes when one of them does. A HealthKit activity that is the same HealthKit workout as a strength workout counts once. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.",
         "parameters": [
           {
             "in": "query",
@@ -14986,18 +14986,11 @@
             "items": {
               "$ref": "#/components/schemas/NutritionTargetInput"
             },
-            "description": "Empty when `target` is set"
+            "description": "Empty exactly when `target` is there"
           },
           "target": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/DailyNutritionTarget"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null while anything is `missing`"
+            "description": "Left out while anything is `missing`",
+            "$ref": "#/components/schemas/DailyNutritionTarget"
           },
           "weightKg": {
             "description": "The latest weight on or before the day",
@@ -15023,7 +15016,6 @@
         "required": [
           "date",
           "missing",
-          "target",
           "weightKg",
           "bodyFatPercent",
           "trainingSessions"

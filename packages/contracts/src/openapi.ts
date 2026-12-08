@@ -688,7 +688,7 @@ export const openApiDocument = createDocument(
           operationId: 'getNutritionTargets',
           summary: 'The day’s kcal and macro targets',
           description:
-            'Computed per request from the goal, the profile (sex, birth date, height), the latest weight and body fat on or before the day (body metrics) and the active energy of the day’s activities and strength workouts, so it changes when one of them does. A missing input leaves `target` null and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.',
+            'Computed per request from the goal, the profile (sex, birth date, height), the latest weight and body fat on or before the day (body metrics) and the active energy of the day’s activities and strength workouts, so it changes when one of them does. A HealthKit activity that is the same HealthKit workout as a strength workout counts once. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.',
           requestParams: { query: NutritionTargetsQuery },
           responses: {
             '200': json('The targets', NutritionTargets, z.object({ 'Cache-Control': noStore })),

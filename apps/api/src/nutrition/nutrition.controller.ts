@@ -7,7 +7,13 @@ import {
   NutritionTargetsQuery,
 } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
-import { DEFAULT_MACRO_SPLIT, dailyTarget, type NutritionGoal as DomainGoal, type Sex } from '@enduva/domain';
+import {
+  DEFAULT_MACRO_SPLIT,
+  dailyTarget,
+  macroTargets,
+  type NutritionGoal as DomainGoal,
+  type Sex,
+} from '@enduva/domain';
 import { sql } from 'drizzle-orm';
 
 import { assertHealthDataConsent } from '../consent/consent.js';
@@ -62,19 +68,37 @@ function domainGoal(row: GoalRow): DomainGoal {
   };
 }
 
+/**
+ * UTC bounds around a local day that hold for every offset (−12 h to +14 h, padded to ±14 h), independent of the
+ * session time zone: they only narrow the index scan, the exact check is each record's own local day.
+ */
+const dayStartUtc = (day: string) => sql`((${day}::date::timestamp - interval '14 hours') at time zone 'UTC')`;
+const dayEndUtc = (day: string) => sql`((${day}::date::timestamp + interval '38 hours') at time zone 'UTC')`;
+
 /** The latest live value of a body metric whose local day is on or before `day`. */
 const latestMetric = (kind: 'weight' | 'body_fat', day: string) =>
   sql`(select m.value from app.body_metrics m
-       where m.deleted_at is null and m.kind = ${kind} and m.measured_at < ${day}::date + 2
+       where m.deleted_at is null and m.kind = ${kind} and m.measured_at < ${dayEndUtc(day)}
          and app.local_date(m.measured_at, m.time_zone) <= ${day}::date
        order by m.measured_at desc, m.id limit 1)`;
 
-/** Active energy of the day's live activities and strength workouts, by their local day. */
-const trainingOn = (table: 'activities' | 'workouts', day: string) =>
-  sql`select t.energy_kcal::float8 as kcal from ${sql.raw(`app.${table}`)} t
-      where t.deleted_at is null and t.energy_kcal is not null
-        and t.started_at >= ${day}::date - 1 and t.started_at < ${day}::date + 2
-        and app.local_date(t.started_at, t.time_zone) = ${day}::date`;
+/** Live records of `table` whose local day is `day`. */
+const onDay = (day: string) =>
+  sql`t.deleted_at is null and t.energy_kcal is not null
+      and t.started_at >= ${dayStartUtc(day)} and t.started_at < ${dayEndUtc(day)}
+      and app.local_date(t.started_at, t.time_zone) = ${day}::date`;
+
+/**
+ * Active energy of the day's strength workouts and activities. A HealthKit activity that is the same HealthKit
+ * workout as a strength workout (its external id is the workout's HealthKit UUID) counts once, as the workout.
+ */
+const trainingOn = (day: string) =>
+  sql`select t.energy_kcal::float8 as kcal from app.workouts t where ${onDay(day)}
+      union all
+      select t.energy_kcal::float8 as kcal from app.activities t where ${onDay(day)}
+        and not (t.source = 'healthkit' and exists (
+          select from app.workouts w
+          where w.deleted_at is null and w.healthkit_workout_uuid::text = lower(t.external_id)))`;
 
 /**
  * Nutrition goal and daily targets (task 3.5). The goal is one row per user, REST only. The targets are computed per
@@ -146,9 +170,7 @@ export class NutritionController {
       sql`select ${latestMetric('weight', date)} as "weightKg", ${latestMetric('body_fat', date)} as "bodyFatPercent"`,
     );
     const { weightKg, bodyFatPercent } = body[0]!;
-    const { rows: sessions } = await tx.execute<{ kcal: number }>(
-      sql`${trainingOn('activities', date)} union all ${trainingOn('workouts', date)}`,
-    );
+    const { rows: sessions } = await tx.execute<{ kcal: number }>(trainingOn(date));
     const trainingKcal = sessions.map((row) => row.kcal);
 
     const missing: NutritionTargetInput[] = [];
@@ -158,9 +180,9 @@ export class NutritionController {
     if (weightKg === null) missing.push('weight');
 
     const base = { date, missing, weightKg, bodyFatPercent, trainingSessions: trainingKcal.length };
-    if (goal === undefined || profile.birthDate === null || profile.heightCm === null || weightKg === null)
-      return { ...base, target: null };
+    if (goal === undefined || profile.birthDate === null || profile.heightCm === null || weightKg === null) return base;
 
+    const goalInput = domainGoal(goal);
     const target = dailyTarget(
       {
         sex: profile.sex,
@@ -169,23 +191,28 @@ export class NutritionController {
         ageYears: ageOn(profile.birthDate, date),
         bodyFatFraction: bodyFatPercent === null ? null : bodyFatPercent / 100,
       },
-      domainGoal(goal),
+      goalInput,
       trainingKcal,
     );
     const training = trainingKcal.reduce((sum, kcal) => sum + kcal, 0);
+    // The parts are rounded and the total is their sum, so the reported numbers add up exactly; the macros are split
+    // from that total and rounded down, so they never exceed it either.
+    const baseKcal = Math.round(target.baseKcal);
+    const trainingKcalAdded = Math.round(target.trainingKcalAdded);
+    const totalKcal = baseKcal + trainingKcalAdded;
+    const macros = macroTargets(totalKcal, weightKg, goalInput.macroSplit);
     return {
       ...base,
       target: {
-        totalKcal: Math.round(target.totalKcal),
-        baseKcal: Math.round(target.baseKcal),
+        totalKcal,
+        baseKcal,
         bmrKcal: Math.round(target.bmrKcal),
         trainingKcal: Math.round(training),
-        trainingKcalAdded: Math.round(target.trainingKcalAdded),
-        // Rounded down, so the rounded macros never exceed the rounded total either.
-        proteinG: Math.floor(target.proteinG),
-        fatG: Math.floor(target.fatG),
-        carbsG: Math.floor(target.carbsG),
-        proteinCapped: target.proteinCapped,
+        trainingKcalAdded,
+        proteinG: Math.floor(macros.proteinG),
+        fatG: Math.floor(macros.fatG),
+        carbsG: Math.floor(macros.carbsG),
+        proteinCapped: macros.proteinCapped,
       },
     };
   }

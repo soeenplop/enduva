@@ -3585,10 +3585,14 @@ extension Components {
         public struct NutritionTargets: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/NutritionTargets/date`.
             public var date: Swift.String
-            /// Empty when `target` is set
+            /// Empty exactly when `target` is there
             ///
             /// - Remark: Generated from `#/components/schemas/NutritionTargets/missing`.
             public var missing: [Components.Schemas.NutritionTargetInput]
+            /// Left out while anything is `missing`
+            ///
+            /// - Remark: Generated from `#/components/schemas/NutritionTargets/target`.
+            public var target: Components.Schemas.DailyNutritionTarget?
             /// The latest weight on or before the day
             ///
             /// - Remark: Generated from `#/components/schemas/NutritionTargets/weightKg`.
@@ -3605,19 +3609,22 @@ extension Components {
             ///
             /// - Parameters:
             ///   - date:
-            ///   - missing: Empty when `target` is set
+            ///   - missing: Empty exactly when `target` is there
+            ///   - target: Left out while anything is `missing`
             ///   - weightKg: The latest weight on or before the day
             ///   - bodyFatPercent: The latest body fat on or before the day; switches BMR to Katch–McArdle
             ///   - trainingSessions: Activities and workouts of the day with an energy value
             public init(
                 date: Swift.String,
                 missing: [Components.Schemas.NutritionTargetInput],
+                target: Components.Schemas.DailyNutritionTarget? = nil,
                 weightKg: Swift.Double? = nil,
                 bodyFatPercent: Swift.Double? = nil,
                 trainingSessions: Swift.Int
             ) {
                 self.date = date
                 self.missing = missing
+                self.target = target
                 self.weightKg = weightKg
                 self.bodyFatPercent = bodyFatPercent
                 self.trainingSessions = trainingSessions
@@ -3625,6 +3632,7 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case date
                 case missing
+                case target
                 case weightKg
                 case bodyFatPercent
                 case trainingSessions
