@@ -73,6 +73,43 @@ export const HevyExerciseTemplate = z.looseObject({
 });
 export type HevyExerciseTemplate = z.output<typeof HevyExerciseTemplate>;
 
+// A routine's target sets and exercises (GET /v1/routines). Hevy's routine schema lists no notes or RPE, but its
+// write schema has routine notes: both are read when present.
+export const HevyRoutineSet = z.looseObject({
+  index: z.number(),
+  type: z.string(),
+  weight_kg: num,
+  reps: num,
+  rep_range: z.looseObject({ start: num, end: num }).nullish(),
+  distance_meters: num,
+  duration_seconds: num,
+  rpe: num,
+  /** Steps or floors of a stair machine set: nothing in Enduva holds them. */
+  custom_metric: num,
+});
+export type HevyRoutineSet = z.output<typeof HevyRoutineSet>;
+
+export const HevyRoutineExercise = z.looseObject({
+  index: z.number(),
+  title: z.string(),
+  rest_seconds: num,
+  notes: z.string().nullish(),
+  exercise_template_id: id,
+  superset_id: num,
+  sets: z.array(HevyRoutineSet),
+});
+export type HevyRoutineExercise = z.output<typeof HevyRoutineExercise>;
+
+export const HevyRoutine = z.looseObject({
+  id,
+  title: z.string().nullish(),
+  folder_id: num,
+  notes: z.string().nullish(),
+  updated_at: z.iso.datetime({ offset: true }),
+  exercises: z.array(HevyRoutineExercise),
+});
+export type HevyRoutine = z.output<typeof HevyRoutine>;
+
 export const HevyWorkoutEvent = z.union([
   z.looseObject({ type: z.literal('updated'), workout: HevyWorkout }),
   z.looseObject({ type: z.literal('deleted'), id }),
@@ -82,8 +119,9 @@ export type HevyWorkoutEvent = z.output<typeof HevyWorkoutEvent>;
 const page = { page: z.int(), page_count: z.int() };
 const WorkoutPage = z.looseObject({ ...page, workouts: z.array(HevyWorkout) });
 const EventPage = z.looseObject({ ...page, events: z.array(HevyWorkoutEvent) });
+const RoutinePage = z.looseObject({ ...page, routines: z.array(HevyRoutine) });
 
-/** Hevy's largest page of workouts and of workout events. */
+/** Hevy's largest page of workouts, workout events and routines. */
 export const HEVY_PAGE_SIZE = 10;
 
 export class HevyApi {
@@ -110,6 +148,11 @@ export class HevyApi {
     const query = new URLSearchParams({ page: String(pageNumber), pageSize: String(HEVY_PAGE_SIZE) });
     query.set('since', since.toISOString());
     return this.get(`/v1/workouts/events?${query.toString()}`, EventPage);
+  }
+
+  /** One page (from 1) of the user's routines. */
+  routines(pageNumber: number) {
+    return this.get(`/v1/routines?page=${pageNumber}&pageSize=${HEVY_PAGE_SIZE}`, RoutinePage);
   }
 
   exerciseTemplate(templateId: string) {

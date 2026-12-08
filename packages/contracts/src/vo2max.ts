@@ -33,7 +33,9 @@ export const VO2MAX_MAX_DAYS = 731;
 export const Vo2maxQuery = z
   .strictObject({
     from: day.meta({ description: 'First day (inclusive)' }),
-    to: day.meta({ description: `Last day (inclusive), at most ${VO2MAX_MAX_DAYS} days after \`from\`` }),
+    to: day.meta({
+      description: `Last day (inclusive), at most ${VO2MAX_MAX_DAYS - 1} days after \`from\` (${VO2MAX_MAX_DAYS} days in all)`,
+    }),
   })
   .refine(
     ({ from, to }) => from <= to && Date.parse(to) - Date.parse(from) < VO2MAX_MAX_DAYS * 86_400_000,

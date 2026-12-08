@@ -11,6 +11,7 @@ import {
   type HevyConnectResult,
   type HevyDisconnectResult,
 } from './hevy.functions';
+import { HevyRoutineImportPanel } from './HevyRoutineImport';
 
 /** The Hevy connection of one account, keyed by it so one account's state never renders for another. */
 export const hevyQuery = (userId: string) =>
@@ -188,7 +189,12 @@ export function HevySection({ userId }: Readonly<{ userId: string }>) {
           <CopyRow label={m.hevy_webhook_url()} value={status.webhookUrl} />
           {authorization === undefined ? (
             <>
-              <p className="text-small text-muted">{m.hevy_webhook_token_hidden()}</p>
+              {hevyKeyFormShown(status, reconnecting) ? (
+                // The key form above is already open (refused key or reconnecting), so point there.
+                <p className="text-small text-muted">{m.hevy_webhook_token_hidden_form()}</p>
+              ) : (
+                <p className="text-small text-muted">{m.hevy_webhook_token_hidden()}</p>
+              )}
               {!hevyKeyFormShown(status, reconnecting) && (
                 <button
                   type="button"
@@ -211,6 +217,10 @@ export function HevySection({ userId }: Readonly<{ userId: string }>) {
             </>
           )}
         </div>
+      )}
+
+      {status?.connected === true && hevySyncState(status) !== 'key_invalid' && (
+        <HevyRoutineImportPanel userId={userId} />
       )}
 
       {status?.connected === true &&

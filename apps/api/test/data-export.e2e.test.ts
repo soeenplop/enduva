@@ -110,6 +110,10 @@ describe.skipIf(auth === undefined)('data export (e2e, local Supabase)', () => {
     await admin.execute(
       sql`insert into app.hevy_exercises (user_id, template_id, exercise_id) values (${userId}, '79D0BB3A', gen_random_uuid())`,
     );
+    await admin.execute(
+      sql`insert into app.hevy_routines (user_id, hevy_routine_id, routine_id, routine_version, hevy_updated_at)
+          values (${userId}, 'hevy-routine-1', gen_random_uuid(), 1, now())`,
+    );
     const encoder = new TextEncoder();
     await deps.storage.upload(FILES_BUCKET, `${userId}/a.txt`, encoder.encode(`a of ${userId}`), 'text/plain');
     await deps.storage.upload(

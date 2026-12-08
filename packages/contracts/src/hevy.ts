@@ -57,3 +57,36 @@ export const HevyConnection = z
   })
   .meta({ id: 'HevyConnection' });
 export type HevyConnection = z.output<typeof HevyConnection>;
+
+/**
+ * What an import drops of a Hevy routine because Enduva routines can't hold it. `custom_metric`: steps or floors of a
+ * stair machine set. `folder`: the Hevy folder (imported routines are unfiled). `limits`: exercises or sets beyond
+ * Enduva's 50, or a rest over an hour.
+ */
+export const hevyRoutineDrops = ['custom_metric', 'folder', 'limits'] as const;
+export type HevyRoutineDrop = (typeof hevyRoutineDrops)[number];
+
+const routineName = z.string().meta({ description: 'The routine’s name in Hevy' });
+
+export const HevyRoutineImport = z
+  .strictObject({
+    created: z.int().min(0).meta({ description: 'Hevy routines imported as new Enduva routines' }),
+    updated: z.int().min(0).meta({ description: 'Routines changed in Hevy since the last import and updated' }),
+    unchanged: z.int().min(0).meta({ description: 'Routines unchanged in Hevy since the last import' }),
+    skipped: z
+      .array(
+        z.strictObject({
+          name: routineName,
+          reason: z.enum(['edited', 'deleted']).meta({
+            description:
+              '`edited`: changed in Enduva since the last import, so the Hevy changes are not applied. `deleted`: deleted in Enduva, so it stays deleted',
+          }),
+        }),
+      )
+      .meta({ description: 'Routines changed in Hevy whose Enduva routine was left alone' }),
+    dropped: z
+      .array(z.strictObject({ name: routineName, features: z.array(z.enum(hevyRoutineDrops)).min(1) }))
+      .meta({ description: 'Created or updated routines with Hevy features Enduva routines can’t hold' }),
+  })
+  .meta({ id: 'HevyRoutineImport' });
+export type HevyRoutineImport = z.output<typeof HevyRoutineImport>;

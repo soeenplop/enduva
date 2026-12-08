@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, check, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { profiles } from './account.js';
 import { app } from './app.js';
@@ -87,5 +87,31 @@ export const hevyExercises = app.table(
   (t) => [
     primaryKey({ columns: [t.userId, t.templateId] }),
     check('hevy_exercises_template_id_check', sql`length(${t.templateId}) between 1 and 100`),
+  ],
+);
+
+/**
+ * Which Enduva routine each Hevy routine became (#487), the Hevy version it was imported at, and the routine's version
+ * the import wrote: a routine whose version moved on was edited in Enduva, and the next import leaves it alone. No
+ * foreign key, like `hevy_workouts`: a routine the user deleted stays deleted.
+ */
+export const hevyRoutines = app.table(
+  'hevy_routines',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => profiles.userId, { onDelete: 'cascade' }),
+    hevyRoutineId: text('hevy_routine_id').notNull(),
+    routineId: uuid('routine_id').notNull(),
+    /** The routine's `version` right after the import wrote it. */
+    routineVersion: bigint('routine_version', { mode: 'number' }).notNull(),
+    /** Hevy's `updated_at` of the imported version. */
+    hevyUpdatedAt: timestamptz('hevy_updated_at').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.hevyRoutineId] }),
+    check('hevy_routines_hevy_routine_id_check', sql`length(${t.hevyRoutineId}) between 1 and 100`),
   ],
 );

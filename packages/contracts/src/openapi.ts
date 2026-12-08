@@ -53,7 +53,7 @@ import {
 import { Exercise, ExerciseCreate, ExerciseList, ExerciseListQuery, ExerciseUpdate } from './exercise.js';
 import { Food, FoodQuery, FoodSearchQuery, FoodSearchResult, FoodSource } from './food.js';
 import { HealthStatus } from './health.js';
-import { HevyConnect, HevyConnection, HevyStatus } from './hevy.js';
+import { HevyConnect, HevyConnection, HevyRoutineImport, HevyStatus } from './hevy.js';
 import { AccountDeletion, Me, MeUpdate } from './me.js';
 import {
   MedicationPeriod,
@@ -362,7 +362,7 @@ export const openApiDocument = createDocument(
           operationId: 'sendContactMessage',
           summary: "Send a message through the landing page's contact form",
           description:
-            "Public, JSON-only, for the landing page's origin (CORS). Checks the Turnstile token (bound to the `contact` action and configured landing hostnames), then mails the message to the operator via Resend with `Reply-To` set to `email`. Enduva's database and logs never store the message (delivery logs remain subject to Resend's provider retention). A filled-in honeypot (`website`) is answered like a delivery but dropped. Limited to a few requests per client IP.",
+            "Public, JSON-only, for the landing page's origin (CORS). Checks the Turnstile token (bound to the `contact` action and configured landing hostnames), then mails the message to the operator via Resend with `Reply-To` set to `email`. Enduva's database and logs never store the message; Resend keeps its delivery logs and the message content under its own provider retention terms (typically up to 30 days). A filled-in honeypot (`website`) is answered like a delivery but dropped. Limited to a few requests per client IP.",
           security: [],
           requestBody: { required: true, content: { 'application/json': { schema: ContactMessage } } },
           responses: {
@@ -485,6 +485,25 @@ export const openApiDocument = createDocument(
           responses: {
             '204': { description: 'Disconnected. No body', headers: z.object({ 'Cache-Control': noStore }) },
             ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/integrations/hevy/routines/import': {
+        post: {
+          operationId: 'importHevyRoutines',
+          summary: 'Import the user’s routines from Hevy',
+          description:
+            'Reads every routine from Hevy with the stored key and creates or updates the Enduva routines, matching each by its Hevy id: importing again creates no duplicates. A routine edited or deleted in Enduva since its last import is left alone and listed in `skipped`. Exercises map like the workout import’s; one the library lacks becomes a custom exercise. Routines are training plans, not health data: no consent needed.',
+          responses: {
+            '200': json('Imported', HevyRoutineImport, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`hevy_key_invalid`: Hevy refused the stored key: connect again'),
+            '409': problem(
+              '`hevy_not_connected`: connect Hevy first. `hevy_routine_limit`: more than 1,000 routines in Hevy, nothing imported',
+            ),
+            ...authenticatedErrors,
+            '503': problem(
+              '`hevy_unavailable` (also when Hevy’s routine pages don’t add up), `database_unavailable` or `auth_unavailable`',
+            ),
           },
         },
       },

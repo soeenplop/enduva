@@ -3,7 +3,7 @@
 // `serverErrors` middleware reports it; a local HTTP server stands in for GlitchTip and receives the envelope.
 import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { createServer } from 'node:http';
+import { createServer, request as httpRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
@@ -61,7 +61,8 @@ beforeAll(async () => {
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   throw new Error('server.mjs did not start within 15 s');
-});
+  // Above the 15 s start-up polling, so a slow start fails with the message above.
+}, 20_000);
 
 afterAll(() => {
   child.kill();
@@ -79,7 +80,8 @@ it('reports a failing server function from a real request, scrubbed', async () =
   expect(sent).toContain('"service":"web"');
   expect(sent).toContain('"user":{"ip_address":null}');
   for (const leak of ['TURNSTILE', 'runner-7f3', '81.4729']) expect(sent).not.toContain(leak);
-});
+  // Above the 10 s envelope polling, so a slow envelope fails with the assertions above.
+}, 15_000);
 
 it("forwards the browser SDK's envelopes from the same-origin tunnel to GlitchTip", async () => {
   const envelope = `${JSON.stringify({ dsn })}\n{"type":"event"}\n{"message":"tunnel-probe"}`;
@@ -88,4 +90,28 @@ it("forwards the browser SDK's envelopes from the same-origin tunnel to GlitchTi
   expect(bodies).toContain(envelope);
   expect(paths).toContain('/api/7/envelope/?sentry_key=public');
   expect((await fetch(`${web}/relay`)).status).toBe(405);
+});
+
+it('answers 413 to an oversized chunked upload to the tunnel', async () => {
+  // Chunked, no Content-Length: the server stops reading at the cap, and the 413 must still reach the client.
+  const status = await new Promise<number>((resolve, reject) => {
+    const req = httpRequest(`${web}/relay`, { method: 'POST' }, (res) => {
+      res.resume();
+      resolve(res.statusCode ?? 0);
+    });
+    req.on('error', reject);
+    req.write(`${JSON.stringify({ dsn })}\n{"type":"event"}\n`);
+    const chunk = ' '.repeat(64 * 1024);
+    let sent = 0;
+    const pump = () => {
+      while (sent < 2 * 1024 * 1024) {
+        sent += chunk.length;
+        if (!req.write(chunk)) return void req.once('drain', pump);
+      }
+      req.end();
+    };
+    pump();
+  });
+  expect(status).toBe(413);
+  expect(bodies.some((body) => body.length > 1024 * 1024)).toBe(false);
 });

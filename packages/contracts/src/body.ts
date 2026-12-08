@@ -61,7 +61,9 @@ export const BODY_METRICS_MAX_DAYS = 731;
 
 const range = {
   from: day.meta({ description: 'First local day (inclusive)' }),
-  to: day.meta({ description: `Last local day (inclusive), at most ${BODY_METRICS_MAX_DAYS} days after \`from\`` }),
+  to: day.meta({
+    description: `Last local day (inclusive), at most ${BODY_METRICS_MAX_DAYS - 1} days after \`from\` (${BODY_METRICS_MAX_DAYS} days in all)`,
+  }),
 };
 const validRange = ({ from, to }: { from: string; to: string }) =>
   from <= to && Date.parse(to) - Date.parse(from) < BODY_METRICS_MAX_DAYS * 86_400_000;

@@ -25,11 +25,16 @@ done
 # Hold back every migration production hasn't applied, and the seeds: seed.sql needs the roles of the first migration,
 # and the fixtures in supabase/seeds/ are written for the candidate's schema, not production's.
 held="$(mktemp -d)"
-# Puts back whatever has been moved so far, so it is safe at any point, including after a partial move.
+# Puts back whatever has been moved so far, so it is safe at any point, including after a partial move. It tries every
+# move and fails if any of them failed, so a broken restore can't go unnoticed.
 restore() {
-  find "$held" -maxdepth 1 -name '*.sql' -exec mv {} supabase/migrations/ \;
-  if [ -e "$held/seed" ]; then mv -f "$held/seed" supabase/seed.sql; fi
-  if [ -e "$held/seeds" ]; then mv "$held/seeds" supabase/seeds; fi
+  local file status=0
+  for file in "$held"/*.sql; do
+    if [ -e "$file" ]; then mv "$file" supabase/migrations/ || status=1; fi
+  done
+  if [ -e "$held/seed" ]; then mv -f "$held/seed" supabase/seed.sql || status=1; fi
+  if [ -e "$held/seeds" ]; then mv "$held/seeds" supabase/seeds || status=1; fi
+  return "$status"
 }
 trap restore EXIT
 mv supabase/seed.sql "$held/seed"

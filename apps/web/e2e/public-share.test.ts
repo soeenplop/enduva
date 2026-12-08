@@ -371,7 +371,18 @@ describe.skipIf(stack === undefined)(
       await zonesSection.getByLabel('Radius (m)').fill('250');
       await zonesSection.getByRole('button', { name: 'Create zone' }).click();
       await zonesSection.getByText('Temp work zone').waitFor();
-      await zonesSection.locator('li', { hasText: 'Temp work zone' }).getByRole('button', { name: 'Delete' }).click();
+      const tempDelete = zonesSection
+        .locator('li', { hasText: 'Temp work zone' })
+        .getByRole('button', { name: 'Delete' });
+      // The confirmation takes keyboard focus and Cancel hands it back to the row's Delete button (#348).
+      await tempDelete.click();
+      const cancel = zonesSection.getByRole('alertdialog').getByRole('button', { name: 'Cancel' });
+      await cancel.waitFor();
+      expect(await cancel.evaluate((button) => button === document.activeElement)).toBe(true);
+      await owner.page.keyboard.press('Enter');
+      await zonesSection.getByRole('alertdialog').waitFor({ state: 'detached' });
+      expect(await tempDelete.evaluate((button) => button === document.activeElement)).toBe(true);
+      await tempDelete.click();
       // Deleting asks first (#343): only the confirm button sends the DELETE.
       await zonesSection.getByRole('button', { name: 'Delete zone' }).click();
       await zonesSection.getByRole('status').filter({ hasText: 'Privacy zone removed.' }).waitFor();

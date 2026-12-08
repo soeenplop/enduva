@@ -6,6 +6,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { readClaims } from './claims';
 import * as gotrue from './gotrue.server';
 import { serverErrors, sessionMiddleware } from './middleware';
+import { applyProfileLocale } from './locale.server';
 import { beginOAuth } from './oauth.server';
 import { type AuthOutcome, emailFlowOutcome, fail, linkOutcome, ok, signInOutcome, signUpOutcome } from './outcomes';
 import { dropSession, endedLocally, endSession, hasLogin, startLogin } from './session.server';
@@ -28,9 +29,15 @@ async function endAtAuth(session: gotrue.AuthSession, reason: string): Promise<v
   );
 }
 
-/** Starts the login, or ends the new session at Auth if its cookie would be too large (false). */
+/**
+ * Starts the login in the profile's language, or ends the new session at Auth if its cookie would be too large
+ * (false).
+ */
 async function keepLogin(session: gotrue.AuthSession): Promise<boolean> {
-  if (await startLogin(session)) return true;
+  if (await startLogin(session)) {
+    await applyProfileLocale(session.accessToken);
+    return true;
+  }
   await endAtAuth(session, 'oversized');
   return false;
 }
