@@ -1,30 +1,33 @@
 import EnduvaKit
 import SwiftUI
 
-/// The measured active energy behind a target that measures activity energy (#496): today, the window's average and
-/// the share counted, or which days have no data yet.
+/// The measured active energy behind a target that measures activity energy (#496): the target's day (`isToday`
+/// names it today), the window's average and the share counted, or which days have no data yet.
 struct ActiveEnergyLine: View {
     let active: MeasuredActiveEnergy
+    let isToday: Bool
 
     var body: some View {
-        Group {
-            if active.averageKcal == nil {
-                Text("nutrition.targets.active.none")
-            } else if active.todayKcal == nil {
-                // Earlier days have data, the target's day none yet: not a measured zero.
-                Text(
-                    "nutrition.targets.active.noToday \(kcal(active.averageKcal)) \(active.windowDays) \(percent) \(kcal(active.creditedKcal))"
-                )
-            } else if active.windowDays == 1 {
-                Text("nutrition.targets.active.today \(kcal(active.todayKcal)) \(percent) \(kcal(active.creditedKcal))")
-            } else {
-                Text(
-                    "nutrition.targets.active.window \(kcal(active.todayKcal)) \(kcal(active.averageKcal)) \(active.windowDays) \(percent) \(kcal(active.creditedKcal))"
-                )
-            }
+        text.font(.footnote).foregroundStyle(Palette.muted)
+            .accessibilityIdentifier("nutrition.targets.active")
+    }
+
+    private var text: Text {
+        let (day, average, credited) = (kcal(active.todayKcal), kcal(active.averageKcal), kcal(active.creditedKcal))
+        let days = active.windowDays
+        if active.averageKcal == nil { return Text("nutrition.targets.active.none") }
+        // Earlier days have data, the target's day none yet: not a measured zero.
+        if active.todayKcal == nil {
+            return Text("nutrition.targets.active.noDay \(average) \(days) \(percent) \(credited)")
         }
-        .font(.footnote).foregroundStyle(Palette.muted)
-        .accessibilityIdentifier("nutrition.targets.active")
+        if days == 1 {
+            return isToday
+                ? Text("nutrition.targets.active.today \(day) \(percent) \(credited)")
+                : Text("nutrition.targets.active.day \(day) \(percent) \(credited)")
+        }
+        return isToday
+            ? Text("nutrition.targets.active.window \(day) \(average) \(days) \(percent) \(credited)")
+            : Text("nutrition.targets.active.windowDay \(day) \(average) \(days) \(percent) \(credited)")
     }
 
     private var percent: String { active.share.formatted(.percent.precision(.fractionLength(0))) }

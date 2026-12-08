@@ -3741,19 +3741,36 @@
         }
       }
     },
-    "nutrition.targets.active.noToday %@ %lld %@ %@" : {
-      "comment" : "Diary: no measured active calories for the day yet, but earlier days of the window have some: the average per day over the window's days, the share counted (e.g. 70 %) and the kcal it adds.",
+    "nutrition.targets.active.day %@ %@ %@" : {
+      "comment" : "Diary, a past day: its measured active calories (kcal), the share counted (e.g. 70 %) and the kcal it adds.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aktivkalorien: heute noch keine aufgezeichnet, %1$@ kcal pro Tag über %2$lld Tage; %3$@ angerechnet: +%4$@ kcal."
+            "value" : "Aktivkalorien an diesem Tag: %1$@ kcal; %2$@ angerechnet: +%3$@ kcal."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Active calories: none recorded yet today, %1$@ kcal per day over %2$lld days; %3$@ counted: +%4$@ kcal."
+            "value" : "Active calories on this day: %1$@ kcal; %2$@ counted: +%3$@ kcal."
+          }
+        }
+      }
+    },
+    "nutrition.targets.active.noDay %@ %lld %@ %@" : {
+      "comment" : "Diary: no measured active calories for the shown day yet, but earlier days of the window have some: the average per day over the window's days, the share counted (e.g. 70 %) and the kcal it adds.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivkalorien: für diesen Tag noch keine aufgezeichnet, %1$@ kcal pro Tag über %2$lld Tage; %3$@ angerechnet: +%4$@ kcal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active calories: none recorded for this day yet, %1$@ kcal per day over %2$lld days; %3$@ counted: +%4$@ kcal."
           }
         }
       }
@@ -3805,6 +3822,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Active calories: %1$@ kcal today, %2$@ kcal per day over %3$lld days; %4$@ counted: +%5$@ kcal."
+          }
+        }
+      }
+    },
+    "nutrition.targets.active.windowDay %@ %@ %lld %@ %@" : {
+      "comment" : "Diary, a past day: its measured active calories and the average over the window's days, the share counted (e.g. 70 %) and the kcal it adds.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivkalorien: %1$@ kcal an diesem Tag, %2$@ kcal pro Tag über %3$lld Tage; %4$@ angerechnet: +%5$@ kcal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active calories: %1$@ kcal on this day, %2$@ kcal per day over %3$lld days; %4$@ counted: +%5$@ kcal."
           }
         }
       }
