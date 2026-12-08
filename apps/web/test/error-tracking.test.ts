@@ -3,7 +3,7 @@
 // `serverErrors` middleware reports it; a local HTTP server stands in for GlitchTip and receives the envelope.
 import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { createServer } from 'node:http';
+import { createServer, request as httpRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
@@ -90,4 +90,28 @@ it("forwards the browser SDK's envelopes from the same-origin tunnel to GlitchTi
   expect(bodies).toContain(envelope);
   expect(paths).toContain('/api/7/envelope/?sentry_key=public');
   expect((await fetch(`${web}/relay`)).status).toBe(405);
+});
+
+it('answers 413 to an oversized chunked upload to the tunnel', async () => {
+  // Chunked, no Content-Length: the server stops reading at the cap, and the 413 must still reach the client.
+  const status = await new Promise<number>((resolve, reject) => {
+    const req = httpRequest(`${web}/relay`, { method: 'POST' }, (res) => {
+      res.resume();
+      resolve(res.statusCode ?? 0);
+    });
+    req.on('error', reject);
+    req.write(`${JSON.stringify({ dsn })}\n{"type":"event"}\n`);
+    const chunk = ' '.repeat(64 * 1024);
+    let sent = 0;
+    const pump = () => {
+      while (sent < 2 * 1024 * 1024) {
+        sent += chunk.length;
+        if (!req.write(chunk)) return void req.once('drain', pump);
+      }
+      req.end();
+    };
+    pump();
+  });
+  expect(status).toBe(413);
+  expect(bodies.some((body) => body.length > 1024 * 1024)).toBe(false);
 });
