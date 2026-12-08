@@ -1,6 +1,7 @@
 // Runs a versioned prompt for a user through the egress gate (task 1.8): resolves the feature's model from the
 // registry, sends the rendered prompt and validates the structured output. Invalid output is retried once, then
-// `AiOutputInvalid` is thrown (02-architecture → AI architecture → Structured outputs). A run that sent anything is
+// `AiOutputInvalid` is thrown (02-architecture → AI architecture → Structured outputs). A prompt with an image (a meal
+// photo) is sent once only: its invalid output is not retried, so the image never goes out twice. A run that sent anything is
 // recorded in `app.ai_usage` in the same transaction, with the known usage of every attempt, also when it fails (invalid
 // output twice, a transport error or a timeout after the request may have reached the provider).
 import type { Database, Transaction } from '@enduva/db';
@@ -124,7 +125,19 @@ async function generate<Output>(
       const result = await generateText({
         model,
         system: messages.system,
-        prompt: messages.prompt,
+        ...(messages.image === undefined
+          ? { prompt: messages.prompt }
+          : {
+              messages: [
+                {
+                  role: 'user' as const,
+                  content: [
+                    { type: 'text' as const, text: messages.prompt },
+                    { type: 'file' as const, mediaType: messages.image.mediaType, data: messages.image.data },
+                  ],
+                },
+              ],
+            }),
         output: Output.object({ schema }),
         abortSignal: AbortSignal.timeout(AI_CALL_TIMEOUT_MS),
         // At most two sends per run: the structured-output retry below, no transport retries on top.
@@ -141,7 +154,7 @@ async function generate<Output>(
     } catch (error) {
       if (!NoObjectGeneratedError.isInstance(error)) throw error;
       add(error.usage);
-      if (attempt === 2) throw new AiOutputInvalid();
+      if (attempt === 2 || messages.image !== undefined) throw new AiOutputInvalid();
     }
   }
 }

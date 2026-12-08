@@ -34,6 +34,8 @@ export const EXPORTED_TABLES = [
   'activity_shares',
   'activity_analyses',
   'ai_usage',
+  // Food recognitions (task 3.8a); a photo still in the `meal-photos` bucket (at most 3 hours) is exported as an object.
+  'ai_recognitions',
   // Tombstones included, like activities.
   'routine_folders',
   'routines',

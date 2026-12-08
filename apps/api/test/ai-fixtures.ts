@@ -1,6 +1,7 @@
 // Recorded fixtures for AI calls (task 1.8): tests never call a provider. A recording holds the exact request a prompt
 // renders and the model responses to replay. The replaying model fails a call whose request differs from the
 // recording, so changing a prompt without a new version and recording shows up as a failing test.
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { MockLanguageModelV4 } from 'ai/test';
@@ -13,7 +14,12 @@ const AiRecording = z.object({
   /** `<id>@<version>` of the prompt it was recorded with. */
   prompt: z.string(),
   modelId: z.string(),
-  request: z.object({ system: z.string(), prompt: z.string() }),
+  request: z.object({
+    system: z.string(),
+    prompt: z.string(),
+    /** The image sent with the prompt, by its SHA-256 (hex), if any. */
+    image: z.object({ mediaType: z.string(), sha256: z.string() }).optional(),
+  }),
   responses: z.array(z.object({ text: z.string(), inputTokens: z.number(), outputTokens: z.number() })).min(1),
 });
 export type AiRecording = z.output<typeof AiRecording>;
@@ -38,7 +44,19 @@ function requestOf(options: CallOptions): AiRecording['request'] {
   const user = options.prompt.flatMap((message) =>
     message.role === 'user' ? message.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])) : [],
   );
-  return { system: system.join('\n'), prompt: user.join('\n') };
+  const images = options.prompt.flatMap((message) =>
+    message.role === 'user' ? message.content.flatMap((part) => (part.type === 'file' ? [part] : [])) : [],
+  );
+  if (images.length > 1) throw new Error('A recording holds at most one image');
+  const image = images[0];
+  if (image === undefined) return { system: system.join('\n'), prompt: user.join('\n') };
+  if (image.data.type !== 'data') throw new Error('Recorded images are sent as bytes');
+  const bytes = typeof image.data.data === 'string' ? Buffer.from(image.data.data, 'base64') : image.data.data;
+  return {
+    system: system.join('\n'),
+    prompt: user.join('\n'),
+    image: { mediaType: image.mediaType, sha256: createHash('sha256').update(bytes).digest('hex') },
+  };
 }
 
 /** A model that answers with the recording's responses, in order, and refuses any other request. */
@@ -48,7 +66,11 @@ export function replay(recording: AiRecording, beforeCall?: () => Promise<void>)
     modelId: recording.modelId,
     doGenerate: async (options) => {
       const request = requestOf(options);
-      if (request.system !== recording.request.system || request.prompt !== recording.request.prompt)
+      if (
+        request.system !== recording.request.system ||
+        request.prompt !== recording.request.prompt ||
+        JSON.stringify(request.image) !== JSON.stringify(recording.request.image)
+      )
         throw new Error(`Request differs from the recording of ${recording.prompt}`);
       const response = recording.responses[next++];
       if (response === undefined) throw new Error(`Recording of ${recording.prompt} has no more responses`);

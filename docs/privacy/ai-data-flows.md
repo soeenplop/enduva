@@ -34,6 +34,31 @@ output twice, or a provider error) may leave no row.
   or profile data.
 - **Stored:** nothing. The program is returned as unsaved routine drafts; the user saves the ones they keep.
 
+## Food recognition (task 3.8a)
+
+- **Consent:** `health_data` + `ai_nutrition`.
+- **When:** in the worker, when the user asks for it (`POST /v1/ai/nutrition/recognitions`, and once more with their
+  answers to the clarifying questions, `…/{id}/answers`), within the daily AI quota.
+- **Sent, first call:** the user's language, the meal photo (if one was uploaded: JPEG, PNG or WebP, at most 8 MiB) and
+  the user's description of the meal (if given, at most 500 characters). The photo's metadata is stripped on the server
+  first (`apps/api/src/ai/nutrition/image-metadata.ts`): JPEG APP1–APP15 segments (EXIF, XMP, ICC) and comments anywhere
+  in the file (between scans too) and any bytes after its end marker, PNG
+  `eXIf`/`tEXt`/`iTXt`/`zTXt`/`tIME` chunks, WebP `EXIF`/`XMP ` chunks. So no GPS position, capture time or device is
+  sent. A container the stripper can't walk from start to end is refused (`invalid_photo`) and deleted, never sent. The EXIF orientation goes with it: a sideways photo reaches the model sideways. The image data itself is not
+  re-encoded. The photo is sent once: invalid output of a call with a photo is not retried, it fails `output_invalid`.
+- **Sent, refinement:** the user's language, the description, the first estimate's item names and grams, and the
+  clarifying questions with the user's answers (at most 200 characters each). Not the photo.
+- **Not sent:** the diary, the day or time of the meal, body data and any account or profile data.
+- **Order of checks:** the worker claims the call (each is sent at most once), then checks the account and both
+  consents **before reading the photo**; without them the photo is deleted unread. The gate checks again right before
+  the call.
+- **Photo retention:** the photo is uploaded to the private `meal-photos` bucket through a single-use signed URL, sent
+  once and deleted right after the first call, whatever its outcome. The worker's hourly sweep deletes any meal photo
+  older than 3 hours (an abandoned upload, a failed deletion). Photos are not backed up.
+- **Stored:** `app.ai_recognitions`: the description, the estimated items and questions, the answers, the refined items,
+  the prompt version, model and language. Removed with the account and included in the data export (a photo still in
+  the bucket, too).
+
 ## Progression suggestions (task 2.11)
 
 No AI: `GET /v1/routines/{id}/progression` applies double progression (packages/domain) to the last finished workout

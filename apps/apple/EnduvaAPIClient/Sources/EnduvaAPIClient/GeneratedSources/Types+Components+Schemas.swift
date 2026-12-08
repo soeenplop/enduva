@@ -1274,6 +1274,115 @@ extension Components {
                 ])
             }
         }
+        /// A description, a photo, or both
+        ///
+        /// - Remark: Generated from `#/components/schemas/AiRecognitionCreate`.
+        public struct AiRecognitionCreate: Codable, Hashable, Sendable {
+            /// What was eaten, in the user’s words; with a photo, a hint
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionCreate/text`.
+            public var text: Swift.String?
+            /// A photo will be uploaded: the response carries its URL
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionCreate/photo`.
+            public var photo: Swift.Bool?
+            /// Creates a new `AiRecognitionCreate`.
+            ///
+            /// - Parameters:
+            ///   - text: What was eaten, in the user’s words; with a photo, a hint
+            ///   - photo: A photo will be uploaded: the response carries its URL
+            public init(
+                text: Swift.String? = nil,
+                photo: Swift.Bool? = nil
+            ) {
+                self.text = text
+                self.photo = photo
+            }
+            public enum CodingKeys: String, CodingKey {
+                case text
+                case photo
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.text = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .text
+                )
+                self.photo = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .photo
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "text",
+                    "photo"
+                ])
+            }
+        }
+        /// Answers to some or all questions; each question at most once
+        ///
+        /// - Remark: Generated from `#/components/schemas/AiRecognitionAnswers`.
+        public struct AiRecognitionAnswers: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionAnswers/answers`.
+            public var answers: [Components.Schemas.AiRecognitionAnswer]
+            /// Creates a new `AiRecognitionAnswers`.
+            ///
+            /// - Parameters:
+            ///   - answers:
+            public init(answers: [Components.Schemas.AiRecognitionAnswer]) {
+                self.answers = answers
+            }
+            public enum CodingKeys: String, CodingKey {
+                case answers
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.answers = try container.decode(
+                    [Components.Schemas.AiRecognitionAnswer].self,
+                    forKey: .answers
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "answers"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AiRecognitionAnswer`.
+        public struct AiRecognitionAnswer: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionAnswer/questionId`.
+            public var questionId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionAnswer/answer`.
+            public var answer: Swift.String
+            /// Creates a new `AiRecognitionAnswer`.
+            ///
+            /// - Parameters:
+            ///   - questionId:
+            ///   - answer:
+            public init(
+                questionId: Swift.String,
+                answer: Swift.String
+            ) {
+                self.questionId = questionId
+                self.answer = answer
+            }
+            public enum CodingKeys: String, CodingKey {
+                case questionId
+                case answer
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.questionId = try container.decode(
+                    Swift.String.self,
+                    forKey: .questionId
+                )
+                self.answer = try container.decode(
+                    Swift.String.self,
+                    forKey: .answer
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "questionId",
+                    "answer"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/PrivacyZoneCreate`.
         public struct PrivacyZoneCreate: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/PrivacyZoneCreate/label`.
@@ -2710,7 +2819,7 @@ extension Components {
             public var title: Swift.String
             /// - Remark: Generated from `#/components/schemas/Problem/status`.
             public var status: Swift.Int
-            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, already_exists, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
+            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, already_exists, recognition_not_answerable, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
             ///
             /// - Remark: Generated from `#/components/schemas/Problem/code`.
             public var code: Swift.String
@@ -2722,7 +2831,7 @@ extension Components {
             ///   - _type: `about:blank`: `title` is the status phrase and `code` tells errors apart
             ///   - title:
             ///   - status:
-            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, already_exists, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
+            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, already_exists, recognition_not_answerable, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
             ///   - detail:
             public init(
                 _type: Swift.String,
@@ -6436,6 +6545,424 @@ extension Components {
                 case model
             }
         }
+        /// - Remark: Generated from `#/components/schemas/AiRecognitionUpload`.
+        public struct AiRecognitionUpload: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionUpload/recognition`.
+            public var recognition: Components.Schemas.AiRecognition
+            /// Short-lived signed upload URL for the photo; absent without a photo
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionUpload/upload`.
+            public struct uploadPayload: Codable, Hashable, Sendable {
+                /// Send the photo with `PUT` to this URL, as the raw body. Single use
+                ///
+                /// - Remark: Generated from `#/components/schemas/AiRecognitionUpload/upload/url`.
+                public var url: Swift.String
+                /// Largest photo Storage accepts
+                ///
+                /// - Remark: Generated from `#/components/schemas/AiRecognitionUpload/upload/maxBytes`.
+                public var maxBytes: Swift.Int
+                /// The `Content-Type`s Storage accepts
+                ///
+                /// - Remark: Generated from `#/components/schemas/AiRecognitionUpload/upload/contentTypes`.
+                public var contentTypes: [Swift.String]
+                /// Creates a new `uploadPayload`.
+                ///
+                /// - Parameters:
+                ///   - url: Send the photo with `PUT` to this URL, as the raw body. Single use
+                ///   - maxBytes: Largest photo Storage accepts
+                ///   - contentTypes: The `Content-Type`s Storage accepts
+                public init(
+                    url: Swift.String,
+                    maxBytes: Swift.Int,
+                    contentTypes: [Swift.String]
+                ) {
+                    self.url = url
+                    self.maxBytes = maxBytes
+                    self.contentTypes = contentTypes
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case url
+                    case maxBytes
+                    case contentTypes
+                }
+            }
+            /// Short-lived signed upload URL for the photo; absent without a photo
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionUpload/upload`.
+            public var upload: Components.Schemas.AiRecognitionUpload.uploadPayload?
+            /// Creates a new `AiRecognitionUpload`.
+            ///
+            /// - Parameters:
+            ///   - recognition:
+            ///   - upload: Short-lived signed upload URL for the photo; absent without a photo
+            public init(
+                recognition: Components.Schemas.AiRecognition,
+                upload: Components.Schemas.AiRecognitionUpload.uploadPayload? = nil
+            ) {
+                self.recognition = recognition
+                self.upload = upload
+            }
+            public enum CodingKeys: String, CodingKey {
+                case recognition
+                case upload
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AiRecognition`.
+        public struct AiRecognition: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AiRecognition/id`.
+            public var id: Swift.String
+            /// `awaiting_upload`: upload the photo, then submit. `pending`: the model is working (poll). `ready`: `items` are set. `failed`: see `error`
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognition/status`.
+            @frozen public enum statusPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case awaiting_upload = "awaiting_upload"
+                case pending = "pending"
+                case ready = "ready"
+                case failed = "failed"
+            }
+            /// `awaiting_upload`: upload the photo, then submit. `pending`: the model is working (poll). `ready`: `items` are set. `failed`: see `error`
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognition/status`.
+            public var status: Components.Schemas.AiRecognition.statusPayload
+            /// Why it failed; set exactly when `failed`
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognition/error`.
+            @frozen public enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case upload_missing = "upload_missing"
+                case photo_missing = "photo_missing"
+                case invalid_photo = "invalid_photo"
+                case consent_required = "consent_required"
+                case output_invalid = "output_invalid"
+                case internal_error = "internal_error"
+                case _empty = ""
+            }
+            /// Why it failed; set exactly when `failed`
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognition/error`.
+            public var error: Components.Schemas.AiRecognition.errorPayload?
+            /// The diary entry source of its items
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognition/source`.
+            @frozen public enum sourcePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case ai_photo = "ai_photo"
+                case ai_text = "ai_text"
+            }
+            /// The diary entry source of its items
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognition/source`.
+            public var source: Components.Schemas.AiRecognition.sourcePayload
+            /// The description it was made from
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognition/text`.
+            public var text: Swift.String?
+            /// The current estimate: the refined items once the answers are worked in, otherwise the first ones
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognition/items`.
+            public var items: [Components.Schemas.AiRecognitionItem]
+            /// Clarifying questions of the first estimate
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognition/questions`.
+            public var questions: [Components.Schemas.AiRecognitionQuestion]
+            /// The user’s answers, once given; empty before
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognition/answers`.
+            public var answers: [Components.Schemas.AiRecognitionAnswerOutput]
+            /// `items` include the answers
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognition/refined`.
+            public var refined: Swift.Bool
+            /// The questions can be answered now
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognition/answerable`.
+            public var answerable: Swift.Bool
+            /// The language of the latest call
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognition/locale`.
+            @frozen public enum localePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case de = "de"
+                case en = "en"
+                case _empty = ""
+            }
+            /// The language of the latest call
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognition/locale`.
+            public var locale: Components.Schemas.AiRecognition.localePayload?
+            /// The prompt of the latest call, `<id>@<version>`
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognition/prompt`.
+            public var prompt: Swift.String?
+            /// The model of the latest call
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognition/model`.
+            public var model: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AiRecognition/createdAt`.
+            public var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/AiRecognition/completedAt`.
+            public var completedAt: Foundation.Date?
+            /// Creates a new `AiRecognition`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - status: `awaiting_upload`: upload the photo, then submit. `pending`: the model is working (poll). `ready`: `items` are set. `failed`: see `error`
+            ///   - error: Why it failed; set exactly when `failed`
+            ///   - source: The diary entry source of its items
+            ///   - text: The description it was made from
+            ///   - items: The current estimate: the refined items once the answers are worked in, otherwise the first ones
+            ///   - questions: Clarifying questions of the first estimate
+            ///   - answers: The user’s answers, once given; empty before
+            ///   - refined: `items` include the answers
+            ///   - answerable: The questions can be answered now
+            ///   - locale: The language of the latest call
+            ///   - prompt: The prompt of the latest call, `<id>@<version>`
+            ///   - model: The model of the latest call
+            ///   - createdAt:
+            ///   - completedAt:
+            public init(
+                id: Swift.String,
+                status: Components.Schemas.AiRecognition.statusPayload,
+                error: Components.Schemas.AiRecognition.errorPayload? = nil,
+                source: Components.Schemas.AiRecognition.sourcePayload,
+                text: Swift.String? = nil,
+                items: [Components.Schemas.AiRecognitionItem],
+                questions: [Components.Schemas.AiRecognitionQuestion],
+                answers: [Components.Schemas.AiRecognitionAnswerOutput],
+                refined: Swift.Bool,
+                answerable: Swift.Bool,
+                locale: Components.Schemas.AiRecognition.localePayload? = nil,
+                prompt: Swift.String? = nil,
+                model: Swift.String? = nil,
+                createdAt: Foundation.Date,
+                completedAt: Foundation.Date? = nil
+            ) {
+                self.id = id
+                self.status = status
+                self.error = error
+                self.source = source
+                self.text = text
+                self.items = items
+                self.questions = questions
+                self.answers = answers
+                self.refined = refined
+                self.answerable = answerable
+                self.locale = locale
+                self.prompt = prompt
+                self.model = model
+                self.createdAt = createdAt
+                self.completedAt = completedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case status
+                case error
+                case source
+                case text
+                case items
+                case questions
+                case answers
+                case refined
+                case answerable
+                case locale
+                case prompt
+                case model
+                case createdAt
+                case completedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AiRecognitionItem`.
+        public struct AiRecognitionItem: Codable, Hashable, Sendable {
+            /// Stable within the recognition’s current items
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionItem/id`.
+            public var id: Swift.String
+            /// In the user’s language
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionItem/name`.
+            public var name: Swift.String
+            /// A normalised food name to look up in the catalog
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionItem/searchTerm`.
+            public var searchTerm: Swift.String
+            /// Estimated amount in grams
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionItem/grams`.
+            public var grams: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionItem/confidence`.
+            @frozen public enum confidencePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case low = "low"
+                case medium = "medium"
+                case high = "high"
+            }
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionItem/confidence`.
+            public var confidence: Components.Schemas.AiRecognitionItem.confidencePayload
+            /// AI estimate for `grams`; `null`: not estimated
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionItem/nutrients`.
+            public var nutrients: Components.Schemas.AiRecognitionNutrients
+            /// Creates a new `AiRecognitionItem`.
+            ///
+            /// - Parameters:
+            ///   - id: Stable within the recognition’s current items
+            ///   - name: In the user’s language
+            ///   - searchTerm: A normalised food name to look up in the catalog
+            ///   - grams: Estimated amount in grams
+            ///   - confidence:
+            ///   - nutrients: AI estimate for `grams`; `null`: not estimated
+            public init(
+                id: Swift.String,
+                name: Swift.String,
+                searchTerm: Swift.String,
+                grams: Swift.Double,
+                confidence: Components.Schemas.AiRecognitionItem.confidencePayload,
+                nutrients: Components.Schemas.AiRecognitionNutrients
+            ) {
+                self.id = id
+                self.name = name
+                self.searchTerm = searchTerm
+                self.grams = grams
+                self.confidence = confidence
+                self.nutrients = nutrients
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case name
+                case searchTerm
+                case grams
+                case confidence
+                case nutrients
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients`.
+        public struct AiRecognitionNutrients: Codable, Hashable, Sendable {
+            /// kcal
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/energyKcal`.
+            public var energyKcal: Swift.Double?
+            /// kJ
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/energyKj`.
+            public var energyKj: Swift.Double?
+            /// g
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/protein`.
+            public var protein: Swift.Double?
+            /// g
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/fat`.
+            public var fat: Swift.Double?
+            /// g
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/saturatedFat`.
+            public var saturatedFat: Swift.Double?
+            /// g
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/carbohydrate`.
+            public var carbohydrate: Swift.Double?
+            /// g
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/sugar`.
+            public var sugar: Swift.Double?
+            /// g
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/fibre`.
+            public var fibre: Swift.Double?
+            /// g
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/salt`.
+            public var salt: Swift.Double?
+            /// g, never estimated
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/water`.
+            public var water: Swift.Double?
+            /// g
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/alcohol`.
+            public var alcohol: Swift.Double?
+            /// Creates a new `AiRecognitionNutrients`.
+            ///
+            /// - Parameters:
+            ///   - energyKcal: kcal
+            ///   - energyKj: kJ
+            ///   - protein: g
+            ///   - fat: g
+            ///   - saturatedFat: g
+            ///   - carbohydrate: g
+            ///   - sugar: g
+            ///   - fibre: g
+            ///   - salt: g
+            ///   - water: g, never estimated
+            ///   - alcohol: g
+            public init(
+                energyKcal: Swift.Double? = nil,
+                energyKj: Swift.Double? = nil,
+                protein: Swift.Double? = nil,
+                fat: Swift.Double? = nil,
+                saturatedFat: Swift.Double? = nil,
+                carbohydrate: Swift.Double? = nil,
+                sugar: Swift.Double? = nil,
+                fibre: Swift.Double? = nil,
+                salt: Swift.Double? = nil,
+                water: Swift.Double? = nil,
+                alcohol: Swift.Double? = nil
+            ) {
+                self.energyKcal = energyKcal
+                self.energyKj = energyKj
+                self.protein = protein
+                self.fat = fat
+                self.saturatedFat = saturatedFat
+                self.carbohydrate = carbohydrate
+                self.sugar = sugar
+                self.fibre = fibre
+                self.salt = salt
+                self.water = water
+                self.alcohol = alcohol
+            }
+            public enum CodingKeys: String, CodingKey {
+                case energyKcal
+                case energyKj
+                case protein
+                case fat
+                case saturatedFat
+                case carbohydrate
+                case sugar
+                case fibre
+                case salt
+                case water
+                case alcohol
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AiRecognitionQuestion`.
+        public struct AiRecognitionQuestion: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionQuestion/id`.
+            public var id: Swift.String
+            /// In the user’s language
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionQuestion/text`.
+            public var text: Swift.String
+            /// Suggested answers; any short text is accepted
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionQuestion/options`.
+            public var options: [Swift.String]
+            /// Creates a new `AiRecognitionQuestion`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - text: In the user’s language
+            ///   - options: Suggested answers; any short text is accepted
+            public init(
+                id: Swift.String,
+                text: Swift.String,
+                options: [Swift.String]
+            ) {
+                self.id = id
+                self.text = text
+                self.options = options
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case text
+                case options
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/WorkoutList`.
         public struct WorkoutList: Codable, Hashable, Sendable {
             /// Newest first
@@ -7809,6 +8336,29 @@ extension Components {
                 case salt
                 case water
                 case alcohol
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AiRecognitionAnswerOutput`.
+        public struct AiRecognitionAnswerOutput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionAnswerOutput/questionId`.
+            public var questionId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionAnswerOutput/answer`.
+            public var answer: Swift.String
+            /// Creates a new `AiRecognitionAnswerOutput`.
+            ///
+            /// - Parameters:
+            ///   - questionId:
+            ///   - answer:
+            public init(
+                questionId: Swift.String,
+                answer: Swift.String
+            ) {
+                self.questionId = questionId
+                self.answer = answer
+            }
+            public enum CodingKeys: String, CodingKey {
+                case questionId
+                case answer
             }
         }
         /// - Remark: Generated from `#/components/schemas/RoutineDataOutput`.
