@@ -14,12 +14,15 @@ const periodColumns = sql`id, substance, custom_substance as "customSubstance", 
   to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "createdAt",
   to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "updatedAt"`;
 
-/** The user's medication periods matching `where`, newest start first. */
+/**
+ * The user's medication periods matching `where`, newest start first and, on the same start day, the most recently
+ * changed first (the one `activeMedicationPeriod` picks).
+ */
 export async function readMedicationPeriods(tx: Transaction, where: SQL = sql`true`): Promise<MedicationPeriod[]> {
   const { rows } = await tx.execute<MedicationPeriod>(
     sql`select ${periodColumns} from app.medication_periods
         where user_id = app.current_user_id() and ${where}
-        order by start_date desc, created_at desc, id`,
+        order by start_date desc, updated_at desc, created_at desc, id`,
   );
   return rows;
 }

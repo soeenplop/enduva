@@ -171,17 +171,18 @@ export interface DailyTarget extends MacroTargets {
 
 /**
  * A medication period's effect on the kcal target (#488), chosen by the user: Enduva gives no medical recommendation.
- * `fixed` adds `kcalPerDay` (negative lowers the target), `percent` adds that share of the computed base target.
+ * `fixed` adds `kcalPerDay` (negative lowers the target), `percent` adds that share of the computed day target
+ * (base plus the training energy added).
  */
 export type MedicationEffect =
   | { readonly kind: 'none' }
   | { readonly kind: 'fixed'; readonly kcalPerDay: number }
   | { readonly kind: 'percent'; readonly percent: number };
 
-/** The kcal a medication effect adds to a base target (before the floor). */
-export function medicationAdjustmentKcal(baseKcal: number, effect: MedicationEffect): number {
+/** The kcal a medication effect adds to a day target (before the floor). */
+export function medicationAdjustmentKcal(dayKcal: number, effect: MedicationEffect): number {
   if (effect.kind === 'fixed') return effect.kcalPerDay;
-  if (effect.kind === 'percent') return (baseKcal * effect.percent) / 100;
+  if (effect.kind === 'percent') return (dayKcal * effect.percent) / 100;
   return 0;
 }
 
@@ -194,7 +195,8 @@ export interface MedicationPeriodSpan {
 
 /**
  * The period active on a `YYYY-MM-DD` day. When periods overlap (a dose change recorded without ending the old one),
- * the one that started last wins, so a new period takes effect from its start day.
+ * the one that started last wins, so a new period takes effect from its start day. On the same start day the
+ * earlier one in `periods` wins: pass them most recently changed first.
  */
 export function activeMedicationPeriod<T extends MedicationPeriodSpan>(
   periods: readonly T[],
@@ -203,7 +205,7 @@ export function activeMedicationPeriod<T extends MedicationPeriodSpan>(
   let active: T | undefined;
   for (const period of periods) {
     if (period.startDate > day || (period.endDate !== null && period.endDate < day)) continue;
-    if (active === undefined || period.startDate >= active.startDate) active = period;
+    if (active === undefined || period.startDate > active.startDate) active = period;
   }
   return active;
 }
@@ -212,7 +214,8 @@ export function activeMedicationPeriod<T extends MedicationPeriodSpan>(
  * Daily target. `trainingKcal` lists the active energy (excluding basal) of the day's activities and strength
  * workouts; sessions without a value are left out. With the dynamic target on, the base uses
  * `NON_EXERCISE_ACTIVITY_FACTORS` so exercise is only counted through `trainingKcal`. `medication` is the effect of
- * the medication period active on the day; it changes the base, and the floor still applies.
+ * the medication period active on the day: a percentage applies to the whole day target, training included. The
+ * adjustment is carried in the base, and the floor still applies to it.
  */
 export function dailyTarget(
   body: BodyInput,
@@ -226,8 +229,6 @@ export function dailyTarget(
   const tdee = totalDailyEnergyExpenditure(bmrKcal, factor);
   const floor = kcalFloor(bmrKcal, body.sex);
   const unadjustedKcal = Math.max(tdee + goalKcalDelta(goal.goal, goal.paceKgPerWeek), floor);
-  // The medication adjustment applies to the floored base and the floor holds again afterwards.
-  const baseKcal = Math.max(unadjustedKcal + medicationAdjustmentKcal(unadjustedKcal, medication), floor);
 
   const share =
     goal.dynamicMode === 'full'
@@ -237,6 +238,9 @@ export function dailyTarget(
         : 0;
   const training = trainingKcal.reduce((sum, kcal) => sum + (Number.isFinite(kcal) && kcal > 0 ? kcal : 0), 0);
   const trainingKcalAdded = training * share;
+  // The adjustment applies to the day target (floored base + training) and the floor holds for the base afterwards.
+  const adjustment = medicationAdjustmentKcal(unadjustedKcal + trainingKcalAdded, medication);
+  const baseKcal = Math.max(unadjustedKcal + adjustment, floor);
   const totalKcal = baseKcal + trainingKcalAdded;
 
   return {

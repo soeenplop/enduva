@@ -49,6 +49,16 @@ describe('dailyTarget with a medication effect', () => {
     expect(target.totalKcal).toBeCloseTo(target.baseKcal + 400);
   });
 
+  test('percent applies to the whole day target, training energy included', () => {
+    // Maintain, full mode: base 1780 × 1.4 = 2492, plus 500 training = 2992; −10 % is −299.2.
+    const maintain: NutritionGoal = { ...goal, goal: 'maintain', dynamicMode: 'full' };
+    const target = dailyTarget(man, maintain, [500], { kind: 'percent', percent: -10 });
+    expect(target.medicationKcal).toBeCloseTo(-299.2);
+    expect(target.baseKcal).toBeCloseTo(2492 - 299.2);
+    expect(target.trainingKcalAdded).toBe(500);
+    expect(target.totalKcal).toBeCloseTo(2992 * 0.9);
+  });
+
   test('macros follow the adjusted total', () => {
     const plain = dailyTarget(man, goal);
     const lower = dailyTarget(man, goal, [], { kind: 'fixed', kcalPerDay: -300 });
@@ -78,6 +88,12 @@ describe('activeMedicationPeriod', () => {
     expect(activeMedicationPeriod([ended], '2026-11-01')).toBe(ended);
     expect(activeMedicationPeriod([ended], '2026-11-28')).toBe(ended);
     expect(activeMedicationPeriod([ended], '2026-11-29')).toBeUndefined();
+  });
+
+  test('on the same start day the first period passed wins (the API passes the most recently changed first)', () => {
+    const newer = { ...escalation, id: 'newer', startDate: first.startDate };
+    expect(activeMedicationPeriod([newer, first], '2026-11-10')?.id).toBe('newer');
+    expect(activeMedicationPeriod([first, newer], '2026-11-10')?.id).toBe('a');
   });
 
   test('a dose change on day X applies from day X, even while the old period is still open', () => {

@@ -750,7 +750,7 @@ extension Components {
             case daily = "daily"
             case weekly = "weekly"
         }
-        /// The effect on the day’s kcal target, chosen by the user: `none` only tracks the period, `fixed` adds `effectValue` kcal per day (−1500 to 1500), `percent` adds `effectValue` percent of the computed target (−50 to 50). The minimum intake still applies
+        /// The effect on the day’s kcal target, chosen by the user: `none` only tracks the period, `fixed` adds `effectValue` kcal per day (−1500 to 1500), `percent` adds `effectValue` percent of the computed day target, training energy included (−50 to 50). The minimum intake still applies
         ///
         /// - Remark: Generated from `#/components/schemas/MedicationEffect`.
         @frozen public enum MedicationEffect: String, Codable, Hashable, Sendable, CaseIterable {
@@ -3843,14 +3843,14 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/MedicationPeriodList`.
         public struct MedicationPeriodList: Codable, Hashable, Sendable {
-            /// Newest start first
+            /// Newest start first; on the same start day the most recently changed first
             ///
             /// - Remark: Generated from `#/components/schemas/MedicationPeriodList/items`.
             public var items: [Components.Schemas.MedicationPeriod]
             /// Creates a new `MedicationPeriodList`.
             ///
             /// - Parameters:
-            ///   - items: Newest start first
+            ///   - items: Newest start first; on the same start day the most recently changed first
             public init(items: [Components.Schemas.MedicationPeriod]) {
                 self.items = items
             }
@@ -3967,7 +3967,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/NutritionTargets/trainingSessions`.
             public var trainingSessions: Swift.Int
-            /// The medication period active on the day (the latest start wins); left out without one
+            /// The medication period active on the day (the latest start wins, then the most recently changed); left out without one
             ///
             /// - Remark: Generated from `#/components/schemas/NutritionTargets/medication`.
             public var medication: Components.Schemas.MedicationPeriod?
@@ -3980,7 +3980,7 @@ extension Components {
             ///   - weightKg: The latest weight on or before the day
             ///   - bodyFatPercent: The latest body fat on or before the day; switches BMR to Katch–McArdle
             ///   - trainingSessions: Activities and workouts of the day with an energy value
-            ///   - medication: The medication period active on the day (the latest start wins); left out without one
+            ///   - medication: The medication period active on the day (the latest start wins, then the most recently changed); left out without one
             public init(
                 date: Swift.String,
                 missing: [Components.Schemas.NutritionTargetInput],

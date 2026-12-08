@@ -89,7 +89,7 @@ export type MedicationFrequency = z.output<typeof MedicationFrequency>;
 export const MedicationEffect = z.enum(['none', 'fixed', 'percent']).meta({
   id: 'MedicationEffect',
   description:
-    'The effect on the day’s kcal target, chosen by the user: `none` only tracks the period, `fixed` adds `effectValue` kcal per day (−1500 to 1500), `percent` adds `effectValue` percent of the computed target (−50 to 50). The minimum intake still applies',
+    'The effect on the day’s kcal target, chosen by the user: `none` only tracks the period, `fixed` adds `effectValue` kcal per day (−1500 to 1500), `percent` adds `effectValue` percent of the computed day target, training energy included (−50 to 50). The minimum intake still applies',
 });
 export type MedicationEffect = z.output<typeof MedicationEffect>;
 
@@ -152,7 +152,11 @@ export const MedicationPeriod = z
 export type MedicationPeriod = z.output<typeof MedicationPeriod>;
 
 export const MedicationPeriodList = z
-  .object({ items: z.array(MedicationPeriod).meta({ description: 'Newest start first' }) })
+  .object({
+    items: z
+      .array(MedicationPeriod)
+      .meta({ description: 'Newest start first; on the same start day the most recently changed first' }),
+  })
   .meta({ id: 'MedicationPeriodList' });
 export type MedicationPeriodList = z.output<typeof MedicationPeriodList>;
 
@@ -194,7 +198,8 @@ export const NutritionTargets = z
       .meta({ description: 'The latest body fat on or before the day; switches BMR to Katch–McArdle' }),
     trainingSessions: z.int().min(0).meta({ description: 'Activities and workouts of the day with an energy value' }),
     medication: MedicationPeriod.optional().meta({
-      description: 'The medication period active on the day (the latest start wins); left out without one',
+      description:
+        'The medication period active on the day (the latest start wins, then the most recently changed); left out without one',
     }),
   })
   .meta({ id: 'NutritionTargets' });
