@@ -277,13 +277,14 @@ describe('stripping photo metadata', () => {
     return [0, 0, (body.length >> 8) & 0xff, body.length & 0xff, ...text(type), ...body, 0, 0, 0, 0];
   };
   const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-  /** 1×1, 8 bits, the given colour type (palette by default), no interlace. */
-  const ihdr = (colourType = 3) => pngChunk('IHDR', `\0\0\0\x01\0\0\0\x01\x08${String.fromCharCode(colourType)}\0\0\0`);
+  /** 1×1, the given colour type (RGB by default) and bit depth, no interlace. */
+  const ihdr = (colourType = 2, bitDepth = 8) =>
+    pngChunk('IHDR', `\0\0\0\x01\0\0\0\x01${String.fromCharCode(bitDepth, colourType)}\0\0\0`);
 
   it('keeps only the allowlisted chunks of a PNG', () => {
     const png = Uint8Array.from([
       ...PNG,
-      ...ihdr(),
+      ...ihdr(3),
       ...pngChunk('eXIf', 'GPS 52N'),
       ...pngChunk('tEXt', 'Author\0me'),
       ...pngChunk('iTXt', 'XML:com.adobe.xmp'),
@@ -306,7 +307,7 @@ describe('stripping photo metadata', () => {
     expect(stripImageMetadata(png, 'image/png')).toEqual(
       Uint8Array.from([
         ...PNG,
-        ...ihdr(),
+        ...ihdr(3),
         ...pngChunk('sRGB', '\0'),
         ...pngChunk('gAMA', 'gama'),
         ...pngChunk('cHRM', 'c'.repeat(32)),
@@ -369,6 +370,10 @@ describe('stripping photo metadata', () => {
     // Every kept chunk has its spec length for the colour type, so none can carry extra bytes.
     const png = (header: number[], ...chunks: number[][]) =>
       Uint8Array.from([...PNG, ...header, ...chunks.flat(), ...pngChunk('IDAT', 'px'), ...pngChunk('IEND', '')]);
+    const palette = (entries: number) => pngChunk('PLTE', 'rgb'.repeat(entries));
+    /** An image of the colour type with the chunk; an indexed one gets a full palette first unless the chunk is it. */
+    const withChunk = (colourType: number, type: string, data: string) =>
+      png(ihdr(colourType), ...(colourType === 3 && type !== 'PLTE' ? [palette(256)] : []), pngChunk(type, data));
     const fits: [number, string, string][] = [
       [3, 'sRGB', '\0'],
       [3, 'gAMA', 'gama'],
@@ -381,9 +386,11 @@ describe('stripping photo metadata', () => {
       [2, 'tRNS', 'rrggbb'],
       [3, 'tRNS', 'a'.repeat(256)],
       [3, 'PLTE', 'rgb'.repeat(256)],
+      // A suggested palette for a true-colour image.
+      [2, 'PLTE', 'rgb'],
     ];
     for (const [colourType, type, data] of fits)
-      expect(stripImageMetadata(png(ihdr(colourType), pngChunk(type, data)), 'image/png')).toBeDefined();
+      expect(stripImageMetadata(withChunk(colourType, type, data), 'image/png')).toBeDefined();
     const misfits: [number, string, string][] = [
       [3, 'sRGB', '\0 GPS 52N'],
       [3, 'gAMA', 'gam'],
@@ -397,9 +404,21 @@ describe('stripping photo metadata', () => {
       [3, 'PLTE', 'rg'],
       [3, 'PLTE', 'rgb'.repeat(257)],
       [3, 'PLTE', ''],
+      // No palette for greyscale.
+      [0, 'PLTE', 'rgb'],
+      [4, 'PLTE', 'rgb'],
     ];
     for (const [colourType, type, data] of misfits)
-      expect(stripImageMetadata(png(ihdr(colourType), pngChunk(type, data)), 'image/png')).toBeUndefined();
+      expect(stripImageMetadata(withChunk(colourType, type, data), 'image/png')).toBeUndefined();
+    // An indexed image needs its palette before the data, at most 2^bitDepth entries, and no more alphas than entries,
+    // after the palette; a second palette is refused.
+    expect(stripImageMetadata(png(ihdr(3)), 'image/png')).toBeUndefined();
+    expect(stripImageMetadata(png(ihdr(3, 1), palette(2)), 'image/png')).toBeDefined();
+    expect(stripImageMetadata(png(ihdr(3, 1), palette(3)), 'image/png')).toBeUndefined();
+    expect(stripImageMetadata(png(ihdr(3), palette(2), pngChunk('tRNS', 'aa')), 'image/png')).toBeDefined();
+    expect(stripImageMetadata(png(ihdr(3), palette(2), pngChunk('tRNS', 'aaa')), 'image/png')).toBeUndefined();
+    expect(stripImageMetadata(png(ihdr(3), pngChunk('tRNS', 'a'), palette(2)), 'image/png')).toBeUndefined();
+    expect(stripImageMetadata(png(ihdr(3), palette(2), palette(2)), 'image/png')).toBeUndefined();
     // IHDR itself: 13 bytes and a known colour type.
     expect(stripImageMetadata(png(pngChunk('IHDR', 'header-data..+')), 'image/png')).toBeUndefined();
     expect(stripImageMetadata(png(ihdr(5)), 'image/png')).toBeUndefined();

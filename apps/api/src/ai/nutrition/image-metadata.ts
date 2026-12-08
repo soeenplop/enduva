@@ -177,7 +177,8 @@ const isCritical = (type: string) => type.charCodeAt(0) < 0x61;
 /**
  * PNG: copies only the allowlisted chunks. Strict: the signature, `IHDR` first with a known colour type, every chunk
  * within the file with a letter type, every kept chunk with its spec length, no unknown critical chunk, at least one
- * non-empty `IDAT`, an empty `IEND` last and nothing after it.
+ * non-empty `IDAT`, an empty `IEND` last and nothing after it. The palette fits the colour type: none for greyscale,
+ * required before the data of an indexed image with at most 2^bitDepth entries, and no more `tRNS` alphas than entries.
  */
 function stripPng(bytes: Uint8Array): Uint8Array | undefined {
   if (bytes.length < 8 || !PNG_SIGNATURE.every((value, i) => bytes[i] === value)) return undefined;
@@ -186,6 +187,9 @@ function stripPng(bytes: Uint8Array): Uint8Array | undefined {
   let offset = 8;
   let idat = false;
   let colourType = -1;
+  let bitDepth = 0;
+  /** Entries of the `PLTE` seen so far; 0 before it. */
+  let paletteEntries = 0;
   while (offset + 12 <= bytes.length) {
     const length = view.getUint32(offset);
     const type = ascii(bytes, offset + 4, 4);
@@ -193,10 +197,19 @@ function stripPng(bytes: Uint8Array): Uint8Array | undefined {
     if (length > 0x7fffffff || end > bytes.length || !isChunkType(type)) return undefined;
     if ((offset === 8) !== (type === 'IHDR')) return undefined;
     if (type === 'IHDR' && length === 13) {
+      bitDepth = bytes[offset + 8 + 8]!;
       colourType = bytes[offset + 8 + 9]!;
       if (!PNG_CHANNELS.has(colourType)) return undefined;
     }
     if (PNG_KEPT.has(type) && !validPngLength(type, length, colourType)) return undefined;
+    if (type === 'PLTE') {
+      if (colourType === 0 || colourType === 4 || paletteEntries > 0) return undefined;
+      paletteEntries = length / 3;
+      if (colourType === 3 && paletteEntries > 2 ** bitDepth) return undefined;
+    }
+    // An indexed image's palette precedes its transparency and its data.
+    if (type === 'tRNS' && colourType === 3 && length > paletteEntries) return undefined;
+    if (type === 'IDAT' && colourType === 3 && paletteEntries === 0) return undefined;
     if (PNG_KEPT.has(type)) parts.push(bytes.subarray(offset, end));
     else if (isCritical(type)) return undefined;
     if (type === 'IDAT' && length > 0) idat = true;

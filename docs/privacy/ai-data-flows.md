@@ -44,7 +44,7 @@ output twice, or a provider error) may leave no row.
   first (`apps/api/src/ai/nutrition/image-metadata.ts`): JPEG APP1–APP15 segments (EXIF, XMP, ICC) and comments anywhere
   in the file (between scans too) and any bytes after its end marker; a JFIF APP0 is cut to its bare header (no
   thumbnail), any other APP0 dropped. PNG keeps only an allowlist of chunks (`IHDR`, `PLTE`, `IDAT`, `IEND`, `tRNS`,
-  `gAMA`, `cHRM`, `sRGB`, `sBIT`, `pHYs`), each only with its spec length (else the file is refused): text, EXIF, time,
+  `gAMA`, `cHRM`, `sRGB`, `sBIT`, `pHYs`), each only with its spec length and a palette that fits the colour type (else the file is refused): text, EXIF, time,
   ICC profile, animation and private chunks go. WebP drops its `EXIF`/`XMP ` chunks. So no GPS position, capture time
   or device is sent. A container the stripper can't walk from start to end, or without image data (no JPEG scan with
   entropy-coded data, no non-empty PNG `IDAT`), is refused (`invalid_photo`) and deleted, never sent. The EXIF orientation goes with it: a sideways photo reaches the model sideways. The image data itself is not
