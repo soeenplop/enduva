@@ -12,7 +12,7 @@ const ldi = { text: 'www.ldi.nrw.de', href: 'https://www.ldi.nrw.de/' };
 
 export const privacy: LegalTexts = {
   de: {
-    asOf: 'Stand: 30. November 2026',
+    asOf: 'Stand: 8. Dezember 2026',
     lead: 'Welche Daten Enduva verarbeitet, wozu, auf welcher Rechtsgrundlage, wie lange und welche Rechte du hast.',
     description:
       'Datenschutzerklärung von Enduva: Verantwortlicher, Zwecke und Rechtsgrundlagen, Gesundheitsdaten, Einwilligungen, Empfänger, Speicherdauer und deine Rechte.',
@@ -49,11 +49,20 @@ export const privacy: LegalTexts = {
         blocks: [
           {
             list: [
-              'Kontodaten: E-Mail-Adresse, Passwort (nur als Hash bei unserem Anmeldedienst), Anmeldemethode und bei Anmeldung mit Google oder Apple die Kennung und E-Mail-Adresse, die der Anbieter übermittelt.',
-              'Profildaten: Anzeigename, Geburtsdatum, Geschlecht, Körpergröße, Trainingsziele (z. B. Ausdauer, Kraft, Abnehmen), Sprache, Zeitzone und ob du das Onboarding abgeschlossen hast.',
-              'Gesundheitsdaten: derzeit nur die Körpergröße, die du im Profil angibst.',
+              'Kontodaten: E-Mail-Adresse, Passwort (nur als Hash bei unserem Anmeldedienst), Anmeldemethode, dein Tarif und bei Anmeldung mit Google oder Apple die Kennung und E-Mail-Adresse, die der Anbieter übermittelt.',
+              'Profildaten und Einstellungen: Anzeigename, Geburtsdatum, Geschlecht, Körpergröße, Trainingsziele (z. B. Ausdauer, Kraft, Abnehmen), Sprache, Zeitzone, ob du das Onboarding abgeschlossen hast, und deine App-Einstellungen (z. B. Darstellung und Wochenbeginn).',
+              'Gesundheitsdaten, die wir nur mit deiner Einwilligung annehmen (Abschnitt 4.5): die Körpergröße aus deinem Profil; Körperdaten wie Gewicht, Körperfettanteil und Körperumfänge (z. B. Taille, Hüfte), die du einträgst oder aus Apple Health übernimmst; deine Trainings (siehe „Trainingsdaten“); dein Ernährungstagebuch mit Lebensmitteln, Mengen, Nährwerten, Mahlzeit und Tag sowie deine Wassereinträge; dein Ernährungsziel (z. B. Abnehmen, Tempo, Aktivitätsniveau, Eiweiß- und Fettanteil). Deine täglichen Zielwerte für Energie und Nährstoffe berechnen wir bei jeder Anfrage aus diesen Daten und speichern sie nicht.',
+              {
+                todo: 'Medikamentenzeiträume (z. B. GLP-1) und ihre Wirkung auf das Energieziel ergänzen, sobald #491 live ist.',
+              },
+              'Trainingsdaten: Ausdaueraktivitäten mit Sportart, Zeit, Dauer, Strecke, Höhenmetern, Herzfrequenz, Geschwindigkeit, Trittfrequenz, Leistung, Energieverbrauch, Belastungsempfinden, Titel und Notizen, bei Aufzeichnungen mit GPS auch die Route; Krafttrainings mit Übungen, Sätzen, Gewichten und Wiederholungen; VO2max-Messwerte. Sie stammen aus Apple Health, aus FIT-, GPX- oder TCX-Dateien, die du hochlädst (die Originaldatei speichern wir mit), aus Hevy oder aus deiner eigenen Eingabe. Krafttrainings, die du mit der iPhone- oder Apple-Watch-App aufzeichnest, speichert die App mit deiner Erlaubnis für Apple Health auch dort. Daraus berechnen wir Trainingsbelastung, Fitness- und Ermüdungsverlauf, VO2max-Schätzungen, Herzfrequenz- und Tempo-Schwellen und Bestleistungen.',
+              'Trainingsroutinen und eigene Übungen, eigene Lebensmittel und Favoriten, die du anlegst.',
+              'Fotos für die KI-Funktionen: Mahlzeitenfotos und Fotos von Nährwerttabellen. Wir entfernen ihre Metadaten (z. B. Aufnahmeort und -zeit), speichern sie nur kurz in einem privaten Speicherbereich und löschen sie direkt nach der Auswertung, spätestens nach 3 Stunden.',
+              'KI-Ergebnisse: Auswertungen deiner Aktivitäten, bei der Mahlzeitenerkennung deine Beschreibung, die erkannten Lebensmittel, Rückfragen und deine Antworten, sowie je KI-Aufruf ein Nutzungseintrag (Funktion, Modell, Anzahl der Tokens, ohne Inhalte).',
+              'Hevy-Verbindung: dein Hevy-API-Schlüssel (nur verschlüsselt gespeichert), der Stand der Synchronisierung und welche Hevy-Trainings und -Übungsvorlagen zu welchen Einträgen in Enduva geworden sind.',
+              'Freigaben und Privatsphäre-Zonen: öffentliche Links, mit denen du einzelne Aktivitäten teilst (wahlweise mit Route und Herzfrequenz), und Zonen (Mittelpunkt und Radius, z. B. um dein Zuhause), die wir auf geteilten Routen ausblenden.',
               'Einwilligungen: welcher Einwilligung du wann, in welcher Textversion und über welche App zugestimmt hast und wann du sie widerrufen hast.',
-              'Technische Daten: Anmeldesitzungen, Fehlerberichte und Server-Protokolle (Abschnitt 4.8).',
+              'Technische Daten: Anmeldesitzungen, deine Geräte (Art, Name, zuletzt aktiv), Synchronisationsvorgänge, Fehlerberichte und Server-Protokolle (Abschnitt 4.8).',
               'Inhalte von Anfragen, die du uns per E-Mail schickst.',
             ],
           },
@@ -271,7 +280,7 @@ export const privacy: LegalTexts = {
     ],
   },
   en: {
-    asOf: 'As of: 30 November 2026. The German version is authoritative.',
+    asOf: 'As of: 8 December 2026. The German version is authoritative.',
     lead: 'What data Enduva processes, why, on which legal basis, for how long, and what your rights are.',
     description:
       'Privacy policy of Enduva: controller, purposes and legal bases, health data, consents, recipients, retention and your rights.',
@@ -308,11 +317,20 @@ export const privacy: LegalTexts = {
         blocks: [
           {
             list: [
-              'Account data: email address, password (only as a hash at our sign-in service), sign-in method and, for Google or Apple sign-in, the identifier and email address the provider passes on.',
-              'Profile data: display name, date of birth, sex, height, training goals (e.g. endurance, strength, weight loss), language, time zone and whether you completed onboarding.',
-              'Health data: currently only the height you enter in your profile.',
+              'Account data: email address, password (only as a hash at our sign-in service), sign-in method, your plan and, for Google or Apple sign-in, the identifier and email address the provider passes on.',
+              'Profile data and settings: display name, date of birth, sex, height, training goals (e.g. endurance, strength, weight loss), language, time zone, whether you completed onboarding, and your app settings (e.g. appearance and first day of the week).',
+              'Health data, which we accept only with your consent (section 4.5): the height in your profile; body data such as weight, body fat percentage and body circumferences (e.g. waist, hips) that you enter or take over from Apple Health; your workouts (see "Training data"); your food diary with foods, amounts, nutrients, meal and day, and your water entries; your nutrition goal (e.g. weight loss, pace, activity level, protein and fat share). We calculate your daily energy and nutrient targets from this data on each request and do not store them.',
+              {
+                todo: 'Add medication periods (e.g. GLP-1) and their effect on the energy target once #491 is live.',
+              },
+              'Training data: endurance activities with sport, time, duration, distance, elevation gain, heart rate, speed, cadence, power, energy expenditure, perceived exertion, title and notes, and for recordings with GPS also the route; strength workouts with exercises, sets, weights and repetitions; VO2max readings. They come from Apple Health, from FIT, GPX or TCX files you upload (we keep the original file), from Hevy or from your own input. Strength workouts you record with the iPhone or Apple Watch app are also saved to Apple Health if you allow the app to do so. From this data we calculate training load, fitness and fatigue trends, VO2max estimates, heart rate and pace thresholds, and best efforts.',
+              'Training routines and custom exercises, custom foods and favourites that you create.',
+              'Photos for the AI features: meal photos and photos of nutrition labels. We remove their metadata (e.g. where and when they were taken), store them only briefly in private storage and delete them right after they have been read, at the latest after 3 hours.',
+              'AI results: analyses of your activities; for meal recognition, your description, the recognised foods, follow-up questions and your answers; and for each AI call a usage record (feature, model, number of tokens, no content).',
+              'Hevy connection: your Hevy API key (stored only encrypted), the sync status and which Hevy workouts and exercise templates became which entries in Enduva.',
+              'Shares and privacy zones: public links you use to share single activities (optionally with route and heart rate), and zones (centre and radius, e.g. around your home) that we hide on shared routes.',
               'Consents: which consent you gave when, in which text version and through which app, and when you withdrew it.',
-              'Technical data: sign-in sessions, error reports and server logs (section 4.8).',
+              'Technical data: sign-in sessions, your devices (type, name, last active), sync operations, error reports and server logs (section 4.8).',
               'The content of requests you send us by email.',
             ],
           },
