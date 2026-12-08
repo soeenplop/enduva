@@ -33,10 +33,12 @@ probe=apps/web/src/context-probe.txt
 controls=(apps/web/package.json "$probe")
 
 planted=()
+created=() # directories this script created, parents before children
 work=$(mktemp -d)
 cleanup() {
   for file in "${planted[@]}"; do rm -f "$file"; done
-  for file in "${planted[@]}"; do rmdir -p "$(dirname "$file")" 2>/dev/null || true; done
+  # Children first; pre-existing directories are never touched, even if they are empty.
+  for ((i = ${#created[@]} - 1; i >= 0; i--)); do rmdir "${created[i]}" 2>/dev/null || true; done
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -48,7 +50,16 @@ for file in "${secrets[@]}" "$probe"; do
   fi
 done
 for file in "${secrets[@]}" "$probe"; do
-  mkdir -p "$(dirname "$file")"
+  missing=()
+  dir=$(dirname "$file")
+  while [ ! -d "$dir" ]; do
+    missing=("$dir" ${missing[@]+"${missing[@]}"})
+    dir=$(dirname "$dir")
+  done
+  for dir in ${missing[@]+"${missing[@]}"}; do
+    mkdir "$dir"
+    created+=("$dir")
+  done
   planted+=("$file")
   echo "synthetic test file from tools/check-docker-context.sh" >"$file"
 done
