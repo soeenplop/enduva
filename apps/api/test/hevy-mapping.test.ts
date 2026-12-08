@@ -252,6 +252,7 @@ describe('fetchRoutines', () => {
   it('takes a 404 on page 1, or a page count of 0, as no routines', async () => {
     expect(await fetchRoutines(hevyWith(['not_found']).api)).toEqual([]);
     expect(await fetchRoutines(hevyWith([{ page: 1, page_count: 0, routines: [] }]).api)).toEqual([]);
+    expect(await fetchRoutines(hevyWith([{ page: 1, page_count: 1, routines: [] }]).api)).toEqual([]);
   });
 
   it('stops when the pages don’t add up', async () => {
@@ -266,6 +267,10 @@ describe('fetchRoutines', () => {
     await expect(fetchRoutines(repeat.api)).rejects.toMatchObject(broken);
     // A 404 before the last page.
     await expect(fetchRoutines(hevyWith([first, 'not_found']).api)).rejects.toMatchObject(broken);
+    // An empty page before the last, first or not.
+    const empty = (page: number) => ({ page, page_count: 3, routines: [] });
+    await expect(fetchRoutines(hevyWith([first, empty(2)]).api)).rejects.toMatchObject(broken);
+    await expect(fetchRoutines(hevyWith([empty(1)]).api)).rejects.toMatchObject(broken);
   });
 
   it('refuses more than 100 pages after the first', async () => {

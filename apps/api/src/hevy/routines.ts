@@ -22,7 +22,8 @@ const brokenPagination = () => new HevyApiError('unavailable', undefined);
 
 /**
  * Every routine of the user in Hevy, page by page to the last, checked as it goes: each answer must be the page asked
- * for, with the page count of the first and no routine seen before, else the import fails (`hevy_unavailable`). More
+ * for, with the page count of the first, routines unless it is the last, and no routine seen before, else the import
+ * fails (`hevy_unavailable`). More
  * than `HEVY_ROUTINE_MAX_PAGES` pages fail with `hevy_routine_limit` before the first page past it is read. Either
  * way nothing has been written yet.
  */
@@ -44,6 +45,8 @@ export async function fetchRoutines(api: HevyApi): Promise<HevyRoutine[]> {
     if (result.page !== page || (pageCount !== undefined && result.page_count !== pageCount)) throw brokenPagination();
     pageCount = result.page_count;
     if (pageCount > HEVY_ROUTINE_MAX_PAGES) throw new ProblemException('hevy_routine_limit');
+    // Only the last page may be short, and only an empty list has an empty first page.
+    if (result.routines.length === 0 && page < pageCount) throw brokenPagination();
     for (const routine of result.routines) {
       if (seen.has(routine.id)) throw brokenPagination();
       seen.add(routine.id);
