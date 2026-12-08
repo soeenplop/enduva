@@ -146,6 +146,7 @@ const totalRows = [
  */
 function Totals({ userId, date, totals }: Readonly<{ userId: string; date: string; totals: DiaryTotals }>) {
   const query = useQuery(targetsQuery(userId, date));
+  const isToday = useToday() === date;
   const answer = loaded(query.data);
   const target = answer?.target;
   const targets = target === undefined ? undefined : dayTargets(target);
@@ -188,7 +189,9 @@ function Totals({ userId, date, totals }: Readonly<{ userId: string; date: strin
           );
         })}
       </dl>
-      {target !== undefined && answer?.activeEnergy !== undefined && <MeasuredActivity active={answer.activeEnergy} />}
+      {target !== undefined && answer?.activeEnergy !== undefined && (
+        <MeasuredActivity active={answer.activeEnergy} isToday={isToday} />
+      )}
       {target !== undefined && <MedicationAdjustment kcal={target.medicationKcal} />}
       {target?.proteinCapped === true && <p className="text-small text-warning">{m.goal_protein_capped()}</p>}
       {answer !== undefined && target === undefined && <MissingInputs missing={answer.missing} />}

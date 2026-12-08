@@ -47,8 +47,11 @@ export function MedicationAdjustment({ kcal }: Readonly<{ kcal: number }>) {
   );
 }
 
-/** The measured active energy behind a `measure` target (#496): today, the window average and the share counted. */
-export function MeasuredActivity({ active }: Readonly<{ active: MeasuredActiveEnergy }>) {
+/**
+ * The line about the measured active energy behind a `measure` target (#496): the target's day (`isToday` names it
+ * today), the window average and the share counted. A day without data yet is said so, not shown as 0 kcal.
+ */
+export function measuredActivityText(active: MeasuredActiveEnergy, isToday: boolean): string {
   const whole = (value: number) => new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 }).format(value);
   const values = {
     today: whole(active.todayKcal ?? 0),
@@ -57,13 +60,16 @@ export function MeasuredActivity({ active }: Readonly<{ active: MeasuredActiveEn
     percent: Math.round(active.share * 100),
     credited: whole(active.creditedKcal),
   };
-  let text: string;
-  if (active.averageKcal === null) text = m.targets_active_none();
-  else if (active.windowDays === 1) text = m.targets_active_today(values);
-  else text = m.targets_active_window(values);
+  if (active.averageKcal === null) return m.targets_active_none();
+  if (active.todayKcal === null) return m.targets_active_window_no_day(values);
+  if (active.windowDays === 1) return isToday ? m.targets_active_today(values) : m.targets_active_day(values);
+  return isToday ? m.targets_active_window(values) : m.targets_active_window_day(values);
+}
+
+export function MeasuredActivity({ active, isToday }: Readonly<{ active: MeasuredActiveEnergy; isToday: boolean }>) {
   return (
     <p className="text-small text-muted" data-target="active-energy">
-      {text}
+      {measuredActivityText(active, isToday)}
     </p>
   );
 }
