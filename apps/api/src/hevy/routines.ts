@@ -1,24 +1,22 @@
 // Hevy routine import (#487): the user's Hevy routines become Enduva routines, on request. Each Hevy routine is matched
 // by its id (app.hevy_routines), so importing again updates instead of duplicating. The mapping remembers the routine
 // version the import wrote: a routine whose version moved on was edited in Enduva and is left alone, like one the user
-// deleted. Exercises map through the workout import's table and rules (resolveExercise).
+// deleted. Exercises map through the workout import's table and rules (resolveExercise). Everything Hevy has to answer
+// is fetched before the write, so the locked write transaction never waits for Hevy.
 import { randomUUID } from 'node:crypto';
 
 import { type HevyRoutineDrop, type HevyRoutineImport, RoutineData } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
-import { type HevyApi, HevyApiError, type HevyRoutine } from './hevy-api.js';
+import { type HevyApi, HevyApiError, type HevyExerciseTemplate, type HevyRoutine } from './hevy-api.js';
 import { mapRoutine } from './mapping.js';
-import { resolveExercise } from './sync.js';
+import { hevyTemplates, knownExercise, resolveExercise, type TemplateLookup } from './sync.js';
 
-/** At most this many pages of routines (10 each) are read: a bound on one request's time. */
-export const HEVY_ROUTINE_MAX_PAGES = 30;
-
-/** Every routine of the user in Hevy, page by page. */
+/** Every routine of the user in Hevy, page by page to the last. */
 export async function fetchRoutines(api: HevyApi): Promise<HevyRoutine[]> {
   const routines: HevyRoutine[] = [];
-  for (let page = 1; page <= HEVY_ROUTINE_MAX_PAGES; page++) {
+  for (let page = 1; ; page++) {
     const result = await api.routines(page).catch((error: unknown) => {
       // Hevy answers 404 for a page past the last, which an empty list can be.
       if (error instanceof HevyApiError && error.kind === 'not_found') return { routines: [], page_count: 0 };
@@ -30,20 +28,49 @@ export async function fetchRoutines(api: HevyApi): Promise<HevyRoutine[]> {
   return routines;
 }
 
+/**
+ * The Hevy templates of the exercises in `routines` that map to no Enduva exercise yet (`knownExercise`), so a custom
+ * exercise has to be made from them. Read in a short transaction of the user's, without the import's locks.
+ */
+export async function unknownTemplates(tx: Transaction, routines: readonly HevyRoutine[]): Promise<string[]> {
+  const titles = new Map<string, string>();
+  for (const exercise of routines.flatMap((routine) => mapRoutine(routine).exercises))
+    if (!titles.has(exercise.templateId)) titles.set(exercise.templateId, exercise.title);
+  const unknown: string[] = [];
+  for (const [templateId, title] of titles)
+    if ((await knownExercise(tx, templateId, title)) === undefined) unknown.push(templateId);
+  return unknown;
+}
+
+/** Hevy's templates for `templateIds`, one request each, with no database connection held. */
+export async function fetchTemplates(
+  api: HevyApi,
+  templateIds: readonly string[],
+): Promise<Map<string, HevyExerciseTemplate | undefined>> {
+  const lookup = hevyTemplates(api);
+  const templates = new Map<string, HevyExerciseTemplate | undefined>();
+  for (const templateId of templateIds) templates.set(templateId, await lookup(templateId));
+  return templates;
+}
+
 type Outcome = 'created' | 'updated' | 'unchanged' | 'edited' | 'deleted';
 
-/** Imports `routines` in one transaction of the user. Hevy is asked only for templates of unmapped exercises. */
+/**
+ * Imports `routines` in one transaction of the user, with the templates fetched before (`fetchTemplates`); no Hevy
+ * request. A template missing there (an exercise unmapped since) makes a custom exercise from the title alone.
+ */
 export async function importRoutines(
   tx: Transaction,
-  api: HevyApi,
+  templates: ReadonlyMap<string, HevyExerciseTemplate | undefined>,
   routines: readonly HevyRoutine[],
 ): Promise<HevyRoutineImport> {
   // The writer lock first, like every synced writer.
   await tx.execute(sql`select app.sync_begin()`);
   const summary: HevyRoutineImport = { created: 0, updated: 0, unchanged: 0, skipped: [], dropped: [] };
   const exercises = new Map<string, string>();
+  const lookup = (templateId: string) => Promise.resolve(templates.get(templateId));
   for (const routine of routines) {
-    const { outcome, dropped } = await importRoutine(tx, api, routine, exercises);
+    const { outcome, dropped } = await importRoutine(tx, lookup, routine, exercises);
     const name = routine.title?.trim() || 'Hevy';
     if (outcome === 'edited' || outcome === 'deleted') summary.skipped.push({ name, reason: outcome });
     else summary[outcome]++;
@@ -54,7 +81,7 @@ export async function importRoutines(
 
 async function importRoutine(
   tx: Transaction,
-  api: HevyApi,
+  templates: TemplateLookup,
   routine: HevyRoutine,
   exercises: Map<string, string>,
 ): Promise<{ outcome: Outcome; dropped: readonly HevyRoutineDrop[] }> {
@@ -73,7 +100,10 @@ async function importRoutine(
   const mapped = mapRoutine(routine);
   const routineExercises = [];
   for (const { templateId, title, ...exercise } of mapped.exercises)
-    routineExercises.push({ exerciseId: await resolveExercise(tx, api, templateId, title, exercises), ...exercise });
+    routineExercises.push({
+      exerciseId: await resolveExercise(tx, templates, templateId, title, exercises),
+      ...exercise,
+    });
   // The editor's own validation: what the import writes is a routine any client can open.
   const data = RoutineData.parse({ name: mapped.name, notes: mapped.notes, exercises: routineExercises });
   const json = JSON.stringify(data.exercises);

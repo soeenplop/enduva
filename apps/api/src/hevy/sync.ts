@@ -11,7 +11,13 @@ import { sql } from 'drizzle-orm';
 import { withHealthDataConsent } from '../consent/consent.js';
 import { tombstoneChildren } from '../strength/entities.js';
 import { refreshWorkoutLoad } from '../training-load/workout-load.js';
-import { HevyApi, HevyApiError, type HevyWorkout, type HevyWorkoutEvent } from './hevy-api.js';
+import {
+  HevyApi,
+  HevyApiError,
+  type HevyExerciseTemplate,
+  type HevyWorkout,
+  type HevyWorkoutEvent,
+} from './hevy-api.js';
 import { decryptApiKey, type HevyConfig } from './hevy-config.js';
 import { customExercise, HEVY_LIBRARY_SLUGS, libraryNames, mapWorkout } from './mapping.js';
 
@@ -228,7 +234,7 @@ export async function upsertWorkout(
   const mapped = mapWorkout(workout);
   const exerciseIds: string[] = [];
   for (const exercise of mapped.exercises)
-    exerciseIds.push(await resolveExercise(tx, api, exercise.templateId, exercise.title, exercises));
+    exerciseIds.push(await resolveExercise(tx, hevyTemplates(api), exercise.templateId, exercise.title, exercises));
 
   const workoutId = known?.workout_id ?? randomUUID();
   if (known === undefined)
@@ -282,54 +288,74 @@ export async function deleteWorkout(tx: Transaction, hevyWorkoutId: string): Pro
   await refreshWorkoutLoad(tx, workoutId);
 }
 
+/** A Hevy exercise template by id; undefined when Hevy has none (a deleted custom exercise). */
+export type TemplateLookup = (templateId: string) => Promise<HevyExerciseTemplate | undefined>;
+
+/** Asks Hevy for a template: `404` is no template. */
+export const hevyTemplates =
+  (api: HevyApi): TemplateLookup =>
+  (templateId) =>
+    api.exerciseTemplate(templateId).catch((error: unknown) => {
+      if (error instanceof HevyApiError && error.kind === 'not_found') return undefined;
+      throw error;
+    });
+
 /**
- * The Enduva exercise of a Hevy exercise template: the one mapped before (if it still exists), else the library's by
- * the reviewed slug table or by name, else a new custom exercise from Hevy's template. Remembered per user.
+ * The Enduva exercise a Hevy exercise template stands for without asking Hevy: the one mapped before (if it still
+ * exists, `mapped`), else the library's by the reviewed slug table or by name. Undefined: it needs a custom exercise.
+ */
+export async function knownExercise(
+  tx: Transaction,
+  templateId: string,
+  title: string,
+): Promise<{ readonly id: string; readonly mapped: boolean } | undefined> {
+  // RLS shows the library and the user's own exercises: a deleted custom exercise is gone.
+  const { rows: mapped } = await tx.execute<{ id: string }>(
+    sql`select e.id from app.hevy_exercises m join app.exercises e on e.id = m.exercise_id
+        where m.template_id = ${templateId}`,
+  );
+  if (mapped[0] !== undefined) return { id: mapped[0].id, mapped: true };
+  const names = libraryNames(title);
+  const slug = HEVY_LIBRARY_SLUGS[names[0]!] ?? null;
+  const nameArray = sql`array[${sql.join(
+    names.map((name) => sql`${name}`),
+    sql`, `,
+  )}]::text[]`;
+  const { rows: library } = await tx.execute<{ id: string }>(
+    sql`select e.id from app.exercises e join app.exercise_translations t on t.exercise_id = e.id
+        where e.owner_user_id is null and (e.slug = ${slug} or lower(t.name) = any(${nameArray}))
+        order by e.slug = ${slug} desc nulls last, array_position(${nameArray}, lower(t.name)), e.slug
+        limit 1`,
+  );
+  return library[0] === undefined ? undefined : { id: library[0].id, mapped: false };
+}
+
+/**
+ * The Enduva exercise of a Hevy exercise template: `knownExercise`, else a new custom exercise from the template
+ * `templates` gives. Remembered per user.
  */
 export async function resolveExercise(
   tx: Transaction,
-  api: HevyApi,
+  templates: TemplateLookup,
   templateId: string,
   title: string,
   cache: Map<string, string>,
 ): Promise<string> {
   const cached = cache.get(templateId);
   if (cached !== undefined) return cached;
-  // RLS shows the library and the user's own exercises: a deleted custom exercise is gone.
-  const { rows: mapped } = await tx.execute<{ id: string }>(
-    sql`select e.id from app.hevy_exercises m join app.exercises e on e.id = m.exercise_id
-        where m.template_id = ${templateId}`,
-  );
-  let exerciseId = mapped[0]?.id;
-  if (exerciseId === undefined) {
-    const names = libraryNames(title);
-    const slug = HEVY_LIBRARY_SLUGS[names[0]!] ?? null;
-    const nameArray = sql`array[${sql.join(
-      names.map((name) => sql`${name}`),
-      sql`, `,
-    )}]::text[]`;
-    const { rows: library } = await tx.execute<{ id: string }>(
-      sql`select e.id from app.exercises e join app.exercise_translations t on t.exercise_id = e.id
-          where e.owner_user_id is null and (e.slug = ${slug} or lower(t.name) = any(${nameArray}))
-          order by e.slug = ${slug} desc nulls last, array_position(${nameArray}, lower(t.name)), e.slug
-          limit 1`,
-    );
-    exerciseId = library[0]?.id ?? (await createCustomExercise(tx, api, templateId, title));
+  const known = await knownExercise(tx, templateId, title);
+  const exerciseId = known?.id ?? (await createCustomExercise(tx, await templates(templateId), title));
+  if (known?.mapped !== true)
     await tx.execute(
       sql`insert into app.hevy_exercises (user_id, template_id, exercise_id)
           values (app.current_user_id(), ${templateId}, ${exerciseId})
           on conflict (user_id, template_id) do update set exercise_id = excluded.exercise_id`,
     );
-  }
   cache.set(templateId, exerciseId);
   return exerciseId;
 }
 
-async function createCustomExercise(tx: Transaction, api: HevyApi, templateId: string, title: string) {
-  const template = await api.exerciseTemplate(templateId).catch((error: unknown) => {
-    if (error instanceof HevyApiError && error.kind === 'not_found') return undefined;
-    throw error;
-  });
+async function createCustomExercise(tx: Transaction, template: HevyExerciseTemplate | undefined, title: string) {
   const custom = customExercise(title, template);
   const { rows } = await tx.execute<{ id: string }>(
     sql`insert into app.exercises (owner_user_id, type, equipment, primary_muscles, secondary_muscles)

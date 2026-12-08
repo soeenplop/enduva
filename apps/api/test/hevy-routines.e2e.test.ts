@@ -60,7 +60,7 @@ describe.skipIf(auth === undefined)('Hevy routine import (e2e, local Supabase, f
 
   beforeEach(() => {
     if (hevy === undefined) return;
-    Object.assign(hevy, { status: undefined, routines: [UPPER, CARDIO] });
+    Object.assign(hevy, { status: undefined, routines: [UPPER, CARDIO], onRequest: undefined });
     hevy.calls.length = 0;
     hevy.keys.clear();
     hevy.keys.add(KEY);
@@ -178,6 +178,50 @@ describe.skipIf(auth === undefined)('Hevy routine import (e2e, local Supabase, f
       dropped: [],
     });
     expect((await routines(session)).map((r) => r.name)).toEqual(['My upper body']);
+  });
+
+  it('reads every page of routines, however many', async () => {
+    const session = await connectedUser();
+    // 31 pages of 10: past the 30 an earlier version stopped at.
+    hevy.routines = Array.from({ length: 305 }, (_, i) => ({
+      id: `routine-${i}`,
+      title: `Routine ${i}`,
+      folder_id: null,
+      updated_at: '2026-11-28T12:00:00Z',
+      exercises: [],
+    }));
+    const res = await importRoutines(session);
+    expect(res.body).toMatchObject({ created: 305, updated: 0, unchanged: 0 });
+    expect(hevy.calls.at(-1)?.path).toBe('/v1/routines?page=31&pageSize=10');
+    expect(await routines(session)).toHaveLength(305);
+  });
+
+  it('asks Hevy nothing while it holds the sync writer lock or the connection lock', async () => {
+    const session = await connectedUser();
+    // Each Hevy request checks that neither row is locked by the import's write transaction.
+    const locked: string[] = [];
+    hevy.onRequest = async (path) => {
+      for (const table of ['sync_state', 'hevy_connections'])
+        try {
+          await admin.transaction((tx) =>
+            tx.execute(
+              sql`select from ${sql.identifier('app')}.${sql.identifier(table)}
+                  where user_id = ${session.userId} for update nowait`,
+            ),
+          );
+        } catch {
+          locked.push(`${table} during ${path}`);
+        }
+    };
+    const res = await importRoutines(session);
+    expect(res.body).toMatchObject({ created: 2 });
+    // The routine page, then the two templates without a mapping (one known to Hevy, one not).
+    expect(hevy.calls.map((c) => c.path)).toEqual([
+      '/v1/routines?page=1&pageSize=10',
+      '/v1/exercise_templates/2f5c1a1e-8f0b-4a6a-9b8f-1c2d3e4f5a6b',
+      '/v1/exercise_templates/6C8B3F2A',
+    ]);
+    expect(locked).toEqual([]);
   });
 
   it('needs a connection, and reports Hevy refusing the key or being down', async () => {

@@ -8,7 +8,7 @@ import { type IdentifiedRequest, OwnTransactions, RequestTx, withRequestUser } f
 import { ProblemException } from '../problem/problem.js';
 import { HevyApi, HevyApiError } from './hevy-api.js';
 import { decryptApiKey, encryptApiKey, type HevyConfig, newWebhookToken, webhookUrl } from './hevy-config.js';
-import { fetchRoutines, importRoutines } from './routines.js';
+import { fetchRoutines, fetchTemplates, importRoutines, unknownTemplates } from './routines.js';
 
 export const HEVY_CONFIG = Symbol('enduva.hevy-config');
 export const API_PUBLIC_URL = Symbol('enduva.api-public-url');
@@ -83,9 +83,10 @@ export class HevyController {
   }
 
   /**
-   * Imports the user's Hevy routines (#487): reads them all from Hevy with no database connection held, then writes
-   * them in one transaction that locks the connection row, so imports of one user take turns and a disconnect meanwhile
-   * stops the write. Hevy is asked again only for the templates of exercises not mapped yet.
+   * Imports the user's Hevy routines (#487). Everything Hevy has to answer comes first, with no database connection
+   * held: every routine page, then the templates of exercises that map to nothing yet (found in a short read
+   * transaction). Only then one write transaction locks the connection row, so imports of one user take turns and a
+   * disconnect meanwhile stops the write, and writes without asking Hevy anything.
    */
   @Post('routines/import')
   @OwnTransactions()
@@ -102,10 +103,12 @@ export class HevyController {
     const api = new HevyApi(config.apiUrl, apiKey);
     try {
       const routines = await fetchRoutines(api);
+      const unknown = await withRequestUser(this.db, claims, (tx) => unknownTemplates(tx, routines));
+      const templates = await fetchTemplates(api, unknown);
       return await withRequestUser(this.db, claims, async (tx) => {
         // The same key still: a disconnect or a new key meanwhile ends this import.
         if ((await this.ciphertext(tx, true)) !== ciphertext) throw new ProblemException('hevy_not_connected');
-        return importRoutines(tx, api, routines);
+        return importRoutines(tx, templates, routines);
       });
     } catch (error) {
       if (!(error instanceof HevyApiError)) throw error;
