@@ -30,6 +30,7 @@ export function NutritionTabs() {
           ['/nutrition/foods', m.foods_title()],
           ['/nutrition/custom-foods', m.custom_foods_title()],
           ['/nutrition/weight', m.weight_title()],
+          ['/nutrition/goal', m.goal_title()],
         ] as const
       ).map(([to, label]) => (
         <Link

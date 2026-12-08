@@ -6,7 +6,8 @@ import { leaveOnSessionError, settle } from '../strength/queries';
 export type WriteError = Exclude<StrengthError, 'signed_out' | 'account_changed'>;
 
 /**
- * Runs a diary or body write and refreshes the cached reads under `scope` (['diary', userId] or ['body', userId]).
+ * Runs a diary, body or goal write and refreshes the cached reads under `scope` (['diary', userId], ['body', userId]
+ * or ['targets', userId]), plus the targets, which depend on the goal, the weight and the day's training.
  * Answers the data, or the error to show; a session error navigates away (and answers undefined).
  */
 export function useWrite(scope: readonly unknown[], redirectTo: string) {
@@ -14,7 +15,10 @@ export function useWrite(scope: readonly unknown[], redirectTo: string) {
   return async <T>(call: Promise<Outcome<T>>): Promise<{ ok: true; data: T } | { ok: false; error: WriteError }> => {
     const outcome = await settle(call);
     if (outcome.ok) {
-      await queryClient.invalidateQueries({ queryKey: scope });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: scope }),
+        queryClient.invalidateQueries({ queryKey: ['targets', scope[1]] }),
+      ]);
       return outcome;
     }
     if (leaveOnSessionError(outcome.error, redirectTo)) return new Promise(() => {});
