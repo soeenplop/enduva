@@ -17,8 +17,11 @@ export type UnmatchedItem = Omit<AiRecognitionItem, 'matches'>;
 
 /** The lowest adjusted score of a fitting candidate: more than a vague similarity. */
 export const FIT = 0.5;
-/** Hits looked at per search. */
-const CANDIDATES = 15;
+/**
+ * Hits per search reranked by energy density: enough that a better density match below the text-score top few still
+ * competes, bounded per search.
+ */
+const CANDIDATES = 50;
 /** Score lost per unit of |ln| of the energy-density ratio, and at most. */
 const ENERGY_WEIGHT = 0.6;
 const MAX_ENERGY_PENALTY = 1.5;
