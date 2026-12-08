@@ -6,13 +6,14 @@ import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { card, controlClass, primaryButton, secondaryButton, selectControl, useHydrated } from '../components/form';
 import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
-import { meals, scaleNutrients } from '../nutrition/diary';
+import { editedSnapshot, meals, type Nutrients } from '../nutrition/diary';
 import { editEntry, removeEntry } from '../nutrition/diary.functions';
 import { ConsentRequired, formatDay, mealName, writeErrorText } from '../nutrition/DiaryUi';
-import { diaryEntryQuery, loaded } from '../nutrition/queries';
+import { customFoodsQuery, diaryEntryQuery, foodQuery, loaded } from '../nutrition/queries';
 import { formatAmount, servingName } from '../nutrition/ui';
 import { type Status, useWrite } from '../nutrition/write';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import { dangerButton } from '../strength/ui';
 
 export const Route = createFileRoute('/nutrition/entries/$entryId')({
@@ -20,7 +21,10 @@ export const Route = createFileRoute('/nutrition/entries/$entryId')({
   component: EntryPage,
 });
 
-/** Edits a diary entry: meal and amount of a food (the snapshot scales with it), or a quick-add's values. */
+/**
+ * Edits a diary entry: meal and amount of a food (the snapshot is recomputed from the food, or scaled if the food is
+ * gone), or a quick-add's values.
+ */
 function EntryPage() {
   const { userId } = Route.useRouteContext();
   const { entryId } = Route.useParams();
@@ -45,7 +49,8 @@ function EntryPage() {
   else
     body = (
       <>
-        <EntryForm key={entry.version} userId={userId} entry={entry} />
+        {/* No key on the version: a conflict's refetch keeps the draft and its notice, and the retry sends the new version. */}
+        <EntryForm userId={userId} entry={entry} />
         <DeleteEntry userId={userId} entry={entry} />
       </>
     );
@@ -60,6 +65,32 @@ function EntryPage() {
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">{body}</div>
     </>
   );
+}
+
+/**
+ * The entry's food with its values per 100 g or ml, to recompute the snapshot. `settled` once known, or once it is
+ * clear the food is gone or unreachable (then the snapshot is scaled instead).
+ */
+function useSourceFood(
+  userId: string,
+  entry: DiaryEntry,
+): { per100: Partial<Nutrients> | undefined; settled: boolean } {
+  const isCatalog = entry.foodSource === 'bls' || entry.foodSource === 'off';
+  const isCustom = entry.foodSource === 'custom';
+  const catalog = useQuery({
+    ...foodQuery(userId, getLocale(), entry.foodSource === 'off' ? 'off' : 'bls', entry.foodRef ?? ''),
+    enabled: isCatalog && entry.foodRef != null,
+  });
+  const custom = useQuery({ ...customFoodsQuery(userId), enabled: isCustom });
+  if (isCatalog) {
+    const food = loaded(catalog.data);
+    return { per100: food?.nutrients, settled: !catalog.isPending };
+  }
+  if (isCustom) {
+    const food = loaded(custom.data)?.items.find((f) => f.id === entry.foodRef);
+    return { per100: food?.nutrients, settled: !custom.isPending };
+  }
+  return { per100: undefined, settled: true };
 }
 
 const num = (value: string) => (value.trim() === '' ? null : Number(value.replace(',', '.')));
@@ -81,6 +112,7 @@ function EntryForm({ userId, entry }: Readonly<{ userId: string; entry: DiaryEnt
     fat: valueText(entry.nutrients.fat),
   });
   const [state, setState] = useState<Status>('idle');
+  const source = useSourceFood(userId, entry);
 
   function payload() {
     const base = {
@@ -103,7 +135,7 @@ function EntryForm({ userId, entry }: Readonly<{ userId: string; entry: DiaryEnt
         name: entry.name ?? null,
         amount,
         servingCount: byServing ? count : null,
-        nutrients: scaleNutrients(entry.nutrients, amount / oldAmount),
+        nutrients: editedSnapshot(entry.nutrients, oldAmount, amount, source.per100),
       };
     }
     const values = Object.fromEntries(Object.entries(macros).map(([key, value]) => [key, num(value)]));
@@ -213,7 +245,11 @@ function EntryForm({ userId, entry }: Readonly<{ userId: string; entry: DiaryEnt
           </p>
         )}
         <div className="sm:col-span-2">
-          <button type="submit" className={primaryButton} disabled={!hydrated || state === 'pending'}>
+          <button
+            type="submit"
+            className={primaryButton}
+            disabled={!hydrated || state === 'pending' || (isFood && !source.settled)}
+          >
             {m.diary_save()}
           </button>
         </div>

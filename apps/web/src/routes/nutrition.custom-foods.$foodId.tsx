@@ -33,7 +33,8 @@ function CustomFoodPage() {
   else
     body = (
       <>
-        <CustomFoodForm key={food.version} userId={userId} food={food} />
+        {/* No key on the version: a conflict's refetch keeps the draft and its notice. */}
+        <CustomFoodForm userId={userId} food={food} />
         <DeleteCustomFood userId={userId} food={food} />
       </>
     );

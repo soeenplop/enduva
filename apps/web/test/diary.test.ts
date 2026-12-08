@@ -1,18 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, isDay, localDay, portionAmount, scaleNutrients, snapshot } from '../src/nutrition/diary';
+import {
+  addDays,
+  editedSnapshot,
+  isDay,
+  localDay,
+  portionAmount,
+  scaleNutrients,
+  snapshot,
+} from '../src/nutrition/diary';
 
 describe('nutrient snapshot', () => {
   const bread = { energyKcal: 218, energyKj: 913, protein: 7.4, fat: 1.2, carbohydrate: 41.3, salt: null };
 
   it('scales the values per 100 g to the logged amount, keeping unknown values unknown', () => {
     const logged = snapshot(bread, 45);
-    expect(logged.energyKcal).toBe(98);
-    expect(logged.energyKj).toBe(411);
+    expect(logged.energyKcal).toBe(98.1);
+    expect(logged.energyKj).toBe(410.85);
     expect(logged.protein).toBe(3.33);
     expect(logged.carbohydrate).toBe(18.59);
     expect(logged.salt).toBeNull();
     // Fields the food doesn't list at all are unknown too.
     expect(logged.alcohol).toBeNull();
+  });
+
+  it('recomputes an edited amount from the food, not from the rounded snapshot', () => {
+    const food = { energyKcal: 149, protein: 12.345 };
+    const oneGram = snapshot(food, 1);
+    expect(oneGram.energyKcal).toBe(1.49);
+    expect(editedSnapshot(oneGram, 1, 100, food).energyKcal).toBe(149);
+    expect(editedSnapshot(oneGram, 1, 100, food).protein).toBe(12.35);
+  });
+
+  it('scales the stored snapshot when the food is gone, with two decimals keeping it close', () => {
+    const oneGram = snapshot({ energyKcal: 149 }, 1);
+    expect(editedSnapshot(oneGram, 1, 100, undefined).energyKcal).toBe(149);
+    expect(editedSnapshot(snapshot({ energyKcal: 149 }, 3), 3, 100, undefined).energyKcal).toBeCloseTo(149, 0);
   });
 
   it('scales a snapshot again when an entry’s amount changes', () => {
@@ -45,7 +67,11 @@ describe('days', () => {
 
   it('accepts only real calendar days', () => {
     expect(isDay('2026-12-08')).toBe(true);
+    expect(isDay('2028-02-29')).toBe(true);
     expect(isDay('2026-13-01')).toBe(false);
+    expect(isDay('2026-02-31')).toBe(false);
+    expect(isDay('2026-02-29')).toBe(false);
+    expect(isDay('2026-04-31')).toBe(false);
     expect(isDay('yesterday')).toBe(false);
     expect(isDay(undefined)).toBe(false);
   });

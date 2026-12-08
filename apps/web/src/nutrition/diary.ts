@@ -21,22 +21,35 @@ export const nutrientKeys = [
 
 export type Nutrients = { [K in (typeof nutrientKeys)[number]]: number | null };
 
-/** kcal to the whole number, grams to two decimals: enough for sums, no float noise in the payload. */
-const round = (key: keyof Nutrients, value: number) =>
-  key === 'energyKcal' || key === 'energyKj' ? Math.round(value) : Math.round(value * 100) / 100;
+/**
+ * Two decimals for every value: enough for sums, no float noise in the payload, and small enough a rounding error that
+ * re-scaling a snapshot (when its food is gone) stays close: 1 g of a 149 kcal food is 1.49 kcal, not 1.
+ */
+const round = (value: number) => Math.round(value * 100) / 100;
 
 /** Every nutrient times `factor`; unknown (null) stays unknown. */
 export function scaleNutrients(nutrients: Partial<Nutrients>, factor: number): Nutrients {
   return Object.fromEntries(
     nutrientKeys.map((key) => {
       const value = nutrients[key];
-      return [key, value === null || value === undefined ? null : round(key, value * factor)];
+      return [key, value === null || value === undefined ? null : round(value * factor)];
     }),
   ) as Nutrients;
 }
 
 /** The snapshot of `amount` g or ml of a food whose nutrients are per 100 g or ml. */
 export const snapshot = (per100: Partial<Nutrients>, amount: number) => scaleNutrients(per100, amount / 100);
+
+/**
+ * The snapshot of an entry whose amount changed: recomputed from its food's values per 100 g or ml while that food is
+ * known (`per100`), else the stored snapshot scaled by the amounts.
+ */
+export const editedSnapshot = (
+  stored: Partial<Nutrients>,
+  oldAmount: number,
+  amount: number,
+  per100: Partial<Nutrients> | undefined,
+): Nutrients => (per100 === undefined ? scaleNutrients(stored, amount / oldAmount) : snapshot(per100, amount));
 
 /** A food the diary can log: a catalog food or one of the user's custom foods, per 100 g or ml. */
 export interface LoggableFood {
@@ -83,8 +96,12 @@ export function portionAmount(food: Pick<LoggableFood, 'servings'>, portion: Por
 
 // Calendar days as `YYYY-MM-DD`, computed in UTC so no time zone or DST shifts them.
 
-export const isDay = (value: unknown): value is string =>
-  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+/** A real calendar day: `Date` rolls 2026-02-31 into March, so the day must survive the round trip. */
+export const isDay = (value: unknown): value is string => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
 
 export function addDays(day: string, days: number): string {
   const date = new Date(`${day}T00:00:00Z`);
