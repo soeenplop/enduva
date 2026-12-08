@@ -1223,7 +1223,7 @@
             }
           },
           "409": {
-            "description": "`hevy_not_connected`: connect Hevy first",
+            "description": "`hevy_not_connected`: connect Hevy first. `hevy_routine_limit`: more than 1,000 routines in Hevy, nothing imported",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1253,7 +1253,7 @@
             }
           },
           "503": {
-            "description": "`hevy_unavailable`, `database_unavailable` or `auth_unavailable`",
+            "description": "`hevy_unavailable` (also when Hevy’s routine pages don’t add up), `database_unavailable` or `auth_unavailable`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15086,7 +15086,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, already_exists, recognition_not_answerable, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable"
+            "description": "Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, recognition_not_answerable, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable"
           },
           "detail": {
             "type": "string"

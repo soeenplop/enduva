@@ -10,32 +10,62 @@ import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
 import { type HevyApi, HevyApiError, type HevyExerciseTemplate, type HevyRoutine } from './hevy-api.js';
+import { ProblemException } from '../problem/problem.js';
 import { mapRoutine } from './mapping.js';
 import { hevyTemplates, knownExercise, resolveExercise, type TemplateLookup } from './sync.js';
 
-/** Every routine of the user in Hevy, page by page to the last. */
+/** The most routine pages (10 routines each) one import reads; more fails with `hevy_routine_limit`. */
+export const HEVY_ROUTINE_MAX_PAGES = 100;
+
+/** Hevy's routine pages don't add up: a page other than the one asked for, a changing page count or a repeat. */
+const brokenPagination = () => new HevyApiError('unavailable', undefined);
+
+/**
+ * Every routine of the user in Hevy, page by page to the last, checked as it goes: each answer must be the page asked
+ * for, with the page count of the first and no routine seen before, else the import fails (`hevy_unavailable`). More
+ * than `HEVY_ROUTINE_MAX_PAGES` pages fail with `hevy_routine_limit` before the first page past it is read. Either
+ * way nothing has been written yet.
+ */
 export async function fetchRoutines(api: HevyApi): Promise<HevyRoutine[]> {
   const routines: HevyRoutine[] = [];
+  const seen = new Set<string>();
+  let pageCount: number | undefined;
   for (let page = 1; ; page++) {
     const result = await api.routines(page).catch((error: unknown) => {
       // Hevy answers 404 for a page past the last, which an empty list can be.
-      if (error instanceof HevyApiError && error.kind === 'not_found') return { routines: [], page_count: 0 };
+      if (error instanceof HevyApiError && error.kind === 'not_found') return undefined;
       throw error;
     });
-    routines.push(...result.routines);
-    if (page >= result.page_count) break;
+    if (result === undefined) {
+      // Past the last page: only where page 1 said there is none, or on page 1 of an empty list.
+      if (pageCount !== undefined && page <= pageCount) throw brokenPagination();
+      return routines;
+    }
+    if (result.page !== page || (pageCount !== undefined && result.page_count !== pageCount)) throw brokenPagination();
+    pageCount = result.page_count;
+    if (pageCount > HEVY_ROUTINE_MAX_PAGES) throw new ProblemException('hevy_routine_limit');
+    for (const routine of result.routines) {
+      if (seen.has(routine.id)) throw brokenPagination();
+      seen.add(routine.id);
+      routines.push(routine);
+    }
+    if (page >= pageCount) return routines;
   }
-  return routines;
 }
 
 /**
  * The Hevy templates of the exercises in `routines` that map to no Enduva exercise yet (`knownExercise`), so a custom
- * exercise has to be made from them. Read in a short transaction of the user's, without the import's locks.
+ * exercise has to be made from them, in the routines the write won't skip. Read in a short transaction of the user's,
+ * without the import's locks; the write checks each routine again under them.
  */
 export async function unknownTemplates(tx: Transaction, routines: readonly HevyRoutine[]): Promise<string[]> {
   const titles = new Map<string, string>();
-  for (const exercise of routines.flatMap((routine) => mapRoutine(routine).exercises))
-    if (!titles.has(exercise.templateId)) titles.set(exercise.templateId, exercise.title);
+  for (const routine of routines) {
+    // Only routines the write will create or update: a skipped one's template must not fail the import.
+    if (skipped(await mappingOf(tx, routine)) !== undefined) continue;
+    for (const exercise of mapRoutine(routine).exercises)
+      if (!titles.has(exercise.templateId)) titles.set(exercise.templateId, exercise.title);
+  }
   const unknown: string[] = [];
   for (const [templateId, title] of titles)
     if ((await knownExercise(tx, templateId, title)) === undefined) unknown.push(templateId);
@@ -54,6 +84,33 @@ export async function fetchTemplates(
 }
 
 type Outcome = 'created' | 'updated' | 'unchanged' | 'edited' | 'deleted';
+
+interface Mapping {
+  readonly routine_id: string;
+  readonly current: boolean;
+  readonly live: boolean;
+  readonly edited: boolean;
+}
+
+/** What an earlier import made of `routine`, if any. */
+async function mappingOf(tx: Transaction, routine: HevyRoutine): Promise<Mapping | undefined> {
+  const { rows } = await tx.execute<Mapping & Record<string, unknown>>(
+    sql`select m.routine_id, m.hevy_updated_at >= ${routine.updated_at}::timestamptz as current,
+               r.id is not null as live, coalesce(r.version <> m.routine_version, false) as edited
+        from app.hevy_routines m
+        left join app.routines r on r.id = m.routine_id and r.deleted_at is null
+        where m.hevy_routine_id = ${routine.id}`,
+  );
+  return rows[0];
+}
+
+/** Why the import leaves a mapped routine alone: unchanged in Hevy, or deleted or edited in Enduva. */
+function skipped(known: Mapping | undefined): 'unchanged' | 'deleted' | 'edited' | undefined {
+  if (known === undefined) return undefined;
+  if (known.current) return 'unchanged';
+  if (!known.live) return 'deleted';
+  return known.edited ? 'edited' : undefined;
+}
 
 /**
  * Imports `routines` in one transaction of the user, with the templates fetched before (`fetchTemplates`); no Hevy
@@ -85,17 +142,9 @@ async function importRoutine(
   routine: HevyRoutine,
   exercises: Map<string, string>,
 ): Promise<{ outcome: Outcome; dropped: readonly HevyRoutineDrop[] }> {
-  const { rows } = await tx.execute<{ routine_id: string; current: boolean; live: boolean; edited: boolean }>(
-    sql`select m.routine_id, m.hevy_updated_at >= ${routine.updated_at}::timestamptz as current,
-               r.id is not null as live, coalesce(r.version <> m.routine_version, false) as edited
-        from app.hevy_routines m
-        left join app.routines r on r.id = m.routine_id and r.deleted_at is null
-        where m.hevy_routine_id = ${routine.id}`,
-  );
-  const known = rows[0];
-  if (known?.current === true) return { outcome: 'unchanged', dropped: [] };
-  if (known !== undefined && !known.live) return { outcome: 'deleted', dropped: [] };
-  if (known?.edited === true) return { outcome: 'edited', dropped: [] };
+  const known = await mappingOf(tx, routine);
+  const skip = skipped(known);
+  if (skip !== undefined) return { outcome: skip, dropped: [] };
 
   const mapped = mapRoutine(routine);
   const routineExercises = [];

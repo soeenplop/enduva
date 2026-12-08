@@ -488,9 +488,13 @@ export const openApiDocument = createDocument(
           responses: {
             '200': json('Imported', HevyRoutineImport, z.object({ 'Cache-Control': noStore })),
             '400': problem('`hevy_key_invalid`: Hevy refused the stored key: connect again'),
-            '409': problem('`hevy_not_connected`: connect Hevy first'),
+            '409': problem(
+              '`hevy_not_connected`: connect Hevy first. `hevy_routine_limit`: more than 1,000 routines in Hevy, nothing imported',
+            ),
             ...authenticatedErrors,
-            '503': problem('`hevy_unavailable`, `database_unavailable` or `auth_unavailable`'),
+            '503': problem(
+              '`hevy_unavailable` (also when Hevy’s routine pages don’t add up), `database_unavailable` or `auth_unavailable`',
+            ),
           },
         },
       },

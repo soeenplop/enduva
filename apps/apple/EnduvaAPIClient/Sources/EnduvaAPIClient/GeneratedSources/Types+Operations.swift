@@ -4882,7 +4882,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `hevy_not_connected`: connect Hevy first
+            /// `hevy_not_connected`: connect Hevy first. `hevy_routine_limit`: more than 1,000 routines in Hevy, nothing imported
             ///
             /// - Remark: Generated from `#/paths//v1/integrations/hevy/routines/import/post(importHevyRoutines)/responses/409`.
             ///
@@ -5005,7 +5005,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `hevy_unavailable`, `database_unavailable` or `auth_unavailable`
+            /// `hevy_unavailable` (also when Hevy’s routine pages don’t add up), `database_unavailable` or `auth_unavailable`
             ///
             /// - Remark: Generated from `#/paths//v1/integrations/hevy/routines/import/post(importHevyRoutines)/responses/503`.
             ///

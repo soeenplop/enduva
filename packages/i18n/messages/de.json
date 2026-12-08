@@ -825,6 +825,7 @@
   "hevy_routines_drop_folder": "der Ordner",
   "hevy_routines_drop_limits": "Übungen oder Sätze über 50 oder Pausen über eine Stunde",
   "hevy_routines_error_not_connected": "Hevy ist nicht mehr verbunden. Verbinde es erneut, um Routinen zu importieren.",
+  "hevy_routines_error_too_many": "Du hast mehr als 1.000 Routinen in Hevy, mehr als Enduva auf einmal importiert. Es wurde nichts importiert.",
   "nutrition_tabs": "Ernährungsseiten",
   "foods_title": "Lebensmittel",
   "diary_title": "Tagebuch",

@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { HevyExerciseTemplate, HevyRoutine, HevyWorkout } from '../src/hevy/hevy-api.js';
+import { ProblemException } from '../src/problem/problem.js';
+
+import { type HevyApi, HevyApiError, HevyExerciseTemplate, HevyRoutine, HevyWorkout } from '../src/hevy/hevy-api.js';
 import {
   customExercise,
   HEVY_LIBRARY_SLUGS,
@@ -13,6 +15,7 @@ import {
   mapWorkout,
   text,
 } from '../src/hevy/mapping.js';
+import { fetchRoutines } from '../src/hevy/routines.js';
 
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`fixtures/hevy/${name}`, import.meta.url), 'utf8'));
 const [push, core] = (fixture('workouts.json') as unknown[]).map((w) => HevyWorkout.parse(w));
@@ -217,5 +220,59 @@ describe('mapRoutine', () => {
     expect(routine.exercises).toHaveLength(50);
     expect(routine.exercises[0]!.sets).toHaveLength(50);
     expect(routine.exercises[0]!.sets[0]).toMatchObject({ kind: 'normal', reps: 5, rpe: 8.5 });
+  });
+});
+
+describe('fetchRoutines', () => {
+  const routine = (id: string) => ({ id, title: id, updated_at: '2026-11-28T12:00:00Z', exercises: [] });
+  type Page = { page: number; page_count: number; routines: ReturnType<typeof routine>[] } | 'not_found';
+  /** A Hevy client answering `pages[n - 1]` for page n, recording the pages asked for. */
+  function hevyWith(pages: Page[]) {
+    const asked: number[] = [];
+    const api = {
+      routines: (page: number) => {
+        asked.push(page);
+        const answer = pages[page - 1] ?? 'not_found';
+        return answer === 'not_found' ? Promise.reject(new HevyApiError('not_found', 404)) : Promise.resolve(answer);
+      },
+    } as unknown as HevyApi;
+    return { api, asked };
+  }
+  const broken = { name: 'HevyApiError', kind: 'unavailable' };
+
+  it('reads every page to the last', async () => {
+    const { api, asked } = hevyWith([
+      { page: 1, page_count: 2, routines: [routine('a')] },
+      { page: 2, page_count: 2, routines: [routine('b')] },
+    ]);
+    expect((await fetchRoutines(api)).map((r) => r.id)).toEqual(['a', 'b']);
+    expect(asked).toEqual([1, 2]);
+  });
+
+  it('takes a 404 on page 1, or a page count of 0, as no routines', async () => {
+    expect(await fetchRoutines(hevyWith(['not_found']).api)).toEqual([]);
+    expect(await fetchRoutines(hevyWith([{ page: 1, page_count: 0, routines: [] }]).api)).toEqual([]);
+  });
+
+  it('stops when the pages don’t add up', async () => {
+    const first = { page: 1, page_count: 3, routines: [routine('a')] };
+    // The first page again instead of the second.
+    await expect(fetchRoutines(hevyWith([first, first]).api)).rejects.toMatchObject(broken);
+    // A page count growing with every answer.
+    const growing = hevyWith([first, { page: 2, page_count: 4, routines: [routine('b')] }]);
+    await expect(fetchRoutines(growing.api)).rejects.toMatchObject(broken);
+    // A routine seen on an earlier page.
+    const repeat = hevyWith([first, { page: 2, page_count: 3, routines: [routine('a')] }]);
+    await expect(fetchRoutines(repeat.api)).rejects.toMatchObject(broken);
+    // A 404 before the last page.
+    await expect(fetchRoutines(hevyWith([first, 'not_found']).api)).rejects.toMatchObject(broken);
+  });
+
+  it('refuses more than 100 pages after the first', async () => {
+    const { api, asked } = hevyWith([{ page: 1, page_count: 101, routines: [routine('a')] }]);
+    const error = await fetchRoutines(api).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ProblemException);
+    expect(error).toMatchObject({ code: 'hevy_routine_limit' });
+    expect(asked).toEqual([1]);
   });
 });

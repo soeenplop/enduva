@@ -27,7 +27,10 @@ export type HevyDisconnectResult =
 
 export type HevyRoutineImportResult =
   | { ok: true; summary: HevyRoutineImport }
-  | { ok: false; error: 'not_connected' | 'key_invalid' | 'unavailable' | 'signed_out' | 'account_changed' };
+  | {
+      ok: false;
+      error: 'not_connected' | 'too_many' | 'key_invalid' | 'unavailable' | 'signed_out' | 'account_changed';
+    };
 
 const UserScoped = z.object({ userId: z.uuid() });
 const ConnectInput = z.object({ userId: z.uuid(), connect: HevyConnect });
@@ -118,7 +121,8 @@ export const importHevyRoutineList = createServerFn({ method: 'POST' })
         return { ok: false, error: 'signed_out' };
       }
       if (res.status === 400) return { ok: false, error: 'key_invalid' };
-      if (res.status === 409) return { ok: false, error: 'not_connected' };
+      if (res.status === 409)
+        return { ok: false, error: res.data.code === 'hevy_routine_limit' ? 'too_many' : 'not_connected' };
       console.error('POST /v1/integrations/hevy/routines/import failed', res.status);
     } catch (error) {
       console.error('POST /v1/integrations/hevy/routines/import failed', error);

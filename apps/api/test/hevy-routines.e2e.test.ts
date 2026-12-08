@@ -61,6 +61,7 @@ describe.skipIf(auth === undefined)('Hevy routine import (e2e, local Supabase, f
   beforeEach(() => {
     if (hevy === undefined) return;
     Object.assign(hevy, { status: undefined, routines: [UPPER, CARDIO], onRequest: undefined });
+    hevy.failing.clear();
     hevy.calls.length = 0;
     hevy.keys.clear();
     hevy.keys.add(KEY);
@@ -194,6 +195,53 @@ describe.skipIf(auth === undefined)('Hevy routine import (e2e, local Supabase, f
     expect(res.body).toMatchObject({ created: 305, updated: 0, unchanged: 0 });
     expect(hevy.calls.at(-1)?.path).toBe('/v1/routines?page=31&pageSize=10');
     expect(await routines(session)).toHaveLength(305);
+  });
+
+  it('fails before writing anything when Hevy has more routines than one import reads', async () => {
+    const session = await connectedUser();
+    hevy.routines = Array.from({ length: 1001 }, (_, i) => ({
+      id: `routine-${i}`,
+      title: `Routine ${i}`,
+      updated_at: '2026-11-28T12:00:00Z',
+      exercises: [],
+    }));
+    const res = await importRoutines(session);
+    expect([res.status, res.body.code]).toEqual([409, 'hevy_routine_limit']);
+    // Page 1 says 101 pages: no further page is read.
+    expect(hevy.calls.map((c) => c.path)).toEqual(['/v1/routines?page=1&pageSize=10']);
+    expect(await routines(session)).toEqual([]);
+  });
+
+  it('fetches no template for a routine it will skip, so that template can’t fail the import', async () => {
+    const session = await connectedUser();
+    await importRoutines(session);
+    const [upper] = await routines(session);
+    const { id, version, ...data } = upper!;
+    const edit = await http(app)
+      .put(`/v1/routines/${id}`)
+      .set(bearer(session))
+      .set('if-match', `"${version}"`)
+      .send({ ...data, name: 'My upper body' });
+    expect(edit.status).toBe(200);
+    // Hevy adds an exercise to the routine edited in Enduva, and its template request would fail.
+    const newExercise = {
+      index: 9,
+      title: 'Cable Fly (Custom)',
+      exercise_template_id: 'NEW00001',
+      sets: [{ index: 0, type: 'normal', reps: 12 }],
+    };
+    hevy.routines = [
+      { ...UPPER, updated_at: '2026-12-03T12:00:00Z', exercises: [...(UPPER['exercises'] as Json[]), newExercise] },
+      { ...CARDIO, title: 'Cardio Finisher v2', updated_at: '2026-12-03T12:00:00Z' },
+    ];
+    hevy.failing.add('/v1/exercise_templates/NEW00001');
+    hevy.calls.length = 0;
+
+    const res = await importRoutines(session);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ updated: 1, skipped: [{ name: 'Upper Body 💪', reason: 'edited' }] });
+    expect(hevy.calls.map((c) => c.path)).toEqual(['/v1/routines?page=1&pageSize=10']);
+    expect((await routines(session)).map((r) => r.name)).toEqual(['My upper body', 'Cardio Finisher v2']);
   });
 
   it('asks Hevy nothing while it holds the sync writer lock or the connection lock', async () => {

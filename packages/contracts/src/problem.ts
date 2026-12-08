@@ -38,6 +38,8 @@ export const problemStatus = {
   device_limit: 409,
   /** The account isn't connected to Hevy: connect it first. */
   hevy_not_connected: 409,
+  /** The user has more routines in Hevy than one import reads (1,000): nothing was imported. */
+  hevy_routine_limit: 409,
   /** The user already has this, e.g. a favourite of the same food. */
   already_exists: 409,
   /** The AI food recognition has no open questions to answer: not `ready`, answered already, or none asked. */

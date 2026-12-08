@@ -32,6 +32,7 @@ export function routineImportLines(summary: HevyRoutineImport) {
 
 const errorText = {
   not_connected: m.hevy_routines_error_not_connected,
+  too_many: m.hevy_routines_error_too_many,
   key_invalid: m.hevy_state_key_invalid,
   unavailable: m.hevy_error_unavailable,
 };

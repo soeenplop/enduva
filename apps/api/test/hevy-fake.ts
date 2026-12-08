@@ -16,6 +16,8 @@ export interface FakeHevy {
   readonly keys: Set<string>;
   /** Answers every request with this status and an empty body instead (Hevy down: 503, rate limit: 429). */
   status: number | undefined;
+  /** Answers requests to these paths (with query) with `503` and an empty body. */
+  failing: Set<string>;
   /** The user's workouts, as `GET /v1/workouts` lists them: by start time, newest first. */
   workouts: Record<string, unknown>[];
   /** Workout events, newest first; `GET /v1/workouts/events` filters them by `since`. */
@@ -38,6 +40,7 @@ export async function startFakeHevy(): Promise<FakeHevy> {
     calls: [],
     keys: new Set(),
     status: undefined,
+    failing: new Set(),
     workouts: [],
     events: [],
     routines: [],
@@ -58,6 +61,7 @@ export async function startFakeHevy(): Promise<FakeHevy> {
         ? res.writeHead(status).end()
         : res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
     if (fake.status !== undefined) return send(fake.status);
+    if (fake.failing.has(`${url.pathname}${url.search}`)) return send(503);
     if (apiKey === undefined || !fake.keys.has(apiKey)) return send(401, { error: 'Unauthorized' });
     if (req.method === 'GET' && url.pathname === '/v1/user/info')
       return send(200, {
