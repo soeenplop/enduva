@@ -89,3 +89,9 @@ export {
   foodAmountUnits,
   waterEntries,
 } from './diary.js';
+export {
+  nutritionActivityLevels,
+  nutritionDynamicModes,
+  nutritionGoals,
+  nutritionGoalTypes,
+} from './nutrition-goal.js';

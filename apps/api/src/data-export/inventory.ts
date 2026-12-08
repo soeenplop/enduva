@@ -49,6 +49,8 @@ export const EXPORTED_TABLES = [
   'diary_entries',
   'water_entries',
   'favourite_foods',
+  // The nutrition goal (task 3.5); the daily targets are computed per request, not stored.
+  'nutrition_goals',
   // The Hevy connection's state (#293); the key and the webhook token hash are omitted below.
   'hevy_connections',
   // Which Enduva workout and exercise each Hevy workout and exercise template became.

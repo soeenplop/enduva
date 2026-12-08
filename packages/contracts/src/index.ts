@@ -13,6 +13,7 @@ export * from './food.js';
 export * from './health.js';
 export * from './hevy.js';
 export * from './me.js';
+export * from './nutrition.js';
 export * from './problem.js';
 export * from './share.js';
 export * from './sync.js';
