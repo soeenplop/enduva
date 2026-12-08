@@ -22,6 +22,18 @@ export type FoodBasis = z.output<typeof FoodBasis>;
 
 /** An Open Food Facts barcode: EAN-8, UPC-A (12 digits), EAN-13 or GTIN-14. */
 export const Barcode = z.string().regex(/^[0-9]{8,14}$/);
+/**
+ * Whether `input` is a GTIN barcode (EAN-8, UPC-A, EAN-13, GTIN-14) with a correct GS1 check digit. Like
+ * `normaliseBarcode`, 9–11 digit codes count as UPC-A/EAN-13 with stripped leading zeros; leading zeros don't change
+ * the check digit.
+ */
+export const isGtin = (input: string): boolean => {
+  if (!/^[0-9]{8,14}$/.test(input)) return false;
+  const digits = input.split('').map(Number).reverse();
+  // From the right, the check digit has weight 1, then the weights alternate 3, 1, 3, …
+  const sum = digits.reduce((total, digit, index) => total + digit * (index % 2 === 1 ? 3 : 1), 0);
+  return sum % 10 === 0;
+};
 /** The barcode as OFF stores it: UPC-A and other 9–12 digit codes zero-padded to EAN-13. */
 export const normaliseBarcode = (barcode: string) =>
   barcode.length >= 9 && barcode.length <= 12 ? barcode.padStart(13, '0') : barcode;

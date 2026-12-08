@@ -20,6 +20,7 @@ import {
   GeneratedProgram,
   RoutineGenerationRequest,
 } from './ai.js';
+import { NutritionLabel, NutritionLabelScanUpload } from './nutrition-label.js';
 import { ActivityImport, ActivityImportCreate, ActivityImportList, ActivityImportUpload } from './activity-import.js';
 import { AppleStatus, AppleTokenGrant } from './apple.js';
 import {
@@ -951,6 +952,49 @@ export const openApiDocument = createDocument(
       },
       '/v1/custom-foods': customFoodPaths.collection,
       '/v1/custom-foods/{id}': customFoodPaths.item,
+      '/v1/ai/nutrition/label-scans': {
+        post: {
+          operationId: 'createNutritionLabelScan',
+          summary: 'Start reading a nutrition label from a photo',
+          description:
+            '`PUT` the JPEG, PNG or WebP photo of the nutrition facts table (at most 8 MiB) to `upload.url`, then read it. Checks the consents and the quota before the upload. Needs the `health_data` and the AI nutrition consent.',
+          responses: {
+            '201': json('The scan’s upload URL', NutritionLabelScanUpload, z.object({ 'Cache-Control': noStore })),
+            '403': problem(
+              '`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_nutrition` consent',
+            ),
+            ...authenticatedErrors,
+            '429': problem('`rate_limited`, or `ai_quota_exceeded`: today’s AI quota is used up'),
+            '503': problem(
+              '`database_unavailable`, `auth_unavailable`, `ai_unavailable` (AI is switched off) or `storage_unavailable`',
+            ),
+          },
+        },
+      },
+      '/v1/ai/nutrition/label-scans/{id}/read': {
+        post: {
+          operationId: 'readNutritionLabelScan',
+          summary: 'Read an uploaded nutrition label',
+          description:
+            'Synchronous: the vision model reads the uploaded photo (up to a minute) and the photo is deleted right after, whatever the outcome; a second read finds no photo. Returns the name, brand, nutrients per 100 g or ml, serving size and barcode as far as they are readable, `null` otherwise. Nothing is saved: the client pre-fills the custom-food form with it. Counts towards the daily AI quota. Needs the `health_data` and the AI nutrition consent.',
+          requestParams: { path: activityId },
+          responses: {
+            '200': json('What the label says', NutritionLabel, z.object({ 'Cache-Control': noStore })),
+            '403': problem(
+              '`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_nutrition` consent',
+            ),
+            '404': problem('`not_found`: no uploaded photo (never uploaded, already read, or older than 3 hours)'),
+            '415': problem('`unsupported_media_type`: the upload is not a JPEG, PNG or WebP image'),
+            ...authenticatedErrors,
+            '429': problem(
+              '`rate_limited` (a scan of the user still running, or the server busy), or `ai_quota_exceeded`: today’s AI quota is used up',
+            ),
+            '503': problem(
+              '`database_unavailable`, `auth_unavailable`, `ai_unavailable` (AI is switched off), `storage_unavailable`, or `ai_output_invalid` (no usable answer; take a new photo)',
+            ),
+          },
+        },
+      },
       '/v1/favourite-foods': favouriteFoodPaths.collection,
       '/v1/favourite-foods/{id}': favouriteFoodPaths.item,
       '/v1/diary/entries': diaryEntryPaths.collection,
