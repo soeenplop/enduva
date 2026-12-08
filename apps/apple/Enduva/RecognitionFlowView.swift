@@ -150,6 +150,7 @@ struct RecognitionQuestionsView: View {
                                 if answers[question.id] == option { Image(systemName: "checkmark") }
                             }
                         }
+                        .accessibilityAddTraits(answers[question.id] == option ? .isSelected : [])
                         .accessibilityIdentifier("recognition.option")
                     }
                     TextField(
