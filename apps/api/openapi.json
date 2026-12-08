@@ -1167,6 +1167,114 @@
         }
       }
     },
+    "/v1/integrations/hevy/routines/import": {
+      "post": {
+        "operationId": "importHevyRoutines",
+        "summary": "Import the user’s routines from Hevy",
+        "description": "Reads every routine from Hevy with the stored key and creates or updates the Enduva routines, matching each by its Hevy id: importing again creates no duplicates. A routine edited or deleted in Enduva since its last import is left alone and listed in `skipped`. Exercises map like the workout import’s; one the library lacks becomes a custom exercise. Routines are training plans, not health data: no consent needed.",
+        "responses": {
+          "200": {
+            "description": "Imported",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HevyRoutineImport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`hevy_key_invalid`: Hevy refused the stored key: connect again",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`hevy_not_connected`: connect Hevy first",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`hevy_unavailable`, `database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/integrations/hevy/webhook/{webhookId}": {
       "post": {
         "operationId": "receiveHevyWebhook",
@@ -14978,7 +15086,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, already_exists, recognition_not_answerable, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable"
+            "description": "Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, already_exists, recognition_not_answerable, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable"
           },
           "detail": {
             "type": "string"
@@ -15225,6 +15333,90 @@
           "consentRequired",
           "webhookUrl",
           "webhookAuthorization"
+        ]
+      },
+      "HevyRoutineImport": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Hevy routines imported as new Enduva routines"
+          },
+          "updated": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Routines changed in Hevy since the last import and updated"
+          },
+          "unchanged": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Routines unchanged in Hevy since the last import"
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "The routine’s name in Hevy"
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "edited",
+                    "deleted"
+                  ],
+                  "description": "`edited`: changed in Enduva since the last import, so the Hevy changes are not applied. `deleted`: deleted in Enduva, so it stays deleted"
+                }
+              },
+              "required": [
+                "name",
+                "reason"
+              ]
+            },
+            "description": "Routines changed in Hevy whose Enduva routine was left alone"
+          },
+          "dropped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "The routine’s name in Hevy"
+                },
+                "features": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "custom_metric",
+                      "folder",
+                      "limits"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "features"
+              ]
+            },
+            "description": "Created or updated routines with Hevy features Enduva routines can’t hold"
+          }
+        },
+        "required": [
+          "created",
+          "updated",
+          "unchanged",
+          "skipped",
+          "dropped"
         ]
       },
       "ConsentList": {

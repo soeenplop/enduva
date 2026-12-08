@@ -20,6 +20,8 @@ export interface FakeHevy {
   workouts: Record<string, unknown>[];
   /** Workout events, newest first; `GET /v1/workouts/events` filters them by `since`. */
   events: { readonly at: string; readonly event: Record<string, unknown> }[];
+  /** The user's routines, as `GET /v1/routines` lists them. */
+  routines: Record<string, unknown>[];
   /** Exercise templates by id. */
   templates: Map<string, Record<string, unknown>>;
   /** Runs (and is awaited) before each request is answered, with its path and query: a test's interleaving. */
@@ -38,6 +40,7 @@ export async function startFakeHevy(): Promise<FakeHevy> {
     status: undefined,
     workouts: [],
     events: [],
+    routines: [],
     templates: new Map(),
     onRequest: undefined,
     close: () => new Promise((resolve) => server.close(() => resolve())),
@@ -80,6 +83,7 @@ export async function startFakeHevy(): Promise<FakeHevy> {
         fake.events.filter((e) => Date.parse(e.at) > since).map((e) => e.event),
       );
     }
+    if (req.method === 'GET' && url.pathname === '/v1/routines') return paged('routines', fake.routines);
     const template = /^\/v1\/exercise_templates\/([^/]+)$/.exec(url.pathname);
     if (req.method === 'GET' && template !== null) {
       const found = fake.templates.get(decodeURIComponent(template[1]!));

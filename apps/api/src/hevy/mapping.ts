@@ -1,6 +1,13 @@
+import {
+  type HevyRoutineDrop,
+  hevyRoutineDrops,
+  ROUTINE_MAX_EXERCISES,
+  ROUTINE_MAX_SETS,
+  type RoutineTargetSet,
+} from '@enduva/contracts';
 import { STRENGTH_MAX_EXERCISES } from '@enduva/db';
 
-import type { HevyExerciseTemplate, HevySet, HevyWorkout } from './hevy-api.js';
+import type { HevyExerciseTemplate, HevyRoutine, HevyRoutineSet, HevySet, HevyWorkout } from './hevy-api.js';
 
 // Hevy → Enduva (#293), pure. A Hevy workout becomes an Enduva workout with its exercises and sets; values outside what
 // Enduva stores (the database's checks) are dropped rather than failing the import. Hevy exercises map onto the library
@@ -93,6 +100,81 @@ export function mapWorkout(workout: HevyWorkout): MappedWorkout {
     endedAt,
     notes: text(workout.description, 4000),
     exercises,
+  };
+}
+
+export interface MappedRoutineExercise {
+  readonly templateId: string;
+  readonly title: string;
+  readonly supersetGroup: number | null;
+  readonly restS: number | null;
+  readonly notes: string | null;
+  readonly sets: readonly RoutineTargetSet[];
+}
+
+export interface MappedRoutine {
+  readonly name: string;
+  readonly notes: string | null;
+  readonly exercises: readonly MappedRoutineExercise[];
+  /** What Enduva routines can't hold, in `hevyRoutineDrops` order. */
+  readonly dropped: readonly HevyRoutineDrop[];
+}
+
+const wholeReps = (value: number | null | undefined) => {
+  const reps = inRange(value, 0, 10_000);
+  return reps === null ? null : Math.round(reps);
+};
+
+function mapTargetSet(set: HevyRoutineSet, dropped: Set<HevyRoutineDrop>): RoutineTargetSet {
+  if (set.custom_metric !== null && set.custom_metric !== undefined) dropped.add('custom_metric');
+  const start = wholeReps(set.rep_range?.start);
+  const end = wholeReps(set.rep_range?.end);
+  const reps = start ?? end ?? wholeReps(set.reps);
+  const rpe = inRange(set.rpe, 1, 10);
+  return {
+    kind: own(SET_KINDS, set.type) ?? 'normal',
+    reps,
+    repsMax: start !== null && end !== null && end > start ? end : null,
+    weightKg: inRange(set.weight_kg, 0, 1000),
+    durationS: inRange(set.duration_seconds, 0, 1e6),
+    distanceM: inRange(set.distance_meters, 0, 1e6),
+    // Enduva keeps RPE in half steps.
+    rpe: rpe === null ? null : Math.round(rpe * 2) / 2,
+  };
+}
+
+/**
+ * A Hevy routine as an Enduva routine, its exercises still Hevy templates. What doesn't fit is dropped and named in
+ * `dropped`; texts are cut to Enduva's lengths like the workout import does.
+ */
+export function mapRoutine(routine: HevyRoutine): MappedRoutine {
+  const dropped = new Set<HevyRoutineDrop>();
+  if (routine.folder_id !== null && routine.folder_id !== undefined) dropped.add('folder');
+  if (routine.exercises.length > ROUTINE_MAX_EXERCISES) dropped.add('limits');
+  const exercises = [...routine.exercises]
+    .sort((a, b) => a.index - b.index)
+    .slice(0, ROUTINE_MAX_EXERCISES)
+    .map((exercise) => {
+      if (exercise.sets.length > ROUTINE_MAX_SETS) dropped.add('limits');
+      const rest = inRange(exercise.rest_seconds, 0, 1e6);
+      if (rest !== null && rest > 3600) dropped.add('limits');
+      return {
+        templateId: exercise.exercise_template_id,
+        title: text(exercise.title, 120) ?? exercise.exercise_template_id,
+        supersetGroup: Number.isInteger(exercise.superset_id) ? inRange(exercise.superset_id, 0, 100) : null,
+        restS: rest === null || rest > 3600 ? null : Math.round(rest),
+        notes: text(exercise.notes, 1000),
+        sets: [...exercise.sets]
+          .sort((a, b) => a.index - b.index)
+          .slice(0, ROUTINE_MAX_SETS)
+          .map((set) => mapTargetSet(set, dropped)),
+      };
+    });
+  return {
+    name: text(routine.title, 100) ?? 'Hevy',
+    notes: text(routine.notes, 4000),
+    exercises,
+    dropped: hevyRoutineDrops.filter((drop) => dropped.has(drop)),
   };
 }
 

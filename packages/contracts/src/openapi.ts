@@ -53,7 +53,7 @@ import {
 import { Exercise, ExerciseCreate, ExerciseList, ExerciseListQuery, ExerciseUpdate } from './exercise.js';
 import { Food, FoodQuery, FoodSearchQuery, FoodSearchResult, FoodSource } from './food.js';
 import { HealthStatus } from './health.js';
-import { HevyConnect, HevyConnection, HevyStatus } from './hevy.js';
+import { HevyConnect, HevyConnection, HevyRoutineImport, HevyStatus } from './hevy.js';
 import { AccountDeletion, Me, MeUpdate } from './me.js';
 import { NutritionGoal, NutritionGoalData, NutritionTargets, NutritionTargetsQuery } from './nutrition.js';
 import { Problem, PROBLEM_CONTENT_TYPE } from './problem.js';
@@ -476,6 +476,21 @@ export const openApiDocument = createDocument(
           responses: {
             '204': { description: 'Disconnected. No body', headers: z.object({ 'Cache-Control': noStore }) },
             ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/integrations/hevy/routines/import': {
+        post: {
+          operationId: 'importHevyRoutines',
+          summary: 'Import the user’s routines from Hevy',
+          description:
+            'Reads every routine from Hevy with the stored key and creates or updates the Enduva routines, matching each by its Hevy id: importing again creates no duplicates. A routine edited or deleted in Enduva since its last import is left alone and listed in `skipped`. Exercises map like the workout import’s; one the library lacks becomes a custom exercise. Routines are training plans, not health data: no consent needed.',
+          responses: {
+            '200': json('Imported', HevyRoutineImport, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`hevy_key_invalid`: Hevy refused the stored key: connect again'),
+            '409': problem('`hevy_not_connected`: connect Hevy first'),
+            ...authenticatedErrors,
+            '503': problem('`hevy_unavailable`, `database_unavailable` or `auth_unavailable`'),
           },
         },
       },

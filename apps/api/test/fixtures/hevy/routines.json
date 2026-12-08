@@ -1,0 +1,144 @@
+{
+  "page": 1,
+  "page_count": 1,
+  "routines": [
+    {
+      "id": "b459cba5-cd6d-463c-abd6-54f8eafcadcb",
+      "title": "Upper Body 💪",
+      "folder_id": null,
+      "updated_at": "2026-11-28T12:00:00Z",
+      "created_at": "2026-11-01T12:00:00Z",
+      "exercises": [
+        {
+          "index": 1,
+          "title": "Lateral Raise (Dumbbell)",
+          "rest_seconds": 60,
+          "notes": null,
+          "exercise_template_id": "422B08F1",
+          "superset_id": 0,
+          "sets": [
+            {
+              "index": 0,
+              "type": "normal",
+              "weight_kg": 10,
+              "reps": null,
+              "rep_range": { "start": 12, "end": 15 },
+              "distance_meters": null,
+              "duration_seconds": null,
+              "custom_metric": null
+            }
+          ]
+        },
+        {
+          "index": 0,
+          "title": "Bench Press (Barbell)",
+          "rest_seconds": 120,
+          "notes": "Focus on form. Go down to 90 degrees.",
+          "exercise_template_id": "79D0BB3A",
+          "superset_id": null,
+          "sets": [
+            {
+              "index": 1,
+              "type": "normal",
+              "weight_kg": 80,
+              "reps": 8,
+              "rep_range": null,
+              "distance_meters": null,
+              "duration_seconds": null,
+              "custom_metric": null
+            },
+            {
+              "index": 0,
+              "type": "warmup",
+              "weight_kg": 40,
+              "reps": 12,
+              "rep_range": null,
+              "distance_meters": null,
+              "duration_seconds": null,
+              "custom_metric": null
+            },
+            {
+              "index": 2,
+              "type": "dropset",
+              "weight_kg": 60,
+              "reps": null,
+              "rep_range": { "start": 8, "end": 8 },
+              "distance_meters": null,
+              "duration_seconds": null,
+              "custom_metric": null
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "title": "Landmine Press",
+          "rest_seconds": null,
+          "notes": "  ",
+          "exercise_template_id": "2f5c1a1e-8f0b-4a6a-9b8f-1c2d3e4f5a6b",
+          "superset_id": 0,
+          "sets": [
+            {
+              "index": 0,
+              "type": "failure",
+              "weight_kg": 25,
+              "reps": 10,
+              "rep_range": null,
+              "distance_meters": null,
+              "duration_seconds": null,
+              "custom_metric": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e2b7c0d4-5a1f-4c8e-9b3d-7f6a2e1c0b9d",
+      "title": "Cardio Finisher",
+      "folder_id": 42,
+      "updated_at": "2026-11-29T08:30:00Z",
+      "created_at": "2026-11-02T08:30:00Z",
+      "exercises": [
+        {
+          "index": 0,
+          "title": "Stair Machine",
+          "rest_seconds": 5400,
+          "notes": null,
+          "exercise_template_id": "6C8B3F2A",
+          "superset_id": null,
+          "sets": [
+            {
+              "index": 0,
+              "type": "normal",
+              "weight_kg": null,
+              "reps": null,
+              "rep_range": null,
+              "distance_meters": null,
+              "duration_seconds": 600,
+              "custom_metric": 50
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "title": "Plank",
+          "rest_seconds": 30,
+          "notes": null,
+          "exercise_template_id": "C6C9B8A0",
+          "superset_id": null,
+          "sets": [
+            {
+              "index": 0,
+              "type": "normal",
+              "weight_kg": null,
+              "reps": null,
+              "rep_range": null,
+              "distance_meters": null,
+              "duration_seconds": 60,
+              "custom_metric": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

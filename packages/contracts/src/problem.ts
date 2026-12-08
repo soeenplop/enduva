@@ -36,6 +36,8 @@ export const problemStatus = {
   privacy_zone_limit: 409,
   /** The account already has the maximum number of active Watches: revoke one first. */
   device_limit: 409,
+  /** The account isn't connected to Hevy: connect it first. */
+  hevy_not_connected: 409,
   /** The user already has this, e.g. a favourite of the same food. */
   already_exists: 409,
   /** The AI food recognition has no open questions to answer: not `ready`, answered already, or none asked. */

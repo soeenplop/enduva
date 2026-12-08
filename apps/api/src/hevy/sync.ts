@@ -286,7 +286,7 @@ export async function deleteWorkout(tx: Transaction, hevyWorkoutId: string): Pro
  * The Enduva exercise of a Hevy exercise template: the one mapped before (if it still exists), else the library's by
  * the reviewed slug table or by name, else a new custom exercise from Hevy's template. Remembered per user.
  */
-async function resolveExercise(
+export async function resolveExercise(
   tx: Transaction,
   api: HevyApi,
   templateId: string,
