@@ -8474,7 +8474,7 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/v1/training-load/GET/query/from`.
                 public var from: Swift.String
-                /// Last day (inclusive), at most 731 days after `from`
+                /// Last day (inclusive), at most 730 days after `from` (731 days in all)
                 ///
                 /// - Remark: Generated from `#/paths/v1/training-load/GET/query/to`.
                 public var to: Swift.String
@@ -8482,7 +8482,7 @@ public enum Operations {
                 ///
                 /// - Parameters:
                 ///   - from: First day (inclusive)
-                ///   - to: Last day (inclusive), at most 731 days after `from`
+                ///   - to: Last day (inclusive), at most 730 days after `from` (731 days in all)
                 public init(
                     from: Swift.String,
                     to: Swift.String
@@ -8937,7 +8937,7 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/v1/vo2max/GET/query/from`.
                 public var from: Swift.String
-                /// Last day (inclusive), at most 731 days after `from`
+                /// Last day (inclusive), at most 730 days after `from` (731 days in all)
                 ///
                 /// - Remark: Generated from `#/paths/v1/vo2max/GET/query/to`.
                 public var to: Swift.String
@@ -8945,7 +8945,7 @@ public enum Operations {
                 ///
                 /// - Parameters:
                 ///   - from: First day (inclusive)
-                ///   - to: Last day (inclusive), at most 731 days after `from`
+                ///   - to: Last day (inclusive), at most 730 days after `from` (731 days in all)
                 public init(
                     from: Swift.String,
                     to: Swift.String
@@ -9453,7 +9453,7 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/v1/body-metrics/GET/query/from`.
                 public var from: Swift.String
-                /// Last local day (inclusive), at most 731 days after `from`
+                /// Last local day (inclusive), at most 730 days after `from` (731 days in all)
                 ///
                 /// - Remark: Generated from `#/paths/v1/body-metrics/GET/query/to`.
                 public var to: Swift.String
@@ -9462,7 +9462,7 @@ public enum Operations {
                 /// - Parameters:
                 ///   - kind: Only this kind
                 ///   - from: First local day (inclusive)
-                ///   - to: Last local day (inclusive), at most 731 days after `from`
+                ///   - to: Last local day (inclusive), at most 730 days after `from` (731 days in all)
                 public init(
                     kind: Components.Schemas.BodyMetricKind? = nil,
                     from: Swift.String,
@@ -10477,7 +10477,7 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/v1/body-metrics/trend/GET/query/from`.
                 public var from: Swift.String
-                /// Last local day (inclusive), at most 731 days after `from`
+                /// Last local day (inclusive), at most 730 days after `from` (731 days in all)
                 ///
                 /// - Remark: Generated from `#/paths/v1/body-metrics/trend/GET/query/to`.
                 public var to: Swift.String
@@ -10486,7 +10486,7 @@ public enum Operations {
                 /// - Parameters:
                 ///   - kind: `weight` in kg, `body_fat` in percent, the circumferences in cm
                 ///   - from: First local day (inclusive)
-                ///   - to: Last local day (inclusive), at most 731 days after `from`
+                ///   - to: Last local day (inclusive), at most 730 days after `from` (731 days in all)
                 public init(
                     kind: Components.Schemas.BodyMetricKind,
                     from: Swift.String,
