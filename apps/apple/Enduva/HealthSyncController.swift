@@ -262,7 +262,9 @@ final class HealthSyncController {
             auth: auth)
         let diary = makeDiary(
             engine: engine, client: client, session: session, auth: auth, consents: consents)
-        (foodCache, nutrition, recognition) = (diary.0, diary.1, diary.2)
+        foodCache = diary.foodCache
+        nutrition = diary.nutrition
+        recognition = diary.recognition
         return HealthKitImporter(
             healthStore: healthStore,
             syncEngine: engine,

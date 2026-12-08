@@ -9,7 +9,13 @@ private actor FakeRecognitionRemote: RecognitionRemote {
     var online = false
     var refusal: RecognitionProblem?
     var loseNextAnswer = false
-    private(set) var started: [(id: UUID, text: String?, photo: Data?)] = []
+    struct Start: Sendable {
+        let id: UUID
+        let text: String?
+        let photo: Data?
+    }
+
+    private(set) var started: [Start] = []
     private(set) var created: Set<UUID> = []
 
     func connect() { online = true }
@@ -19,7 +25,7 @@ private actor FakeRecognitionRemote: RecognitionRemote {
     func start(id: UUID, text: String?, photo: Data?) async throws(RecognitionProblem) -> AiRecognition {
         guard online else { throw .unavailable }
         if let refusal { throw refusal }
-        started.append((id, text, photo))
+        started.append(Start(id: id, text: text, photo: photo))
         created.insert(id)
         if loseNextAnswer {
             loseNextAnswer = false

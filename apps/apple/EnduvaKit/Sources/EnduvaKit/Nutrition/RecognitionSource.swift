@@ -53,27 +53,7 @@ public struct APIRecognitionSource: RecognitionRemote {
     }
 
     public func start(id: UUID, text: String?, photo: Data?) async throws(RecognitionProblem) -> AiRecognition {
-        let output: Operations.createAiRecognition.Output
-        do {
-            output = try await client.createAiRecognition(
-                body: .json(.init(text: text, photo: photo != nil, id: id.uuidString.lowercased())))
-        } catch {
-            throw Self.problem(error)
-        }
-        let created: Components.Schemas.AiRecognitionUpload
-        switch output {
-        case .created(let ok):
-            guard case .json(let body) = ok.body else { throw .unavailable }
-            created = body
-        case .forbidden(let forbidden): throw Self.problem(code: try? forbidden.body.application_problem_plus_json.code)
-        case .tooManyRequests(let tooMany):
-            throw Self.problem(code: try? tooMany.body.application_problem_plus_json.code)
-        case .serviceUnavailable(let unavailable):
-            throw Self.problem(code: try? unavailable.body.application_problem_plus_json.code)
-        // The id is taken by another recognition: retrying can't help.
-        case .conflict: throw .notFound
-        default: throw .unavailable
-        }
+        let created = try await create(id: id, text: text, photo: photo != nil)
         // A retry of a recognition already submitted gets it back as it is.
         guard let photo, created.recognition.status == .awaiting_upload else { return created.recognition }
         // Without a URL on a retry, the photo is uploaded already (Storage refuses a second one): submit it.
@@ -83,6 +63,32 @@ public struct APIRecognitionSource: RecognitionRemote {
             try await put(photo, to: url)
         }
         return try await submit(created.recognition.id)
+    }
+
+    /// `POST /v1/ai/nutrition/recognitions` with the client's id: a new recognition, or the one a retry made before.
+    private func create(id: UUID, text: String?, photo: Bool) async throws(RecognitionProblem)
+        -> Components.Schemas.AiRecognitionUpload
+    {
+        let output: Operations.createAiRecognition.Output
+        do {
+            output = try await client.createAiRecognition(
+                body: .json(.init(text: text, photo: photo, id: id.uuidString.lowercased())))
+        } catch {
+            throw Self.problem(error)
+        }
+        switch output {
+        case .created(let ok):
+            guard case .json(let body) = ok.body else { throw .unavailable }
+            return body
+        case .forbidden(let forbidden): throw Self.problem(code: try? forbidden.body.application_problem_plus_json.code)
+        case .tooManyRequests(let tooMany):
+            throw Self.problem(code: try? tooMany.body.application_problem_plus_json.code)
+        case .serviceUnavailable(let unavailable):
+            throw Self.problem(code: try? unavailable.body.application_problem_plus_json.code)
+        // The id is taken by another recognition: retrying can't help.
+        case .conflict: throw .notFound
+        default: throw .unavailable
+        }
     }
 
     public func recognition(_ id: String) async throws(RecognitionProblem) -> AiRecognition {

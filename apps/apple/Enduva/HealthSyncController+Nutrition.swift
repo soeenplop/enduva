@@ -2,13 +2,20 @@ import EnduvaAPIClient
 import EnduvaKit
 import Foundation
 
+/// The account's diary objects, made together on its sync engine.
+struct AccountDiary {
+    let foodCache: FoodCache
+    let nutrition: NutritionModel
+    let recognition: RecognitionCenter
+}
+
 extension HealthSyncController {
     /// The account's diary on `engine`: its food cache, the nutrition model and AI meal recognition. Recognition needs
     /// the session and both consents (health data, AI nutrition); they are checked before each send and right before
     /// a photo upload, which bypasses the client's send gate.
     func makeDiary(
         engine: SyncEngine, client: Client, session: UUID, auth: AuthModel, consents: ConsentsModel
-    ) -> (FoodCache, NutritionModel, RecognitionCenter) {
+    ) -> AccountDiary {
         let accountId = engine.account
         let foodCache = FoodCache(file: try? FoodCache.file(account: accountId))
         let nutrition = NutritionModel(
@@ -24,7 +31,7 @@ extension HealthSyncController {
             queue: RecognitionQueue(directory: try? RecognitionQueue.directory(account: accountId)),
             remote: APIRecognitionSource(client: client, admitUpload: { await MainActor.run { isAllowed() } }),
             isAllowed: isAllowed)
-        return (foodCache, nutrition, recognition)
+        return AccountDiary(foodCache: foodCache, nutrition: nutrition, recognition: recognition)
     }
 
     /// The diary's Apple Health sync (task 3.7b); nil without Health. It runs only while `session` is active, the
