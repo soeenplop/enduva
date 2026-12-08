@@ -1,6 +1,7 @@
 import * as z from 'zod';
 
 import { ExerciseEquipment } from './exercise.js';
+import { FoodBasis } from './food.js';
 import { RoutineData } from './strength.js';
 
 // AI features (02-architecture → AI architecture). The post-activity analysis (task 1.9) is written by the worker after
@@ -117,6 +118,38 @@ export const AiRecognitionNutrients = z
   .meta({ id: 'AiRecognitionNutrients' });
 export type AiRecognitionNutrients = z.output<typeof AiRecognitionNutrients>;
 
+// Catalog matching (task 3.8b): each item's catalog candidates, found by the worker when it stores the items.
+export const aiRecognitionMatchSources = ['bls', 'off', 'custom', 'ai_estimate'] as const;
+/** Most catalog candidates per item. */
+export const AI_RECOGNITION_MAX_MATCHES = 3;
+const per100 = (description: string) =>
+  z
+    .number()
+    .min(0)
+    .nullable()
+    .meta({ description: `${description} per 100 g/ml` });
+
+export const AiRecognitionMatch = z
+  .object({
+    source: z.enum(aiRecognitionMatchSources).meta({
+      description:
+        'A catalog dataset, one of the user’s custom foods, or `ai_estimate`: no catalog food fits, log the item’s own `nutrients`',
+    }),
+    ref: z.string().nullable().meta({
+      description:
+        'The food in its dataset (`GET /v1/foods/{source}/{ref}`; a custom food’s id), as a diary entry references it. `null` for `ai_estimate`',
+    }),
+    name: z.string().meta({ description: 'In the recognition’s language where the dataset has it' }),
+    brand: z.string().nullable(),
+    basis: FoodBasis,
+    energyKcal: per100('kcal'),
+    protein: per100('g'),
+    carbohydrate: per100('g'),
+    fat: per100('g'),
+  })
+  .meta({ id: 'AiRecognitionMatch' });
+export type AiRecognitionMatch = z.output<typeof AiRecognitionMatch>;
+
 export const AiRecognitionItem = z
   .object({
     id: z.string().meta({ description: 'Stable within the recognition’s current items' }),
@@ -125,6 +158,10 @@ export const AiRecognitionItem = z
     grams: z.number().gt(0).meta({ description: 'Estimated amount in grams' }),
     confidence: z.enum(aiRecognitionConfidences),
     nutrients: AiRecognitionNutrients.meta({ description: 'AI estimate for `grams`; `null`: not estimated' }),
+    matches: z.array(AiRecognitionMatch).min(1).max(AI_RECOGNITION_MAX_MATCHES).meta({
+      description:
+        'The best catalog candidates, best first, at most 3; a single `ai_estimate` when no catalog food fits. The item’s own `nutrients` can always be logged instead',
+    }),
   })
   .meta({ id: 'AiRecognitionItem' });
 export type AiRecognitionItem = z.output<typeof AiRecognitionItem>;

@@ -18382,6 +18382,15 @@
             "additionalProperties": false,
             "description": "AI estimate for `grams`; `null`: not estimated",
             "$ref": "#/components/schemas/AiRecognitionNutrients"
+          },
+          "matches": {
+            "minItems": 1,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiRecognitionMatch"
+            },
+            "description": "The best catalog candidates, best first, at most 3; a single `ai_estimate` when no catalog food fits. The item’s own `nutrients` can always be logged instead"
           }
         },
         "required": [
@@ -18390,7 +18399,8 @@
           "searchTerm",
           "grams",
           "confidence",
-          "nutrients"
+          "nutrients",
+          "matches"
         ]
       },
       "AiRecognitionNutrients": {
@@ -18497,6 +18507,84 @@
           "salt",
           "water",
           "alcohol"
+        ]
+      },
+      "AiRecognitionMatch": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "bls",
+              "off",
+              "custom",
+              "ai_estimate"
+            ],
+            "description": "A catalog dataset, one of the user’s custom foods, or `ai_estimate`: no catalog food fits, log the item’s own `nutrients`"
+          },
+          "ref": {
+            "description": "The food in its dataset (`GET /v1/foods/{source}/{ref}`; a custom food’s id), as a diary entry references it. `null` for `ai_estimate`",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "In the recognition’s language where the dataset has it"
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "basis": {
+            "$ref": "#/components/schemas/FoodBasis"
+          },
+          "energyKcal": {
+            "description": "kcal per 100 g/ml",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "protein": {
+            "description": "g per 100 g/ml",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "carbohydrate": {
+            "description": "g per 100 g/ml",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "fat": {
+            "description": "g per 100 g/ml",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          }
+        },
+        "required": [
+          "source",
+          "ref",
+          "name",
+          "brand",
+          "basis",
+          "energyKcal",
+          "protein",
+          "carbohydrate",
+          "fat"
         ]
       },
       "AiRecognitionQuestion": {

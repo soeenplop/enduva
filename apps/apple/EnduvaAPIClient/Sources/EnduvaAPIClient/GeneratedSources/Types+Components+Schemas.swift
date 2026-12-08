@@ -6798,6 +6798,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/AiRecognitionItem/nutrients`.
             public var nutrients: Components.Schemas.AiRecognitionNutrients
+            /// The best catalog candidates, best first, at most 3; a single `ai_estimate` when no catalog food fits. The item’s own `nutrients` can always be logged instead
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionItem/matches`.
+            public var matches: [Components.Schemas.AiRecognitionMatch]
             /// Creates a new `AiRecognitionItem`.
             ///
             /// - Parameters:
@@ -6807,13 +6811,15 @@ extension Components {
             ///   - grams: Estimated amount in grams
             ///   - confidence:
             ///   - nutrients: AI estimate for `grams`; `null`: not estimated
+            ///   - matches: The best catalog candidates, best first, at most 3; a single `ai_estimate` when no catalog food fits. The item’s own `nutrients` can always be logged instead
             public init(
                 id: Swift.String,
                 name: Swift.String,
                 searchTerm: Swift.String,
                 grams: Swift.Double,
                 confidence: Components.Schemas.AiRecognitionItem.confidencePayload,
-                nutrients: Components.Schemas.AiRecognitionNutrients
+                nutrients: Components.Schemas.AiRecognitionNutrients,
+                matches: [Components.Schemas.AiRecognitionMatch]
             ) {
                 self.id = id
                 self.name = name
@@ -6821,6 +6827,7 @@ extension Components {
                 self.grams = grams
                 self.confidence = confidence
                 self.nutrients = nutrients
+                self.matches = matches
             }
             public enum CodingKeys: String, CodingKey {
                 case id
@@ -6829,6 +6836,7 @@ extension Components {
                 case grams
                 case confidence
                 case nutrients
+                case matches
             }
         }
         /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients`.
@@ -6928,6 +6936,94 @@ extension Components {
                 case salt
                 case water
                 case alcohol
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AiRecognitionMatch`.
+        public struct AiRecognitionMatch: Codable, Hashable, Sendable {
+            /// A catalog dataset, one of the user’s custom foods, or `ai_estimate`: no catalog food fits, log the item’s own `nutrients`
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionMatch/source`.
+            @frozen public enum sourcePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case bls = "bls"
+                case off = "off"
+                case custom = "custom"
+                case ai_estimate = "ai_estimate"
+            }
+            /// A catalog dataset, one of the user’s custom foods, or `ai_estimate`: no catalog food fits, log the item’s own `nutrients`
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionMatch/source`.
+            public var source: Components.Schemas.AiRecognitionMatch.sourcePayload
+            /// The food in its dataset (`GET /v1/foods/{source}/{ref}`; a custom food’s id), as a diary entry references it. `null` for `ai_estimate`
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionMatch/ref`.
+            public var ref: Swift.String?
+            /// In the recognition’s language where the dataset has it
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionMatch/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionMatch/brand`.
+            public var brand: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionMatch/basis`.
+            public var basis: Components.Schemas.FoodBasis
+            /// kcal per 100 g/ml
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionMatch/energyKcal`.
+            public var energyKcal: Swift.Double?
+            /// g per 100 g/ml
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionMatch/protein`.
+            public var protein: Swift.Double?
+            /// g per 100 g/ml
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionMatch/carbohydrate`.
+            public var carbohydrate: Swift.Double?
+            /// g per 100 g/ml
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionMatch/fat`.
+            public var fat: Swift.Double?
+            /// Creates a new `AiRecognitionMatch`.
+            ///
+            /// - Parameters:
+            ///   - source: A catalog dataset, one of the user’s custom foods, or `ai_estimate`: no catalog food fits, log the item’s own `nutrients`
+            ///   - ref: The food in its dataset (`GET /v1/foods/{source}/{ref}`; a custom food’s id), as a diary entry references it. `null` for `ai_estimate`
+            ///   - name: In the recognition’s language where the dataset has it
+            ///   - brand:
+            ///   - basis:
+            ///   - energyKcal: kcal per 100 g/ml
+            ///   - protein: g per 100 g/ml
+            ///   - carbohydrate: g per 100 g/ml
+            ///   - fat: g per 100 g/ml
+            public init(
+                source: Components.Schemas.AiRecognitionMatch.sourcePayload,
+                ref: Swift.String? = nil,
+                name: Swift.String,
+                brand: Swift.String? = nil,
+                basis: Components.Schemas.FoodBasis,
+                energyKcal: Swift.Double? = nil,
+                protein: Swift.Double? = nil,
+                carbohydrate: Swift.Double? = nil,
+                fat: Swift.Double? = nil
+            ) {
+                self.source = source
+                self.ref = ref
+                self.name = name
+                self.brand = brand
+                self.basis = basis
+                self.energyKcal = energyKcal
+                self.protein = protein
+                self.carbohydrate = carbohydrate
+                self.fat = fat
+            }
+            public enum CodingKeys: String, CodingKey {
+                case source
+                case ref
+                case name
+                case brand
+                case basis
+                case energyKcal
+                case protein
+                case carbohydrate
+                case fat
             }
         }
         /// - Remark: Generated from `#/components/schemas/AiRecognitionQuestion`.

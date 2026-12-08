@@ -56,7 +56,8 @@ output twice, or a provider error) may leave no row.
   once and deleted right after the first call, whatever its outcome. The worker's hourly sweep deletes any meal photo
   older than 3 hours (an abandoned upload, a failed deletion). Photos are not backed up.
 - **Stored:** `app.ai_recognitions`: the description, the estimated items and questions, the answers, the refined items,
-  the prompt version, model and language. Removed with the account and included in the data export (a photo still in
+  the prompt version, model and language. Each item also holds its catalog candidates (task 3.8b), found on the server
+  in the catalog and the user's own custom foods; matching sends nothing to the model. Removed with the account and included in the data export (a photo still in
   the bucket, too).
 
 ## Progression suggestions (task 2.11)

@@ -135,6 +135,13 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     const grams = (items: { grams: number }[]) => items.reduce((sum, item) => sum + item.grams, 0);
     expect(grams(refined.items)).toBeGreaterThan(grams(first.items));
     expect(refined.items.some((item) => /Käse/.test(item.name))).toBe(true);
+    // The worker matched the items to the catalog (3.8b): the cheese to the seeded BLS Gouda, the Auflauf (not in the
+    // seed) to the AI estimate alone.
+    const cheeseItem = refined.items.find((item) => /Käse/.test(item.name))!;
+    expect(cheeseItem.matches[0]).toMatchObject({ source: 'bls', ref: 'M402600', basis: 'g', energyKcal: 379 });
+    expect(refined.items.find((item) => item.name === 'Nudelauflauf')!.matches).toEqual([
+      expect.objectContaining({ source: 'ai_estimate', ref: null, name: 'Nudelauflauf', energyKcal: 140 }),
+    ]);
     const conflict = await answer(user, created.id, [{ questionId: cheese.id, answer: 'x' }]);
     expect(Problem.parse(conflict.body).code).toBe('recognition_not_answerable');
 
