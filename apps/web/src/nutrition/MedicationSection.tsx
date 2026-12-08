@@ -43,8 +43,8 @@ const effects: Readonly<Record<MedicationEffect, () => string>> = {
   percent: m.medication_effect_percent,
 };
 
-/** A dose as entered, e.g. 0.25 (doses are small, so up to three decimals). */
-const formatDose = (value: number) => new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 3 }).format(value);
+/** A dose with the precision it was recorded with, e.g. 0.25 or 0.0004. */
+const formatDose = (value: number) => new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 20 }).format(value);
 
 const substanceName = (period: MedicationPeriod) =>
   period.substance === 'other' ? (period.customSubstance ?? '') : substances[period.substance]();
