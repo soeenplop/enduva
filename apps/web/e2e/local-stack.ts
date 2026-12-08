@@ -162,9 +162,9 @@ async function startApiOn(stack: LocalStack, privacyLog: string, port: number, e
 /**
  * Starts the built worker (apps/api/dist/worker.js) against the local stack and waits until it has started pg-boss.
  * `stop` resolves once the process has exited, so no worker outlives its test file: the other files rely on requested
- * work (a data export, a training load) staying pending.
+ * work (a data export, a training load) staying pending. `env` goes on top (an AI provider, say).
  */
-export async function startWorker(stack: LocalStack) {
+export async function startWorker(stack: LocalStack, env: Record<string, string> = {}) {
   const dbPort = Number(new URL(stack.dbUrl).port);
   const privacyLog = privacyLogUrl(stack);
   const child = spawn('node', ['dist/worker.js'], {
@@ -177,6 +177,7 @@ export async function startWorker(stack: LocalStack) {
       SUPABASE_URL: stack.authUrl,
       SUPABASE_SECRET_KEY: stack.secretKey,
       PRIVACY_LOG_DATABASE_URL: privacyLog,
+      ...env,
     },
     stdio: ['ignore', 'pipe', 'inherit'],
   });

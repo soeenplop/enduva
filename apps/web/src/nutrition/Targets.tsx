@@ -1,6 +1,7 @@
 import type { NutritionTargetInput } from '@enduva/api-client';
 import { Link } from '@tanstack/react-router';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 
 /** What the targets still need, each with a link to where it is given. */
 export function MissingInputs({ missing }: Readonly<{ missing: readonly NutritionTargetInput[] }>) {
@@ -29,5 +30,19 @@ export function MissingInputs({ missing }: Readonly<{ missing: readonly Nutritio
         ))}
       </ul>
     </div>
+  );
+}
+
+/** A signed whole number in the page's language: "+200", "−300". */
+export const signed = (value: number) =>
+  new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0, signDisplay: 'exceptZero' }).format(value);
+
+/** How much the active medication period changed the day's target (#488); nothing without a change. */
+export function MedicationAdjustment({ kcal }: Readonly<{ kcal: number }>) {
+  if (kcal === 0) return null;
+  return (
+    <p className="text-small text-muted" data-target="medication">
+      {m.targets_medication({ kcal: signed(kcal) })}
+    </p>
   );
 }

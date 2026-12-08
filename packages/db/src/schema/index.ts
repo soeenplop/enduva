@@ -102,3 +102,10 @@ export {
   nutritionGoals,
   nutritionGoalTypes,
 } from './nutrition-goal.js';
+export {
+  medicationDoseUnits,
+  medicationEffects,
+  medicationFrequencies,
+  medicationPeriods,
+  medicationSubstances,
+} from './medication.js';

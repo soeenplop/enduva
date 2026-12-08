@@ -1,6 +1,6 @@
 {
-  "id": "ed4e5d16-c4a1-4e61-b5a8-45b1e4c20479",
-  "prevId": "cb7ed7e1-0342-4071-81bb-396a9674568e",
+  "id": "cc58d882-cee2-4d92-ae29-d1736cdaec79",
+  "prevId": "62bd4398-ce2c-45e1-8b0b-026463e17a31",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3787,6 +3787,166 @@
         "hevy_workouts_hevy_workout_id_check": {
           "name": "hevy_workouts_hevy_workout_id_check",
           "value": "length(\"app\".\"hevy_workouts\".\"hevy_workout_id\") between 1 and 100"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.medication_periods": {
+      "name": "medication_periods",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "substance": {
+          "name": "substance",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "custom_substance": {
+          "name": "custom_substance",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "start_date": {
+          "name": "start_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_date": {
+          "name": "end_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dose_amount": {
+          "name": "dose_amount",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dose_unit": {
+          "name": "dose_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "frequency": {
+          "name": "frequency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "effect": {
+          "name": "effect",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "effect_value": {
+          "name": "effect_value",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "medication_periods_user_id_idx": {
+          "name": "medication_periods_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "start_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "medication_periods_user_id_profiles_user_id_fk": {
+          "name": "medication_periods_user_id_profiles_user_id_fk",
+          "tableFrom": "medication_periods",
+          "tableTo": "profiles",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "medication_periods_substance_check": {
+          "name": "medication_periods_substance_check",
+          "value": "\"app\".\"medication_periods\".\"substance\" in ('semaglutide', 'tirzepatide', 'liraglutide', 'dulaglutide', 'other')"
+        },
+        "medication_periods_custom_substance_check": {
+          "name": "medication_periods_custom_substance_check",
+          "value": "(\"app\".\"medication_periods\".\"substance\" = 'other') = (\"app\".\"medication_periods\".\"custom_substance\" is not null)\n        and (\"app\".\"medication_periods\".\"custom_substance\" is null or length(btrim(\"app\".\"medication_periods\".\"custom_substance\")) between 1 and 80\n          and length(\"app\".\"medication_periods\".\"custom_substance\") <= 80)"
+        },
+        "medication_periods_dates_check": {
+          "name": "medication_periods_dates_check",
+          "value": "\"app\".\"medication_periods\".\"end_date\" is null or \"app\".\"medication_periods\".\"end_date\" >= \"app\".\"medication_periods\".\"start_date\""
+        },
+        "medication_periods_dose_amount_check": {
+          "name": "medication_periods_dose_amount_check",
+          "value": "\"app\".\"medication_periods\".\"dose_amount\" > 0 and \"app\".\"medication_periods\".\"dose_amount\" <= 10000"
+        },
+        "medication_periods_dose_unit_check": {
+          "name": "medication_periods_dose_unit_check",
+          "value": "\"app\".\"medication_periods\".\"dose_unit\" in ('mg', 'mcg')"
+        },
+        "medication_periods_frequency_check": {
+          "name": "medication_periods_frequency_check",
+          "value": "\"app\".\"medication_periods\".\"frequency\" in ('daily', 'weekly')"
+        },
+        "medication_periods_effect_check": {
+          "name": "medication_periods_effect_check",
+          "value": "case \"app\".\"medication_periods\".\"effect\"\n        when 'none' then \"app\".\"medication_periods\".\"effect_value\" is null\n        when 'fixed' then coalesce(\"app\".\"medication_periods\".\"effect_value\" between -1500 and 1500, false)\n        when 'percent' then coalesce(\"app\".\"medication_periods\".\"effect_value\" between -50 and 50, false)\n        else false end"
         }
       },
       "isRLSEnabled": false

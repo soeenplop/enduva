@@ -8,6 +8,7 @@ import {
 } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
 import {
+  activeMedicationPeriod,
   DEFAULT_MACRO_SPLIT,
   dailyTarget,
   macroTargets,
@@ -19,6 +20,7 @@ import { sql } from 'drizzle-orm';
 import { assertHealthDataConsent } from '../consent/consent.js';
 import { RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
+import { MedicationsController, medicationEffect, readMedicationPeriods } from './medications.controller.js';
 
 type GoalRow = {
   goal: NutritionGoal['goal'];
@@ -103,7 +105,8 @@ const trainingOn = (day: string) =>
 /**
  * Nutrition goal and daily targets (task 3.5). The goal is one row per user, REST only. The targets are computed per
  * request with the domain's `dailyTarget` (task 3.4) from the goal, the profile, the latest weight and body fat on or
- * before the day and the day's training energy (activities and strength workouts). Health data: setting the goal and
+ * before the day, the day's training energy (activities and strength workouts) and the effect of the medication
+ * period active on the day (#488). Health data: setting the goal and
  * reading the targets need an active `health_data` consent; reading and removing the goal don't.
  */
 @Controller('nutrition')
@@ -172,6 +175,13 @@ export class NutritionController {
     const { weightKg, bodyFatPercent } = body[0]!;
     const { rows: sessions } = await tx.execute<{ kcal: number }>(trainingOn(date));
     const trainingKcal = sessions.map((row) => row.kcal);
+    const medication = activeMedicationPeriod(
+      await readMedicationPeriods(
+        tx,
+        sql`start_date <= ${date}::date and (end_date is null or end_date >= ${date}::date)`,
+      ),
+      date,
+    );
 
     const missing: NutritionTargetInput[] = [];
     if (goal === undefined) missing.push('goal');
@@ -179,7 +189,14 @@ export class NutritionController {
     if (profile.heightCm === null) missing.push('height');
     if (weightKg === null) missing.push('weight');
 
-    const base = { date, missing, weightKg, bodyFatPercent, trainingSessions: trainingKcal.length };
+    const base = {
+      date,
+      missing,
+      weightKg,
+      bodyFatPercent,
+      trainingSessions: trainingKcal.length,
+      ...(medication === undefined ? {} : { medication }),
+    };
     if (goal === undefined || profile.birthDate === null || profile.heightCm === null || weightKg === null) return base;
 
     const goalInput = domainGoal(goal);
@@ -193,11 +210,13 @@ export class NutritionController {
       },
       goalInput,
       trainingKcal,
+      medication === undefined ? undefined : medicationEffect(medication),
     );
     const training = trainingKcal.reduce((sum, kcal) => sum + kcal, 0);
     // The parts are rounded and the total is their sum, so the reported numbers add up exactly; the macros are split
     // from that total and rounded down, so they never exceed it either.
     const baseKcal = Math.round(target.baseKcal);
+    const medicationKcal = baseKcal - Math.round(target.baseKcal - target.medicationKcal);
     const trainingKcalAdded = Math.round(target.trainingKcalAdded);
     const totalKcal = baseKcal + trainingKcalAdded;
     const macros = macroTargets(totalKcal, weightKg, goalInput.macroSplit);
@@ -206,6 +225,7 @@ export class NutritionController {
       target: {
         totalKcal,
         baseKcal,
+        medicationKcal,
         bmrKcal: Math.round(target.bmrKcal),
         trainingKcal: Math.round(training),
         trainingKcalAdded,
@@ -218,5 +238,5 @@ export class NutritionController {
   }
 }
 
-@Module({ controllers: [NutritionController] })
+@Module({ controllers: [NutritionController, MedicationsController] })
 export class NutritionModule {}
