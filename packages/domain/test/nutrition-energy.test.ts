@@ -64,10 +64,22 @@ describe('macroTargets', () => {
     expect(macros.carbsG).toBeCloseTo(224);
   });
 
-  test('cuts carbs, then fat, but never protein', () => {
+  test('cuts carbs, then fat, before protein', () => {
     const macros = macroTargets(1000, 100, { proteinGPerKg: 2, fatShare: 0.3 });
-    expect(macros).toEqual({ proteinG: 200, fatG: 200 / 9, carbsG: 0 });
-    expect(macroTargets(500, 100, { proteinGPerKg: 2, fatShare: 0.3 })).toEqual({ proteinG: 200, fatG: 0, carbsG: 0 });
+    expect(macros).toEqual({ proteinG: 200, fatG: 200 / 9, carbsG: 0, proteinCapped: false });
+    expect(macroTargets(800, 100, { proteinGPerKg: 2, fatShare: 0.3 })).toEqual({
+      proteinG: 200,
+      fatG: 0,
+      carbsG: 0,
+      proteinCapped: false,
+    });
+  });
+
+  test('caps protein at the kcal target and flags it (#462)', () => {
+    const macros = macroTargets(500, 100, { proteinGPerKg: 2, fatShare: 0.3 });
+    expect(macros).toEqual({ proteinG: 125, fatG: 0, carbsG: 0, proteinCapped: true });
+    const kcal = macros.proteinG * 4 + macros.fatG * 9 + macros.carbsG * 4;
+    expect(kcal).toBeLessThanOrEqual(500);
   });
 });
 

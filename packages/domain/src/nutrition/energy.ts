@@ -119,20 +119,26 @@ export interface MacroTargets {
   readonly proteinG: number;
   readonly fatG: number;
   readonly carbsG: number;
+  /** True when the protein target alone exceeded the kcal target and was cut to fit it. */
+  readonly proteinCapped: boolean;
 }
 
 /**
  * Macro grams for a kcal target: protein from body weight, fat as a share of kcal, carbs take the rest. When protein
- * and fat leave nothing for carbs, carbs are 0 and fat is reduced to fit; protein is never cut.
+ * and fat leave nothing for carbs, carbs are 0 and fat is reduced to fit. The macros never add up to more than `kcal`:
+ * a protein target above it is cut to `kcal` (fat and carbs 0) and flagged with `proteinCapped`.
  */
 export function macroTargets(kcal: number, weightKg: number, split: MacroSplit = DEFAULT_MACRO_SPLIT): MacroTargets {
-  const proteinG = split.proteinGPerKg * weightKg;
-  const left = Math.max(kcal - proteinG * KCAL_PER_GRAM.protein, 0);
-  const fatKcal = Math.min(kcal * split.fatShare, left);
+  const budget = Math.max(kcal, 0);
+  const wantedProteinG = split.proteinGPerKg * weightKg;
+  const proteinG = Math.min(wantedProteinG, budget / KCAL_PER_GRAM.protein);
+  const left = budget - proteinG * KCAL_PER_GRAM.protein;
+  const fatKcal = Math.min(budget * split.fatShare, left);
   return {
     proteinG,
     fatG: fatKcal / KCAL_PER_GRAM.fat,
     carbsG: (left - fatKcal) / KCAL_PER_GRAM.carbs,
+    proteinCapped: proteinG < wantedProteinG,
   };
 }
 
