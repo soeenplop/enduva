@@ -1,4 +1,12 @@
-import { connectHevy, disconnectHevy, getHevyStatus, type HevyConnection, type HevyStatus } from '@enduva/api-client';
+import {
+  connectHevy,
+  disconnectHevy,
+  getHevyStatus,
+  type HevyConnection,
+  type HevyRoutineImport,
+  type HevyStatus,
+  importHevyRoutines,
+} from '@enduva/api-client';
 import { HevyConnect } from '@enduva/contracts';
 import { createServerFn } from '@tanstack/react-start';
 import * as z from 'zod';
@@ -16,6 +24,10 @@ export type HevyConnectResult =
 export type HevyDisconnectResult =
   | { ok: true }
   | { ok: false; error: 'unavailable' | 'signed_out' | 'account_changed' };
+
+export type HevyRoutineImportResult =
+  | { ok: true; summary: HevyRoutineImport }
+  | { ok: false; error: 'not_connected' | 'key_invalid' | 'unavailable' | 'signed_out' | 'account_changed' };
 
 const UserScoped = z.object({ userId: z.uuid() });
 const ConnectInput = z.object({ userId: z.uuid(), connect: HevyConnect });
@@ -86,6 +98,30 @@ export const disconnectHevyAccount = createServerFn({ method: 'POST' })
       console.error('DELETE /v1/integrations/hevy failed', res.status);
     } catch (error) {
       console.error('DELETE /v1/integrations/hevy failed', error);
+    }
+    return { ok: false, error: 'unavailable' };
+  });
+
+/** Imports the user's Hevy routines (`POST /v1/integrations/hevy/routines/import`) and returns the summary. */
+export const importHevyRoutineList = createServerFn({ method: 'POST' })
+  .middleware([sessionMiddleware])
+  .validator((input: z.input<typeof UserScoped>) => UserScoped.parse(input))
+  .handler(async ({ context, data: { userId } }): Promise<HevyRoutineImportResult> => {
+    if (context.session === null) return { ok: false, error: 'signed_out' };
+    const { accessToken } = context.session;
+    if (readClaims(accessToken)?.sub !== userId) return { ok: false, error: 'account_changed' };
+    try {
+      const res = await importHevyRoutines(api(accessToken));
+      if (res.status === 200) return { ok: true, summary: res.data };
+      if (res.status === 401) {
+        await dropSession();
+        return { ok: false, error: 'signed_out' };
+      }
+      if (res.status === 400) return { ok: false, error: 'key_invalid' };
+      if (res.status === 409) return { ok: false, error: 'not_connected' };
+      console.error('POST /v1/integrations/hevy/routines/import failed', res.status);
+    } catch (error) {
+      console.error('POST /v1/integrations/hevy/routines/import failed', error);
     }
     return { ok: false, error: 'unavailable' };
   });

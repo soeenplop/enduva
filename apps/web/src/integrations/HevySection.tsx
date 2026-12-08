@@ -11,6 +11,7 @@ import {
   type HevyConnectResult,
   type HevyDisconnectResult,
 } from './hevy.functions';
+import { HevyRoutineImportPanel } from './HevyRoutineImport';
 
 /** The Hevy connection of one account, keyed by it so one account's state never renders for another. */
 export const hevyQuery = (userId: string) =>
@@ -211,6 +212,10 @@ export function HevySection({ userId }: Readonly<{ userId: string }>) {
             </>
           )}
         </div>
+      )}
+
+      {status?.connected === true && hevySyncState(status) !== 'key_invalid' && (
+        <HevyRoutineImportPanel userId={userId} />
       )}
 
       {status?.connected === true &&
