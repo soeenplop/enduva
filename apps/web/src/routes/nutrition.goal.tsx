@@ -14,7 +14,8 @@ import { ConsentRequired, grams, kcal, NutritionTabs, useToday, writeErrorText }
 import { saveGoal } from '../nutrition/goal.functions';
 import { type GoalForm as GoalFormValues, goalForm, goalPayload } from '../nutrition/goal';
 import { goalQuery, loaded, targetsQuery } from '../nutrition/queries';
-import { MissingInputs } from '../nutrition/Targets';
+import { MedicationSection } from '../nutrition/MedicationSection';
+import { MedicationAdjustment, MissingInputs } from '../nutrition/Targets';
 import { type Status, useWrite } from '../nutrition/write';
 import { m } from '../paraglide/messages.js';
 
@@ -41,7 +42,7 @@ const dynamicModes: Readonly<Record<NutritionDynamicMode, () => string>> = {
   full: m.goal_dynamic_full,
 };
 
-/** The nutrition goal (task 3.5) and the targets it gives today. */
+/** The nutrition goal (task 3.5), the targets it gives today and the medication periods (#488). */
 function GoalPage() {
   const { userId } = Route.useRouteContext();
   const query = useQuery(goalQuery(userId));
@@ -58,6 +59,7 @@ function GoalPage() {
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
         {body}
         {today !== null && <TodayTargets userId={userId} date={today} />}
+        {today !== null && <MedicationSection userId={userId} today={today} />}
       </div>
     </>
   );
@@ -244,6 +246,7 @@ function TodayTargets({ userId, date }: Readonly<{ userId: string; date: string 
               training: kcal(target.trainingKcalAdded),
             })}
           </p>
+          <MedicationAdjustment kcal={target.medicationKcal} />
           {target.proteinCapped && <p className="text-small text-warning">{m.goal_protein_capped()}</p>}
         </>
       );
