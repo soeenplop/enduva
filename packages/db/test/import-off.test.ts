@@ -218,7 +218,7 @@ describe('toSql', () => {
     expect(full).toContain('"product_name":"Bauer\'\'s"');
     expect(full.endsWith(`\n${PRUNE.join('\n')}`)).toBe(true);
     expect(PRUNE.join('\n')).toMatch(
-      /^update .*looked_up_at is not null;\ndelete from app\.off_products where imported_at < now\(\);$/,
+      /^delete from app\.off_products where imported_at < now\(\) and looked_up_at is null;\nupdate .* where imported_at < now\(\);$/,
     );
     const delta = toSql(many, { delta: true });
     expect(delta.match(/select app\.off_import_products\(.*::jsonb, true\);/g)).toHaveLength(2);

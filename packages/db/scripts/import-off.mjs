@@ -222,11 +222,13 @@ const literal = (value) => `'${String(value).replaceAll("'", "''")}'`;
 
 /**
  * After a full import, in its transaction: drops the products of earlier imports this one no longer keeps from the
- * subset. Those a barcode lookup fetched stay cached, unmarked; the others are deleted.
+ * subset. Those a barcode lookup fetched stay cached, unmarked; the others are deleted. The delete comes first and
+ * rechecks `looked_up_at` on any row a lookup changed meanwhile, so a row a lookup stamps between the two statements
+ * is not deleted but unmarked by the update.
  */
 export const PRUNE = [
-  'update app.off_products set imported_at = null where imported_at < now() and looked_up_at is not null;',
-  'delete from app.off_products where imported_at < now();',
+  'delete from app.off_products where imported_at < now() and looked_up_at is null;',
+  'update app.off_products set imported_at = null where imported_at < now();',
 ];
 
 /**
