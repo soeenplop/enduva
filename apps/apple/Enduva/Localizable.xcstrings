@@ -3741,6 +3741,57 @@
         }
       }
     },
+    "nutrition.targets.active.none" : {
+      "comment" : "Diary: the goal measures activity energy, but Apple Health has no active calories for the window yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diesen Zeitraum gibt es noch keine Aktivkalorien aus Apple Health, daher geht das Ziel von einem sitzenden Tag aus (Grundumsatz × 1,2)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No active calories from Apple Health for this period yet, so the target assumes a sedentary day (basal metabolic rate × 1.2)."
+          }
+        }
+      }
+    },
+    "nutrition.targets.active.today %@ %@ %@" : {
+      "comment" : "Diary: measured active calories today (kcal), the share counted (e.g. 70 %) and the kcal it adds.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivkalorien heute: %1$@ kcal; %2$@ angerechnet: +%3$@ kcal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active calories today: %1$@ kcal; %2$@ counted: +%3$@ kcal."
+          }
+        }
+      }
+    },
+    "nutrition.targets.active.window %@ %@ %lld %@ %@" : {
+      "comment" : "Diary: measured active calories today and on average over the window's days, the share counted (e.g. 70 %) and the kcal it adds.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivkalorien: heute %1$@ kcal, %2$@ kcal pro Tag über %3$lld Tage; %4$@ angerechnet: +%5$@ kcal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active calories: %1$@ kcal today, %2$@ kcal per day over %3$lld days; %4$@ counted: +%5$@ kcal."
+          }
+        }
+      }
+    },
     "nutrition.targets.missingProfile" : {
       "comment" : "Diary: targets lack profile inputs.",
       "localizations" : {
