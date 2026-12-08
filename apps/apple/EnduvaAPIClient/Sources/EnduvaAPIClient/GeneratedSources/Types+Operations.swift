@@ -20205,6 +20205,22 @@ public enum Operations {
                 }
             }
             public struct TooManyRequests: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/foods/{source}/{ref}/GET/responses/429/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// Seconds to wait, on too many requests
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/foods/{source}/{ref}/GET/responses/429/headers/Retry-After`.
+                    public var Retry_hyphen_After: Swift.String?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - Retry_hyphen_After: Seconds to wait, on too many requests
+                    public init(Retry_hyphen_After: Swift.String? = nil) {
+                        self.Retry_hyphen_After = Retry_hyphen_After
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.getFood.Output.TooManyRequests.Headers
                 /// - Remark: Generated from `#/paths/v1/foods/{source}/{ref}/GET/responses/429/content`.
                 @frozen public enum Body: Sendable, Hashable {
                     /// - Remark: Generated from `#/paths/v1/foods/{source}/{ref}/GET/responses/429/content/application\/problem+json`.
@@ -20227,8 +20243,13 @@ public enum Operations {
                 /// Creates a new `TooManyRequests`.
                 ///
                 /// - Parameters:
+                ///   - headers: Received HTTP response headers
                 ///   - body: Received HTTP response body
-                public init(body: Operations.getFood.Output.TooManyRequests.Body) {
+                public init(
+                    headers: Operations.getFood.Output.TooManyRequests.Headers = .init(),
+                    body: Operations.getFood.Output.TooManyRequests.Body
+                ) {
+                    self.headers = headers
                     self.body = body
                 }
             }

@@ -882,6 +882,9 @@ export const openApiDocument = createDocument(
             '429': problem(
               '`rate_limited`: too many requests (with `Retry-After`), or the user’s live Open Food Facts lookups are ' +
                 'used up for a minute and the barcode isn’t cached',
+              z.object({
+                'Retry-After': z.string().optional().meta({ description: 'Seconds to wait, on too many requests' }),
+              }),
             ),
             '503': problem(
               '`database_unavailable`, `auth_unavailable`, or `food_source_unavailable`: Open Food Facts can’t be reached and the barcode isn’t cached',

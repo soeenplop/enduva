@@ -5076,6 +5076,15 @@
           },
           "429": {
             "description": "`rate_limited`: too many requests (with `Retry-After`), or the user’s live Open Food Facts lookups are used up for a minute and the barcode isn’t cached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait, on too many requests",
+                "schema": {
+                  "description": "Seconds to wait, on too many requests",
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
