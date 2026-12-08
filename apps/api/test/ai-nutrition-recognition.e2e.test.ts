@@ -101,6 +101,40 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     return AiRecognitionUpload.parse(res.body).recognition;
   };
 
+  it('offers the user’s custom food as a match, and no longer once it is deleted', async () => {
+    const user = await newUser('health_data', 'ai_nutrition');
+    const food = {
+      name: 'Nudelauflauf',
+      brand: null,
+      basis: 'g',
+      nutrients: { energyKcal: 150, protein: 7, fat: 5, carbohydrate: 18 },
+      servings: [],
+      origin: 'manual',
+    };
+    const added = await http(app).post('/v1/custom-foods').set('authorization', bearer(user)).send(food);
+    expect(added.status).toBe(201);
+    const foodId = (added.body as { id: string }).id;
+    const created = await createText(user);
+    expect((await work(user, created.id, 'nutrition-recognition-de')).outcome).toBe('ready');
+    const auflauf = (recognition: AiRecognition) => recognition.items.find((item) => item.name === 'Nudelauflauf')!;
+    expect(auflauf(await view(user, created.id)).matches[0]).toMatchObject({
+      source: 'custom',
+      ref: foodId,
+      name: 'Nudelauflauf',
+      energyKcal: 150,
+    });
+
+    const deleted = await http(app)
+      .delete(`/v1/custom-foods/${foodId}`)
+      .set('authorization', bearer(user))
+      .set('if-match', '"1"');
+    expect(deleted.status).toBe(204);
+    // The stored candidate is dropped on read; nothing else fit, so the AI estimate is the only one.
+    expect(auflauf(await view(user, created.id)).matches).toEqual([
+      expect.objectContaining({ source: 'ai_estimate', ref: null, name: 'Nudelauflauf' }),
+    ]);
+  });
+
   it('recognises an Auflauf, asks about the cheese and refines the grams with the answers', async () => {
     const user = await newUser('health_data', 'ai_nutrition');
     const created = await createText(user);
@@ -135,6 +169,13 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     const grams = (items: { grams: number }[]) => items.reduce((sum, item) => sum + item.grams, 0);
     expect(grams(refined.items)).toBeGreaterThan(grams(first.items));
     expect(refined.items.some((item) => /Käse/.test(item.name))).toBe(true);
+    // The worker matched the items to the catalog (3.8b): the cheese to the seeded BLS Gouda, the Auflauf (not in the
+    // seed) to the AI estimate alone.
+    const cheeseItem = refined.items.find((item) => /Käse/.test(item.name))!;
+    expect(cheeseItem.matches[0]).toMatchObject({ source: 'bls', ref: 'M402600', basis: 'g', energyKcal: 379 });
+    expect(refined.items.find((item) => item.name === 'Nudelauflauf')!.matches).toEqual([
+      expect.objectContaining({ source: 'ai_estimate', ref: null, name: 'Nudelauflauf', energyKcal: 140 }),
+    ]);
     const conflict = await answer(user, created.id, [{ questionId: cheese.id, answer: 'x' }]);
     expect(Problem.parse(conflict.body).code).toBe('recognition_not_answerable');
 

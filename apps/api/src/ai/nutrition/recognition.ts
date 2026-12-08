@@ -2,7 +2,8 @@
 // make, the first one (photo and/or description → items and clarifying questions) while `answers` is null, the
 // refinement (first estimate and answers → refined items) once they are set. The worker's `recognizePending` works the
 // pending rows through the egress gate (`runPrompt`), which re-checks the account and both consents right before the
-// call; a refused call fails the row with `consent_required`.
+// call; a refused call fails the row with `consent_required`. The items are stored with their catalog candidates
+// (`matchItems`, task 3.8b), found in the same transaction.
 //
 // Photo retention: a meal photo (`meal-photos/<user_id>/<id>`) is sent once, without its metadata, in the first call,
 // and deleted right after it, whatever the outcome; the refinement doesn't need it. The hourly sweep (`sweepMealPhotos`) removes any photo older
@@ -24,6 +25,7 @@ import {
 import type { PromptImage } from '../prompts/prompt.js';
 import { type AiDeps, AiOutputInvalid, runPrompt } from '../run.js';
 import { stripImageMetadata } from './image-metadata.js';
+import { aiEstimate, matchItems, type UnmatchedItem } from './matching.js';
 
 export const MEAL_PHOTO_BUCKET = 'meal-photos';
 /** A photo's object key. UUIDs in canonical lower case, so the export and deletion find them. */
@@ -57,7 +59,7 @@ const nutrient = (value: number | null, max: number) =>
  * The items of a model's answer, repaired: no item without a name or with an amount outside (0, 5000] g, at most 20,
  * names clipped, nutrients outside their range unknown. kJ come from kcal; water is never estimated.
  */
-export function recognitionItems(items: readonly ModelItem[]): AiRecognitionItem[] {
+export function recognitionItems(items: readonly ModelItem[]): UnmatchedItem[] {
   return items
     .filter((item) => item.name.trim() !== '' && Number.isFinite(item.grams) && item.grams > 0)
     .slice(0, MAX_ITEMS)
@@ -105,6 +107,8 @@ export function recognitionQuestions(questions: readonly ModelQuestion[]): AiRec
 
 // The stored row and its view -----------------------------------------------------------------------------------------
 
+type StoredItem = UnmatchedItem & { readonly matches?: AiRecognitionItem['matches'] };
+
 /** An `app.ai_recognitions` row as `to_jsonb` renders it. */
 export interface RecognitionRow {
   readonly id: string;
@@ -112,10 +116,11 @@ export interface RecognitionRow {
   readonly status: AiRecognition['status'];
   readonly photo: boolean;
   readonly input_text: string | null;
-  readonly items: AiRecognitionItem[] | null;
+  /** `matches` is missing on items stored before catalog matching (3.8b). */
+  readonly items: StoredItem[] | null;
   readonly questions: AiRecognitionQuestion[] | null;
   readonly answers: AiRecognitionAnswer[] | null;
-  readonly refined_items: AiRecognitionItem[] | null;
+  readonly refined_items: StoredItem[] | null;
   readonly error: AiRecognition['error'];
   readonly locale: 'de' | 'en' | null;
   readonly prompt: string | null;
@@ -141,7 +146,10 @@ export const recognitionView = (row: RecognitionRow): AiRecognition => ({
   error: row.error,
   source: row.photo ? 'ai_photo' : 'ai_text',
   text: row.input_text,
-  items: row.refined_items ?? row.items ?? [],
+  items: (row.refined_items ?? row.items ?? []).map((item) => ({
+    ...item,
+    matches: item.matches ?? [aiEstimate(item)],
+  })),
   questions: row.questions ?? [],
   answers: row.answers ?? [],
   refined: row.refined_items !== null,
@@ -153,12 +161,32 @@ export const recognitionView = (row: RecognitionRow): AiRecognition => ({
   completedAt: row.completed_at === null ? null : iso(row.completed_at),
 });
 
-/** The transaction user's recognition `id`, if any. */
+/**
+ * The transaction user's recognition `id`, if any. Custom-food candidates are checked against the user's live custom
+ * foods: one deleted since matching is dropped (an item left without candidates gets the AI estimate in the view).
+ */
 export async function loadRecognition(tx: Transaction, id: string): Promise<RecognitionRow | undefined> {
   const { rows } = await tx.execute<{ row: RecognitionRow }>(
     sql`select to_jsonb(r) as row from app.ai_recognitions r where r.id = ${id}`,
   );
-  return rows[0]?.row;
+  const row = rows[0]?.row;
+  if (row === undefined) return undefined;
+  const refs = [...(row.items ?? []), ...(row.refined_items ?? [])].flatMap((item) =>
+    (item.matches ?? []).flatMap((match) => (match.source === 'custom' && match.ref !== null ? [match.ref] : [])),
+  );
+  if (refs.length === 0) return row;
+  const { rows: live } = await tx.execute<{ id: string }>(
+    sql`select c.id::text as id from app.custom_foods c
+        where c.id::text in (select jsonb_array_elements_text(${JSON.stringify(refs)}::jsonb))
+          and c.user_id = app.current_user_id() and c.deleted_at is null`,
+  );
+  const liveIds = new Set(live.map((food) => food.id));
+  const keepLive = (items: StoredItem[] | null) =>
+    items?.map(({ matches, ...item }): StoredItem => {
+      const live = matches?.filter((match) => match.source !== 'custom' || liveIds.has(match.ref ?? ''));
+      return live === undefined || live.length === 0 ? item : { ...item, matches: live };
+    }) ?? null;
+  return { ...row, items: keepLive(row.items), refined_items: keepLive(row.refined_items) };
 }
 
 // The worker job ------------------------------------------------------------------------------------------------------
@@ -267,13 +295,15 @@ export async function recognize(deps: RecognitionDeps, userId: string, id: strin
           await fail('consent_required');
           return 'failed';
         }
-        await write(
-          sql`update app.ai_recognitions
-              set status = 'ready', error = null, items = ${JSON.stringify(recognitionItems(outcome.output.items))}::jsonb,
+        const items = recognitionItems(outcome.output.items);
+        await withWorkerTx(deps.db, userId, async (tx) => {
+          const matched = await matchItems(tx, items, locale);
+          await tx.execute(sql`update app.ai_recognitions
+              set status = 'ready', error = null, items = ${JSON.stringify(matched)}::jsonb,
                   questions = ${JSON.stringify(recognitionQuestions(outcome.output.questions))}::jsonb,
                   locale = ${locale}, prompt = ${outcome.prompt}, model_id = ${outcome.modelId}, completed_at = now()
-              where ${same}`,
-        );
+              where ${same}`);
+        });
         return 'ready';
       }
       const questions = new Map((row.questions ?? []).map((question) => [question.id, question.text]));
@@ -293,13 +323,14 @@ export async function recognize(deps: RecognitionDeps, userId: string, id: strin
         await fail('consent_required');
         return 'failed';
       }
-      await write(
-        sql`update app.ai_recognitions
-            set status = 'ready', error = null,
-                refined_items = ${JSON.stringify(recognitionItems(outcome.output.items))}::jsonb,
+      const items = recognitionItems(outcome.output.items);
+      await withWorkerTx(deps.db, userId, async (tx) => {
+        const matched = await matchItems(tx, items, locale);
+        await tx.execute(sql`update app.ai_recognitions
+            set status = 'ready', error = null, refined_items = ${JSON.stringify(matched)}::jsonb,
                 locale = ${locale}, prompt = ${outcome.prompt}, model_id = ${outcome.modelId}, completed_at = now()
-            where ${same}`,
-      );
+            where ${same}`);
+      });
       return 'ready';
     } catch (error) {
       await fail(error instanceof AiOutputInvalid ? 'output_invalid' : 'internal_error');

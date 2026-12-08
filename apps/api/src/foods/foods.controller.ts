@@ -15,11 +15,10 @@ import { type SQL, sql } from 'drizzle-orm';
 import { DATABASE } from '../db/database.js';
 import { type IdentifiedRequest, OwnTransactions, RequestTx, withRequestUser } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
-import { FOOD_DATASETS, findOffProduct, searchFoods } from './datasets.js';
+import { FOOD_DATASETS, findOffProduct, searchFoods, searchTermOf } from './datasets.js';
 import { OFF_PRODUCTS, type OffProducts, OffRateLimitedError, OffUnavailableError } from './off-api.js';
 
 const DEFAULT_LIMIT = 20;
-const MAX_WORDS = 8;
 /** A cached Open Food Facts product older than this is fetched again on lookup. */
 const OFF_MAX_AGE_MS = 30 * 24 * 60 * 60_000;
 
@@ -44,9 +43,7 @@ export class FoodsController {
     const parsed = FoodSearchQuery.safeParse(query);
     if (!parsed.success) throw new ProblemException('bad_request');
     const { q, locale, limit = DEFAULT_LIMIT } = parsed.data;
-    const text = q.toLowerCase().replace(/\s+/g, ' ');
-    const words = [...new Set(text.split(' '))].slice(0, MAX_WORDS);
-    const items = await searchFoods(tx, { text, words }, localeOf(locale), limit);
+    const items = await searchFoods(tx, searchTermOf(q), localeOf(locale), limit);
     const sources = [...new Set(items.map((item) => item.source))];
     return { items, attributions: sources.map((source) => FOOD_ATTRIBUTIONS[source]) };
   }
