@@ -5,6 +5,9 @@ import { randomUUID } from 'node:crypto';
 
 import {
   consentVersions,
+  MedicationPeriod,
+  MedicationPeriodList,
+  type MedicationPeriodData,
   NutritionGoal,
   type NutritionGoalData,
   NutritionTargets,
@@ -24,6 +27,18 @@ if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: nutrition e2e tests need `db:start` + `db:reset`');
 
 const DAY = '2026-12-05';
+const periodData = (overrides: Partial<MedicationPeriodData> = {}): MedicationPeriodData => ({
+  substance: 'semaglutide',
+  customSubstance: null,
+  startDate: '2026-11-01',
+  endDate: null,
+  doseAmount: 0.25,
+  doseUnit: 'mg',
+  frequency: 'weekly',
+  effect: 'fixed',
+  effectValue: -300,
+  ...overrides,
+});
 const goalData = (overrides: Partial<NutritionGoalData> = {}): NutritionGoalData => ({
   goal: 'lose',
   paceKgPerWeek: 0.5,
@@ -259,6 +274,127 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     expect((await putGoal(user, goalData())).status).toBe(403);
     expect((await http(app).get('/v1/nutrition/goal').set('authorization', bearer(user))).status).toBe(200);
     expect((await http(app).delete('/v1/nutrition/goal').set('authorization', bearer(user))).status).toBe(204);
+  });
+
+  const medications = (user: Session) => http(app).get('/v1/nutrition/medications').set('authorization', bearer(user));
+  const postPeriod = (user: Session, data: unknown) =>
+    http(app)
+      .post('/v1/nutrition/medications')
+      .set('authorization', bearer(user))
+      .send(data as object);
+  const putPeriod = (user: Session, id: string, data: unknown) =>
+    http(app)
+      .put(`/v1/nutrition/medications/${id}`)
+      .set('authorization', bearer(user))
+      .send(data as object);
+  const deletePeriod = (user: Session, id: string) =>
+    http(app).delete(`/v1/nutrition/medications/${id}`).set('authorization', bearer(user));
+
+  it('stores, lists, replaces and removes medication periods, each user only their own (#488)', async () => {
+    const user = await newUser();
+    const other = await newUser();
+    expect(MedicationPeriodList.parse((await medications(user)).body).items).toEqual([]);
+    for (const invalid of [
+      periodData({ substance: 'other' }),
+      periodData({ customSubstance: 'Orlistat' }),
+      periodData({ endDate: '2026-10-31' }),
+      periodData({ effect: 'none' }),
+      periodData({ effect: 'percent', effectValue: -60 }),
+      periodData({ effectValue: null }),
+      periodData({ doseAmount: 0 }),
+      { ...periodData(), extra: 1 },
+    ])
+      expect((await postPeriod(user, invalid)).status, JSON.stringify(invalid)).toBe(400);
+
+    const created = await postPeriod(user, periodData());
+    expect(created.status).toBe(201);
+    const first = MedicationPeriod.parse(created.body);
+    expect(first).toMatchObject(periodData());
+    const custom = MedicationPeriod.parse(
+      (
+        await postPeriod(
+          user,
+          periodData({
+            substance: 'other',
+            customSubstance: ' Orforglipron ',
+            startDate: '2026-11-29',
+            effect: 'none',
+            effectValue: null,
+            frequency: 'daily',
+            doseAmount: 12,
+          }),
+        )
+      ).body,
+    );
+    expect(custom.customSubstance).toBe('Orforglipron');
+    expect(MedicationPeriodList.parse((await medications(user)).body).items.map((p) => p.id)).toEqual([
+      custom.id,
+      first.id,
+    ]);
+
+    // Ending the first period on the day before the second starts.
+    const ended = await putPeriod(user, first.id, periodData({ endDate: '2026-11-28' }));
+    expect(ended.status).toBe(200);
+    expect(MedicationPeriod.parse(ended.body)).toMatchObject({ id: first.id, endDate: '2026-11-28' });
+
+    // Another user can neither see, change nor remove them.
+    expect(MedicationPeriodList.parse((await medications(other)).body).items).toEqual([]);
+    expect((await putPeriod(other, first.id, periodData())).status).toBe(404);
+    expect((await deletePeriod(other, first.id)).status).toBe(404);
+    expect((await putPeriod(user, 'not-a-uuid', periodData())).status).toBe(400);
+
+    expect((await deletePeriod(user, custom.id)).status).toBe(204);
+    expect((await deletePeriod(user, custom.id)).status).toBe(404);
+    expect(MedicationPeriodList.parse((await medications(user)).body).items).toEqual([
+      MedicationPeriod.parse(ended.body),
+    ]);
+  });
+
+  it('applies the medication period active on the day to the targets, above the floor (#488)', async () => {
+    const user = await newUser();
+    await setProfile(user);
+    await putGoal(user, goalData({ dynamicMode: 'off' }));
+    await addWeight(user, 80, '2026-12-01T07:00:00Z');
+    const plain = await targets(user);
+    expect(plain.medication).toBeUndefined();
+    expect(plain.target!.medicationKcal).toBe(0);
+
+    const first = MedicationPeriod.parse((await postPeriod(user, periodData({ endDate: '2026-12-04' }))).body);
+    // The dose change starts on DAY: from then on its effect applies.
+    const second = MedicationPeriod.parse(
+      (await postPeriod(user, periodData({ startDate: DAY, doseAmount: 0.5, effect: 'percent', effectValue: -10 })))
+        .body,
+    );
+    const before = await targets(user, '2026-12-04');
+    expect(before.medication?.id).toBe(first.id);
+    expect(before.target!.medicationKcal).toBe(-300);
+    const day = await targets(user);
+    expect(day.medication?.id).toBe(second.id);
+    // −10 % of the unrounded base, rounded: within 1 kcal of 10 % of the rounded one.
+    expect(Math.abs(day.target!.medicationKcal + plain.target!.baseKcal * 0.1)).toBeLessThanOrEqual(1);
+    expect(day.target!.totalKcal).toBe(day.target!.baseKcal + day.target!.trainingKcalAdded);
+
+    // A large reduction stops at the floor (BMR for this man).
+    await putPeriod(user, second.id, periodData({ startDate: DAY, effect: 'fixed', effectValue: -1500 }));
+    const floored = await targets(user);
+    expect(floored.target!.baseKcal).toBe(floored.target!.bmrKcal);
+    expect(floored.target!.medicationKcal).toBe(floored.target!.bmrKcal - plain.target!.baseKcal);
+
+    // Only tracked: no change.
+    await putPeriod(user, second.id, periodData({ startDate: DAY, effect: 'none', effectValue: null }));
+    expect((await targets(user)).target).toEqual(plain.target);
+  });
+
+  it('needs the health-data consent to add or change a medication period', async () => {
+    const user = await newUser();
+    const period = MedicationPeriod.parse((await postPeriod(user, periodData())).body);
+    await setConsent(user, false);
+    const res = await postPeriod(user, periodData());
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('consent_required');
+    expect((await putPeriod(user, period.id, periodData())).status).toBe(403);
+    expect((await medications(user)).status).toBe(200);
+    expect((await deletePeriod(user, period.id)).status).toBe(204);
   });
 
   it('refuses an invalid date', async () => {

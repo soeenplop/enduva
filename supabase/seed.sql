@@ -66,6 +66,12 @@ values
   ('0000000a-0000-4000-8000-00000000000a', 'lose', 0.5, 'moderate', 'full'),
   ('0000000b-0000-4000-8000-00000000000b', 'maintain', 0, 'light', 'off');
 
+insert into app.medication_periods (user_id, substance, start_date, dose_amount, dose_unit, frequency, effect,
+  effect_value)
+values
+  ('0000000a-0000-4000-8000-00000000000a', 'semaglutide', '2026-11-01', 0.25, 'mg', 'weekly', 'fixed', -200),
+  ('0000000b-0000-4000-8000-00000000000b', 'tirzepatide', '2026-11-15', 2.5, 'mg', 'weekly', 'none', null);
+
 insert into app.entitlements (user_id, tier, source)
 values
   ('0000000a-0000-4000-8000-00000000000a', 'free', 'manual'),

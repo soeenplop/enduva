@@ -55,7 +55,15 @@ import { Food, FoodQuery, FoodSearchQuery, FoodSearchResult, FoodSource } from '
 import { HealthStatus } from './health.js';
 import { HevyConnect, HevyConnection, HevyStatus } from './hevy.js';
 import { AccountDeletion, Me, MeUpdate } from './me.js';
-import { NutritionGoal, NutritionGoalData, NutritionTargets, NutritionTargetsQuery } from './nutrition.js';
+import {
+  MedicationPeriod,
+  MedicationPeriodData,
+  MedicationPeriodList,
+  NutritionGoal,
+  NutritionGoalData,
+  NutritionTargets,
+  NutritionTargetsQuery,
+} from './nutrition.js';
 import { Problem, PROBLEM_CONTENT_TYPE } from './problem.js';
 import {
   ActivityShare,
@@ -179,6 +187,7 @@ const privacyLogUnavailable = problem('`database_unavailable`, `auth_unavailable
 
 const activityId = z.object({ id: z.uuid() });
 const privacyZoneId = z.object({ id: z.uuid() });
+const medicationId = z.object({ id: z.uuid() });
 const exerciseId = z.object({ id: z.uuid() });
 const foodRef = z.object({
   source: FoodSource,
@@ -696,12 +705,63 @@ export const openApiDocument = createDocument(
           },
         },
       },
+      '/v1/nutrition/medications': {
+        get: {
+          operationId: 'listMedicationPeriods',
+          summary: 'The user’s medication periods (GLP-1 and similar)',
+          description: 'Works without consent, like reading the goal.',
+          responses: {
+            '200': json('The periods', MedicationPeriodList, z.object({ 'Cache-Control': noStore })),
+            ...authenticatedErrors,
+          },
+        },
+        post: {
+          operationId: 'createMedicationPeriod',
+          summary: 'Add a medication period',
+          description:
+            'Special-category health data: needs the `health_data` consent. The effect on the kcal target is the user’s own choice; Enduva gives no medical recommendation. Record a dose change as a new period: the latest start wins on overlapping days.',
+          requestBody: { required: true, content: { 'application/json': { schema: MedicationPeriodData } } },
+          responses: {
+            '201': json('The created period', MedicationPeriod, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid body'),
+            ...noConsent,
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/nutrition/medications/{id}': {
+        put: {
+          operationId: 'putMedicationPeriod',
+          summary: 'Replace a medication period, e.g. to end it',
+          description: 'Replaces the whole period; the last write wins. Needs the `health_data` consent.',
+          requestParams: { path: medicationId },
+          requestBody: { required: true, content: { 'application/json': { schema: MedicationPeriodData } } },
+          responses: {
+            '200': json('The stored period', MedicationPeriod, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid id or body'),
+            '404': problem('`not_found`'),
+            ...noConsent,
+            ...authenticatedErrors,
+          },
+        },
+        delete: {
+          operationId: 'deleteMedicationPeriod',
+          summary: 'Remove a medication period',
+          description: 'Works without consent.',
+          requestParams: { path: medicationId },
+          responses: {
+            '204': { description: 'Removed', headers: z.object({ 'Cache-Control': noStore }) },
+            '404': problem('`not_found`'),
+            ...authenticatedErrors,
+          },
+        },
+      },
       '/v1/nutrition/targets': {
         get: {
           operationId: 'getNutritionTargets',
           summary: 'The day’s kcal and macro targets',
           description:
-            'Computed per request from the goal, the profile (sex, birth date, height), the latest weight and body fat on or before the day (body metrics) and the active energy of the day’s activities and strength workouts, so it changes when one of them does. A HealthKit activity that is the same HealthKit workout as a strength workout counts once. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.',
+            'Computed per request from the goal, the profile (sex, birth date, height), the latest weight and body fat on or before the day (body metrics) and the active energy of the day’s activities and strength workouts, so it changes when one of them does. A HealthKit activity that is the same HealthKit workout as a strength workout counts once. The effect of the medication period active on the day changes the base target; the minimum intake still applies. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.',
           requestParams: { query: NutritionTargetsQuery },
           responses: {
             '200': json('The targets', NutritionTargets, z.object({ 'Cache-Control': noStore })),

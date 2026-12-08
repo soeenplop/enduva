@@ -196,9 +196,37 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/nutrition/goal`.
     /// - Remark: Generated from `#/paths//v1/nutrition/goal/delete(deleteNutritionGoal)`.
     func deleteNutritionGoal(_ input: Operations.deleteNutritionGoal.Input) async throws -> Operations.deleteNutritionGoal.Output
+    /// The user’s medication periods (GLP-1 and similar)
+    ///
+    /// Works without consent, like reading the goal.
+    ///
+    /// - Remark: HTTP `GET /v1/nutrition/medications`.
+    /// - Remark: Generated from `#/paths//v1/nutrition/medications/get(listMedicationPeriods)`.
+    func listMedicationPeriods(_ input: Operations.listMedicationPeriods.Input) async throws -> Operations.listMedicationPeriods.Output
+    /// Add a medication period
+    ///
+    /// Special-category health data: needs the `health_data` consent. The effect on the kcal target is the user’s own choice; Enduva gives no medical recommendation. Record a dose change as a new period: the latest start wins on overlapping days.
+    ///
+    /// - Remark: HTTP `POST /v1/nutrition/medications`.
+    /// - Remark: Generated from `#/paths//v1/nutrition/medications/post(createMedicationPeriod)`.
+    func createMedicationPeriod(_ input: Operations.createMedicationPeriod.Input) async throws -> Operations.createMedicationPeriod.Output
+    /// Replace a medication period, e.g. to end it
+    ///
+    /// Replaces the whole period; the last write wins. Needs the `health_data` consent.
+    ///
+    /// - Remark: HTTP `PUT /v1/nutrition/medications/{id}`.
+    /// - Remark: Generated from `#/paths//v1/nutrition/medications/{id}/put(putMedicationPeriod)`.
+    func putMedicationPeriod(_ input: Operations.putMedicationPeriod.Input) async throws -> Operations.putMedicationPeriod.Output
+    /// Remove a medication period
+    ///
+    /// Works without consent.
+    ///
+    /// - Remark: HTTP `DELETE /v1/nutrition/medications/{id}`.
+    /// - Remark: Generated from `#/paths//v1/nutrition/medications/{id}/delete(deleteMedicationPeriod)`.
+    func deleteMedicationPeriod(_ input: Operations.deleteMedicationPeriod.Input) async throws -> Operations.deleteMedicationPeriod.Output
     /// The day’s kcal and macro targets
     ///
-    /// Computed per request from the goal, the profile (sex, birth date, height), the latest weight and body fat on or before the day (body metrics) and the active energy of the day’s activities and strength workouts, so it changes when one of them does. A HealthKit activity that is the same HealthKit workout as a strength workout counts once. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.
+    /// Computed per request from the goal, the profile (sex, birth date, height), the latest weight and body fat on or before the day (body metrics) and the active energy of the day’s activities and strength workouts, so it changes when one of them does. A HealthKit activity that is the same HealthKit workout as a strength workout counts once. The effect of the medication period active on the day changes the base target; the minimum intake still applies. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.
     ///
     /// - Remark: HTTP `GET /v1/nutrition/targets`.
     /// - Remark: Generated from `#/paths//v1/nutrition/targets/get(getNutritionTargets)`.
@@ -1042,9 +1070,65 @@ extension APIProtocol {
     public func deleteNutritionGoal(headers: Operations.deleteNutritionGoal.Input.Headers = .init()) async throws -> Operations.deleteNutritionGoal.Output {
         try await deleteNutritionGoal(Operations.deleteNutritionGoal.Input(headers: headers))
     }
+    /// The user’s medication periods (GLP-1 and similar)
+    ///
+    /// Works without consent, like reading the goal.
+    ///
+    /// - Remark: HTTP `GET /v1/nutrition/medications`.
+    /// - Remark: Generated from `#/paths//v1/nutrition/medications/get(listMedicationPeriods)`.
+    public func listMedicationPeriods(headers: Operations.listMedicationPeriods.Input.Headers = .init()) async throws -> Operations.listMedicationPeriods.Output {
+        try await listMedicationPeriods(Operations.listMedicationPeriods.Input(headers: headers))
+    }
+    /// Add a medication period
+    ///
+    /// Special-category health data: needs the `health_data` consent. The effect on the kcal target is the user’s own choice; Enduva gives no medical recommendation. Record a dose change as a new period: the latest start wins on overlapping days.
+    ///
+    /// - Remark: HTTP `POST /v1/nutrition/medications`.
+    /// - Remark: Generated from `#/paths//v1/nutrition/medications/post(createMedicationPeriod)`.
+    public func createMedicationPeriod(
+        headers: Operations.createMedicationPeriod.Input.Headers = .init(),
+        body: Operations.createMedicationPeriod.Input.Body
+    ) async throws -> Operations.createMedicationPeriod.Output {
+        try await createMedicationPeriod(Operations.createMedicationPeriod.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Replace a medication period, e.g. to end it
+    ///
+    /// Replaces the whole period; the last write wins. Needs the `health_data` consent.
+    ///
+    /// - Remark: HTTP `PUT /v1/nutrition/medications/{id}`.
+    /// - Remark: Generated from `#/paths//v1/nutrition/medications/{id}/put(putMedicationPeriod)`.
+    public func putMedicationPeriod(
+        path: Operations.putMedicationPeriod.Input.Path,
+        headers: Operations.putMedicationPeriod.Input.Headers = .init(),
+        body: Operations.putMedicationPeriod.Input.Body
+    ) async throws -> Operations.putMedicationPeriod.Output {
+        try await putMedicationPeriod(Operations.putMedicationPeriod.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Remove a medication period
+    ///
+    /// Works without consent.
+    ///
+    /// - Remark: HTTP `DELETE /v1/nutrition/medications/{id}`.
+    /// - Remark: Generated from `#/paths//v1/nutrition/medications/{id}/delete(deleteMedicationPeriod)`.
+    public func deleteMedicationPeriod(
+        path: Operations.deleteMedicationPeriod.Input.Path,
+        headers: Operations.deleteMedicationPeriod.Input.Headers = .init()
+    ) async throws -> Operations.deleteMedicationPeriod.Output {
+        try await deleteMedicationPeriod(Operations.deleteMedicationPeriod.Input(
+            path: path,
+            headers: headers
+        ))
+    }
     /// The day’s kcal and macro targets
     ///
-    /// Computed per request from the goal, the profile (sex, birth date, height), the latest weight and body fat on or before the day (body metrics) and the active energy of the day’s activities and strength workouts, so it changes when one of them does. A HealthKit activity that is the same HealthKit workout as a strength workout counts once. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.
+    /// Computed per request from the goal, the profile (sex, birth date, height), the latest weight and body fat on or before the day (body metrics) and the active energy of the day’s activities and strength workouts, so it changes when one of them does. A HealthKit activity that is the same HealthKit workout as a strength workout counts once. The effect of the medication period active on the day changes the base target; the minimum intake still applies. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.
     ///
     /// - Remark: HTTP `GET /v1/nutrition/targets`.
     /// - Remark: Generated from `#/paths//v1/nutrition/targets/get(getNutritionTargets)`.

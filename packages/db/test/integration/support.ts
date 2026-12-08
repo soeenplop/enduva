@@ -135,6 +135,7 @@ export interface TableCase {
     | 'profiles'
     | 'user_settings'
     | 'nutrition_goals'
+    | 'medication_periods'
     | 'entitlements'
     | 'consents'
     | 'device_links'
@@ -208,6 +209,17 @@ export const TABLE_CASES: readonly TableCase[] = [
     freshUser: USER_D,
     access: {
       enduva_api: { insert: true, set: 'goal = goal', delete: true },
+      enduva_worker: { insert: false, ...NO_UPDATE_OR_DELETE },
+    },
+  },
+  {
+    // Medication periods (#488): written by the API with the health_data consent; the worker reads them for the export.
+    name: 'medication_periods',
+    newRow: (userId) =>
+      sql`(user_id, substance, start_date, dose_amount, dose_unit, frequency, effect) values (${userId}, 'semaglutide', '2026-12-01', 0.25, 'mg', 'weekly', 'none')`,
+    freshUser: undefined,
+    access: {
+      enduva_api: { insert: true, set: 'dose_amount = dose_amount', delete: true },
       enduva_worker: { insert: false, ...NO_UPDATE_OR_DELETE },
     },
   },

@@ -59,8 +59,8 @@ export async function seedActivity(admin: Database, userId: string): Promise<str
 }
 
 /**
- * Inserts a threshold override and a day of the load series (task 1.12b) and a nutrition goal (task 3.5) for
- * `userId` as the migration role.
+ * Inserts a threshold override and a day of the load series (task 1.12b), a nutrition goal (task 3.5) and a
+ * medication period (#488) for `userId` as the migration role.
  */
 export async function seedThresholds(admin: Database, userId: string): Promise<void> {
   await admin.execute(
@@ -69,6 +69,11 @@ export async function seedThresholds(admin: Database, userId: string): Promise<v
   await admin.execute(
     sql`insert into app.nutrition_goals (user_id, goal, pace_kg_per_week, activity_level, dynamic_mode)
         values (${userId}, 'lose', 0.5, 'moderate', 'full')`,
+  );
+  await admin.execute(
+    sql`insert into app.medication_periods (user_id, substance, start_date, dose_amount, dose_unit, frequency, effect,
+                                            effect_value)
+        values (${userId}, 'semaglutide', '2026-11-01', 0.25, 'mg', 'weekly', 'fixed', -200)`,
   );
   await admin.execute(
     sql`insert into app.daily_training_load (user_id, date, load, ctl, atl, tsb)
