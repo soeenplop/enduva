@@ -1,0 +1,271 @@
+import EnduvaKit
+import SwiftUI
+
+/// Adds food to a meal: the catalog search while online, and the favourites, recents and custom foods this device has,
+/// which work offline. Also quick-add and a new custom food. A sheet with its own `NavigationStack`.
+struct FoodPickerView: View {
+    let model: NutritionModel
+    let meal: DiaryMeal
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    /// The catalog's matches for `query`; nil while offline.
+    @State private var results: [FoodSummary]? = []
+    @State private var creating = false
+    @State private var editingCustom: SyncItem<CustomFoodData>?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if !trimmed.isEmpty { searchSection }
+                if !favourites.isEmpty {
+                    Section("nutrition.favourites") {
+                        ForEach(favourites) { favourite in
+                            link(
+                                name: favourite.payload.name, detail: nil, source: favourite.payload.foodSource,
+                                ref: favourite.payload.foodRef, local: nil)
+                        }
+                    }
+                    .fjordCard()
+                }
+                if !recents.isEmpty {
+                    Section("nutrition.recents") {
+                        ForEach(recents) { food in
+                            link(name: food.name, detail: nil, source: food.source, ref: food.ref, local: food)
+                        }
+                    }
+                    .fjordCard()
+                }
+                customSection
+                Section {
+                    NavigationLink {
+                        QuickAddView(model: model, meal: meal, done: { dismiss() })
+                    } label: {
+                        Label("nutrition.quickAdd", systemImage: "bolt")
+                    }
+                    .accessibilityIdentifier("nutrition.quickAdd.open")
+                    Button {
+                        creating = true
+                    } label: {
+                        Label("nutrition.custom.new", systemImage: "square.and.pencil")
+                    }
+                    .accessibilityIdentifier("nutrition.custom.new")
+                }
+                .fjordCard()
+            }
+            .fjordList()
+            .searchable(text: $query, prompt: Text("nutrition.search.prompt"))
+            .task(id: trimmed) { await search() }
+            .navigationTitle(Text(NutritionFormat.meal(meal)))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("nutrition.cancel") { dismiss() } }
+            }
+            .sheet(isPresented: $creating) { CustomFoodForm(model: model, existing: nil) }
+            .sheet(item: $editingCustom) { food in CustomFoodForm(model: model, existing: food) }
+        }
+        .fjordDefaults()
+    }
+
+    private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private func matches(_ name: String) -> Bool { trimmed.isEmpty || name.localizedStandardContains(trimmed) }
+
+    private var favourites: [SyncItem<FavouriteFoodData>] { model.favourites.filter { matches($0.payload.name) } }
+    private var recents: [LoggableFood] { model.recents.filter { matches($0.name) } }
+    private var customFoods: [SyncItem<CustomFoodData>] { model.customFoods.filter { matches($0.payload.name) } }
+
+    @ViewBuilder private var searchSection: some View {
+        Section("nutrition.search.results") {
+            if let results {
+                if results.isEmpty {
+                    Text("nutrition.search.empty").foregroundStyle(Palette.muted)
+                }
+                ForEach(results, id: \.ref) { food in
+                    link(
+                        name: food.name,
+                        detail: food.energyKcal.map {
+                            "\(food.brand.map { "\($0) · " } ?? "")\(NutritionFormat.kcal($0)) kcal / 100 \(food.basis == .ml ? "ml" : "g")"
+                        },
+                        source: food.source == .bls ? .bls : .off, ref: food.ref, local: nil)
+                }
+            } else {
+                Text("nutrition.search.offline").foregroundStyle(Palette.muted)
+                    .accessibilityIdentifier("nutrition.search.offline")
+            }
+        }
+        .fjordCard()
+    }
+
+    @ViewBuilder private var customSection: some View {
+        if !customFoods.isEmpty {
+            Section("nutrition.custom") {
+                ForEach(customFoods) { food in
+                    link(
+                        name: food.payload.name, detail: food.payload.brand, source: .custom, ref: food.id.uuidString,
+                        local: LoggableFood(custom: food.id, food.payload)
+                    )
+                    .swipeActions {
+                        Button("nutrition.delete", role: .destructive) {
+                            Task { await model.deleteCustomFood(food.id) }
+                        }
+                        Button("nutrition.edit") { editingCustom = food }
+                    }
+                }
+            }
+            .fjordCard()
+        }
+    }
+
+    private func link(name: String, detail: String?, source: DiaryFoodSource, ref: String, local: LoggableFood?)
+        -> some View
+    {
+        NavigationLink {
+            AmountView(model: model, meal: meal, source: source, ref: ref, local: local, done: { dismiss() })
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: name).foregroundStyle(Palette.text)
+                if let detail { Text(verbatim: detail).font(.caption).foregroundStyle(Palette.muted) }
+            }
+        }
+        .accessibilityIdentifier("nutrition.food")
+    }
+
+    private func search() async {
+        guard !trimmed.isEmpty else {
+            results = []
+            return
+        }
+        // Waits for typing to pause; a newer query cancels this one.
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !Task.isCancelled else { return }
+        let found = await model.search(trimmed)
+        guard !Task.isCancelled else { return }
+        results = found
+    }
+}
+
+/// Chooses the amount of one food, in grams (or ml) or as a count of one of its servings, and logs it.
+struct AmountView: View {
+    let model: NutritionModel
+    @State var meal: DiaryMeal
+    let source: DiaryFoodSource
+    let ref: String
+    /// What this device already knows of the food; the catalog's version replaces it once read.
+    let local: LoggableFood?
+    let done: () -> Void
+
+    @State private var food: LoggableFood?
+    @State private var loaded = false
+    @State private var unit: ServingUnit?
+    @State private var amount: Double? = 100
+    @State private var saving = false
+
+    var body: some View {
+        Form {
+            if let food {
+                Section {
+                    PortionPicker(food: food, unit: $unit, amount: $amount)
+                    Picker("nutrition.meal", selection: $meal) {
+                        ForEach(NutritionFormat.meals, id: \.self) { Text(NutritionFormat.meal($0)).tag($0) }
+                    }
+                }
+                .fjordCard()
+                Section { NutrientPreview(nutrients: snapshot(food)) }.fjordCard()
+                Section {
+                    Button("nutrition.add") { Task { await add(food) } }
+                        .disabled(snapshot(food) == nil || saving).accessibilityIdentifier("nutrition.amount.add")
+                }
+                .fjordCard()
+            } else if loaded {
+                Text("nutrition.food.unavailable").foregroundStyle(Palette.muted)
+            } else {
+                ProgressView()
+            }
+        }
+        .fjordList()
+        .navigationTitle(Text(verbatim: food?.name ?? local?.name ?? ""))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let food {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        Task { await model.toggleFavourite(food) }
+                    } label: {
+                        Label(
+                            "nutrition.favourite",
+                            systemImage: model.isFavourite(food) ? "star.fill" : "star")
+                    }
+                    .accessibilityIdentifier("nutrition.favourite")
+                }
+            }
+        }
+        .task {
+            guard !loaded else { return }
+            food = local?.source == .custom ? local : (await model.food(source: source, ref: ref) ?? local)
+            if let serving = food?.servings.first {
+                unit = serving.unit
+                amount = 1
+            }
+            loaded = true
+        }
+    }
+
+    private func portion() -> Portion? {
+        guard let amount, amount > 0 else { return nil }
+        return unit.map { .serving($0, count: amount) } ?? .base(amount)
+    }
+
+    private func snapshot(_ food: LoggableFood) -> DiaryNutrients? {
+        guard let grams = portion()?.amount(of: food), grams > 0 else { return nil }
+        return DiaryMath.snapshot(per100: food.nutrients, amount: grams)
+    }
+
+    private func add(_ food: LoggableFood) async {
+        guard let portion = portion() else { return }
+        saving = true
+        if await model.log(food, portion, meal: meal) { done() }
+        saving = false
+    }
+}
+
+/// The amount and its unit: the food's base unit (g or ml) or one of its servings.
+struct PortionPicker: View {
+    let food: LoggableFood
+    @Binding var unit: ServingUnit?
+    @Binding var amount: Double?
+
+    var body: some View {
+        NumberField(title: "nutrition.amount", value: $amount, identifier: "nutrition.amount")
+        if !food.servings.isEmpty {
+            Picker("nutrition.unit", selection: $unit) {
+                Text(verbatim: NutritionFormat.unit(food.basis)).tag(ServingUnit?.none)
+                ForEach(food.servings, id: \.unit) { serving in
+                    Text(
+                        verbatim:
+                            "\(String(localized: NutritionFormat.servingResource(serving.unit))) (\(NutritionFormat.amount(serving.grams)) g)"
+                    )
+                    .tag(ServingUnit?.some(serving.unit))
+                }
+            }
+            .accessibilityIdentifier("nutrition.unit")
+        } else {
+            LabeledContent("nutrition.unit") { Text(verbatim: NutritionFormat.unit(food.basis)) }
+        }
+    }
+}
+
+/// Energy and macros of what is about to be logged.
+struct NutrientPreview: View {
+    let nutrients: DiaryNutrients?
+
+    var body: some View {
+        LabeledContent("nutrition.energy") {
+            Text("nutrition.kcal \(NutritionFormat.kcal(nutrients?.energyKcal))")
+                .accessibilityIdentifier("nutrition.preview.kcal")
+        }
+        LabeledContent("nutrition.protein") { Text(verbatim: "\(NutritionFormat.amount(nutrients?.protein)) g") }
+        LabeledContent("nutrition.carbs") { Text(verbatim: "\(NutritionFormat.amount(nutrients?.carbohydrate)) g") }
+        LabeledContent("nutrition.fat") { Text(verbatim: "\(NutritionFormat.amount(nutrients?.fat)) g") }
+    }
+}

@@ -35,6 +35,8 @@ final class HealthSyncController {
     private(set) var activitySyncs = 0
     /// The account's strength workouts, on the same sync store.
     private(set) var strength: WorkoutModel?
+    /// The account's nutrition diary, on the same sync store.
+    private(set) var nutrition: NutritionModel?
 
     /// The account whose store and anchors are open, if any.
     @ObservationIgnored private(set) var accountId: UUID?
@@ -75,6 +77,7 @@ final class HealthSyncController {
         workouts = []
         activities = []
         strength = nil
+        nutrition = nil
         workoutMirror?.reset()
         liveActivity.invalidate()
         notice = nil
@@ -209,12 +212,17 @@ final class HealthSyncController {
     }
 
     /// Sends pending changes and pulls the account's activities from the server.
-    func syncActivities(auth: AuthModel) async {
-        guard let engine, let session = boundSessionId, auth.isSessionActive(session) else { return }
-        _ = await engine.sync()
-        guard auth.isSessionActive(session), boundSessionId == session else { return }
+    func syncActivities(auth: AuthModel) async { await sync(auth: auth) }
+
+    /// Sends pending changes and pulls every synced entity; nil when no sync ran or its session ended meanwhile.
+    @discardableResult
+    func sync(auth: AuthModel) async -> SyncOutcome? {
+        guard let engine, let session = boundSessionId, auth.isSessionActive(session) else { return nil }
+        let outcome = await engine.sync()
+        guard auth.isSessionActive(session), boundSessionId == session else { return nil }
         await refreshState()
         activitySyncs += 1
+        return outcome
     }
 
     /// Stores a local change, shows it at once and sends it. A change that isn't sent yet stays in the outbox
@@ -269,6 +277,9 @@ final class HealthSyncController {
         strength = makeStrength(
             engine: engine, search: APIExerciseSearch(client: client), accountId: accountId, session: session,
             auth: auth)
+        nutrition = NutritionModel(
+            diary: Diary(engine: engine), remote: APINutritionSource(client: client),
+            sync: { [weak self] in await self?.sync(auth: auth) })
         return HealthKitImporter(
             healthStore: healthStore,
             syncEngine: engine,

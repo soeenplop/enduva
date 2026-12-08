@@ -1,0 +1,180 @@
+import EnduvaKit
+import Foundation
+import Observation
+
+/// The nutrition screens' state: one day of the diary, its targets, and the foods to log. Every change is written to
+/// the sync store first (offline-first, ADR-0004), shown at once, and then sent with a sync that doesn't block the UI.
+@MainActor @Observable
+final class NutritionModel {
+    enum Targets: Equatable {
+        case loading
+        case loaded(NutritionTargets)
+        /// Reading them needs a connection.
+        case unavailable
+    }
+
+    /// The day shown, `YYYY-MM-DD`.
+    private(set) var date: String
+    private(set) var day: DiaryDay
+    private(set) var targets = Targets.loading
+    private(set) var recents: [LoggableFood] = []
+    private(set) var favourites: [SyncItem<FavouriteFoodData>] = []
+    private(set) var customFoods: [SyncItem<CustomFoodData>] = []
+    /// No health-data consent: the server refused a read (`consent_required`) or the sync stopped before sending
+    /// diary rows. The diary shows a hint to the consent screen.
+    private(set) var consentRequired = false
+    /// Changes waiting to be sent.
+    private(set) var pending = 0
+    /// A change the store refused; shown until the next one succeeds.
+    private(set) var failed = false
+
+    @ObservationIgnored let diary: Diary
+    @ObservationIgnored private let remote: any NutritionRemote
+    /// Sends the outbox and pulls; nil when no sync ran (e.g. signed out).
+    @ObservationIgnored private let sync: @MainActor () async -> SyncOutcome?
+    /// Catalog foods read this session, by `LoggableFood.id`, so an edit can recompute from the food.
+    @ObservationIgnored private var foods: [String: LoggableFood] = [:]
+
+    init(diary: Diary, remote: any NutritionRemote, sync: @escaping @MainActor () async -> SyncOutcome?) {
+        self.diary = diary
+        self.remote = remote
+        self.sync = sync
+        date = diary.today
+        day = DiaryDay(date: diary.today, entries: [], water: [])
+    }
+
+    var isToday: Bool { date == diary.today }
+
+    /// Reads what this device has: the day, recents, favourites and custom foods.
+    func load() async {
+        let date = date
+        if let day = try? await diary.day(date), date == self.date { self.day = day }
+        recents = (try? await diary.recents()) ?? []
+        favourites = (try? await diary.favourites()) ?? []
+        customFoods = (try? await diary.customFoods()) ?? []
+        pending = (try? await diary.pendingCount()) ?? 0
+    }
+
+    /// Syncs, shows what the server has (e.g. entries made on the web) and reads the day's targets.
+    func refresh() async {
+        let outcome = await sync()
+        if outcome == .consentRequired { consentRequired = true } else if outcome == .synced { consentRequired = false }
+        await load()
+        await loadTargets()
+    }
+
+    func loadTargets() async {
+        let date = date
+        do {
+            let targets = try await remote.targets(date: date)
+            guard date == self.date else { return }
+            self.targets = .loaded(targets)
+        } catch .consentRequired {
+            consentRequired = true
+            if date == self.date { targets = .unavailable }
+        } catch {
+            if date == self.date { targets = .unavailable }
+        }
+    }
+
+    func show(_ date: String) async {
+        guard date != self.date else { return }
+        self.date = date
+        day = DiaryDay(date: date, entries: [], water: [])
+        targets = .loading
+        await load()
+        await loadTargets()
+    }
+
+    func move(by days: Int) async { await show(DiaryMath.addDays(date, days)) }
+
+    // MARK: Foods
+
+    /// The catalog's matches; nil while offline.
+    func search(_ query: String) async -> [FoodSummary]? {
+        do {
+            return try await remote.search(query)
+        } catch .consentRequired {
+            consentRequired = true
+            return nil
+        } catch {
+            return nil
+        }
+    }
+
+    /// The food to log: read from the catalog while online (with its servings), else what this device knows of it.
+    func food(source: DiaryFoodSource, ref: String) async -> LoggableFood? {
+        let key = "\(source.rawValue)/\(ref)"
+        if let food = foods[key] { return food }
+        if source != .custom, let catalog = try? await remote.food(source: source, ref: ref) {
+            let food = LoggableFood(catalog: catalog)
+            foods[key] = food
+            return food
+        }
+        return try? await diary.localFood(source: source, ref: ref)
+    }
+
+    func isFavourite(_ food: LoggableFood) -> Bool {
+        favourites.contains { $0.payload.foodSource == food.source && $0.payload.foodRef == food.ref }
+    }
+
+    // MARK: Changes
+
+    func log(_ food: LoggableFood, _ portion: Portion, meal: DiaryMeal) async -> Bool {
+        await change { [date] in try await $0.log(food, portion, meal: meal, date: date) }
+    }
+
+    func quickAdd(name: String?, nutrients: DiaryNutrients, meal: DiaryMeal) async -> Bool {
+        await change { [date] in try await $0.quickAdd(name: name, nutrients: nutrients, meal: meal, date: date) }
+    }
+
+    /// Changes a logged food's meal and portion; a new amount is recomputed from the food when it can be read.
+    func edit(_ entry: SyncItem<DiaryEntryData>, meal: DiaryMeal, portion: Portion?) async -> Bool {
+        var food: LoggableFood?
+        if portion != Portion(entry: entry.payload), let source = entry.payload.foodSource,
+            let ref = entry.payload.foodRef, let foodSource = DiaryFoodSource(rawValue: source.rawValue)
+        {
+            food = foodSource == .custom ? try? await diary.localFood(source: foodSource, ref: ref) : nil
+            if food == nil, foodSource != .custom, let catalog = try? await remote.food(source: foodSource, ref: ref) {
+                food = LoggableFood(catalog: catalog)
+            }
+        }
+        return await change { [food] in try await $0.edit(entry.id, meal: meal, portion: portion, food: food) }
+    }
+
+    func editQuickAdd(_ entry: SyncItem<DiaryEntryData>, name: String?, nutrients: DiaryNutrients, meal: DiaryMeal)
+        async -> Bool
+    {
+        await change { try await $0.editQuickAdd(entry.id, name: name, nutrients: nutrients, meal: meal) }
+    }
+
+    func delete(_ entry: SyncItem<DiaryEntryData>) async -> Bool { await change { try await $0.delete(entry.id) } }
+
+    func addWater(ml: Double) async -> Bool { await change { [date] in try await $0.addWater(ml: ml, date: date) } }
+
+    func deleteWater(_ id: UUID) async -> Bool { await change { try await $0.deleteWater(id) } }
+
+    func saveCustomFood(_ id: UUID?, _ food: CustomFoodData) async -> Bool {
+        await change { try await $0.saveCustomFood(id, food) }
+    }
+
+    func deleteCustomFood(_ id: UUID) async -> Bool { await change { try await $0.deleteCustomFood(id) } }
+
+    func toggleFavourite(_ food: LoggableFood) async -> Bool { await change { try await $0.toggleFavourite(food) } }
+
+    /// Logs a weight; the sync after it reads the targets again, as a missing weight may have been all they lacked.
+    func logWeight(kg: Double) async -> Bool { await change { try await $0.logWeight(kg: kg) } }
+
+    /// Writes one change and shows it; the sync runs after, so the UI never waits for the network.
+    private func change(_ write: @escaping (Diary) async throws -> some Any) async -> Bool {
+        do {
+            _ = try await write(diary)
+            failed = false
+        } catch {
+            failed = true
+        }
+        await load()
+        Task { await refresh() }
+        return !failed
+    }
+}

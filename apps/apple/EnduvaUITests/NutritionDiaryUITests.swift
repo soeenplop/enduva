@@ -1,0 +1,121 @@
+import XCTest
+
+/// The nutrition diary on the fixture store (`NutritionFixtures`): offline logging that syncs on reconnect, the catalog
+/// and targets online, and the consent hint.
+final class NutritionDiaryUITests: XCTestCase {
+    private func launch(_ extra: [String] = []) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments =
+            ["-ui-test-nutrition-fixtures", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + extra
+        app.launch()
+        return app
+    }
+
+    private func waitForLabel(
+        _ element: XCUIElement, _ label: String, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let expectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", label), object: element)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [expectation], timeout: 10), .completed, element.label, file: file, line: line)
+    }
+
+    /// Replaces a field's text: a double tap selects a number already there, so typing replaces it.
+    private func replace(_ field: XCUIElement, with text: String) {
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        let current = (field.value as? String) ?? ""
+        if current.isEmpty || current == field.placeholderValue {
+            field.tap()
+        } else {
+            field.doubleTap()
+        }
+        field.typeText(text)
+        XCTAssertEqual(field.value as? String, text)
+    }
+
+    @MainActor func testAddsEditsAndDeletesOfflineAndSyncsOnReconnect() {
+        let app = launch()
+        let total = app.staticTexts["nutrition.total.kcal"]
+        XCTAssertTrue(total.waitForExistence(timeout: 10))
+
+        // Quick-add to dinner, offline.
+        app.buttons["nutrition.add.dinner"].tap()
+        let quickAdd = app.buttons["nutrition.quickAdd.open"]
+        XCTAssertTrue(quickAdd.waitForExistence(timeout: 5))
+        quickAdd.tap()
+        replace(app.textFields["nutrition.quickAdd.name"], with: "Pizza")
+        replace(app.textFields["nutrition.kcalField"], with: "800")
+        app.buttons["nutrition.quickAdd.add"].tap()
+        waitForLabel(total, "800")
+
+        app.buttons["nutrition.water.add250"].tap()
+        waitForLabel(app.staticTexts["nutrition.water.total"], "250 ml")
+
+        // Edit, then delete.
+        app.buttons["nutrition.entry"].firstMatch.tap()
+        replace(app.textFields["nutrition.kcalField"], with: "900")
+        app.buttons["nutrition.entry.save"].tap()
+        waitForLabel(total, "900")
+        app.buttons["nutrition.entry"].firstMatch.tap()
+        let delete = app.buttons["nutrition.entry.delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        delete.tap()
+        waitForLabel(total, "0")
+
+        // Offline: the changes wait in the outbox; reconnecting sends them.
+        let pending = app.staticTexts["fixture.pending"]
+        let queued = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label MATCHES 'pending [1-9][0-9]*'"), object: pending)
+        XCTAssertEqual(XCTWaiter.wait(for: [queued], timeout: 10), .completed, pending.label)
+        app.buttons["fixture.reconnect"].tap()
+        waitForLabel(pending, "pending 0")
+    }
+
+    @MainActor func testLogsAWeightForTargetsAndAFoodFromTheCatalog() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["fixture.reconnect"].waitForExistence(timeout: 10))
+        app.buttons["fixture.reconnect"].tap()
+
+        // The targets lack a weight until one is logged.
+        let logWeight = app.buttons["nutrition.targets.logWeight"]
+        XCTAssertTrue(logWeight.waitForExistence(timeout: 10))
+        logWeight.tap()
+        replace(app.textFields["nutrition.weight.field"], with: "72.5")
+        app.buttons["nutrition.weight.save"].tap()
+        let target = app.staticTexts["nutrition.target.kcal"]
+        XCTAssertTrue(target.waitForExistence(timeout: 10))
+        XCTAssertTrue(target.label.contains("2,400"), target.label)
+
+        // Search the catalog and log two portions of 40 g.
+        app.buttons["nutrition.add.breakfast"].tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("oats")
+        let oats = app.buttons["nutrition.food"].firstMatch
+        XCTAssertTrue(oats.waitForExistence(timeout: 10))
+        oats.tap()
+        let preview = app.staticTexts["nutrition.preview.kcal"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 10))
+        XCTAssertTrue(preview.label.hasSuffix("149 kcal"), preview.label)
+        replace(app.textFields["nutrition.amount"], with: "2")
+        let recomputed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label ENDSWITH '298 kcal'"), object: preview)
+        XCTAssertEqual(XCTWaiter.wait(for: [recomputed], timeout: 10), .completed, preview.label)
+        app.buttons["nutrition.amount.add"].tap()
+        let total = app.staticTexts["nutrition.total.kcal"]
+        waitForLabel(total, "298")
+
+        // A new amount recomputes the snapshot.
+        app.buttons["nutrition.entry"].firstMatch.tap()
+        replace(app.textFields["nutrition.amount"], with: "1")
+        app.buttons["nutrition.entry.save"].tap()
+        waitForLabel(total, "149")
+    }
+
+    @MainActor func testShowsTheConsentHintWithoutHealthDataConsent() {
+        let app = launch(["-ui-test-nutrition-no-consent"])
+        XCTAssertTrue(app.descendants(matching: .any)["nutrition.consent"].waitForExistence(timeout: 10))
+    }
+}
