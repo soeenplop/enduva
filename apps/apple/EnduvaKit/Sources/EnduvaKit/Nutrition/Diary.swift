@@ -1,3 +1,4 @@
+import EnduvaAPIClient
 import Foundation
 
 /// One day of the diary as this device has it, unsent changes included.
@@ -118,11 +119,16 @@ public struct Diary: Sendable {
 
     // MARK: Entries
 
-    /// Logs a portion of a food; the snapshot is computed from its values per 100 g or ml.
+    /// Logs a portion of a food; the snapshot is computed from its values per 100 g or ml. `via` is how the food was
+    /// found, e.g. `.barcode` for a scan.
     @discardableResult
-    public func log(_ food: LoggableFood, _ portion: Portion, meal: DiaryMeal, date: String) async throws -> UUID {
+    public func log(
+        _ food: LoggableFood, _ portion: Portion, meal: DiaryMeal, date: String,
+        via: DiaryEntrySource = .manual
+    ) async throws -> UUID {
         guard let amount = portion.amount(of: food) else { throw DiaryError.invalidAmount }
-        let entry = Self.entry(food, portion, amount, meal: meal, date: date)
+        var entry = Self.entry(food, portion, amount, meal: meal, date: date)
+        entry.source = via
         guard DiaryLimits.isValid(entry) else { throw DiaryError.invalidAmount }
         await foods.remember(food)
         return try await engine.create(DiaryEntryEntity.self, entry)

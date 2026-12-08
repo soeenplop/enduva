@@ -81,7 +81,11 @@ struct DeleteAccountButton: View {
         // deletes the open food cache. Its file goes here as well, in case no cache was open.
         switch await auth.deleteAccount() {
         case .unavailable: failed = true
-        case .deleted: if let account { FoodCache.delete(account: account) }
+        case .deleted:
+            if let account {
+                FoodCache.delete(account: account)
+                HealthNutritionSync.deleteLedger(account: account)
+            }
         case .signedOut: break
         }
     }

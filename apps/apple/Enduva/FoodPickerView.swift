@@ -13,6 +13,9 @@ struct FoodPickerView: View {
     @State private var results: [FoodSummary]? = []
     @State private var creating = false
     @State private var editingCustom: SyncItem<CustomFoodData>?
+    @State private var scanning = false
+    /// The barcode just scanned; its lookup is pushed.
+    @State private var scanned: String?
 
     var body: some View {
         NavigationStack {
@@ -38,6 +41,12 @@ struct FoodPickerView: View {
                 }
                 customSection
                 Section {
+                    Button {
+                        scanning = true
+                    } label: {
+                        Label("nutrition.barcode.scan", systemImage: "barcode.viewfinder")
+                    }
+                    .accessibilityIdentifier("nutrition.barcode.scan")
                     NavigationLink {
                         QuickAddView(model: model, meal: meal, done: { dismiss() })
                     } label: {
@@ -63,6 +72,15 @@ struct FoodPickerView: View {
             }
             .sheet(isPresented: $creating) { CustomFoodForm(model: model, existing: nil) }
             .sheet(item: $editingCustom) { food in CustomFoodForm(model: model, existing: food) }
+            .sheet(isPresented: $scanning) {
+                BarcodeScannerSheet { code in
+                    scanning = false
+                    scanned = code
+                }
+            }
+            .navigationDestination(item: $scanned) { code in
+                BarcodeFoodView(model: model, meal: meal, barcode: code, done: { dismiss() })
+            }
         }
         .fjordDefaults()
     }
@@ -153,6 +171,8 @@ struct AmountView: View {
     let ref: String
     /// What this device already knows of the food; the catalog's version replaces it once read.
     let local: LoggableFood?
+    /// How the food was found: `.barcode` after a scan.
+    var via: DiaryEntrySource = .manual
     let done: () -> Void
 
     @State private var food: LoggableFood?
@@ -228,7 +248,7 @@ struct AmountView: View {
     private func add(_ food: LoggableFood) async {
         guard let portion = portion() else { return }
         saving = true
-        if await model.log(food, portion, meal: meal) { done() }
+        if await model.log(food, portion, meal: meal, via: via) { done() }
         saving = false
     }
 }

@@ -2517,6 +2517,159 @@
         }
       }
     },
+    "nutrition.barcode" : {
+      "comment" : "Custom food: label of the scanned barcode's digits.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barcode"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barcode"
+          }
+        }
+      }
+    },
+    "nutrition.barcode.create" : {
+      "comment" : "Barcode lookup: button to create a custom food for an unknown barcode.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigenes Lebensmittel anlegen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create custom food"
+          }
+        }
+      }
+    },
+    "nutrition.barcode.customHint" : {
+      "comment" : "Custom food form opened from an unknown barcode: custom foods have no barcode field.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib die Werte von der Verpackung ein. Der Barcode wird nicht mit dem Lebensmittel gespeichert; du findest es künftig unter deinen Lebensmitteln."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the values from the package. The barcode isn't saved with the food; find it under your foods next time."
+          }
+        }
+      }
+    },
+    "nutrition.barcode.hint" : {
+      "comment" : "Barcode scanner: hint over the camera.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte die Kamera auf den Barcode des Lebensmittels."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Point the camera at the food's barcode."
+          }
+        }
+      }
+    },
+    "nutrition.barcode.notFound %@" : {
+      "comment" : "Barcode lookup: no food has this barcode. The argument is the barcode's digits.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Barcode %@ gibt es kein Lebensmittel. Du kannst es mit den Werten von der Verpackung anlegen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No food found for barcode %@. You can create it from the values on the package."
+          }
+        }
+      }
+    },
+    "nutrition.barcode.offline" : {
+      "comment" : "Barcode lookup: it needs a connection, or the catalog is unreachable.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für die Barcode-Suche brauchst du eine Verbindung. Versuche es gleich noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Looking up a barcode needs a connection. Try again in a moment."
+          }
+        }
+      }
+    },
+    "nutrition.barcode.retry" : {
+      "comment" : "Barcode lookup: try the lookup again.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut versuchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        }
+      }
+    },
+    "nutrition.barcode.scan" : {
+      "comment" : "Food picker: button and title of the barcode scanner.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barcode scannen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan barcode"
+          }
+        }
+      }
+    },
+    "nutrition.barcode.unsupported" : {
+      "comment" : "Barcode scanner: the device has no camera scanning, or camera access is off.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Gerät kann hier keine Barcodes scannen. Prüfe den Kamerazugriff in den Einstellungen oder suche das Lebensmittel stattdessen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device can't scan barcodes here. Check camera access in Settings, or search for the food instead."
+          }
+        }
+      }
+    },
     "nutrition.cancel" : {
       "comment" : "Nutrition sheets: closes without saving.",
       "localizations" : {

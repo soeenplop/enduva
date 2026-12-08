@@ -29,6 +29,7 @@ public final class LiveHealthKitStore: HealthKitStoreProtocol, @unchecked Sendab
             .runningPower,
             .stepCount,
             .vo2Max,
+            .bodyMass,
         ]
         for identifier in quantityIds {
             types.insert(HKQuantityType(identifier))
@@ -36,10 +37,15 @@ public final class LiveHealthKitStore: HealthKitStoreProtocol, @unchecked Sendab
         return types
     }
 
+    /// What the diary writes to Health (task 3.7b): nutrition, water and weight.
+    public static var shareTypes: Set<HKSampleType> {
+        Set(HealthNutritionKind.allCases.map { LiveHealthNutritionStore.type($0) })
+    }
+
     public func authorizationState() async -> HealthKitAuthorizationState {
         guard isAvailable else { return .unavailable }
         do {
-            let status = try await store.statusForAuthorizationRequest(toShare: [], read: Self.readTypes)
+            let status = try await store.statusForAuthorizationRequest(toShare: Self.shareTypes, read: Self.readTypes)
             return status == .unnecessary ? .requested : .notRequested
         } catch {
             return .notRequested
@@ -48,7 +54,7 @@ public final class LiveHealthKitStore: HealthKitStoreProtocol, @unchecked Sendab
 
     public func requestAuthorization() async throws {
         guard isAvailable else { return }
-        try await store.requestAuthorization(toShare: [], read: Self.readTypes)
+        try await store.requestAuthorization(toShare: Self.shareTypes, read: Self.readTypes)
     }
 
     public func anchoredWorkouts(anchor: Data?, limit: Int) async throws -> HealthKitAnchoredWorkoutsPage {

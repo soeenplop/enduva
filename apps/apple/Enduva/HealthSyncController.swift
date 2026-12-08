@@ -256,9 +256,10 @@ final class HealthSyncController {
         let foodCache = FoodCache(file: try? FoodCache.file(account: accountId))
         self.foodCache = foodCache
         nutrition = NutritionModel(
-            diary: Diary(engine: engine, foods: foodCache),
-            remote: APINutritionSource(client: client),
-            sync: { [weak self] in await self?.sync(auth: auth) })
+            diary: Diary(engine: engine, foods: foodCache), remote: APINutritionSource(client: client),
+            sync: { [weak self] in await self?.sync(auth: auth) },
+            health: makeHealthNutrition(
+                engine: engine, accountId: accountId, session: session, auth: auth, consents: consents))
         return HealthKitImporter(
             healthStore: healthStore,
             syncEngine: engine,

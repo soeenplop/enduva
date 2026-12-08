@@ -209,6 +209,8 @@ struct QuickAddView: View {
 struct CustomFoodForm: View {
     let model: NutritionModel
     let existing: SyncItem<CustomFoodData>?
+    /// The barcode a scan didn't find, shown while the user copies the package's values.
+    var barcode: String?
 
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
@@ -225,6 +227,16 @@ struct CustomFoodForm: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let barcode {
+                    Section {
+                        LabeledContent("nutrition.barcode") {
+                            Text(verbatim: barcode).accessibilityIdentifier("nutrition.custom.barcode")
+                        }
+                    } footer: {
+                        Text("nutrition.barcode.customHint")
+                    }
+                    .fjordCard()
+                }
                 Section {
                     TextField("nutrition.custom.name", text: $name).accessibilityIdentifier("nutrition.custom.name")
                     TextField("nutrition.custom.brand", text: $brand)

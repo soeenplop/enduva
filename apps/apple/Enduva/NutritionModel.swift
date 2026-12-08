@@ -13,6 +13,14 @@ final class NutritionModel {
         case unavailable
     }
 
+    /// What a scanned barcode found in the catalog.
+    enum BarcodeLookup: Equatable {
+        case found(LoggableFood)
+        case notFound
+        /// Offline, or the catalog couldn't reach Open Food Facts.
+        case unavailable
+    }
+
     /// The day shown, `YYYY-MM-DD`.
     private(set) var date: String
     private(set) var day: DiaryDay
@@ -35,13 +43,19 @@ final class NutritionModel {
     @ObservationIgnored private let remote: any NutritionRemote
     /// Sends the outbox and pulls; nil when no sync ran (e.g. signed out).
     @ObservationIgnored private let sync: @MainActor () async -> SyncOutcome?
+    /// Writes the diary to Apple Health and reads weights from it; nil without Health (fixtures).
+    @ObservationIgnored private let health: HealthNutritionSync?
     /// Catalog foods read this session, by `LoggableFood.id`, so an edit can recompute from the food.
     @ObservationIgnored private var foods: [String: LoggableFood] = [:]
 
-    init(diary: Diary, remote: any NutritionRemote, sync: @escaping @MainActor () async -> SyncOutcome?) {
+    init(
+        diary: Diary, remote: any NutritionRemote, sync: @escaping @MainActor () async -> SyncOutcome?,
+        health: HealthNutritionSync? = nil
+    ) {
         self.diary = diary
         self.remote = remote
         self.sync = sync
+        self.health = health
         date = diary.today
         day = DiaryDay(date: diary.today, entries: [], water: [])
     }
@@ -64,10 +78,12 @@ final class NutritionModel {
         notices = (try? await diary.notices()) ?? []
     }
 
-    /// Syncs, shows what the server has (e.g. entries made on the web) and reads the day's targets.
+    /// Syncs, brings Apple Health in step, shows what the server has (e.g. entries made on the web) and reads the day's
+    /// targets.
     func refresh() async {
         let outcome = await sync()
         if outcome == .consentRequired { consentRequired = true } else if outcome == .synced { consentRequired = false }
+        await health?.run()
         await load()
         await loadTargets()
     }
@@ -124,14 +140,33 @@ final class NutritionModel {
         return try? await diary.localFood(source: source, ref: ref)
     }
 
+    /// Looks a scanned barcode up in the catalog (Open Food Facts through the API).
+    func lookUp(barcode: String) async -> BarcodeLookup {
+        do {
+            let food = LoggableFood(catalog: try await remote.food(source: .off, ref: barcode))
+            foods["\(food.source.rawValue)/\(food.ref)"] = food
+            await diary.foods.remember(food)
+            return .found(food)
+        } catch .notFound {
+            return .notFound
+        } catch .consentRequired {
+            consentRequired = true
+            return .unavailable
+        } catch {
+            return .unavailable
+        }
+    }
+
     func isFavourite(_ food: LoggableFood) -> Bool {
         favourites.contains { $0.payload.foodSource == food.source && $0.payload.foodRef == food.ref }
     }
 
     // MARK: Changes
 
-    func log(_ food: LoggableFood, _ portion: Portion, meal: DiaryMeal) async -> Bool {
-        await change { [date] in try await $0.log(food, portion, meal: meal, date: date) }
+    func log(
+        _ food: LoggableFood, _ portion: Portion, meal: DiaryMeal, via: DiaryEntrySource = .manual
+    ) async -> Bool {
+        await change { [date] in try await $0.log(food, portion, meal: meal, date: date, via: via) }
     }
 
     func quickAdd(name: String?, nutrients: DiaryNutrients, meal: DiaryMeal) async -> Bool {

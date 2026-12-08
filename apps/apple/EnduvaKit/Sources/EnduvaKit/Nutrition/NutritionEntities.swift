@@ -2,6 +2,8 @@ import EnduvaAPIClient
 import Foundation
 
 public typealias DiaryEntryData = Components.Schemas.DiaryEntryData
+/// How an entry's food was found: by hand, a barcode scan or AI recognition.
+public typealias DiaryEntrySource = Components.Schemas.DiaryEntryData.sourcePayload
 public typealias WaterEntryData = Components.Schemas.WaterEntryData
 public typealias CustomFoodData = Components.Schemas.CustomFoodData
 public typealias CustomFoodServing = Components.Schemas.CustomFoodData.servingsPayloadPayload
