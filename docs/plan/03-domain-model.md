@@ -96,8 +96,8 @@ and a routine or folder purged while the workouts and routines that name them st
 | `diary_entries` (synced) | date (local), meal (`breakfast`/`lunch`/`dinner`/`snack`), `(food_source, food_ref)` or quick-add (both null), name, amount + unit (`g`/`ml`), serving unit + count, **nutrient snapshot** of the logged amount, source (`manual`/`barcode`/`ai_photo`/`ai_text`). Later: recipe_id (3.9), ai_recognition_id (3.8), healthkit_sample_ids (3.7b) |
 | `water_entries` (synced) | date, amount_ml |
 | `favourite_foods` (synced) | user_id, `(food_source, food_ref)`, name when marked; one live row per food. Recents are derived from the entries |
-| `nutrition_goals` | goal type (`lose`/`maintain`/`gain`), pace kg/week, activity level, macro split, dynamic mode (`off`/`partial`/`full`) + training-energy factor |
-| `daily_targets` | (derived per day) base kcal, training kcal added, macro targets |
+| `nutrition_goals` | one row per user (REST only, not synced): goal type (`lose`/`maintain`/`gain`), pace kg/week, activity level, optional protein g/kg and fat share, dynamic mode (`off`/`partial`/`full`) + training-energy factor |
+| `daily_targets` | not stored: `GET /v1/nutrition/targets` computes base kcal, training kcal added and macro targets per request from the goal, the profile (sex, birth date, height), the latest weight/body fat on or before the day and the energy of that day's activities and strength workouts. Macros never exceed the kcal target; a protein target above it is capped and flagged (`proteinCapped`) |
 | `ai_recognitions` | input (photo path, text), model output (items, questions), answers, final items, status |
 
 Diary entries store a **nutrient snapshot**, so later changes to food data don't rewrite history.

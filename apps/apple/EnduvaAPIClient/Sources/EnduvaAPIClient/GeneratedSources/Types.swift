@@ -177,6 +177,32 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/body-metrics/{id}`.
     /// - Remark: Generated from `#/paths//v1/body-metrics/{id}/delete(deleteBodyMetric)`.
     func deleteBodyMetric(_ input: Operations.deleteBodyMetric.Input) async throws -> Operations.deleteBodyMetric.Output
+    /// The user’s nutrition goal
+    ///
+    /// - Remark: HTTP `GET /v1/nutrition/goal`.
+    /// - Remark: Generated from `#/paths//v1/nutrition/goal/get(getNutritionGoal)`.
+    func getNutritionGoal(_ input: Operations.getNutritionGoal.Input) async throws -> Operations.getNutritionGoal.Output
+    /// Set or replace the user’s nutrition goal
+    ///
+    /// Replaces the whole goal; the last write wins. Health data: needs the `health_data` consent.
+    ///
+    /// - Remark: HTTP `PUT /v1/nutrition/goal`.
+    /// - Remark: Generated from `#/paths//v1/nutrition/goal/put(putNutritionGoal)`.
+    func putNutritionGoal(_ input: Operations.putNutritionGoal.Input) async throws -> Operations.putNutritionGoal.Output
+    /// Remove the user’s nutrition goal
+    ///
+    /// Works without consent.
+    ///
+    /// - Remark: HTTP `DELETE /v1/nutrition/goal`.
+    /// - Remark: Generated from `#/paths//v1/nutrition/goal/delete(deleteNutritionGoal)`.
+    func deleteNutritionGoal(_ input: Operations.deleteNutritionGoal.Input) async throws -> Operations.deleteNutritionGoal.Output
+    /// The day’s kcal and macro targets
+    ///
+    /// Computed per request from the goal, the profile (sex, birth date, height), the latest weight and body fat on or before the day (body metrics) and the active energy of the day’s activities and strength workouts, so it changes when one of them does. A missing input leaves `target` null and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.
+    ///
+    /// - Remark: HTTP `GET /v1/nutrition/targets`.
+    /// - Remark: Generated from `#/paths//v1/nutrition/targets/get(getNutritionTargets)`.
+    func getNutritionTargets(_ input: Operations.getNutritionTargets.Input) async throws -> Operations.getNutritionTargets.Output
     /// The user’s activities, newest first
     ///
     /// - Remark: HTTP `GET /v1/activities`.
@@ -940,6 +966,52 @@ extension APIProtocol {
     ) async throws -> Operations.deleteBodyMetric.Output {
         try await deleteBodyMetric(Operations.deleteBodyMetric.Input(
             path: path,
+            headers: headers
+        ))
+    }
+    /// The user’s nutrition goal
+    ///
+    /// - Remark: HTTP `GET /v1/nutrition/goal`.
+    /// - Remark: Generated from `#/paths//v1/nutrition/goal/get(getNutritionGoal)`.
+    public func getNutritionGoal(headers: Operations.getNutritionGoal.Input.Headers = .init()) async throws -> Operations.getNutritionGoal.Output {
+        try await getNutritionGoal(Operations.getNutritionGoal.Input(headers: headers))
+    }
+    /// Set or replace the user’s nutrition goal
+    ///
+    /// Replaces the whole goal; the last write wins. Health data: needs the `health_data` consent.
+    ///
+    /// - Remark: HTTP `PUT /v1/nutrition/goal`.
+    /// - Remark: Generated from `#/paths//v1/nutrition/goal/put(putNutritionGoal)`.
+    public func putNutritionGoal(
+        headers: Operations.putNutritionGoal.Input.Headers = .init(),
+        body: Operations.putNutritionGoal.Input.Body
+    ) async throws -> Operations.putNutritionGoal.Output {
+        try await putNutritionGoal(Operations.putNutritionGoal.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Remove the user’s nutrition goal
+    ///
+    /// Works without consent.
+    ///
+    /// - Remark: HTTP `DELETE /v1/nutrition/goal`.
+    /// - Remark: Generated from `#/paths//v1/nutrition/goal/delete(deleteNutritionGoal)`.
+    public func deleteNutritionGoal(headers: Operations.deleteNutritionGoal.Input.Headers = .init()) async throws -> Operations.deleteNutritionGoal.Output {
+        try await deleteNutritionGoal(Operations.deleteNutritionGoal.Input(headers: headers))
+    }
+    /// The day’s kcal and macro targets
+    ///
+    /// Computed per request from the goal, the profile (sex, birth date, height), the latest weight and body fat on or before the day (body metrics) and the active energy of the day’s activities and strength workouts, so it changes when one of them does. A missing input leaves `target` null and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.
+    ///
+    /// - Remark: HTTP `GET /v1/nutrition/targets`.
+    /// - Remark: Generated from `#/paths//v1/nutrition/targets/get(getNutritionTargets)`.
+    public func getNutritionTargets(
+        query: Operations.getNutritionTargets.Input.Query = .init(),
+        headers: Operations.getNutritionTargets.Input.Headers = .init()
+    ) async throws -> Operations.getNutritionTargets.Output {
+        try await getNutritionTargets(Operations.getNutritionTargets.Input(
+            query: query,
             headers: headers
         ))
     }
