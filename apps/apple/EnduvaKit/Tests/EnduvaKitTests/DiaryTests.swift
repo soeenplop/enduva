@@ -206,6 +206,31 @@ import Testing
         #expect(try await relaunched.day(day).totals.energyKcal == 200)
     }
 
+    /// The latest weight is the newest by measurement time, not by when it was stored; a deleted one doesn't count,
+    /// and an Apple Health weight keeps its source, also on another device.
+    @Test func theLatestWeightIsTheNewestMeasurementThatIsNotDeleted() async throws {
+        func weight(_ kg: Double, hours: Double, _ source: BodyMetricSource) async throws -> UUID {
+            try await engine.create(
+                BodyMetricEntity.self,
+                BodyMetricData(
+                    kind: .weight, value: kg, measuredAt: clock.now.addingTimeInterval(hours * 3600),
+                    timeZone: "Europe/Berlin", source: source,
+                    externalId: source == .healthkit ? UUID().uuidString.lowercased() : nil))
+        }
+        _ = try await weight(74.2, hours: 2, .healthkit)
+        _ = try await weight(73.1, hours: 1, .manual)
+        let newest = try await weight(75.0, hours: 3, .manual)
+        try await engine.delete(BodyMetricEntity.self, id: newest)
+
+        let latest = try #require(try await diary.latestWeight())
+        #expect(latest.value == 74.2 && latest.source == .healthkit)
+        #expect(await engine.sync() == .synced)
+        let other = Diary(engine: try device(server, clock: clock), now: { [clock] in clock.now }, timeZone: { .gmt })
+        #expect(await other.engine.sync() == .synced)
+        let pulled = try #require(try await other.latestWeight())
+        #expect(pulled.value == 74.2 && pulled.source == .healthkit)
+    }
+
     @Test func refusesValuesTheAPIWouldRejectBeforeQueueingThem() async throws {
         await #expect(throws: DiaryError.invalidAmount) {
             try await diary.log(bread, .base(10_001), meal: .lunch, date: day)
