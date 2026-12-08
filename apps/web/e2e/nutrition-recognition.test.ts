@@ -1,0 +1,239 @@
+// AI meal recognition (task 3.8c) end to end: the production build, the built API and the built worker against a
+// stand-in for the model provider that answers with the recorded 3.8a fixtures. A description is recognised, the
+// questions are answered, the refined items are reviewed (a catalog match, the AI estimate, a changed amount, a dropped
+// item) and only the confirmation writes the diary. A photo goes through the signed upload; a broken answer fails, and
+// a missing consent is named.
+import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+import { consentVersions } from '@enduva/contracts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { startWorker } from './local-stack';
+import { stack, strengthApp, type User } from './strength-app';
+
+const fixture = (name: string): string =>
+  (
+    JSON.parse(readFileSync(new URL(`../../api/test/fixtures/ai/${name}.json`, import.meta.url), 'utf8')) as {
+      responses: { text: string }[];
+    }
+  ).responses[0]!.text;
+const RECOGNITION = fixture('nutrition-recognition-en');
+const REFINEMENT = fixture('nutrition-refinement-en');
+/** A description that makes the stand-in answer with something that isn't the schema. */
+const BROKEN = 'broken answer please';
+
+/** A JPEG container Storage and the API accept; the stand-in model doesn't look at it. */
+const PHOTO = Buffer.from([
+  0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00,
+  0x00, 0xff, 0xda, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3f, 0x00, 0x6d, 0x65, 0x61, 0x6c, 0xff, 0xd9,
+]);
+
+// The OpenAI Responses API as the worker's provider SDK reads it: the refinement for a prompt with a first estimate, the first
+// estimate otherwise.
+const provider = createServer((req, res) => {
+  let body = '';
+  req.on('data', (chunk: Buffer) => (body += chunk.toString()));
+  req.on('end', () => {
+    const text = body.includes(BROKEN)
+      ? '{"items":"none"}'
+      : body.includes('First estimate:')
+        ? REFINEMENT
+        : RECOGNITION;
+    res.writeHead(200, { 'content-type': 'application/json' }).end(
+      JSON.stringify({
+        id: 'resp_e2e',
+        created_at: 0,
+        model: 'e2e-model',
+        output: [
+          {
+            type: 'message',
+            role: 'assistant',
+            id: 'msg_e2e',
+            content: [{ type: 'output_text', text, annotations: [] }],
+          },
+        ],
+        usage: { input_tokens: 700, output_tokens: 350 },
+      }),
+    );
+  });
+});
+provider.listen(0, '127.0.0.1');
+await once(provider, 'listening');
+
+const AI_ENV = {
+  OPENAI_API_KEY: 'e2e',
+  OPENAI_BASE_URL: `http://127.0.0.1:${(provider.address() as AddressInfo).port}/v1`,
+  AI_MODEL_FAST: 'e2e-model',
+  AI_MODEL_SMART: 'e2e-model',
+  AI_MODEL_VISION: 'e2e-model',
+};
+const app = strengthApp(AI_ENV);
+
+let stopWorker: (() => Promise<void>) | undefined;
+beforeAll(async () => {
+  if (stack === undefined) return;
+  stopWorker = (await startWorker(stack, AI_ENV)).stop;
+});
+afterAll(async () => {
+  await stopWorker?.();
+  provider.close();
+});
+
+const DATE = '2026-12-08';
+
+async function consent(user: User, ...purposes: ('health_data' | 'ai_nutrition')[]) {
+  for (const purpose of purposes)
+    await app.call(user, 'PUT', `/me/consents/${purpose}`, {
+      granted: true,
+      consentVersion: consentVersions[purpose],
+      source: 'web',
+    });
+}
+
+const diaryEntries = async (user: User) =>
+  ((await app.call(user, 'GET', `/diary/days/${DATE}`)) as { entries: Record<string, unknown>[] }).entries;
+
+describe.skipIf(stack === undefined)(
+  `AI meal recognition (local Supabase${stack ? '' : ': SKIPPED, not running'})`,
+  () => {
+    it('recognises a description, refines it with the answers and logs the reviewed items only on confirm', async () => {
+      const user = await newUser();
+      // The user's own food is a catalog match for the pasta bake.
+      await app.call(
+        user,
+        'POST',
+        '/custom-foods',
+        {
+          name: 'Pasta bake',
+          basis: 'g',
+          nutrients: { energyKcal: 150, protein: 7, fat: 5, carbohydrate: 18 },
+          origin: 'manual',
+        },
+        201,
+      );
+      const { page, errors, close } = await app.open(user);
+      await page.goto(`${app.origin()}/nutrition/add?date=${DATE}&meal=dinner`);
+      await page.getByRole('link', { name: /Recognise with AI/ }).click();
+      await page.getByRole('heading', { level: 1, name: 'Recognise a meal' }).waitFor();
+
+      await page.getByLabel('What did you eat?').fill('Pasta bake with salad');
+      await page.getByRole('button', { name: 'Recognise' }).click();
+      await page.getByRole('heading', { name: 'A few questions' }).waitFor({ timeout: 30_000 });
+      await page.getByRole('radio', { name: 'Lots of cheese' }).check();
+      await page.getByRole('radio', { name: 'Large plate' }).check();
+      await page.getByRole('button', { name: 'Update estimate' }).click();
+      await page.getByRole('heading', { name: 'Check the items' }).waitFor({ timeout: 30_000 });
+
+      // The refined items: the cheese came in with the answers.
+      const item = (name: string) => page.getByRole('group', { name, exact: true });
+      expect(await item('Cheese topping (gouda)').count()).toBe(1);
+      const bake = item('Pasta bake');
+      const bakeFood = bake.getByLabel('Food');
+      const custom = bakeFood.locator('option', { hasText: 'Pasta bake · 150 kcal per 100 g' });
+      await bakeFood.selectOption({ value: (await custom.getAttribute('value'))! });
+      await bake.getByLabel('Amount (g)').fill('400');
+      await item('Cheese topping (gouda)').getByLabel('Food').selectOption('estimate');
+      const salad = item('Mixed salad');
+      await salad.getByLabel('Food').selectOption('estimate');
+      await salad.getByLabel('Amount (g)').fill('150');
+      await item('Salad dressing (vinaigrette)').getByLabel('Add this item').uncheck();
+      // Nothing is saved before the confirmation.
+      expect(await diaryEntries(user)).toEqual([]);
+
+      await page.getByRole('button', { name: 'Add to diary' }).click();
+      await page.waitForURL(/\/nutrition\?date=2026-12-08$/);
+      const entries = await diaryEntries(user);
+      expect(entries).toHaveLength(3);
+      expect(entries).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            meal: 'dinner',
+            foodSource: 'custom',
+            name: 'Pasta bake',
+            amount: 400,
+            source: 'ai_text',
+            nutrients: expect.objectContaining({ energyKcal: 600, protein: 28 }),
+          }),
+          // The estimate of 60 g, kept as it is.
+          expect.objectContaining({
+            foodSource: null,
+            name: 'Cheese topping (gouda)',
+            amount: 60,
+            nutrients: expect.objectContaining({ energyKcal: 215 }),
+          }),
+          // 17 kcal per 100 g estimated, 150 g logged.
+          expect.objectContaining({
+            foodSource: null,
+            name: 'Mixed salad',
+            amount: 150,
+            nutrients: expect.objectContaining({ energyKcal: 25.5 }),
+          }),
+        ]),
+      );
+      expect(errors).toEqual([]);
+      await close();
+    });
+
+    it('uploads a photo, skips the questions and logs the estimate in German', async () => {
+      const user = await newUser();
+      const { page, errors, close } = await app.open(user, 'de-DE');
+      await page.goto(`${app.origin()}/nutrition/recognize?date=${DATE}&meal=lunch`);
+      await page
+        .getByLabel('Foto (optional)')
+        .setInputFiles({ name: 'meal.jpg', mimeType: 'image/jpeg', buffer: PHOTO });
+      await page.getByRole('button', { name: 'Erkennen' }).click();
+      await page.getByRole('heading', { name: 'Ein paar Fragen' }).waitFor({ timeout: 30_000 });
+      await page.getByRole('button', { name: 'Überspringen' }).click();
+      await page.getByRole('heading', { name: 'Bestandteile prüfen' }).waitFor();
+      for (const name of ['Pasta bake', 'Mixed salad'])
+        await page.getByRole('group', { name, exact: true }).getByLabel('Diesen Bestandteil eintragen').uncheck();
+      await page
+        .getByRole('group', { name: 'Salad dressing (vinaigrette)' })
+        .getByLabel('Lebensmittel')
+        .selectOption('estimate');
+      await page.getByRole('button', { name: 'Ins Tagebuch eintragen' }).click();
+      await page.waitForURL(/\/nutrition\?date=2026-12-08$/);
+      expect(await diaryEntries(user)).toEqual([
+        expect.objectContaining({
+          meal: 'lunch',
+          name: 'Salad dressing (vinaigrette)',
+          amount: 20,
+          source: 'ai_photo',
+          nutrients: expect.objectContaining({ energyKcal: 70 }),
+        }),
+      ]);
+      expect(errors).toEqual([]);
+      await close();
+    });
+
+    it('says when the recognition failed and when the AI consent is missing', async () => {
+      const user = await newUser();
+      const { page, errors, close } = await app.open(user);
+      await page.goto(`${app.origin()}/nutrition/recognize?date=${DATE}`);
+      await page.getByLabel('What did you eat?').fill(BROKEN);
+      await page.getByRole('button', { name: 'Recognise' }).click();
+      await page.getByText("The meal couldn't be recognised.", { exact: false }).waitFor({ timeout: 30_000 });
+      await page.getByRole('button', { name: 'Start again' }).click();
+      await page.getByLabel('What did you eat?').waitFor();
+      await close();
+
+      const withoutAi = await newUser('health_data');
+      const german = await app.open(withoutAi, 'de-DE');
+      await german.page.goto(`${app.origin()}/nutrition/recognize?date=${DATE}`);
+      await german.page.getByLabel('Was hast du gegessen?').fill('Nudelauflauf');
+      await german.page.getByRole('button', { name: 'Erkennen' }).click();
+      await german.page.getByText('Einwilligung zur „KI-Erkennung von Mahlzeiten“', { exact: false }).waitFor();
+      expect(await diaryEntries(withoutAi)).toEqual([]);
+      expect([...errors, ...german.errors]).toEqual([]);
+      await german.close();
+    });
+  },
+);
+
+async function newUser(...purposes: ('health_data' | 'ai_nutrition')[]) {
+  const user = await app.newUser();
+  await consent(user, ...(purposes.length > 0 ? purposes : (['health_data', 'ai_nutrition'] as const)));
+  return user;
+}
