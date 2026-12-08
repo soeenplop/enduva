@@ -69,4 +69,31 @@ describe.skipIf(stack === undefined)(`diary targets (local Supabase${stack ? '' 
     expect(errors).toEqual([]);
     await close();
   });
+
+  it('saves an unrelated change to a goal with off-step decimals, keeping them', async () => {
+    const user = await app.newUser();
+    await app.call(user, 'PUT', '/me/consents/health_data', {
+      granted: true,
+      consentVersion: consentVersions.health_data,
+      source: 'web',
+    });
+    const stored = {
+      goal: 'lose',
+      paceKgPerWeek: 0.33,
+      activityLevel: 'light',
+      dynamicMode: 'partial',
+      proteinGPerKg: 1.85,
+      fatShare: 0.325,
+    };
+    await app.call(user, 'PUT', '/nutrition/goal', stored);
+    const { page, errors, close } = await app.open(user);
+    await page.goto(`${app.origin()}/nutrition/goal`);
+    await page.getByLabel('Fat (% of calories, optional)').and(page.locator('[value="32.5"]')).waitFor();
+    await page.getByLabel('Activity level').selectOption('active');
+    await page.getByRole('button', { name: 'Save goal' }).click();
+    await page.getByText('Goal saved.').waitFor();
+    expect(await app.call(user, 'GET', '/nutrition/goal')).toMatchObject({ ...stored, activityLevel: 'active' });
+    expect(errors).toEqual([]);
+    await close();
+  });
 });

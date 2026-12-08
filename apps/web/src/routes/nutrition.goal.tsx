@@ -12,6 +12,7 @@ import { card, controlClass, Field, primaryButton, selectControl, useHydrated } 
 import { PageHeader } from '../components/PageHeader';
 import { ConsentRequired, grams, kcal, NutritionTabs, useToday, writeErrorText } from '../nutrition/DiaryUi';
 import { saveGoal } from '../nutrition/goal.functions';
+import { type GoalForm as GoalFormValues, goalForm, goalPayload } from '../nutrition/goal';
 import { goalQuery, loaded, targetsQuery } from '../nutrition/queries';
 import { MissingInputs } from '../nutrition/Targets';
 import { type Status, useWrite } from '../nutrition/write';
@@ -62,49 +63,18 @@ function GoalPage() {
   );
 }
 
-const text = (value: number | null | undefined, factor = 1) =>
-  value === null || value === undefined ? '' : String(Math.round(value * factor * 100) / 100);
-const num = (value: string) => (value.trim() === '' ? null : Number(value.replace(',', '.')));
-
 function GoalForm({ userId, goal }: Readonly<{ userId: string; goal: NutritionGoal | undefined }>) {
   const write = useWrite(['targets', userId], '/nutrition/goal');
   const hydrated = useHydrated();
-  const [type, setType] = useState<NutritionGoalType>(goal?.goal ?? 'maintain');
-  const [pace, setPace] = useState(text(goal?.paceKgPerWeek ?? 0.5));
-  const [activity, setActivity] = useState<NutritionActivityLevel>(goal?.activityLevel ?? 'moderate');
-  const [dynamic, setDynamic] = useState<NutritionDynamicMode>(goal?.dynamicMode ?? 'partial');
-  const [protein, setProtein] = useState(text(goal?.proteinGPerKg));
-  const [fatPercent, setFatPercent] = useState(text(goal?.fatShare, 100));
+  const [form, setForm] = useState<GoalFormValues>(() => goalForm(goal));
+  const set = (change: Partial<GoalFormValues>) => setForm({ ...form, ...change });
   const [state, setState] = useState<Status | 'saved'>('idle');
 
   async function submit() {
-    const paceValue = type === 'maintain' ? 0 : num(pace);
-    const proteinValue = num(protein);
-    const fatValue = num(fatPercent);
-    if (
-      paceValue === null ||
-      !(paceValue >= 0 && paceValue <= 1) ||
-      (proteinValue !== null && !(proteinValue >= 0.5 && proteinValue <= 4)) ||
-      (fatValue !== null && !(fatValue >= 10 && fatValue <= 60))
-    )
-      return setState({ error: m.goal_invalid() });
+    const data = goalPayload(goal, form);
+    if (data === undefined) return setState({ error: m.goal_invalid() });
     setState('pending');
-    const result = await write(
-      saveGoal({
-        data: {
-          userId,
-          goal: {
-            goal: type,
-            paceKgPerWeek: paceValue,
-            activityLevel: activity,
-            dynamicMode: dynamic,
-            trainingEnergyFactor: goal?.trainingEnergyFactor ?? null,
-            proteinGPerKg: proteinValue,
-            fatShare: fatValue === null ? null : Math.round(fatValue * 10) / 1000,
-          },
-        },
-      }),
-    );
+    const result = await write(saveGoal({ data: { userId, goal: data } }));
     setState(result.ok ? 'saved' : { error: writeErrorText(result.error) });
   }
 
@@ -126,9 +96,9 @@ function GoalForm({ userId, goal }: Readonly<{ userId: string; goal: NutritionGo
           control={(id) => (
             <select
               id={id}
-              value={type}
+              value={form.goal}
               className={selectControl}
-              onChange={(e) => setType(e.target.value as NutritionGoalType)}
+              onChange={(e) => set({ goal: e.target.value as NutritionGoalType })}
             >
               {Object.entries(goalTypes).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -145,11 +115,11 @@ function GoalForm({ userId, goal }: Readonly<{ userId: string; goal: NutritionGo
             inputMode="decimal"
             min={0}
             max={1}
-            step={0.05}
-            disabled={type === 'maintain'}
-            value={type === 'maintain' ? '0' : pace}
+            step="any"
+            disabled={form.goal === 'maintain'}
+            value={form.goal === 'maintain' ? '0' : form.pace}
             className={controlClass}
-            onChange={(e) => setPace(e.target.value)}
+            onChange={(e) => set({ pace: e.target.value })}
           />
         </label>
         <Field
@@ -157,9 +127,9 @@ function GoalForm({ userId, goal }: Readonly<{ userId: string; goal: NutritionGo
           control={(id) => (
             <select
               id={id}
-              value={activity}
+              value={form.activityLevel}
               className={selectControl}
-              onChange={(e) => setActivity(e.target.value as NutritionActivityLevel)}
+              onChange={(e) => set({ activityLevel: e.target.value as NutritionActivityLevel })}
             >
               {Object.entries(activityLevels).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -176,9 +146,9 @@ function GoalForm({ userId, goal }: Readonly<{ userId: string; goal: NutritionGo
             <select
               aria-describedby={`${id}-hint`}
               id={id}
-              value={dynamic}
+              value={form.dynamicMode}
               className={selectControl}
-              onChange={(e) => setDynamic(e.target.value as NutritionDynamicMode)}
+              onChange={(e) => set({ dynamicMode: e.target.value as NutritionDynamicMode })}
             >
               {Object.entries(dynamicModes).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -195,11 +165,11 @@ function GoalForm({ userId, goal }: Readonly<{ userId: string; goal: NutritionGo
             inputMode="decimal"
             min={0.5}
             max={4}
-            step={0.1}
+            step="any"
             placeholder="1.8"
-            value={protein}
+            value={form.protein}
             className={controlClass}
-            onChange={(e) => setProtein(e.target.value)}
+            onChange={(e) => set({ protein: e.target.value })}
           />
         </label>
         <label className={field}>
@@ -209,11 +179,11 @@ function GoalForm({ userId, goal }: Readonly<{ userId: string; goal: NutritionGo
             inputMode="decimal"
             min={10}
             max={60}
-            step={1}
+            step="any"
             placeholder="30"
-            value={fatPercent}
+            value={form.fatPercent}
             className={controlClass}
-            onChange={(e) => setFatPercent(e.target.value)}
+            onChange={(e) => set({ fatPercent: e.target.value })}
           />
         </label>
         <p className="text-small text-muted sm:col-span-2">{m.goal_defaults_hint()}</p>
