@@ -1,0 +1,1 @@
+ALTER TABLE "app"."ai_recognitions" ADD COLUMN "claimed_at" timestamp with time zone;

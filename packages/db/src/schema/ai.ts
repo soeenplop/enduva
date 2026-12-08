@@ -105,6 +105,8 @@ export const aiRecognitions = app.table(
     modelId: text('model_id'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     requestedAt: timestamptz('requested_at').notNull().defaultNow(),
+    /** When a worker claimed the pending call; null while unclaimed. A call is claimed once, so it is sent once. */
+    claimedAt: timestamptz('claimed_at'),
     completedAt: timestamptz('completed_at'),
   },
   (t) => [
