@@ -132,8 +132,9 @@ its environment and its domains, with DNS already resolving. To set it up from s
 **`TRUST_PROXY`:** the API honours `X-Forwarded-For` only from these peers (apps/api README, Client IPs). Find
 Traefik's address on the server with
 `docker inspect dokploy-traefik -f '{{(index .NetworkSettings.Networks "dokploy-network").IPAddress}}'`. Never use
-the whole network's subnet. If it's empty, every request appears to come from Traefik, so all clients share one
-throttle bucket. That is acceptable while only synthetic accounts exist, but set it before real users arrive.
+the whole network's subnet. It is required: `deploy/compose.production.yaml` fails to deploy when it is unset or
+empty, because with no trusted proxy every request would appear to come from Traefik and all clients would share one
+throttle bucket.
 
 **Ingress logs:** Traefik's access log must stay **off** for these hosts — never merely stripping query strings —
 because `/auth/confirm` carries a single-use token in its query string, public share URLs (`/s/<token>` on
