@@ -1,6 +1,7 @@
 // The diary (task 3.6) end to end, against the API and the BLS fixtures of supabase/seeds: log a food from the search
 // by serving, quick-add calories and macros, delete an entry, log a weight and see it in the chart, and the hint that
-// links to the consent when the health-data consent is missing.
+// links to the consent when the health-data consent is missing. Also custom foods, editing an amount, and old
+// food-search links.
 import { consentVersions } from '@enduva/contracts';
 import { describe, expect, it } from 'vitest';
 import { stack, strengthApp, type User } from './strength-app';
@@ -108,6 +109,75 @@ describe.skipIf(stack === undefined)(`diary (local Supabase${stack ? '' : ': SKI
     };
     expect(items).toEqual([expect.objectContaining({ value: 72.4, source: 'manual' })]);
     expect(errors).toEqual([]);
+    await close();
+  });
+
+  it('creates, edits and deletes a custom food, and edits a logged amount from the food’s values', async () => {
+    const user = await app.newUser();
+    await consent(user);
+    const { page, errors, close } = await app.open(user);
+    await page.goto(`${app.origin()}/nutrition/custom-foods`);
+    await page.getByText('You haven’t created any foods yet.').waitFor();
+    await page.getByRole('link', { name: 'New food' }).click();
+    await page.getByLabel('Name', { exact: true }).fill('Test granola');
+    await page.getByLabel('Energy (kcal)').fill('149');
+    await page.getByLabel('Protein (g)').fill('12.3');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await page.waitForURL(/\/nutrition\/custom-foods$/);
+    await page.getByRole('link', { name: /Test granola.*149 kcal per 100 g/ }).click();
+
+    await page.getByRole('heading', { level: 1, name: 'Test granola' }).waitFor();
+    await page.getByLabel('Name', { exact: true }).fill('Crunchy granola');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('link', { name: /Crunchy granola/ }).waitFor();
+
+    // Log 1 g (1.49 kcal), then edit it to 100 g: the snapshot comes from the food, so 149 kcal, not 100.
+    await page.goto(`${app.origin()}/nutrition/add?date=${DAY}&meal=breakfast`);
+    await page.getByRole('region', { name: 'My foods' }).getByRole('link', { name: 'Crunchy granola' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Crunchy granola' }).waitFor();
+    await page.getByLabel('Quantity').fill('1');
+    await page.getByRole('button', { name: 'Add to diary' }).click();
+    await page.waitForURL(new RegExp(`/nutrition\\?date=${DAY}$`));
+    const breakfast = page.getByRole('region', { name: 'Breakfast' });
+    await breakfast.getByText('1 kcal', { exact: true }).first().waitFor();
+
+    await breakfast.getByRole('link', { name: /Crunchy granola/ }).click();
+    await page.getByRole('heading', { level: 1, name: 'Crunchy granola' }).waitFor();
+    await page.getByLabel('Grams').fill('100');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await page.waitForURL(new RegExp(`/nutrition\\?date=${DAY}$`));
+    await breakfast.getByText('149 kcal', { exact: true }).first().waitFor();
+    const day = (await app.call(user, 'GET', `/diary/days/${DAY}`)) as {
+      entries: { foodSource: string; amount: number; nutrients: { energyKcal: number; protein: number } }[];
+    };
+    expect(day.entries).toEqual([
+      expect.objectContaining({
+        foodSource: 'custom',
+        amount: 100,
+        nutrients: expect.objectContaining({ energyKcal: 149, protein: 12.3 }),
+      }),
+    ]);
+
+    await page.goto(`${app.origin()}/nutrition/custom-foods`);
+    await page.getByRole('link', { name: /Crunchy granola/ }).click();
+    await page.getByRole('heading', { level: 1, name: 'Crunchy granola' }).waitFor();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete for good' }).click();
+    await page.waitForURL(/\/nutrition\/custom-foods$/);
+    await page.getByText('You haven’t created any foods yet.').waitFor();
+    // The logged entry keeps its snapshot.
+    await page.goto(`${app.origin()}/nutrition?date=${DAY}`);
+    await page.getByRole('region', { name: 'Breakfast' }).getByText('149 kcal', { exact: true }).first().waitFor();
+    expect(errors).toEqual([]);
+    await close();
+  });
+
+  it('sends old food-search links to the search', async () => {
+    const user = await app.newUser();
+    const { page, close } = await app.open(user);
+    await page.goto(`${app.origin()}/nutrition?q=Vollkornbrot`);
+    await page.waitForURL(/\/nutrition\/foods\?q=Vollkornbrot$/);
+    await page.getByRole('heading', { level: 1, name: 'Foods' }).waitFor();
     await close();
   });
 
