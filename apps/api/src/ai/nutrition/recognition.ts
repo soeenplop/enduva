@@ -161,12 +161,32 @@ export const recognitionView = (row: RecognitionRow): AiRecognition => ({
   completedAt: row.completed_at === null ? null : iso(row.completed_at),
 });
 
-/** The transaction user's recognition `id`, if any. */
+/**
+ * The transaction user's recognition `id`, if any. Custom-food candidates are checked against the user's live custom
+ * foods: one deleted since matching is dropped (an item left without candidates gets the AI estimate in the view).
+ */
 export async function loadRecognition(tx: Transaction, id: string): Promise<RecognitionRow | undefined> {
   const { rows } = await tx.execute<{ row: RecognitionRow }>(
     sql`select to_jsonb(r) as row from app.ai_recognitions r where r.id = ${id}`,
   );
-  return rows[0]?.row;
+  const row = rows[0]?.row;
+  if (row === undefined) return undefined;
+  const refs = [...(row.items ?? []), ...(row.refined_items ?? [])].flatMap((item) =>
+    (item.matches ?? []).flatMap((match) => (match.source === 'custom' && match.ref !== null ? [match.ref] : [])),
+  );
+  if (refs.length === 0) return row;
+  const { rows: live } = await tx.execute<{ id: string }>(
+    sql`select c.id::text as id from app.custom_foods c
+        where c.id::text in (select jsonb_array_elements_text(${JSON.stringify(refs)}::jsonb))
+          and c.user_id = app.current_user_id() and c.deleted_at is null`,
+  );
+  const liveIds = new Set(live.map((food) => food.id));
+  const keepLive = (items: StoredItem[] | null) =>
+    items?.map(({ matches, ...item }): StoredItem => {
+      const live = matches?.filter((match) => match.source !== 'custom' || liveIds.has(match.ref ?? ''));
+      return live === undefined || live.length === 0 ? item : { ...item, matches: live };
+    }) ?? null;
+  return { ...row, items: keepLive(row.items), refined_items: keepLive(row.refined_items) };
 }
 
 // The worker job ------------------------------------------------------------------------------------------------------
