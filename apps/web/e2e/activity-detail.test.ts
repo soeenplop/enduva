@@ -459,7 +459,7 @@ describe.skipIf(stack === undefined)(`activity detail (local Supabase${stack ? '
     await close();
   });
 
-  it('handles missing streams, reflows at 320 px in light and dark, and deletes an activity', async () => {
+  it('handles missing streams, reflows at 320 px in light and dark, deletes an activity, and hides it without consent', async () => {
     const user = await newUser();
     const activityId = await seedFixtureActivity(user, { withStream: false, title: 'Indoor treadmill run' });
     const { page, errors, close } = await open(user, { width: 320, height: 640 });
@@ -477,13 +477,6 @@ describe.skipIf(stack === undefined)(`activity detail (local Supabase${stack ? '
     await page.emulateMedia({ colorScheme: 'dark' });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
-    // Withdraw health-data consent: viewing and deleting still work, while editing is disabled.
-    await call(user, 'PUT', '/me/consents/health_data', { granted: false, source: 'web' });
-    await page.reload();
-    await page.getByRole('button', { name: 'Edit activity' }).click();
-    await page.getByText('Health data processing is off, so editing is disabled.').waitFor();
-    expect(await page.getByRole('button', { name: 'Save changes' }).isDisabled()).toBe(true);
-
     // Delete with two-step confirmation.
     await page.getByRole('button', { name: 'Delete activity…' }).click();
     await page.getByRole('button', { name: 'Delete activity', exact: true }).click();
@@ -492,6 +485,14 @@ describe.skipIf(stack === undefined)(`activity detail (local Supabase${stack ? '
     // Visiting the deleted activity shows the localized not-found state.
     await page.goto(`${origin}/endurance/${activityId}`);
     await page.getByRole('heading', { level: 1, name: 'Activity not found' }).waitFor();
+
+    // Without the health-data consent the detail is not read at all (#351): the error page, no activity data.
+    // #516 replaces it with a consent hint.
+    const other = await seedFixtureActivity(user, { withStream: false, title: 'Hidden after withdrawal' });
+    await call(user, 'PUT', '/me/consents/health_data', { granted: false, source: 'web' });
+    await page.goto(`${origin}/endurance/${other}`);
+    await page.getByRole('heading', { level: 1, name: 'Something went wrong' }).waitFor();
+    expect(await page.getByText('Hidden after withdrawal').count()).toBe(0);
 
     expect(errors).toEqual([]);
     await close();

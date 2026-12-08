@@ -341,13 +341,16 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     await close();
   });
 
-  it('shows the empty state and the consent notice, and reflows at 320 px', async () => {
+  it('shows the consent notice instead of the health data without consent, and reflows at 320 px', async () => {
     const user = await newUser({ consent: false });
     const { page, errors, close } = await open(user, { width: 320, height: 640 });
     await page.goto(`${origin}/endurance`);
-    await page.getByRole('heading', { name: 'No endurance activities yet' }).waitFor();
-    await page.getByRole('region', { name: 'Personal records' }).getByText('No personal records yet.').waitFor();
+    // The activity reads answer 403 consent_required (#351): the sections show their load error, the page stays up.
+    // #516 replaces the generic error with a consent hint.
     await page.getByRole('status').filter({ hasText: 'Health data processing is off' }).waitFor();
+    await page.getByRole('alert').filter({ hasText: "Your activities couldn't be loaded." }).first().waitFor();
+    expect(await page.getByText('No personal records yet.').count()).toBe(0);
+    expect(await page.getByRole('heading', { name: 'No endurance activities yet' }).count()).toBe(0);
     await page
       .getByRole('region', { name: 'VO2max' })
       .getByText("Health data processing is off, so your VO2max isn't shown.")
@@ -364,19 +367,22 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     await close();
   });
 
-  it('keeps listing activities after the consent is withdrawn, also at 320 px', async () => {
+  it('stops listing activities once the consent is withdrawn, also at 320 px', async () => {
     const user = await newUser();
     const title = 'Long Sunday run along the whole northern shore of the fjord and back over the ridge';
     await seed(user, [
       { sport: 'run', startedAt: new Date(Date.now() - DAY), distanceM: 32_400, durationS: 11_520, title },
     ]);
-    // Withdrawn after the activity was stored: reading stays possible (Art. 9 GDPR, API rule).
-    await call(user, 'PUT', '/me/consents/health_data', { granted: false, source: 'web' });
     const { page, errors, close } = await open(user, { width: 320, height: 640 });
     await page.goto(`${origin}/endurance`);
-    await page.getByRole('status').filter({ hasText: 'Health data processing is off' }).waitFor();
     await items(page).getByRole('heading', { name: title }).waitFor();
     expect(await items(page).first().textContent()).toContain('32.4 km');
+    // Withdrawn after the activity was stored: only export and deletion stay available (#351), so the list is gone.
+    await call(user, 'PUT', '/me/consents/health_data', { granted: false, source: 'web' });
+    await page.reload();
+    await page.getByRole('status').filter({ hasText: 'Health data processing is off' }).waitFor();
+    await page.getByRole('alert').filter({ hasText: "Your activities couldn't be loaded." }).first().waitFor();
+    expect(await page.getByText(title).count()).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     expect(errors).toEqual([]);
     await close();

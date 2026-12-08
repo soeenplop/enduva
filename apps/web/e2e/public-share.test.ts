@@ -501,19 +501,27 @@ describe.skipIf(stack === undefined)(
       expect(withHrText).toContain('161 bpm');
       expect(withHrText).toContain('Max 179 bpm');
 
-      // 5. Withdraw health_data consent: viewing & revoking MUST remain available, while updating is disabled.
+      // 5. Withdraw health_data consent: the share answers 404 at once, and the owner's detail page (with the share
+      // panel) isn't read any more (#351; #516 adds a consent hint there). A new grant brings both back.
       await call(user, 'PUT', '/me/consents/health_data', { granted: false, source: 'web' });
+      expect((await guestPage.goto(shareUrl.href))?.status()).toBe(404);
+      await owner.page.reload();
+      await owner.page.getByRole('heading', { level: 1, name: 'Something went wrong' }).waitFor();
+      await call(user, 'PUT', '/me/consents/health_data', {
+        granted: true,
+        consentVersion: consentVersions.health_data,
+        source: 'web',
+      });
+      expect((await guestPage.goto(shareUrl.href))?.status()).toBe(200);
       await owner.page.reload();
       await owner.page.getByRole('button', { name: /Share/ }).click();
-      const panelAfterConsentOff = owner.page.getByRole('region', { name: 'Share activity' });
-      await panelAfterConsentOff.getByText(/Health data processing is off/).waitFor();
-      expect(await panelAfterConsentOff.getByRole('button', { name: 'Update share settings' }).isDisabled()).toBe(true);
-      const revokeBtn = panelAfterConsentOff.getByRole('button', { name: 'Revoke link' });
-      expect(await revokeBtn.isDisabled()).toBe(false);
+      const panel = owner.page.getByRole('region', { name: 'Share activity' });
+      const revokeBtn = panel.getByRole('button', { name: 'Revoke link' });
+      await revokeBtn.waitFor();
 
       // Revoke immediately and verify `/s/$token` immediately returns HTTP 404 + `Cache-Control: no-store`.
       await revokeBtn.click();
-      await panelAfterConsentOff.getByRole('status').filter({ hasText: 'Share link revoked.' }).waitFor();
+      await panel.getByRole('status').filter({ hasText: 'Share link revoked.' }).waitFor();
 
       const revokedRes = await guestPage.goto(shareUrl.href);
       expect(revokedRes?.status()).toBe(404);
