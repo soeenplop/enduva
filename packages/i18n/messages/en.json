@@ -545,6 +545,7 @@
   "progress_one_rep_max": "Estimated 1RM per workout",
   "progress_volume": "Volume per workout",
   "progress_chart_aria": "{title}: {count} workouts from {from} to {to}, latest {latest}, best {best}.",
+  "progress_chart_aria_single": "{title}: 1 workout on {date}, {value}.",
   "progress_point": "{date}: {value}",
   "progress_methods": "Working sets only, warm-ups don't count. The estimated 1RM uses the Epley formula on sets of 1–12 reps.",
   "strength_loading": "Loading…",

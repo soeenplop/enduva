@@ -545,6 +545,7 @@
   "progress_one_rep_max": "Geschätztes 1RM pro Workout",
   "progress_volume": "Volumen pro Workout",
   "progress_chart_aria": "{title}: {count} Workouts von {from} bis {to}, zuletzt {latest}, Bestwert {best}.",
+  "progress_chart_aria_single": "{title}: 1 Workout am {date}, {value}.",
   "progress_point": "{date}: {value}",
   "progress_methods": "Nur Arbeitssätze, Aufwärmsätze zählen nicht. Das geschätzte 1RM nutzt die Epley-Formel für Sätze mit 1–12 Wiederholungen.",
   "strength_loading": "Wird geladen …",
