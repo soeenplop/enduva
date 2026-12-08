@@ -124,7 +124,19 @@ async function generate<Output>(
       const result = await generateText({
         model,
         system: messages.system,
-        prompt: messages.prompt,
+        ...(messages.image === undefined
+          ? { prompt: messages.prompt }
+          : {
+              messages: [
+                {
+                  role: 'user' as const,
+                  content: [
+                    { type: 'text' as const, text: messages.prompt },
+                    { type: 'file' as const, mediaType: messages.image.mediaType, data: messages.image.data },
+                  ],
+                },
+              ],
+            }),
         output: Output.object({ schema }),
         abortSignal: AbortSignal.timeout(AI_CALL_TIMEOUT_MS),
         // At most two sends per run: the structured-output retry below, no transport retries on top.
