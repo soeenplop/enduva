@@ -156,7 +156,9 @@ describe.skipIf(auth === undefined)('nutrition label scans (e2e, local Supabase)
     const model = fresh();
     models.vision = model;
     const id = await uploaded(user, LABEL_PHOTO_DE);
-    const statuses = (await Promise.all([read(user, id), read(user, id)])).map((res) => res.status).sort((a, b) => a - b);
+    const statuses = (await Promise.all([read(user, id), read(user, id)]))
+      .map((res) => res.status)
+      .sort((a, b) => a - b);
     expect(statuses[0]).toBe(200);
     expect([404, 429]).toContain(statuses[1]);
     // After the first read has settled, the photo is gone.
