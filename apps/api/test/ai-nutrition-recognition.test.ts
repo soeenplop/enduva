@@ -232,7 +232,38 @@ describe('stripping photo metadata', () => {
     expect(stripImageMetadata(withFill, 'image/jpeg')).toEqual(
       Uint8Array.from([0xff, 0xd8, ...seg(0xc0, 8), ...seg(0xda, 1, 1), ...filled, 0xff, 0xd9]),
     );
-    // Without a scan there is no image: refused, also when the rest is well formed.
+    // A JFIF APP0 goes out as its bare 16-byte header: no thumbnail pixels, no bytes after them. Any other APP0 goes.
+    const jfifFields = [...text('JFIF\0'), 1, 2, 1, 0, 72, 0, 72];
+    const thumbnail = [1, 1, 0xaa, 0xbb, 0xcc];
+    const withThumbnail = Uint8Array.from([
+      0xff,
+      0xd8,
+      ...seg(0xe0, ...jfifFields, ...thumbnail, ...text('opaque trailing bytes')),
+      ...seg(0xe0, ...text('JFXX\0'), 0x10, 0xff, 0xd8),
+      ...seg(0xe0, ...text('JFIF\0'), 1),
+      ...seg(0xc0, 8),
+      ...seg(0xda, 1, 1),
+      1,
+      0xff,
+      0xd9,
+    ]);
+    expect(stripImageMetadata(withThumbnail, 'image/jpeg')).toEqual(
+      Uint8Array.from([
+        0xff,
+        0xd8,
+        ...seg(0xe0, ...jfifFields, 0, 0),
+        ...seg(0xc0, 8),
+        ...seg(0xda, 1, 1),
+        1,
+        0xff,
+        0xd9,
+      ]),
+    );
+
+    // Without a scan there is no image: refused, also when the rest is well formed, and so is an empty scan.
+    expect(
+      stripImageMetadata(Uint8Array.from([0xff, 0xd8, ...seg(0xda, 1, 1), 0xff, 0xd9]), 'image/jpeg'),
+    ).toBeUndefined();
     expect(
       stripImageMetadata(Uint8Array.from([0xff, 0xd8, ...seg(0xc0, 8), 0xff, 0xd9]), 'image/jpeg'),
     ).toBeUndefined();
@@ -244,7 +275,7 @@ describe('stripping photo metadata', () => {
   };
   const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-  it('drops eXIf, text and time chunks from a PNG', () => {
+  it('keeps only the allowlisted chunks of a PNG', () => {
     const png = Uint8Array.from([
       ...PNG,
       ...pngChunk('IHDR', 'header-data..'),
@@ -253,13 +284,27 @@ describe('stripping photo metadata', () => {
       ...pngChunk('iTXt', 'XML:com.adobe.xmp'),
       ...pngChunk('zTXt', 'Comment'),
       ...pngChunk('tIME', '1234567'),
+      ...pngChunk('iCCP', 'Display P3 of my iPhone\0\0profile'),
+      ...pngChunk('prVt', 'GPS 52N in a private chunk'),
+      ...pngChunk('acTL', 'animation'),
+      ...pngChunk('sRGB', '\0'),
+      ...pngChunk('gAMA', 'gama'),
+      ...pngChunk('pHYs', 'dpi-data.'),
+      ...pngChunk('PLTE', 'rgb'),
+      ...pngChunk('tRNS', 'a'),
       ...pngChunk('IDAT', 'pixels'),
+      ...pngChunk('vpAg', 'private, after the data'),
       ...pngChunk('IEND', ''),
     ]);
     expect(stripImageMetadata(png, 'image/png')).toEqual(
       Uint8Array.from([
         ...PNG,
         ...pngChunk('IHDR', 'header-data..'),
+        ...pngChunk('sRGB', '\0'),
+        ...pngChunk('gAMA', 'gama'),
+        ...pngChunk('pHYs', 'dpi-data.'),
+        ...pngChunk('PLTE', 'rgb'),
+        ...pngChunk('tRNS', 'a'),
         ...pngChunk('IDAT', 'pixels'),
         ...pngChunk('IEND', ''),
       ]),
@@ -297,7 +342,7 @@ describe('stripping photo metadata', () => {
     expect(stripImageMetadata(Uint8Array.from(valid), 'image/png')).toBeDefined();
     for (const bytes of [
       [...PNG, 0, 0, 0, 99],
-      // Bad signature, IDAT before IHDR, a chunk past the end, no IEND, IEND with data, trailing junk, a bad type, no IDAT.
+      // Bad signature, IDAT before IHDR, a chunk past the end, no IEND, IEND with data, trailing junk, a bad type, no IDAT, an empty IDAT, an unknown critical chunk.
       [0x89, 0x50, 0x4e, 0x46, ...valid.slice(4)],
       [...PNG, ...pngChunk('IDAT', 'px'), ...pngChunk('IHDR', 'header-data..'), ...pngChunk('IEND', '')],
       [...PNG, ...pngChunk('IHDR', 'header-data..'), 0, 0, 1, 0, ...text('IDAT'), 1, 2],
@@ -305,8 +350,16 @@ describe('stripping photo metadata', () => {
       [...PNG, ...pngChunk('IHDR', 'header-data..'), ...pngChunk('IEND', 'x')],
       [...valid, 0x42],
       [...PNG, ...pngChunk('IHDR', 'header-data..'), ...pngChunk('ID 1', 'px'), ...pngChunk('IEND', '')],
-      // Well formed, but without image data.
+      // Well formed, but without image data or with only an empty IDAT; an unknown critical chunk.
       [...PNG, ...pngChunk('IHDR', 'header-data..'), ...pngChunk('IEND', '')],
+      [...PNG, ...pngChunk('IHDR', 'header-data..'), ...pngChunk('IDAT', ''), ...pngChunk('IEND', '')],
+      [
+        ...PNG,
+        ...pngChunk('IHDR', 'header-data..'),
+        ...pngChunk('ABCD', 'x'),
+        ...pngChunk('IDAT', 'px'),
+        ...pngChunk('IEND', ''),
+      ],
     ])
       expect(stripImageMetadata(Uint8Array.from(bytes), 'image/png')).toBeUndefined();
 

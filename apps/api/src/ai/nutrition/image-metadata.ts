@@ -3,7 +3,7 @@
 // the image data is copied byte for byte, so nothing is re-encoded and no image library is needed.
 //
 // The parsers fail closed: a container they can't walk from start to end (a bad signature, a length out of bounds, a
-// missing end marker, trailing bytes) or without any image data (a JPEG without a scan, a PNG without IDAT) is
+// missing end marker, trailing bytes) or without any image data (no non-empty JPEG scan, no non-empty PNG IDAT) is
 // refused, never sent.
 //
 // Orientation lives in EXIF, so it goes too: a photo taken sideways reaches the model sideways, which a vision model
@@ -37,12 +37,25 @@ const ascii = (bytes: Uint8Array, start: number, length: number) =>
 
 const isRst = (marker: number) => marker >= 0xd0 && marker <= 0xd7;
 
+/** JFIF APP0 length field without a thumbnail: itself (2), `JFIF\0` (5), version (2), units (1), density (4), size (2). */
+const JFIF_HEADER_LENGTH = 16;
+
+/** APP0 with the JFIF identifier, version, units and density of `fields` (12 bytes) and no thumbnail. */
+function minimalJfif(fields: Uint8Array): Uint8Array {
+  const out = new Uint8Array(2 + JFIF_HEADER_LENGTH);
+  out.set([0xff, 0xe0, 0, JFIF_HEADER_LENGTH]);
+  out.set(fields, 4);
+  // Thumbnail width and height 0 (the last two bytes stay zero).
+  return out;
+}
+
 /**
  * JPEG: walks every segment from SOI to EOI, the entropy-coded data after each start of scan included (stuffed
  * `FF 00` and restart markers, with any fill bytes before them, belong to it; any other marker ends it), so segments
- * between the scans of a progressive
- * or multi-scan file are seen too. Drops APP1–APP15 (EXIF, XMP, ICC, maker data), APP0 unless JFIF, and COM, wherever
- * they are. Bytes after EOI (camera trailers, e.g. a depth map) are dropped, not sent.
+ * between the scans of a progressive or multi-scan file are seen too. Drops APP1–APP15 (EXIF, XMP, ICC, maker data)
+ * and COM wherever they are. A JFIF APP0 is rewritten to its fixed 16-byte header without a thumbnail (version, units
+ * and density kept, thumbnail size 0); any other APP0 is dropped. Bytes after EOI (camera trailers, e.g. a depth map)
+ * are dropped, not sent.
  */
 function stripJpeg(bytes: Uint8Array): Uint8Array | undefined {
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return undefined;
@@ -73,12 +86,13 @@ function stripJpeg(bytes: Uint8Array): Uint8Array | undefined {
     const length = (bytes[offset + 2]! << 8) | bytes[offset + 3]!;
     const end = offset + 2 + length;
     if (length < 2 || end > bytes.length) return undefined;
-    const jfif = marker === 0xe0 && length >= 7 && ascii(bytes, offset + 4, 5) === 'JFIF\0';
-    const metadata = (marker >= 0xe0 && marker <= 0xef && !jfif) || marker === 0xfe;
-    if (!metadata) parts.push(bytes.subarray(offset, end));
+    if (marker === 0xe0 && length >= JFIF_HEADER_LENGTH && ascii(bytes, offset + 4, 5) === 'JFIF\0') {
+      parts.push(minimalJfif(bytes.subarray(offset + 4, offset + 4 + 12)));
+    } else if (!(marker >= 0xe0 && marker <= 0xef) && marker !== 0xfe) {
+      parts.push(bytes.subarray(offset, end));
+    }
     offset = end;
     if (marker === 0xda) {
-      scans++;
       // The scan's entropy-coded data, up to the next marker other than a restart marker.
       let next = offset;
       for (;;) {
@@ -98,6 +112,7 @@ function stripJpeg(bytes: Uint8Array): Uint8Array | undefined {
         if (!isRst(bytes[marked]!)) break;
         next = marked + 1;
       }
+      if (next > offset) scans++;
       parts.push(bytes.subarray(offset, next));
       offset = next;
     }
@@ -106,13 +121,19 @@ function stripJpeg(bytes: Uint8Array): Uint8Array | undefined {
 }
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-/** Text, EXIF and timestamp chunks. */
-const PNG_METADATA = new Set(['eXIf', 'tEXt', 'iTXt', 'zTXt', 'tIME']);
+/**
+ * The chunks that are sent: the critical ones, transparency, colour space without an embedded profile, and pixel
+ * size. Everything else is dropped: text, EXIF, time, ICC profiles (`iCCP`, like ICC in JPEG), animation and private
+ * chunks, which may carry opaque metadata.
+ */
+const PNG_KEPT = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'gAMA', 'cHRM', 'sRGB', 'sBIT', 'pHYs']);
 const isChunkType = (type: string) => /^[A-Za-z]{4}$/.test(type);
+/** Critical chunks have an uppercase first letter; a decoder can't skip an unknown one. */
+const isCritical = (type: string) => type.charCodeAt(0) < 0x61;
 
 /**
- * PNG: copies every chunk but the metadata ones. Strict: the signature, `IHDR` first, every chunk within the file with
- * a letter type, at least one `IDAT`, an empty `IEND` last and nothing after it.
+ * PNG: copies only the allowlisted chunks. Strict: the signature, `IHDR` first, every chunk within the file with a
+ * letter type, no unknown critical chunk, at least one non-empty `IDAT`, an empty `IEND` last and nothing after it.
  */
 function stripPng(bytes: Uint8Array): Uint8Array | undefined {
   if (bytes.length < 8 || !PNG_SIGNATURE.every((value, i) => bytes[i] === value)) return undefined;
@@ -126,8 +147,9 @@ function stripPng(bytes: Uint8Array): Uint8Array | undefined {
     const end = offset + 12 + length;
     if (length > 0x7fffffff || end > bytes.length || !isChunkType(type)) return undefined;
     if ((offset === 8) !== (type === 'IHDR')) return undefined;
-    if (!PNG_METADATA.has(type)) parts.push(bytes.subarray(offset, end));
-    if (type === 'IDAT') idat = true;
+    if (PNG_KEPT.has(type)) parts.push(bytes.subarray(offset, end));
+    else if (isCritical(type)) return undefined;
+    if (type === 'IDAT' && length > 0) idat = true;
     if (type === 'IEND') return length === 0 && end === bytes.length && idat ? concat(parts) : undefined;
     offset = end;
   }
