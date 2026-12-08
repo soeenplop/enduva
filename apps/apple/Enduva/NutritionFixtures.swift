@@ -74,6 +74,11 @@
             }
             func food(source: DiaryFoodSource, ref: String) async throws(NutritionReadError) -> CatalogFood {
                 guard online else { throw .unavailable }
+                if let food = [RecognitionFixtures.spaghetti, RecognitionFixtures.wholemeal].first(where: {
+                    $0.ref == ref
+                }) {
+                    return food
+                }
                 guard source == .off else { return oats }
                 guard ref == crispbread.ref else { throw .notFound }
                 return crispbread
@@ -85,6 +90,7 @@
         final class Harness {
             let server = Server()
             let model: NutritionModel
+            let recognition: RecognitionCenter
 
             init() {
                 let engine: SyncEngine
@@ -95,11 +101,15 @@
                     fatalError("The fixture's in-memory store failed: \(error)")
                 }
                 model = NutritionModel(diary: Diary(engine: engine), remote: server, sync: { await engine.sync() })
+                recognition = RecognitionCenter(
+                    nutrition: model, queue: RecognitionQueue(directory: nil),
+                    remote: RecognitionFixtures.AI(server: server))
             }
 
             func reconnect() async {
                 await server.connect()
                 await model.refresh()
+                await recognition.sendQueued()
             }
         }
 
@@ -109,7 +119,7 @@
 
             var body: some View {
                 NavigationStack {
-                    NutritionView(model: harness.model)
+                    NutritionView(model: harness.model, recognition: harness.recognition)
                         .safeAreaInset(edge: .top) {
                             HStack {
                                 Text(verbatim: "pending \(harness.model.pending)").accessibilityIdentifier(

@@ -11,12 +11,15 @@ struct NutritionView: View {
     }
 
     let model: NutritionModel
+    /// AI meal recognition; nil hides it.
+    var recognition: RecognitionCenter?
     /// The consent screen the hint opens; nil shows the hint without a link (fixtures).
     var consentScreen: (() -> AnyView)?
 
     @State private var adding: MealPick?
     @State private var editing: SyncItem<DiaryEntryData>?
     @State private var loggingWeight = false
+    @State private var recognizing: RecognitionLaunch?
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -27,6 +30,7 @@ struct NutritionView: View {
             if model.failed { NoteBox(text: "nutrition.failed") }
             ForEach(model.notices) { notice in noticeCard(notice) }
             ForEach(NutritionFormat.meals, id: \.self) { meal in mealCard(meal) }
+            if let recognition { RecognitionQueueCard(center: recognition) { recognizing = .init(request: $0) } }
             waterCard
             if model.pending > 0 {
                 Label("nutrition.pending \(model.pending)", systemImage: "icloud.and.arrow.up")
@@ -44,10 +48,29 @@ struct NutritionView: View {
                 }
                 .accessibilityIdentifier("nutrition.weight.open")
             }
+            if recognition != nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        recognizing = .init(request: nil)
+                    } label: {
+                        Label("recognition.open", systemImage: "sparkles")
+                    }
+                    .accessibilityIdentifier("recognition.open")
+                }
+            }
         }
         .sheet(item: $adding) { pick in FoodPickerView(model: model, meal: pick.meal) }
         .sheet(item: $editing) { entry in EntryEditView(model: model, entry: entry) }
         .sheet(isPresented: $loggingWeight) { WeightSheet(model: model) }
+        .sheet(item: $recognizing) { launch in
+            if let recognition { RecognitionSheet(center: recognition, date: model.date, request: launch.request) }
+        }
+        // Queued recognitions go once the device is online again.
+        .task {
+            await recognition?.load()
+            await recognition?.sendQueued()
+            for await _ in NetworkPath.reconnects() { await recognition?.sendQueued() }
+        }
         .refreshable { await model.refresh() }
         .task {
             await model.load()

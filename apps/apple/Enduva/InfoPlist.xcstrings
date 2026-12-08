@@ -7,13 +7,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enduva nutzt die Kamera, um Barcodes von Lebensmitteln für dein Ernährungstagebuch zu scannen."
+            "value" : "Enduva nutzt die Kamera, um Barcodes von Lebensmitteln zu scannen und Mahlzeiten für dein Ernährungstagebuch zu fotografieren."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enduva uses the camera to scan food barcodes for your nutrition diary."
+            "value" : "Enduva uses the camera to scan food barcodes and photograph meals for your nutrition diary."
           }
         }
       }

@@ -35,7 +35,9 @@ struct MainView: View {
             SwiftUI.Tab("tab.nutrition", systemImage: "fork.knife", value: Tab.nutrition) {
                 NavigationStack {
                     if let nutrition = healthSync.nutrition {
-                        NutritionView(model: nutrition) { AnyView(ConsentsView(model: consents)) }
+                        NutritionView(model: nutrition, recognition: healthSync.recognition) {
+                            AnyView(ConsentsView(model: consents))
+                        }
                     } else {
                         ProgressView()
                     }
