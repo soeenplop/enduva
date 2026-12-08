@@ -35,6 +35,10 @@ updated in **both** locales, the `todo` entry is removed, and this list is updat
 
 ## Content drift to check
 
-Since the texts were approved, `main` has gained web activity pages (1.5a–d) and the iOS sync store and outbox (1.0b).
-The privacy policy still says that the only health data is the height and that there is no offline storage. The
-owner should review §2, §3 and §5 once activities hold real data.
+Since the texts were approved, `main` has gained activities, strength workouts, the Apple Health and Hevy imports, body
+metrics, the nutrition diary, share links and the first AI features. §3 (data categories) was brought up to date on
+2026-12-08. Still out of date and for the owner to review: §2 (says there is no real data yet and the Apple Watch app
+processes no user data), §4.5 (says the only stored health data is the height and that it stays visible after a
+withdrawal; synced health data is hidden without the consent), §4.6 and §6 (say there are no AI features and no AI
+provider, but food recognition, label scans, activity analyses and routine generation send data to OpenAI), §5 (no
+mention of the apps' offline storage) and §8 (the meal-photo retention of at most 4 hours).

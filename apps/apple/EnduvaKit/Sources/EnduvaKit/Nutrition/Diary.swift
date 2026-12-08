@@ -117,6 +117,13 @@ public struct Diary: Sendable {
             .max { $0.payload.measuredAt < $1.payload.measuredAt }?.payload.value
     }
 
+    /// The latest weight this device has, logged here, on the web or imported from Apple Health.
+    public func latestWeight() async throws -> BodyMetricData? {
+        try await engine.items(BodyMetricEntity.self)
+            .filter { $0.payload.kind == .weight }
+            .max { $0.payload.measuredAt < $1.payload.measuredAt }?.payload
+    }
+
     // MARK: Entries
 
     /// Logs a portion of a food; the snapshot is computed from its values per 100 g or ml. `via` is how the food was

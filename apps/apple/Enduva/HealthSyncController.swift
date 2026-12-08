@@ -153,6 +153,8 @@ final class HealthSyncController {
             // The read suspends: drop it if the account was invalidated or switched meanwhile.
             guard boundSessionId == session else { return }
             activities = items
+            // A pull may have brought a weight logged on the web, e.g. while the profile was open.
+            await nutrition?.loadWeight()
         }
         guard let importer else { return }
         workouts = (try? await importer.importedWorkouts()) ?? []

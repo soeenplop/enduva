@@ -44,7 +44,7 @@ struct NutritionView: View {
                 Button {
                     loggingWeight = true
                 } label: {
-                    Label("nutrition.weight.log", systemImage: "scalemass")
+                    weightLabel
                 }
                 .accessibilityIdentifier("nutrition.weight.open")
             }
@@ -105,6 +105,23 @@ struct NutritionView: View {
         case .rejected(let reason) where reason == "consent_required": "nutrition.notice.consent"
         case .rejected: "nutrition.notice.rejected"
         case .expired: "nutrition.notice.expired"
+        }
+    }
+
+    /// "Log weight", with the latest weight next to the scale when there is one.
+    @ViewBuilder
+    private var weightLabel: some View {
+        if let metric = model.latestWeight {
+            let weight = BodyFormat.weight(kg: metric.value)
+            Label {
+                Text(verbatim: weight)
+            } icon: {
+                Image(systemName: "scalemass")
+            }
+            .labelStyle(.titleAndIcon)
+            .accessibilityLabel(Text("nutrition.weight.log.current \(weight)"))
+        } else {
+            Label("nutrition.weight.log", systemImage: "scalemass")
         }
     }
 

@@ -102,6 +102,8 @@ function Chart({ progress, metric, title, format }: ChartProps) {
   if (first === undefined || last === undefined) return null;
   const date = dateFormat(getLocale());
   const day = (startedAt: string) => date.format(new Date(startedAt));
+  // One session: one centred date under its point, not the same date at both axis ends.
+  const single = chart.points.length === 1;
   const barWidth = Math.round(Math.min(24, (BOX.width - BOX.left - BOX.right) / chart.points.length) * 0.7);
   return (
     <figure className="flex flex-col gap-2" data-chart={metric}>
@@ -109,14 +111,18 @@ function Chart({ progress, metric, title, format }: ChartProps) {
       <svg
         viewBox={`0 0 ${BOX.width} ${BOX.height}`}
         role="img"
-        aria-label={m.progress_chart_aria({
-          title,
-          count: chart.points.length,
-          from: day(first.session.startedAt),
-          to: day(last.session.startedAt),
-          latest: format(last.value),
-          best: format(Math.max(...chart.points.map((p) => p.value))),
-        })}
+        aria-label={
+          single
+            ? m.progress_chart_aria_single({ title, date: day(first.session.startedAt), value: format(first.value) })
+            : m.progress_chart_aria({
+                title,
+                count: chart.points.length,
+                from: day(first.session.startedAt),
+                to: day(last.session.startedAt),
+                latest: format(last.value),
+                best: format(Math.max(...chart.points.map((p) => p.value))),
+              })
+        }
         className="h-44 w-full"
       >
         {[chart.max, chart.max / 2].map((tick) => {
@@ -170,12 +176,20 @@ function Chart({ progress, metric, title, format }: ChartProps) {
             ))}
           </>
         )}
-        <text x={BOX.left} y={BOX.height - 6} {...axisLabel}>
-          {day(first.session.startedAt)}
-        </text>
-        <text x={BOX.width - BOX.right} y={BOX.height - 6} textAnchor="end" {...axisLabel}>
-          {day(last.session.startedAt)}
-        </text>
+        {single ? (
+          <text x={first.x} y={BOX.height - 6} textAnchor="middle" {...axisLabel}>
+            {day(first.session.startedAt)}
+          </text>
+        ) : (
+          <>
+            <text x={BOX.left} y={BOX.height - 6} {...axisLabel}>
+              {day(first.session.startedAt)}
+            </text>
+            <text x={BOX.width - BOX.right} y={BOX.height - 6} textAnchor="end" {...axisLabel}>
+              {day(last.session.startedAt)}
+            </text>
+          </>
+        )}
       </svg>
       <ul className="sr-only">
         {chart.points.map((p) => (
