@@ -8,7 +8,8 @@ import {
   type PrivacyZoneUpdate,
 } from '@enduva/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { card, Field, formText, primaryButton, secondaryButton, useHydrated } from '../components/form';
 import { m } from '../paraglide/messages.js';
 import {
@@ -75,6 +76,8 @@ export function PrivacyZonesSection({ userId }: Readonly<{ userId: string }>) {
   const [pending, setPending] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  // Each row's Delete button, so cancelling the confirmation can hand keyboard focus back to it.
+  const deleteButtons = useRef(new Map<string, HTMLButtonElement>());
   const [feedback, setFeedback] = useState<Feedback>();
 
   const atLimit = zones.length >= PRIVACY_ZONE_MAX_PER_USER;
@@ -302,6 +305,10 @@ export function PrivacyZonesSection({ userId }: Readonly<{ userId: string }>) {
                         </button>
                         <button
                           type="button"
+                          ref={(button) => {
+                            if (button === null) deleteButtons.current.delete(zone.id);
+                            else deleteButtons.current.set(zone.id, button);
+                          }}
                           className={dangerGhostButton}
                           disabled={!hydrated || pending || isDeleting || isConfirmingDelete}
                           onClick={() => {
@@ -319,7 +326,11 @@ export function PrivacyZonesSection({ userId }: Readonly<{ userId: string }>) {
                       zone={zone}
                       pending={isDeleting}
                       onConfirm={() => void onDelete(zone.id)}
-                      onCancel={() => setConfirmDeleteId(null)}
+                      onCancel={() => {
+                        // Re-enable the Delete button first: a disabled button can't take focus.
+                        flushSync(() => setConfirmDeleteId(null));
+                        deleteButtons.current.get(zone.id)?.focus();
+                      }}
                     />
                   )}
                 </li>
@@ -334,7 +345,8 @@ export function PrivacyZonesSection({ userId }: Readonly<{ userId: string }>) {
 
 /**
  * Asks before a zone is deleted: it names the zone and warns that existing public links with routes may then show
- * the locations it hid. Only the confirm button sends the DELETE.
+ * the locations it hid. Only the confirm button sends the DELETE. It opens with focus on Cancel, the safe choice, since
+ * the Delete button that opened it is disabled meanwhile.
  */
 export function PrivacyZoneDeleteConfirm({
   zone,
@@ -354,7 +366,7 @@ export function PrivacyZoneDeleteConfirm({
       </p>
       <p className="text-muted">{m.privacy_zones_delete_confirm_text()}</p>
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" className={secondaryButton} disabled={pending} onClick={onCancel}>
+        <button type="button" className={secondaryButton} disabled={pending} onClick={onCancel} autoFocus>
           {m.privacy_zones_cancel()}
         </button>
         <button type="button" className={dangerGhostButton} disabled={pending} onClick={onConfirm}>

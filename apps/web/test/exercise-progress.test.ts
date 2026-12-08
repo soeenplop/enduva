@@ -85,6 +85,15 @@ describe('ProgressPanel', () => {
     expect(html.match(/<rect/g)).toHaveLength(2);
   });
 
+  it('labels a one-session chart with a single date', () => {
+    const html = renderToStaticMarkup(
+      createElement(ProgressPanel, { progress: { ...fixture, sessions: [fixture.sessions[0]!] } }),
+    );
+    expect(html).toContain('Estimated 1RM per workout: 1 workout on Nov 1, 2026, 100 kg.');
+    expect(html).not.toContain(' to Nov 1, 2026');
+    expect(html.match(/<text[^>]*>Nov 1, 2026<\/text>/g)).toHaveLength(2);
+  });
+
   it('invites to log the exercise without sessions', () => {
     const html = renderToStaticMarkup(
       createElement(ProgressPanel, { progress: { ...fixture, sessions: [], records: [] } }),

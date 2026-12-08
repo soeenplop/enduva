@@ -7,6 +7,7 @@ import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { card, controlClass, primaryButton, secondaryButton, selectControl, useHydrated } from '../components/form';
 import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
+import { BarcodeTextSearch } from '../nutrition/BarcodeTextSearch';
 import {
   fromCatalog,
   fromCustom,
@@ -83,15 +84,7 @@ function LogPage() {
         <PageHeader id="log-title" title={m.diary_log_title()} actions={back} />
         <div className={`${box} mx-auto flex w-full max-w-4xl flex-col items-start gap-3 p-4`}>
           <p className="text-muted">{source.data === 'off' ? m.food_barcode_not_found() : m.food_not_found()}</p>
-          {source.data === 'off' && date !== null && (
-            <Link
-              to="/nutrition/add"
-              search={{ date, meal, q: params.ref }}
-              className="font-semibold text-primary underline"
-            >
-              {m.food_barcode_search_text()}
-            </Link>
-          )}
+          {source.data === 'off' && date !== null && <BarcodeTextSearch barcode={params.ref} log={{ date, meal }} />}
         </div>
       </>
     );
@@ -113,6 +106,11 @@ function LogPage() {
         actions={back}
       />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+        {source.data === 'off' && (
+          <p className="text-small">
+            <BarcodeTextSearch barcode={params.ref} log={{ date, meal }} />
+          </p>
+        )}
         <LogForm
           key={food.ref}
           userId={userId}

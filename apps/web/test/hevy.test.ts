@@ -72,6 +72,14 @@ describe('HevySection', () => {
     expect(hevyKeyFormShown({ ...connected, connected: false }, false)).toBe(true);
   });
 
+  it('points the header hint at the visible key form when Hevy refuses the stored key', () => {
+    const html = render({ ...connected, syncError: 'invalid_key' });
+    expect(html).toContain('type="password"');
+    expect(html).toContain(m.hevy_webhook_token_hidden_form());
+    expect(html).not.toContain(m.hevy_webhook_token_hidden());
+    expect(html).not.toContain(m.hevy_new_authorization());
+  });
+
   it('offers the routine import while the key works', () => {
     expect(render(connected)).toContain(m.hevy_routines_import());
     expect(render({ ...connected, syncError: 'invalid_key' })).not.toContain(m.hevy_routines_import());

@@ -189,7 +189,12 @@ export function HevySection({ userId }: Readonly<{ userId: string }>) {
           <CopyRow label={m.hevy_webhook_url()} value={status.webhookUrl} />
           {authorization === undefined ? (
             <>
-              <p className="text-small text-muted">{m.hevy_webhook_token_hidden()}</p>
+              {hevyKeyFormShown(status, reconnecting) ? (
+                // The key form above is already open (refused key or reconnecting), so point there.
+                <p className="text-small text-muted">{m.hevy_webhook_token_hidden_form()}</p>
+              ) : (
+                <p className="text-small text-muted">{m.hevy_webhook_token_hidden()}</p>
+              )}
               {!hevyKeyFormShown(status, reconnecting) && (
                 <button
                   type="button"

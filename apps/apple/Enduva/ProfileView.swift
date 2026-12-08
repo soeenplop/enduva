@@ -71,7 +71,9 @@ struct ProfileView: View {
             .refreshable {
                 await reload()
                 await consents.load()
+                await healthSync.nutrition?.loadWeight()
             }
+            .task { await healthSync.nutrition?.loadWeight() }
             .toolbar(.hidden, for: .navigationBar)
         }
     }
@@ -136,8 +138,9 @@ struct ProfileView: View {
             }
         }
         LabeledContent("profile.height") {
-            optional(profile.heightCm.map { Measurement(value: $0, unit: UnitLength.centimeters).formatted() })
+            optional(profile.heightCm.map { BodyFormat.height(cm: $0) })
         }
+        LabeledContent("profile.weight") { weight }
         LabeledContent("profile.goals") {
             if profile.goals.isEmpty {
                 Text("profile.unset")
@@ -151,6 +154,22 @@ struct ProfileView: View {
             Text(verbatim: Locale.current.localizedString(forLanguageCode: profile.locale.rawValue) ?? "")
         }
         LabeledContent("profile.timeZone") { Text(verbatim: profile.timeZone) }
+    }
+
+    /// The latest weight with the day and where it came from (logged here or on the web, or Apple Health).
+    @ViewBuilder
+    private var weight: some View {
+        if let metric = healthSync.nutrition?.latestWeight {
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(verbatim: BodyFormat.weight(kg: metric.value))
+                Text(
+                    "profile.weight.measured \(BodyFormat.measuredOn(metric)) \(String(localized: BodyFormat.source(metric.source)))"
+                )
+                .font(.footnote).foregroundStyle(Palette.muted)
+            }
+        } else {
+            Text("profile.unset")
+        }
     }
 
     private func optional(_ value: String?) -> Text {
