@@ -13,6 +13,14 @@ export interface SearchTerm {
   readonly words: readonly string[];
 }
 
+const MAX_WORDS = 8;
+
+/** The search term of a query: lowercase, single spaces, at most 8 distinct words. */
+export function searchTermOf(query: string): SearchTerm {
+  const text = query.trim().toLowerCase().replace(/\s+/g, ' ');
+  return { text, words: [...new Set(text.split(' '))].slice(0, MAX_WORDS) };
+}
+
 export interface FoodDataset {
   readonly source: FoodSource;
   /**
@@ -214,36 +222,69 @@ const off: FoodDataset = {
 export const FOOD_DATASETS: Readonly<Record<FoodSource, FoodDataset>> = { bls, off };
 
 type SearchRow = {
-  source: FoodSource;
+  source: FoodSource | 'custom';
   ref: string;
   locale: FoodSummary['locale'];
   name: string;
   brand: string | null;
   basis: FoodSummary['basis'];
+  score: number;
   energy_kcal: number | null;
   protein: number | null;
   carbohydrate: number | null;
   fat: number | null;
 };
 
-/** Searches every dataset and ranks the hits as one list. */
-export async function searchFoods(tx: Transaction, term: SearchTerm, locale: SQL, limit: number) {
-  const parts = Object.values(FOOD_DATASETS).map((dataset) => sql`(${dataset.search(term, locale)})`);
+/** A search hit with its rank score (see `FoodDataset.search`); `custom` only from an `extra` query. */
+export type ScoredFood = Omit<FoodSummary, 'source'> & {
+  readonly source: FoodSource | 'custom';
+  readonly score: number;
+};
+
+/** Searches every dataset, and the `extra` queries of the same row shape, and ranks the hits as one list. */
+async function searchRows(tx: Transaction, term: SearchTerm, locale: SQL, limit: number, extra: readonly SQL[]) {
+  const parts = [...Object.values(FOOD_DATASETS).map((dataset) => dataset.search(term, locale)), ...extra].map(
+    (part) => sql`(${part})`,
+  );
   const { rows } = await tx.execute<SearchRow>(
     sql`select * from (${sql.join(parts, sql` union all `)}) hit
         order by score desc, length(name), ref
         limit ${limit}`,
   );
-  return rows.map((row): FoodSummary => ({
-    source: row.source,
-    ref: row.ref,
-    locale: row.locale,
-    name: row.name,
-    brand: row.brand,
-    basis: row.basis,
-    energyKcal: row.energy_kcal,
-    protein: row.protein,
-    carbohydrate: row.carbohydrate,
-    fat: row.fat,
-  }));
+  return rows;
+}
+
+const hitOf = (row: SearchRow) => ({
+  source: row.source,
+  ref: row.ref,
+  locale: row.locale,
+  name: row.name,
+  brand: row.brand,
+  basis: row.basis,
+  energyKcal: row.energy_kcal,
+  protein: row.protein,
+  carbohydrate: row.carbohydrate,
+  fat: row.fat,
+});
+
+/** Searches every dataset and ranks the hits as one list. */
+export async function searchFoods(tx: Transaction, term: SearchTerm, locale: SQL, limit: number) {
+  const rows = await searchRows(tx, term, locale, limit, []);
+  // Without `extra` queries every hit is from a catalog dataset.
+  return rows.map((row): FoodSummary => ({ ...hitOf(row), source: row.source as FoodSource }));
+}
+
+/**
+ * `searchFoods` with the scores, for callers that rank further, and `extra` queries of the same row shape (the AI
+ * catalog matching, task 3.8b, adds the user's custom foods).
+ */
+export async function searchScoredFoods(
+  tx: Transaction,
+  term: SearchTerm,
+  locale: SQL,
+  limit: number,
+  extra: readonly SQL[] = [],
+): Promise<ScoredFood[]> {
+  const rows = await searchRows(tx, term, locale, limit, extra);
+  return rows.map((row) => ({ ...hitOf(row), score: Number(row.score) }));
 }
