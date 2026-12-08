@@ -2,6 +2,7 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "language_name": "Deutsch",
   "language_switch_label": "Sprache wählen",
+  "language_switch_error": "Die Sprache konnte nicht in deinem Profil gespeichert werden. Bitte versuch es noch einmal.",
   "skip_to_content": "Zum Inhalt springen",
   "home_link_label": "Enduva-Startseite",
   "nav_label": "Hauptmenü",
