@@ -23,9 +23,17 @@ public enum HealthDataSendGate {
         batch.contains { healthEntityKeys.contains($0.entity) && $0.op != .delete }
     }
 
-    /// Whether the request carries health data: a stream upload, or a sync push that writes health data.
+    /// Requests that send health data whatever their batch: stream uploads and meal recognitions (a description, a
+    /// photo's submit or the answers about a meal).
+    static let healthOperationIDs: Set<String> = [
+        Operations.putActivityStreams.id, Operations.createAiRecognition.id, Operations.submitAiRecognition.id,
+        Operations.answerAiRecognition.id,
+    ]
+
+    /// Whether the request carries health data: a stream upload, a meal recognition, or a sync push that writes health
+    /// data.
     public static func carriesHealthData(operationID: String, batch: [SyncMutation]?) -> Bool {
-        operationID == Operations.putActivityStreams.id || carriesHealthData(batch ?? [])
+        healthOperationIDs.contains(operationID) || carriesHealthData(batch ?? [])
     }
 
     /// The `admit` check for a session-bound client: every request needs the session, and a request with health data

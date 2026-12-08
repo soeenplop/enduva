@@ -1,0 +1,152 @@
+import EnduvaAPIClient
+import Foundation
+
+public typealias AiRecognition = Components.Schemas.AiRecognition
+public typealias AiRecognitionItem = Components.Schemas.AiRecognitionItem
+public typealias AiRecognitionMatch = Components.Schemas.AiRecognitionMatch
+public typealias AiRecognitionQuestion = Components.Schemas.AiRecognitionQuestion
+public typealias AiRecognitionAnswer = Components.Schemas.AiRecognitionAnswer
+
+/// Why a recognition request didn't work.
+public enum RecognitionProblem: Error, Equatable, Sendable, Codable {
+    /// Offline, signed out or an unexpected answer: worth a retry later; a queued request stays queued.
+    case unavailable
+    /// No health-data consent (`consent_required`, or the send gate refused).
+    case consentRequired
+    /// No AI nutrition consent (`ai_consent_required`).
+    case aiConsentRequired
+    /// Today's AI quota is used up.
+    case quotaExceeded
+    /// AI is switched off on the server.
+    case notConfigured
+    /// The recognition is gone or can't take answers any more.
+    case notFound
+}
+
+/// The AI food recognition API (task 3.8a): create, upload the photo and submit, poll, answer. A protocol, so tests
+/// and fixtures can answer without a server or a model.
+public protocol RecognitionRemote: Sendable {
+    /// `POST /v1/ai/nutrition/recognitions`, then for a photo its upload and `…/{id}/submit`. Returns the recognition,
+    /// pending once it is queued on the server.
+    func start(text: String?, photo: Data?) async throws(RecognitionProblem) -> AiRecognition
+    /// `GET /v1/ai/nutrition/recognitions/{id}`.
+    func recognition(_ id: String) async throws(RecognitionProblem) -> AiRecognition
+    /// `POST /v1/ai/nutrition/recognitions/{id}/answers`: queues the refinement.
+    func answer(_ id: String, _ answers: [AiRecognitionAnswer]) async throws(RecognitionProblem) -> AiRecognition
+}
+
+/// `RecognitionRemote` over the API. The photo goes to the signed upload URL with a plain `PUT`; the create before it
+/// passes the health-data send gate (`HealthDataSendGate`), so nothing is uploaded without consent.
+public struct APIRecognitionSource: RecognitionRemote {
+    private let client: Client
+    private let session: URLSession
+
+    public init(client: Client, session: URLSession = .shared) {
+        self.client = client
+        self.session = session
+    }
+
+    public func start(text: String?, photo: Data?) async throws(RecognitionProblem) -> AiRecognition {
+        let output: Operations.createAiRecognition.Output
+        do {
+            output = try await client.createAiRecognition(body: .json(.init(text: text, photo: photo != nil)))
+        } catch {
+            throw Self.problem(error)
+        }
+        let created: Components.Schemas.AiRecognitionUpload
+        switch output {
+        case .created(let ok):
+            guard case .json(let body) = ok.body else { throw .unavailable }
+            created = body
+        case .forbidden(let forbidden): throw Self.problem(code: try? forbidden.body.application_problem_plus_json.code)
+        case .tooManyRequests(let tooMany):
+            throw Self.problem(code: try? tooMany.body.application_problem_plus_json.code)
+        case .serviceUnavailable(let unavailable):
+            throw Self.problem(code: try? unavailable.body.application_problem_plus_json.code)
+        default: throw .unavailable
+        }
+        guard let photo else { return created.recognition }
+        guard let upload = created.upload, let url = URL(string: upload.url) else { throw .unavailable }
+        try await put(photo, to: url)
+        return try await submit(created.recognition.id)
+    }
+
+    public func recognition(_ id: String) async throws(RecognitionProblem) -> AiRecognition {
+        let output: Operations.getAiRecognition.Output
+        do { output = try await client.getAiRecognition(path: .init(id: id)) } catch { throw Self.problem(error) }
+        switch output {
+        case .ok(let ok):
+            guard case .json(let body) = ok.body else { throw .unavailable }
+            return body
+        case .forbidden: throw .consentRequired
+        case .notFound: throw .notFound
+        default: throw .unavailable
+        }
+    }
+
+    public func answer(_ id: String, _ answers: [AiRecognitionAnswer]) async throws(RecognitionProblem)
+        -> AiRecognition
+    {
+        let output: Operations.answerAiRecognition.Output
+        do {
+            output = try await client.answerAiRecognition(path: .init(id: id), body: .json(.init(answers: answers)))
+        } catch {
+            throw Self.problem(error)
+        }
+        switch output {
+        case .accepted(let ok):
+            guard case .json(let body) = ok.body else { throw .unavailable }
+            return body
+        case .forbidden(let forbidden): throw Self.problem(code: try? forbidden.body.application_problem_plus_json.code)
+        case .tooManyRequests(let tooMany):
+            throw Self.problem(code: try? tooMany.body.application_problem_plus_json.code)
+        case .serviceUnavailable(let unavailable):
+            throw Self.problem(code: try? unavailable.body.application_problem_plus_json.code)
+        case .notFound, .conflict: throw .notFound
+        default: throw .unavailable
+        }
+    }
+
+    private func submit(_ id: String) async throws(RecognitionProblem) -> AiRecognition {
+        let output: Operations.submitAiRecognition.Output
+        do { output = try await client.submitAiRecognition(path: .init(id: id)) } catch { throw Self.problem(error) }
+        switch output {
+        case .accepted(let ok):
+            guard case .json(let body) = ok.body else { throw .unavailable }
+            return body
+        case .forbidden(let forbidden): throw Self.problem(code: try? forbidden.body.application_problem_plus_json.code)
+        case .serviceUnavailable(let unavailable):
+            throw Self.problem(code: try? unavailable.body.application_problem_plus_json.code)
+        default: throw .unavailable
+        }
+    }
+
+    private func put(_ photo: Data, to url: URL) async throws(RecognitionProblem) {
+        var request = URLRequest(url: url)
+        request.httpMethod = "PUT"
+        request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
+        do {
+            let (_, response) = try await session.upload(for: request, from: photo)
+            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                throw RecognitionProblem.unavailable
+            }
+        } catch {
+            throw .unavailable
+        }
+    }
+
+    static func problem(_ error: any Error) -> RecognitionProblem {
+        unwrapAPIClientError(error) is HealthDataSendGate.Refused ? .consentRequired : .unavailable
+    }
+
+    /// The problem codes the recognition endpoints answer with; any other (e.g. `rate_limited`) is worth a retry.
+    static func problem(code: String?) -> RecognitionProblem {
+        switch code {
+        case "consent_required": .consentRequired
+        case "ai_consent_required": .aiConsentRequired
+        case "ai_quota_exceeded": .quotaExceeded
+        case "ai_unavailable": .notConfigured
+        default: .unavailable
+        }
+    }
+}
