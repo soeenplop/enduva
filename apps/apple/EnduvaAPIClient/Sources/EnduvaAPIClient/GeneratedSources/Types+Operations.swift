@@ -39504,6 +39504,2080 @@ public enum Operations {
             }
         }
     }
+    /// Recognise a meal with AI
+    ///
+    /// From a description, a photo, or both. Without a photo the recognition is queued at once; with one, `PUT` the JPEG, PNG or WebP photo (at most 8 MiB) to `upload.url`, then submit. The worker estimates items with grams and nutrients and asks clarifying questions, in the user’s language; poll until `ready` or `failed`. The photo is deleted right after the recognition, and after 3 hours at most. Nothing is logged to the diary. Counts towards the daily AI quota. Needs the `health_data` and the AI nutrition consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/nutrition/recognitions`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/post(createAiRecognition)`.
+    public enum createAiRecognition {
+        public static let id: Swift.String = "createAiRecognition"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.createAiRecognition.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.createAiRecognition.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.createAiRecognition.Input.Headers
+            /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/requestBody/content/application\/json`.
+                case json(Components.Schemas.AiRecognitionCreate)
+            }
+            public var body: Operations.createAiRecognition.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            ///   - body:
+            public init(
+                headers: Operations.createAiRecognition.Input.Headers = .init(),
+                body: Operations.createAiRecognition.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Created: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/responses/201/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// Always `no-store`
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/responses/201/headers/Cache-Control`.
+                    public var Cache_hyphen_Control: Swift.String?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - Cache_hyphen_Control: Always `no-store`
+                    public init(Cache_hyphen_Control: Swift.String? = nil) {
+                        self.Cache_hyphen_Control = Cache_hyphen_Control
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.createAiRecognition.Output.Created.Headers
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/responses/201/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/responses/201/content/application\/json`.
+                    case json(Components.Schemas.AiRecognitionUpload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.AiRecognitionUpload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.createAiRecognition.Output.Created.Body
+                /// Creates a new `Created`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.createAiRecognition.Output.Created.Headers = .init(),
+                    body: Operations.createAiRecognition.Output.Created.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// The recognition, and the photo’s upload URL
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/post(createAiRecognition)/responses/201`.
+            ///
+            /// HTTP response code: `201 created`.
+            case created(Operations.createAiRecognition.Output.Created)
+            /// The associated value of the enum case if `self` is `.created`.
+            ///
+            /// - Throws: An error if `self` is not `.created`.
+            /// - SeeAlso: `.created`.
+            public var created: Operations.createAiRecognition.Output.Created {
+                get throws {
+                    switch self {
+                    case let .created(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "created",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/responses/400/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.createAiRecognition.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.createAiRecognition.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// `bad_request`: neither a description nor a photo, or a description too long
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/post(createAiRecognition)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.createAiRecognition.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.createAiRecognition.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/responses/401/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/responses/401/headers/WWW-Authenticate`.
+                    @frozen public enum WWW_hyphen_AuthenticatePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case Bearer = "Bearer"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/responses/401/headers/WWW-Authenticate`.
+                    public var WWW_hyphen_Authenticate: Operations.createAiRecognition.Output.Unauthorized.Headers.WWW_hyphen_AuthenticatePayload
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - WWW_hyphen_Authenticate:
+                    public init(WWW_hyphen_Authenticate: Operations.createAiRecognition.Output.Unauthorized.Headers.WWW_hyphen_AuthenticatePayload) {
+                        self.WWW_hyphen_Authenticate = WWW_hyphen_Authenticate
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.createAiRecognition.Output.Unauthorized.Headers
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/responses/401/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/responses/401/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.createAiRecognition.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.createAiRecognition.Output.Unauthorized.Headers,
+                    body: Operations.createAiRecognition.Output.Unauthorized.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/post(createAiRecognition)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.createAiRecognition.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            public var unauthorized: Operations.createAiRecognition.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Forbidden: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/responses/403/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/responses/403/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.createAiRecognition.Output.Forbidden.Body
+                /// Creates a new `Forbidden`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.createAiRecognition.Output.Forbidden.Body) {
+                    self.body = body
+                }
+            }
+            /// `consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_nutrition` consent
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/post(createAiRecognition)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.createAiRecognition.Output.Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Operations.createAiRecognition.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/responses/429/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/responses/429/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.createAiRecognition.Output.TooManyRequests.Body
+                /// Creates a new `TooManyRequests`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.createAiRecognition.Output.TooManyRequests.Body) {
+                    self.body = body
+                }
+            }
+            /// `rate_limited`, or `ai_quota_exceeded`: today’s AI quota is used up
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/post(createAiRecognition)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Operations.createAiRecognition.Output.TooManyRequests)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Operations.createAiRecognition.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/responses/503/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/responses/503/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.createAiRecognition.Output.ServiceUnavailable.Body
+                /// Creates a new `ServiceUnavailable`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.createAiRecognition.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            /// `database_unavailable`, `auth_unavailable`, `ai_unavailable` (AI is switched off) or `storage_unavailable`
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/post(createAiRecognition)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Operations.createAiRecognition.Output.ServiceUnavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Operations.createAiRecognition.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Default: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/responses/default/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/POST/responses/default/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.createAiRecognition.Output.Default.Body
+                /// Creates a new `Default`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.createAiRecognition.Output.Default.Body) {
+                    self.body = body
+                }
+            }
+            /// Any other error, e.g. `internal_error`
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/post(createAiRecognition)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Operations.createAiRecognition.Output.Default)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            public var `default`: Operations.createAiRecognition.Output.Default {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case application_problem_plus_json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .application_problem_plus_json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .application_problem_plus_json:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json,
+                    .application_problem_plus_json
+                ]
+            }
+        }
+    }
+    /// An AI food recognition
+    ///
+    /// Poll while `pending`. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `GET /v1/ai/nutrition/recognitions/{id}`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/get(getAiRecognition)`.
+    public enum getAiRecognition {
+        public static let id: Swift.String = "getAiRecognition"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/path/id`.
+                public var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                public init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            public var path: Operations.getAiRecognition.Input.Path
+            /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getAiRecognition.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getAiRecognition.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.getAiRecognition.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            public init(
+                path: Operations.getAiRecognition.Input.Path,
+                headers: Operations.getAiRecognition.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/200/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// Always `no-store`
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/200/headers/Cache-Control`.
+                    public var Cache_hyphen_Control: Swift.String?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - Cache_hyphen_Control: Always `no-store`
+                    public init(Cache_hyphen_Control: Swift.String? = nil) {
+                        self.Cache_hyphen_Control = Cache_hyphen_Control
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.getAiRecognition.Output.Ok.Headers
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.AiRecognition)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.AiRecognition {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getAiRecognition.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.getAiRecognition.Output.Ok.Headers = .init(),
+                    body: Operations.getAiRecognition.Output.Ok.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// The recognition
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/get(getAiRecognition)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.getAiRecognition.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.getAiRecognition.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/401/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/401/headers/WWW-Authenticate`.
+                    @frozen public enum WWW_hyphen_AuthenticatePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case Bearer = "Bearer"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/401/headers/WWW-Authenticate`.
+                    public var WWW_hyphen_Authenticate: Operations.getAiRecognition.Output.Unauthorized.Headers.WWW_hyphen_AuthenticatePayload
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - WWW_hyphen_Authenticate:
+                    public init(WWW_hyphen_Authenticate: Operations.getAiRecognition.Output.Unauthorized.Headers.WWW_hyphen_AuthenticatePayload) {
+                        self.WWW_hyphen_Authenticate = WWW_hyphen_Authenticate
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.getAiRecognition.Output.Unauthorized.Headers
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/401/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/401/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getAiRecognition.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.getAiRecognition.Output.Unauthorized.Headers,
+                    body: Operations.getAiRecognition.Output.Unauthorized.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/get(getAiRecognition)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.getAiRecognition.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            public var unauthorized: Operations.getAiRecognition.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Forbidden: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/403/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/403/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getAiRecognition.Output.Forbidden.Body
+                /// Creates a new `Forbidden`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.getAiRecognition.Output.Forbidden.Body) {
+                    self.body = body
+                }
+            }
+            /// `consent_required`: no active `health_data` consent
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/get(getAiRecognition)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.getAiRecognition.Output.Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Operations.getAiRecognition.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/404/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getAiRecognition.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.getAiRecognition.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// `not_found`
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/get(getAiRecognition)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.getAiRecognition.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.getAiRecognition.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/429/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// Seconds to wait
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/429/headers/Retry-After`.
+                    public var Retry_hyphen_After: Swift.String
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - Retry_hyphen_After: Seconds to wait
+                    public init(Retry_hyphen_After: Swift.String) {
+                        self.Retry_hyphen_After = Retry_hyphen_After
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.getAiRecognition.Output.TooManyRequests.Headers
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/429/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/429/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getAiRecognition.Output.TooManyRequests.Body
+                /// Creates a new `TooManyRequests`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.getAiRecognition.Output.TooManyRequests.Headers,
+                    body: Operations.getAiRecognition.Output.TooManyRequests.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `rate_limited`
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/get(getAiRecognition)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Operations.getAiRecognition.Output.TooManyRequests)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Operations.getAiRecognition.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/503/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/503/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getAiRecognition.Output.ServiceUnavailable.Body
+                /// Creates a new `ServiceUnavailable`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.getAiRecognition.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            /// `database_unavailable` or `auth_unavailable`
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/get(getAiRecognition)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Operations.getAiRecognition.Output.ServiceUnavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Operations.getAiRecognition.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Default: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/default/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/GET/responses/default/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.getAiRecognition.Output.Default.Body
+                /// Creates a new `Default`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.getAiRecognition.Output.Default.Body) {
+                    self.body = body
+                }
+            }
+            /// Any other error, e.g. `internal_error`
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/get(getAiRecognition)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Operations.getAiRecognition.Output.Default)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            public var `default`: Operations.getAiRecognition.Output.Default {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case application_problem_plus_json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .application_problem_plus_json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .application_problem_plus_json:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json,
+                    .application_problem_plus_json
+                ]
+            }
+        }
+    }
+    /// Queue an uploaded meal photo for recognition
+    ///
+    /// Call after the upload. Idempotent: a recognition already submitted is returned as it is. Too late (over 2¼ hours after creating it) it fails with `upload_missing`; a photo that never arrived fails with `photo_missing`. Needs the `health_data` and the AI nutrition consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/nutrition/recognitions/{id}/submit`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/submit/post(submitAiRecognition)`.
+    public enum submitAiRecognition {
+        public static let id: Swift.String = "submitAiRecognition"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/path/id`.
+                public var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                public init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            public var path: Operations.submitAiRecognition.Input.Path
+            /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.submitAiRecognition.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.submitAiRecognition.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.submitAiRecognition.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            public init(
+                path: Operations.submitAiRecognition.Input.Path,
+                headers: Operations.submitAiRecognition.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Accepted: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/202/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// Always `no-store`
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/202/headers/Cache-Control`.
+                    public var Cache_hyphen_Control: Swift.String?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - Cache_hyphen_Control: Always `no-store`
+                    public init(Cache_hyphen_Control: Swift.String? = nil) {
+                        self.Cache_hyphen_Control = Cache_hyphen_Control
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.submitAiRecognition.Output.Accepted.Headers
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/202/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/202/content/application\/json`.
+                    case json(Components.Schemas.AiRecognition)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.AiRecognition {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.submitAiRecognition.Output.Accepted.Body
+                /// Creates a new `Accepted`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.submitAiRecognition.Output.Accepted.Headers = .init(),
+                    body: Operations.submitAiRecognition.Output.Accepted.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// The recognition
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/submit/post(submitAiRecognition)/responses/202`.
+            ///
+            /// HTTP response code: `202 accepted`.
+            case accepted(Operations.submitAiRecognition.Output.Accepted)
+            /// The associated value of the enum case if `self` is `.accepted`.
+            ///
+            /// - Throws: An error if `self` is not `.accepted`.
+            /// - SeeAlso: `.accepted`.
+            public var accepted: Operations.submitAiRecognition.Output.Accepted {
+                get throws {
+                    switch self {
+                    case let .accepted(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "accepted",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/401/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/401/headers/WWW-Authenticate`.
+                    @frozen public enum WWW_hyphen_AuthenticatePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case Bearer = "Bearer"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/401/headers/WWW-Authenticate`.
+                    public var WWW_hyphen_Authenticate: Operations.submitAiRecognition.Output.Unauthorized.Headers.WWW_hyphen_AuthenticatePayload
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - WWW_hyphen_Authenticate:
+                    public init(WWW_hyphen_Authenticate: Operations.submitAiRecognition.Output.Unauthorized.Headers.WWW_hyphen_AuthenticatePayload) {
+                        self.WWW_hyphen_Authenticate = WWW_hyphen_Authenticate
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.submitAiRecognition.Output.Unauthorized.Headers
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/401/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/401/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.submitAiRecognition.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.submitAiRecognition.Output.Unauthorized.Headers,
+                    body: Operations.submitAiRecognition.Output.Unauthorized.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/submit/post(submitAiRecognition)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.submitAiRecognition.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            public var unauthorized: Operations.submitAiRecognition.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Forbidden: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/403/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/403/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.submitAiRecognition.Output.Forbidden.Body
+                /// Creates a new `Forbidden`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.submitAiRecognition.Output.Forbidden.Body) {
+                    self.body = body
+                }
+            }
+            /// `consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_nutrition` consent
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/submit/post(submitAiRecognition)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.submitAiRecognition.Output.Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Operations.submitAiRecognition.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/404/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.submitAiRecognition.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.submitAiRecognition.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// `not_found`
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/submit/post(submitAiRecognition)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.submitAiRecognition.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.submitAiRecognition.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/429/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// Seconds to wait
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/429/headers/Retry-After`.
+                    public var Retry_hyphen_After: Swift.String
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - Retry_hyphen_After: Seconds to wait
+                    public init(Retry_hyphen_After: Swift.String) {
+                        self.Retry_hyphen_After = Retry_hyphen_After
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.submitAiRecognition.Output.TooManyRequests.Headers
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/429/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/429/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.submitAiRecognition.Output.TooManyRequests.Body
+                /// Creates a new `TooManyRequests`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.submitAiRecognition.Output.TooManyRequests.Headers,
+                    body: Operations.submitAiRecognition.Output.TooManyRequests.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `rate_limited`
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/submit/post(submitAiRecognition)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Operations.submitAiRecognition.Output.TooManyRequests)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Operations.submitAiRecognition.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/503/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/503/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.submitAiRecognition.Output.ServiceUnavailable.Body
+                /// Creates a new `ServiceUnavailable`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.submitAiRecognition.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            /// `database_unavailable`, `auth_unavailable` or `ai_unavailable` (AI is switched off)
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/submit/post(submitAiRecognition)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Operations.submitAiRecognition.Output.ServiceUnavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Operations.submitAiRecognition.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Default: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/default/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/submit/POST/responses/default/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.submitAiRecognition.Output.Default.Body
+                /// Creates a new `Default`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.submitAiRecognition.Output.Default.Body) {
+                    self.body = body
+                }
+            }
+            /// Any other error, e.g. `internal_error`
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/submit/post(submitAiRecognition)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Operations.submitAiRecognition.Output.Default)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            public var `default`: Operations.submitAiRecognition.Output.Default {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case application_problem_plus_json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .application_problem_plus_json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .application_problem_plus_json:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json,
+                    .application_problem_plus_json
+                ]
+            }
+        }
+    }
+    /// Answer the clarifying questions
+    ///
+    /// Queues the refinement: the worker refines the items with the answers (`refined` becomes true); poll until `ready`. Only while `answerable`; after a failed refinement, answering again retries it. Counts towards the daily AI quota. Needs the `health_data` and the AI nutrition consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/nutrition/recognitions/{id}/answers`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/answers/post(answerAiRecognition)`.
+    public enum answerAiRecognition {
+        public static let id: Swift.String = "answerAiRecognition"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/path/id`.
+                public var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                public init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            public var path: Operations.answerAiRecognition.Input.Path
+            /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.answerAiRecognition.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.answerAiRecognition.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.answerAiRecognition.Input.Headers
+            /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/requestBody/content/application\/json`.
+                case json(Components.Schemas.AiRecognitionAnswers)
+            }
+            public var body: Operations.answerAiRecognition.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            ///   - body:
+            public init(
+                path: Operations.answerAiRecognition.Input.Path,
+                headers: Operations.answerAiRecognition.Input.Headers = .init(),
+                body: Operations.answerAiRecognition.Input.Body
+            ) {
+                self.path = path
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Accepted: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/202/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// Always `no-store`
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/202/headers/Cache-Control`.
+                    public var Cache_hyphen_Control: Swift.String?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - Cache_hyphen_Control: Always `no-store`
+                    public init(Cache_hyphen_Control: Swift.String? = nil) {
+                        self.Cache_hyphen_Control = Cache_hyphen_Control
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.answerAiRecognition.Output.Accepted.Headers
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/202/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/202/content/application\/json`.
+                    case json(Components.Schemas.AiRecognition)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.AiRecognition {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.answerAiRecognition.Output.Accepted.Body
+                /// Creates a new `Accepted`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.answerAiRecognition.Output.Accepted.Headers = .init(),
+                    body: Operations.answerAiRecognition.Output.Accepted.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// The recognition, `pending`
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/answers/post(answerAiRecognition)/responses/202`.
+            ///
+            /// HTTP response code: `202 accepted`.
+            case accepted(Operations.answerAiRecognition.Output.Accepted)
+            /// The associated value of the enum case if `self` is `.accepted`.
+            ///
+            /// - Throws: An error if `self` is not `.accepted`.
+            /// - SeeAlso: `.accepted`.
+            public var accepted: Operations.answerAiRecognition.Output.Accepted {
+                get throws {
+                    switch self {
+                    case let .accepted(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "accepted",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/400/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.answerAiRecognition.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.answerAiRecognition.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// `bad_request`: not valid answers, an unknown question or one answered twice
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/answers/post(answerAiRecognition)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.answerAiRecognition.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.answerAiRecognition.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/401/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/401/headers/WWW-Authenticate`.
+                    @frozen public enum WWW_hyphen_AuthenticatePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case Bearer = "Bearer"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/401/headers/WWW-Authenticate`.
+                    public var WWW_hyphen_Authenticate: Operations.answerAiRecognition.Output.Unauthorized.Headers.WWW_hyphen_AuthenticatePayload
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - WWW_hyphen_Authenticate:
+                    public init(WWW_hyphen_Authenticate: Operations.answerAiRecognition.Output.Unauthorized.Headers.WWW_hyphen_AuthenticatePayload) {
+                        self.WWW_hyphen_Authenticate = WWW_hyphen_Authenticate
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.answerAiRecognition.Output.Unauthorized.Headers
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/401/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/401/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.answerAiRecognition.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.answerAiRecognition.Output.Unauthorized.Headers,
+                    body: Operations.answerAiRecognition.Output.Unauthorized.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/answers/post(answerAiRecognition)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.answerAiRecognition.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            public var unauthorized: Operations.answerAiRecognition.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Forbidden: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/403/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/403/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.answerAiRecognition.Output.Forbidden.Body
+                /// Creates a new `Forbidden`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.answerAiRecognition.Output.Forbidden.Body) {
+                    self.body = body
+                }
+            }
+            /// `consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_nutrition` consent
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/answers/post(answerAiRecognition)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.answerAiRecognition.Output.Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Operations.answerAiRecognition.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/404/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.answerAiRecognition.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.answerAiRecognition.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// `not_found`
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/answers/post(answerAiRecognition)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.answerAiRecognition.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.answerAiRecognition.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Conflict: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/409/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/409/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.answerAiRecognition.Output.Conflict.Body
+                /// Creates a new `Conflict`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.answerAiRecognition.Output.Conflict.Body) {
+                    self.body = body
+                }
+            }
+            /// `recognition_not_answerable`: no open questions (not ready, already answered, none asked)
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/answers/post(answerAiRecognition)/responses/409`.
+            ///
+            /// HTTP response code: `409 conflict`.
+            case conflict(Operations.answerAiRecognition.Output.Conflict)
+            /// The associated value of the enum case if `self` is `.conflict`.
+            ///
+            /// - Throws: An error if `self` is not `.conflict`.
+            /// - SeeAlso: `.conflict`.
+            public var conflict: Operations.answerAiRecognition.Output.Conflict {
+                get throws {
+                    switch self {
+                    case let .conflict(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "conflict",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/429/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/429/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.answerAiRecognition.Output.TooManyRequests.Body
+                /// Creates a new `TooManyRequests`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.answerAiRecognition.Output.TooManyRequests.Body) {
+                    self.body = body
+                }
+            }
+            /// `rate_limited`, or `ai_quota_exceeded`: today’s AI quota is used up
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/answers/post(answerAiRecognition)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Operations.answerAiRecognition.Output.TooManyRequests)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Operations.answerAiRecognition.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/503/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/503/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.answerAiRecognition.Output.ServiceUnavailable.Body
+                /// Creates a new `ServiceUnavailable`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.answerAiRecognition.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            /// `database_unavailable`, `auth_unavailable` or `ai_unavailable` (AI is switched off)
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/answers/post(answerAiRecognition)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Operations.answerAiRecognition.Output.ServiceUnavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Operations.answerAiRecognition.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Default: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/default/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/answers/POST/responses/default/content/application\/problem+json`.
+                    case application_problem_plus_json(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.application_problem_plus_json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.application_problem_plus_json`.
+                    /// - SeeAlso: `.application_problem_plus_json`.
+                    public var application_problem_plus_json: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .application_problem_plus_json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.answerAiRecognition.Output.Default.Body
+                /// Creates a new `Default`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.answerAiRecognition.Output.Default.Body) {
+                    self.body = body
+                }
+            }
+            /// Any other error, e.g. `internal_error`
+            ///
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/answers/post(answerAiRecognition)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Operations.answerAiRecognition.Output.Default)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            public var `default`: Operations.answerAiRecognition.Output.Default {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case application_problem_plus_json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .application_problem_plus_json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .application_problem_plus_json:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json,
+                    .application_problem_plus_json
+                ]
+            }
+        }
+    }
     /// The user’s strength workouts, newest first
     ///
     /// - Remark: HTTP `GET /v1/workouts`.

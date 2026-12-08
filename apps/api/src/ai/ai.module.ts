@@ -1,7 +1,10 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 
 import type { Env } from '../config/env.js';
+import { STORAGE } from '../data-export/data-export.controller.js';
+import { supabaseStorage } from '../storage/storage.js';
 import { openAiModels } from './models.js';
+import { AiRecognitionsController } from './nutrition/recognitions.controller.js';
 import { AI_DAILY_QUOTA, AI_MODELS } from './tokens.js';
 import { ActivityAnalysisController } from './training/analysis.controller.js';
 import { RoutineGenerationController } from './training/routine-generation.controller.js';
@@ -15,8 +18,16 @@ export class AiModule {
     return {
       module: AiModule,
       global: true,
-      controllers: [ActivityAnalysisController, RoutineGenerationController],
+      controllers: [ActivityAnalysisController, RoutineGenerationController, AiRecognitionsController],
       providers: [
+        // Meal photos (task 3.8a); not exported, so the other modules keep their own.
+        {
+          provide: STORAGE,
+          useValue:
+            env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined
+              ? undefined
+              : supabaseStorage(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY),
+        },
         { provide: AI_MODELS, useValue: openAiModels(env) },
         { provide: AI_DAILY_QUOTA, useValue: env.AI_DAILY_QUOTA },
       ],

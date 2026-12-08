@@ -472,6 +472,34 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/ai/routine-generations`.
     /// - Remark: Generated from `#/paths//v1/ai/routine-generations/post(generateRoutines)`.
     func generateRoutines(_ input: Operations.generateRoutines.Input) async throws -> Operations.generateRoutines.Output
+    /// Recognise a meal with AI
+    ///
+    /// From a description, a photo, or both. Without a photo the recognition is queued at once; with one, `PUT` the JPEG, PNG or WebP photo (at most 8 MiB) to `upload.url`, then submit. The worker estimates items with grams and nutrients and asks clarifying questions, in the user’s language; poll until `ready` or `failed`. The photo is deleted right after the recognition, and after 3 hours at most. Nothing is logged to the diary. Counts towards the daily AI quota. Needs the `health_data` and the AI nutrition consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/nutrition/recognitions`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/post(createAiRecognition)`.
+    func createAiRecognition(_ input: Operations.createAiRecognition.Input) async throws -> Operations.createAiRecognition.Output
+    /// An AI food recognition
+    ///
+    /// Poll while `pending`. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `GET /v1/ai/nutrition/recognitions/{id}`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/get(getAiRecognition)`.
+    func getAiRecognition(_ input: Operations.getAiRecognition.Input) async throws -> Operations.getAiRecognition.Output
+    /// Queue an uploaded meal photo for recognition
+    ///
+    /// Call after the upload. Idempotent: a recognition already submitted is returned as it is. Too late (over 2¼ hours after creating it) it fails with `upload_missing`; a photo that never arrived fails with `photo_missing`. Needs the `health_data` and the AI nutrition consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/nutrition/recognitions/{id}/submit`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/submit/post(submitAiRecognition)`.
+    func submitAiRecognition(_ input: Operations.submitAiRecognition.Input) async throws -> Operations.submitAiRecognition.Output
+    /// Answer the clarifying questions
+    ///
+    /// Queues the refinement: the worker refines the items with the answers (`refined` becomes true); poll until `ready`. Only while `answerable`; after a failed refinement, answering again retries it. Counts towards the daily AI quota. Needs the `health_data` and the AI nutrition consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/nutrition/recognitions/{id}/answers`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/answers/post(answerAiRecognition)`.
+    func answerAiRecognition(_ input: Operations.answerAiRecognition.Input) async throws -> Operations.answerAiRecognition.Output
     /// The user’s strength workouts, newest first
     ///
     /// - Remark: HTTP `GET /v1/workouts`.
@@ -1660,6 +1688,68 @@ extension APIProtocol {
         body: Operations.generateRoutines.Input.Body
     ) async throws -> Operations.generateRoutines.Output {
         try await generateRoutines(Operations.generateRoutines.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Recognise a meal with AI
+    ///
+    /// From a description, a photo, or both. Without a photo the recognition is queued at once; with one, `PUT` the JPEG, PNG or WebP photo (at most 8 MiB) to `upload.url`, then submit. The worker estimates items with grams and nutrients and asks clarifying questions, in the user’s language; poll until `ready` or `failed`. The photo is deleted right after the recognition, and after 3 hours at most. Nothing is logged to the diary. Counts towards the daily AI quota. Needs the `health_data` and the AI nutrition consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/nutrition/recognitions`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/post(createAiRecognition)`.
+    public func createAiRecognition(
+        headers: Operations.createAiRecognition.Input.Headers = .init(),
+        body: Operations.createAiRecognition.Input.Body
+    ) async throws -> Operations.createAiRecognition.Output {
+        try await createAiRecognition(Operations.createAiRecognition.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// An AI food recognition
+    ///
+    /// Poll while `pending`. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `GET /v1/ai/nutrition/recognitions/{id}`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/get(getAiRecognition)`.
+    public func getAiRecognition(
+        path: Operations.getAiRecognition.Input.Path,
+        headers: Operations.getAiRecognition.Input.Headers = .init()
+    ) async throws -> Operations.getAiRecognition.Output {
+        try await getAiRecognition(Operations.getAiRecognition.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Queue an uploaded meal photo for recognition
+    ///
+    /// Call after the upload. Idempotent: a recognition already submitted is returned as it is. Too late (over 2¼ hours after creating it) it fails with `upload_missing`; a photo that never arrived fails with `photo_missing`. Needs the `health_data` and the AI nutrition consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/nutrition/recognitions/{id}/submit`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/submit/post(submitAiRecognition)`.
+    public func submitAiRecognition(
+        path: Operations.submitAiRecognition.Input.Path,
+        headers: Operations.submitAiRecognition.Input.Headers = .init()
+    ) async throws -> Operations.submitAiRecognition.Output {
+        try await submitAiRecognition(Operations.submitAiRecognition.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Answer the clarifying questions
+    ///
+    /// Queues the refinement: the worker refines the items with the answers (`refined` becomes true); poll until `ready`. Only while `answerable`; after a failed refinement, answering again retries it. Counts towards the daily AI quota. Needs the `health_data` and the AI nutrition consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/nutrition/recognitions/{id}/answers`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/answers/post(answerAiRecognition)`.
+    public func answerAiRecognition(
+        path: Operations.answerAiRecognition.Input.Path,
+        headers: Operations.answerAiRecognition.Input.Headers = .init(),
+        body: Operations.answerAiRecognition.Input.Body
+    ) async throws -> Operations.answerAiRecognition.Output {
+        try await answerAiRecognition(Operations.answerAiRecognition.Input(
+            path: path,
             headers: headers,
             body: body
         ))

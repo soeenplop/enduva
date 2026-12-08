@@ -63,3 +63,128 @@ export const GeneratedProgram = z
   })
   .meta({ id: 'GeneratedProgram' });
 export type GeneratedProgram = z.output<typeof GeneratedProgram>;
+
+// AI food recognition (task 3.8a): a meal photo and/or a short description becomes items with estimated grams and
+// nutrients, plus clarifying questions when they matter; the user's answers refine the items once. The worker makes the
+// calls; the client polls while `pending`. Nothing is logged: the client turns confirmed items into diary entries.
+
+/** Longest meal description. */
+export const AI_RECOGNITION_MAX_TEXT = 500;
+/** Largest meal photo Storage accepts (JPEG, PNG or WebP). */
+export const AI_RECOGNITION_MAX_PHOTO_BYTES = 8 * 1024 * 1024;
+
+export const AiRecognitionCreate = z
+  .strictObject({
+    text: z.string().trim().min(1).max(AI_RECOGNITION_MAX_TEXT).optional().meta({
+      description: 'What was eaten, in the user’s words; with a photo, a hint',
+      example: 'Auflauf mit Salat',
+    }),
+    photo: z.boolean().default(false).meta({ description: 'A photo will be uploaded: the response carries its URL' }),
+  })
+  .refine((body) => body.photo || body.text !== undefined, { message: 'text or photo' })
+  .meta({ id: 'AiRecognitionCreate', description: 'A description, a photo, or both' });
+export type AiRecognitionCreate = z.output<typeof AiRecognitionCreate>;
+
+// Nullable enum fields use their value lists inline: a nullable `$ref` becomes `anyOf`, which the Swift generator drops.
+export const aiRecognitionStatuses = ['awaiting_upload', 'pending', 'ready', 'failed'] as const;
+export const aiRecognitionErrors = [
+  'upload_missing',
+  'photo_missing',
+  'invalid_photo',
+  'consent_required',
+  'output_invalid',
+  'internal_error',
+] as const;
+export const aiRecognitionConfidences = ['low', 'medium', 'high'] as const;
+
+const nutrient = (description: string) => z.number().min(0).nullable().meta({ description });
+
+/** Nutrient estimate of an item's grams, the fields of a diary entry's snapshot (`DiaryNutrients`). */
+export const AiRecognitionNutrients = z
+  .object({
+    energyKcal: nutrient('kcal'),
+    energyKj: nutrient('kJ'),
+    protein: nutrient('g'),
+    fat: nutrient('g'),
+    saturatedFat: nutrient('g'),
+    carbohydrate: nutrient('g'),
+    sugar: nutrient('g'),
+    fibre: nutrient('g'),
+    salt: nutrient('g'),
+    water: nutrient('g, never estimated'),
+    alcohol: nutrient('g'),
+  })
+  .meta({ id: 'AiRecognitionNutrients' });
+export type AiRecognitionNutrients = z.output<typeof AiRecognitionNutrients>;
+
+export const AiRecognitionItem = z
+  .object({
+    id: z.string().meta({ description: 'Stable within the recognition’s current items' }),
+    name: z.string().meta({ description: 'In the user’s language' }),
+    searchTerm: z.string().meta({ description: 'A normalised food name to look up in the catalog' }),
+    grams: z.number().gt(0).meta({ description: 'Estimated amount in grams' }),
+    confidence: z.enum(aiRecognitionConfidences),
+    nutrients: AiRecognitionNutrients.meta({ description: 'AI estimate for `grams`; `null`: not estimated' }),
+  })
+  .meta({ id: 'AiRecognitionItem' });
+export type AiRecognitionItem = z.output<typeof AiRecognitionItem>;
+
+export const AiRecognitionQuestion = z
+  .object({
+    id: z.string(),
+    text: z.string().meta({ description: 'In the user’s language', example: 'War Käse auf dem Auflauf?' }),
+    options: z.array(z.string()).meta({ description: 'Suggested answers; any short text is accepted' }),
+  })
+  .meta({ id: 'AiRecognitionQuestion' });
+export type AiRecognitionQuestion = z.output<typeof AiRecognitionQuestion>;
+
+export const AiRecognitionAnswer = z
+  .strictObject({ questionId: z.string().min(1).max(16), answer: z.string().trim().min(1).max(200) })
+  .meta({ id: 'AiRecognitionAnswer' });
+export type AiRecognitionAnswer = z.output<typeof AiRecognitionAnswer>;
+
+export const AiRecognitionAnswers = z
+  .strictObject({ answers: z.array(AiRecognitionAnswer).min(1).max(10) })
+  .meta({ id: 'AiRecognitionAnswers', description: 'Answers to some or all questions; each question at most once' });
+export type AiRecognitionAnswers = z.output<typeof AiRecognitionAnswers>;
+
+export const AiRecognition = z
+  .object({
+    id: z.uuid(),
+    status: z.enum(aiRecognitionStatuses).meta({
+      description:
+        '`awaiting_upload`: upload the photo, then submit. `pending`: the model is working (poll). `ready`: `items` are set. `failed`: see `error`',
+    }),
+    error: z.enum(aiRecognitionErrors).nullable().meta({ description: 'Why it failed; set exactly when `failed`' }),
+    source: z.enum(['ai_photo', 'ai_text']).meta({ description: 'The diary entry source of its items' }),
+    text: z.string().nullable().meta({ description: 'The description it was made from' }),
+    items: z.array(AiRecognitionItem).meta({
+      description: 'The current estimate: the refined items once the answers are worked in, otherwise the first ones',
+    }),
+    questions: z.array(AiRecognitionQuestion).meta({ description: 'Clarifying questions of the first estimate' }),
+    answers: z.array(AiRecognitionAnswer).meta({ description: 'The user’s answers, once given; empty before' }),
+    refined: z.boolean().meta({ description: '`items` include the answers' }),
+    answerable: z.boolean().meta({ description: 'The questions can be answered now' }),
+    locale: z.enum(['de', 'en']).nullable().meta({ description: 'The language of the latest call' }),
+    prompt: z.string().nullable().meta({ description: 'The prompt of the latest call, `<id>@<version>`' }),
+    model: z.string().nullable().meta({ description: 'The model of the latest call' }),
+    createdAt: z.iso.datetime({ offset: true }),
+    completedAt: z.iso.datetime({ offset: true }).nullable(),
+  })
+  .meta({ id: 'AiRecognition' });
+export type AiRecognition = z.output<typeof AiRecognition>;
+
+export const AiRecognitionUpload = z
+  .object({
+    recognition: AiRecognition,
+    upload: z
+      .object({
+        url: z.url().meta({ description: 'Send the photo with `PUT` to this URL, as the raw body. Single use' }),
+        maxBytes: z.int().meta({ description: 'Largest photo Storage accepts' }),
+        contentTypes: z.array(z.string()).meta({ description: 'The `Content-Type`s Storage accepts' }),
+      })
+      .optional()
+      .meta({ description: 'Short-lived signed upload URL for the photo; absent without a photo' }),
+  })
+  .meta({ id: 'AiRecognitionUpload' });
+export type AiRecognitionUpload = z.output<typeof AiRecognitionUpload>;

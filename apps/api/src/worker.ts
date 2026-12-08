@@ -9,7 +9,9 @@
 // it works the `activity-import` queue (src/activity-import/job.ts), cleans up imports past retention hourly and
 // recomputes pending training loads (src/training-load/recompute.ts) every `LOAD_RECOMPUTE_INTERVAL_MS`. With
 // `HEVY_KEY_ENCRYPTION_KEY`, it works the `hevy-sync` queue (src/hevy/sync.ts). With an AI
-// provider, it writes the pending activity analyses (src/ai/training/analysis.ts) every `ANALYSIS_INTERVAL_MS`.
+// provider, it writes the pending activity analyses (src/ai/training/analysis.ts) every `ANALYSIS_INTERVAL_MS` and works
+// the pending food recognitions (src/ai/nutrition/recognition.ts) every `RECOGNITION_INTERVAL_MS`; with Storage, the
+// hourly cleanup also sweeps meal photos past their retention.
 import { createDatabase } from '@enduva/db';
 import { type JobWithMetadata, PgBoss } from 'pg-boss';
 import type pg from 'pg';
@@ -43,6 +45,7 @@ import { deleteUserObjects, StorageError, supabaseStorage } from './storage/stor
 import { SyncRegistry, syncEntities } from './sync/entity.js';
 import { openAiModels } from './ai/models.js';
 import { analysePending } from './ai/training/analysis.js';
+import { recognizePending, sweepMealPhotos } from './ai/nutrition/recognition.js';
 import { allObjects, purgeSync } from './sync/purge.js';
 import { hevyConfig } from './hevy/hevy-config.js';
 import {
@@ -161,6 +164,13 @@ const purgeSyncData = async (): Promise<void> => {
       logger.info(removed, 'activity imports cleaned up');
   } catch (error) {
     logger.error({ err: safeError(error) }, 'activity import cleanup failed, retrying on the next run');
+    captureError(error);
+  }
+  try {
+    const removed = await sweepMealPhotos(streamStorage);
+    if (removed > 0) logger.info({ removed }, 'meal photos swept');
+  } catch (error) {
+    logger.error({ err: safeError(error), ...statusOf(error) }, 'meal photo sweep failed, retrying on the next run');
     captureError(error);
   }
 };
@@ -283,6 +293,34 @@ if (aiModels !== undefined) {
   analysisTimer = setInterval(() => void analyse(), ANALYSIS_INTERVAL_MS);
 } else logger.info('AI not configured: activity analyses disabled');
 
+// AI food recognitions (task 3.8a): the pending ones, through the egress gate. The user waits for them, so they are
+// polled often (the scan is an index-only lookup). Without a provider none is queued. One run at a time; no user or
+// recognition id in the log.
+const RECOGNITION_INTERVAL_MS = 3_000;
+let recognitionTimer: NodeJS.Timeout | undefined;
+if (aiModels !== undefined) {
+  const recognitionDeps = { db, models: aiModels, storage: streamStorage };
+  let running = false;
+  const recognize = async (): Promise<void> => {
+    if (running) return;
+    running = true;
+    try {
+      const jobs = await recognizePending(recognitionDeps, (error) => {
+        logger.error({ err: safeError(error), ...statusOf(error) }, 'a food recognition failed');
+        captureError(error);
+      });
+      if (jobs > 0) logger.info({ jobs }, 'food recognitions worked');
+    } catch (error) {
+      logger.error({ err: safeError(error) }, 'listing food recognitions failed, retrying on the next run');
+      captureError(error);
+    } finally {
+      running = false;
+    }
+  };
+  await recognize();
+  recognitionTimer = setInterval(() => void recognize(), RECOGNITION_INTERVAL_MS);
+}
+
 // Account deletion needs the Auth Admin API, and it and the data export need Storage. Without the credentials (local
 // image checks) neither runs; requested deletions and exports stay pending, and deleted accounts stay refused.
 const DELETION_INTERVAL_MS = 15_000;
@@ -389,6 +427,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     clearInterval(syncPurgeTimer);
     clearInterval(loadTimer);
     clearInterval(analysisTimer);
+    clearInterval(recognitionTimer);
     clearInterval(hevyTimer);
     void boss
       .stop()

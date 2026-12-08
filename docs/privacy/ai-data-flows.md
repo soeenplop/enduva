@@ -34,6 +34,23 @@ output twice, or a provider error) may leave no row.
   or profile data.
 - **Stored:** nothing. The program is returned as unsaved routine drafts; the user saves the ones they keep.
 
+## Food recognition (task 3.8a)
+
+- **Consent:** `health_data` + `ai_nutrition`.
+- **When:** in the worker, when the user asks for it (`POST /v1/ai/nutrition/recognitions`, and once more with their
+  answers to the clarifying questions, `…/{id}/answers`), within the daily AI quota.
+- **Sent, first call:** the user's language, the meal photo (if one was uploaded: JPEG, PNG or WebP, at most 8 MiB, as
+  the user took it, image metadata included) and the user's description of the meal (if given, at most 500 characters).
+- **Sent, refinement:** the user's language, the description, the first estimate's item names and grams, and the
+  clarifying questions with the user's answers (at most 200 characters each). Not the photo.
+- **Not sent:** the diary, the day or time of the meal, body data and any account or profile data.
+- **Photo retention:** the photo is uploaded to the private `meal-photos` bucket through a single-use signed URL, sent
+  once and deleted right after the first call, whatever its outcome. The worker's hourly sweep deletes any meal photo
+  older than 3 hours (an abandoned upload, a failed deletion). Photos are not backed up.
+- **Stored:** `app.ai_recognitions`: the description, the estimated items and questions, the answers, the refined items,
+  the prompt version, model and language. Removed with the account and included in the data export (a photo still in
+  the bucket, too).
+
 ## Progression suggestions (task 2.11)
 
 No AI: `GET /v1/routines/{id}/progression` applies double progression (packages/domain) to the last finished workout

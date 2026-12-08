@@ -49,6 +49,11 @@ export async function seedActivity(admin: Database, userId: string): Promise<str
       sql`insert into app.ai_usage (user_id, feature, prompt, model_id, input_tokens, output_tokens)
           values (${userId}, 'activity_analysis', 'activity-analysis@1', 'fixture-model', 100, 20)`,
     );
+    // AI food recognition (task 3.8a): a recognised description.
+    await tx.execute(
+      sql`insert into app.ai_recognitions (user_id, status, photo, input_text, items, questions, prompt, model_id, locale)
+          values (${userId}, 'ready', false, 'Porridge', '[]', '[]', 'nutrition-recognition@1', 'fixture-model', 'en')`,
+    );
     return id;
   });
 }

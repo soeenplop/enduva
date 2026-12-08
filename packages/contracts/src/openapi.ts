@@ -11,7 +11,15 @@ import {
   PersonalRecordList,
   PersonalRecordsQuery,
 } from './activity.js';
-import { ActivityAnalysis, GeneratedProgram, RoutineGenerationRequest } from './ai.js';
+import {
+  ActivityAnalysis,
+  AiRecognition,
+  AiRecognitionAnswers,
+  AiRecognitionCreate,
+  AiRecognitionUpload,
+  GeneratedProgram,
+  RoutineGenerationRequest,
+} from './ai.js';
 import { ActivityImport, ActivityImportCreate, ActivityImportList, ActivityImportUpload } from './activity-import.js';
 import { AppleStatus, AppleTokenGrant } from './apple.js';
 import {
@@ -1036,6 +1044,85 @@ export const openApiDocument = createDocument(
             '503': problem(
               '`database_unavailable`, `auth_unavailable`, `ai_unavailable` (AI is switched off), or `ai_output_invalid` (the model gave no usable program for every training day; try again)',
             ),
+          },
+        },
+      },
+      '/v1/ai/nutrition/recognitions': {
+        post: {
+          operationId: 'createAiRecognition',
+          summary: 'Recognise a meal with AI',
+          description:
+            'From a description, a photo, or both. Without a photo the recognition is queued at once; with one, `PUT` the JPEG, PNG or WebP photo (at most 8 MiB) to `upload.url`, then submit. The worker estimates items with grams and nutrients and asks clarifying questions, in the user’s language; poll until `ready` or `failed`. The photo is deleted right after the recognition, and after 3 hours at most. Nothing is logged to the diary. Counts towards the daily AI quota. Needs the `health_data` and the AI nutrition consent.',
+          requestBody: { required: true, content: { 'application/json': { schema: AiRecognitionCreate } } },
+          responses: {
+            '201': json(
+              'The recognition, and the photo’s upload URL',
+              AiRecognitionUpload,
+              z.object({ 'Cache-Control': noStore }),
+            ),
+            '400': problem('`bad_request`: neither a description nor a photo, or a description too long'),
+            '403': problem(
+              '`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_nutrition` consent',
+            ),
+            ...authenticatedErrors,
+            '429': problem('`rate_limited`, or `ai_quota_exceeded`: today’s AI quota is used up'),
+            '503': problem(
+              '`database_unavailable`, `auth_unavailable`, `ai_unavailable` (AI is switched off) or `storage_unavailable`',
+            ),
+          },
+        },
+      },
+      '/v1/ai/nutrition/recognitions/{id}': {
+        get: {
+          operationId: 'getAiRecognition',
+          summary: 'An AI food recognition',
+          description: 'Poll while `pending`. Needs an active `health_data` consent.',
+          requestParams: { path: activityId },
+          responses: {
+            '200': json('The recognition', AiRecognition, z.object({ 'Cache-Control': noStore })),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            '404': problem('`not_found`'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/ai/nutrition/recognitions/{id}/submit': {
+        post: {
+          operationId: 'submitAiRecognition',
+          summary: 'Queue an uploaded meal photo for recognition',
+          description:
+            'Call after the upload. Idempotent: a recognition already submitted is returned as it is. Too late (over 2¼ hours after creating it) it fails with `upload_missing`; a photo that never arrived fails with `photo_missing`. Needs the `health_data` and the AI nutrition consent.',
+          requestParams: { path: activityId },
+          responses: {
+            '202': json('The recognition', AiRecognition, z.object({ 'Cache-Control': noStore })),
+            '403': problem(
+              '`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_nutrition` consent',
+            ),
+            '404': problem('`not_found`'),
+            ...authenticatedErrors,
+            '503': problem('`database_unavailable`, `auth_unavailable` or `ai_unavailable` (AI is switched off)'),
+          },
+        },
+      },
+      '/v1/ai/nutrition/recognitions/{id}/answers': {
+        post: {
+          operationId: 'answerAiRecognition',
+          summary: 'Answer the clarifying questions',
+          description:
+            'Queues the refinement: the worker refines the items with the answers (`refined` becomes true); poll until `ready`. Only while `answerable`; after a failed refinement, answering again retries it. Counts towards the daily AI quota. Needs the `health_data` and the AI nutrition consent.',
+          requestParams: { path: activityId },
+          requestBody: { required: true, content: { 'application/json': { schema: AiRecognitionAnswers } } },
+          responses: {
+            '202': json('The recognition, `pending`', AiRecognition, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: not valid answers, an unknown question or one answered twice'),
+            '403': problem(
+              '`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_nutrition` consent',
+            ),
+            '404': problem('`not_found`'),
+            '409': problem('`recognition_not_answerable`: no open questions (not ready, already answered, none asked)'),
+            ...authenticatedErrors,
+            '429': problem('`rate_limited`, or `ai_quota_exceeded`: today’s AI quota is used up'),
+            '503': problem('`database_unavailable`, `auth_unavailable` or `ai_unavailable` (AI is switched off)'),
           },
         },
       },
