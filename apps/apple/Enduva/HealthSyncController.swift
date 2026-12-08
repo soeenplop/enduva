@@ -43,6 +43,8 @@ final class HealthSyncController {
     @ObservationIgnored private var boundSessionId: UUID?
     @ObservationIgnored private var importer: HealthKitImporter?
     @ObservationIgnored private var engine: SyncEngine?
+    /// The account's cached catalog foods; closed and deleted when the session ends.
+    @ObservationIgnored private var foodCache: FoodCache?
     @ObservationIgnored private let healthStore: any HealthKitStoreProtocol
     /// Replaces the API sync transport (tests); nil uses the account session's API client.
     @ObservationIgnored private let syncTransport: (any SyncTransport)?
@@ -78,10 +80,13 @@ final class HealthSyncController {
         activities = []
         strength = nil
         nutrition = nil
+        let oldFoodCache = foodCache
+        foodCache = nil
         workoutMirror?.reset()
         liveActivity.invalidate()
         notice = nil
         if let oldImporter { await oldImporter.invalidate() }
+        await oldFoodCache?.close()
     }
 
     /// MainView's load: reads the profile and the consents for the session that is current when it starts, then sets
@@ -248,8 +253,10 @@ final class HealthSyncController {
         strength = makeStrength(
             engine: engine, search: APIExerciseSearch(client: client), accountId: accountId, session: session,
             auth: auth)
+        let foodCache = FoodCache(file: try? FoodCache.file(account: accountId))
+        self.foodCache = foodCache
         nutrition = NutritionModel(
-            diary: Diary(engine: engine, foods: FoodCache(file: try? FoodCache.file(account: accountId))),
+            diary: Diary(engine: engine, foods: foodCache),
             remote: APINutritionSource(client: client),
             sync: { [weak self] in await self?.sync(auth: auth) })
         return HealthKitImporter(

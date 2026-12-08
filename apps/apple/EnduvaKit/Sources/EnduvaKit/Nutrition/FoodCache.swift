@@ -5,6 +5,8 @@ import Foundation
 public actor FoodCache {
     private let file: URL?
     private var foods: [String: LoggableFood]
+    /// Set by `close()`: later writes are dropped, so a food request still in flight can't recreate the file.
+    private var closed = false
 
     /// `file` nil: in memory only (tests, fixtures).
     public init(file: URL?) {
@@ -22,11 +24,24 @@ public actor FoodCache {
 
     var fileURL: URL? { file }
 
+    /// Deletes an account's cache file, e.g. when the account is deleted. The open cache is closed by the session's
+    /// end (`close()`), so it can't write the file again.
+    public static func delete(account: UUID) {
+        if let file = try? file(account: account) { try? FileManager.default.removeItem(at: file) }
+    }
+
+    /// Forgets every food and deletes the file, for good: the session ended (sign-out, account switch or deletion).
+    public func close() {
+        closed = true
+        foods = [:]
+        if let file { try? FileManager.default.removeItem(at: file) }
+    }
+
     public func food(_ id: String) -> LoggableFood? { foods[id] }
 
     /// Keeps a catalog food; custom foods live in the sync store.
     public func remember(_ food: LoggableFood) {
-        guard food.source != .custom, foods[food.id] != food else { return }
+        guard !closed, food.source != .custom, foods[food.id] != food else { return }
         foods[food.id] = food
         guard let file, let data = try? JSONEncoder().encode(foods) else { return }
         try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])

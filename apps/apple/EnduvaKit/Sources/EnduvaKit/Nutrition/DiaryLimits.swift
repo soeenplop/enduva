@@ -13,11 +13,12 @@ public enum DiaryLimits {
     public static func isWater(_ ml: Double) -> Bool { ml > 0 && ml <= 5000 }
     public static func isWeight(_ kg: Double) -> Bool { kg >= 20 && kg <= 400 }
 
-    /// A label or name: 1 to `max` characters once trimmed, or nil (left out).
+    /// A label or name: 1 to `max` characters once trimmed, or nil (left out). Counted in UTF-16 code units, as the
+    /// API's Zod schemas count them: an emoji can take two.
     public static func isText(_ text: String?, max: Int) -> Bool {
         guard let text else { return true }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !trimmed.isEmpty && trimmed.count <= max
+        return !trimmed.isEmpty && trimmed.utf16.count <= max
     }
 
     /// Every known nutrient within its range: energy up to 100,000 kcal or 500,000 kJ, the rest up to 100 kg.

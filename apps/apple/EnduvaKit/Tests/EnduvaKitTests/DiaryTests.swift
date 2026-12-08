@@ -225,4 +225,27 @@ import Testing
         }
         #expect(try await engine.pendingCount() == 1)
     }
+
+    @Test func closingTheFoodCacheDeletesItsFileAndDropsLateWrites() async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "foods-\(UUID()).json")
+        let cache = FoodCache(file: file)
+        await cache.remember(bread)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        await cache.close()
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        // A food request still in flight at sign-out.
+        await cache.remember(bread)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        #expect(await cache.food(bread.id) == nil)
+        #expect(await FoodCache(file: file).food(bread.id) == nil)
+    }
+
+    @Test func textLimitsCountUTF16CodeUnitsLikeTheAPI() {
+        #expect(DiaryLimits.isText(String(repeating: "😀", count: 50), max: DiaryLimits.brandLength))
+        #expect(!DiaryLimits.isText(String(repeating: "😀", count: 51), max: DiaryLimits.brandLength))
+        let food = CustomFoodData(
+            name: "Bar", brand: String(repeating: "😀", count: 51), basis: .g, nutrients: DiaryNutrients(),
+            origin: .manual)
+        #expect(!DiaryLimits.isValid(food))
+    }
 }

@@ -76,8 +76,14 @@ struct DeleteAccountButton: View {
     private func delete() async {
         pending = true
         defer { pending = false }
-        // `deleted` and `signedOut` end the session: the app shows sign-in again.
-        if await auth.deleteAccount() == .unavailable { failed = true }
+        let account = auth.accountId
+        // `deleted` and `signedOut` end the session: the app shows sign-in again, and the session's end closes and
+        // deletes the open food cache. Its file goes here as well, in case no cache was open.
+        switch await auth.deleteAccount() {
+        case .unavailable: failed = true
+        case .deleted: if let account { FoodCache.delete(account: account) }
+        case .signedOut: break
+        }
     }
 }
 
