@@ -5,6 +5,7 @@ import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { card, primaryButton, secondaryButton } from '../components/form';
 import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
+import { BarcodeTextSearch } from '../nutrition/BarcodeTextSearch';
 import { foodQuery } from '../nutrition/queries';
 import { Attributions, formatAmount, nutrientRows, servingName } from '../nutrition/ui';
 import { m } from '../paraglide/messages.js';
@@ -41,11 +42,7 @@ function FoodPage() {
         <PageHeader id="food-title" title={m.food_detail_title()} actions={<BackLink />} />
         <div className={`${box} mx-auto flex w-full max-w-4xl flex-col items-start gap-3 p-4`}>
           <p className="text-muted">{source.data === 'off' ? m.food_barcode_not_found() : m.food_not_found()}</p>
-          {source.data === 'off' && (
-            <Link to="/nutrition/foods" search={{ q: params.ref }} className="font-semibold text-primary underline">
-              {m.food_barcode_search_text()}
-            </Link>
-          )}
+          {source.data === 'off' && <BarcodeTextSearch barcode={params.ref} />}
         </div>
       </>
     );
@@ -77,6 +74,11 @@ function FoodPage() {
         }
       />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+        {food.source === 'off' && (
+          <p className="text-small">
+            <BarcodeTextSearch barcode={food.ref} />
+          </p>
+        )}
         <section aria-labelledby="food-nutrients" className={card}>
           <h2 id="food-nutrients" className="mb-3 text-title font-bold">
             {food.basis === 'ml' ? m.food_nutrients_ml() : m.food_nutrients()}
