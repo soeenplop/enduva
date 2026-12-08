@@ -31,6 +31,16 @@ describe('nutrient snapshot', () => {
     expect(editedSnapshot(oneGram, 1, 100, food).protein).toBe(12.35);
   });
 
+  it('keeps the stored snapshot exactly when the amount stays, even if the food changed since logging', () => {
+    const logged = snapshot({ energyKcal: 149, protein: 12.3 }, 40);
+    const changedFood = { energyKcal: 180, protein: 9 };
+    // Moved to another meal: same amount, so the logged nutrients stay as they were.
+    expect(editedSnapshot(logged, 40, 40, changedFood)).toBe(logged);
+    expect(editedSnapshot(logged, 40, 40, changedFood)).toEqual({ ...logged, energyKcal: 59.6, protein: 4.92 });
+    // A new amount takes the food's current values.
+    expect(editedSnapshot(logged, 40, 80, changedFood).energyKcal).toBe(144);
+  });
+
   it('scales the stored snapshot when the food is gone, with two decimals keeping it close', () => {
     const oneGram = snapshot({ energyKcal: 149 }, 1);
     expect(editedSnapshot(oneGram, 1, 100, undefined).energyKcal).toBe(149);

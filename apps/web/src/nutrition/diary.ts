@@ -41,15 +41,20 @@ export function scaleNutrients(nutrients: Partial<Nutrients>, factor: number): N
 export const snapshot = (per100: Partial<Nutrients>, amount: number) => scaleNutrients(per100, amount / 100);
 
 /**
- * The snapshot of an entry whose amount changed: recomputed from its food's values per 100 g or ml while that food is
- * known (`per100`), else the stored snapshot scaled by the amounts.
+ * The snapshot of an edited entry. With the same amount (another meal, say) it stays exactly as stored: the snapshot is
+ * history, and the food may have changed since. A new amount (the serving count included, which sets the amount) is
+ * recomputed from the food's values per 100 g or ml while that food is known (`per100`), else the stored snapshot is
+ * scaled by the amounts.
  */
-export const editedSnapshot = (
+export function editedSnapshot(
   stored: Partial<Nutrients>,
   oldAmount: number,
   amount: number,
   per100: Partial<Nutrients> | undefined,
-): Nutrients => (per100 === undefined ? scaleNutrients(stored, amount / oldAmount) : snapshot(per100, amount));
+): Partial<Nutrients> {
+  if (amount === oldAmount) return stored;
+  return per100 === undefined ? scaleNutrients(stored, amount / oldAmount) : snapshot(per100, amount);
+}
 
 /** A food the diary can log: a catalog food or one of the user's custom foods, per 100 g or ml. */
 export interface LoggableFood {
