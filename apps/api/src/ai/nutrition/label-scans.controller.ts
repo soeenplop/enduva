@@ -1,0 +1,152 @@
+import { randomUUID } from 'node:crypto';
+
+import { Controller, Header, HttpCode, Inject, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
+import { seconds, Throttle } from '@nestjs/throttler';
+import { AI_RECOGNITION_MAX_PHOTO_BYTES, type NutritionLabel, type NutritionLabelScanUpload } from '@enduva/contracts';
+import type { Database, Transaction } from '@enduva/db';
+import { sql } from 'drizzle-orm';
+
+import { assertHealthDataConsent, hasActiveConsent } from '../../consent/consent.js';
+import { STORAGE } from '../../data-export/data-export.controller.js';
+import { DATABASE } from '../../db/database.js';
+import { type IdentifiedRequest, OwnTransactions, withRequestUser } from '../../db/request-transaction.js';
+import { ProblemException } from '../../problem/problem.js';
+import type { Storage } from '../../storage/storage.js';
+import { aiEgressAllowed } from '../egress.js';
+import { AI_FEATURES } from '../features.js';
+import type { ModelRegistry } from '../models.js';
+import { nutritionLabelPrompt } from '../prompts/nutrition-label.js';
+import { type AiEgress, AiOutputInvalid, runPrompt } from '../run.js';
+import { AI_DAILY_QUOTA, AI_MODELS } from '../tokens.js';
+import { lockAiQuota, withinQuota } from '../usage.js';
+import { stripImageMetadata } from './image-metadata.js';
+import { labelPhotoPath, labelResult } from './label.js';
+import { MEAL_PHOTO_BUCKET, MEAL_PHOTO_TYPES, sniffImage } from './recognition.js';
+
+/** Scans per client IP and minute, on top of the per-user daily AI quota. */
+const SCANS_PER_MINUTE = 10;
+/** Scans in flight per API instance: each holds a pooled connection for the model call (see routine generation). */
+const MAX_CONCURRENT_SCANS = 3;
+
+type Claims = NonNullable<IdentifiedRequest['claims']>;
+
+/**
+ * Nutrition label scans (#472): a photo of a nutrition facts table pre-fills the custom-food form. The photo takes the
+ * 3.8a path (a signed upload into `meal-photos/<user_id>/labels/<id>`, metadata stripped, sent once through the egress gate
+ * on the vision model, counted against the quota), but the read is synchronous like routine generation: the user
+ * waits on the form. The photo is deleted right after the read, whatever its outcome; the hourly sweep removes one
+ * that was never read. Nothing is stored: the client saves the custom food through the custom-food API.
+ */
+@Controller('ai/nutrition/label-scans')
+export class NutritionLabelScansController {
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    @Inject(AI_MODELS) private readonly models: ModelRegistry | undefined,
+    @Inject(AI_DAILY_QUOTA) private readonly quota: number,
+    @Inject(STORAGE) private readonly storage: Storage | undefined,
+  ) {}
+
+  /** The users with a read in flight on this instance. */
+  private readonly running = new Set<string>();
+
+  @Post()
+  @HttpCode(201)
+  @OwnTransactions()
+  @Header('Cache-Control', 'no-store')
+  async create(@Req() request: IdentifiedRequest): Promise<NutritionLabelScanUpload> {
+    const claims = this.claims(request);
+    const storage = this.services().storage;
+    await withRequestUser(this.db, claims, (tx) => this.assertCallable(tx));
+    const id = randomUUID();
+    const url = await storage.signUpload(MEAL_PHOTO_BUCKET, labelPhotoPath(claims.sub, id)).catch(() => {
+      throw new ProblemException('storage_unavailable');
+    });
+    return { id, upload: { url, maxBytes: AI_RECOGNITION_MAX_PHOTO_BYTES, contentTypes: [...MEAL_PHOTO_TYPES] } };
+  }
+
+  @Post(':id/read')
+  @HttpCode(200)
+  @OwnTransactions()
+  @Throttle({ default: { limit: SCANS_PER_MINUTE, ttl: seconds(60) } })
+  @Header('Cache-Control', 'no-store')
+  async read(@Req() request: IdentifiedRequest, @Param('id', new ParseUUIDPipe()) id: string): Promise<NutritionLabel> {
+    const claims = this.claims(request);
+    const services = this.services();
+    if (this.running.has(claims.sub) || this.running.size >= MAX_CONCURRENT_SCANS)
+      throw new ProblemException('rate_limited');
+    this.running.add(claims.sub);
+    const path = labelPhotoPath(claims.sub, id);
+    try {
+      return await this.run(claims, path, services);
+    } finally {
+      // Sent once at most, and kept no longer than the read. A failed removal is left to the sweep. The guard holds
+      // until the removal has settled, so a second read on this instance can't find the photo still there.
+      await services.storage.remove(MEAL_PHOTO_BUCKET, [path]).catch(() => undefined);
+      this.running.delete(claims.sub);
+    }
+  }
+
+  private async run(
+    claims: Claims,
+    path: string,
+    { models, storage }: { models: ModelRegistry; storage: Storage },
+  ): Promise<NutritionLabel> {
+    const locale = await withRequestUser(this.db, claims, async (tx) => {
+      await this.assertCallable(tx);
+      const { rows } = await tx.execute<{ locale: 'de' | 'en' }>(
+        sql`select locale from app.profiles where user_id = app.current_user_id()`,
+      );
+      return rows[0]?.locale ?? 'en';
+    });
+    const bytes = await storage.download(MEAL_PHOTO_BUCKET, path).catch(() => {
+      throw new ProblemException('storage_unavailable');
+    });
+    if (bytes === undefined) throw new ProblemException('not_found');
+    const mediaType = sniffImage(bytes);
+    const stripped = mediaType === undefined ? undefined : stripImageMetadata(bytes, mediaType);
+    if (mediaType === undefined || stripped === undefined) throw new ProblemException('unsupported_media_type');
+
+    // The call egresses in a transaction of the request's user that takes the quota lock and re-checks the quota,
+    // the account and both consents right before sending (as routine generation does).
+    const egress: AiEgress = (_userId, feature, fn) =>
+      withRequestUser(this.db, claims, async (tx) => {
+        await lockAiQuota(tx);
+        if (!(await withinQuota(tx, this.quota))) throw new ProblemException('ai_quota_exceeded');
+        return (await aiEgressAllowed(tx, feature)) ? fn(tx) : undefined;
+      });
+    let outcome;
+    try {
+      outcome = await runPrompt({ db: this.db, models, egress }, nutritionLabelPrompt, {
+        userId: claims.sub,
+        input: { photo: { data: stripped, mediaType } },
+        locale,
+      });
+    } catch (error) {
+      if (error instanceof AiOutputInvalid) throw new ProblemException('ai_output_invalid');
+      throw error;
+    }
+    if (outcome.status === 'unavailable') throw new ProblemException('ai_unavailable');
+    if (outcome.status === 'refused') throw new ProblemException('ai_consent_required');
+    return { ...labelResult(outcome.output), prompt: outcome.prompt, model: outcome.modelId };
+  }
+
+  private claims(request: IdentifiedRequest): Claims {
+    if (request.claims === undefined) throw new ProblemException('unauthorized');
+    return request.claims;
+  }
+
+  /** AI and Storage configured. */
+  private services(): { models: ModelRegistry; storage: Storage } {
+    if (this.models === undefined) throw new ProblemException('ai_unavailable');
+    if (this.storage === undefined) throw new ProblemException('storage_unavailable');
+    return { models: this.models, storage: this.storage };
+  }
+
+  /** Both consents the egress needs, and room in today's quota. */
+  private async assertCallable(tx: Transaction): Promise<void> {
+    await assertHealthDataConsent(tx);
+    if (!(await hasActiveConsent(tx, AI_FEATURES.nutrition_recognition.purpose)))
+      throw new ProblemException('ai_consent_required');
+    if (!(await withinQuota(tx, this.quota))) throw new ProblemException('ai_quota_exceeded');
+  }
+}

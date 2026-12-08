@@ -5398,6 +5398,278 @@ extension Components {
                 case origin
             }
         }
+        /// - Remark: Generated from `#/components/schemas/NutritionLabelScanUpload`.
+        public struct NutritionLabelScanUpload: Codable, Hashable, Sendable {
+            /// The scan; submit it after the upload
+            ///
+            /// - Remark: Generated from `#/components/schemas/NutritionLabelScanUpload/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/NutritionLabelScanUpload/upload`.
+            public struct uploadPayload: Codable, Hashable, Sendable {
+                /// Send the photo with `PUT` to this URL, as the raw body. Single use
+                ///
+                /// - Remark: Generated from `#/components/schemas/NutritionLabelScanUpload/upload/url`.
+                public var url: Swift.String
+                /// Largest photo Storage accepts
+                ///
+                /// - Remark: Generated from `#/components/schemas/NutritionLabelScanUpload/upload/maxBytes`.
+                public var maxBytes: Swift.Int
+                /// The `Content-Type`s Storage accepts
+                ///
+                /// - Remark: Generated from `#/components/schemas/NutritionLabelScanUpload/upload/contentTypes`.
+                public var contentTypes: [Swift.String]
+                /// Creates a new `uploadPayload`.
+                ///
+                /// - Parameters:
+                ///   - url: Send the photo with `PUT` to this URL, as the raw body. Single use
+                ///   - maxBytes: Largest photo Storage accepts
+                ///   - contentTypes: The `Content-Type`s Storage accepts
+                public init(
+                    url: Swift.String,
+                    maxBytes: Swift.Int,
+                    contentTypes: [Swift.String]
+                ) {
+                    self.url = url
+                    self.maxBytes = maxBytes
+                    self.contentTypes = contentTypes
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case url
+                    case maxBytes
+                    case contentTypes
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/NutritionLabelScanUpload/upload`.
+            public var upload: Components.Schemas.NutritionLabelScanUpload.uploadPayload
+            /// Creates a new `NutritionLabelScanUpload`.
+            ///
+            /// - Parameters:
+            ///   - id: The scan; submit it after the upload
+            ///   - upload:
+            public init(
+                id: Swift.String,
+                upload: Components.Schemas.NutritionLabelScanUpload.uploadPayload
+            ) {
+                self.id = id
+                self.upload = upload
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case upload
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/NutritionLabel`.
+        public struct NutritionLabel: Codable, Hashable, Sendable {
+            /// The product name as printed, if visible
+            ///
+            /// - Remark: Generated from `#/components/schemas/NutritionLabel/name`.
+            public var name: Swift.String?
+            /// The brand as printed, if visible
+            ///
+            /// - Remark: Generated from `#/components/schemas/NutritionLabel/brand`.
+            public var brand: Swift.String?
+            /// Whether the values are per 100 g or per 100 ml; `null` if the label doesn’t say
+            ///
+            /// - Remark: Generated from `#/components/schemas/NutritionLabel/basis`.
+            @frozen public enum basisPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case g = "g"
+                case ml = "ml"
+                case _empty = ""
+            }
+            /// Whether the values are per 100 g or per 100 ml; `null` if the label doesn’t say
+            ///
+            /// - Remark: Generated from `#/components/schemas/NutritionLabel/basis`.
+            public var basis: Components.Schemas.NutritionLabel.basisPayload?
+            /// Per 100 g or ml, as printed (or converted from a printed serving); `null`: not readable
+            ///
+            /// - Remark: Generated from `#/components/schemas/NutritionLabel/nutrients`.
+            public var nutrients: Components.Schemas.AiRecognitionNutrients
+            /// The serving size, if printed
+            ///
+            /// - Remark: Generated from `#/components/schemas/NutritionLabel/serving`.
+            public struct servingPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/NutritionLabel/serving/amount`.
+                public var amount: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/NutritionLabel/serving/unit`.
+                @frozen public enum unitPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case g = "g"
+                    case ml = "ml"
+                }
+                /// - Remark: Generated from `#/components/schemas/NutritionLabel/serving/unit`.
+                public var unit: Components.Schemas.NutritionLabel.servingPayload.unitPayload
+                /// Creates a new `servingPayload`.
+                ///
+                /// - Parameters:
+                ///   - amount:
+                ///   - unit:
+                public init(
+                    amount: Swift.Double,
+                    unit: Components.Schemas.NutritionLabel.servingPayload.unitPayload
+                ) {
+                    self.amount = amount
+                    self.unit = unit
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case amount
+                    case unit
+                }
+            }
+            /// The serving size, if printed
+            ///
+            /// - Remark: Generated from `#/components/schemas/NutritionLabel/serving`.
+            public var serving: Components.Schemas.NutritionLabel.servingPayload?
+            /// The barcode digits, if visible and a valid GTIN (EAN-8, UPC-A, EAN-13, GTIN-14)
+            ///
+            /// - Remark: Generated from `#/components/schemas/NutritionLabel/barcode`.
+            public var barcode: Swift.String?
+            /// The prompt that read it, `<id>@<version>`
+            ///
+            /// - Remark: Generated from `#/components/schemas/NutritionLabel/prompt`.
+            public var prompt: Swift.String
+            /// The model that read it
+            ///
+            /// - Remark: Generated from `#/components/schemas/NutritionLabel/model`.
+            public var model: Swift.String
+            /// Creates a new `NutritionLabel`.
+            ///
+            /// - Parameters:
+            ///   - name: The product name as printed, if visible
+            ///   - brand: The brand as printed, if visible
+            ///   - basis: Whether the values are per 100 g or per 100 ml; `null` if the label doesn’t say
+            ///   - nutrients: Per 100 g or ml, as printed (or converted from a printed serving); `null`: not readable
+            ///   - serving: The serving size, if printed
+            ///   - barcode: The barcode digits, if visible and a valid GTIN (EAN-8, UPC-A, EAN-13, GTIN-14)
+            ///   - prompt: The prompt that read it, `<id>@<version>`
+            ///   - model: The model that read it
+            public init(
+                name: Swift.String? = nil,
+                brand: Swift.String? = nil,
+                basis: Components.Schemas.NutritionLabel.basisPayload? = nil,
+                nutrients: Components.Schemas.AiRecognitionNutrients,
+                serving: Components.Schemas.NutritionLabel.servingPayload? = nil,
+                barcode: Swift.String? = nil,
+                prompt: Swift.String,
+                model: Swift.String
+            ) {
+                self.name = name
+                self.brand = brand
+                self.basis = basis
+                self.nutrients = nutrients
+                self.serving = serving
+                self.barcode = barcode
+                self.prompt = prompt
+                self.model = model
+            }
+            public enum CodingKeys: String, CodingKey {
+                case name
+                case brand
+                case basis
+                case nutrients
+                case serving
+                case barcode
+                case prompt
+                case model
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients`.
+        public struct AiRecognitionNutrients: Codable, Hashable, Sendable {
+            /// kcal
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/energyKcal`.
+            public var energyKcal: Swift.Double?
+            /// kJ
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/energyKj`.
+            public var energyKj: Swift.Double?
+            /// g
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/protein`.
+            public var protein: Swift.Double?
+            /// g
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/fat`.
+            public var fat: Swift.Double?
+            /// g
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/saturatedFat`.
+            public var saturatedFat: Swift.Double?
+            /// g
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/carbohydrate`.
+            public var carbohydrate: Swift.Double?
+            /// g
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/sugar`.
+            public var sugar: Swift.Double?
+            /// g
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/fibre`.
+            public var fibre: Swift.Double?
+            /// g
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/salt`.
+            public var salt: Swift.Double?
+            /// g, never estimated
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/water`.
+            public var water: Swift.Double?
+            /// g
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/alcohol`.
+            public var alcohol: Swift.Double?
+            /// Creates a new `AiRecognitionNutrients`.
+            ///
+            /// - Parameters:
+            ///   - energyKcal: kcal
+            ///   - energyKj: kJ
+            ///   - protein: g
+            ///   - fat: g
+            ///   - saturatedFat: g
+            ///   - carbohydrate: g
+            ///   - sugar: g
+            ///   - fibre: g
+            ///   - salt: g
+            ///   - water: g, never estimated
+            ///   - alcohol: g
+            public init(
+                energyKcal: Swift.Double? = nil,
+                energyKj: Swift.Double? = nil,
+                protein: Swift.Double? = nil,
+                fat: Swift.Double? = nil,
+                saturatedFat: Swift.Double? = nil,
+                carbohydrate: Swift.Double? = nil,
+                sugar: Swift.Double? = nil,
+                fibre: Swift.Double? = nil,
+                salt: Swift.Double? = nil,
+                water: Swift.Double? = nil,
+                alcohol: Swift.Double? = nil
+            ) {
+                self.energyKcal = energyKcal
+                self.energyKj = energyKj
+                self.protein = protein
+                self.fat = fat
+                self.saturatedFat = saturatedFat
+                self.carbohydrate = carbohydrate
+                self.sugar = sugar
+                self.fibre = fibre
+                self.salt = salt
+                self.water = water
+                self.alcohol = alcohol
+            }
+            public enum CodingKeys: String, CodingKey {
+                case energyKcal
+                case energyKj
+                case protein
+                case fat
+                case saturatedFat
+                case carbohydrate
+                case sugar
+                case fibre
+                case salt
+                case water
+                case alcohol
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/FavouriteFoodList`.
         public struct FavouriteFoodList: Codable, Hashable, Sendable {
             /// By name
@@ -6837,105 +7109,6 @@ extension Components {
                 case confidence
                 case nutrients
                 case matches
-            }
-        }
-        /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients`.
-        public struct AiRecognitionNutrients: Codable, Hashable, Sendable {
-            /// kcal
-            ///
-            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/energyKcal`.
-            public var energyKcal: Swift.Double?
-            /// kJ
-            ///
-            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/energyKj`.
-            public var energyKj: Swift.Double?
-            /// g
-            ///
-            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/protein`.
-            public var protein: Swift.Double?
-            /// g
-            ///
-            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/fat`.
-            public var fat: Swift.Double?
-            /// g
-            ///
-            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/saturatedFat`.
-            public var saturatedFat: Swift.Double?
-            /// g
-            ///
-            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/carbohydrate`.
-            public var carbohydrate: Swift.Double?
-            /// g
-            ///
-            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/sugar`.
-            public var sugar: Swift.Double?
-            /// g
-            ///
-            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/fibre`.
-            public var fibre: Swift.Double?
-            /// g
-            ///
-            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/salt`.
-            public var salt: Swift.Double?
-            /// g, never estimated
-            ///
-            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/water`.
-            public var water: Swift.Double?
-            /// g
-            ///
-            /// - Remark: Generated from `#/components/schemas/AiRecognitionNutrients/alcohol`.
-            public var alcohol: Swift.Double?
-            /// Creates a new `AiRecognitionNutrients`.
-            ///
-            /// - Parameters:
-            ///   - energyKcal: kcal
-            ///   - energyKj: kJ
-            ///   - protein: g
-            ///   - fat: g
-            ///   - saturatedFat: g
-            ///   - carbohydrate: g
-            ///   - sugar: g
-            ///   - fibre: g
-            ///   - salt: g
-            ///   - water: g, never estimated
-            ///   - alcohol: g
-            public init(
-                energyKcal: Swift.Double? = nil,
-                energyKj: Swift.Double? = nil,
-                protein: Swift.Double? = nil,
-                fat: Swift.Double? = nil,
-                saturatedFat: Swift.Double? = nil,
-                carbohydrate: Swift.Double? = nil,
-                sugar: Swift.Double? = nil,
-                fibre: Swift.Double? = nil,
-                salt: Swift.Double? = nil,
-                water: Swift.Double? = nil,
-                alcohol: Swift.Double? = nil
-            ) {
-                self.energyKcal = energyKcal
-                self.energyKj = energyKj
-                self.protein = protein
-                self.fat = fat
-                self.saturatedFat = saturatedFat
-                self.carbohydrate = carbohydrate
-                self.sugar = sugar
-                self.fibre = fibre
-                self.salt = salt
-                self.water = water
-                self.alcohol = alcohol
-            }
-            public enum CodingKeys: String, CodingKey {
-                case energyKcal
-                case energyKj
-                case protein
-                case fat
-                case saturatedFat
-                case carbohydrate
-                case sugar
-                case fibre
-                case salt
-                case water
-                case alcohol
             }
         }
         /// - Remark: Generated from `#/components/schemas/AiRecognitionMatch`.

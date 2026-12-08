@@ -4,6 +4,7 @@ import type { Env } from '../config/env.js';
 import { STORAGE } from '../data-export/data-export.controller.js';
 import { supabaseStorage } from '../storage/storage.js';
 import { openAiModels } from './models.js';
+import { NutritionLabelScansController } from './nutrition/label-scans.controller.js';
 import { AiRecognitionsController } from './nutrition/recognitions.controller.js';
 import { AI_DAILY_QUOTA, AI_MODELS } from './tokens.js';
 import { ActivityAnalysisController } from './training/analysis.controller.js';
@@ -18,9 +19,14 @@ export class AiModule {
     return {
       module: AiModule,
       global: true,
-      controllers: [ActivityAnalysisController, RoutineGenerationController, AiRecognitionsController],
+      controllers: [
+        ActivityAnalysisController,
+        RoutineGenerationController,
+        AiRecognitionsController,
+        NutritionLabelScansController,
+      ],
       providers: [
-        // Meal photos (task 3.8a); not exported, so the other modules keep their own.
+        // Meal and nutrition label photos (task 3.8a, #472); not exported, so the other modules keep their own.
         {
           provide: STORAGE,
           useValue:

@@ -112,6 +112,8 @@ describe('OpenAPI document', () => {
       'POST /v1/activity-imports',
       'POST /v1/activity-imports/{id}/cancel',
       'POST /v1/activity-imports/{id}/submit',
+      'POST /v1/ai/nutrition/label-scans',
+      'POST /v1/ai/nutrition/label-scans/{id}/read',
       'POST /v1/ai/nutrition/recognitions',
       'POST /v1/ai/nutrition/recognitions/{id}/answers',
       'POST /v1/ai/nutrition/recognitions/{id}/submit',

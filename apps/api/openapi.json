@@ -6156,6 +6156,214 @@
         }
       }
     },
+    "/v1/ai/nutrition/label-scans": {
+      "post": {
+        "operationId": "createNutritionLabelScan",
+        "summary": "Start reading a nutrition label from a photo",
+        "description": "`PUT` the JPEG, PNG or WebP photo of the nutrition facts table (at most 8 MiB) to `upload.url`, then read it. Checks the consents and the quota before the upload. Needs the `health_data` and the AI nutrition consent.",
+        "responses": {
+          "201": {
+            "description": "The scan’s upload URL",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NutritionLabelScanUpload"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_nutrition` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`, or `ai_quota_exceeded`: today’s AI quota is used up",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable`, `auth_unavailable`, `ai_unavailable` (AI is switched off) or `storage_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ai/nutrition/label-scans/{id}/read": {
+      "post": {
+        "operationId": "readNutritionLabelScan",
+        "summary": "Read an uploaded nutrition label",
+        "description": "Synchronous: the vision model reads the uploaded photo (up to a minute) and the photo is deleted right after, whatever the outcome; a second read finds no photo. Returns the name, brand, nutrients per 100 g or ml, serving size and barcode as far as they are readable, `null` otherwise. Nothing is saved: the client pre-fills the custom-food form with it. Counts towards the daily AI quota. Needs the `health_data` and the AI nutrition consent.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the label says",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NutritionLabel"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_nutrition` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no uploaded photo (never uploaded, already read, or older than 3 hours)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`unsupported_media_type`: the upload is not a JPEG, PNG or WebP image",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited` (a scan of the user still running, or the server busy), or `ai_quota_exceeded`: today’s AI quota is used up",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable`, `auth_unavailable`, `ai_unavailable` (AI is switched off), `storage_unavailable`, or `ai_output_invalid` (no usable answer; take a new photo)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/favourite-foods": {
       "get": {
         "operationId": "listFavouriteFoods",
@@ -17095,6 +17303,240 @@
           "origin"
         ]
       },
+      "NutritionLabelScanUpload": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The scan; submit it after the upload"
+          },
+          "upload": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "format": "uri",
+                "description": "Send the photo with `PUT` to this URL, as the raw body. Single use"
+              },
+              "maxBytes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Largest photo Storage accepts"
+              },
+              "contentTypes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The `Content-Type`s Storage accepts"
+              }
+            },
+            "required": [
+              "url",
+              "maxBytes",
+              "contentTypes"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "upload"
+        ]
+      },
+      "NutritionLabel": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "The product name as printed, if visible",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "brand": {
+            "description": "The brand as printed, if visible",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "basis": {
+            "description": "Whether the values are per 100 g or per 100 ml; `null` if the label doesn’t say",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "g",
+              "ml",
+              null
+            ]
+          },
+          "nutrients": {
+            "additionalProperties": false,
+            "description": "Per 100 g or ml, as printed (or converted from a printed serving); `null`: not readable",
+            "$ref": "#/components/schemas/AiRecognitionNutrients"
+          },
+          "serving": {
+            "description": "The serving size, if printed",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "amount": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "g",
+                  "ml"
+                ]
+              }
+            },
+            "required": [
+              "amount",
+              "unit"
+            ]
+          },
+          "barcode": {
+            "description": "The barcode digits, if visible and a valid GTIN (EAN-8, UPC-A, EAN-13, GTIN-14)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prompt": {
+            "type": "string",
+            "description": "The prompt that read it, `<id>@<version>`"
+          },
+          "model": {
+            "type": "string",
+            "description": "The model that read it"
+          }
+        },
+        "required": [
+          "name",
+          "brand",
+          "basis",
+          "nutrients",
+          "serving",
+          "barcode",
+          "prompt",
+          "model"
+        ]
+      },
+      "AiRecognitionNutrients": {
+        "type": "object",
+        "properties": {
+          "energyKcal": {
+            "description": "kcal",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "energyKj": {
+            "description": "kJ",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "protein": {
+            "description": "g",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "fat": {
+            "description": "g",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "saturatedFat": {
+            "description": "g",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "carbohydrate": {
+            "description": "g",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "sugar": {
+            "description": "g",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "fibre": {
+            "description": "g",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "salt": {
+            "description": "g",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "water": {
+            "description": "g, never estimated",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "alcohol": {
+            "description": "g",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          }
+        },
+        "required": [
+          "energyKcal",
+          "energyKj",
+          "protein",
+          "fat",
+          "saturatedFat",
+          "carbohydrate",
+          "sugar",
+          "fibre",
+          "salt",
+          "water",
+          "alcohol"
+        ]
+      },
       "FavouriteFoodList": {
         "type": "object",
         "properties": {
@@ -18401,112 +18843,6 @@
           "confidence",
           "nutrients",
           "matches"
-        ]
-      },
-      "AiRecognitionNutrients": {
-        "type": "object",
-        "properties": {
-          "energyKcal": {
-            "description": "kcal",
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0
-          },
-          "energyKj": {
-            "description": "kJ",
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0
-          },
-          "protein": {
-            "description": "g",
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0
-          },
-          "fat": {
-            "description": "g",
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0
-          },
-          "saturatedFat": {
-            "description": "g",
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0
-          },
-          "carbohydrate": {
-            "description": "g",
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0
-          },
-          "sugar": {
-            "description": "g",
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0
-          },
-          "fibre": {
-            "description": "g",
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0
-          },
-          "salt": {
-            "description": "g",
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0
-          },
-          "water": {
-            "description": "g, never estimated",
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0
-          },
-          "alcohol": {
-            "description": "g",
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0
-          }
-        },
-        "required": [
-          "energyKcal",
-          "energyKj",
-          "protein",
-          "fat",
-          "saturatedFat",
-          "carbohydrate",
-          "sugar",
-          "fibre",
-          "salt",
-          "water",
-          "alcohol"
         ]
       },
       "AiRecognitionMatch": {

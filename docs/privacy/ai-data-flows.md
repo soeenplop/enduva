@@ -60,6 +60,22 @@ output twice, or a provider error) may leave no row.
   in the catalog and the user's own custom foods; matching sends nothing to the model. Removed with the account and included in the data export (a photo still in
   the bucket, too).
 
+## Nutrition label scans (#472)
+
+- **Consent:** `health_data` + `ai_nutrition`.
+- **When:** in the API, synchronously, when the user picks "From photo" on the custom-food form
+  (`POST /v1/ai/nutrition/label-scans`, upload, `…/{id}/read`), within the daily AI quota. The quota, the account and
+  both consents are checked before the photo is read and again right before the call.
+- **Sent:** the user's language and the photo of the package's nutrition label (JPEG, PNG or WebP, at most 8 MiB),
+  metadata stripped as for food recognition. Sent once: invalid output is not retried.
+- **Not sent:** anything else: no diary, body, account or profile data.
+- **Photo retention:** the photo goes to the private `meal-photos` bucket (`<user_id>/labels/<id>`) through a single-use signed URL and is deleted
+  right after the read, whatever its outcome (also when a check refuses it, unread). The worker's hourly sweep deletes
+  any meal photo older than 3 hours (a photo never read). Photos are not backed up.
+- **Barcode:** on the web the barcode is decoded in the browser (`BarcodeDetector`, where available); its digits go
+  only to the catalog lookup (`GET /v1/foods/off/{barcode}`), which fetches unknown products from Open Food Facts.
+- **Stored:** nothing but the usage record. The values only pre-fill the form; the user saves the custom food.
+
 ## Progression suggestions (task 2.11)
 
 No AI: `GET /v1/routines/{id}/progression` applies double progression (packages/domain) to the last finished workout
