@@ -25,17 +25,19 @@ done
 # Hold back every migration production hasn't applied, and the seeds: seed.sql needs the roles of the first migration,
 # and the fixtures in supabase/seeds/ are written for the candidate's schema, not production's.
 held="$(mktemp -d)"
+# Puts back whatever has been moved so far, so it is safe at any point, including after a partial move.
 restore() {
-  find "$held" -maxdepth 1 -name '*.sql' -exec mv {} supabase/migrations/ \; && mv -f "$held/seed" supabase/seed.sql \
-    && mv "$held/seeds" supabase/seeds
+  find "$held" -maxdepth 1 -name '*.sql' -exec mv {} supabase/migrations/ \;
+  if [ -e "$held/seed" ]; then mv -f "$held/seed" supabase/seed.sql; fi
+  if [ -e "$held/seeds" ]; then mv "$held/seeds" supabase/seeds; fi
 }
+trap restore EXIT
 mv supabase/seed.sql "$held/seed"
 mv supabase/seeds "$held/seeds"
 for file in supabase/migrations/*.sql; do
   version="$(basename "$file" | cut -d_ -f1)"
   grep -qx "$version" "$BASELINE" || mv "$file" "$held/"
 done
-trap restore EXIT
 
 echo "Replaying the production history: $(wc -l <"$BASELINE" | tr -d ' ') migration(s)."
 pnpm --filter @enduva/db db:keys

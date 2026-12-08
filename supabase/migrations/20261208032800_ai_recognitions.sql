@@ -14,6 +14,7 @@ CREATE TABLE "app"."ai_recognitions" (
 	"model_id" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"requested_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"claimed_at" timestamp with time zone,
 	"completed_at" timestamp with time zone,
 	CONSTRAINT "ai_recognitions_status_check" CHECK ("app"."ai_recognitions"."status" in ('awaiting_upload', 'pending', 'ready', 'failed')),
 	CONSTRAINT "ai_recognitions_error_check" CHECK ("app"."ai_recognitions"."error" is null or "app"."ai_recognitions"."error" in ('upload_missing', 'photo_missing', 'invalid_photo', 'consent_required', 'output_invalid', 'internal_error')),

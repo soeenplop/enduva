@@ -2947,7 +2947,7 @@
             }
           },
           "400": {
-            "description": "`bad_request`: invalid id or body",
+            "description": "`bad_request`: invalid id or body, or a changed `source` or `externalId`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2987,6 +2987,16 @@
           },
           "404": {
             "description": "`not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`already_exists`: another value has this HealthKit sample id",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3138,6 +3148,429 @@
           },
           "428": {
             "description": "`precondition_required`: `If-Match` is missing",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/nutrition/goal": {
+      "get": {
+        "operationId": "getNutritionGoal",
+        "summary": "The user’s nutrition goal",
+        "responses": {
+          "200": {
+            "description": "The goal",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NutritionGoal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no goal set yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putNutritionGoal",
+        "summary": "Set or replace the user’s nutrition goal",
+        "description": "Replaces the whole goal; the last write wins. Health data: needs the `health_data` consent.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NutritionGoalData"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The stored goal",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NutritionGoal"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid body",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteNutritionGoal",
+        "summary": "Remove the user’s nutrition goal",
+        "description": "Works without consent.",
+        "responses": {
+          "204": {
+            "description": "Removed",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no goal set",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/nutrition/targets": {
+      "get": {
+        "operationId": "getNutritionTargets",
+        "summary": "The day’s kcal and macro targets",
+        "description": "Computed per request from the goal, the profile (sex, birth date, height), the latest weight and body fat on or before the day (body metrics) and the active energy of the day’s activities and strength workouts, so it changes when one of them does. A HealthKit activity that is the same HealthKit workout as a strength workout counts once. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "schema": {
+              "description": "The local day; today in the profile’s time zone if left out",
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "description": "The local day; today in the profile’s time zone if left out"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The targets",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NutritionTargets"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid date",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5066,6 +5499,15 @@
           },
           "429": {
             "description": "`rate_limited`: too many requests (with `Retry-After`), or the user’s live Open Food Facts lookups are used up for a minute and the barcode isn’t cached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait, on too many requests",
+                "schema": {
+                  "description": "Seconds to wait, on too many requests",
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12930,6 +13372,91 @@
           "healthkit"
         ]
       },
+      "NutritionGoalData": {
+        "type": "object",
+        "properties": {
+          "goal": {
+            "$ref": "#/components/schemas/NutritionGoalType"
+          },
+          "paceKgPerWeek": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Weight change per week in kg, a magnitude; ignored for `maintain`"
+          },
+          "activityLevel": {
+            "$ref": "#/components/schemas/NutritionActivityLevel"
+          },
+          "dynamicMode": {
+            "$ref": "#/components/schemas/NutritionDynamicMode"
+          },
+          "trainingEnergyFactor": {
+            "default": null,
+            "description": "Share of training energy added in `partial` mode; null is 0.5",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "proteinGPerKg": {
+            "default": null,
+            "description": "Custom protein in g per kg body weight; null is 1.8",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0.5,
+            "maximum": 4
+          },
+          "fatShare": {
+            "default": null,
+            "description": "Custom share of kcal from fat; null is 0.3",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0.1,
+            "maximum": 0.6
+          }
+        },
+        "required": [
+          "goal",
+          "paceKgPerWeek",
+          "activityLevel",
+          "dynamicMode"
+        ],
+        "additionalProperties": false
+      },
+      "NutritionGoalType": {
+        "type": "string",
+        "enum": [
+          "lose",
+          "maintain",
+          "gain"
+        ]
+      },
+      "NutritionActivityLevel": {
+        "type": "string",
+        "enum": [
+          "sedentary",
+          "light",
+          "moderate",
+          "active",
+          "very_active"
+        ],
+        "description": "Daily life, with exercise (dynamic mode off) or without it"
+      },
+      "NutritionDynamicMode": {
+        "type": "string",
+        "enum": [
+          "off",
+          "partial",
+          "full"
+        ],
+        "description": "How the day’s training energy enters the target: `off` not at all (the activity level includes exercise), `partial` scaled by `trainingEnergyFactor` (default 0.5), `full` completely"
+      },
       "ActivitySport": {
         "type": "string",
         "enum": [
@@ -13957,7 +14484,7 @@
           },
           "externalId": {
             "default": null,
-            "description": "The HealthKit sample UUID, required for `healthkit` and null for `manual`. One value per sample, also after a delete: a second one is rejected.",
+            "description": "The HealthKit sample UUID, required for `healthkit` and null for `manual`, stored in lower case. One value per sample, also after a delete: a second one is rejected. The source and sample id are fixed at create.",
             "type": [
               "string",
               "null"
@@ -14883,7 +15410,7 @@
           },
           "externalId": {
             "default": null,
-            "description": "The HealthKit sample UUID, required for `healthkit` and null for `manual`. One value per sample, also after a delete: a second one is rejected.",
+            "description": "The HealthKit sample UUID, required for `healthkit` and null for `manual`, stored in lower case. One value per sample, also after a delete: a second one is rejected. The source and sample id are fixed at create.",
             "type": [
               "string",
               "null"
@@ -14943,6 +15470,192 @@
           "date",
           "value",
           "trend"
+        ]
+      },
+      "NutritionGoal": {
+        "type": "object",
+        "properties": {
+          "goal": {
+            "$ref": "#/components/schemas/NutritionGoalType"
+          },
+          "paceKgPerWeek": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Weight change per week in kg, a magnitude; ignored for `maintain`"
+          },
+          "activityLevel": {
+            "$ref": "#/components/schemas/NutritionActivityLevel"
+          },
+          "dynamicMode": {
+            "$ref": "#/components/schemas/NutritionDynamicMode"
+          },
+          "trainingEnergyFactor": {
+            "default": null,
+            "description": "Share of training energy added in `partial` mode; null is 0.5",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "proteinGPerKg": {
+            "default": null,
+            "description": "Custom protein in g per kg body weight; null is 1.8",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0.5,
+            "maximum": 4
+          },
+          "fatShare": {
+            "default": null,
+            "description": "Custom share of kcal from fat; null is 0.3",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0.1,
+            "maximum": 0.6
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "goal",
+          "paceKgPerWeek",
+          "activityLevel",
+          "dynamicMode",
+          "trainingEnergyFactor",
+          "proteinGPerKg",
+          "fatShare",
+          "updatedAt"
+        ]
+      },
+      "NutritionTargets": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NutritionTargetInput"
+            },
+            "description": "Empty exactly when `target` is there"
+          },
+          "target": {
+            "description": "Left out while anything is `missing`",
+            "$ref": "#/components/schemas/DailyNutritionTarget"
+          },
+          "weightKg": {
+            "description": "The latest weight on or before the day",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "bodyFatPercent": {
+            "description": "The latest body fat on or before the day; switches BMR to Katch–McArdle",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "trainingSessions": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Activities and workouts of the day with an energy value"
+          }
+        },
+        "required": [
+          "date",
+          "missing",
+          "weightKg",
+          "bodyFatPercent",
+          "trainingSessions"
+        ]
+      },
+      "NutritionTargetInput": {
+        "type": "string",
+        "enum": [
+          "goal",
+          "birth_date",
+          "height",
+          "weight"
+        ]
+      },
+      "DailyNutritionTarget": {
+        "type": "object",
+        "properties": {
+          "totalKcal": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The day’s target: `baseKcal + trainingKcalAdded`"
+          },
+          "baseKcal": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "TDEE plus the goal’s daily delta, never below BMR or the minimum intake"
+          },
+          "bmrKcal": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "trainingKcal": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Active energy of the day’s activities and strength workouts"
+          },
+          "trainingKcalAdded": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The part of `trainingKcal` the dynamic mode adds"
+          },
+          "proteinG": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "fatG": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "carbsG": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "proteinCapped": {
+            "type": "boolean",
+            "description": "The custom protein target alone exceeded `totalKcal`, so protein was cut to fill `totalKcal` (fat and carbs 0). The macros never add up to more than `totalKcal`"
+          }
+        },
+        "required": [
+          "totalKcal",
+          "baseKcal",
+          "bmrKcal",
+          "trainingKcal",
+          "trainingKcalAdded",
+          "proteinG",
+          "fatG",
+          "carbsG",
+          "proteinCapped"
         ]
       },
       "ActivityList": {

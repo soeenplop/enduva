@@ -17,7 +17,9 @@ export const bodyMeasurementKinds = ['waist', 'hip', 'chest', 'neck', 'upper_arm
 export const bodyMetricKinds = ['weight', 'body_fat', ...bodyMeasurementKinds] as const;
 export const bodyMetricSources = ['manual', 'healthkit'] as const;
 
-/** One measured value. A HealthKit sample is stored once: `(source, external_id)` is unique, tombstones included. */
+/**
+ * One measured value. A HealthKit sample is stored once: `(source, lower(external_id))` is unique, tombstones included.
+ */
 export const bodyMetrics = app.table(
   'body_metrics',
   {
@@ -45,7 +47,8 @@ export const bodyMetrics = app.table(
       .on(t.deletedAt)
       .where(sql`${t.deletedAt} is not null`),
     index('body_metrics_trend_idx').on(t.userId, t.kind, t.measuredAt),
-    uniqueIndex('body_metrics_external_id_key').on(t.userId, t.source, t.externalId),
+    // Case-insensitive: older HealthKit sample ids may be stored in upper case, new ones come in lower case.
+    uniqueIndex('body_metrics_external_id_key').on(t.userId, t.source, sql`lower(${t.externalId})`),
     check('body_metrics_kind_check', sql`${t.kind} in (${inList(bodyMetricKinds)})`),
     check(
       'body_metrics_value_check',

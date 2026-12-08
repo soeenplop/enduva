@@ -1,114 +1,384 @@
-import type { FoodLocale, FoodSummary } from '@enduva/api-client';
+import type { DailyNutritionTarget, DiaryDay, DiaryEntry, DiaryMeal, DiaryTotals } from '@enduva/api-client';
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect } from '@tanstack/react-router';
+import { useState } from 'react';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
-import { controlClass, secondaryButton } from '../components/form';
+import { card, controlClass, primaryButton, secondaryButton } from '../components/form';
+import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
-import { isGtin } from '../nutrition/gtin';
-import { foodSearchQuery } from '../nutrition/queries';
-import { Attributions, kcalPer100 } from '../nutrition/ui';
+import { addDays, isDay, meals } from '../nutrition/diary';
+import { addWater, removeEntry, removeWater } from '../nutrition/diary.functions';
+import {
+  ConsentRequired,
+  formatDay,
+  grams,
+  kcal,
+  mealName,
+  NutritionTabs,
+  useToday,
+  writeErrorText,
+} from '../nutrition/DiaryUi';
+import { diaryDayQuery, loaded, targetsQuery } from '../nutrition/queries';
+import { MissingInputs } from '../nutrition/Targets';
+import { formatAmount, servingName } from '../nutrition/ui';
+import { type Status, useWrite } from '../nutrition/write';
+import type { Outcome } from '../strength/outcome';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
 
-interface FoodSearch {
+interface DaySearch {
+  readonly date?: string;
+  /** Only from food-search links made before the search moved to /nutrition/foods; redirected there. */
   readonly q?: string;
 }
 
-const validateSearch = (search: Record<string, unknown>): FoodSearch => {
-  const q = typeof search['q'] === 'string' ? search['q'].trim().slice(0, 100) : '';
-  return q === '' ? {} : { q };
-};
-
 export const Route = createFileRoute('/nutrition/')({
-  validateSearch,
-  head: () => ({ meta: [{ title: `${m.nutrition_title()} · ${m.meta_title()}` }] }),
-  component: FoodSearchPage,
+  validateSearch: (search: Record<string, unknown>): DaySearch => {
+    const q = typeof search['q'] === 'string' ? search['q'].trim().slice(0, 100) : '';
+    return { ...(isDay(search['date']) && { date: search['date'] }), ...(q !== '' && { q }) };
+  },
+  beforeLoad: ({ search }) => {
+    if (search.q !== undefined) throw redirect({ to: '/nutrition/foods', search: { q: search.q }, replace: true });
+  },
+  head: () => ({ meta: [{ title: `${m.diary_title()} · ${m.meta_title()}` }] }),
+  component: DiaryPage,
 });
 
-/**
- * The food search (tasks 3.1, 3.2): the catalog's datasets in de/en, with their attribution; a valid GTIN barcode
- * looks the product up; anything else, numeric names included, is a text search. The diary comes in 3.6.
- */
-function FoodSearchPage() {
+/** The daily targets (task 3.5) the totals are shown against. */
+type DayTargets = Record<'energyKcal' | 'protein' | 'carbohydrate' | 'fat', number>;
+
+const dayTargets = (target: DailyNutritionTarget): DayTargets => ({
+  energyKcal: target.totalKcal,
+  protein: target.proteinG,
+  carbohydrate: target.carbsG,
+  fat: target.fatG,
+});
+
+/** The diary (task 3.6): one day's meals, water and totals, with day navigation. */
+function DiaryPage() {
   const { userId } = Route.useRouteContext();
-  const { q } = Route.useSearch();
-  const navigate = useNavigate();
+  const today = useToday();
+  const date = Route.useSearch().date ?? today;
   return (
     <>
-      <PageHeader id="nutrition-title" title={m.nutrition_title()} subtitle={m.foods_subtitle()} />
+      <PageHeader
+        id="diary-title"
+        title={m.diary_title()}
+        subtitle={date === null ? undefined : formatDay(date)}
+        actions={
+          date !== null && (
+            <Link to="/nutrition/add" search={{ date, meal: 'snack' }} className={`${primaryButton} min-h-11 gap-2`}>
+              <Icon name="add" size={18} />
+              {m.diary_add_food()}
+            </Link>
+          )
+        }
+      />
+      <NutritionTabs />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
-        <form
-          key={q ?? ''}
-          role="search"
-          aria-label={m.foods_search_label()}
-          className={`${box} flex flex-wrap items-end gap-3 p-4`}
-          onSubmit={(event) => {
-            event.preventDefault();
-            const search = validateSearch(Object.fromEntries(new FormData(event.currentTarget)));
-            if (search.q !== undefined && isGtin(search.q)) {
-              void navigate({ to: '/nutrition/foods/$source/$ref', params: { source: 'off', ref: search.q } });
-              return;
-            }
-            void navigate({ to: '/nutrition', search, replace: true });
-          }}
-        >
-          <label className="flex min-w-48 flex-1 flex-col gap-1 text-small font-semibold">
-            {m.foods_search()}
-            <input type="search" name="q" defaultValue={q ?? ''} className={controlClass} />
-          </label>
-          <button type="submit" className={`${secondaryButton} h-11`}>
-            {m.foods_search_submit()}
-          </button>
-        </form>
-        {q === undefined ? (
-          <p className="text-muted">{m.foods_hint()}</p>
+        {date === null ? (
+          <p className="text-muted">{m.foods_loading()}</p>
         ) : (
-          <Results userId={userId} locale={getLocale()} q={q} />
+          <>
+            <DayNav date={date} today={today} />
+            <Day userId={userId} date={date} />
+          </>
         )}
       </div>
     </>
   );
 }
 
-function Results({ userId, locale, q }: Readonly<{ userId: string; locale: FoodLocale; q: string }>) {
-  const query = useQuery(foodSearchQuery(userId, locale, q));
-  useAccountGuard([query.data], `/nutrition?q=${encodeURIComponent(q)}`);
-  if (query.isError) return <LoadError message={m.foods_error()} onRetry={() => void query.refetch()} />;
-  if (query.isPending) return <p className="text-muted">{m.foods_loading()}</p>;
-  const result = typeof query.data === 'object' && query.data !== null ? query.data : undefined;
-  const items = result?.items ?? [];
+function DayNav({ date, today }: Readonly<{ date: string; today: string | null }>) {
+  const navLink = `${secondaryButton} size-11 p-0`;
   return (
-    <section aria-label={m.foods_list_label()} className="flex flex-col gap-3">
-      {items.length === 0 ? (
-        <p className={`${box} p-4 text-muted`}>{m.foods_empty()}</p>
-      ) : (
-        <ul className={`${box} divide-y divide-border`}>
-          {items.map((food) => (
-            <FoodRow key={`${food.source}:${food.ref}`} food={food} />
-          ))}
-        </ul>
+    <nav aria-label={m.diary_day_nav()} className={`${box} flex flex-wrap items-center gap-3 p-3`}>
+      <Link
+        to="/nutrition"
+        search={{ date: addDays(date, -1) }}
+        className={navLink}
+        aria-label={m.diary_previous_day()}
+      >
+        <Icon name="chevronLeft" />
+      </Link>
+      <h2 className="min-w-40 flex-1 text-center text-lead font-bold" aria-live="polite">
+        {date === today ? m.diary_today() : formatDay(date)}
+      </h2>
+      <Link to="/nutrition" search={{ date: addDays(date, 1) }} className={navLink} aria-label={m.diary_next_day()}>
+        <Icon name="chevronRight" />
+      </Link>
+      {date !== today && today !== null && (
+        <Link to="/nutrition" search={{ date: today }} className={`${secondaryButton} min-h-11`}>
+          {m.diary_today()}
+        </Link>
       )}
-      <Attributions attributions={result?.attributions ?? []} />
+    </nav>
+  );
+}
+
+function Day({ userId, date }: Readonly<{ userId: string; date: string }>) {
+  const query = useQuery(diaryDayQuery(userId, date));
+  useAccountGuard([query.data], `/nutrition?date=${date}`);
+  if (query.isError) return <LoadError message={m.diary_error()} onRetry={() => void query.refetch()} />;
+  if (query.data === 'consent_required') return <ConsentRequired text={m.diary_consent()} />;
+  const day = loaded(query.data);
+  if (day === undefined) return <p className="text-muted">{m.foods_loading()}</p>;
+  return (
+    <>
+      <Totals userId={userId} date={date} totals={day.totals} />
+      {meals.map((meal) => (
+        <Meal key={meal} userId={userId} date={date} meal={meal} entries={day.entries.filter((e) => e.meal === meal)} />
+      ))}
+      <Water userId={userId} day={day} />
+    </>
+  );
+}
+
+const totalRows = [
+  { key: 'energyKcal', label: m.nutrient_energy, format: kcal },
+  { key: 'protein', label: m.nutrient_protein, format: grams },
+  { key: 'carbohydrate', label: m.nutrient_carbohydrate, format: grams },
+  { key: 'fat', label: m.nutrient_fat, format: grams },
+] as const;
+
+/**
+ * The day's sums against the day's targets, with how much of each is reached; while the targets can't be computed,
+ * what is missing for them, with where to add it.
+ */
+function Totals({ userId, date, totals }: Readonly<{ userId: string; date: string; totals: DiaryTotals }>) {
+  const query = useQuery(targetsQuery(userId, date));
+  const answer = loaded(query.data);
+  const target = answer?.target;
+  const targets = target === undefined ? undefined : dayTargets(target);
+  return (
+    <section aria-labelledby="diary-totals" className={`${card} flex flex-col gap-3`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="diary-totals" className="text-lead font-bold">
+          {m.diary_totals()}
+        </h2>
+        <Link to="/nutrition/goal" className="text-small font-semibold text-primary underline">
+          {m.goal_link()}
+        </Link>
+      </div>
+      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        {totalRows.map(({ key, label, format }) => {
+          const goal = targets?.[key];
+          const value = totals[key] ?? 0;
+          return (
+            <div key={key} data-total={key} className="flex flex-col gap-1">
+              <dt className="text-small text-muted">{label()}</dt>
+              <dd className="font-headline text-lead font-bold tabular-nums">{format(totals[key])}</dd>
+              {goal !== undefined && (
+                <dd className="flex flex-col gap-1 text-small text-muted">
+                  {m.diary_of_target({ target: format(goal) })}
+                  {/* A zero target (carbs and fat when protein is capped) has no share to show; the text says it. */}
+                  {goal > 0 && (
+                    <progress
+                      className="h-1.5 w-full appearance-none overflow-hidden rounded-full bg-surface-strong [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-surface-strong [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary"
+                      max={goal}
+                      value={Math.min(value, goal)}
+                      aria-label={m.diary_target_progress({
+                        nutrient: label(),
+                        percent: Math.round((value / goal) * 100),
+                      })}
+                    />
+                  )}
+                </dd>
+              )}
+            </div>
+          );
+        })}
+      </dl>
+      {target !== undefined && target.trainingKcalAdded > 0 && (
+        <p className="text-small text-muted">
+          {m.diary_target_training({ kcal: formatAmount(target.trainingKcalAdded, 'kcal') })}
+        </p>
+      )}
+      {target?.proteinCapped === true && <p className="text-small text-warning">{m.goal_protein_capped()}</p>}
+      {answer !== undefined && target === undefined && <MissingInputs missing={answer.missing} />}
+      {query.isError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-small">
+          <p className="text-danger">{m.diary_targets_error()}</p>
+          <button
+            type="button"
+            className="rounded-md border border-border px-3 py-1 font-semibold hover:bg-surface-muted"
+            onClick={() => void query.refetch()}
+          >
+            {m.endurance_retry()}
+          </button>
+        </div>
+      )}
     </section>
   );
 }
 
-function FoodRow({ food }: Readonly<{ food: FoodSummary }>) {
+/** "150 g" or "2 × 1 slice (90 g)"; a quick-add has no amount. */
+function amountText(entry: DiaryEntry) {
+  if (entry.amount === null || entry.amount === undefined) return undefined;
+  const unit = entry.amountUnit ?? 'g';
+  const base = `${formatAmount(entry.amount, unit)} ${unit}`;
+  if (entry.servingUnit === null || entry.servingUnit === undefined || entry.servingCount == null) return base;
+  return `${formatAmount(entry.servingCount, 'g')} × ${servingName[entry.servingUnit]()} (${base})`;
+}
+
+function Meal({
+  userId,
+  date,
+  meal,
+  entries,
+}: Readonly<{ userId: string; date: string; meal: DiaryMeal; entries: readonly DiaryEntry[] }>) {
+  const id = `meal-${meal}`;
+  const sum = entries.reduce((total, e) => total + (e.nutrients.energyKcal ?? 0), 0);
   return (
-    <li>
+    <section aria-labelledby={id} className={card}>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 id={id} className="text-lead font-bold">
+          {mealName[meal]()}
+        </h2>
+        <div className="flex items-center gap-3">
+          {entries.length > 0 && <span className="text-small text-muted tabular-nums">{kcal(sum)}</span>}
+          <Link
+            to="/nutrition/add"
+            search={{ date, meal }}
+            className={`${secondaryButton} min-h-11 gap-1`}
+            aria-label={m.diary_add_to_meal({ meal: mealName[meal]() })}
+          >
+            <Icon name="add" size={18} />
+            {m.diary_add()}
+          </Link>
+        </div>
+      </div>
+      {entries.length === 0 ? (
+        <p className="text-small text-muted">{m.diary_meal_empty()}</p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {entries.map((entry) => (
+            <EntryRow key={entry.id} userId={userId} date={date} entry={entry} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function EntryRow({ userId, date, entry }: Readonly<{ userId: string; date: string; entry: DiaryEntry }>) {
+  const write = useWrite(['diary', userId], `/nutrition?date=${date}`);
+  const [state, setState] = useState<Status>('idle');
+  const name = entry.name ?? m.diary_quick_add();
+  const amount = amountText(entry);
+  async function remove() {
+    setState('pending');
+    const result = await write(removeEntry({ data: { userId, id: entry.id, version: entry.version } }));
+    setState(result.ok || result.error === 'not_found' ? 'idle' : { error: writeErrorText(result.error) });
+  }
+  return (
+    <li className="flex flex-wrap items-center gap-3 py-2" data-entry={entry.id}>
       <Link
-        to="/nutrition/foods/$source/$ref"
-        params={{ source: food.source, ref: food.ref }}
-        className="flex min-h-14 items-center justify-between gap-4 px-4 py-2 hover:bg-surface-muted"
+        to="/nutrition/entries/$entryId"
+        params={{ entryId: entry.id }}
+        className="flex min-h-11 min-w-0 flex-1 flex-col justify-center hover:underline"
       >
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate font-semibold">{food.name}</span>
-          {food.brand !== null && <span className="truncate text-small text-muted">{food.brand}</span>}
-        </span>
-        {food.energyKcal !== null && (
-          <span className="shrink-0 text-small text-muted">{kcalPer100(food.energyKcal, food.basis)}</span>
-        )}
+        <span className="truncate font-semibold">{name}</span>
+        {amount !== undefined && <span className="truncate text-small text-muted">{amount}</span>}
       </Link>
+      <span className="shrink-0 tabular-nums">{kcal(entry.nutrients.energyKcal ?? null)}</span>
+      <button
+        type="button"
+        className={`${secondaryButton} size-11 p-0`}
+        aria-label={m.diary_delete_entry({ name })}
+        disabled={state === 'pending'}
+        onClick={() => void remove()}
+      >
+        <Icon name="delete" size={18} />
+      </button>
+      {typeof state === 'object' && (
+        <p role="alert" className="w-full text-small text-danger">
+          {state.error}
+        </p>
+      )}
     </li>
+  );
+}
+
+const waterSteps = [250, 500] as const;
+
+function Water({ userId, day }: Readonly<{ userId: string; day: DiaryDay }>) {
+  const write = useWrite(['diary', userId], `/nutrition?date=${day.date}`);
+  const [error, setError] = useState<string>();
+  const [pending, setPending] = useState(false);
+  async function run(call: Promise<Outcome<true>>) {
+    setPending(true);
+    const result = await write(call);
+    setPending(false);
+    setError(result.ok ? undefined : writeErrorText(result.error));
+  }
+  const add = (amountMl: number) => void run(addWater({ data: { userId, water: { date: day.date, amountMl } } }));
+  const last = day.water.at(-1);
+  return (
+    <section aria-labelledby="diary-water" className={card}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="diary-water" className="flex items-center gap-2 text-lead font-bold">
+          <Icon name="waterDrop" />
+          {m.diary_water()}
+        </h2>
+        <span className="font-headline text-lead font-bold tabular-nums" data-water-total>
+          {m.diary_ml({ ml: formatAmount(day.waterMl, 'kcal') })}
+        </span>
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        {waterSteps.map((ml) => (
+          <button
+            key={ml}
+            type="button"
+            className={`${secondaryButton} min-h-11`}
+            disabled={pending}
+            onClick={() => add(ml)}
+          >
+            {m.diary_water_add({ ml })}
+          </button>
+        ))}
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const value = Number(new FormData(event.currentTarget).get('ml'));
+            if (value > 0 && value <= 5000) {
+              add(value);
+              event.currentTarget.reset();
+            }
+          }}
+        >
+          <label className="flex flex-col gap-1 text-small font-semibold">
+            {m.diary_water_amount()}
+            <input
+              name="ml"
+              type="number"
+              min={1}
+              max={5000}
+              step={1}
+              inputMode="numeric"
+              className={`${controlClass} w-28`}
+            />
+          </label>
+          <button type="submit" className={`${secondaryButton} min-h-11`} disabled={pending}>
+            {m.diary_add()}
+          </button>
+        </form>
+        {last !== undefined && (
+          <button
+            type="button"
+            className={`${secondaryButton} min-h-11`}
+            disabled={pending}
+            onClick={() => void run(removeWater({ data: { userId, id: last.id, version: last.version } }))}
+          >
+            {m.diary_water_undo({ ml: formatAmount(last.amountMl, 'kcal') })}
+          </button>
+        )}
+      </div>
+      {error !== undefined && (
+        <p role="alert" className="mt-2 text-small text-danger">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }

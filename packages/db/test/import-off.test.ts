@@ -117,6 +117,23 @@ describe('TopProducts', () => {
     top.add({ product: { code: '1', product_name: 'new' }, scans: 1 });
     expect(top.products()).toEqual([{ code: '1', product_name: 'new' }]);
   });
+
+  it('ranks a barcode by its better line, so a later, weaker line cannot let a cut product in', () => {
+    // Limit 2 cuts at 4 entries: the first cut drops C and D, then A comes again with fewer scans.
+    const top = new TopProducts(2);
+    const lines = [
+      ['A', 100],
+      ['B', 90],
+      ['C', 80],
+      ['D', 70],
+      ['A', 60],
+    ] as const;
+    for (const [code, scans] of lines) top.add({ product: { code, scans }, scans });
+    expect(top.products()).toEqual([
+      { code: 'A', scans: 60 },
+      { code: 'B', scans: 90 },
+    ]);
+  });
 });
 
 describe('readProducts', () => {
@@ -201,7 +218,7 @@ describe('toSql', () => {
     expect(full).toContain('"product_name":"Bauer\'\'s"');
     expect(full.endsWith(`\n${PRUNE.join('\n')}`)).toBe(true);
     expect(PRUNE.join('\n')).toMatch(
-      /^update .*looked_up_at is not null;\ndelete from app\.off_products where imported_at < now\(\);$/,
+      /^delete from app\.off_products where imported_at < now\(\) and looked_up_at is null;\nupdate .* where imported_at < now\(\);$/,
     );
     const delta = toSql(many, { delta: true });
     expect(delta.match(/select app\.off_import_products\(.*::jsonb, true\);/g)).toHaveLength(2);

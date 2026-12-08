@@ -54,6 +54,7 @@ import { Food, FoodQuery, FoodSearchQuery, FoodSearchResult, FoodSource } from '
 import { HealthStatus } from './health.js';
 import { HevyConnect, HevyConnection, HevyStatus } from './hevy.js';
 import { AccountDeletion, Me, MeUpdate } from './me.js';
+import { NutritionGoal, NutritionGoalData, NutritionTargets, NutritionTargetsQuery } from './nutrition.js';
 import { Problem, PROBLEM_CONTENT_TYPE } from './problem.js';
 import {
   ActivityShare,
@@ -265,6 +266,10 @@ const bodyMetricPaths = syncedCrudPaths('BodyMetric', BodyMetricData, BodyMetric
 const noConsent = { '403': problem('`consent_required`: no active `health_data` consent') };
 for (const operation of [bodyMetricPaths.collection.post, bodyMetricPaths.item.get, bodyMetricPaths.item.put])
   Object.assign(operation.responses, noConsent);
+Object.assign(bodyMetricPaths.item.put.responses, {
+  '400': problem('`bad_request`: invalid id or body, or a changed `source` or `externalId`'),
+  '409': problem('`already_exists`: another value has this HealthKit sample id'),
+});
 Object.assign(bodyMetricPaths.collection.post, {
   description:
     'A manual value (`source: manual`); HealthKit samples come through the sync push, which stores each once.',
@@ -657,6 +662,54 @@ export const openApiDocument = createDocument(
         },
       },
       '/v1/body-metrics/{id}': bodyMetricPaths.item,
+      '/v1/nutrition/goal': {
+        get: {
+          operationId: 'getNutritionGoal',
+          summary: 'The user’s nutrition goal',
+          responses: {
+            '200': json('The goal', NutritionGoal, z.object({ 'Cache-Control': noStore })),
+            '404': problem('`not_found`: no goal set yet'),
+            ...authenticatedErrors,
+          },
+        },
+        put: {
+          operationId: 'putNutritionGoal',
+          summary: 'Set or replace the user’s nutrition goal',
+          description: 'Replaces the whole goal; the last write wins. Health data: needs the `health_data` consent.',
+          requestBody: { required: true, content: { 'application/json': { schema: NutritionGoalData } } },
+          responses: {
+            '200': json('The stored goal', NutritionGoal, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid body'),
+            ...noConsent,
+            ...authenticatedErrors,
+          },
+        },
+        delete: {
+          operationId: 'deleteNutritionGoal',
+          summary: 'Remove the user’s nutrition goal',
+          description: 'Works without consent.',
+          responses: {
+            '204': { description: 'Removed', headers: z.object({ 'Cache-Control': noStore }) },
+            '404': problem('`not_found`: no goal set'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/nutrition/targets': {
+        get: {
+          operationId: 'getNutritionTargets',
+          summary: 'The day’s kcal and macro targets',
+          description:
+            'Computed per request from the goal, the profile (sex, birth date, height), the latest weight and body fat on or before the day (body metrics) and the active energy of the day’s activities and strength workouts, so it changes when one of them does. A HealthKit activity that is the same HealthKit workout as a strength workout counts once. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.',
+          requestParams: { query: NutritionTargetsQuery },
+          responses: {
+            '200': json('The targets', NutritionTargets, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid date'),
+            ...noConsent,
+            ...authenticatedErrors,
+          },
+        },
+      },
       '/v1/activities': {
         get: {
           operationId: 'listActivities',
@@ -886,6 +939,9 @@ export const openApiDocument = createDocument(
             '429': problem(
               '`rate_limited`: too many requests (with `Retry-After`), or the user’s live Open Food Facts lookups are ' +
                 'used up for a minute and the barcode isn’t cached',
+              z.object({
+                'Retry-After': z.string().optional().meta({ description: 'Seconds to wait, on too many requests' }),
+              }),
             ),
             '503': problem(
               '`database_unavailable`, `auth_unavailable`, or `food_source_unavailable`: Open Food Facts can’t be reached and the barcode isn’t cached',

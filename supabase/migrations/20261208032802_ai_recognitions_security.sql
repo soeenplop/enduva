@@ -5,6 +5,10 @@
 -- row and a signed upload URL for `meal-photos/<user_id>/<id>` for a photo, which `…/{id}/submit` turns `pending`.
 -- The worker makes the call through the egress gate and writes the items and questions (`ready`) or fails the row.
 -- `…/{id}/answers` stores the user's answers and sets the row `pending` again; the worker writes the refined items.
+--
+-- Claims: the worker sets `claimed_at` with an update that only matches an unclaimed pending row, so a call is sent
+-- once even with two workers or after an interrupted run; the API clears it when the answers queue a new call. A
+-- pending row claimed longer ago than the lease belongs to a run that stopped: the worker fails it, never resends it.
 
 alter table app.ai_recognitions owner to enduva_owner;
 alter table app.ai_recognitions enable row level security;
@@ -19,10 +23,10 @@ create policy worker_pending_scan on app.ai_recognitions for select to enduva_wo
 -- The API creates, submits and answers a recognition; the worker writes the results. Rows go with the account
 -- (profile cascade).
 grant select, insert (user_id, status, photo, input_text),
-  update (status, answers, error, requested_at, completed_at)
+  update (status, answers, error, requested_at, claimed_at, completed_at)
   on app.ai_recognitions to enduva_api;
 grant select,
-  update (status, items, questions, refined_items, error, locale, prompt, model_id, completed_at)
+  update (status, items, questions, refined_items, error, locale, prompt, model_id, claimed_at, completed_at)
   on app.ai_recognitions to enduva_worker;
 
 -- Meal photos, `<user_id>/<recognition_id>`. Private with no Storage policy, like every bucket: clients only write

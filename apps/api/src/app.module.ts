@@ -30,6 +30,7 @@ import { HEVY_WEBHOOK_MAX_BYTES } from './hevy/hevy-webhook.controller.js';
 import { HevyModule } from './hevy/hevy.module.js';
 import { createHttpLogger, loggerParams } from './logging/logging.js';
 import { MeModule } from './me/me.module.js';
+import { NutritionModule } from './nutrition/nutrition.controller.js';
 import { PrivacyLogModule } from './privacy-log/privacy-log.module.js';
 import { ProblemFilter } from './problem/problem.filter.js';
 import { SharesModule } from './shares/shares.module.js';
@@ -86,6 +87,7 @@ export class AppModule {
         TrainingLoadModule,
         Vo2maxModule,
         BodyMetricsModule,
+        NutritionModule,
         AiModule.register(env),
         ContactModule.register(env),
       ],

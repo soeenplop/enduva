@@ -1,5 +1,5 @@
 // Diary sync (task 3.3) against the LOCAL Supabase stack: custom foods, diary entries (food and quick-add), water and
-// favourites through push and pull (ADR-0004), the health-data consent of entries, nutrient snapshots that outlive
+// favourites through push and pull (ADR-0004), the health-data consent of entries (also its revocation), nutrient snapshots that outlive
 // changes to their food, one live favourite per food, and custom foods private to their owner.
 import { randomUUID } from 'node:crypto';
 
@@ -11,6 +11,7 @@ import {
   SyncPullResponse,
   type SyncMutationResult,
   SyncPushResponse,
+  SyncSnapshotResponse,
 } from '@enduva/contracts';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -165,6 +166,29 @@ describe.skipIf(auth === undefined)('diary sync (e2e, local Supabase)', () => {
       ['rejected', 'consent_required'],
       ['rejected', 'consent_required'],
     ]);
+  });
+
+  it('returns no live diary or water entry through pull or snapshot once the consent is revoked', async () => {
+    const user = await newUser();
+    const results = await push(
+      user,
+      { entity: 'custom_food', payload: customFood() },
+      { entity: 'diary_entry', payload: entry() },
+      { entity: 'water_entry', payload: { date: '2026-12-07', amountMl: 250 } },
+    );
+    expect(results.every((r) => r.status === 'applied')).toBe(true);
+    const revoke = await http(app)
+      .put('/v1/me/consents/health_data')
+      .set('authorization', bearer(user))
+      .send({ granted: false, source: 'ios' });
+    expect(revoke.status).toBe(200);
+
+    const snapshot = await http(app).get('/v1/sync/snapshot').set('authorization', bearer(user));
+    expect(snapshot.status).toBe(200);
+    // Foods aren't health data and stay.
+    const entities = (records: readonly { entity: string }[]) => records.map((r) => r.entity);
+    expect(entities(await pull(user))).toEqual(['custom_food']);
+    expect(entities(SyncSnapshotResponse.parse(snapshot.body).records)).toEqual(['custom_food']);
   });
 
   it('refuses an entry whose food has no amount', async () => {

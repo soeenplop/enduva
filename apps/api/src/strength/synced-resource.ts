@@ -27,9 +27,13 @@ async function payload(tx: Transaction, entity: SyncEntity, body: unknown): Prom
   return parsed.data;
 }
 
+/** Checks a write fails when it changes a field fixed at create; any other check is an internal error (500). */
+const FIXED_FIELD_CHECKS: ReadonlySet<string> = new Set(['body_metrics_provenance_check']);
+
 /**
  * Takes the sync sequence first, like every synced writer, then runs the write. A unique key other than the id (one
- * favourite per food) is `409 already_exists`.
+ * favourite per food) is `409 already_exists`, a change to a field fixed at create (a body metric's source) `400
+ * bad_request`.
  */
 async function write(tx: Transaction, query: ReturnType<typeof sql>): Promise<SyncRow | undefined> {
   await tx.execute(sql`select app.sync_begin()`);
@@ -40,6 +44,8 @@ async function write(tx: Transaction, query: ReturnType<typeof sql>): Promise<Sy
     const cause = error instanceof DrizzleQueryError ? error.cause : error;
     if (cause instanceof DatabaseError && cause.code === '23505' && cause.constraint?.endsWith('_pkey') !== true)
       throw new ProblemException('already_exists');
+    if (cause instanceof DatabaseError && cause.code === '23514' && FIXED_FIELD_CHECKS.has(cause.constraint ?? ''))
+      throw new ProblemException('bad_request');
     throw error;
   }
 }
