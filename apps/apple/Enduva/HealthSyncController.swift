@@ -204,41 +204,6 @@ final class HealthSyncController {
         return report
     }
 
-    /// The activity list's data on load and pull to refresh: a HealthKit catch-up when connected, then a sync with the
-    /// server. The sync doesn't depend on HealthKit, so activities uploaded on the web show up on a fresh install too.
-    func loadActivities(auth: AuthModel, consents: ConsentsModel) async {
-        await catchUpIfEligible(auth: auth, consents: consents)
-        await syncActivities(auth: auth)
-    }
-
-    /// Sends pending changes and pulls the account's activities from the server.
-    func syncActivities(auth: AuthModel) async { await sync(auth: auth) }
-
-    /// Sends pending changes and pulls every synced entity; nil when no sync ran or its session ended meanwhile.
-    @discardableResult
-    func sync(auth: AuthModel) async -> SyncOutcome? {
-        guard let engine, let session = boundSessionId, auth.isSessionActive(session) else { return nil }
-        let outcome = await engine.sync()
-        guard auth.isSessionActive(session), boundSessionId == session else { return nil }
-        await refreshState()
-        activitySyncs += 1
-        return outcome
-    }
-
-    /// Stores a local change, shows it at once and sends it. A change that isn't sent yet stays in the outbox
-    /// (`.savedOnDevice`); only a change the store refused is lost (`.failed`).
-    private func change(auth: AuthModel, _ write: (SyncEngine) async throws -> Void) async -> ActivityChange {
-        guard let engine, let session = boundSessionId, auth.isSessionActive(session) else { return .failed }
-        do { try await write(engine) } catch { return .failed }
-        await refreshState()
-        let outcome = await engine.sync()
-        guard auth.isSessionActive(session), boundSessionId == session else { return .savedOnDevice }
-        await refreshState()
-        activitySyncs += 1
-        if outcome == .signedOut { auth.sessionRejected() }
-        return outcome == .synced ? .synced : .savedOnDevice
-    }
-
     private func makeImporter(
         accountId: UUID,
         session: UUID,
@@ -319,6 +284,44 @@ final class HealthSyncController {
         case .failed:
             notice = .failed
         }
+    }
+}
+
+// Syncing with the server, for the activity list and the other screens on the account's store.
+extension HealthSyncController {
+    /// The activity list's data on load and pull to refresh: a HealthKit catch-up when connected, then a sync with the
+    /// server. The sync doesn't depend on HealthKit, so activities uploaded on the web show up on a fresh install too.
+    func loadActivities(auth: AuthModel, consents: ConsentsModel) async {
+        await catchUpIfEligible(auth: auth, consents: consents)
+        await syncActivities(auth: auth)
+    }
+
+    /// Sends pending changes and pulls the account's activities from the server.
+    func syncActivities(auth: AuthModel) async { await sync(auth: auth) }
+
+    /// Sends pending changes and pulls every synced entity; nil when no sync ran or its session ended meanwhile.
+    @discardableResult
+    func sync(auth: AuthModel) async -> SyncOutcome? {
+        guard let engine, let session = boundSessionId, auth.isSessionActive(session) else { return nil }
+        let outcome = await engine.sync()
+        guard auth.isSessionActive(session), boundSessionId == session else { return nil }
+        await refreshState()
+        activitySyncs += 1
+        return outcome
+    }
+
+    /// Stores a local change, shows it at once and sends it. A change that isn't sent yet stays in the outbox
+    /// (`.savedOnDevice`); only a change the store refused is lost (`.failed`).
+    private func change(auth: AuthModel, _ write: (SyncEngine) async throws -> Void) async -> ActivityChange {
+        guard let engine, let session = boundSessionId, auth.isSessionActive(session) else { return .failed }
+        do { try await write(engine) } catch { return .failed }
+        await refreshState()
+        let outcome = await engine.sync()
+        guard auth.isSessionActive(session), boundSessionId == session else { return .savedOnDevice }
+        await refreshState()
+        activitySyncs += 1
+        if outcome == .signedOut { auth.sessionRejected() }
+        return outcome == .synced ? .synced : .savedOnDevice
     }
 }
 
