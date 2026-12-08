@@ -2,6 +2,7 @@
 // the user's language, the answers refine the grams, a photo is sent as an image; and the server's repair of the
 // model's output, the photo sniffing and the photo sweep.
 import type { Database } from '@enduva/db';
+import { MockLanguageModelV4 } from 'ai/test';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -16,10 +17,11 @@ import {
   nutritionRefinementPrompt,
   type RecognitionOutput,
 } from '../src/ai/prompts/nutrition-recognition.js';
-import { runPrompt } from '../src/ai/run.js';
+import { stripImageMetadata } from '../src/ai/nutrition/image-metadata.js';
+import { AiOutputInvalid, runPrompt } from '../src/ai/run.js';
 import type { Storage } from '../src/storage/storage.js';
 import { fixtureModels, loadRecording, replay } from './ai-fixtures.js';
-import { AUFLAUF, AUFLAUF_REFINEMENT, TEST_PHOTO } from './nutrition-fixtures.js';
+import { AUFLAUF, AUFLAUF_REFINEMENT, TEST_PHOTO, TEST_PHOTO_STRIPPED } from './nutrition-fixtures.js';
 
 const recorded = vi.hoisted(() => ({ usage: [] as unknown[] }));
 vi.mock('../src/ai/egress.js', () => ({
@@ -79,7 +81,7 @@ describe('food recognition prompts', () => {
     const model = replay(loadRecording('nutrition-recognition-photo-de', nutritionRecognitionPrompt));
     const outcome = await runPrompt({ db: {} as Database, models: fixtureModels(model) }, nutritionRecognitionPrompt, {
       userId: USER,
-      input: { text: null, photo: { data: TEST_PHOTO, mediaType: 'image/jpeg' } },
+      input: { text: null, photo: { data: TEST_PHOTO_STRIPPED, mediaType: 'image/jpeg' } },
       locale: 'de',
     });
     expect(outcome.status).toBe('done');
@@ -164,5 +166,128 @@ describe('meal photos', () => {
     } as unknown as Storage;
     expect(await sweepMealPhotos(storage, now)).toBe(1);
     expect(removed).toEqual(['u/old']);
+  });
+});
+
+describe('stripping photo metadata', () => {
+  const text = (value: string) => new TextEncoder().encode(value);
+  const has = (bytes: Uint8Array, value: string) => Buffer.from(bytes).includes(Buffer.from(value));
+
+  it('drops EXIF, other APPn segments and comments from a JPEG, keeping JFIF and the image data', () => {
+    const stripped = stripImageMetadata(TEST_PHOTO, 'image/jpeg')!;
+    expect(stripped).toEqual(TEST_PHOTO_STRIPPED);
+    for (const leak of ['GPS', 'iPhone', '2026:12:08', 'Lunch']) expect(has(stripped, leak)).toBe(false);
+    expect(has(stripped, 'JFIF')).toBe(true);
+    expect(has(stripped, 'enduva-test-meal-photo-scan')).toBe(true);
+    // XMP in APP1 and an ICC profile in APP2 go too.
+    const xmp = Uint8Array.from([
+      0xff,
+      0xd8,
+      0xff,
+      0xe1,
+      0,
+      7,
+      ...text('XMP!!'),
+      0xff,
+      0xe2,
+      0,
+      5,
+      1,
+      2,
+      3,
+      0xff,
+      0xda,
+      0,
+      2,
+      9,
+    ]);
+    expect(stripImageMetadata(xmp, 'image/jpeg')).toEqual(Uint8Array.from([0xff, 0xd8, 0xff, 0xda, 0, 2, 9]));
+  });
+
+  const pngChunk = (type: string, data: string) => {
+    const body = text(data);
+    return [0, 0, (body.length >> 8) & 0xff, body.length & 0xff, ...text(type), ...body, 0, 0, 0, 0];
+  };
+  const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+  it('drops eXIf, text and time chunks from a PNG', () => {
+    const png = Uint8Array.from([
+      ...PNG,
+      ...pngChunk('IHDR', 'header-data..'),
+      ...pngChunk('eXIf', 'GPS 52N'),
+      ...pngChunk('tEXt', 'Author\0me'),
+      ...pngChunk('iTXt', 'XML:com.adobe.xmp'),
+      ...pngChunk('zTXt', 'Comment'),
+      ...pngChunk('tIME', '1234567'),
+      ...pngChunk('IDAT', 'pixels'),
+      ...pngChunk('IEND', ''),
+    ]);
+    expect(stripImageMetadata(png, 'image/png')).toEqual(
+      Uint8Array.from([
+        ...PNG,
+        ...pngChunk('IHDR', 'header-data..'),
+        ...pngChunk('IDAT', 'pixels'),
+        ...pngChunk('IEND', ''),
+      ]),
+    );
+  });
+
+  const riffChunk = (type: string, data: number[]) => [
+    ...text(type),
+    data.length & 0xff,
+    (data.length >> 8) & 0xff,
+    0,
+    0,
+    ...data,
+    ...(data.length % 2 === 1 ? [0] : []),
+  ];
+  const webp = (...chunks: number[][]) => {
+    const body = chunks.flat();
+    const size = body.length + 4;
+    return Uint8Array.from([...text('RIFF'), size & 0xff, (size >> 8) & 0xff, 0, 0, ...text('WEBP'), ...body]);
+  };
+
+  it('drops EXIF and XMP chunks from a WebP and clears their flags', () => {
+    const vp8x = (flags: number) => riffChunk('VP8X', [flags, 0, 0, 0, 9, 0, 0, 9, 0, 0]);
+    const original = webp(
+      vp8x(0x0c | 0x10),
+      riffChunk('VP8 ', [1, 2, 3]),
+      riffChunk('EXIF', [...text('GPS')]),
+      riffChunk('XMP ', [...text('<x/>')]),
+    );
+    expect(stripImageMetadata(original, 'image/webp')).toEqual(webp(vp8x(0x10), riffChunk('VP8 ', [1, 2, 3])));
+  });
+
+  it('refuses a malformed container', () => {
+    expect(stripImageMetadata(Uint8Array.from([0xff, 0xd8, 0xff, 0xe1, 0xff, 0xff]), 'image/jpeg')).toBeUndefined();
+    expect(stripImageMetadata(Uint8Array.from([...PNG, 0, 0, 0, 99]), 'image/png')).toBeUndefined();
+    expect(stripImageMetadata(webp([...text('VP8 '), 50, 0, 0, 0]), 'image/webp')).toBeUndefined();
+  });
+});
+
+describe('a prompt with a photo', () => {
+  it('is sent once: invalid output is not retried', async () => {
+    const model = new MockLanguageModelV4({
+      doGenerate: async () => ({
+        content: [{ type: 'text', text: '{"items": "not a list"}' }],
+        finishReason: { unified: 'stop', raw: 'stop' },
+        usage: {
+          inputTokens: { total: 900, noCache: 900, cacheRead: 0, cacheWrite: 0 },
+          outputTokens: { total: 10, text: 10, reasoning: 0 },
+        },
+        warnings: [],
+      }),
+    });
+    const run = (photo: boolean) =>
+      runPrompt({ db: {} as Database, models: fixtureModels(model) }, nutritionRecognitionPrompt, {
+        userId: USER,
+        input: { text: 'Auflauf', photo: photo ? { data: TEST_PHOTO_STRIPPED, mediaType: 'image/jpeg' } : null },
+        locale: 'de',
+      });
+    await expect(run(true)).rejects.toBeInstanceOf(AiOutputInvalid);
+    expect(model.doGenerateCalls).toHaveLength(1);
+    // Without a photo, the one retry stays.
+    await expect(run(false)).rejects.toBeInstanceOf(AiOutputInvalid);
+    expect(model.doGenerateCalls).toHaveLength(3);
   });
 });

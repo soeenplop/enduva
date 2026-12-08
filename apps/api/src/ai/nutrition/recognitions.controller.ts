@@ -129,7 +129,7 @@ export class AiRecognitionsController {
     await tx.execute(
       sql`update app.ai_recognitions
           set status = 'pending', answers = ${JSON.stringify(answers)}::jsonb, error = null, completed_at = null,
-              requested_at = clock_timestamp()
+              claimed_at = null, requested_at = clock_timestamp()
           where id = ${id}`,
     );
     return recognitionView(await this.find(tx, id));

@@ -39,11 +39,18 @@ output twice, or a provider error) may leave no row.
 - **Consent:** `health_data` + `ai_nutrition`.
 - **When:** in the worker, when the user asks for it (`POST /v1/ai/nutrition/recognitions`, and once more with their
   answers to the clarifying questions, `…/{id}/answers`), within the daily AI quota.
-- **Sent, first call:** the user's language, the meal photo (if one was uploaded: JPEG, PNG or WebP, at most 8 MiB, as
-  the user took it, image metadata included) and the user's description of the meal (if given, at most 500 characters).
+- **Sent, first call:** the user's language, the meal photo (if one was uploaded: JPEG, PNG or WebP, at most 8 MiB) and
+  the user's description of the meal (if given, at most 500 characters). The photo's metadata is stripped on the server
+  first (`apps/api/src/ai/nutrition/image-metadata.ts`): JPEG APP1–APP15 segments (EXIF, XMP, ICC) and comments, PNG
+  `eXIf`/`tEXt`/`iTXt`/`zTXt`/`tIME` chunks, WebP `EXIF`/`XMP ` chunks. So no GPS position, capture time or device is
+  sent. The EXIF orientation goes with it: a sideways photo reaches the model sideways. The image data itself is not
+  re-encoded. The photo is sent once: invalid output of a call with a photo is not retried, it fails `output_invalid`.
 - **Sent, refinement:** the user's language, the description, the first estimate's item names and grams, and the
   clarifying questions with the user's answers (at most 200 characters each). Not the photo.
 - **Not sent:** the diary, the day or time of the meal, body data and any account or profile data.
+- **Order of checks:** the worker claims the call (each is sent at most once), then checks the account and both
+  consents **before reading the photo**; without them the photo is deleted unread. The gate checks again right before
+  the call.
 - **Photo retention:** the photo is uploaded to the private `meal-photos` bucket through a single-use signed URL, sent
   once and deleted right after the first call, whatever its outcome. The worker's hourly sweep deletes any meal photo
   older than 3 hours (an abandoned upload, a failed deletion). Photos are not backed up.

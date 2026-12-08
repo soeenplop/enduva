@@ -4,8 +4,8 @@
 // pending rows through the egress gate (`runPrompt`), which re-checks the account and both consents right before the
 // call; a refused call fails the row with `consent_required`.
 //
-// Photo retention: a meal photo (`meal-photos/<user_id>/<id>`) is sent once, in the first call, and deleted right after
-// it, whatever the outcome; the refinement doesn't need it. The hourly sweep (`sweepMealPhotos`) removes any photo older
+// Photo retention: a meal photo (`meal-photos/<user_id>/<id>`) is sent once, without its metadata, in the first call,
+// and deleted right after it, whatever the outcome; the refinement doesn't need it. The hourly sweep (`sweepMealPhotos`) removes any photo older
 // than `MEAL_PHOTO_RETENTION_HOURS` (an abandoned upload, a failed removal).
 import { randomUUID } from 'node:crypto';
 
@@ -14,6 +14,7 @@ import { type Transaction, withWorkerScanTx, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
 import type { Storage } from '../../storage/storage.js';
+import { aiEgressAllowed } from '../egress.js';
 import {
   type ModelItem,
   type ModelQuestion,
@@ -22,6 +23,7 @@ import {
 } from '../prompts/nutrition-recognition.js';
 import type { PromptImage } from '../prompts/prompt.js';
 import { type AiDeps, AiOutputInvalid, runPrompt } from '../run.js';
+import { stripImageMetadata } from './image-metadata.js';
 
 export const MEAL_PHOTO_BUCKET = 'meal-photos';
 /** A photo's object key. UUIDs in canonical lower case, so the export and deletion find them. */
@@ -174,46 +176,85 @@ type Outcome = 'ready' | 'failed' | 'gone';
 type RecognitionError = NonNullable<AiRecognition['error']>;
 
 /**
- * Works one pending recognition: the first call or the refinement. Returns what became of it; throws (after marking it
- * `failed`) if the call failed for another reason than the model's output.
+ * How long a claim holds: well over a run (the photo's download and the egress transaction, at most 2.5 minutes). A
+ * pending call claimed longer ago belongs to a run that stopped, perhaps after sending; it is failed, not sent again.
+ */
+export const RECOGNITION_CLAIM_LEASE_MINUTES = 10;
+
+/**
+ * Works one pending recognition: the first call or the refinement. It is claimed first, so it is sent at most once
+ * however many workers try. Before the photo is read, the account and both consents are checked (the gate checks them
+ * again right before the call): without them it fails with `consent_required` and the photo is deleted unread. Its
+ * metadata is stripped before egress. A transient Storage error releases the claim, so the next run retries it.
+ * Returns what became of it; throws (after marking it `failed`, or releasing it) on an unexpected error.
  */
 export async function recognize(deps: RecognitionDeps, userId: string, id: string): Promise<Outcome> {
   const job = await withWorkerTx(deps.db, userId, async (tx) => {
-    const row = await loadRecognition(tx, id);
-    if (row?.status !== 'pending') return undefined;
-    const { rows } = await tx.execute<{ locale: 'de' | 'en' }>(
+    const { rows } = await tx.execute<{ row: RecognitionRow }>(
+      sql`update app.ai_recognitions r set claimed_at = now()
+          where id = ${id} and status = 'pending' and claimed_at is null returning to_jsonb(r) as row`,
+    );
+    const row = rows[0]?.row;
+    if (row === undefined) {
+      await tx.execute(
+        sql`update app.ai_recognitions set status = 'failed', error = 'internal_error', completed_at = now()
+            where id = ${id} and status = 'pending'
+              and claimed_at < now() - make_interval(mins => ${RECOGNITION_CLAIM_LEASE_MINUTES})`,
+      );
+      return undefined;
+    }
+    if (!(await aiEgressAllowed(tx, 'nutrition_recognition'))) {
+      await tx.execute(
+        sql`update app.ai_recognitions set status = 'failed', error = 'consent_required', completed_at = now()
+            where id = ${id}`,
+      );
+      return { row, refused: true as const };
+    }
+    const { rows: profile } = await tx.execute<{ locale: 'de' | 'en' }>(
       sql`select locale from app.profiles where user_id = app.current_user_id()`,
     );
-    return { row, locale: rows[0]!.locale };
+    return { row, refused: false as const, locale: profile[0]!.locale };
   });
   if (job === undefined) return 'gone';
-  const { row, locale } = job;
+  const { row } = job;
   const refining = row.answers !== null;
   const photoPath = mealPhotoPath(row.user_id, row.id);
-  // The request is still the one loaded: an answer round queued since is left alone.
+  // The request is still the one claimed: an answer round queued since is left alone.
   const same = sql`id = ${id} and status = 'pending' and requested_at = ${row.requested_at}::timestamptz`;
   const write = (query: ReturnType<typeof sql>) => withWorkerTx(deps.db, userId, (tx) => tx.execute(query));
   const fail = (error: RecognitionError) =>
     write(sql`update app.ai_recognitions set status = 'failed', error = ${error}, completed_at = now() where ${same}`);
 
-  let photo: PromptImage | null = null;
+  // The photo goes after this run, whatever its outcome, unless a transient error leaves it for the retry.
+  let removePhoto = !refining && row.photo;
   try {
+    if (job.refused) return 'failed';
+    const { locale } = job;
+    let photo: PromptImage | null = null;
     if (!refining && row.photo) {
       if (deps.storage === undefined) {
         await fail('internal_error');
         return 'failed';
       }
-      const bytes = await deps.storage.download(MEAL_PHOTO_BUCKET, photoPath);
+      let bytes: Uint8Array | undefined;
+      try {
+        bytes = await deps.storage.download(MEAL_PHOTO_BUCKET, photoPath);
+      } catch (error) {
+        removePhoto = false;
+        await write(sql`update app.ai_recognitions set claimed_at = null where ${same}`);
+        throw error;
+      }
       if (bytes === undefined) {
         await fail('photo_missing');
         return 'failed';
       }
       const mediaType = sniffImage(bytes);
-      if (mediaType === undefined) {
+      const stripped = mediaType === undefined ? undefined : stripImageMetadata(bytes, mediaType);
+      if (mediaType === undefined || stripped === undefined) {
         await fail('invalid_photo');
         return 'failed';
       }
-      photo = { data: bytes, mediaType };
+      photo = { data: stripped, mediaType };
     }
     try {
       if (!refining) {
@@ -266,21 +307,23 @@ export async function recognize(deps: RecognitionDeps, userId: string, id: strin
       throw error;
     }
   } finally {
-    // Sent once at most: the photo goes whatever the outcome. A failed removal is left to the sweep.
-    if (!refining && row.photo && deps.storage !== undefined)
+    // Sent once at most. A failed removal is left to the sweep.
+    if (removePhoto && deps.storage !== undefined)
       await deps.storage.remove(MEAL_PHOTO_BUCKET, [photoPath]).catch(() => undefined);
   }
 }
 
 /**
- * The worker job: works the oldest pending recognitions, one at a time. A failure marks its recognition `failed`, is
- * reported, and doesn't stop the others. Returns the number worked.
+ * The worker job: works the oldest pending recognitions that no run holds, one at a time (and fails those whose run
+ * stopped). A failure is reported and doesn't stop the others. Returns the number worked.
  */
 export async function recognizePending(deps: RecognitionDeps, report: (error: unknown) => void): Promise<number> {
   const pending = await withWorkerScanTx(deps.db, async (tx) => {
     const { rows } = await tx.execute<{ id: string; user_id: string }>(
-      sql`select id, user_id from app.ai_recognitions where status = 'pending' order by requested_at
-          limit ${JOBS_PER_RUN}`,
+      sql`select id, user_id from app.ai_recognitions
+          where status = 'pending' and (claimed_at is null
+            or claimed_at < now() - make_interval(mins => ${RECOGNITION_CLAIM_LEASE_MINUTES}))
+          order by requested_at limit ${JOBS_PER_RUN}`,
     );
     return rows;
   });

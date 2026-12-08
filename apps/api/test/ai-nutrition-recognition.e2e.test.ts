@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { MEAL_PHOTO_BUCKET, recognize } from '../src/ai/nutrition/recognition.js';
 import { nutritionRecognitionPrompt, nutritionRefinementPrompt } from '../src/ai/prompts/nutrition-recognition.js';
-import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
+import { deleteUserObjects, type Storage, StorageError, supabaseStorage } from '../src/storage/storage.js';
 import { fixtureModels, loadRecording, replay } from './ai-fixtures.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
 import { TEST_PHOTO } from './nutrition-fixtures.js';
@@ -190,6 +190,7 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     expect((await submit(user, recognition.id)).body).toMatchObject({ status: 'pending' });
     expect((await submit(user, recognition.id)).status).toBe(202);
 
+    // The recording holds the photo without its EXIF (GPS, camera, time) and comment: only that is sent.
     const { outcome, model } = await work(user, recognition.id, 'nutrition-recognition-photo-de');
     expect(outcome).toBe('ready');
     expect(model.doGenerateCalls).toHaveLength(1);
@@ -205,6 +206,82 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     expect(outcome).toBe('failed');
     expect(model.doGenerateCalls).toHaveLength(0);
     expect(await view(user, recognition.id)).toMatchObject({ status: 'failed', error: 'photo_missing' });
+  });
+
+  /** A submitted photo recognition of `user`. */
+  async function submittedPhoto(user: Session): Promise<{ id: string; path: string }> {
+    const { recognition, upload } = AiRecognitionUpload.parse((await create(user, { photo: true })).body);
+    const put = await fetch(upload!.url, {
+      method: 'PUT',
+      body: TEST_PHOTO,
+      headers: { 'content-type': 'image/jpeg' },
+    });
+    expect(put.status).toBe(200);
+    expect((await submit(user, recognition.id)).status).toBe(202);
+    return { id: recognition.id, path: `${user.userId}/${recognition.id}` };
+  }
+  /** `storage`, counting downloads, failing the first `failures` of them as a Storage outage would. */
+  const flakyStorage = (failures: number) => {
+    const counts = { downloads: 0 };
+    const wrapped: Storage = {
+      ...storage,
+      download: async (bucket, path) => {
+        counts.downloads++;
+        if (counts.downloads <= failures) throw new StorageError(503);
+        return storage.download(bucket, path);
+      },
+    };
+    return { storage: wrapped, counts };
+  };
+  const photoModel = () => replay(loadRecording('nutrition-recognition-photo-de', nutritionRecognitionPrompt));
+
+  it('deletes the photo unread when a consent was withdrawn before the run', async () => {
+    const user = await newUser('health_data', 'ai_nutrition');
+    const { id, path } = await submittedPhoto(user);
+    await setConsent(user, 'health_data', false);
+    const { storage: counted, counts } = flakyStorage(0);
+    const model = photoModel();
+    expect(await recognize({ db: worker, models: fixtureModels(model), storage: counted }, user.userId, id)).toBe(
+      'failed',
+    );
+    expect(counts.downloads).toBe(0);
+    expect(model.doGenerateCalls).toHaveLength(0);
+    expect(await storage.download(MEAL_PHOTO_BUCKET, path)).toBeUndefined();
+    const rows = await admin.execute(sql`select status, error from app.ai_recognitions where id = ${id}`);
+    expect(rows.rows).toEqual([{ status: 'failed', error: 'consent_required' }]);
+  });
+
+  it('leaves a photo recognition pending through a Storage outage, and retries it', async () => {
+    const user = await newUser('health_data', 'ai_nutrition');
+    const { id, path } = await submittedPhoto(user);
+    const { storage: flaky } = flakyStorage(1);
+    const model = photoModel();
+    const deps = { db: worker, models: fixtureModels(model), storage: flaky };
+    await expect(recognize(deps, user.userId, id)).rejects.toBeInstanceOf(StorageError);
+    expect(await view(user, id)).toMatchObject({ status: 'pending' });
+    expect(await storage.download(MEAL_PHOTO_BUCKET, path)).toEqual(TEST_PHOTO);
+    expect(await recognize(deps, user.userId, id)).toBe('ready');
+    expect(model.doGenerateCalls).toHaveLength(1);
+  });
+
+  it('sends a call once, however many runs claim it, and fails one whose run stopped', async () => {
+    const user = await newUser('health_data', 'ai_nutrition');
+    const { id } = await createText(user);
+    const model = replay(loadRecording('nutrition-recognition-de', nutritionRecognitionPrompt));
+    const deps = { db: worker, models: fixtureModels(model), storage };
+    const outcomes = await Promise.all([recognize(deps, user.userId, id), recognize(deps, user.userId, id)]);
+    expect(outcomes.sort()).toEqual(['gone', 'ready']);
+    expect(model.doGenerateCalls).toHaveLength(1);
+
+    // A claim older than the lease: its run stopped, maybe after sending. It is failed, not sent again.
+    const stopped = await createText(user);
+    await admin.execute(
+      sql`update app.ai_recognitions set claimed_at = now() - interval '11 minutes' where id = ${stopped.id}`,
+    );
+    const again = replay(loadRecording('nutrition-recognition-de', nutritionRecognitionPrompt));
+    expect(await recognize({ ...deps, models: fixtureModels(again) }, user.userId, stopped.id)).toBe('gone');
+    expect(again.doGenerateCalls).toHaveLength(0);
+    expect(await view(user, stopped.id)).toMatchObject({ status: 'failed', error: 'internal_error' });
   });
 
   it('needs both consents, and sends nothing once one is withdrawn', async () => {
