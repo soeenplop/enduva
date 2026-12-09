@@ -202,6 +202,13 @@ final class NutritionModel {
         await change { try await $0.editQuickAdd(entry.id, name: name, nutrients: nutrients, meal: meal) }
     }
 
+    /// Logs the confirmed items of an AI recognition (`RecognitionCenter`).
+    func logRecognized(_ recognition: AiRecognition, _ entries: [RecognizedEntry]) async -> Bool {
+        await change {
+            try await $0.logRecognized(recognitionId: recognition.id, refined: recognition.refined, entries)
+        }
+    }
+
     func delete(_ entry: SyncItem<DiaryEntryData>) async -> Bool { await change { try await $0.delete(entry.id) } }
 
     func addWater(ml: Double) async -> Bool { await change { [date] in try await $0.addWater(ml: ml, date: date) } }

@@ -1516,21 +1516,29 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/AiRecognitionCreate/photo`.
             public var photo: Swift.Bool?
+            /// Chosen by the client, so a retry after a lost response gets the same recognition back (with a new upload URL while it awaits the photo) instead of creating another. A replay costs no quota; the same id with another body is `already_exists`
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionCreate/id`.
+            public var id: Swift.String?
             /// Creates a new `AiRecognitionCreate`.
             ///
             /// - Parameters:
             ///   - text: What was eaten, in the user’s words; with a photo, a hint
             ///   - photo: A photo will be uploaded: the response carries its URL
+            ///   - id: Chosen by the client, so a retry after a lost response gets the same recognition back (with a new upload URL while it awaits the photo) instead of creating another. A replay costs no quota; the same id with another body is `already_exists`
             public init(
                 text: Swift.String? = nil,
-                photo: Swift.Bool? = nil
+                photo: Swift.Bool? = nil,
+                id: Swift.String? = nil
             ) {
                 self.text = text
                 self.photo = photo
+                self.id = id
             }
             public enum CodingKeys: String, CodingKey {
                 case text
                 case photo
+                case id
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -1542,9 +1550,14 @@ extension Components {
                     Swift.Bool.self,
                     forKey: .photo
                 )
+                self.id = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .id
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "text",
-                    "photo"
+                    "photo",
+                    "id"
                 ])
             }
         }

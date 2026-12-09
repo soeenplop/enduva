@@ -593,15 +593,22 @@
     {
       "idx": 84,
       "version": "7",
-      "when": 1796808909083,
-      "tag": "20261209093509_workout_analysis",
+      "when": 1796806027526,
+      "tag": "20261209084707_ai_recognitions_client_id",
       "breakpoints": true
     },
     {
       "idx": 85,
       "version": "7",
-      "when": 1796808911181,
-      "tag": "20261209093511_workout_analysis_security",
+      "when": 1796823699425,
+      "tag": "20261209134139_workout_analysis",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1796823700902,
+      "tag": "20261209134140_workout_analysis_security",
       "breakpoints": true
     }
   ]

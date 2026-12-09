@@ -434,7 +434,7 @@ describe('runtime role grants', () => {
       'enduva_api INSERT activity_load(activity_id, activity_version, computed_at, intensity_factor, is_estimate, load_value, local_date, method, stream_revision, thresholds_version, user_id)',
       'enduva_api INSERT activity_shares(activity_id, include_heart_rate, include_route, token, user_id)',
       'enduva_api INSERT activity_streams(activity_id, best_efforts, channels, duration_s, preview, revision, route_polyline, sample_count, splits, user_id)',
-      'enduva_api INSERT ai_recognitions(input_text, photo, status, user_id)',
+      'enduva_api INSERT ai_recognitions(id, input_text, photo, status, user_id)',
       'enduva_api INSERT ai_usage(feature, input_tokens, model_id, output_tokens, prompt, user_id)',
       'enduva_api INSERT apple_tokens(client_id, refresh_token_ciphertext, user_id)',
       'enduva_api INSERT body_metrics(external_id, id, kind, measured_at, source, time_zone, user_id, value)',
@@ -697,9 +697,11 @@ describe('runtime role grants', () => {
           where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p')
             and has_column_privilege(r.role, c.oid, att.attnum, p.privilege)
             and (att.attname in ('role', 'version', 'change_seq', 'created_at', 'updated_at', 'granted_at', 'last_seq', 'seq_xact')
-                 -- Synced tables take client-generated ids (ADR-0004); every other id is the database's.
-                 or (att.attname = 'id' and not (p.privilege = 'INSERT' and exists (
-                       select from pg_attribute s where s.attrelid = c.oid and s.attname = 'change_seq')))
+                 -- Synced tables take client-generated ids (ADR-0004), and so does an AI recognition (its id makes a
+                 -- retried create idempotent, task 3.8d); every other id is the database's.
+                 or (att.attname = 'id' and not (p.privilege = 'INSERT' and (exists (
+                       select from pg_attribute s where s.attrelid = c.oid and s.attname = 'change_seq')
+                       or (c.relname = 'ai_recognitions' and r.role = 'enduva_api'))))
                  or (p.privilege = 'UPDATE' and att.attname = 'user_id')
                  or (p.privilege = 'INSERT' and att.attname = 'revoked_at')
                  or (c.relname = 'entitlements' and r.role = 'enduva_api'))

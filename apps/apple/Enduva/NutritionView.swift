@@ -11,12 +11,15 @@ struct NutritionView: View {
     }
 
     let model: NutritionModel
+    /// AI meal recognition; nil hides it.
+    var recognition: RecognitionCenter?
     /// The consent screen the hint opens; nil shows the hint without a link (fixtures).
     var consentScreen: (() -> AnyView)?
 
     @State private var adding: MealPick?
     @State private var editing: SyncItem<DiaryEntryData>?
     @State private var loggingWeight = false
+    @State private var recognizing: RecognitionLaunch?
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -27,6 +30,7 @@ struct NutritionView: View {
             if model.failed { NoteBox(text: "nutrition.failed") }
             ForEach(model.notices) { notice in noticeCard(notice) }
             ForEach(NutritionFormat.meals, id: \.self) { meal in mealCard(meal) }
+            if let recognition { RecognitionQueueCard(center: recognition) { recognizing = .init(request: $0) } }
             waterCard
             if model.pending > 0 {
                 Label("nutrition.pending \(model.pending)", systemImage: "icloud.and.arrow.up")
@@ -44,10 +48,29 @@ struct NutritionView: View {
                 }
                 .accessibilityIdentifier("nutrition.weight.open")
             }
+            if recognition != nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        recognizing = .init(request: nil)
+                    } label: {
+                        Label("recognition.open", systemImage: "sparkles")
+                    }
+                    .accessibilityIdentifier("recognition.open")
+                }
+            }
         }
         .sheet(item: $adding) { pick in FoodPickerView(model: model, meal: pick.meal) }
         .sheet(item: $editing) { entry in EntryEditView(model: model, entry: entry) }
         .sheet(isPresented: $loggingWeight) { WeightSheet(model: model) }
+        .sheet(item: $recognizing) { launch in
+            if let recognition { RecognitionSheet(center: recognition, date: model.date, request: launch.request) }
+        }
+        // Queued recognitions go once the device is online again.
+        .task {
+            await recognition?.load()
+            await recognition?.sendQueued()
+            for await _ in NetworkPath.reconnects() { await recognition?.sendQueued() }
+        }
         .refreshable { await model.refresh() }
         .task {
             await model.load()
@@ -59,29 +82,6 @@ struct NutritionView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.refresh() } }
-        }
-    }
-
-    /// A change the server didn't take: the diary shows the server's version now.
-    private func noticeCard(_ notice: SyncNotice) -> some View {
-        FjordCard(spacing: 8) {
-            Label("nutrition.notice.title", systemImage: "exclamationmark.arrow.triangle.2.circlepath")
-                .font(.headline)
-            Text(Self.noticeText(notice.kind)).font(.subheadline).foregroundStyle(Palette.muted)
-            Button("nutrition.notice.dismiss") { Task { await model.dismiss(notice) } }
-                .buttonStyle(.fjordSecondary).accessibilityIdentifier("nutrition.notice.dismiss")
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("nutrition.notice")
-    }
-
-    static func noticeText(_ kind: SyncNotice.Kind) -> LocalizedStringKey {
-        switch kind {
-        case .conflict: "nutrition.notice.conflict"
-        case .gone: "nutrition.notice.gone"
-        case .rejected(let reason) where reason == "consent_required": "nutrition.notice.consent"
-        case .rejected: "nutrition.notice.rejected"
-        case .expired: "nutrition.notice.expired"
         }
     }
 
@@ -238,36 +238,6 @@ struct NutritionView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nutrition.meal.\(meal.rawValue)")
-    }
-
-    private var waterCard: some View {
-        FjordCard(spacing: 8) {
-            HStack {
-                CardTitle(text: "nutrition.water")
-                Spacer()
-                Text(verbatim: "\(NutritionFormat.amount(model.day.waterMl)) ml").font(.subheadline)
-                    .accessibilityIdentifier("nutrition.water.total")
-            }
-            HStack {
-                ForEach([250.0, 500.0], id: \.self) { ml in
-                    Button {
-                        Task { await model.addWater(ml: ml) }
-                    } label: {
-                        Text(verbatim: "+\(Int(ml)) ml")
-                    }
-                    .buttonStyle(.fjordSecondary).accessibilityIdentifier("nutrition.water.add\(Int(ml))")
-                }
-                if let last = model.day.water.last {
-                    Button {
-                        Task { await model.deleteWater(last.id) }
-                    } label: {
-                        Image(systemName: "arrow.uturn.backward")
-                    }
-                    .buttonStyle(.fjordSecondary).frame(width: 64)
-                    .accessibilityLabel(Text("nutrition.water.undo")).accessibilityIdentifier("nutrition.water.undo")
-                }
-            }
-        }
     }
 }
 
