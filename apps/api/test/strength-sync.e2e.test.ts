@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 
 import {
   consentVersions,
+  Exercise,
   ExerciseProgress,
   Routine,
   type RoutineData,
@@ -286,6 +287,73 @@ describe.skipIf(auth === undefined)('strength sync (e2e, local Supabase)', () =>
     expect((await get(`/v1/workouts/${w}`)).status).toBe(404);
     const tombstones = (await pull(user)).filter((c) => c.deleted).map((c) => c.id);
     expect(tombstones).toEqual(expect.arrayContaining([w, e, s]));
+  });
+
+  async function logCustomExercise(user: Session) {
+    const created = await http(app)
+      .post('/v1/exercises')
+      .set('authorization', bearer(user))
+      .send({
+        locale: 'en',
+        name: 'Custom Press',
+        type: 'weight_reps',
+        equipment: 'barbell',
+        primaryMuscles: ['chest'],
+      });
+    expect(created.status).toBe(201);
+    const { id: exerciseId } = Exercise.parse(created.body);
+    const workoutId = randomUUID();
+    const workoutExerciseId = randomUUID();
+    const results = await push(
+      user,
+      { entity: 'workout', entityId: workoutId, payload: workout({ endedAt: '2026-11-20T18:00:00.000Z' }) },
+      {
+        entity: 'workout_exercise',
+        entityId: workoutExerciseId,
+        payload: { workoutId, exerciseId, sortOrder: 0 },
+      },
+      { entity: 'workout_set', payload: set(workoutExerciseId, { completedAt: '2026-11-20T17:10:00.000Z' }) },
+    );
+    expect(results.map((result) => result.status)).toEqual(['applied', 'applied', 'applied']);
+    return { exerciseId, workoutId };
+  }
+
+  it('shows the caller’s progress after the exercise is deleted from the catalog', async () => {
+    const user = await newUser();
+    const { exerciseId, workoutId } = await logCustomExercise(user);
+    const path = `/v1/exercises/${exerciseId}`;
+    const getProgress = () => http(app).get(`${path}/progress`).set('authorization', bearer(user));
+
+    const before = await getProgress();
+    expect(before.status).toBe(200);
+    const progress = ExerciseProgress.parse(before.body);
+    expect(progress.sessions.map((session) => session.workoutId)).toEqual([workoutId]);
+    expect(progress.records).toHaveLength(4);
+
+    expect((await http(app).delete(path).set('authorization', bearer(user))).status).toBe(204);
+    expect((await http(app).get(path).set('authorization', bearer(user))).status).toBe(404);
+
+    const after = await getProgress();
+    expect(after.status).toBe(200);
+    expect(after.body).toEqual(progress);
+  });
+
+  it('returns empty progress for another user’s custom exercise with logged history', async () => {
+    const owner = await newUser();
+    const caller = await newUser(false);
+    const { exerciseId, workoutId } = await logCustomExercise(owner);
+    const getProgress = (user: Session) =>
+      http(app).get(`/v1/exercises/${exerciseId}/progress`).set('authorization', bearer(user));
+
+    const own = await getProgress(owner);
+    expect(own.status).toBe(200);
+    const progress = ExerciseProgress.parse(own.body);
+    expect(progress.sessions.map((session) => session.workoutId)).toEqual([workoutId]);
+    expect(progress.records).toHaveLength(4);
+
+    const foreign = await getProgress(caller);
+    expect(foreign.status).toBe(200);
+    expect(foreign.body).toEqual({ exerciseId, sessions: [], records: [] });
   });
 
   it('gives an exercise’s progress over the completed working sets of finished workouts, without consent and without another user’s', async () => {

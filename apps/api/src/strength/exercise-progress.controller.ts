@@ -21,8 +21,8 @@ const iso = (timestamp: string) => new Date(timestamp).toISOString();
 /**
  * The user's progress on one exercise (task 2.10): per-workout bests and the all-time records over the completed sets
  * of their finished, live workouts; a workout still in progress doesn't count yet. Like the other workout reads, it
- * works without the health-data consent. An exercise without logged sets, or one that doesn't exist, has empty
- * progress.
+ * works without the health-data consent. Progress follows workout references, so a deleted catalog entry still
+ * shows the caller's own workout history. Without eligible sets in the caller's workouts, progress is empty.
  */
 @Controller('exercises')
 export class ExerciseProgressController {
