@@ -28,9 +28,18 @@ struct MainView: View {
                         delete: { await healthSync.deleteActivity(id: $0, auth: auth) },
                         loadTrainingLoad: loadTrainingLoad, activitySyncs: healthSync.activitySyncs,
                         loadVo2max: loadVo2max, analysis: analysisRequests,
+                        overallAnalysis: {
+                            let session = auth.sessionId
+                            return AnyView(
+                                OverallAnalysisView(
+                                    model: OverallAnalysisModel(requests: overallAnalysisRequests(forSession: session)),
+                                    consents: consents
+                                ).id(session))
+                        },
                         strength: healthSync.strength.map { model in { AnyView(StrengthView(model: model)) } },
                         healthImport: { HealthImportView(auth: auth, consents: consents, healthSync: healthSync) })
                 }
+                .id(auth.sessionId)
             }
             SwiftUI.Tab("tab.nutrition", systemImage: "fork.knife", value: Tab.nutrition) {
                 NavigationStack {
@@ -116,6 +125,17 @@ struct MainView: View {
         let result = try await request(APIActivityAnalysisSource(client: auth.sessionClient(forSession: session)))
         guard auth.isSessionActive(session) else { throw CancellationError() }
         return result
+    }
+
+    /// The overall AI analysis, bound to `session` at model creation so a direct account switch cannot reuse an old
+    /// model's view or issue requests under the replacement account.
+    private func overallAnalysisRequests(forSession session: UUID) -> OverallAnalysisModel.Requests {
+        let source = APIOverallAnalysisSource(client: auth.sessionClient(forSession: session))
+        return OverallAnalysisModel.Requests(
+            history: { try await source.history() },
+            version: { id in try await source.version(id: id) },
+            generate: { try await source.generate() }
+        ).bound(to: session, isActive: { auth.isSessionActive($0) })
     }
 
     /// The VO2max trend from the server, read on the session current at the start; a stale result is dropped.
