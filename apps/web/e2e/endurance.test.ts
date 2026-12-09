@@ -308,14 +308,18 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
       externalId: randomUUID().toUpperCase(),
     };
     const mutation = { mutationId: randomUUID(), entity: 'vo2max_reading', entityId: randomUUID(), op: 'upsert' };
-    await call(user, 'POST', '/sync/push', { mutations: [{ ...mutation, payload: reading }] });
-    // A steady 50-minute run an hour later on that day: it gets an estimate, which must not replace the Apple value.
+    // Seed the run first so the chart can confirm its estimate before the Apple reading takes precedence.
     await seed(user, [
       { sport: 'run', startedAt: new Date(sameDay.getTime() + 3_600_000), distanceM: 10_000, durationS: 3000 },
     ]);
     const { page, errors, close } = await open(user);
     await page.goto(`${origin}/endurance`);
     const vo2max = page.getByRole('region', { name: 'VO2max' });
+    await vo2max.getByRole('img', { name: /^VO2max over the selected range, 1 days with a value/ }).waitFor();
+    expect(await vo2max.textContent()).toContain('(estimate)');
+
+    await call(user, 'POST', '/sync/push', { mutations: [{ ...mutation, payload: reading }] });
+    await page.reload();
     await vo2max
       .getByRole('img', { name: /^VO2max over the selected range, 1 days with a value\. Latest: 48\.5 ml\/kg\/min/ })
       .waitFor();
