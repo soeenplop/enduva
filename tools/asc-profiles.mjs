@@ -19,6 +19,7 @@
 // (macOS: needs plutil.) A bundle ID without an entitlements argument needs no capability.
 // Nothing secret is printed: no token, key or profile content. API errors carry method, path, status and Apple's
 // error code and title.
+import { deepEqual, rejects } from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { X509Certificate, createPrivateKey, sign } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -26,6 +27,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 const API = 'https://api.appstoreconnect.apple.com/v1';
+const API_ORIGIN = new URL(API).origin;
+const MAX_CAPABILITY_PAGES = 100;
 const PROFILE_TYPE = 'IOS_APP_STORE';
 const MIN_REMAINING_MS = 7 * 24 * 3600 * 1000;
 // Xcode 16+ reads the first, older tools the second; both are cheap.
@@ -118,6 +121,23 @@ export function usableProfile(profiles, { bundleIdId, certificateId, now = Date.
 const readPlist = (path) =>
   JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', path], { encoding: 'utf8' }));
 
+async function enabledCapabilities(call, bundleIdId) {
+  let url = new URL(`${API}/bundleIds/${encodeURIComponent(bundleIdId)}/bundleIdCapabilities`);
+  const capabilities = new Set();
+
+  for (let page = 0; page < MAX_CAPABILITY_PAGES; page++) {
+    if (url.origin !== API_ORIGIN || url.protocol !== 'https:' || url.username || url.password) {
+      throw new Error('Unexpected App Store Connect capability pagination URL');
+    }
+    const { data, links } = await call('GET', url);
+    for (const capability of data) capabilities.add(capability.attributes.capabilityType);
+    if (links?.next == null) return capabilities;
+    url = new URL(links.next, url);
+  }
+
+  throw new Error(`App Store Connect capability pagination exceeded ${MAX_CAPABILITY_PAGES} pages`);
+}
+
 async function main([plistPath, xcconfigPath, ...entitlementArgs]) {
   if (!plistPath || !xcconfigPath) {
     throw new Error('Usage: asc-profiles.mjs <ExportOptions.plist> <xcconfig> [<bundle ID>=<.entitlements>...]');
@@ -142,7 +162,9 @@ async function main([plistPath, xcconfigPath, ...entitlementArgs]) {
     keyPem: readFileSync(process.env.ASC_KEY_PATH, 'utf8'),
   });
   async function call(method, path, body) {
-    const res = await fetch(`${API}${path}`, {
+    const url = path instanceof URL ? path : new URL(`${API}${path}`);
+    const res = await fetch(url, {
+      redirect: 'error',
       method,
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: body && JSON.stringify(body),
@@ -150,7 +172,7 @@ async function main([plistPath, xcconfigPath, ...entitlementArgs]) {
     if (!res.ok) {
       const errors = (await res.json().catch(() => ({}))).errors ?? [];
       const detail = errors.map((e) => `${e.code}: ${e.title}`).join('; ');
-      throw new Error(`${method} ${path.split('?')[0]}: HTTP ${res.status} ${detail}`);
+      throw new Error(`${method} ${url.pathname}: HTTP ${res.status} ${detail}`);
     }
     return res.status === 204 ? null : res.json();
   }
@@ -178,8 +200,7 @@ async function main([plistPath, xcconfigPath, ...entitlementArgs]) {
       );
     }
     if (needed.length) {
-      const enabled = await call('GET', `/bundleIds/${bundleIdId}/bundleIdCapabilities`);
-      const have = new Set(enabled.data.map((c) => c.attributes.capabilityType));
+      const have = await enabledCapabilities(call, bundleIdId);
       const missing = needed.filter((c) => !have.has(c));
       if (missing.length) {
         throw new Error(
@@ -225,7 +246,7 @@ async function main([plistPath, xcconfigPath, ...entitlementArgs]) {
   }
 }
 
-function selfTest() {
+async function selfTest() {
   const assert = (ok, what) => {
     if (!ok) throw new Error(`self-test failed: ${what}`);
   };
@@ -270,8 +291,48 @@ function selfTest() {
     threw = true;
   }
   assert(threw, 'unmapped entitlement fails');
+  const firstUrl = `${API}/bundleIds/B1/bundleIdCapabilities`;
+  const secondUrl = `${firstUrl}?cursor=second`;
+  const thirdUrl = `${firstUrl}?cursor=third`;
+  const capability = (capabilityType) => ({ attributes: { capabilityType } });
+  const pages = new Map([
+    [firstUrl, { data: [capability('APPLE_ID_AUTH')], links: { next: secondUrl } }],
+    [secondUrl, { data: [capability('HEALTHKIT')], links: { next: '?cursor=third' } }],
+    [thirdUrl, { data: [capability('APP_GROUPS')] }],
+  ]);
+  const requests = [];
+  const enabled = await enabledCapabilities(async (method, url) => {
+    requests.push([method, url.href]);
+    return pages.get(url.href);
+  }, 'B1');
+  deepEqual([...enabled], ['APPLE_ID_AUTH', 'HEALTHKIT', 'APP_GROUPS']);
+  deepEqual(
+    requests,
+    [firstUrl, secondUrl, thirdUrl].map((url) => ['GET', url]),
+  );
+
+  const unsafeRequests = [];
+  await rejects(
+    enabledCapabilities(async (_method, url) => {
+      unsafeRequests.push(url.href);
+      return { data: [], links: { next: '//example.invalid/capabilities' } };
+    }, 'B1'),
+    /Unexpected App Store Connect capability pagination URL/,
+  );
+  deepEqual(unsafeRequests, [firstUrl]);
+
+  let pageCount = 0;
+  await rejects(
+    enabledCapabilities(async () => {
+      pageCount++;
+      return { data: [], links: { next: firstUrl } };
+    }, 'B1'),
+    /pagination exceeded 100 pages/,
+  );
+  deepEqual(pageCount, 100);
+
   console.log('asc-profiles self-test passed.');
 }
 
-if (process.argv[2] === '--self-test') selfTest();
+if (process.argv[2] === '--self-test') await selfTest();
 else await main(process.argv.slice(2));
