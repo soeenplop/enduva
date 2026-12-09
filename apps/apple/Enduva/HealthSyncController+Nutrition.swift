@@ -32,7 +32,10 @@ extension HealthSyncController {
             nutrition: nutrition,
             queue: RecognitionQueue(directory: try? RecognitionQueue.directory(account: accountId)),
             remote: APIRecognitionSource(client: client, admitUpload: { await MainActor.run { access() == .allowed } }),
-            access: access)
+            access: access,
+            reloadUnknownConsents: {
+                await consents.reloadedRecognitionAccess(sessionActive: { auth.isSessionActive(session) })
+            })
         return AccountDiary(foodCache: foodCache, nutrition: nutrition, recognition: recognition)
     }
 

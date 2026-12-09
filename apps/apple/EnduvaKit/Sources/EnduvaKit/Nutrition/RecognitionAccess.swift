@@ -17,4 +17,12 @@ extension ConsentsModel {
         if Self.recognitionPurposes.allSatisfy(allowsUse) { return .allowed }
         return Self.recognitionPurposes.contains(where: isWithdrawn) ? .withdrawn : .unknown
     }
+
+    /// Recognition's access after reading the consents again while they are unknown, e.g. they failed to load
+    /// offline and the device is back online, so the queue waiting for them is sent.
+    @discardableResult
+    public func reloadedRecognitionAccess(sessionActive: () -> Bool) async -> RecognitionAccess {
+        if sessionActive(), recognitionAccess(sessionActive: true) == .unknown { await load() }
+        return recognitionAccess(sessionActive: sessionActive())
+    }
 }

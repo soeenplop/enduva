@@ -24,15 +24,19 @@ final class RecognitionCenter {
     /// Allowed while the session is active and both consents a recognition needs are given (health data, AI
     /// nutrition); withdrawn only once a loaded consent says so.
     @ObservationIgnored private let access: @MainActor () -> RecognitionAccess
+    /// Reads the consents again while they are unknown (they failed to load offline), before the queue is sent.
+    @ObservationIgnored private let reloadUnknownConsents: @MainActor () async -> Void
 
     init(
         nutrition: NutritionModel, queue: RecognitionQueue, remote: any RecognitionRemote,
-        access: @escaping @MainActor () -> RecognitionAccess
+        access: @escaping @MainActor () -> RecognitionAccess,
+        reloadUnknownConsents: @escaping @MainActor () async -> Void = {}
     ) {
         self.nutrition = nutrition
         self.queue = queue
         self.remote = remote
         self.access = access
+        self.reloadUnknownConsents = reloadUnknownConsents
     }
 
     private var isAllowed: Bool { access() == .allowed }
@@ -56,6 +60,7 @@ final class RecognitionCenter {
 
     /// Sends what waits for a connection; runs on appear, on reconnect, in the foreground and when a consent changes.
     func sendQueued() async {
+        if access() == .unknown { await reloadUnknownConsents() }
         await enforceConsent()
         guard isAllowed else { return }
         await queue.sendAll(via: remote)

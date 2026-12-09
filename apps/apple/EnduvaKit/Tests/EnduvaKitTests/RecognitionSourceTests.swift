@@ -71,4 +71,20 @@ extension APIClientTests {
         await consents.load()
         #expect(consents.recognitionAccess(sessionActive: true) == .allowed)
     }
+
+    /// After a cold launch offline the consents are unknown; once the device is online again, the queue's drain reads
+    /// them first, so the waiting requests go.
+    @Test func reloadsUnknownConsentsBeforeTheQueueIsSent() async {
+        let consents = ConsentsModel(auth: model)
+        server.answer = (503, #"{"type":"about:blank","title":"x","status":503,"code":"database_unavailable"}"#)
+        await consents.load()
+        #expect(consents.recognitionAccess(sessionActive: true) == .unknown)
+
+        server.answer = (200, Self.consents(health: true, ai: true))
+        #expect(await consents.reloadedRecognitionAccess(sessionActive: { true }) == .allowed)
+        // Without the session nothing is read.
+        let signedOut = ConsentsModel(auth: model)
+        #expect(await signedOut.reloadedRecognitionAccess(sessionActive: { false }) == .unknown)
+        #expect(!signedOut.loaded)
+    }
 }
