@@ -78,7 +78,7 @@ output twice, or a provider error) may leave no row.
     group (the exercise library's fixed list) in both windows; the best estimated 1RM in both windows of up to 6
     global library exercises, by their library key.
   - **Body:** mean weight per week for 8 weeks, the latest weight (days ago), the latest body fat and the earliest in
-    those weeks, and the nutrition goal's direction and pace (kg per week).
+    those weeks, and, only with `ai_nutrition`, the nutrition goal's direction and pace (kg per week).
   - **Nutrition (only with `ai_nutrition`):** as for the post-activity analysis, for the logged days of the last 14.
   - **Active energy (only with `ai_nutrition`):** the mean measured daily active energy (Apple Health, #496) over the
     last 7 and 28 days, with the number of measured days.
