@@ -170,6 +170,11 @@ final class NutritionModel {
         favourites.contains { $0.payload.foodSource == food.source && $0.payload.foodRef == food.ref }
     }
 
+    /// The newest diary entry for this food on this device; nil if never logged.
+    func lastLoggedEntry(source: DiaryFoodSource, ref: String) async -> DiaryEntryData? {
+        try? await diary.lastLoggedEntry(source: source, ref: ref)
+    }
+
     // MARK: Changes
 
     func log(

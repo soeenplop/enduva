@@ -3486,6 +3486,23 @@
         }
       }
     },
+    "nutrition.quickPick.label %@ %@" : {
+      "comment" : "Portion picker: VoiceOver label for a serving count quick-pick button, e.g. 'Set amount to ½ × Package'.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menge auf %1$@ × %2$@ setzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set amount to %1$@ × %2$@"
+          }
+        }
+      }
+    },
     "nutrition.recents" : {
       "comment" : "Food picker: recently logged foods.",
       "localizations" : {

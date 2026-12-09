@@ -26,8 +26,18 @@
             attribution: .init(
                 source: .off, name: "Open Food Facts", publisher: "Open Food Facts", licence: "ODbL", licenceUrl: "",
                 url: "", modified: false))
-        /// What the fixture's scanner offers: the crispbread and a barcode nobody knows.
-        static let barcodes = [crispbread.ref, "96385074"]
+
+        /// A scanned product with both portion (30 g) and package (500 g) servings, 400 kcal / 100 g.
+        nonisolated static let granola = CatalogFood(
+            source: .off, ref: "4008400404127", locale: .en, name: "Granola", basis: .g,
+            nutrients: .init(energyKcal: 400, protein: 10, fat: 12, carbohydrate: 60),
+            servings: [.init(unit: .portion, grams: 30), .init(unit: .package, grams: 500)],
+            attribution: .init(
+                source: .off, name: "Open Food Facts", publisher: "Open Food Facts", licence: "ODbL", licenceUrl: "",
+                url: "", modified: false))
+
+        /// What the fixture's scanner offers: crispbread, granola, and a barcode nobody knows.
+        static let barcodes = [crispbread.ref, granola.ref, "96385074"]
 
         /// Applies every mutation while online; unreachable while offline. Knows whether a weight was sent.
         actor Server: SyncTransport, NutritionRemote {
@@ -81,8 +91,8 @@
                     return food
                 }
                 guard source == .off else { return oats }
-                guard ref == crispbread.ref else { throw .notFound }
-                return crispbread
+                if let product = [crispbread, granola].first(where: { $0.ref == ref }) { return product }
+                throw .notFound
             }
         }
 

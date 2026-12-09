@@ -39,16 +39,24 @@ enum NutritionFormat {
         value.formatted(.number.grouping(.never).precision(.fractionLength(0...2)))
     }
 
+    /// Serving count with up to two decimals, e.g. "0.25", "0.5", "1", "2".
+    static func servingCount(_ value: Double, locale: Locale = .current) -> String {
+        value.formatted(.number.precision(.fractionLength(0...2)).locale(locale))
+    }
+
     static func unit(_ basis: AmountUnit) -> String { basis == .ml ? "ml" : "g" }
 
-    /// How an entry was logged, e.g. "2 × Slice · 80 g", or nil for a quick-add.
-    static func portion(_ entry: DiaryEntryData) -> String? {
+    /// How an entry was logged, e.g. "2 × Slice · 80 g" or "0.25 × Package · 125 g", or nil for a quick-add.
+    static func portion(_ entry: DiaryEntryData, locale: Locale = .current) -> String? {
         guard let amount = entry.amount else { return nil }
-        let base = "\(Self.amount(amount)) \(entry.amountUnit == .ml ? "ml" : "g")"
+        let formattedAmount = amount.formatted(.number.precision(.fractionLength(0...1)).locale(locale))
+        let base = "\(formattedAmount) \(entry.amountUnit == .ml ? "ml" : "g")"
         guard let raw = entry.servingUnit?.rawValue, let unit = ServingUnit(rawValue: raw),
             let count = entry.servingCount
         else { return base }
-        return "\(Self.amount(count)) × \(String(localized: servingResource(unit))) · \(base)"
+        var resource = servingResource(unit)
+        resource.locale = locale
+        return "\(servingCount(count, locale: locale)) × \(String(localized: resource)) · \(base)"
     }
 
     static func servingResource(_ unit: ServingUnit) -> LocalizedStringResource {
@@ -81,6 +89,7 @@ struct NumberField: View {
     @Binding var value: Double?
     var unit: String?
     var identifier: String?
+    var keyboard: UIKeyboardType = .decimalPad
 
     @State private var text = ""
 
@@ -88,7 +97,7 @@ struct NumberField: View {
         LabeledContent {
             HStack(spacing: 4) {
                 TextField(title, text: $text)
-                    .keyboardType(.decimalPad)
+                    .keyboardType(keyboard)
                     .multilineTextAlignment(.trailing)
                     .accessibilityIdentifier(identifier ?? "")
                     .onChange(of: text) { _, new in value = Self.parse(new) }
@@ -104,9 +113,9 @@ struct NumberField: View {
         }
     }
 
-    static func parse(_ text: String) -> Double? {
-        let trimmed = text.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { return nil }
-        return (try? Double(trimmed, format: .number)) ?? Double(trimmed.replacingOccurrences(of: ",", with: "."))
+    static func parse(_ text: String, locale: Locale = .current) -> Double? {
+        if let quantity = DiaryMath.parseQuantity(text, locale: locale) { return quantity }
+        guard let decimal = DiaryMath.parseDecimal(text, locale: locale), decimal == 0 else { return nil }
+        return 0
     }
 }
