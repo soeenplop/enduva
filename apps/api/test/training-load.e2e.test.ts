@@ -333,6 +333,26 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     expect(series.body.days[0]).toMatchObject({ date, load: 100 });
     expect((await load(date, daysAgo(3))).status).toBe(400);
     expect((await load('2024-01-01', '2026-01-01')).status).toBe(400);
+
+    // Thresholds and the series are health data: refused after a withdrawal (invalid input still answers 400 first),
+    // served again after a new grant.
+    const consent = (body: object) =>
+      http(app).put('/v1/me/consents/health_data').set('authorization', bearer(user)).send(body);
+    expect((await consent({ granted: false, source: 'ios' })).status).toBe(200);
+    for (const path of [
+      '/v1/me/thresholds?date=2026-06-01',
+      `/v1/training-load?from=${daysAgo(10)}&to=${daysAgo(0)}`,
+    ]) {
+      const refused = await get(path);
+      expect(refused.status).toBe(403);
+      expect(refused.body).toMatchObject({ status: 403, code: 'consent_required' });
+    }
+    expect((await get('/v1/me/thresholds?date=June')).status).toBe(400);
+    expect((await load(date, daysAgo(3))).status).toBe(400);
+    const grant = { granted: true, consentVersion: consentVersions.health_data, source: 'ios' };
+    expect((await consent(grant)).status).toBe(200);
+    expect((await get('/v1/me/thresholds?date=2026-05-31')).body.values).toMatchObject({ lthr: 160 });
+    expect((await load(daysAgo(10), daysAgo(0))).body.days[0]).toMatchObject({ date, load: 100 });
   });
 
   it('takes the thresholds of the local day for a fixed-offset zone and the UTC day for an unknown one', async () => {

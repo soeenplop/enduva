@@ -1858,6 +1858,7 @@
       "get": {
         "operationId": "getThresholds",
         "summary": "The thresholds on a day, which are estimates, and the user’s overrides",
+        "description": "Needs an active `health_data` consent.",
         "parameters": [
           {
             "in": "query",
@@ -1913,6 +1914,16 @@
                 }
               }
             },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2199,6 +2210,7 @@
       "get": {
         "operationId": "getTrainingLoad",
         "summary": "Daily load with CTL (fitness), ATL (fatigue) and TSB (form)",
+        "description": "Needs an active `health_data` consent.",
         "parameters": [
           {
             "in": "query",
@@ -2267,6 +2279,16 @@
                 }
               }
             },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4179,6 +4201,7 @@
       "get": {
         "operationId": "listActivities",
         "summary": "The user’s activities, newest first",
+        "description": "Needs an active `health_data` consent.",
         "parameters": [
           {
             "in": "query",
@@ -4280,6 +4303,16 @@
               }
             }
           },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`rate_limited`",
             "headers": {
@@ -4327,7 +4360,7 @@
       "get": {
         "operationId": "listPersonalRecords",
         "summary": "Personal records across the user’s activities",
-        "description": "Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport.",
+        "description": "Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport. Needs an active `health_data` consent.",
         "parameters": [
           {
             "in": "query",
@@ -4387,6 +4420,16 @@
               }
             }
           },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`rate_limited`",
             "headers": {
@@ -4434,6 +4477,7 @@
       "get": {
         "operationId": "getActivity",
         "summary": "One activity with its laps",
+        "description": "Needs an active `health_data` consent.",
         "parameters": [
           {
             "in": "path",
@@ -4476,6 +4520,16 @@
               }
             }
           },
+          "400": {
+            "description": "`bad_request`: the id is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
             "headers": {
@@ -4487,6 +4541,16 @@
                 }
               }
             },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5060,7 +5124,7 @@
       "get": {
         "operationId": "getActivityStreams",
         "summary": "The full stream of an activity",
-        "description": "The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`.",
+        "description": "The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`. Needs an active `health_data` consent.",
         "parameters": [
           {
             "in": "path",
@@ -5098,6 +5162,16 @@
               }
             }
           },
+          "400": {
+            "description": "`bad_request`: the id is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
             "headers": {
@@ -5109,6 +5183,16 @@
                 }
               }
             },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
             "content": {
               "application/problem+json": {
                 "schema": {

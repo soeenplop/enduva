@@ -230,7 +230,7 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
     expect(edited.headers['etag']).toBe((await detailOf(user, id)).headers['etag']);
   });
 
-  it('refuses invalid uploads, uploads without consent and streams of deleted activities', async () => {
+  it('refuses invalid uploads, stream reads and uploads without consent and streams of deleted activities', async () => {
     const user = await newUser();
     const id = await newActivity(user);
     expect((await put(user, id, gz(runStream(5)), 'application/json')).status).toBe(415);
@@ -243,6 +243,13 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
     expect((await put(user, id, gz(runStream(5)))).status).toBe(403);
     await setConsent(user, true);
     expect((await put(user, id, gz(runStream(5)))).status).toBe(200);
+    expect((await download(user, id)).status).toBe(200);
+    // Reading the stream is processing health data too: refused while the consent is withdrawn.
+    await setConsent(user, false);
+    const refused = await http(app).get(`/v1/activities/${id}/streams`).set('authorization', bearer(user));
+    expect(refused.status).toBe(403);
+    expect(Problem.parse(refused.body).code).toBe('consent_required');
+    await setConsent(user, true);
 
     expect((await http(app).delete(`/v1/activities/${id}`).set('authorization', bearer(user))).status).toBe(204);
     expect((await download(user, id)).status).toBe(404);

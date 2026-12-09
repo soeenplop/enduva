@@ -56,11 +56,13 @@ async function thresholdsView(tx: Transaction, date: string): Promise<Thresholds
  */
 @Controller()
 export class TrainingLoadController {
+  /** Health data: `403 consent_required` without consent. */
   @Get('me/thresholds')
   @Header('Cache-Control', 'no-store')
   async thresholds(@RequestTx() tx: Transaction, @Query() query: unknown): Promise<Thresholds> {
     const parsed = ThresholdsQuery.safeParse(query);
     if (!parsed.success) throw new ProblemException('bad_request');
+    await assertHealthDataConsent(tx);
     const today = await tx.execute<{ today: string }>(
       sql`select (now() at time zone time_zone)::date::text as today from app.profiles
           where user_id = app.current_user_id()`,
@@ -108,11 +110,13 @@ export class TrainingLoadController {
     await requestRecompute(tx, validFrom);
   }
 
+  /** The daily series of the range. Health data: `403 consent_required` without consent. */
   @Get('training-load')
   @Header('Cache-Control', 'no-store')
   async trainingLoad(@RequestTx() tx: Transaction, @Query() query: unknown): Promise<TrainingLoad> {
     const parsed = TrainingLoadQuery.safeParse(query);
     if (!parsed.success) throw new ProblemException('bad_request');
+    await assertHealthDataConsent(tx);
     // One statement, so the series and the recompute state come from the same snapshot: a worker commit in between
     // can't pair the old series with `pending: false`. Without days in range, the single row has a null date.
     const { rows } = await tx.execute<{
