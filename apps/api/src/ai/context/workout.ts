@@ -245,10 +245,13 @@ export async function workoutBlocks(
   }
   const groups = [...byExercise.values()].slice(0, WORKOUT_MAX_EXERCISES);
   const exerciseIds = [...new Set(groups.map((g) => g.at(0)!.exercise_id))];
-  const ids = sql`array[${sql.join(
-    exerciseIds.map((id) => sql`${id}`),
-    sql`, `,
-  )}]::uuid[]`;
+  const ids =
+    exerciseIds.length === 0
+      ? sql`'{}'::uuid[]`
+      : sql`array[${sql.join(
+          exerciseIds.map((id) => sql`${id}`),
+          sql`, `,
+        )}]::uuid[]`;
   const earlier = sql`w.started_at < ${start} and w.id <> ${workoutId}`;
   const { rows: bests } = await tx.execute<BestRow>(
     sql`select we.exercise_id,

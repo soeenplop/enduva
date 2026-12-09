@@ -108,7 +108,7 @@ describe.skipIf(auth === undefined)('AI workout analysis (e2e, local Supabase)',
 
   /**
    * Pushes a workout with one exercise of 3 sets of 5 at `kg` (default 100). It starts `hoursAgo` (default 1)
-   * unless `started` is supplied, and is finished unless `finished` is false.
+   * unless `started` is supplied, and is finished unless `finished` is false. Sets are completed by default.
    */
   async function push(
     user: Session,
@@ -118,12 +118,14 @@ describe.skipIf(auth === undefined)('AI workout analysis (e2e, local Supabase)',
       hoursAgo = 1,
       kg = 100,
       started,
+      completedSets = true,
     }: {
       finished?: boolean;
       on?: typeof app;
       hoursAgo?: number;
       kg?: number;
       started?: number;
+      completedSets?: boolean;
     } = {},
   ): Promise<string> {
     const [workoutId, exerciseRowId] = [randomUUID(), randomUUID()];
@@ -157,7 +159,7 @@ describe.skipIf(auth === undefined)('AI workout analysis (e2e, local Supabase)',
       distanceM: null,
       rpe: null,
       rir: null,
-      completedAt: new Date(started + (i + 1) * 180_000).toISOString(),
+      completedAt: completedSets ? new Date(started + (i + 1) * 180_000).toISOString() : null,
     });
     const mutation = (entity: string, entityId: string, payload: unknown) => ({
       mutationId: randomUUID(),
@@ -248,6 +250,27 @@ describe.skipIf(auth === undefined)('AI workout analysis (e2e, local Supabase)',
     expect((await regenerate(user, id)).body).toMatchObject({ status: 'pending' });
     expect((await regenerate(user, id)).status).toBe(202);
     expect((await analysisOf(user, id)).text).toBeUndefined();
+  });
+
+  it('analyses a finished workout with no completed sets', async () => {
+    const user = await newUser('health_data', 'ai_coach');
+    await push(user, { hoursAgo: 48 });
+    const id = await push(user, { completedSets: false });
+    expect(await analysisOf(user, id)).toMatchObject({ status: 'pending' });
+
+    const { outcome, prompts } = await work(user, id);
+    expect(outcome).toBe('ready');
+    expect(await analysisOf(user, id)).toMatchObject({ status: 'ready' });
+    expect(prompts).toHaveLength(1);
+    const input = inputOf(prompts[0]!);
+    expect(input['workout']).toMatchObject({
+      workingSets: 0,
+      volumeKg: 0,
+      exercises: [],
+      muscles: {},
+      medianRestS: null,
+    });
+    expect(input).not.toHaveProperty('progression');
   });
 
   it('compares with earlier workouts of the same exercise and the strength overview', async () => {
