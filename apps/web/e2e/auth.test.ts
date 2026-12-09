@@ -337,6 +337,9 @@ describe.skipIf(stack === undefined)('account boundaries', () => {
     ])
       expect(await sheet.getByRole('link', { name, exact: true }).count(), name).toBe(1);
     // The sections without a feature yet are listed, but aren't links.
+    const weekPlan = sheet.getByRole('listitem').filter({ hasText: 'Week plan' });
+    expect(await weekPlan.getByText('Week plan', { exact: true }).isVisible()).toBe(true);
+    expect(await weekPlan.getByText('Soon', { exact: true }).isVisible()).toBe(true);
     expect(await sheet.getByRole('link', { name: 'Week plan' }).count()).toBe(0);
     await sheet.getByRole('link', { name: 'Account & privacy', exact: true }).click();
     await sheet.waitFor({ state: 'hidden' });
@@ -642,9 +645,17 @@ describe.skipIf(stack === undefined)('account deletion', () => {
     await page.goto(`${origin}/profile`);
     await page.getByRole('heading', { name: 'Delete account' }).waitFor();
 
-    // Cancel leaves the account alone.
-    await page.getByRole('button', { name: 'Delete account…' }).click();
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    const trigger = page.getByRole('button', { name: 'Delete account…' });
+    await trigger.click();
+    const cancel = page.getByRole('button', { name: 'Cancel' });
+    const confirm = page.getByRole('button', { name: 'Delete permanently' });
+    for (const action of [cancel, confirm]) {
+      const size = await action.boundingBox();
+      expect(size?.width).toBeGreaterThanOrEqual(44);
+      expect(size?.height).toBeGreaterThanOrEqual(44);
+    }
+    await cancel.press('Enter');
+    expect(await trigger.evaluate((button) => button === document.activeElement)).toBe(true);
     expect((await apiMe(user.accessToken)).status).toBe(200);
 
     await page.getByRole('button', { name: 'Delete account…' }).click();
