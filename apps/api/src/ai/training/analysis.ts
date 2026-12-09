@@ -7,7 +7,9 @@ import { sql } from 'drizzle-orm';
 
 import { hasActiveConsent } from '../../consent/consent.js';
 import type { Storage } from '../../storage/storage.js';
+import { bodyContext } from '../context/body.js';
 import { comparableSessions, personalRecords, weeklyHistory } from '../context/history.js';
+import { medicationContext } from '../context/medication.js';
 import { nutritionContext } from '../context/nutrition.js';
 import {
   SESSION_COLUMNS,
@@ -142,8 +144,8 @@ async function loadJob(tx: Transaction, storage: Storage | undefined, activityId
 
 /**
  * The prompt's input for an activity: its session block and the user's context before it (same-sport history,
- * training load, strength, and nutrition with the `ai_nutrition` consent), within the size cap. Runs in the egress
- * transaction, so the nutrition consent holds until the call.
+ * training load, strength, body weight, and nutrition and medication with the `ai_nutrition` consent), within the
+ * size cap. Runs in the egress transaction, so the `ai_nutrition` consent holds until the call.
  */
 export async function loadAnalysisInput(tx: Transaction, activity: AnalysedActivity): Promise<AnalysisInput> {
   const scope = { before: activity.startedAt, sport: activity.sport };
@@ -155,6 +157,8 @@ export async function loadAnalysisInput(tx: Transaction, activity: AnalysedActiv
     strength: await recentStrength(tx, { before: activity.startedAt }),
     weeklyHistory: await weeklyHistory(tx, scope),
     nutrition: await nutritionContext(tx, { day: activity.localDate }),
+    medication: await medicationContext(tx, { day: activity.localDate }),
+    body: await bodyContext(tx, { day: activity.localDate }),
     personalRecords: await personalRecords(tx, scope),
   });
 }

@@ -1,11 +1,13 @@
-// The post-activity analysis (task 1.9, #518): a coach's read of one session against the user's history, with 2–3
-// concrete recommendations, in the user's language. Input is data-minimised (docs/privacy/ai-data-flows.md):
-// aggregates only, no title, notes, route, time of day, food names or account data. Its blocks come from the shared
+// The post-activity analysis (task 1.9, #518, #520): a coach's read of one session against the user's history and
+// current state, with 2–3 concrete recommendations, in the user's language. Input is data-minimised
+// (docs/privacy/ai-data-flows.md): aggregates only, no title, notes, route, time of day, food names or account data. Its blocks come from the shared
 // context builders (src/ai/context) and fit a hard size cap (`fitToBudget`).
 import * as z from 'zod';
 
+import type { BodyContext } from '../context/body.js';
 import { fitToBudget } from '../context/budget.js';
 import type { ComparableSession, HistoryWeek, PersonalRecord } from '../context/history.js';
+import type { MedicationContext } from '../context/medication.js';
 import type { NutritionContext } from '../context/nutrition.js';
 import type { SessionContext } from '../context/session.js';
 import type { StrengthSession } from '../context/strength.js';
@@ -19,6 +21,8 @@ export interface AnalysisContext {
   readonly strength?: readonly StrengthSession[] | undefined;
   readonly weeklyHistory?: readonly HistoryWeek[] | undefined;
   readonly nutrition?: NutritionContext | undefined;
+  readonly medication?: MedicationContext | undefined;
+  readonly body?: BodyContext | undefined;
   readonly personalRecords?: readonly PersonalRecord[] | undefined;
 }
 
@@ -28,6 +32,8 @@ export type AnalysisInput = AnalysisContext;
 /** What goes first when the context is too large: what the analysis can best do without. `session` always stays. */
 export const ANALYSIS_DROP_ORDER = [
   'personalRecords',
+  'body',
+  'medication',
   'nutrition',
   'weeklyHistory',
   'strength',
@@ -44,6 +50,8 @@ export function analysisInput(context: AnalysisContext, maxChars?: number): Anal
     ...(context.strength === undefined ? {} : { strength: context.strength }),
     ...(context.weeklyHistory === undefined ? {} : { weeklyHistory: context.weeklyHistory }),
     ...(context.nutrition === undefined ? {} : { nutrition: context.nutrition }),
+    ...(context.medication === undefined ? {} : { medication: context.medication }),
+    ...(context.body === undefined ? {} : { body: context.body }),
     ...(context.personalRecords === undefined ? {} : { personalRecords: context.personalRecords }),
   };
   return fitToBudget(ordered, ANALYSIS_DROP_ORDER, maxChars).context;
@@ -56,27 +64,36 @@ activity card: don't repeat them. Use them only to compare.
 Write plain text without headings or lists, at most 6 sentences:
 - First, 1–2 sentences on how this session compares with the athlete's history and current state: pace or speed at a
   similar heart rate compared with similar sessions, heart-rate zones, drift between the halves, pacing across laps, splits
-  or swim sets, training load and form, recent strength work, and nutrition, where the data allows it.
+  or swim sets, training load and form, recent strength work, nutrition and body weight, where the data allows it.
 - Then 2–3 concrete recommendations for the next sessions, each tied to a number in the data.
 Device laps, kilometre splits and swim sets are separate views of the same session: never add them up or compare
 their sums with the total. Only point out a mismatch or an inconsistency if the data clearly shows it. Compare
 nutrition only with the targets given in it, and not for days with few meals logged: the diary may be incomplete. If a block is
-missing, don't mention it and don't guess its content. No medical advice or diagnoses.`,
+missing, don't mention it and don't guess its content. Medication is context only, e.g. for a lower energy intake:
+never comment on the medication, its dose or its effect setting and never suggest changing them. No medical advice
+or diagnoses.`,
   de: `Du bist Ausdauertrainer. Analysiere eine Trainingseinheit für die Sportlerin oder den Sportler, auf Deutsch,
 anhand der Daten unten. Die Gesamtwerte der Einheit (Dauer, Distanz, Pace, Herzfrequenz, Höhenmeter, Energie) stehen
 schon auf der Aktivitätskarte: wiederhole sie nicht. Nutze sie nur zum Vergleich.
 Schreibe Fließtext ohne Überschriften oder Listen, höchstens 6 Sätze:
 - Zuerst 1–2 Sätze dazu, wie sich die Einheit zur bisherigen Historie und zum aktuellen Zustand verhält: Pace oder
   Tempo bei ähnlicher Herzfrequenz im Vergleich zu ähnlichen Einheiten, Herzfrequenzzonen, Drift zwischen den Hälften,
-  Pacing über Runden, Kilometer-Splits oder Schwimmserien, Trainingsbelastung und Form, Krafttraining der letzten Tage
-  und Ernährung, soweit die Daten es zulassen.
+  Pacing über Runden, Kilometer-Splits oder Schwimmserien, Trainingsbelastung und Form, Krafttraining der letzten Tage,
+  Ernährung und Körpergewicht, soweit die Daten es zulassen.
 - Dann 2–3 konkrete Empfehlungen für die nächsten Einheiten, jede mit Bezug auf einen Wert aus den Daten.
 Geräterunden, Kilometer-Splits und Schwimmserien sind getrennte Sichten auf dieselbe Einheit: zähle sie nie zusammen
 und vergleiche ihre Summen nicht mit dem Gesamtwert. Weise nur auf Abweichungen oder Unstimmigkeiten hin, wenn die
 Daten sie eindeutig zeigen. Vergleiche Ernährung nur mit den Zielen, die in den Daten stehen, und nicht für Tage mit
-wenigen erfassten Mahlzeiten: das Tagebuch kann unvollständig sein. Fehlt ein Block, erwähne ihn nicht und rate seinen Inhalt nicht. Keine medizinischen
-Ratschläge oder Diagnosen.`,
+wenigen erfassten Mahlzeiten: das Tagebuch kann unvollständig sein. Fehlt ein Block, erwähne ihn nicht und rate seinen
+Inhalt nicht. Medikamente sind nur Kontext, etwa für eine geringere Energiezufuhr: bewerte nie das Medikament, seine
+Dosis oder die eingestellte Wirkung und schlage nie vor, sie zu ändern. Keine medizinischen Ratschläge oder Diagnosen.`,
 } as const;
+
+/** The legend lines of the medication and body blocks, shared with the strength analysis. */
+export const MEDICATION_LEGEND = `- medication: medication periods, context only; startedDaysBefore and endedDaysBefore (null while ongoing) count
+  days before this session's day; kcalEffect is the change to the daily energy target the athlete configured for it.`;
+export const BODY_LEGEND = `- body: smoothed weight (weightTrendKg) and its change per week, latest body fat; goal is the weight goal with its
+  pace in kg per week.`;
 
 /** What the blocks and units mean; the same for both languages, like the data. */
 const LEGEND = `Data (JSON). Units: seconds, metres, m/s, bpm, kg, kcal, grams; load on the TSS scale.
@@ -90,11 +107,13 @@ const LEGEND = `Data (JSON). Units: seconds, metres, m/s, bpm, kg, kcal, grams; 
 - weeklyHistory: same-sport volume per week, weeksAgo 0 = the 7 days before; metresPerBeat is efficiency.
 - nutrition: logged daily totals, possibly incomplete (mealsLogged, entries); daysBefore 0 = the session's day,
   including food after the session; targets are null when none is set.
+${MEDICATION_LEGEND}
+${BODY_LEGEND}
 - personalRecords: the best earlier times by distance in this sport.`;
 
 export const activityAnalysisPrompt = definePrompt({
   id: 'activity-analysis',
-  version: 2,
+  version: 3,
   feature: 'activity_analysis',
   output: z.object({ analysis: z.string().min(1).max(2000) }),
   render: (input: AnalysisInput, locale) => ({
