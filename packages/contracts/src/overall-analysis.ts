@@ -35,7 +35,10 @@ export type OverallAnalysisOutput = z.output<typeof OverallAnalysisOutput>;
 
 export const OverallAnalysisWindow = z
   .object({
-    from: z.iso.date().meta({ description: 'First local day of the data window' }),
+    from: z.iso.date().meta({
+      description:
+        'First local day of the eight-week trend window; some inputs reach further back (medication periods of the last 90 days, all-time personal records)',
+    }),
     to: z.iso.date().meta({ description: 'Last local day of the data window (the day it was generated)' }),
     blocks: z.array(z.enum(overallAnalysisBlocks)).meta({ description: 'The context blocks that were sent' }),
     dropped: z

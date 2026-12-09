@@ -72,7 +72,10 @@ export async function loadOverallContext(tx: Transaction, scope: OverallScope): 
   };
 }
 
-/** What a version stores about its input: the window and the blocks, no user data. */
+/**
+ * What a version stores about its input: the eight-week trend window (medication periods reach back further and
+ * personal records are all-time) and the blocks, no user data.
+ */
 export function inputSummary(scope: OverallScope, input: OverallInput) {
   const from = new Date(`${scope.day}T00:00:00Z`);
   from.setUTCDate(from.getUTCDate() - (OVERALL_WINDOW_DAYS - 1));

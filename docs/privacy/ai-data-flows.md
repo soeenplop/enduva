@@ -86,8 +86,8 @@ output twice, or a provider error) may leave no row.
   a custom medication's name; measurement times; sleep, resting heart rate and HRV (not imported yet); and any account
   or profile data.
 - **Stored:** every generation is a new version in `app.overall_analyses`: the output (assessment, risks, focus,
-  training and nutrition recommendations), the input window (first and last day and the blocks sent and dropped, no
-  values), the prompt version, model and language. Kept until the account is deleted, like the activity analyses;
+  training and nutrition recommendations), the input window (the first and last day of the eight-week trend window, though medication periods
+  reach back 90 days and personal records are all-time, and the blocks sent and dropped, no values), the prompt version, model and language. Kept until the account is deleted, like the activity analyses;
   removed with the account and included in the data export. A failed version is removed when the user asks for a new
   one.
 

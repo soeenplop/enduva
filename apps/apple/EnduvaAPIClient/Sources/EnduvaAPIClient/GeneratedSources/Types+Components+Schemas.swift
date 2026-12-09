@@ -7554,7 +7554,7 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/OverallAnalysisWindow`.
         public struct OverallAnalysisWindow: Codable, Hashable, Sendable {
-            /// First local day of the data window
+            /// First local day of the eight-week trend window; some inputs reach further back (medication periods of the last 90 days, all-time personal records)
             ///
             /// - Remark: Generated from `#/components/schemas/OverallAnalysisWindow/from`.
             public var from: Swift.String
@@ -7607,7 +7607,7 @@ extension Components {
             /// Creates a new `OverallAnalysisWindow`.
             ///
             /// - Parameters:
-            ///   - from: First local day of the data window
+            ///   - from: First local day of the eight-week trend window; some inputs reach further back (medication periods of the last 90 days, all-time personal records)
             ///   - to: Last local day of the data window (the day it was generated)
             ///   - blocks: The context blocks that were sent
             ///   - dropped: Blocks left out to keep the request within its size cap
