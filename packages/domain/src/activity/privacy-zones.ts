@@ -112,9 +112,9 @@ export function segmentIntersectsPrivacyZone(
  * Redacts a GPS route against user-defined privacy zones (task 1.10).
  *
  * Excludes every point whose great-circle distance to any zone center is `<= zone.radiusM`, splits any edge between
- * consecutive retained points that passes through or within precision-rounding distance of a zone, drops degenerate
- * 1-point segments, encodes each surviving segment as a precision-5 polyline and derives `bounds` strictly from the
- * surviving segment points so map viewports and tile requests never touch redacted areas.
+ * consecutive retained points that approaches a zone within the rounding margin or crosses one after rounding,
+ * drops degenerate 1-point segments, encodes each surviving segment as a polyline (precision 5 by default) and
+ * derives `bounds` strictly from the surviving segment points.
  */
 export function redactRoute(
   points: readonly LatLng[],
@@ -124,6 +124,12 @@ export function redactRoute(
   const segments: LatLng[][] = [];
   let current: LatLng[] = [];
   const edgeMarginM = polylineRoundingMarginMetres(precision);
+  const factor = 10 ** precision;
+  const roundPoint = (point: LatLng): LatLng => {
+    const lat = Math.round(point[0] * factor) / factor;
+    const lng = Math.round(point[1] * factor) / factor;
+    return lat === point[0] && lng === point[1] ? point : [lat, lng];
+  };
 
   const flush = (): void => {
     if (current.length >= 2) segments.push(current);
@@ -136,8 +142,17 @@ export function redactRoute(
       continue;
     }
     const prev = current.at(-1);
-    if (prev !== undefined && segmentIntersectsPrivacyZone(prev, point, zones, edgeMarginM)) {
-      flush();
+    if (prev !== undefined && zones.length > 0) {
+      const roundedPrev = roundPoint(prev);
+      const roundedPoint = roundPoint(point);
+      // For nearly antipodal endpoints, the arc can shift much farther than either vertex.
+      if (
+        segmentIntersectsPrivacyZone(prev, point, zones, edgeMarginM) ||
+        ((roundedPrev !== prev || roundedPoint !== point) &&
+          segmentIntersectsPrivacyZone(roundedPrev, roundedPoint, zones))
+      ) {
+        flush();
+      }
     }
     current.push(point);
   }
