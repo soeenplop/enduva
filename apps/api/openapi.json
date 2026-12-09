@@ -11289,6 +11289,320 @@
         }
       }
     },
+    "/v1/ai/overall-analyses": {
+      "get": {
+        "operationId": "listOverallAnalyses",
+        "summary": "The versions of the overall AI analysis",
+        "description": "The newest 100 versions first, without their output (get one by id), and whether a new one can be generated. Kept until the account is deleted. Needs an active `health_data` consent.",
+        "responses": {
+          "200": {
+            "description": "The versions",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverallAnalysisList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "generateOverallAnalysis",
+        "summary": "Generate a new version of the overall AI analysis",
+        "description": "Queues a new version, written by the worker from the user’s training, load, strength, body and (with the AI nutrition consent) nutrition and medication data, in the user’s language; poll it by id until `ready` or `failed`. Idempotent while one is `pending` (returns that one). Removes earlier `failed` versions. Counts towards the daily AI quota, also when it fails after reaching the model. Needs the `health_data` and the AI training/coach consent.",
+        "responses": {
+          "202": {
+            "description": "The new version, `pending`",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverallAnalysis"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_coach` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`, or `ai_quota_exceeded`: today’s AI quota is used up",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable`, `auth_unavailable`, or `ai_unavailable`: AI is switched off",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ai/overall-analyses/{id}": {
+      "get": {
+        "operationId": "getOverallAnalysis",
+        "summary": "One version of the overall AI analysis",
+        "description": "With its output once `ready`. Needs an active `health_data` consent.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The version",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverallAnalysis"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: the id is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such version",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/ai/nutrition/recognitions": {
       "post": {
         "operationId": "createAiRecognition",
@@ -19752,6 +20066,198 @@
           "routines",
           "prompt",
           "model"
+        ]
+      },
+      "OverallAnalysisList": {
+        "type": "object",
+        "properties": {
+          "availability": {
+            "type": "string",
+            "enum": [
+              "available",
+              "not_configured",
+              "ai_consent_required"
+            ],
+            "description": "Whether a new one can be generated: `not_configured` (AI is switched off on the server) or `ai_consent_required` (no active AI training/coach consent)"
+          },
+          "versions": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverallAnalysis"
+            },
+            "description": "The newest versions first, without `output`"
+          }
+        },
+        "required": [
+          "availability",
+          "versions"
+        ]
+      },
+      "OverallAnalysis": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "ready",
+              "failed"
+            ],
+            "description": "`pending`: being written. `ready`: `output` is set. `failed`: the model gave no usable answer; generate again to retry"
+          },
+          "output": {
+            "description": "When `ready`; left out of the list",
+            "$ref": "#/components/schemas/OverallAnalysisOutput"
+          },
+          "window": {
+            "description": "The input it was built from, when `ready`",
+            "$ref": "#/components/schemas/OverallAnalysisWindow"
+          },
+          "locale": {
+            "description": "The language it was written in",
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          },
+          "prompt": {
+            "description": "The prompt that wrote it, `<id>@<version>`",
+            "type": "string"
+          },
+          "model": {
+            "description": "The model that wrote it",
+            "type": "string"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "requestedAt"
+        ]
+      },
+      "OverallAnalysisOutput": {
+        "type": "object",
+        "properties": {
+          "assessment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The current state and the trends of the last weeks"
+          },
+          "risks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Up to 4 risks; empty if there are none"
+          },
+          "focus": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What to focus on in the next 1–2 weeks"
+          },
+          "training": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "2–4 training recommendations"
+          },
+          "nutrition": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Up to 3 nutrition recommendations; empty without nutrition data"
+          }
+        },
+        "required": [
+          "assessment",
+          "risks",
+          "focus",
+          "training",
+          "nutrition"
+        ],
+        "description": "Plain text, not medical advice"
+      },
+      "OverallAnalysisWindow": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "First local day of the data window"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "Last local day of the data window (the day it was generated)"
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "trainingLoad",
+                "loadBalance",
+                "sports",
+                "strength",
+                "nutrition",
+                "activeEnergy",
+                "medication",
+                "body",
+                "weeklyVolume",
+                "personalRecords"
+              ]
+            },
+            "description": "The context blocks that were sent"
+          },
+          "dropped": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "trainingLoad",
+                "loadBalance",
+                "sports",
+                "strength",
+                "nutrition",
+                "activeEnergy",
+                "medication",
+                "body",
+                "weeklyVolume",
+                "personalRecords"
+              ]
+            },
+            "description": "Blocks left out to keep the request within its size cap"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "blocks",
+          "dropped"
         ]
       },
       "AiRecognitionUpload": {

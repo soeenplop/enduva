@@ -15,6 +15,7 @@ export * from './hevy.js';
 export * from './me.js';
 export * from './nutrition.js';
 export * from './nutrition-label.js';
+export * from './overall-analysis.js';
 export * from './problem.js';
 export * from './share.js';
 export * from './sync.js';

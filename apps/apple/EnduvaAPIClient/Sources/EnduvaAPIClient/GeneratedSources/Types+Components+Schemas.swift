@@ -7372,6 +7372,263 @@ extension Components {
                 case model
             }
         }
+        /// - Remark: Generated from `#/components/schemas/OverallAnalysisList`.
+        public struct OverallAnalysisList: Codable, Hashable, Sendable {
+            /// Whether a new one can be generated: `not_configured` (AI is switched off on the server) or `ai_consent_required` (no active AI training/coach consent)
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysisList/availability`.
+            @frozen public enum availabilityPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case available = "available"
+                case not_configured = "not_configured"
+                case ai_consent_required = "ai_consent_required"
+            }
+            /// Whether a new one can be generated: `not_configured` (AI is switched off on the server) or `ai_consent_required` (no active AI training/coach consent)
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysisList/availability`.
+            public var availability: Components.Schemas.OverallAnalysisList.availabilityPayload
+            /// The newest versions first, without `output`
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysisList/versions`.
+            public var versions: [Components.Schemas.OverallAnalysis]
+            /// Creates a new `OverallAnalysisList`.
+            ///
+            /// - Parameters:
+            ///   - availability: Whether a new one can be generated: `not_configured` (AI is switched off on the server) or `ai_consent_required` (no active AI training/coach consent)
+            ///   - versions: The newest versions first, without `output`
+            public init(
+                availability: Components.Schemas.OverallAnalysisList.availabilityPayload,
+                versions: [Components.Schemas.OverallAnalysis]
+            ) {
+                self.availability = availability
+                self.versions = versions
+            }
+            public enum CodingKeys: String, CodingKey {
+                case availability
+                case versions
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/OverallAnalysis`.
+        public struct OverallAnalysis: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysis/id`.
+            public var id: Swift.String
+            /// `pending`: being written. `ready`: `output` is set. `failed`: the model gave no usable answer; generate again to retry
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysis/status`.
+            @frozen public enum statusPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case pending = "pending"
+                case ready = "ready"
+                case failed = "failed"
+            }
+            /// `pending`: being written. `ready`: `output` is set. `failed`: the model gave no usable answer; generate again to retry
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysis/status`.
+            public var status: Components.Schemas.OverallAnalysis.statusPayload
+            /// When `ready`; left out of the list
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysis/output`.
+            public var output: Components.Schemas.OverallAnalysisOutput?
+            /// The input it was built from, when `ready`
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysis/window`.
+            public var window: Components.Schemas.OverallAnalysisWindow?
+            /// The language it was written in
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysis/locale`.
+            @frozen public enum localePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case de = "de"
+                case en = "en"
+            }
+            /// The language it was written in
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysis/locale`.
+            public var locale: Components.Schemas.OverallAnalysis.localePayload?
+            /// The prompt that wrote it, `<id>@<version>`
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysis/prompt`.
+            public var prompt: Swift.String?
+            /// The model that wrote it
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysis/model`.
+            public var model: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysis/requestedAt`.
+            public var requestedAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysis/completedAt`.
+            public var completedAt: Foundation.Date?
+            /// Creates a new `OverallAnalysis`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - status: `pending`: being written. `ready`: `output` is set. `failed`: the model gave no usable answer; generate again to retry
+            ///   - output: When `ready`; left out of the list
+            ///   - window: The input it was built from, when `ready`
+            ///   - locale: The language it was written in
+            ///   - prompt: The prompt that wrote it, `<id>@<version>`
+            ///   - model: The model that wrote it
+            ///   - requestedAt:
+            ///   - completedAt:
+            public init(
+                id: Swift.String,
+                status: Components.Schemas.OverallAnalysis.statusPayload,
+                output: Components.Schemas.OverallAnalysisOutput? = nil,
+                window: Components.Schemas.OverallAnalysisWindow? = nil,
+                locale: Components.Schemas.OverallAnalysis.localePayload? = nil,
+                prompt: Swift.String? = nil,
+                model: Swift.String? = nil,
+                requestedAt: Foundation.Date,
+                completedAt: Foundation.Date? = nil
+            ) {
+                self.id = id
+                self.status = status
+                self.output = output
+                self.window = window
+                self.locale = locale
+                self.prompt = prompt
+                self.model = model
+                self.requestedAt = requestedAt
+                self.completedAt = completedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case status
+                case output
+                case window
+                case locale
+                case prompt
+                case model
+                case requestedAt
+                case completedAt
+            }
+        }
+        /// Plain text, not medical advice
+        ///
+        /// - Remark: Generated from `#/components/schemas/OverallAnalysisOutput`.
+        public struct OverallAnalysisOutput: Codable, Hashable, Sendable {
+            /// The current state and the trends of the last weeks
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysisOutput/assessment`.
+            public var assessment: Swift.String
+            /// Up to 4 risks; empty if there are none
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysisOutput/risks`.
+            public var risks: [Swift.String]
+            /// What to focus on in the next 1–2 weeks
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysisOutput/focus`.
+            public var focus: Swift.String
+            /// 2–4 training recommendations
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysisOutput/training`.
+            public var training: [Swift.String]
+            /// Up to 3 nutrition recommendations; empty without nutrition data
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysisOutput/nutrition`.
+            public var nutrition: [Swift.String]
+            /// Creates a new `OverallAnalysisOutput`.
+            ///
+            /// - Parameters:
+            ///   - assessment: The current state and the trends of the last weeks
+            ///   - risks: Up to 4 risks; empty if there are none
+            ///   - focus: What to focus on in the next 1–2 weeks
+            ///   - training: 2–4 training recommendations
+            ///   - nutrition: Up to 3 nutrition recommendations; empty without nutrition data
+            public init(
+                assessment: Swift.String,
+                risks: [Swift.String],
+                focus: Swift.String,
+                training: [Swift.String],
+                nutrition: [Swift.String]
+            ) {
+                self.assessment = assessment
+                self.risks = risks
+                self.focus = focus
+                self.training = training
+                self.nutrition = nutrition
+            }
+            public enum CodingKeys: String, CodingKey {
+                case assessment
+                case risks
+                case focus
+                case training
+                case nutrition
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/OverallAnalysisWindow`.
+        public struct OverallAnalysisWindow: Codable, Hashable, Sendable {
+            /// First local day of the data window
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysisWindow/from`.
+            public var from: Swift.String
+            /// Last local day of the data window (the day it was generated)
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysisWindow/to`.
+            public var to: Swift.String
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysisWindow/blocksPayload`.
+            @frozen public enum blocksPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case trainingLoad = "trainingLoad"
+                case loadBalance = "loadBalance"
+                case sports = "sports"
+                case strength = "strength"
+                case nutrition = "nutrition"
+                case activeEnergy = "activeEnergy"
+                case medication = "medication"
+                case body = "body"
+                case weeklyVolume = "weeklyVolume"
+                case personalRecords = "personalRecords"
+            }
+            /// The context blocks that were sent
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysisWindow/blocks`.
+            public typealias blocksPayload = [Components.Schemas.OverallAnalysisWindow.blocksPayloadPayload]
+            /// The context blocks that were sent
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysisWindow/blocks`.
+            public var blocks: Components.Schemas.OverallAnalysisWindow.blocksPayload
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysisWindow/droppedPayload`.
+            @frozen public enum droppedPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case trainingLoad = "trainingLoad"
+                case loadBalance = "loadBalance"
+                case sports = "sports"
+                case strength = "strength"
+                case nutrition = "nutrition"
+                case activeEnergy = "activeEnergy"
+                case medication = "medication"
+                case body = "body"
+                case weeklyVolume = "weeklyVolume"
+                case personalRecords = "personalRecords"
+            }
+            /// Blocks left out to keep the request within its size cap
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysisWindow/dropped`.
+            public typealias droppedPayload = [Components.Schemas.OverallAnalysisWindow.droppedPayloadPayload]
+            /// Blocks left out to keep the request within its size cap
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverallAnalysisWindow/dropped`.
+            public var dropped: Components.Schemas.OverallAnalysisWindow.droppedPayload
+            /// Creates a new `OverallAnalysisWindow`.
+            ///
+            /// - Parameters:
+            ///   - from: First local day of the data window
+            ///   - to: Last local day of the data window (the day it was generated)
+            ///   - blocks: The context blocks that were sent
+            ///   - dropped: Blocks left out to keep the request within its size cap
+            public init(
+                from: Swift.String,
+                to: Swift.String,
+                blocks: Components.Schemas.OverallAnalysisWindow.blocksPayload,
+                dropped: Components.Schemas.OverallAnalysisWindow.droppedPayload
+            ) {
+                self.from = from
+                self.to = to
+                self.blocks = blocks
+                self.dropped = dropped
+            }
+            public enum CodingKeys: String, CodingKey {
+                case from
+                case to
+                case blocks
+                case dropped
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/AiRecognitionUpload`.
         public struct AiRecognitionUpload: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/AiRecognitionUpload/recognition`.

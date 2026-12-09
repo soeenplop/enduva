@@ -562,6 +562,27 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/ai/routine-generations`.
     /// - Remark: Generated from `#/paths//v1/ai/routine-generations/post(generateRoutines)`.
     func generateRoutines(_ input: Operations.generateRoutines.Input) async throws -> Operations.generateRoutines.Output
+    /// The versions of the overall AI analysis
+    ///
+    /// The newest 100 versions first, without their output (get one by id), and whether a new one can be generated. Kept until the account is deleted. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `GET /v1/ai/overall-analyses`.
+    /// - Remark: Generated from `#/paths//v1/ai/overall-analyses/get(listOverallAnalyses)`.
+    func listOverallAnalyses(_ input: Operations.listOverallAnalyses.Input) async throws -> Operations.listOverallAnalyses.Output
+    /// Generate a new version of the overall AI analysis
+    ///
+    /// Queues a new version, written by the worker from the user’s training, load, strength, body and (with the AI nutrition consent) nutrition and medication data, in the user’s language; poll it by id until `ready` or `failed`. Idempotent while one is `pending` (returns that one). Removes earlier `failed` versions. Counts towards the daily AI quota, also when it fails after reaching the model. Needs the `health_data` and the AI training/coach consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/overall-analyses`.
+    /// - Remark: Generated from `#/paths//v1/ai/overall-analyses/post(generateOverallAnalysis)`.
+    func generateOverallAnalysis(_ input: Operations.generateOverallAnalysis.Input) async throws -> Operations.generateOverallAnalysis.Output
+    /// One version of the overall AI analysis
+    ///
+    /// With its output once `ready`. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `GET /v1/ai/overall-analyses/{id}`.
+    /// - Remark: Generated from `#/paths//v1/ai/overall-analyses/{id}/get(getOverallAnalysis)`.
+    func getOverallAnalysis(_ input: Operations.getOverallAnalysis.Input) async throws -> Operations.getOverallAnalysis.Output
     /// Recognise a meal with AI
     ///
     /// From a description, a photo, or both. Without a photo the recognition is queued at once; with one, `PUT` the JPEG, PNG or WebP photo (at most 8 MiB) to `upload.url`, then submit. The worker estimates items with grams and nutrients and asks clarifying questions, in the user’s language; poll until `ready` or `failed`. The photo is deleted right after the recognition, and after 3 hours at most. Nothing is logged to the diary. Counts towards the daily AI quota. Needs the `health_data` and the AI nutrition consent.
@@ -1938,6 +1959,39 @@ extension APIProtocol {
         try await generateRoutines(Operations.generateRoutines.Input(
             headers: headers,
             body: body
+        ))
+    }
+    /// The versions of the overall AI analysis
+    ///
+    /// The newest 100 versions first, without their output (get one by id), and whether a new one can be generated. Kept until the account is deleted. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `GET /v1/ai/overall-analyses`.
+    /// - Remark: Generated from `#/paths//v1/ai/overall-analyses/get(listOverallAnalyses)`.
+    public func listOverallAnalyses(headers: Operations.listOverallAnalyses.Input.Headers = .init()) async throws -> Operations.listOverallAnalyses.Output {
+        try await listOverallAnalyses(Operations.listOverallAnalyses.Input(headers: headers))
+    }
+    /// Generate a new version of the overall AI analysis
+    ///
+    /// Queues a new version, written by the worker from the user’s training, load, strength, body and (with the AI nutrition consent) nutrition and medication data, in the user’s language; poll it by id until `ready` or `failed`. Idempotent while one is `pending` (returns that one). Removes earlier `failed` versions. Counts towards the daily AI quota, also when it fails after reaching the model. Needs the `health_data` and the AI training/coach consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/overall-analyses`.
+    /// - Remark: Generated from `#/paths//v1/ai/overall-analyses/post(generateOverallAnalysis)`.
+    public func generateOverallAnalysis(headers: Operations.generateOverallAnalysis.Input.Headers = .init()) async throws -> Operations.generateOverallAnalysis.Output {
+        try await generateOverallAnalysis(Operations.generateOverallAnalysis.Input(headers: headers))
+    }
+    /// One version of the overall AI analysis
+    ///
+    /// With its output once `ready`. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `GET /v1/ai/overall-analyses/{id}`.
+    /// - Remark: Generated from `#/paths//v1/ai/overall-analyses/{id}/get(getOverallAnalysis)`.
+    public func getOverallAnalysis(
+        path: Operations.getOverallAnalysis.Input.Path,
+        headers: Operations.getOverallAnalysis.Input.Headers = .init()
+    ) async throws -> Operations.getOverallAnalysis.Output {
+        try await getOverallAnalysis(Operations.getOverallAnalysis.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// Recognise a meal with AI

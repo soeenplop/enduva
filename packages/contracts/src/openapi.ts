@@ -21,6 +21,7 @@ import {
   RoutineGenerationRequest,
 } from './ai.js';
 import { NutritionLabel, NutritionLabelScanUpload } from './nutrition-label.js';
+import { OverallAnalysis, OverallAnalysisList } from './overall-analysis.js';
 import { ActivityImport, ActivityImportCreate, ActivityImportList, ActivityImportUpload } from './activity-import.js';
 import { AppleStatus, AppleTokenGrant } from './apple.js';
 import {
@@ -1251,6 +1252,49 @@ export const openApiDocument = createDocument(
             '503': problem(
               '`database_unavailable`, `auth_unavailable`, `ai_unavailable` (AI is switched off), or `ai_output_invalid` (the model gave no usable program for every training day; try again)',
             ),
+          },
+        },
+      },
+      '/v1/ai/overall-analyses': {
+        get: {
+          operationId: 'listOverallAnalyses',
+          summary: 'The versions of the overall AI analysis',
+          description:
+            'The newest 100 versions first, without their output (get one by id), and whether a new one can be generated. Kept until the account is deleted. Needs an active `health_data` consent.',
+          responses: {
+            '200': json('The versions', OverallAnalysisList, z.object({ 'Cache-Control': noStore })),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            ...authenticatedErrors,
+          },
+        },
+        post: {
+          operationId: 'generateOverallAnalysis',
+          summary: 'Generate a new version of the overall AI analysis',
+          description:
+            'Queues a new version, written by the worker from the user’s training, load, strength, body and (with the AI nutrition consent) nutrition and medication data, in the user’s language; poll it by id until `ready` or `failed`. Idempotent while one is `pending` (returns that one). Removes earlier `failed` versions. Counts towards the daily AI quota, also when it fails after reaching the model. Needs the `health_data` and the AI training/coach consent.',
+          responses: {
+            '202': json('The new version, `pending`', OverallAnalysis, z.object({ 'Cache-Control': noStore })),
+            '403': problem(
+              '`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_coach` consent',
+            ),
+            ...authenticatedErrors,
+            '429': problem('`rate_limited`, or `ai_quota_exceeded`: today’s AI quota is used up'),
+            '503': problem('`database_unavailable`, `auth_unavailable`, or `ai_unavailable`: AI is switched off'),
+          },
+        },
+      },
+      '/v1/ai/overall-analyses/{id}': {
+        get: {
+          operationId: 'getOverallAnalysis',
+          summary: 'One version of the overall AI analysis',
+          description: 'With its output once `ready`. Needs an active `health_data` consent.',
+          requestParams: { path: z.object({ id: z.uuid() }) },
+          responses: {
+            '200': json('The version', OverallAnalysis, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: the id is not a UUID'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            '404': problem('`not_found`: no such version'),
+            ...authenticatedErrors,
           },
         },
       },
