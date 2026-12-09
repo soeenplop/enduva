@@ -6,9 +6,9 @@ import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { card, controlClass, primaryButton, secondaryButton, selectControl, useHydrated } from '../components/form';
 import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
-import { editedSnapshot, meals, type Nutrients } from '../nutrition/diary';
+import { editedSnapshot, formatQuantityInput, meals, type Nutrients, parseQuantity } from '../nutrition/diary';
 import { editEntry, removeEntry } from '../nutrition/diary.functions';
-import { ConsentRequired, formatDay, mealName, writeErrorText } from '../nutrition/DiaryUi';
+import { ConsentRequired, formatDay, mealName, ServingQuickPicks, writeErrorText } from '../nutrition/DiaryUi';
 import { customFoodsQuery, diaryEntryQuery, foodQuery, loaded } from '../nutrition/queries';
 import { formatAmount, servingName } from '../nutrition/ui';
 import { type Status, useWrite } from '../nutrition/write';
@@ -103,7 +103,10 @@ function EntryForm({ userId, entry }: Readonly<{ userId: string; entry: DiaryEnt
   const isFood = entry.foodSource != null && entry.amount != null;
   const byServing = entry.servingUnit != null && entry.servingCount != null;
   const [meal, setMeal] = useState<DiaryMeal>(entry.meal);
-  const [quantity, setQuantity] = useState(valueText(byServing ? entry.servingCount : entry.amount));
+  const [quantity, setQuantity] = useState(() => {
+    const raw = byServing ? entry.servingCount : entry.amount;
+    return raw == null ? '' : formatQuantityInput(raw);
+  });
   const [name, setName] = useState(entry.name ?? '');
   const [macros, setMacros] = useState({
     energyKcal: valueText(entry.nutrients.energyKcal),
@@ -125,11 +128,11 @@ function EntryForm({ userId, entry }: Readonly<{ userId: string; entry: DiaryEnt
       source: entry.source,
     };
     if (isFood) {
-      const count = num(quantity);
-      if (count === null || !Number.isFinite(count) || count <= 0 || (byServing && count > 100)) return undefined;
+      const count = parseQuantity(quantity);
+      if (count === undefined || (byServing && count > 100)) return undefined;
       const oldAmount = entry.amount!;
       const amount = byServing ? Math.round((oldAmount / entry.servingCount!) * count * 10) / 10 : count;
-      if (amount > 10_000) return undefined;
+      if (amount <= 0 || amount > 10_000) return undefined;
       return {
         ...base,
         name: entry.name ?? null,
@@ -192,10 +195,9 @@ function EntryForm({ userId, entry }: Readonly<{ userId: string; entry: DiaryEnt
                 ? m.diary_unit_ml()
                 : m.diary_unit_g()}
             <input
-              type="number"
+              type="text"
               inputMode="decimal"
-              min={0}
-              step="any"
+              autoComplete="off"
               required
               value={quantity}
               className={controlClass}
@@ -230,6 +232,14 @@ function EntryForm({ userId, entry }: Readonly<{ userId: string; entry: DiaryEnt
               </label>
             ))}
           </>
+        )}
+        {isFood && byServing && (
+          <div className="sm:col-span-2">
+            <ServingQuickPicks
+              current={parseQuantity(quantity)}
+              onSelect={(value) => setQuantity(formatQuantityInput(value))}
+            />
+          </div>
         )}
         {isFood && entry.nutrients.energyKcal != null && (
           <p className="text-small text-muted sm:col-span-2">

@@ -6,7 +6,7 @@ import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { controlClass, secondaryButton } from '../components/form';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { localDay } from './diary';
+import { localDay, QUICK_SERVING_COUNTS } from './diary';
 import { foodSearchQuery } from './queries';
 import { Attributions, formatAmount, kcalPer100 } from './ui';
 
@@ -160,6 +160,31 @@ export function FoodResults({
 }
 
 export const rowLink = 'flex min-h-14 items-center justify-between gap-4 px-4 py-2 hover:bg-surface-muted';
+
+/** Quick-pick serving count buttons (`¼`, `½`, `1`, `2`, `3`) shown whenever a serving unit is active. */
+export function ServingQuickPicks({
+  current,
+  onSelect,
+}: Readonly<{ current: number | undefined; onSelect: (value: number) => void }>) {
+  return (
+    <div role="group" aria-label={m.diary_quick_servings()} className="flex flex-wrap gap-2">
+      {QUICK_SERVING_COUNTS.map((preset) => {
+        const active = current !== undefined && Math.abs(current - preset.value) < 1e-6;
+        return (
+          <button
+            key={preset.label}
+            type="button"
+            aria-pressed={active}
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border bg-surface px-3 font-semibold tabular-nums hover:bg-surface-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary"
+            onClick={() => onSelect(preset.value)}
+          >
+            {preset.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 /** What a failed write tells the user. */
 export const writeErrorText = (error: string) =>

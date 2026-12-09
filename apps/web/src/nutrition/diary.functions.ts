@@ -21,7 +21,7 @@ import {
   replaceCustomFood,
   replaceDiaryEntry,
 } from '@enduva/api-client';
-import { CustomFoodData, DiaryEntryData, FavouriteFoodData, WaterEntryData } from '@enduva/contracts';
+import { CustomFoodData, DiaryEntryData, DiaryFoodSource, FavouriteFoodData, WaterEntryData } from '@enduva/contracts';
 import { createServerFn } from '@tanstack/react-start';
 import * as z from 'zod';
 import { sessionMiddleware } from '../auth/middleware';
@@ -32,6 +32,7 @@ import { callApi } from '../strength/api.server';
 // Edits and deletes name the version they saw (`If-Match`); a newer one answers `conflict`.
 
 const UserInput = z.object({ userId: z.uuid() });
+const LastLoggedInput = z.object({ userId: z.uuid(), foodSource: DiaryFoodSource, foodRef: z.string().min(1).max(64) });
 const DayInput = z.object({ userId: z.uuid(), date: z.iso.date() });
 const IdInput = z.object({ userId: z.uuid(), id: z.uuid() });
 const VersionInput = z.object({ userId: z.uuid(), id: z.uuid(), version: z.int().min(1) });
@@ -73,6 +74,21 @@ export const getRecents = createServerFn({ method: 'GET' })
       userId,
       'GET /v1/diary/recents',
       (o) => listDiaryRecents({ limit: 20 }, o),
+      200,
+      (res) => res.data as DiaryRecentList,
+    ),
+  );
+
+/** The last-logged diary entry for one specific food (empty list if never logged). */
+export const getLastLoggedFood = createServerFn({ method: 'GET' })
+  .middleware([sessionMiddleware])
+  .validator((input: z.input<typeof LastLoggedInput>) => LastLoggedInput.parse(input))
+  .handler(({ context, data: { userId, foodSource, foodRef } }) =>
+    callApi(
+      context.session,
+      userId,
+      'GET /v1/diary/recents',
+      (o) => listDiaryRecents({ foodSource, foodRef }, o),
       200,
       (res) => res.data as DiaryRecentList,
     ),

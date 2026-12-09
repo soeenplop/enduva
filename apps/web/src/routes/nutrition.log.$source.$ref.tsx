@@ -1,4 +1,4 @@
-import type { DiaryMeal, FavouriteFood } from '@enduva/api-client';
+import type { DiaryMeal, DiaryRecent, FavouriteFood } from '@enduva/api-client';
 import { DiaryFoodSource, DiaryMeal as DiaryMealSchema } from '@enduva/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
@@ -9,18 +9,21 @@ import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { BarcodeTextSearch } from '../nutrition/BarcodeTextSearch';
 import {
+  defaultPortion,
+  formatQuantityInput,
   fromCatalog,
   fromCustom,
   isDay,
   type LoggableFood,
   meals,
+  parseQuantity,
   type Portion,
   portionAmount,
   snapshot,
 } from '../nutrition/diary';
 import { addEntry, addFavourite, removeFavourite } from '../nutrition/diary.functions';
-import { formatDay, grams, kcal, mealName, useToday, writeErrorText } from '../nutrition/DiaryUi';
-import { customFoodsQuery, favouritesQuery, foodQuery, loaded } from '../nutrition/queries';
+import { formatDay, grams, kcal, mealName, ServingQuickPicks, useToday, writeErrorText } from '../nutrition/DiaryUi';
+import { customFoodsQuery, diaryLastLoggedQuery, favouritesQuery, foodQuery, loaded } from '../nutrition/queries';
 import { Attributions, formatAmount, kcalPer100, servingName } from '../nutrition/ui';
 import { type Status, useWrite } from '../nutrition/write';
 import { m } from '../paraglide/messages.js';
@@ -75,6 +78,12 @@ function LogPage() {
   const customFood = loaded(custom.data)?.items.find((f) => f.id === params.ref);
   const catalogFood = loaded(catalog.data);
   const food = isCustom ? customFood && fromCustom(customFood) : catalogFood && fromCatalog(catalogFood);
+  const lastLoggedSource = food?.source ?? (source.success ? source.data : 'bls');
+  const lastLoggedRef = food?.ref ?? params.ref;
+  const lastLoggedQuery = useQuery({
+    ...diaryLastLoggedQuery(userId, lastLoggedSource, lastLoggedRef),
+    enabled: food !== undefined || (source.success && params.ref.length >= 1 && params.ref.length <= 64),
+  });
   const missing =
     !source.success ||
     (isCustom ? custom.data !== undefined && customFood === undefined : catalog.data === 'not_found');
@@ -91,7 +100,9 @@ function LogPage() {
   }
   if (catalog.isError || custom.isError)
     return <LoadError message={m.food_error()} onRetry={() => void (isCustom ? custom : catalog).refetch()} />;
-  if (food === undefined || date === null) return <p className="text-muted">{m.foods_loading()}</p>;
+  if (food === undefined || date === null || lastLoggedQuery.isPending)
+    return <p className="text-muted">{m.foods_loading()}</p>;
+  const lastLogged = loaded(lastLoggedQuery.data)?.items[0];
   return (
     <>
       <PageHeader
@@ -112,9 +123,10 @@ function LogPage() {
           </p>
         )}
         <LogForm
-          key={food.ref}
+          key={`${food.source}:${food.ref}`}
           userId={userId}
           food={food}
+          lastLogged={lastLogged}
           date={date}
           meal={meal}
           via={search.via}
@@ -130,6 +142,7 @@ function LogPage() {
 function LogForm({
   userId,
   food,
+  lastLogged,
   date,
   meal: initialMeal,
   via,
@@ -137,6 +150,7 @@ function LogForm({
 }: Readonly<{
   userId: string;
   food: LoggableFood;
+  lastLogged: DiaryRecent | undefined;
   date: string;
   meal: DiaryMeal;
   via: 'barcode' | undefined;
@@ -146,18 +160,22 @@ function LogForm({
   const navigate = useNavigate();
   const hydrated = useHydrated();
   const [meal, setMeal] = useState(initialMeal);
-  const firstServing = food.servings[0];
-  const [unit, setUnit] = useState<Portion['unit']>(firstServing?.unit ?? 'base');
-  const [quantity, setQuantity] = useState(firstServing === undefined ? '100' : '1');
+  const [initial] = useState(() => defaultPortion(food, lastLogged));
+  const [unit, setUnit] = useState<Portion['unit']>(initial.unit);
+  const [quantity, setQuantity] = useState(() =>
+    formatQuantityInput(initial.unit === 'base' ? initial.amount : initial.count),
+  );
   const [state, setState] = useState<Status>('idle');
-  const count = Number(quantity.replace(',', '.'));
-  const portion: Portion = unit === 'base' ? { unit, amount: count } : { unit, count };
-  const amount = Number.isFinite(count) && count > 0 ? portionAmount(food, portion) : undefined;
-  const valid = amount !== undefined && amount > 0 && amount <= 10_000 && (unit === 'base' || count <= 100);
+  const count = parseQuantity(quantity);
+  const portion: Portion | undefined =
+    count === undefined ? undefined : unit === 'base' ? { unit, amount: count } : { unit, count };
+  const amount = portion === undefined ? undefined : portionAmount(food, portion);
+  const valid =
+    count !== undefined && amount !== undefined && amount > 0 && amount <= 10_000 && (unit === 'base' || count <= 100);
   const nutrients = valid ? snapshot(food.nutrients, amount) : undefined;
   const today = useToday();
   async function submit() {
-    if (!valid || nutrients === undefined) return setState({ error: m.diary_amount_invalid() });
+    if (!valid || count === undefined || nutrients === undefined) return setState({ error: m.diary_amount_invalid() });
     setState('pending');
     const result = await write(
       addEntry({
@@ -208,10 +226,9 @@ function LogForm({
           <label className="flex flex-col gap-1 text-small font-semibold">
             {m.diary_quantity()}
             <input
-              type="number"
+              type="text"
               inputMode="decimal"
-              min={0}
-              step="any"
+              autoComplete="off"
               required
               value={quantity}
               className={controlClass}
@@ -238,6 +255,9 @@ function LogForm({
             </select>
           </label>
         </div>
+        {unit !== 'base' && (
+          <ServingQuickPicks current={count} onSelect={(value) => setQuantity(formatQuantityInput(value))} />
+        )}
         <dl aria-live="polite" className="grid grid-cols-2 gap-3 rounded-md bg-surface-muted p-3 sm:grid-cols-5">
           <div>
             <dt className="text-small text-muted">{m.diary_amount()}</dt>
