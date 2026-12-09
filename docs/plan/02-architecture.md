@@ -130,6 +130,7 @@ Swift code that runs on both iPhone and Watch (models, sync engine, HealthKit ma
 
 - REST under `/v1`. Resources: `/me`, `/activities`, `/exercises`, `/routines`, `/workouts`, `/foods`, `/diary`, `/goals`, `/body`, `/plans`, `/ai/*`, `/sync`, `/exports`.
 - **OpenAPI 3.1** generated at build time and committed (`apps/api/openapi.json`). CI fails if it is out of date. Web and Swift clients are generated from it.
+- **Extensible response values** use OpenAPI `type: string` with the known values listed in the description. Clients accept and preserve unfamiliar strings and use a safe fallback where they interpret them. Request fields keep explicit enums where the server requires a known value. A new value on an open response field can ship in `/v1` if existing clients can still use the response safely. Closed response values stay fixed within a released API version. Audit and migrate existing response enums before G2 ([ADR-0008](../adr/0008-response-enums.md)).
 - Errors follow RFC 9457 (problem+json). Every error has a stable `code` that the clients translate.
 - Cursor pagination, `ETag`s on detail resources, `Idempotency-Key` header on all POSTs from mobile.
 - Timestamps in UTC (ISO 8601). Users have an IANA time zone. Diary days are computed in the user's zone.
