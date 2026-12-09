@@ -15,6 +15,7 @@ export function LanguageSwitch() {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   async function choose(locale: (typeof locales)[number]) {
+    if (locale === current) return;
     setPending(true);
     setFailed(false);
     if (await switchLocale(queryClient, locale)) return;
