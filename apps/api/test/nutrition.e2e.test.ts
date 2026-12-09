@@ -1,6 +1,6 @@
 // Nutrition goal and daily targets (task 3.5) against the LOCAL Supabase stack: the goal's REST round trip, the
-// targets from profile, body metrics and the day's training energy (activities and strength workouts), what is
-// missing, the protein cap (#462) and the health-data consent.
+// targets from profile, body metrics and the estimated or measured activity energy (#496), what is missing, the
+// protein cap (#462) and the health-data consent.
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -42,9 +42,10 @@ const periodData = (overrides: Partial<MedicationPeriodData> = {}): MedicationPe
 const goalData = (overrides: Partial<NutritionGoalData> = {}): NutritionGoalData => ({
   goal: 'lose',
   paceKgPerWeek: 0.5,
+  activitySource: 'measure',
   activityLevel: 'moderate',
-  dynamicMode: 'full',
-  trainingEnergyFactor: null,
+  activeEnergyShare: 0.5,
+  activeEnergyWindowDays: 3,
   proteinGPerKg: null,
   fatShare: null,
   ...overrides,
@@ -113,6 +114,8 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     expect(res.status).toBe(200);
     return NutritionTargets.parse(res.body);
   }
+  const putActive = (user: Session, days: unknown) =>
+    http(app).put('/v1/nutrition/active-energy').set('authorization', bearer(user)).send({ days });
   async function push(user: Session, entity: string, payload: unknown) {
     const mutations = [{ mutationId: randomUUID(), entity, entityId: randomUUID(), op: 'upsert', payload }];
     const res = await http(app).post('/v1/sync/push').set('authorization', bearer(user)).send({ mutations });
@@ -124,12 +127,30 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     expect((await http(app).get('/v1/nutrition/goal').set('authorization', bearer(user))).status).toBe(404);
     expect((await putGoal(user, { ...goalData(), paceKgPerWeek: 2 })).status).toBe(400);
     expect((await putGoal(user, { ...goalData(), extra: 1 })).status).toBe(400);
+    expect((await putGoal(user, goalData({ activeEnergyShare: 0.75 }))).status).toBe(400);
+    expect((await putGoal(user, goalData({ activeEnergyWindowDays: 8 }))).status).toBe(400);
 
     const first = await putGoal(user, goalData());
     expect(first.status).toBe(200);
     expect(NutritionGoal.parse(first.body)).toMatchObject(goalData());
-    const second = await putGoal(user, goalData({ goal: 'gain', paceKgPerWeek: 0.25, proteinGPerKg: 2.2 }));
-    expect(NutritionGoal.parse(second.body)).toMatchObject({ goal: 'gain', proteinGPerKg: 2.2, fatShare: null });
+    // Left out, the share and the window take their defaults.
+    const {
+      activeEnergyShare: _share,
+      activeEnergyWindowDays: _days,
+      ...withoutMeasure
+    } = goalData({
+      goal: 'gain',
+      paceKgPerWeek: 0.25,
+      proteinGPerKg: 2.2,
+    });
+    const second = await putGoal(user, withoutMeasure);
+    expect(NutritionGoal.parse(second.body)).toMatchObject({
+      goal: 'gain',
+      proteinGPerKg: 2.2,
+      fatShare: null,
+      activeEnergyShare: 0.7,
+      activeEnergyWindowDays: 7,
+    });
     const read = await http(app).get('/v1/nutrition/goal').set('authorization', bearer(user));
     expect(read.body).toEqual(second.body);
 
@@ -156,118 +177,130 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     expect(next.target).toBeDefined();
   });
 
-  it('changes the targets after a logged activity and workout', async () => {
+  it('estimates from the activity level and ignores workouts', async () => {
     const user = await newUser();
     await setProfile(user);
-    await putGoal(user, goalData());
+    await putGoal(user, goalData({ activitySource: 'estimate' }));
     await addWeight(user, 80, '2026-12-01T07:00:00Z');
     await addWeight(user, 82, '2026-12-04T07:00:00Z');
+    await putActive(user, [{ date: DAY, kcal: 900 }]);
+    await push(user, 'activity', activityData({ startedAt: `${DAY}T07:30:00.000Z`, energyKcal: 600 }));
 
-    const before = await targets(user);
+    const day = await targets(user);
     const expected = dailyTarget(
       { sex: 'male', weightKg: 82, heightCm: 180, ageYears: 36 },
-      { goal: 'lose', paceKgPerWeek: 0.5, activityLevel: 'moderate', dynamicMode: 'full' },
+      { goal: 'lose', paceKgPerWeek: 0.5, activitySource: 'estimate', activityLevel: 'moderate' },
     );
-    expect(before).toMatchObject({ weightKg: 82, bodyFatPercent: null, trainingSessions: 0 });
-    expect(before.target).toMatchObject({
+    expect(day).toMatchObject({ weightKg: 82, bodyFatPercent: null });
+    expect(day.activeEnergy).toBeUndefined();
+    expect(day.target).toMatchObject({
       totalKcal: Math.round(expected.totalKcal),
+      tdeeKcal: Math.round(expected.tdeeKcal),
+      medicationKcal: 0,
+      proteinCapped: false,
+      baseKcal: Math.round(expected.totalKcal),
       trainingKcal: 0,
       trainingKcalAdded: 0,
-      proteinCapped: false,
     });
+  });
 
-    // 23:30 UTC is the next local day in Berlin: it doesn't count for DAY.
-    await push(user, 'activity', activityData({ startedAt: `${DAY}T07:30:00.000Z`, energyKcal: 600 }));
-    await push(user, 'activity', activityData({ startedAt: `${DAY}T23:30:00.000Z`, energyKcal: 999 }));
-    const afterActivity = await targets(user);
-    expect(afterActivity.trainingSessions).toBe(1);
-    expect(afterActivity.target).toMatchObject({
-      trainingKcal: 600,
-      trainingKcalAdded: 600,
-      totalKcal: before.target!.totalKcal + 600,
+  it('stores daily active energy and measures the target from its window average', async () => {
+    const user = await newUser();
+    await setProfile(user);
+    await putGoal(user, goalData({ goal: 'maintain' }));
+    await addWeight(user, 80, '2026-12-01T07:00:00Z');
+
+    // No data yet: BMR × 1.2.
+    const none = await targets(user);
+    expect(none.activeEnergy).toEqual({
+      windowDays: 3,
+      daysWithData: 0,
+      todayKcal: null,
+      averageKcal: null,
+      share: 0.5,
+      creditedKcal: 0,
     });
+    expect(none.target!.tdeeKcal).toBe(Math.round(none.target!.bmrKcal * 1.2));
 
-    await push(user, 'workout', {
-      routineId: null,
-      title: 'Push day',
-      startedAt: `${DAY}T17:00:00.000Z`,
-      endedAt: `${DAY}T18:00:00.000Z`,
-      timeZone: 'Europe/Berlin',
-      notes: null,
-      source: 'ios',
-      recordingMode: 'phone_only',
-      healthkitSaveOwner: 'none',
-      healthkitStatus: null,
-      healthkitWorkoutUuid: null,
-      avgHeartRate: null,
-      maxHeartRate: null,
-      energyKcal: 250,
-      rpe: 7,
+    // DAY and the day before; 2026-12-02 is outside the 3-day window, 2026-12-03 has no data and counts as 0.
+    expect(
+      (
+        await putActive(user, [
+          { date: DAY, kcal: 400 },
+          { date: '2026-12-04', kcal: 800 },
+        ])
+      ).status,
+    ).toBe(204);
+    expect((await putActive(user, [{ date: '2026-12-02', kcal: 5000 }])).status).toBe(204);
+    const measured = await targets(user);
+    expect(measured.activeEnergy).toEqual({
+      windowDays: 3,
+      daysWithData: 2,
+      todayKcal: 400,
+      averageKcal: 400,
+      share: 0.5,
+      creditedKcal: 200,
     });
-    const afterWorkout = await targets(user);
-    expect(afterWorkout.trainingSessions).toBe(2);
-    expect(afterWorkout.target).toMatchObject({ trainingKcal: 850, totalKcal: before.target!.totalKcal + 850 });
+    expect(measured.target!.tdeeKcal).toBe(measured.target!.bmrKcal + 200);
+    expect(measured.target!.totalKcal).toBe(measured.target!.tdeeKcal);
+    // The deprecated fields app versions before #496 require still add up.
+    expect(measured.trainingSessions).toBe(0);
+    expect(measured.target).toMatchObject({ trainingKcal: 400, trainingKcalAdded: 200 });
+    expect(measured.target!.baseKcal + measured.target!.trainingKcalAdded).toBe(measured.target!.totalKcal);
 
-    // Partial mode adds the factor's share; body fat switches BMR to Katch–McArdle.
-    await putGoal(user, goalData({ dynamicMode: 'partial', trainingEnergyFactor: 0.4 }));
-    await addWeight(user, 20, '2026-12-04T07:05:00Z', 'body_fat');
-    const partial = await targets(user);
-    expect(partial.bodyFatPercent).toBe(20);
-    expect(partial.target!.trainingKcalAdded).toBe(340);
-    expect(partial.target!.bmrKcal).toBe(Math.round(370 + 21.6 * 82 * 0.8));
-    // The reported parts add up exactly, and the macros stay within the total.
-    const { totalKcal, baseKcal, trainingKcalAdded, proteinG, fatG, carbsG } = partial.target!;
-    expect(totalKcal).toBe(baseKcal + trainingKcalAdded);
+    // Today's running total is replaced; a 1-day window uses only today.
+    await putActive(user, [{ date: DAY, kcal: 1000 }]);
+    await putGoal(user, goalData({ goal: 'maintain', activeEnergyWindowDays: 1, activeEnergyShare: 1 }));
+    const today = await targets(user);
+    expect(today.activeEnergy).toMatchObject({ windowDays: 1, daysWithData: 1, todayKcal: 1000, creditedKcal: 1000 });
+    expect(today.target!.totalKcal).toBe(today.target!.bmrKcal + 1000);
+    const { proteinG, fatG, carbsG, totalKcal } = today.target!;
     expect(proteinG * 4 + fatG * 9 + carbsG * 4).toBeLessThanOrEqual(totalKcal);
   });
 
-  it('counts a HealthKit workout stored as both an activity and a strength workout once, as the workout', async () => {
+  it('refuses invalid active energy and keeps it per user', async () => {
     const user = await newUser();
-    await setProfile(user);
-    await putGoal(user, goalData());
-    await addWeight(user, 80, '2026-12-01T07:00:00Z');
-    const uuid = randomUUID();
-    await push(user, 'workout', {
-      routineId: null,
-      title: 'Legs',
-      startedAt: `${DAY}T17:00:00.000Z`,
-      endedAt: `${DAY}T18:00:00.000Z`,
-      timeZone: 'Europe/Berlin',
-      notes: null,
-      source: 'watch',
-      recordingMode: 'watch_only',
-      healthkitSaveOwner: 'watch',
-      healthkitStatus: 'saved',
-      healthkitWorkoutUuid: uuid,
-      avgHeartRate: null,
-      maxHeartRate: null,
-      energyKcal: 300,
-      rpe: 7,
-    });
-    await push(
-      user,
-      'activity',
-      activityData({ startedAt: `${DAY}T17:00:00.000Z`, energyKcal: 320, externalId: uuid.toUpperCase() }),
-    );
-    const day = await targets(user);
-    expect(day.trainingSessions).toBe(1);
-    expect(day.target).toMatchObject({ trainingKcal: 300, trainingKcalAdded: 300 });
+    const other = await newUser();
+    expect((await putActive(user, [])).status).toBe(400);
+    expect((await putActive(user, [{ date: DAY, kcal: -1 }])).status).toBe(400);
+    expect((await putActive(user, [{ date: DAY, kcal: 20001 }])).status).toBe(400);
+    expect((await putActive(user, [{ date: '2026-13-01', kcal: 10 }])).status).toBe(400);
+    // Dates Postgres can't take, or far from now, are refused instead of failing in the database.
+    expect((await putActive(user, [{ date: '0000-01-01', kcal: 10 }])).status).toBe(400);
+    expect((await putActive(user, [{ date: '1999-12-31', kcal: 10 }])).status).toBe(400);
+    const nextWeek = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+    expect((await putActive(user, [{ date: nextWeek, kcal: 10 }])).status).toBe(400);
+    expect(
+      (
+        await putActive(user, [
+          { date: DAY, kcal: 1 },
+          { date: DAY, kcal: 2 },
+        ])
+      ).status,
+    ).toBe(400);
+
+    await putActive(user, [{ date: DAY, kcal: 700 }]);
+    await setProfile(other);
+    await addWeight(other, 80, '2026-12-01T07:00:00Z');
+    await putGoal(other, goalData());
+    expect((await targets(other)).activeEnergy).toMatchObject({ daysWithData: 0 });
   });
 
   it('caps a protein target above the kcal target (#462)', async () => {
     const user = await newUser();
     await setProfile(user);
     await addWeight(user, 400, '2026-12-01T07:00:00Z');
-    await putGoal(user, goalData({ activityLevel: 'sedentary', dynamicMode: 'off', proteinGPerKg: 4 }));
+    await putGoal(user, goalData({ activityLevel: 'sedentary', activitySource: 'estimate', proteinGPerKg: 4 }));
     const { target } = await targets(user);
     expect(target!.proteinCapped).toBe(true);
     expect(target!.proteinG * 4 + target!.fatG * 9 + target!.carbsG * 4).toBeLessThanOrEqual(target!.totalKcal);
   });
 
-  it('needs the health-data consent for the targets and setting the goal', async () => {
+  it('needs the health-data consent for the targets, setting the goal and storing active energy', async () => {
     const user = await newUser();
     await putGoal(user, goalData());
     await setConsent(user, false);
+    expect((await putActive(user, [{ date: DAY, kcal: 500 }])).status).toBe(403);
     const res = await http(app).get('/v1/nutrition/targets').query({ date: DAY }).set('authorization', bearer(user));
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('consent_required');
@@ -353,7 +386,7 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
   it('applies the medication period active on the day to the targets, above the floor (#488)', async () => {
     const user = await newUser();
     await setProfile(user);
-    await putGoal(user, goalData({ dynamicMode: 'off' }));
+    await putGoal(user, goalData({ activitySource: 'estimate' }));
     await addWeight(user, 80, '2026-12-01T07:00:00Z');
     const plain = await targets(user);
     expect(plain.medication).toBeUndefined();
@@ -370,15 +403,15 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     expect(before.target!.medicationKcal).toBe(-300);
     const day = await targets(user);
     expect(day.medication?.id).toBe(second.id);
-    // −10 % of the unrounded base, rounded: within 1 kcal of 10 % of the rounded one.
-    expect(Math.abs(day.target!.medicationKcal + plain.target!.baseKcal * 0.1)).toBeLessThanOrEqual(1);
-    expect(day.target!.totalKcal).toBe(day.target!.baseKcal + day.target!.trainingKcalAdded);
+    // −10 % of the unrounded target, rounded: within 1 kcal of 10 % of the rounded one.
+    expect(Math.abs(day.target!.medicationKcal + plain.target!.totalKcal * 0.1)).toBeLessThanOrEqual(1);
+    expect(day.target!.totalKcal).toBe(plain.target!.totalKcal + day.target!.medicationKcal);
 
     // A large reduction stops at the floor (BMR for this man).
     await putPeriod(user, second.id, periodData({ startDate: DAY, effect: 'fixed', effectValue: -1500 }));
     const floored = await targets(user);
-    expect(floored.target!.baseKcal).toBe(floored.target!.bmrKcal);
-    expect(floored.target!.medicationKcal).toBe(floored.target!.bmrKcal - plain.target!.baseKcal);
+    expect(floored.target!.totalKcal).toBe(floored.target!.bmrKcal);
+    expect(floored.target!.medicationKcal).toBe(floored.target!.bmrKcal - plain.target!.totalKcal);
 
     // Only tracked: no change.
     await putPeriod(user, second.id, periodData({ startDate: DAY, effect: 'none', effectValue: null }));

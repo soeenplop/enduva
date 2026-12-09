@@ -575,6 +575,20 @@
       "when": 1796755025325,
       "tag": "20261208183705_hevy_routines_security",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796770691946,
+      "tag": "20261208225811_nutrition_activity_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796770693761,
+      "tag": "20261208225813_nutrition_activity_source_security",
+      "breakpoints": true
     }
   ]
 }

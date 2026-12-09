@@ -1,6 +1,6 @@
 import type {
   NutritionActivityLevel,
-  NutritionDynamicMode,
+  NutritionActivitySource,
   NutritionGoal,
   NutritionGoalData,
   NutritionGoalType,
@@ -13,8 +13,13 @@ import type {
 export interface GoalForm {
   readonly goal: NutritionGoalType;
   readonly pace: string;
+  readonly activitySource: NutritionActivitySource;
+  /** Shown only for `estimate`. */
   readonly activityLevel: NutritionActivityLevel;
-  readonly dynamicMode: NutritionDynamicMode;
+  /** Percent of the measured active energy counted, 0–100 in steps of 10; shown only for `measure`. */
+  readonly sharePercent: number;
+  /** Days of the averaging window, 1–7; shown only for `measure`. */
+  readonly windowDays: number;
   /** g per kg body weight; empty for the default. */
   readonly protein: string;
   /** Percent of kcal; empty for the default. */
@@ -29,8 +34,10 @@ const text = (value: number | null | undefined, factor = 1) =>
 export const goalForm = (goal: NutritionGoal | undefined): GoalForm => ({
   goal: goal?.goal ?? 'maintain',
   pace: text(goal?.paceKgPerWeek ?? 0.5),
+  activitySource: goal?.activitySource ?? 'estimate',
   activityLevel: goal?.activityLevel ?? 'moderate',
-  dynamicMode: goal?.dynamicMode ?? 'partial',
+  sharePercent: Math.round((goal?.activeEnergyShare ?? 0.7) * 100),
+  windowDays: goal?.activeEnergyWindowDays ?? 7,
   protein: text(goal?.proteinGPerKg),
   fatPercent: text(goal?.fatShare, 100),
 });
@@ -64,9 +71,10 @@ export function goalPayload(stored: NutritionGoal | undefined, form: GoalForm): 
   return {
     goal: form.goal,
     paceKgPerWeek: pace,
+    activitySource: form.activitySource,
     activityLevel: form.activityLevel,
-    dynamicMode: form.dynamicMode,
-    trainingEnergyFactor: stored?.trainingEnergyFactor ?? null,
+    activeEnergyShare: Math.round(form.sharePercent / 10) / 10,
+    activeEnergyWindowDays: form.windowDays,
     proteinGPerKg: protein,
     fatShare,
   };

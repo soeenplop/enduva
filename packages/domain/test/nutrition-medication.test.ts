@@ -12,51 +12,47 @@ import {
 
 const man: BodyInput = { sex: 'male', weightKg: 80, heightCm: 180, ageYears: 30 };
 // BMR 1780, TDEE 1780 × 1.55 = 2759, −550 for 0.5 kg/week: base 2209, floor 1780.
-const goal: NutritionGoal = { goal: 'lose', paceKgPerWeek: 0.5, activityLevel: 'moderate', dynamicMode: 'off' };
+const goal: NutritionGoal = {
+  goal: 'lose',
+  paceKgPerWeek: 0.5,
+  activitySource: 'estimate',
+  activityLevel: 'moderate',
+};
 
 describe('dailyTarget with a medication effect', () => {
   test('none leaves the target as it is', () => {
     const target = dailyTarget(man, goal, [], { kind: 'none' });
-    expect(target.baseKcal).toBeCloseTo(2209);
+    expect(target.totalKcal).toBeCloseTo(2209);
     expect(target.medicationKcal).toBe(0);
   });
 
   test('fixed adds the kcal per day to the base', () => {
     const lower = dailyTarget(man, goal, [], { kind: 'fixed', kcalPerDay: -300 });
-    expect(lower.baseKcal).toBeCloseTo(1909);
+    expect(lower.totalKcal).toBeCloseTo(1909);
     expect(lower.medicationKcal).toBeCloseTo(-300);
     expect(dailyTarget(man, goal, [], { kind: 'fixed', kcalPerDay: 200 }).totalKcal).toBeCloseTo(2409);
   });
 
   test('percent scales the computed base target', () => {
     const target = dailyTarget(man, goal, [], { kind: 'percent', percent: -10 });
-    expect(target.baseKcal).toBeCloseTo(2209 * 0.9);
+    expect(target.totalKcal).toBeCloseTo(2209 * 0.9);
     expect(target.medicationKcal).toBeCloseTo(-220.9);
   });
 
   test('the floor still holds and the reported adjustment is what was applied', () => {
     const target = dailyTarget(man, goal, [], { kind: 'fixed', kcalPerDay: -1000 });
-    expect(target.baseKcal).toBe(1780);
+    expect(target.totalKcal).toBe(1780);
     expect(target.medicationKcal).toBeCloseTo(1780 - 2209);
     const percent = dailyTarget(man, goal, [], { kind: 'percent', percent: -50 });
-    expect(percent.baseKcal).toBe(1780);
+    expect(percent.totalKcal).toBe(1780);
   });
 
-  test('training energy is added on top of the adjusted base', () => {
-    const target = dailyTarget(man, { ...goal, dynamicMode: 'full' }, [400], { kind: 'fixed', kcalPerDay: -100 });
-    expect(target.baseKcal).toBeCloseTo(1780 * 1.4 - 550 - 100);
-    expect(target.trainingKcalAdded).toBe(400);
-    expect(target.totalKcal).toBeCloseTo(target.baseKcal + 400);
-  });
-
-  test('percent applies to the whole day target, training energy included', () => {
-    // Maintain, full mode: base 1780 × 1.4 = 2492, plus 500 training = 2992; −10 % is −299.2.
-    const maintain: NutritionGoal = { ...goal, goal: 'maintain', dynamicMode: 'full' };
-    const target = dailyTarget(man, maintain, [500], { kind: 'percent', percent: -10 });
-    expect(target.medicationKcal).toBeCloseTo(-299.2);
-    expect(target.baseKcal).toBeCloseTo(2492 - 299.2);
-    expect(target.trainingKcalAdded).toBe(500);
-    expect(target.totalKcal).toBeCloseTo(2992 * 0.9);
+  test('applies to a measured target as well', () => {
+    // Maintain, measured: 1780 + 1000 × 0.7 = 2480; −10 % is −248.
+    const measured: NutritionGoal = { ...goal, goal: 'maintain', activitySource: 'measure', activeEnergyWindowDays: 1 };
+    const target = dailyTarget(man, measured, [1000], { kind: 'percent', percent: -10 });
+    expect(target.medicationKcal).toBeCloseTo(-248);
+    expect(target.totalKcal).toBeCloseTo(2480 * 0.9);
   });
 
   test('macros follow the adjusted total', () => {
@@ -101,7 +97,7 @@ describe('activeMedicationPeriod', () => {
     expect(activeMedicationPeriod(periods, '2026-11-28')?.id).toBe('a');
     expect(activeMedicationPeriod(periods, '2026-11-29')?.id).toBe('b');
     const target = (day: string) =>
-      dailyTarget(man, goal, [], activeMedicationPeriod(periods, day)?.effect ?? { kind: 'none' }).baseKcal;
+      dailyTarget(man, goal, [], activeMedicationPeriod(periods, day)?.effect ?? { kind: 'none' }).totalKcal;
     expect(target('2026-11-28')).toBeCloseTo(2109);
     expect(target('2026-11-29')).toBeCloseTo(1959);
     expect(target('2026-10-31')).toBeCloseTo(2209);

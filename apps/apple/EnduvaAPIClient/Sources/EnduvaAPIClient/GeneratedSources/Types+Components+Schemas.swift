@@ -490,14 +490,18 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/NutritionGoalData/paceKgPerWeek`.
             public var paceKgPerWeek: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/NutritionGoalData/activitySource`.
+            public var activitySource: Components.Schemas.NutritionActivitySource
             /// - Remark: Generated from `#/components/schemas/NutritionGoalData/activityLevel`.
             public var activityLevel: Components.Schemas.NutritionActivityLevel
-            /// - Remark: Generated from `#/components/schemas/NutritionGoalData/dynamicMode`.
-            public var dynamicMode: Components.Schemas.NutritionDynamicMode
-            /// Share of training energy added in `partial` mode; null is 0.5
+            /// Share of the measured active energy credited, in 0.1 steps; used only for `measure`
             ///
-            /// - Remark: Generated from `#/components/schemas/NutritionGoalData/trainingEnergyFactor`.
-            public var trainingEnergyFactor: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/NutritionGoalData/activeEnergyShare`.
+            public var activeEnergyShare: Swift.Double?
+            /// Days the measured active energy is averaged over: today (its running total) and the n − 1 days before; used only for `measure`
+            ///
+            /// - Remark: Generated from `#/components/schemas/NutritionGoalData/activeEnergyWindowDays`.
+            public var activeEnergyWindowDays: Swift.Int?
             /// Custom protein in g per kg body weight; null is 1.8
             ///
             /// - Remark: Generated from `#/components/schemas/NutritionGoalData/proteinGPerKg`.
@@ -511,34 +515,38 @@ extension Components {
             /// - Parameters:
             ///   - goal:
             ///   - paceKgPerWeek: Weight change per week in kg, a magnitude; ignored for `maintain`
+            ///   - activitySource:
             ///   - activityLevel:
-            ///   - dynamicMode:
-            ///   - trainingEnergyFactor: Share of training energy added in `partial` mode; null is 0.5
+            ///   - activeEnergyShare: Share of the measured active energy credited, in 0.1 steps; used only for `measure`
+            ///   - activeEnergyWindowDays: Days the measured active energy is averaged over: today (its running total) and the n − 1 days before; used only for `measure`
             ///   - proteinGPerKg: Custom protein in g per kg body weight; null is 1.8
             ///   - fatShare: Custom share of kcal from fat; null is 0.3
             public init(
                 goal: Components.Schemas.NutritionGoalType,
                 paceKgPerWeek: Swift.Double,
+                activitySource: Components.Schemas.NutritionActivitySource,
                 activityLevel: Components.Schemas.NutritionActivityLevel,
-                dynamicMode: Components.Schemas.NutritionDynamicMode,
-                trainingEnergyFactor: Swift.Double? = nil,
+                activeEnergyShare: Swift.Double? = nil,
+                activeEnergyWindowDays: Swift.Int? = nil,
                 proteinGPerKg: Swift.Double? = nil,
                 fatShare: Swift.Double? = nil
             ) {
                 self.goal = goal
                 self.paceKgPerWeek = paceKgPerWeek
+                self.activitySource = activitySource
                 self.activityLevel = activityLevel
-                self.dynamicMode = dynamicMode
-                self.trainingEnergyFactor = trainingEnergyFactor
+                self.activeEnergyShare = activeEnergyShare
+                self.activeEnergyWindowDays = activeEnergyWindowDays
                 self.proteinGPerKg = proteinGPerKg
                 self.fatShare = fatShare
             }
             public enum CodingKeys: String, CodingKey {
                 case goal
                 case paceKgPerWeek
+                case activitySource
                 case activityLevel
-                case dynamicMode
-                case trainingEnergyFactor
+                case activeEnergyShare
+                case activeEnergyWindowDays
                 case proteinGPerKg
                 case fatShare
             }
@@ -552,17 +560,21 @@ extension Components {
                     Swift.Double.self,
                     forKey: .paceKgPerWeek
                 )
+                self.activitySource = try container.decode(
+                    Components.Schemas.NutritionActivitySource.self,
+                    forKey: .activitySource
+                )
                 self.activityLevel = try container.decode(
                     Components.Schemas.NutritionActivityLevel.self,
                     forKey: .activityLevel
                 )
-                self.dynamicMode = try container.decode(
-                    Components.Schemas.NutritionDynamicMode.self,
-                    forKey: .dynamicMode
-                )
-                self.trainingEnergyFactor = try container.decodeIfPresent(
+                self.activeEnergyShare = try container.decodeIfPresent(
                     Swift.Double.self,
-                    forKey: .trainingEnergyFactor
+                    forKey: .activeEnergyShare
+                )
+                self.activeEnergyWindowDays = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .activeEnergyWindowDays
                 )
                 self.proteinGPerKg = try container.decodeIfPresent(
                     Swift.Double.self,
@@ -575,9 +587,10 @@ extension Components {
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "goal",
                     "paceKgPerWeek",
+                    "activitySource",
                     "activityLevel",
-                    "dynamicMode",
-                    "trainingEnergyFactor",
+                    "activeEnergyShare",
+                    "activeEnergyWindowDays",
                     "proteinGPerKg",
                     "fatShare"
                 ])
@@ -589,7 +602,14 @@ extension Components {
             case maintain = "maintain"
             case gain = "gain"
         }
-        /// Daily life, with exercise (dynamic mode off) or without it
+        /// Where the activity energy comes from: `estimate` from `activityLevel` (exercise included, workouts don’t change the target), `measure` from the all-day active energy Apple Health recorded: BMR plus `activeEnergyShare` of its average over `activeEnergyWindowDays`
+        ///
+        /// - Remark: Generated from `#/components/schemas/NutritionActivitySource`.
+        @frozen public enum NutritionActivitySource: String, Codable, Hashable, Sendable, CaseIterable {
+            case estimate = "estimate"
+            case measure = "measure"
+        }
+        /// Daily life with exercise; used only for `estimate`
         ///
         /// - Remark: Generated from `#/components/schemas/NutritionActivityLevel`.
         @frozen public enum NutritionActivityLevel: String, Codable, Hashable, Sendable, CaseIterable {
@@ -598,14 +618,6 @@ extension Components {
             case moderate = "moderate"
             case active = "active"
             case very_active = "very_active"
-        }
-        /// How the day’s training energy enters the target: `off` not at all (the activity level includes exercise), `partial` scaled by `trainingEnergyFactor` (default 0.5), `full` completely
-        ///
-        /// - Remark: Generated from `#/components/schemas/NutritionDynamicMode`.
-        @frozen public enum NutritionDynamicMode: String, Codable, Hashable, Sendable, CaseIterable {
-            case off = "off"
-            case partial = "partial"
-            case full = "full"
         }
         /// - Remark: Generated from `#/components/schemas/MedicationPeriodData`.
         public struct MedicationPeriodData: Codable, Hashable, Sendable {
@@ -757,6 +769,73 @@ extension Components {
             case none = "none"
             case fixed = "fixed"
             case percent = "percent"
+        }
+        /// - Remark: Generated from `#/components/schemas/DailyActiveEnergyUpload`.
+        public struct DailyActiveEnergyUpload: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DailyActiveEnergyUpload/daysPayload`.
+            public struct daysPayloadPayload: Codable, Hashable, Sendable {
+                /// The local day on the device, from 2000-01-01 to tomorrow (UTC)
+                ///
+                /// - Remark: Generated from `#/components/schemas/DailyActiveEnergyUpload/daysPayload/date`.
+                public var date: Swift.String
+                /// - Remark: Generated from `#/components/schemas/DailyActiveEnergyUpload/daysPayload/kcal`.
+                public var kcal: Swift.Double
+                /// Creates a new `daysPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - date: The local day on the device, from 2000-01-01 to tomorrow (UTC)
+                ///   - kcal:
+                public init(
+                    date: Swift.String,
+                    kcal: Swift.Double
+                ) {
+                    self.date = date
+                    self.kcal = kcal
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case date
+                    case kcal
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.date = try container.decode(
+                        Swift.String.self,
+                        forKey: .date
+                    )
+                    self.kcal = try container.decode(
+                        Swift.Double.self,
+                        forKey: .kcal
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "date",
+                        "kcal"
+                    ])
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/DailyActiveEnergyUpload/days`.
+            public typealias daysPayload = [Components.Schemas.DailyActiveEnergyUpload.daysPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/DailyActiveEnergyUpload/days`.
+            public var days: Components.Schemas.DailyActiveEnergyUpload.daysPayload
+            /// Creates a new `DailyActiveEnergyUpload`.
+            ///
+            /// - Parameters:
+            ///   - days:
+            public init(days: Components.Schemas.DailyActiveEnergyUpload.daysPayload) {
+                self.days = days
+            }
+            public enum CodingKeys: String, CodingKey {
+                case days
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.days = try container.decode(
+                    Components.Schemas.DailyActiveEnergyUpload.daysPayload.self,
+                    forKey: .days
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "days"
+                ])
+            }
         }
         /// - Remark: Generated from `#/components/schemas/ActivitySport`.
         @frozen public enum ActivitySport: String, Codable, Hashable, Sendable, CaseIterable {
@@ -3908,14 +3987,14 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/NutritionGoal/paceKgPerWeek`.
             public var paceKgPerWeek: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/NutritionGoal/activitySource`.
+            public var activitySource: Components.Schemas.NutritionActivitySource
             /// - Remark: Generated from `#/components/schemas/NutritionGoal/activityLevel`.
             public var activityLevel: Components.Schemas.NutritionActivityLevel
-            /// - Remark: Generated from `#/components/schemas/NutritionGoal/dynamicMode`.
-            public var dynamicMode: Components.Schemas.NutritionDynamicMode
-            /// Share of training energy added in `partial` mode; null is 0.5
-            ///
-            /// - Remark: Generated from `#/components/schemas/NutritionGoal/trainingEnergyFactor`.
-            public var trainingEnergyFactor: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/NutritionGoal/activeEnergyShare`.
+            public var activeEnergyShare: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/NutritionGoal/activeEnergyWindowDays`.
+            public var activeEnergyWindowDays: Swift.Int
             /// Custom protein in g per kg body weight; null is 1.8
             ///
             /// - Remark: Generated from `#/components/schemas/NutritionGoal/proteinGPerKg`.
@@ -3931,27 +4010,30 @@ extension Components {
             /// - Parameters:
             ///   - goal:
             ///   - paceKgPerWeek: Weight change per week in kg, a magnitude; ignored for `maintain`
+            ///   - activitySource:
             ///   - activityLevel:
-            ///   - dynamicMode:
-            ///   - trainingEnergyFactor: Share of training energy added in `partial` mode; null is 0.5
+            ///   - activeEnergyShare:
+            ///   - activeEnergyWindowDays:
             ///   - proteinGPerKg: Custom protein in g per kg body weight; null is 1.8
             ///   - fatShare: Custom share of kcal from fat; null is 0.3
             ///   - updatedAt:
             public init(
                 goal: Components.Schemas.NutritionGoalType,
                 paceKgPerWeek: Swift.Double,
+                activitySource: Components.Schemas.NutritionActivitySource,
                 activityLevel: Components.Schemas.NutritionActivityLevel,
-                dynamicMode: Components.Schemas.NutritionDynamicMode,
-                trainingEnergyFactor: Swift.Double? = nil,
+                activeEnergyShare: Swift.Double,
+                activeEnergyWindowDays: Swift.Int,
                 proteinGPerKg: Swift.Double? = nil,
                 fatShare: Swift.Double? = nil,
                 updatedAt: Foundation.Date
             ) {
                 self.goal = goal
                 self.paceKgPerWeek = paceKgPerWeek
+                self.activitySource = activitySource
                 self.activityLevel = activityLevel
-                self.dynamicMode = dynamicMode
-                self.trainingEnergyFactor = trainingEnergyFactor
+                self.activeEnergyShare = activeEnergyShare
+                self.activeEnergyWindowDays = activeEnergyWindowDays
                 self.proteinGPerKg = proteinGPerKg
                 self.fatShare = fatShare
                 self.updatedAt = updatedAt
@@ -3959,9 +4041,10 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case goal
                 case paceKgPerWeek
+                case activitySource
                 case activityLevel
-                case dynamicMode
-                case trainingEnergyFactor
+                case activeEnergyShare
+                case activeEnergyWindowDays
                 case proteinGPerKg
                 case fatShare
                 case updatedAt
@@ -4089,10 +4172,15 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/NutritionTargets/bodyFatPercent`.
             public var bodyFatPercent: Swift.Double?
-            /// Activities and workouts of the day with an energy value
+            /// Deprecated (#496), for app versions before it: always 0. Will be removed
             ///
             /// - Remark: Generated from `#/components/schemas/NutritionTargets/trainingSessions`.
+            @available(*, deprecated)
             public var trainingSessions: Swift.Int
+            /// The measured active energy when the goal’s activity source is `measure`; left out otherwise
+            ///
+            /// - Remark: Generated from `#/components/schemas/NutritionTargets/activeEnergy`.
+            public var activeEnergy: Components.Schemas.MeasuredActiveEnergy?
             /// The medication period active on the day (the latest start wins, then the most recently changed); left out without one
             ///
             /// - Remark: Generated from `#/components/schemas/NutritionTargets/medication`.
@@ -4105,7 +4193,8 @@ extension Components {
             ///   - target: Left out while anything is `missing`
             ///   - weightKg: The latest weight on or before the day
             ///   - bodyFatPercent: The latest body fat on or before the day; switches BMR to Katch–McArdle
-            ///   - trainingSessions: Activities and workouts of the day with an energy value
+            ///   - trainingSessions: Deprecated (#496), for app versions before it: always 0. Will be removed
+            ///   - activeEnergy: The measured active energy when the goal’s activity source is `measure`; left out otherwise
             ///   - medication: The medication period active on the day (the latest start wins, then the most recently changed); left out without one
             public init(
                 date: Swift.String,
@@ -4114,6 +4203,7 @@ extension Components {
                 weightKg: Swift.Double? = nil,
                 bodyFatPercent: Swift.Double? = nil,
                 trainingSessions: Swift.Int,
+                activeEnergy: Components.Schemas.MeasuredActiveEnergy? = nil,
                 medication: Components.Schemas.MedicationPeriod? = nil
             ) {
                 self.date = date
@@ -4122,6 +4212,7 @@ extension Components {
                 self.weightKg = weightKg
                 self.bodyFatPercent = bodyFatPercent
                 self.trainingSessions = trainingSessions
+                self.activeEnergy = activeEnergy
                 self.medication = medication
             }
             public enum CodingKeys: String, CodingKey {
@@ -4131,6 +4222,7 @@ extension Components {
                 case weightKg
                 case bodyFatPercent
                 case trainingSessions
+                case activeEnergy
                 case medication
             }
         }
@@ -4143,27 +4235,34 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget`.
         public struct DailyNutritionTarget: Codable, Hashable, Sendable {
-            /// The day’s target: `baseKcal + trainingKcalAdded`
+            /// The day’s target: TDEE plus the goal’s daily delta plus the medication adjustment, never below BMR or the minimum intake
             ///
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/totalKcal`.
             public var totalKcal: Swift.Int
-            /// TDEE plus the goal’s daily delta plus the medication adjustment, never below BMR or the minimum intake
-            ///
-            /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/baseKcal`.
-            public var baseKcal: Swift.Int
-            /// What the active medication period’s effect changed in `baseKcal`, after the minimum intake; 0 without one
+            /// What the active medication period’s effect changed in `totalKcal`, after the minimum intake; 0 without one
             ///
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/medicationKcal`.
             public var medicationKcal: Swift.Int
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/bmrKcal`.
             public var bmrKcal: Swift.Int
-            /// Active energy of the day’s activities and strength workouts
+            /// BMR plus the activity energy: estimated from the activity level, or the credited measured active energy (BMR × 1.2 when no day of the window has data)
+            ///
+            /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/tdeeKcal`.
+            public var tdeeKcal: Swift.Int
+            /// Deprecated (#496), for app versions before it: `totalKcal − trainingKcalAdded`. Will be removed
+            ///
+            /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/baseKcal`.
+            @available(*, deprecated)
+            public var baseKcal: Swift.Int
+            /// Deprecated (#496), for app versions before it: the measured average active energy per day when the goal measures, otherwise 0. Will be removed
             ///
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/trainingKcal`.
+            @available(*, deprecated)
             public var trainingKcal: Swift.Int
-            /// The part of `trainingKcal` the dynamic mode adds
+            /// Deprecated (#496), for app versions before it: the credited measured active energy when the goal measures, otherwise 0. Will be removed
             ///
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/trainingKcalAdded`.
+            @available(*, deprecated)
             public var trainingKcalAdded: Swift.Int
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/proteinG`.
             public var proteinG: Swift.Int
@@ -4178,21 +4277,23 @@ extension Components {
             /// Creates a new `DailyNutritionTarget`.
             ///
             /// - Parameters:
-            ///   - totalKcal: The day’s target: `baseKcal + trainingKcalAdded`
-            ///   - baseKcal: TDEE plus the goal’s daily delta plus the medication adjustment, never below BMR or the minimum intake
-            ///   - medicationKcal: What the active medication period’s effect changed in `baseKcal`, after the minimum intake; 0 without one
+            ///   - totalKcal: The day’s target: TDEE plus the goal’s daily delta plus the medication adjustment, never below BMR or the minimum intake
+            ///   - medicationKcal: What the active medication period’s effect changed in `totalKcal`, after the minimum intake; 0 without one
             ///   - bmrKcal:
-            ///   - trainingKcal: Active energy of the day’s activities and strength workouts
-            ///   - trainingKcalAdded: The part of `trainingKcal` the dynamic mode adds
+            ///   - tdeeKcal: BMR plus the activity energy: estimated from the activity level, or the credited measured active energy (BMR × 1.2 when no day of the window has data)
+            ///   - baseKcal: Deprecated (#496), for app versions before it: `totalKcal − trainingKcalAdded`. Will be removed
+            ///   - trainingKcal: Deprecated (#496), for app versions before it: the measured average active energy per day when the goal measures, otherwise 0. Will be removed
+            ///   - trainingKcalAdded: Deprecated (#496), for app versions before it: the credited measured active energy when the goal measures, otherwise 0. Will be removed
             ///   - proteinG:
             ///   - fatG:
             ///   - carbsG:
             ///   - proteinCapped: The custom protein target alone exceeded `totalKcal`, so protein was cut to fill `totalKcal` (fat and carbs 0). The macros never add up to more than `totalKcal`
             public init(
                 totalKcal: Swift.Int,
-                baseKcal: Swift.Int,
                 medicationKcal: Swift.Int,
                 bmrKcal: Swift.Int,
+                tdeeKcal: Swift.Int,
+                baseKcal: Swift.Int,
                 trainingKcal: Swift.Int,
                 trainingKcalAdded: Swift.Int,
                 proteinG: Swift.Int,
@@ -4201,9 +4302,10 @@ extension Components {
                 proteinCapped: Swift.Bool
             ) {
                 self.totalKcal = totalKcal
-                self.baseKcal = baseKcal
                 self.medicationKcal = medicationKcal
                 self.bmrKcal = bmrKcal
+                self.tdeeKcal = tdeeKcal
+                self.baseKcal = baseKcal
                 self.trainingKcal = trainingKcal
                 self.trainingKcalAdded = trainingKcalAdded
                 self.proteinG = proteinG
@@ -4213,15 +4315,73 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case totalKcal
-                case baseKcal
                 case medicationKcal
                 case bmrKcal
+                case tdeeKcal
+                case baseKcal
                 case trainingKcal
                 case trainingKcalAdded
                 case proteinG
                 case fatG
                 case carbsG
                 case proteinCapped
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/MeasuredActiveEnergy`.
+        public struct MeasuredActiveEnergy: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MeasuredActiveEnergy/windowDays`.
+            public var windowDays: Swift.Int
+            /// Days of the window with data; the others count as 0
+            ///
+            /// - Remark: Generated from `#/components/schemas/MeasuredActiveEnergy/daysWithData`.
+            public var daysWithData: Swift.Int
+            /// The running total of the target’s day; null without data
+            ///
+            /// - Remark: Generated from `#/components/schemas/MeasuredActiveEnergy/todayKcal`.
+            public var todayKcal: Swift.Int?
+            /// Average per day over the window; null when no day has data
+            ///
+            /// - Remark: Generated from `#/components/schemas/MeasuredActiveEnergy/averageKcal`.
+            public var averageKcal: Swift.Int?
+            /// The goal’s credit share, 0–1
+            ///
+            /// - Remark: Generated from `#/components/schemas/MeasuredActiveEnergy/share`.
+            public var share: Swift.Double
+            /// The part of the average added to BMR; 0 when no day has data
+            ///
+            /// - Remark: Generated from `#/components/schemas/MeasuredActiveEnergy/creditedKcal`.
+            public var creditedKcal: Swift.Int
+            /// Creates a new `MeasuredActiveEnergy`.
+            ///
+            /// - Parameters:
+            ///   - windowDays:
+            ///   - daysWithData: Days of the window with data; the others count as 0
+            ///   - todayKcal: The running total of the target’s day; null without data
+            ///   - averageKcal: Average per day over the window; null when no day has data
+            ///   - share: The goal’s credit share, 0–1
+            ///   - creditedKcal: The part of the average added to BMR; 0 when no day has data
+            public init(
+                windowDays: Swift.Int,
+                daysWithData: Swift.Int,
+                todayKcal: Swift.Int? = nil,
+                averageKcal: Swift.Int? = nil,
+                share: Swift.Double,
+                creditedKcal: Swift.Int
+            ) {
+                self.windowDays = windowDays
+                self.daysWithData = daysWithData
+                self.todayKcal = todayKcal
+                self.averageKcal = averageKcal
+                self.share = share
+                self.creditedKcal = creditedKcal
+            }
+            public enum CodingKeys: String, CodingKey {
+                case windowDays
+                case daysWithData
+                case todayKcal
+                case averageKcal
+                case share
+                case creditedKcal
             }
         }
         /// - Remark: Generated from `#/components/schemas/ActivityList`.

@@ -4076,11 +4076,122 @@
         }
       }
     },
+    "/v1/nutrition/active-energy": {
+      "put": {
+        "operationId": "putDailyActiveEnergy",
+        "summary": "Store Apple Health’s daily active energy",
+        "description": "The all-day active energy per local day (steps, everyday movement and workouts; not Enduva’s own samples), today’s as the running total. Replaces the stored days it lists and keeps the others. Health data: needs the `health_data` consent.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DailyActiveEnergyUpload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Stored. No body",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid body",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/nutrition/targets": {
       "get": {
         "operationId": "getNutritionTargets",
         "summary": "The day’s kcal and macro targets",
-        "description": "Computed per request from the goal, the profile (sex, birth date, height), the latest weight and body fat on or before the day (body metrics) and the active energy of the day’s activities and strength workouts, so it changes when one of them does. A HealthKit activity that is the same HealthKit workout as a strength workout counts once. The effect of the medication period active on the day changes the base target; the minimum intake still applies. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.",
+        "description": "Computed per request from the goal, the profile (sex, birth date, height) and the latest weight and body fat on or before the day (body metrics), so it changes when one of them does. When the goal measures activity energy, the TDEE is BMR plus the credited share of the daily active energy (`PUT /v1/nutrition/active-energy`) averaged over the day and the days before it; days without data count as 0, and without any data the TDEE is BMR × 1.2. Workouts don’t change an estimated target. The effect of the medication period active on the day changes the target; the minimum intake still applies. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.",
         "parameters": [
           {
             "in": "query",
@@ -14229,21 +14340,25 @@
             "maximum": 1,
             "description": "Weight change per week in kg, a magnitude; ignored for `maintain`"
           },
+          "activitySource": {
+            "$ref": "#/components/schemas/NutritionActivitySource"
+          },
           "activityLevel": {
             "$ref": "#/components/schemas/NutritionActivityLevel"
           },
-          "dynamicMode": {
-            "$ref": "#/components/schemas/NutritionDynamicMode"
-          },
-          "trainingEnergyFactor": {
-            "default": null,
-            "description": "Share of training energy added in `partial` mode; null is 0.5",
-            "type": [
-              "number",
-              "null"
-            ],
+          "activeEnergyShare": {
+            "default": 0.7,
+            "description": "Share of the measured active energy credited, in 0.1 steps; used only for `measure`",
+            "type": "number",
             "minimum": 0,
             "maximum": 1
+          },
+          "activeEnergyWindowDays": {
+            "default": 7,
+            "description": "Days the measured active energy is averaged over: today (its running total) and the n − 1 days before; used only for `measure`",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
           },
           "proteinGPerKg": {
             "default": null,
@@ -14269,8 +14384,8 @@
         "required": [
           "goal",
           "paceKgPerWeek",
-          "activityLevel",
-          "dynamicMode"
+          "activitySource",
+          "activityLevel"
         ],
         "additionalProperties": false
       },
@@ -14282,6 +14397,14 @@
           "gain"
         ]
       },
+      "NutritionActivitySource": {
+        "type": "string",
+        "enum": [
+          "estimate",
+          "measure"
+        ],
+        "description": "Where the activity energy comes from: `estimate` from `activityLevel` (exercise included, workouts don’t change the target), `measure` from the all-day active energy Apple Health recorded: BMR plus `activeEnergyShare` of its average over `activeEnergyWindowDays`"
+      },
       "NutritionActivityLevel": {
         "type": "string",
         "enum": [
@@ -14291,16 +14414,7 @@
           "active",
           "very_active"
         ],
-        "description": "Daily life, with exercise (dynamic mode off) or without it"
-      },
-      "NutritionDynamicMode": {
-        "type": "string",
-        "enum": [
-          "off",
-          "partial",
-          "full"
-        ],
-        "description": "How the day’s training energy enters the target: `off` not at all (the activity level includes exercise), `partial` scaled by `trainingEnergyFactor` (default 0.5), `full` completely"
+        "description": "Daily life with exercise; used only for `estimate`"
       },
       "MedicationPeriodData": {
         "type": "object",
@@ -14400,6 +14514,41 @@
           "percent"
         ],
         "description": "The effect on the day’s kcal target, chosen by the user: `none` only tracks the period, `fixed` adds `effectValue` kcal per day (−1500 to 1500), `percent` adds `effectValue` percent of the computed day target, training energy included (−50 to 50). The minimum intake still applies"
+      },
+      "DailyActiveEnergyUpload": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "minItems": 1,
+            "maxItems": 31,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "The local day on the device, from 2000-01-01 to tomorrow (UTC)"
+                },
+                "kcal": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 20000
+                }
+              },
+              "required": [
+                "date",
+                "kcal"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "days"
+        ],
+        "additionalProperties": false
       },
       "ActivitySport": {
         "type": "string",
@@ -16512,21 +16661,19 @@
             "maximum": 1,
             "description": "Weight change per week in kg, a magnitude; ignored for `maintain`"
           },
+          "activitySource": {
+            "$ref": "#/components/schemas/NutritionActivitySource"
+          },
           "activityLevel": {
             "$ref": "#/components/schemas/NutritionActivityLevel"
           },
-          "dynamicMode": {
-            "$ref": "#/components/schemas/NutritionDynamicMode"
+          "activeEnergyShare": {
+            "type": "number"
           },
-          "trainingEnergyFactor": {
-            "default": null,
-            "description": "Share of training energy added in `partial` mode; null is 0.5",
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0,
-            "maximum": 1
+          "activeEnergyWindowDays": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           },
           "proteinGPerKg": {
             "default": null,
@@ -16557,9 +16704,10 @@
         "required": [
           "goal",
           "paceKgPerWeek",
+          "activitySource",
           "activityLevel",
-          "dynamicMode",
-          "trainingEnergyFactor",
+          "activeEnergyShare",
+          "activeEnergyWindowDays",
           "proteinGPerKg",
           "fatShare",
           "updatedAt"
@@ -16694,7 +16842,12 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991,
-            "description": "Activities and workouts of the day with an energy value"
+            "deprecated": true,
+            "description": "Deprecated (#496), for app versions before it: always 0. Will be removed"
+          },
+          "activeEnergy": {
+            "description": "The measured active energy when the goal’s activity source is `measure`; left out otherwise",
+            "$ref": "#/components/schemas/MeasuredActiveEnergy"
           },
           "medication": {
             "description": "The medication period active on the day (the latest start wins, then the most recently changed); left out without one",
@@ -16725,36 +16878,45 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The day’s target: `baseKcal + trainingKcalAdded`"
-          },
-          "baseKcal": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
-            "description": "TDEE plus the goal’s daily delta plus the medication adjustment, never below BMR or the minimum intake"
+            "description": "The day’s target: TDEE plus the goal’s daily delta plus the medication adjustment, never below BMR or the minimum intake"
           },
           "medicationKcal": {
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "What the active medication period’s effect changed in `baseKcal`, after the minimum intake; 0 without one"
+            "description": "What the active medication period’s effect changed in `totalKcal`, after the minimum intake; 0 without one"
           },
           "bmrKcal": {
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "tdeeKcal": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "BMR plus the activity energy: estimated from the activity level, or the credited measured active energy (BMR × 1.2 when no day of the window has data)"
+          },
+          "baseKcal": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "deprecated": true,
+            "description": "Deprecated (#496), for app versions before it: `totalKcal − trainingKcalAdded`. Will be removed"
+          },
           "trainingKcal": {
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "Active energy of the day’s activities and strength workouts"
+            "deprecated": true,
+            "description": "Deprecated (#496), for app versions before it: the measured average active energy per day when the goal measures, otherwise 0. Will be removed"
           },
           "trainingKcalAdded": {
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The part of `trainingKcal` the dynamic mode adds"
+            "deprecated": true,
+            "description": "Deprecated (#496), for app versions before it: the credited measured active energy when the goal measures, otherwise 0. Will be removed"
           },
           "proteinG": {
             "type": "integer",
@@ -16778,15 +16940,68 @@
         },
         "required": [
           "totalKcal",
-          "baseKcal",
           "medicationKcal",
           "bmrKcal",
+          "tdeeKcal",
+          "baseKcal",
           "trainingKcal",
           "trainingKcalAdded",
           "proteinG",
           "fatG",
           "carbsG",
           "proteinCapped"
+        ]
+      },
+      "MeasuredActiveEnergy": {
+        "type": "object",
+        "properties": {
+          "windowDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "daysWithData": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Days of the window with data; the others count as 0"
+          },
+          "todayKcal": {
+            "description": "The running total of the target’s day; null without data",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "averageKcal": {
+            "description": "Average per day over the window; null when no day has data",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "share": {
+            "type": "number",
+            "description": "The goal’s credit share, 0–1"
+          },
+          "creditedKcal": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The part of the average added to BMR; 0 when no day has data"
+          }
+        },
+        "required": [
+          "windowDays",
+          "daysWithData",
+          "todayKcal",
+          "averageKcal",
+          "share",
+          "creditedKcal"
         ]
       },
       "ActivityList": {

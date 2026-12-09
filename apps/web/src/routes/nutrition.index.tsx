@@ -19,7 +19,7 @@ import {
   writeErrorText,
 } from '../nutrition/DiaryUi';
 import { diaryDayQuery, loaded, targetsQuery } from '../nutrition/queries';
-import { MedicationAdjustment, MissingInputs } from '../nutrition/Targets';
+import { MeasuredActivity, MedicationAdjustment, MissingInputs } from '../nutrition/Targets';
 import { formatAmount, servingName } from '../nutrition/ui';
 import { type Status, useWrite } from '../nutrition/write';
 import type { Outcome } from '../strength/outcome';
@@ -146,6 +146,7 @@ const totalRows = [
  */
 function Totals({ userId, date, totals }: Readonly<{ userId: string; date: string; totals: DiaryTotals }>) {
   const query = useQuery(targetsQuery(userId, date));
+  const isToday = useToday() === date;
   const answer = loaded(query.data);
   const target = answer?.target;
   const targets = target === undefined ? undefined : dayTargets(target);
@@ -188,10 +189,8 @@ function Totals({ userId, date, totals }: Readonly<{ userId: string; date: strin
           );
         })}
       </dl>
-      {target !== undefined && target.trainingKcalAdded > 0 && (
-        <p className="text-small text-muted">
-          {m.diary_target_training({ kcal: formatAmount(target.trainingKcalAdded, 'kcal') })}
-        </p>
+      {target !== undefined && answer?.activeEnergy !== undefined && (
+        <MeasuredActivity active={answer.activeEnergy} isToday={isToday} />
       )}
       {target !== undefined && <MedicationAdjustment kcal={target.medicationKcal} />}
       {target?.proteinCapped === true && <p className="text-small text-warning">{m.goal_protein_capped()}</p>}
