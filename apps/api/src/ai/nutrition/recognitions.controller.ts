@@ -56,6 +56,12 @@ export class AiRecognitionsController {
     await this.assertConsented(tx);
     // A retry with the client's id: the recognition it already created, without a second call or quota.
     if (id !== undefined) {
+      // Wait for a concurrent create of this user's id to commit before looking it up and checking quota.
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(
+              hashtextextended('ai_recognition:' || app.current_user_id()::text || ':' || ${id}::uuid::text, 0)
+            )`,
+      );
       const existing = await loadRecognition(tx, id);
       if (existing !== undefined) return this.replay(existing, text, photo);
     }
@@ -69,7 +75,7 @@ export class AiRecognitionsController {
             returning to_jsonb(r) as row`,
       )
     ).rows[0]?.row;
-    // Taken by another user's recognition, or by a concurrent request with the same id.
+    // The global id may already belong to another user.
     if (row === undefined) {
       const existing = await loadRecognition(tx, id!);
       if (existing === undefined) throw new ProblemException('already_exists');

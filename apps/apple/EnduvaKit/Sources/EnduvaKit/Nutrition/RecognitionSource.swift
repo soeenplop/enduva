@@ -53,6 +53,7 @@ public struct APIRecognitionSource: RecognitionRemote {
     }
 
     public func start(id: UUID, text: String?, photo: Data?) async throws(RecognitionProblem) -> AiRecognition {
+        guard !Task.isCancelled else { throw .unavailable }
         let created = try await create(id: id, text: text, photo: photo != nil)
         // A retry of a recognition already submitted gets it back as it is.
         guard let photo, created.recognition.status == .awaiting_upload else { return created.recognition }
@@ -60,8 +61,10 @@ public struct APIRecognitionSource: RecognitionRemote {
         if let upload = created.upload {
             guard let url = URL(string: upload.url) else { throw .unavailable }
             guard await admitUpload() else { throw .consentRequired }
+            guard !Task.isCancelled else { throw .unavailable }
             try await put(photo, to: url)
         }
+        guard !Task.isCancelled else { throw .unavailable }
         return try await submit(created.recognition.id)
     }
 

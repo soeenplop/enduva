@@ -42,6 +42,34 @@ import Testing
         #expect(server.request?.method == "POST")
         #expect(server.request?.path == "/v1/ai/nutrition/recognitions/\(id.uuidString.lowercased())/submit")
     }
+
+    @Test(arguments: [false, true])
+    func stopsAnInFlightUploadWhenAccessEnds(signOut: Bool) async throws {
+        server.answers["POST"] = created
+        server.answers["PUT"] = (200, "{}")
+        let upload = server.gate("PUT")
+        defer { upload.release() }
+        let queue = RecognitionQueue(directory: nil)
+        _ = try await queue.enqueue(text: nil, photo: Data([0xFF, 0xD8]), meal: .lunch, date: "2026-12-08")
+        _ = try await queue.enqueue(text: "Soup", photo: nil, meal: .lunch, date: "2026-12-08")
+        let finished = APIStub.Gate()
+        let drain = Task {
+            await queue.sendAll(via: source)
+            finished.hold {}
+        }
+        try #require(await upload.arrived())
+        if signOut {
+            await queue.close()
+        } else {
+            await queue.dropUnsent()
+        }
+        // The send must finish through cancellation while the server is still holding the upload response.
+        #expect(await finished.arrived(within: .seconds(2)))
+        upload.release()
+        await drain.value
+        #expect(server.request?.method == "PUT")
+        #expect(await queue.all().isEmpty)
+    }
 }
 
 /// In the API suite: recognition's access from the consents (task 3.8d). Only a loaded withdrawal deletes the queue.
