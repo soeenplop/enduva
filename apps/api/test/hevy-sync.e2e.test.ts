@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 import { createDatabase, type Database, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HevyApiError } from '../src/hevy/hevy-api.js';
 import { encryptApiKey, hevyConfig } from '../src/hevy/hevy-config.js';
@@ -389,5 +389,79 @@ describe.skipIf(auth === undefined)('Hevy sync job (e2e, local Supabase, fake He
     expect(paths()).toEqual([PAGE_1]);
     expect(await imported(other)).toEqual([]);
     expect(await connection(other)).toEqual({ imported: false, synced: false, error: null });
+  });
+
+  it.each(['checkpoint', 'error status'])(
+    'skips the %s when cancelled while waiting for the connection',
+    async (write) => {
+      const userId = await connectedUser();
+      if (write === 'error status')
+        await admin.execute(
+          sql`update app.hevy_connections set api_key_ciphertext = 'unreadable', sync_error = 'unavailable'
+            where user_id = ${userId}`,
+        );
+      const controller = new AbortController();
+      let attempt: ReturnType<typeof runHevySync> | undefined;
+      await admin.transaction(async (tx) => {
+        await tx.execute(sql`select from app.hevy_connections where user_id = ${userId} for update`);
+        const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+        attempt = runHevySync(deps, { userId }, { signal: controller.signal, lastAttempt: true });
+        void attempt.catch(() => undefined);
+        try {
+          await expect
+            .poll(async () => {
+              const { rows: blocked } = await admin.execute<{ waiting: boolean }>(
+                sql`select exists (select from pg_stat_activity
+                  where ${rows[0]!.pid} = any(pg_blocking_pids(pid)) and query like '%app.hevy_connections%') as waiting`,
+              );
+              return blocked[0]?.waiting;
+            })
+            .toBe(true);
+        } finally {
+          controller.abort();
+        }
+      });
+      await expect(attempt).rejects.toBe(controller.signal.reason);
+      const { rows } = await admin.execute(
+        sql`select imported_at, synced_at, events_since, sync_error from app.hevy_connections where user_id = ${userId}`,
+      );
+      expect(rows).toEqual([
+        {
+          imported_at: null,
+          synced_at: null,
+          events_since: null,
+          sync_error: write === 'error status' ? 'unavailable' : null,
+        },
+      ]);
+      expect(paths()).toEqual([]);
+    },
+  );
+
+  it('shares one deadline across template lookups for the whole workout page', async () => {
+    const userId = await connectedUser();
+    const [exercise] = CORE['exercises'] as Json[];
+    const first = 'custom-template-first';
+    const second = 'custom-template-second';
+    const templatePath = (id: string) => `/v1/exercise_templates/${id}`;
+    const custom = (workout: Json, id: string) => ({
+      ...workout,
+      exercises: [{ ...exercise, title: id, exercise_template_id: id }],
+    });
+    hevy.workouts = [custom(PUSH, first), custom(CORE, second)];
+    for (const id of [first, second]) hevy.templates.set(id, { id, title: id });
+    const deadline = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(deadline.signal);
+    hevy.onRequest = (path) => {
+      if (path === templatePath(second)) deadline.abort();
+    };
+    try {
+      await expect(runHevySync(deps, { userId })).rejects.toMatchObject({ kind: 'unavailable' });
+      expect(timeout).toHaveBeenNthCalledWith(1, 15_000);
+    } finally {
+      timeout.mockRestore();
+    }
+    expect(paths()).toEqual([PAGE_1, templatePath(first), templatePath(second)]);
+    expect(await imported(userId)).toEqual([]);
+    expect(await connection(userId)).toEqual({ imported: false, synced: false, error: 'unavailable' });
   });
 });
