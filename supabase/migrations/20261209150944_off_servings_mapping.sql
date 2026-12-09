@@ -69,8 +69,9 @@ create or replace function app.off_quantity_amount(p_value jsonb, p_unit text, p
   $$;
 
 -- Unambiguous package quantity in `p_basis`'s unit family parsed from free-text `quantity` (e.g. "500 ml (290 g)",
--- "1,5 l", "0.5 kg"), rounded to 2 decimals, in [0.01, 5000], else null. Multipacks ("6 x 330 ml"), fractions
--- ("1/2 l"), ranges ("500-600 g") and strings with multiple figures in the same unit family are rejected as ambiguous.
+-- "1,5 l", "0.5 kg"), rounded to 2 decimals, in [0.01, 5000], else null. Multipacks ("6 x 330 ml", "4 x (125 g)"),
+-- fractions ("1/2 l"), ranges ("500–600 g", "500-600 g"), additive combos ("250 + 50 g") and strings with multiple
+-- figures in the same unit family are rejected as ambiguous.
 create or replace function app.off_parse_quantity(p_text text, p_basis text) returns float8
   language sql
   immutable
@@ -79,8 +80,8 @@ create or replace function app.off_parse_quantity(p_text text, p_basis text) ret
   as $$
     with pattern as (
       select case p_basis
-        when 'g' then '(?:^|[^a-zA-Z0-9.,-])(-?[0-9]{1,6}(?:[.,][0-9]{1,6})?)\s*(kilograms?|kilogramm|kg|grams?|gramm|gr|g)(?![a-zA-Z])'
-        when 'ml' then '(?:^|[^a-zA-Z0-9.,-])(-?[0-9]{1,6}(?:[.,][0-9]{1,6})?)\s*(milliliters?|millilitres?|ml|cl|dl|liters?|litres?|l)(?![a-zA-Z])'
+        when 'g' then '(?:^|[^a-zA-Z0-9.,–—−-])([-−]?[0-9]{1,6}(?:[.,][0-9]{1,6})?)\s*(kilograms?|kilogramm|kg|grams?|gramm|gr|g)(?![a-zA-Z])'
+        when 'ml' then '(?:^|[^a-zA-Z0-9.,–—−-])([-−]?[0-9]{1,6}(?:[.,][0-9]{1,6})?)\s*(milliliters?|millilitres?|ml|cl|dl|liters?|litres?|l)(?![a-zA-Z])'
       end as re
     ),
     matches as (
@@ -89,8 +90,11 @@ create or replace function app.off_parse_quantity(p_text text, p_basis text) ret
            lateral regexp_matches(p_text, pattern.re, 'gi') m
       where p_text is not null
         and pattern.re is not null
-        and p_text !~* '[0-9]\s*[x×*]\s*[0-9]'
-        and p_text !~* '[0-9]\s*/\s*[0-9]'
+        and p_text !~* '[0-9]\s*(?:[-–—−~]|(?:\m(?:to|bis|à)\M))\s*[0-9]'
+        and p_text !~ '[0-9]\s*/\s*[0-9]'
+        and p_text !~ '[¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]'
+        and p_text !~ '[0-9]\s*\+\s*[0-9]'
+        and p_text !~* '(?:[0-9]\s*[x×*]|\mx\M|[×*])\s*[\(\[]?\s*[0-9]'
     ),
     single as (
       select min(raw_num) as raw_num, min(raw_unit) as raw_unit
@@ -98,7 +102,7 @@ create or replace function app.off_parse_quantity(p_text text, p_basis text) ret
       having count(*) = 1
     ),
     computed as (
-      select replace(raw_num, ',', '.')::numeric * app.off_unit_factor(p_basis, raw_unit) as raw_scaled
+      select replace(replace(raw_num, ',', '.'), '−', '-')::numeric * app.off_unit_factor(p_basis, raw_unit) as raw_scaled
       from single
     )
     select round(raw_scaled, 2)::float8
@@ -106,9 +110,111 @@ create or replace function app.off_parse_quantity(p_text text, p_basis text) ret
     where raw_scaled > 0 and raw_scaled <= 5000 and round(raw_scaled, 2) >= 0.01
   $$;
 
+-- Package quantity in `p_basis` ('g' or 'ml'), validating free-text `quantity` before accepting either structured
+-- `product_quantity` or the text fallback. Open Food Facts derives `product_quantity` from `quantity` and can fall
+-- back to the first `<number> <unit>` on ambiguous labels (e.g. "4 x (125 g)" -> 125 g, "500–600 g" -> 600 g), so
+-- ambiguous labels are rejected in both paths. Normalized multipack totals (e.g. "4 x 125 g" with 500 g, "6 x 330 ml"
+-- with 1980 ml) are accepted only when `product_quantity` matches the multipack total.
+create or replace function app.off_package_amount(
+  p_value jsonb,
+  p_unit text,
+  p_text text,
+  p_basis text
+) returns float8
+  language plpgsql
+  immutable
+  parallel safe
+  set search_path = pg_catalog, pg_temp
+  as $$
+  declare
+    v_struct float8 := app.off_quantity_amount(p_value, p_unit, p_basis);
+    v_unit_re text := case p_basis
+      when 'g' then '(kilograms?|kilogramm|kg|grams?|gramm|gr|g)(?![a-zA-Z])'
+      when 'ml' then '(milliliters?|millilitres?|ml|cl|dl|liters?|litres?|l)(?![a-zA-Z])'
+    end;
+    v_item_re text;
+    v_mult_re text;
+    v_mult_ops integer;
+    v_mult_count integer;
+    v_item_amount numeric;
+    v_expected numeric;
+    v_match_count integer;
+    v_bad_matches integer;
+    v_parsed float8;
+  begin
+    if v_unit_re is null then
+      return null;
+    end if;
+    if p_text is null or btrim(p_text) = '' then
+      return v_struct;
+    end if;
+    -- Ranges, fractions and additive combos are ambiguous in both structured and free-text paths.
+    if p_text ~* '[0-9]\s*(?:[-–—−~]|(?:\m(?:to|bis|à)\M))\s*[0-9]'
+      or p_text ~ '[0-9]\s*/\s*[0-9]'
+      or p_text ~ '[¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]'
+      or p_text ~ '[0-9]\s*\+\s*[0-9]'
+    then
+      return null;
+    end if;
+
+    v_item_re := '(?:^|[^a-zA-Z0-9.,–—−-])([-−]?[0-9]{1,6}(?:[.,][0-9]{1,6})?)\s*' || v_unit_re;
+
+    -- Multipacks: reject parenthesized or unnormalized forms (e.g. "4 x (125 g)" -> 125 g), and accept a structured
+    -- total only when it matches an unambiguous single `N x M <unit>` total (e.g. "4 x 125 g" -> 500 g).
+    if p_text ~* '(?:[0-9]\s*[x×*]|\mx\M|[×*])\s*[\(\[]?\s*[0-9]' then
+      if v_struct is null or p_text ~* '[x×*]\s*[\(\[]' then
+        return null;
+      end if;
+      select count(*) into v_mult_ops
+      from regexp_matches(p_text, '(?:[0-9]\s*[x×*]|\mx\M|[×*])\s*[0-9]', 'gi');
+      if v_mult_ops <> 1 then
+        return null;
+      end if;
+      v_mult_re := '(?:^|[^a-zA-Z0-9.,–—−-])([1-9][0-9]{0,2})\s*[x×*]\s*([0-9]{1,6}(?:[.,][0-9]{1,6})?)\s*' || v_unit_re;
+      select
+        count(*),
+        min(round(replace(m[2], ',', '.')::numeric * app.off_unit_factor(p_basis, m[3]), 2)),
+        min(round(m[1]::numeric * replace(m[2], ',', '.')::numeric * app.off_unit_factor(p_basis, m[3]), 2))
+      into v_mult_count, v_item_amount, v_expected
+      from regexp_matches(p_text, v_mult_re, 'gi') m;
+      if v_mult_count <> 1 or v_expected is null or v_expected < 0.01 or v_expected > 5000 then
+        return null;
+      end if;
+      if abs(v_struct::numeric - v_expected) > 0.01 then
+        return null;
+      end if;
+      -- Reject labels with extra conflicting figures in the basis family (e.g. drained weight), while allowing an
+      -- explicit matching total alongside the multipack (e.g. "4 x 125 g (500 g)").
+      select count(*) into v_bad_matches
+      from regexp_matches(p_text, v_item_re, 'gi') m
+      where round(replace(replace(m[1], ',', '.'), '−', '-')::numeric * app.off_unit_factor(p_basis, m[2]), 2)
+        not in (v_item_amount, v_expected);
+      if v_bad_matches > 0 then
+        return null;
+      end if;
+      return v_struct;
+    end if;
+
+    select count(*) into v_match_count
+    from regexp_matches(p_text, v_item_re, 'gi');
+    if v_match_count = 0 then
+      return v_struct;
+    end if;
+    if v_match_count > 1 then
+      return null;
+    end if;
+    v_parsed := app.off_parse_quantity(p_text, p_basis);
+    if v_parsed is null then
+      return null;
+    end if;
+    return coalesce(v_struct, v_parsed);
+  end
+  $$;
+
 revoke all on function app.off_unit_factor(text, text) from public;
 revoke all on function app.off_quantity_amount(jsonb, text, text) from public;
 revoke all on function app.off_parse_quantity(text, text) from public;
+revoke all on function app.off_package_amount(jsonb, text, text, text) from public;
 
 create or replace function app.off_normalise(p jsonb) returns jsonb
   language plpgsql
@@ -181,9 +287,11 @@ create or replace function app.off_normalise(p jsonb) returns jsonb
       coalesce(nullif(btrim(p ->> 'serving_quantity_unit'), ''), v_basis),
       v_basis
     );
-    v_package := coalesce(
-      app.off_quantity_amount(p -> 'product_quantity', p ->> 'product_quantity_unit', v_basis),
-      app.off_parse_quantity(v_quantity, v_basis)
+    v_package := app.off_package_amount(
+      p -> 'product_quantity',
+      p ->> 'product_quantity_unit',
+      v_quantity,
+      v_basis
     );
     return jsonb_build_object(
       'barcode', v_code,
