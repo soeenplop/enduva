@@ -8,8 +8,12 @@ extension WorkoutLogger {
     }
 
     /// The workout in progress on this account (not ended), the latest if there are several.
+    /// Unfinished web uploads (`source == .web` with `endedAt == nil`) are multi-batch uploads in progress, never
+    /// live sessions for Apple devices to resume.
     public func activeWorkout() async throws -> LoggedWorkout? {
-        let open = try await engine.items(WorkoutEntity.self).filter { $0.payload.endedAt == nil }
+        let open = try await engine.items(WorkoutEntity.self).filter {
+            $0.payload.endedAt == nil && $0.payload.source != .web
+        }
         guard let latest = open.max(by: { $0.payload.startedAt < $1.payload.startedAt }) else { return nil }
         return try await assemble([latest]).first
     }
