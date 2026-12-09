@@ -61,6 +61,18 @@ export const NUTRIENTS = [
   'salt_100g',
   'alcohol_100g',
 ];
+/** Category tags kept from the dump so `app.off_normalise()` distinguishes liquid-basis products from volume-sold solids. */
+export const LIQUID_CATEGORIES = new Set([
+  'en:beverages',
+  'en:oils',
+  'en:vegetable-oils',
+  'en:vinegars',
+  'en:soy-sauces',
+  'en:liquid-seasonings',
+  'en:soups',
+  'en:broths',
+  'en:syrups',
+]);
 /** The largest value app.off_normalise() accepts per nutrient (per 100 g/ml); anything else it drops. */
 const MAX = { 'energy-kcal_100g': 900, 'energy-kj_100g': 3800 };
 /** What a product must have to be worth importing: energy and the three macros per 100 g/ml. */
@@ -102,8 +114,9 @@ export function pick(product, countries) {
   if (!REQUIRED_MACROS.every(valid)) return undefined;
   const kept = {};
   for (const field of FIELDS) if (product[field] !== undefined && product[field] !== null) kept[field] = product[field];
-  if (Array.isArray(product.categories_tags) && product.categories_tags.includes('en:beverages')) {
-    kept.categories_tags = ['en:beverages'];
+  if (Array.isArray(product.categories_tags)) {
+    const liquidTags = [...new Set(product.categories_tags.filter((tag) => LIQUID_CATEGORIES.has(tag)))];
+    if (liquidTags.length > 0) kept.categories_tags = liquidTags;
   }
   kept.code = canonicalBarcode(product.code);
   kept.nutriments = {};

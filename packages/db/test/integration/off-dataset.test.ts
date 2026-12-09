@@ -158,6 +158,23 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
             nutrition_data_per: '100g',
             categories_tags: ['en:beverages', 'en:diet-sodas'],
           },
+          // Real legacy OFF cooking oil response (Rapso 9001466207911): nutrition_data_per is "100g" and
+          // categories_tags has en:vegetable-oils (no en:beverages), while values (824 kcal, 92 g fat) are per 100 ml.
+          {
+            code: '2999000000154',
+            product_name: 'Rapso Rapsöl',
+            quantity: '750 ml',
+            product_quantity_unit: 'ml',
+            nutrition_data_per: '100g',
+            categories_tags: [
+              'en:plant-based-foods',
+              'en:fats',
+              'en:vegetable-fats',
+              'en:vegetable-oils',
+              'en:rapeseed-oils',
+            ],
+            nutriments: { 'energy-kcal_100g': 824, fat_100g: 92 },
+          },
           // Powdered beverage mix sold by weight stays per 100 g even with en:beverages.
           {
             code: '2999000000147',
@@ -169,13 +186,13 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
           },
         ]);
         return Promise.all(
-          ['2999000000109', '2999000000116', '2999000000123', '2999000000130', '2999000000147'].map((b) =>
-            stored(tx, b),
+          ['2999000000109', '2999000000116', '2999000000123', '2999000000130', '2999000000154', '2999000000147'].map(
+            (b) => stored(tx, b),
           ),
         );
       },
     );
-    expect(result.map((r) => r?.basis)).toEqual(['g', 'g', 'ml', 'ml', 'g']);
+    expect(result.map((r) => r?.basis)).toEqual(['g', 'g', 'ml', 'ml', 'ml', 'g']);
   });
 
   it('skips unusable products without rolling back the valid ones in the batch', async () => {
