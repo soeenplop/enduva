@@ -35,9 +35,18 @@ const offApi: OffProducts & { calls: string[]; down: boolean } = {
         serving_quantity: 40,
         nutriments: { 'energy-kcal_100g': 420, proteins_100g: 9, fat_100g: 12, carbohydrates_100g: 65 },
       };
-    // OFF spells UPC-A without the padding zero.
+    // OFF spells UPC-A without the padding zero; legacy OFF beverages carry nutrition_data_per: '100g' with en:beverages.
     if (barcode === `0${UPC}`)
-      return { code: UPC, lang: 'en', product_name: 'Test cola', quantity: '330 ml', nutrition_data_per: '100ml' };
+      return {
+        code: UPC,
+        lang: 'en',
+        product_name: 'Test cola',
+        quantity: '330 ml',
+        product_quantity_unit: 'ml',
+        nutrition_data_per: '100g',
+        categories_tags: ['en:beverages', 'en:diet-sodas'],
+        last_modified_t: 1796000000,
+      };
     // Volume package labelled per 100 g (e.g. a 500 ml ice cream tub).
     if (barcode === ICE_CREAM)
       return {
@@ -47,6 +56,7 @@ const offApi: OffProducts & { calls: string[]; down: boolean } = {
         quantity: '500 ml',
         product_quantity_unit: 'ml',
         nutrition_data_per: '100g',
+        categories_tags: ['en:desserts', 'en:ice-creams'],
         last_modified_t: 1796000000,
         nutriments: { 'energy-kcal_100g': 132 },
       };

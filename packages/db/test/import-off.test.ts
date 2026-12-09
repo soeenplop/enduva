@@ -31,6 +31,7 @@ describe('pick', () => {
         unique_scans_n: 7,
         ingredients_text: 'dropped',
         nutrition_data_per: '100g',
+        categories_tags: ['en:beverages', 'en:diet-sodas'],
         nutriments: {
           'energy-kj_100g': 418,
           proteins_100g: 1,
@@ -48,6 +49,7 @@ describe('pick', () => {
         code: '4000000000001',
         product_name: 'Testprodukt',
         nutrition_data_per: '100g',
+        categories_tags: ['en:beverages'],
         nutriments: { 'energy-kj_100g': 418, proteins_100g: 1, fat_100g: 2, carbohydrates_100g: 3 },
       },
     });

@@ -1,11 +1,14 @@
--- Open Food Facts (task 3.2, #534): the nutrient basis comes from the label (`nutrition_data_per`), not from the
--- package size. Hand-written. Before, a product sold by volume got basis `ml` although OFF's `*_100g` values are per
--- 100 g unless the label says per 100 ml (`nutrition_data_per = '100ml'`). Without the field the basis is `g`: OFF's
--- default, and for drinks (density about 1) a per-100 g reading only changes the unit shown, while guessing `ml`
--- from a volume package overstates foods like ice cream by up to half.
+-- Open Food Facts (task 3.2, #534): the nutrient basis does not follow package volume alone. Hand-written. Before,
+-- every product sold by volume got basis `ml`, mislabelling volume-packaged foods like 500 ml ice cream tubs whose
+-- label is per 100 g. At the same time, legacy OFF records use `nutrition_data_per = '100g'` (or omit it) even for
+-- drinks whose normalised `*_100g` nutriments are per 100 ml (e.g. Coca-Cola Zero `5449000214799`, oat drinks, milk).
+-- Basis is therefore `ml` when `nutrition_data_per = '100ml'`, or when a product is both sold by volume and tagged
+-- `en:beverages` in `categories_tags`; everything else (including ice cream in ml tubs and powdered drinks in g) is
+-- `g`.
 --
 -- Products stored with basis `ml` may be wrong, so they are marked stale: the next barcode lookup refreshes them from
--- OFF, the next import rewrites the imported ones. Diary entries keep their logged snapshot.
+-- OFF (now fetching `last_modified_t` so versioned imports actually refresh), and the next import rewrites the
+-- imported ones. Diary entries keep their logged snapshot.
 set role enduva_owner;
 
 create or replace function app.off_normalise(p jsonb) returns jsonb
@@ -24,6 +27,8 @@ create or replace function app.off_normalise(p jsonb) returns jsonb
     v_kcal float8;
     v_kj float8;
     v_serving float8;
+    v_is_volume boolean;
+    v_is_beverage boolean;
     v_basis text;
     v_modified float8 := nullif(app.off_number(p -> 'last_modified_t', 9999999999), 0);
   begin
@@ -48,9 +53,19 @@ create or replace function app.off_normalise(p jsonb) returns jsonb
     v_kj := app.off_number(v_n -> 'energy-kj_100g', 3800);
     v_kcal := coalesce(v_kcal, round((v_kj / 4.184)::numeric, 1)::float8);
     v_kj := coalesce(v_kj, round((v_kcal * 4.184)::numeric, 1)::float8);
-    -- OFF's `*_100g` nutriments are per 100 ml only when the label is (`nutrition_data_per`); the package size says
-    -- nothing about it (a 500 ml tub of ice cream is labelled per 100 g).
-    v_basis := case when lower(btrim(p ->> 'nutrition_data_per')) = '100ml' then 'ml' else 'g' end;
+    -- Explicit `nutrition_data_per = '100ml'` always selects `ml`. Legacy OFF records often store `100g` (or omit
+    -- `nutrition_data_per`) for liquids whose `*_100g` nutriments are per 100 ml, so volume-packaged beverages
+    -- (`en:beverages`) also select `ml`, while volume-packaged non-beverages (e.g. ice cream tubs) and dry beverage
+    -- powders (sold in grams) stay `g`.
+    v_is_volume := lower(btrim(p ->> 'product_quantity_unit')) = 'ml'
+      or v_quantity ~* '[0-9]\s*(ml|cl|dl|l)\M';
+    v_is_beverage := jsonb_typeof(p -> 'categories_tags') = 'array'
+      and (p -> 'categories_tags') ? 'en:beverages';
+    v_basis := case
+      when lower(btrim(p ->> 'nutrition_data_per')) = '100ml' then 'ml'
+      when v_is_volume and v_is_beverage then 'ml'
+      else 'g'
+    end;
     if v_basis = 'g' and coalesce(lower(btrim(p ->> 'serving_quantity_unit')), 'g') = 'g' then
       v_serving := nullif(app.off_number(p -> 'serving_quantity', 5000), 0);
     end if;

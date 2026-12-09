@@ -17,9 +17,10 @@ describe('OffApi', () => {
     expect(await new OffApi('https://off.test').fetch('12345678', USER)).toEqual({ code: '12345678' });
     const [url, init] = fetch.mock.calls[0]!;
     expect(url).toMatch(/^https:\/\/off\.test\/api\/v2\/product\/12345678\?fields=code,lang,product_name,/);
-    // The label's nutrient basis (per 100 g or 100 ml) is read with the product.
+    // The label's nutrient basis, beverage category tag and version timestamp are read with the product.
     const parsedUrl = new URL(typeof url === 'string' ? url : url instanceof URL ? url.href : url.url);
-    expect(parsedUrl.searchParams.get('fields')?.split(',')).toContain('nutrition_data_per');
+    const fields = parsedUrl.searchParams.get('fields')?.split(',') ?? [];
+    expect(fields).toEqual(expect.arrayContaining(['nutrition_data_per', 'categories_tags', 'last_modified_t']));
     expect(new Headers(init?.headers).get('user-agent')).toBe('Enduva/1.0 (https://enduva.de)');
   });
 

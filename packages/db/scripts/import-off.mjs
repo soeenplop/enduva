@@ -102,6 +102,9 @@ export function pick(product, countries) {
   if (!REQUIRED_MACROS.every(valid)) return undefined;
   const kept = {};
   for (const field of FIELDS) if (product[field] !== undefined && product[field] !== null) kept[field] = product[field];
+  if (Array.isArray(product.categories_tags) && product.categories_tags.includes('en:beverages')) {
+    kept.categories_tags = ['en:beverages'];
+  }
   kept.code = canonicalBarcode(product.code);
   kept.nutriments = {};
   for (const key of NUTRIENTS) if (valid(key)) kept.nutriments[key] = nutriments[key];

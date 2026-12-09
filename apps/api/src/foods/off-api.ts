@@ -43,9 +43,11 @@ const FIELDS = [
   'serving_quantity',
   'serving_quantity_unit',
   'nutrition_data_per',
+  'categories_tags',
   'nutriments',
   'no_nutrition_data',
   'completeness',
+  'last_modified_t',
 ].join(',');
 
 export class OffApi implements OffProducts {

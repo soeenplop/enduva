@@ -130,27 +130,52 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
     });
   });
 
-  it('takes the basis from the label, not from a volume package', async () => {
+  it('derives basis from nutrition_data_per and volume-packaged beverage tags, not volume alone', async () => {
     const result = await rolledBack(
       (fn) => admin.transaction(fn),
       async (tx) => {
         await upsert(tx, [
-          // Ice cream: a 500 ml tub, labelled per 100 g.
+          // Ice cream: a 500 ml tub, labelled per 100 g (not a beverage).
           {
             code: '2999000000109',
             product_name: 'Testeis',
             quantity: '500 ml',
             product_quantity_unit: 'ml',
             nutrition_data_per: '100g',
+            categories_tags: ['en:desserts', 'en:ice-creams'],
           },
-          // No label basis: per 100 g, OFF's default, even when sold by volume.
+          // Volume-packaged non-beverage without nutrition_data_per: per 100 g.
           { code: '2999000000116', product_name: 'Testsorbet', quantity: '1 l', product_quantity_unit: 'ml' },
+          // Explicit per-100 ml label (even without beverage tag).
           { code: '2999000000123', product_name: 'Testsaft', quantity: '1 l', nutrition_data_per: ' 100ML ' },
+          // Real legacy OFF beverage response (e.g. Coca-Cola Zero 5449000214799): nutrition_data_per is "100g",
+          // yet the normalised *_100g values are per 100 ml.
+          {
+            code: '2999000000130',
+            product_name: 'Testcola Zero',
+            quantity: '330 mL',
+            product_quantity_unit: 'ml',
+            nutrition_data_per: '100g',
+            categories_tags: ['en:beverages', 'en:diet-sodas'],
+          },
+          // Powdered beverage mix sold by weight stays per 100 g even with en:beverages.
+          {
+            code: '2999000000147',
+            product_name: 'Testkakaopulver',
+            quantity: '500 g',
+            product_quantity_unit: 'g',
+            nutrition_data_per: '100g',
+            categories_tags: ['en:beverages'],
+          },
         ]);
-        return Promise.all(['2999000000109', '2999000000116', '2999000000123'].map((b) => stored(tx, b)));
+        return Promise.all(
+          ['2999000000109', '2999000000116', '2999000000123', '2999000000130', '2999000000147'].map((b) =>
+            stored(tx, b),
+          ),
+        );
       },
     );
-    expect(result.map((r) => r?.basis)).toEqual(['g', 'g', 'ml']);
+    expect(result.map((r) => r?.basis)).toEqual(['g', 'g', 'ml', 'ml', 'g']);
   });
 
   it('skips unusable products without rolling back the valid ones in the batch', async () => {
