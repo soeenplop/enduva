@@ -46,9 +46,11 @@ describe('overall analysis state mapping', () => {
   });
 
   it('maps a version to its view', () => {
-    for (const outcome of [undefined, null, 'account_changed', 'not_found', 'consent_required'] as const) {
+    for (const outcome of [undefined, null, 'account_changed'] as const) {
       expect(overallVersionView(outcome)).toEqual({ kind: 'hidden' });
     }
+    expect(overallVersionView('not_found')).toEqual({ kind: 'not_found' });
+    expect(overallVersionView('consent_required')).toEqual({ kind: 'consent_required' });
     expect(overallVersionView(version({ id: 'a', status: 'pending' }))).toEqual({ kind: 'pending' });
     expect(overallVersionView(version({ id: 'a', status: 'failed' }))).toEqual({ kind: 'failed' });
     // Ready without an output can't be shown.

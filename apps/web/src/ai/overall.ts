@@ -25,11 +25,14 @@ export function selectedVersion(versions: readonly OverallAnalysis[], requested:
 /** What the page shows for the selected version. */
 export type OverallVersionView =
   | { kind: 'hidden' }
+  | { kind: 'not_found' }
+  | { kind: 'consent_required' }
   | { kind: 'pending' }
   | { kind: 'failed' }
   | { kind: 'ready'; output: OverallAnalysisOutput; analysis: OverallAnalysis };
 
 export function overallVersionView(outcome: OverallAnalysisOutcome | undefined): OverallVersionView {
+  if (outcome === 'not_found' || outcome === 'consent_required') return { kind: outcome };
   if (typeof outcome !== 'object' || outcome === null) return { kind: 'hidden' };
   if (outcome.status === 'pending') return { kind: 'pending' };
   if (outcome.status === 'ready' && outcome.output !== undefined) {
