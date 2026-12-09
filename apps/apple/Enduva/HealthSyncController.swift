@@ -89,9 +89,9 @@ final class HealthSyncController {
         workoutMirror?.reset()
         liveActivity.invalidate()
         notice = nil
+        await oldRecognition?.close()
         if let oldImporter { await oldImporter.invalidate() }
         await oldFoodCache?.close()
-        await oldRecognition?.close()
     }
 
     /// MainView's load: reads the profile and the consents for the session that is current when it starts, then sets

@@ -409,6 +409,20 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     expect(retried.upload?.url).toBeDefined();
   });
 
+  it('replays an overlapping create that uses the last available quota slot', async () => {
+    const user = await newUser('health_data', 'ai_nutrition');
+    for (let i = 1; i < QUOTA; i++) await createText(user);
+    const id = crypto.randomUUID();
+    const body = { id, photo: true };
+    const results = await Promise.all([create(user, body), create(user, { ...body, id: id.toUpperCase() })]);
+    for (const result of results) {
+      expect(result.status).toBe(201);
+      expect(AiRecognitionUpload.parse(result.body).recognition.id).toBe(id);
+    }
+    const extra = await create(user, { text: 'Noch ein Auflauf' });
+    expect(Problem.parse(extra.body).code).toBe('ai_quota_exceeded');
+  });
+
   it('answers a retry without an upload URL only once the photo is in Storage', async () => {
     const user = await newUser('health_data', 'ai_nutrition');
     const id = crypto.randomUUID();

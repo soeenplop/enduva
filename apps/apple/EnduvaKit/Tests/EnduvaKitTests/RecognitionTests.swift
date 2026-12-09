@@ -9,6 +9,7 @@ private actor FakeRecognitionRemote: RecognitionRemote {
     var online = false
     var refusal: RecognitionProblem?
     var loseNextAnswer = false
+    var nextStartGate: APIStub.Gate?
     struct Start: Sendable {
         let id: UUID
         let text: String?
@@ -21,11 +22,18 @@ private actor FakeRecognitionRemote: RecognitionRemote {
     func connect() { online = true }
     func refuse(_ problem: RecognitionProblem?) { refusal = problem }
     func loseAnswer() { loseNextAnswer = true }
+    func pauseNextStart(_ gate: APIStub.Gate) { nextStartGate = gate }
 
     func start(id: UUID, text: String?, photo: Data?) async throws(RecognitionProblem) -> AiRecognition {
         guard online else { throw .unavailable }
         if let refusal { throw refusal }
         started.append(Start(id: id, text: text, photo: photo))
+        if let gate = nextStartGate {
+            nextStartGate = nil
+            await withCheckedContinuation { continuation in
+                gate.hold { continuation.resume() }
+            }
+        }
         created.insert(id)
         if loseNextAnswer {
             loseNextAnswer = false
@@ -138,6 +146,45 @@ private actor FakeRecognitionRemote: RecognitionRemote {
         await queue.dropUnsent()
         #expect(await queue.all().map(\.id) == [sent.id])
         #expect(await queue.photo(for: unsent.id) == nil)
+    }
+
+    @Test func aNewSendJoinsBehindAnInFlightDrain() async throws {
+        let remote = FakeRecognitionRemote()
+        await remote.connect()
+        let gate = APIStub.Gate()
+        await remote.pauseNextStart(gate)
+        let queue = RecognitionQueue(directory: nil)
+        let first = try await queue.enqueue(text: "First", photo: nil, meal: .lunch, date: "2026-12-08")
+        let second = try await queue.enqueue(text: "Second", photo: nil, meal: .lunch, date: "2026-12-08")
+        let drain = Task { await queue.sendAll(via: remote) }
+        defer { gate.release() }
+        try #require(await gate.arrived())
+        let third = try await queue.enqueue(text: "Third", photo: nil, meal: .lunch, date: "2026-12-08")
+        let send = await queue.scheduleSend(third.id, via: remote)
+        gate.release()
+        await drain.value
+        await send?.value
+        #expect(await remote.started.map(\.id) == [first.id, second.id, third.id])
+    }
+
+    @Test(arguments: [false, true])
+    func failedDiscardSaveInvalidatesThePersistedQueue(withdrawConsent: Bool) async throws {
+        let folder = directory()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let queue = RecognitionQueue(directory: folder) { data, url in
+            if try JSONDecoder().decode([RecognitionRequest].self, from: data).isEmpty {
+                throw CocoaError(.fileWriteOutOfSpace)
+            }
+            try data.write(to: url, options: .atomic)
+        }
+        let request = try await queue.enqueue(text: "Soup", photo: nil, meal: .lunch, date: "2026-12-08")
+        #expect(await RecognitionQueue(directory: folder).all().map(\.id) == [request.id])
+        if withdrawConsent {
+            await queue.dropUnsent()
+        } else {
+            await queue.remove(request.id)
+        }
+        #expect(await RecognitionQueue(directory: folder).all().isEmpty)
     }
 
     @Test func aFailedSaveLeavesNoPhotoBehind() async throws {

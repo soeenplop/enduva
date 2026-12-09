@@ -27,16 +27,25 @@ public struct RecognitionRequest: Codable, Sendable, Hashable, Identifiable {
 /// entry needs and marks unsent entries whose photo is gone. Sends run one at a time, oldest first.
 public actor RecognitionQueue {
     private let directory: URL?
+    private let writeIndex: @Sendable (Data, URL) throws -> Void
     private var requests: [RecognitionRequest]
     /// Photos when there is no folder (tests, fixtures).
     private var memoryPhotos: [UUID: Data] = [:]
     /// The last send in line: each send waits for the one before, so drains and the user's starts keep their order.
     private var tail: Task<Void, Never>?
+    private var sends: [UUID: Task<Void, Never>] = [:]
     private var closed = false
 
     /// `directory` nil: in memory only (tests, fixtures).
     public init(directory: URL?) {
+        self.init(directory: directory) { data, url in
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        }
+    }
+
+    init(directory: URL?, writeIndex: @escaping @Sendable (Data, URL) throws -> Void) {
         self.directory = directory
+        self.writeIndex = writeIndex
         requests =
             directory.flatMap { try? Data(contentsOf: $0.appending(path: "queue.json")) }
             .flatMap { try? JSONDecoder().decode([RecognitionRequest].self, from: $0) } ?? []
@@ -54,11 +63,10 @@ public actor RecognitionQueue {
         if let directory = try? directory(account: account) { try? FileManager.default.removeItem(at: directory) }
     }
 
-    /// Forgets every request and deletes the folder, for good: the session ended. A send in flight stops after its
-    /// current step.
+    /// Cancels sends and deletes the queue and photos when the session ends.
     public func close() {
         closed = true
-        tail?.cancel()
+        for task in sends.values { task.cancel() }
         requests = []
         memoryPhotos = [:]
         if let directory { try? FileManager.default.removeItem(at: directory) }
@@ -92,21 +100,31 @@ public actor RecognitionQueue {
     /// (offline) or with a problem; nil once it is gone.
     @discardableResult
     public func send(_ id: UUID, via remote: any RecognitionRemote) async -> RecognitionRequest? {
+        await scheduleSend(id, via: remote)?.value
+        return request(id)
+    }
+
+    func scheduleSend(_ id: UUID, via remote: any RecognitionRemote) -> Task<Void, Never>? {
+        if let scheduled = sends[id] { return scheduled }
+        guard !closed, let request = request(id), !request.isSent else { return nil }
         let previous = tail
         let task = Task {
             await previous?.value
             await sendNow(id, via: remote)
+            sends[id] = nil
         }
+        sends[id] = task
         tail = task
-        await task.value
-        return request(id)
+        return task
     }
 
     /// Sends every unsent request without a problem, oldest first.
     public func sendAll(via remote: any RecognitionRemote) async {
+        // Reserve the entire batch before suspending so later sends join behind it.
         for request in requests where !request.isSent && request.problem == nil {
-            await send(request.id, via: remote)
+            _ = scheduleSend(request.id, via: remote)
         }
+        await tail?.value
     }
 
     /// Clears a problem, so the request is sent again.
@@ -114,8 +132,10 @@ public actor RecognitionQueue {
 
     /// Deletes a request and its photo: confirmed or discarded.
     public func remove(_ id: UUID) {
+        guard request(id) != nil else { return }
+        sends[id]?.cancel()
         requests.removeAll { $0.id == id }
-        try? save()
+        saveAfterDiscard()
         deletePhoto(id)
     }
 
@@ -123,8 +143,9 @@ public actor RecognitionQueue {
     public func dropUnsent() {
         let unsent = requests.filter { !$0.isSent }.map(\.id)
         guard !unsent.isEmpty else { return }
+        for id in unsent { sends[id]?.cancel() }
         requests.removeAll { !$0.isSent }
-        try? save()
+        saveAfterDiscard()
         for id in unsent { deletePhoto(id) }
     }
 
@@ -142,7 +163,7 @@ public actor RecognitionQueue {
         }
         do {
             let recognition = try await remote.start(id: id, text: request.text, photo: photo)
-            guard !closed else { return }
+            guard !Task.isCancelled else { return }
             // The photo goes only once the entry says it was sent; otherwise a relaunch retries with the same id.
             let recorded = update(id) {
                 $0.recognitionId = recognition.id
@@ -186,9 +207,18 @@ public actor RecognitionQueue {
     private func save() throws {
         guard !closed, let directory else { return }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try JSONEncoder().encode(requests).write(
-            to: directory.appending(path: "queue.json"),
-            options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try writeIndex(JSONEncoder().encode(requests), directory.appending(path: "queue.json"))
+    }
+
+    private func saveAfterDiscard() {
+        do {
+            try save()
+        } catch {
+            // Invalidate the stale snapshot, then retry with the space it freed.
+            guard let directory else { return }
+            try? FileManager.default.removeItem(at: directory.appending(path: "queue.json"))
+            try? save()
+        }
     }
 
     private func photoURL(_ directory: URL, _ id: UUID) -> URL {
