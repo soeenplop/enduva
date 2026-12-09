@@ -14,7 +14,7 @@ struct ActivitySummaryView: View {
 
     let activity: ActivityData
     let loadPreview: () async throws -> ActivityStreamPreview?
-    let save: (ActivityData) async -> ActivityChange
+    let save: (ActivityEdit) async -> ActivityChange
     let delete: () async -> ActivityChange
     /// The AI analysis card's model, when the detail shows one.
     @State private var analysis: ActivityAnalysisModel?
@@ -29,7 +29,7 @@ struct ActivitySummaryView: View {
 
     init(
         activity: ActivityData, loadPreview: @escaping () async throws -> ActivityStreamPreview?,
-        save: @escaping (ActivityData) async -> ActivityChange, delete: @escaping () async -> ActivityChange,
+        save: @escaping (ActivityEdit) async -> ActivityChange, delete: @escaping () async -> ActivityChange,
         analysis: ActivityAnalysisModel? = nil, consents: ConsentsModel? = nil
     ) {
         self.activity = activity
