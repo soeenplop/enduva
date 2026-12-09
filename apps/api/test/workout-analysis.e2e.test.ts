@@ -128,6 +128,7 @@ describe.skipIf(auth === undefined)('AI workout analysis (e2e, local Supabase)',
       energyKcal: null,
       rpe: 8,
     };
+    lastWorkout = workout;
     const exercise = { workoutId, exerciseId: squatId, sortOrder: 0, supersetGroup: null, notes: 'Go deeper' };
     const set = (i: number) => ({
       workoutExerciseId: exerciseRowId,
@@ -159,6 +160,8 @@ describe.skipIf(auth === undefined)('AI workout analysis (e2e, local Supabase)',
     expect(res.status).toBe(200);
     return workoutId;
   }
+  /** The payload of the latest pushed workout. */
+  let lastWorkout: Record<string, unknown> = {};
   const get = (user: Session, id: string, on = app) =>
     http(on).get(`/v1/workouts/${id}/analysis`).set('authorization', bearer(user));
   const regenerate = (user: Session, id: string, on = app) =>
@@ -207,7 +210,24 @@ describe.skipIf(auth === undefined)('AI workout analysis (e2e, local Supabase)',
     const usage = await admin.execute(sql`select feature, prompt from app.ai_usage where user_id = ${user.userId}`);
     expect(usage.rows).toEqual([{ feature: 'workout_analysis', prompt: 'workout-analysis@1' }]);
 
-    // Regenerating queues it again, once; a second push of the finished workout doesn't.
+    // Another accepted push of the finished workout (the RPE changed) keeps the analysis.
+    const update = {
+      mutationId: randomUUID(),
+      entity: 'workout',
+      entityId: id,
+      op: 'upsert',
+      baseVersion: 1,
+      payload: { ...lastWorkout, rpe: 9 },
+    };
+    const res = await http(app)
+      .post('/v1/sync/push')
+      .set('authorization', bearer(user))
+      .send({ mutations: [update] });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ results: [{ status: 'applied' }] });
+    expect(await analysisOf(user, id)).toMatchObject({ status: 'ready', text: 'Add one squat set next week.' });
+
+    // Regenerating queues it again, once.
     expect((await regenerate(user, id)).body).toMatchObject({ status: 'pending' });
     expect((await regenerate(user, id)).status).toBe(202);
     expect((await analysisOf(user, id)).text).toBeUndefined();
