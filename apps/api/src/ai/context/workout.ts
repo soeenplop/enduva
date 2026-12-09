@@ -5,7 +5,7 @@
 // - workout: totals, volume per muscle group, and per exercise its working sets, top weight, estimated 1RM, the time
 //   between completed sets, and the records it set against all earlier workouts.
 // - progression: the latest earlier workouts with each exercise.
-// - muscleBalance: working sets per muscle group over the 14 days up to the workout.
+// Muscle balance over the last weeks is the strength overview's (strength-overview.ts).
 import type { Transaction } from '@enduva/db';
 import {
   estimateOneRepMax,
@@ -24,8 +24,6 @@ export const WORKOUT_MAX_EXERCISES = 15;
 export const WORKOUT_MAX_SETS = 8;
 /** Earlier workouts per exercise in the progression block. */
 export const PROGRESSION_SESSIONS = 3;
-/** Days of the muscle balance, the workout's day included. */
-export const MUSCLE_BALANCE_DAYS = 14;
 /** A longer gap between two completed sets is a break, not rest. */
 const MAX_REST_S = 900;
 
@@ -130,13 +128,12 @@ interface BestRow extends Record<string, unknown> {
 const e1rm = sql`case when s.weight_kg > 0 and s.reps = 1 then s.weight_kg
                       when s.weight_kg > 0 and s.reps between 2 and 12 then s.weight_kg * (1 + s.reps / 30.0) end`;
 
-/** Working sets of finished, live workouts, with `join` added. */
-const workingSetsOf = (where: SQL, join: SQL = sql``) =>
+/** Working sets of finished, live workouts. */
+const workingSetsOf = (where: SQL) =>
   sql`from app.workouts w
         join app.workout_exercises we on we.workout_id = w.id and we.deleted_at is null
         join app.workout_sets s on s.workout_exercise_id = we.id and s.deleted_at is null
           and s.completed_at is not null and s.kind <> 'warmup'
-        ${join}
       where w.deleted_at is null and w.ended_at is not null and ${where}`;
 
 function median(values: readonly number[]): N {
@@ -209,11 +206,10 @@ function exerciseContext(sets: readonly SetRow[], best: BestRow | undefined): Wo
 export interface WorkoutBlocks {
   readonly workout: WorkoutSessionContext;
   readonly progression?: ExerciseProgression[];
-  readonly muscleBalance?: Record<string, number>;
 }
 
 /**
- * The workout block of a finished workout and its progression and muscle balance. `workout` is its row, `locale` the
+ * The workout block of a finished workout and its progression. `workout` is its row, `locale` the
  * language of the exercise names. Exercises are in workout order, at most `WORKOUT_MAX_EXERCISES`.
  */
 export async function workoutBlocks(
@@ -278,14 +274,6 @@ export async function workoutBlocks(
           ${workingSetsOf(earlier)} group by we.exercise_id, w.id, w.started_at
         ) p where n <= ${PROGRESSION_SESSIONS} order by exercise_id, n`,
   );
-  const { rows: balance } = await tx.execute<{ muscle: string; sets: number }>(
-    sql`select m.muscle, count(*)::int as sets
-        ${workingSetsOf(
-          sql`w.started_at <= ${start} and w.started_at > ${start} - make_interval(days => ${MUSCLE_BALANCE_DAYS})`,
-          sql`join app.exercises e on e.id = we.exercise_id cross join lateral unnest(e.primary_muscles) as m(muscle)`,
-        )}
-        group by m.muscle order by sets desc, m.muscle`,
-  );
 
   const exercises = groups.map((g) =>
     exerciseContext(
@@ -333,6 +321,5 @@ export async function workoutBlocks(
       exercises,
     },
     ...(progression.length === 0 ? {} : { progression }),
-    ...(balance.length === 0 ? {} : { muscleBalance: Object.fromEntries(balance.map((b) => [b.muscle, b.sets])) }),
   };
 }

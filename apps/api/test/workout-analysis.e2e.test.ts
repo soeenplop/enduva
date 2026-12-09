@@ -213,7 +213,7 @@ describe.skipIf(auth === undefined)('AI workout analysis (e2e, local Supabase)',
     expect((await analysisOf(user, id)).text).toBeUndefined();
   });
 
-  it('compares with earlier workouts of the same exercise and sees recent endurance', async () => {
+  it('compares with earlier workouts of the same exercise and the strength overview', async () => {
     const user = await newUser('health_data', 'ai_coach');
     await push(user, { hoursAgo: 73, kg: 95 });
     const id = await push(user);
@@ -226,7 +226,10 @@ describe.skipIf(auth === undefined)('AI workout analysis (e2e, local Supabase)',
     expect(input['progression']).toEqual([
       { exercise: 0, previous: [{ daysAgo: 3, workingSets: 3, topWeightKg: 95, bestE1rmKg: 110.8, volumeKg: 1425 }] },
     ]);
-    expect(input['muscleBalance']).toMatchObject({ quadriceps: 6 });
+    expect(input['strengthOverview']).toMatchObject({
+      workoutsRecent: 1,
+      muscles: [{ muscle: 'quadriceps', setsRecent: 3 }],
+    });
   });
 
   it.each([
@@ -251,7 +254,7 @@ describe.skipIf(auth === undefined)('AI workout analysis (e2e, local Supabase)',
     const input = inputOf(prompts[0]!);
     if (purposes.length === 3) {
       expect(input['nutrition']).toMatchObject({ days: [{ daysBefore: 0, kcal: 700, proteinG: 45 }] });
-      expect(input['medication']).toMatchObject({ periods: [{ substance: 'semaglutide', dose: 0.5 }] });
+      expect(input['medication']).toMatchObject([{ substance: 'semaglutide', dose: 0.5 }]);
     } else {
       expect(input).not.toHaveProperty('nutrition');
       expect(input).not.toHaveProperty('medication');

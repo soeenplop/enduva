@@ -1,5 +1,5 @@
 // The workout blocks of an AI context (#520, src/ai/context/workout.ts) and the recent-endurance block, each from its
-// rows: per-exercise sets, records, rest, progression, muscle volume and balance.
+// rows: per-exercise sets, records, rest, progression and muscle volume.
 import type { Transaction } from '@enduva/db';
 import { describe, expect, it } from 'vitest';
 
@@ -81,7 +81,7 @@ const curl = [
 describe('workout block', () => {
   it('gives each exercise’s working sets, top weight, e1RM, rest, records and first time', async () => {
     const bests = [{ exercise_id: 'squat', max_weight: 102.5, est_1rm: 120, max_volume_set: 600, max_reps: 8 }];
-    const blocks = await workoutBlocks(fakeTx([...squat, ...curl], bests, [], []), {
+    const blocks = await workoutBlocks(fakeTx([...squat, ...curl], bests, []), {
       workoutId: 'w1',
       workout: WORKOUT,
       locale: 'en',
@@ -125,11 +125,10 @@ describe('workout block', () => {
     });
     expect(Object.keys(blocks.workout.muscles)).toEqual(['glutes', 'quadriceps', 'biceps']);
     expect(blocks).not.toHaveProperty('progression');
-    expect(blocks).not.toHaveProperty('muscleBalance');
   });
 
   it('reads library names only, never a custom exercise’s or the workout’s free text', async () => {
-    const tx = fakeTx([], [], [], []);
+    const tx = fakeTx([], [], []);
     await workoutBlocks(tx, { workoutId: 'w1', workout: WORKOUT, locale: 'de' });
     expect(tx.sql[0]).toContain('case when e.owner_user_id is null then');
     for (const statement of tx.sql) {
@@ -140,21 +139,17 @@ describe('workout block', () => {
 
   it('caps the listed sets per exercise but counts them all', async () => {
     const many = Array.from({ length: 15 }, (_, i) => set({ completed_at: at(i * 3) }));
-    const blocks = await workoutBlocks(fakeTx(many, [], [], []), { workoutId: 'w1', workout: WORKOUT, locale: 'en' });
+    const blocks = await workoutBlocks(fakeTx(many, [], []), { workoutId: 'w1', workout: WORKOUT, locale: 'en' });
     expect(blocks.workout.exercises[0]!.sets).toHaveLength(WORKOUT_MAX_SETS);
     expect(blocks.workout.exercises[0]!.workingSets).toBe(15);
   });
 
-  it('gives the progression by exercise index and the 14-day muscle balance', async () => {
+  it('gives the progression by exercise index', async () => {
     const previous = [
       { exercise_id: 'squat', days_ago: 3, sets: 3, top: 100, e1rm: 116.67, volume: 1500 },
       { exercise_id: 'squat', days_ago: 10, sets: 3, top: 97.5, e1rm: 113.75, volume: 1462.5 },
     ];
-    const balance = [
-      { muscle: 'quadriceps', sets: 9 },
-      { muscle: 'chest', sets: 4 },
-    ];
-    const blocks = await workoutBlocks(fakeTx([...curl, ...squat], [], previous, balance), {
+    const blocks = await workoutBlocks(fakeTx([...curl, ...squat], [], previous), {
       workoutId: 'w1',
       workout: WORKOUT,
       locale: 'en',
@@ -168,7 +163,6 @@ describe('workout block', () => {
         ],
       },
     ]);
-    expect(blocks.muscleBalance).toEqual({ quadriceps: 9, chest: 4 });
   });
 });
 

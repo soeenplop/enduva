@@ -11,6 +11,7 @@ import { medicationContext } from '../context/medication.js';
 import { nutritionContext } from '../context/nutrition.js';
 import { recentEndurance } from '../context/recent-endurance.js';
 import { recentStrength } from '../context/strength.js';
+import { strengthOverview } from '../context/strength-overview.js';
 import { trainingLoadContext } from '../context/training-load.js';
 import { type StoredWorkout, workoutBlocks } from '../context/workout.js';
 import { aiEgressAllowed } from '../egress.js';
@@ -92,8 +93,8 @@ async function loadJob(tx: Transaction, workoutId: string): Promise<Job | undefi
 }
 
 /**
- * The prompt's input for a workout: its workout, progression and muscle-balance blocks and the user's context before
- * it (recent endurance, training load, other strength workouts, body weight, and nutrition and medication with the
+ * The prompt's input for a workout: its workout and progression blocks and the user's context before it (recent
+ * endurance, training load, other strength workouts, the strength overview, body weight, and nutrition and medication with the
  * `ai_nutrition` consent), within the size cap. Runs in the egress transaction, so the consents hold until the call.
  */
 export async function loadWorkoutAnalysisInput(
@@ -109,9 +110,10 @@ export async function loadWorkoutAnalysisInput(
     recentEndurance: await recentEndurance(tx, { before }),
     trainingLoad: await trainingLoadContext(tx, { day, at: before }),
     strength: await recentStrength(tx, { before }),
+    strengthOverview: await strengthOverview(tx, { before }),
     nutrition: await nutritionContext(tx, { day }),
     medication: await medicationContext(tx, { day }),
-    body: await bodyContext(tx, { day }),
+    body: await bodyContext(tx, { at: before }),
   });
 }
 

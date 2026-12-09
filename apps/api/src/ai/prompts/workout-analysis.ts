@@ -7,10 +7,11 @@ import * as z from 'zod';
 
 import type { BodyContext } from '../context/body.js';
 import { fitToBudget } from '../context/budget.js';
-import type { MedicationContext } from '../context/medication.js';
+import type { MedicationPeriodContext } from '../context/medication.js';
 import type { NutritionContext } from '../context/nutrition.js';
 import type { RecentEnduranceSession } from '../context/recent-endurance.js';
 import type { StrengthSession } from '../context/strength.js';
+import type { StrengthOverview } from '../context/strength-overview.js';
 import type { TrainingLoadContext } from '../context/training-load.js';
 import type { ExerciseProgression, WorkoutSessionContext } from '../context/workout.js';
 import { BODY_LEGEND, MEDICATION_LEGEND } from './activity-analysis.js';
@@ -19,12 +20,12 @@ import { definePrompt } from './prompt.js';
 export interface WorkoutAnalysisInput {
   readonly workout: WorkoutSessionContext;
   readonly progression?: readonly ExerciseProgression[] | undefined;
-  readonly muscleBalance?: Readonly<Record<string, number>> | undefined;
+  readonly strengthOverview?: StrengthOverview | undefined;
   readonly recentEndurance?: readonly RecentEnduranceSession[] | undefined;
   readonly trainingLoad?: TrainingLoadContext | undefined;
   readonly strength?: readonly StrengthSession[] | undefined;
   readonly nutrition?: NutritionContext | undefined;
-  readonly medication?: MedicationContext | undefined;
+  readonly medication?: readonly MedicationPeriodContext[] | undefined;
   readonly body?: BodyContext | undefined;
 }
 
@@ -36,7 +37,7 @@ export const WORKOUT_ANALYSIS_DROP_ORDER = [
   'strength',
   'trainingLoad',
   'recentEndurance',
-  'muscleBalance',
+  'strengthOverview',
   'progression',
 ] as const satisfies readonly (keyof WorkoutAnalysisInput)[];
 
@@ -45,7 +46,7 @@ export function workoutAnalysisInput(context: WorkoutAnalysisInput, maxChars?: n
   const ordered: WorkoutAnalysisInput = { workout: context.workout };
   for (const key of [
     'progression',
-    'muscleBalance',
+    'strengthOverview',
     'recentEndurance',
     'trainingLoad',
     'strength',
@@ -63,7 +64,7 @@ The athlete already sees the workout's exercises, sets and totals: don't list th
 Write plain text without headings or lists, at most 6 sentences:
 - First, 1–2 sentences on how this workout went and compares: progression against the earlier workouts with the same
   exercises (top weight, estimated 1RM, volume), records, effort (RPE, reps in reserve), rest between sets, volume per
-  muscle group and imbalances over the last 14 days, and fatigue from recent endurance sessions, training load,
+  muscle group and imbalances over the last weeks, and fatigue from recent endurance sessions, training load,
   nutrition and body weight, where the data allows it.
 - Then 2–3 concrete recommendations for the next workouts, each tied to a number in the data.
 Only point out a mismatch or an inconsistency if the data clearly shows it. Compare nutrition only with the targets
@@ -76,7 +77,7 @@ Nutze sie nur zum Vergleich.
 Schreibe Fließtext ohne Überschriften oder Listen, höchstens 6 Sätze:
 - Zuerst 1–2 Sätze dazu, wie das Training lief und sich einordnet: Progression gegenüber den früheren Trainings mit
   denselben Übungen (Höchstgewicht, geschätztes 1RM, Volumen), Rekorde, Anstrengung (RPE, Wiederholungen in Reserve),
-  Pausen zwischen den Sätzen, Volumen pro Muskelgruppe und Ungleichgewichte der letzten 14 Tage sowie Ermüdung durch
+  Pausen zwischen den Sätzen, Volumen pro Muskelgruppe und Ungleichgewichte der letzten Wochen sowie Ermüdung durch
   Ausdauereinheiten der letzten Tage, Trainingsbelastung, Ernährung und Körpergewicht, soweit die Daten es zulassen.
 - Dann 2–3 konkrete Empfehlungen für die nächsten Trainings, jede mit Bezug auf einen Wert aus den Daten.
 Weise nur auf Abweichungen oder Unstimmigkeiten hin, wenn die Daten sie eindeutig zeigen. Vergleiche Ernährung nur mit
@@ -94,7 +95,8 @@ const LEGEND = `Data (JSON). Units: seconds, minutes (…Min), kg, km, bpm, kcal
   (max_weight, est_1rm, max_volume_set, max_reps); firstTime means no earlier workout had the exercise; name is null
   for a custom exercise.
 - progression: the latest earlier workouts with each exercise (exercise is its index in workout.exercises), daysAgo.
-- muscleBalance: working sets per primary muscle group over the 14 days up to and including this workout.
+- strengthOverview: working sets and volume per primary muscle group in the 4 weeks before this workout (recent) and
+  the 4 weeks before those (previous), and the best estimated 1RM of the most trained library exercises in each.
 - recentEndurance: endurance sessions of the 7 days before, hoursBefore this workout.
 - trainingLoad: ctl (fitness), atl (fatigue), tsb (form) by daysBefore this workout; vo2max now and 8 weeks earlier;
   thresholds.
