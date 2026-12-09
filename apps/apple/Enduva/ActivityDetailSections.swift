@@ -29,7 +29,7 @@ struct StreamChartCard: View {
 
     var body: some View {
         FjordCard(spacing: 8) {
-            Eyebrow(text: title)
+            Eyebrow(text: LocalizedStringKey(title))
             Chart(series.points, id: \.timeS) { point in
                 LineMark(x: .value("activity.splits.time", point.timeS), y: .value(title, point.value))
                     .foregroundStyle(Palette.primary)
@@ -52,15 +52,21 @@ struct StreamChartCard: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(title))
+        .accessibilityValue(summary)
         .accessibilityIdentifier("activity.chart.\(series.kind.rawValue)")
     }
 
-    private var title: LocalizedStringKey {
+    /// Pace per km, per 100 m for swims.
+    private var paceUnit: String { sport == .swim_pool || sport == .swim_open_water ? "/100 m" : "/km" }
+
+    /// Resolved up front: Charts keys the axis by this label, which must hash stably (an interpolated
+    /// `LocalizedStringKey` doesn't).
+    private var title: String {
         switch series.kind {
-        case .pace: "activity.chart.pace"
-        case .speed: "activity.chart.speed"
-        case .heartRate: "activity.chart.heartRate"
-        case .elevation: "activity.chart.elevation"
+        case .pace: String(localized: "activity.chart.pace \(paceUnit)")
+        case .speed: String(localized: "activity.chart.speed")
+        case .heartRate: String(localized: "activity.chart.heartRate")
+        case .elevation: String(localized: "activity.chart.elevation")
         }
     }
 
@@ -71,6 +77,18 @@ struct StreamChartCard: View {
         case .heartRate: ActivityFormat.heartRate(value)
         case .elevation: "\(Int(value.rounded())) m"
         }
+    }
+
+    /// For VoiceOver, which can't read the chart: the average and the range, each with its unit.
+    private var summary: Text {
+        let values = series.points.map(\.value)
+        guard let low = values.min(), let high = values.max() else { return Text(verbatim: "") }
+        let average = values.reduce(0, +) / Double(values.count)
+        return Text("activity.chart.summary \(spoken(average)) \(spoken(low)) \(spoken(high))")
+    }
+
+    private func spoken(_ value: Double) -> String {
+        series.kind == .pace ? "\(ActivityFormat.clock(value)) \(paceUnit)" : label(value)
     }
 }
 

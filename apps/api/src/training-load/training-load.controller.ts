@@ -56,11 +56,13 @@ async function thresholdsView(tx: Transaction, date: string): Promise<Thresholds
  */
 @Controller()
 export class TrainingLoadController {
+  /** Health data: `403 consent_required` without consent. */
   @Get('me/thresholds')
   @Header('Cache-Control', 'no-store')
   async thresholds(@RequestTx() tx: Transaction, @Query() query: unknown): Promise<Thresholds> {
     const parsed = ThresholdsQuery.safeParse(query);
     if (!parsed.success) throw new ProblemException('bad_request');
+    await assertHealthDataConsent(tx);
     const today = await tx.execute<{ today: string }>(
       sql`select (now() at time zone time_zone)::date::text as today from app.profiles
           where user_id = app.current_user_id()`,
@@ -108,20 +110,35 @@ export class TrainingLoadController {
     await requestRecompute(tx, validFrom);
   }
 
+  /** The daily series of the range. Health data: `403 consent_required` without consent. */
   @Get('training-load')
   @Header('Cache-Control', 'no-store')
   async trainingLoad(@RequestTx() tx: Transaction, @Query() query: unknown): Promise<TrainingLoad> {
     const parsed = TrainingLoadQuery.safeParse(query);
     if (!parsed.success) throw new ProblemException('bad_request');
-    const { rows } = await tx.execute<TrainingLoad['days'][number] & Record<string, unknown>>(
-      sql`select date::text, load, ctl, atl, tsb from app.daily_training_load
-          where user_id = app.current_user_id() and date between ${parsed.data.from}::date and ${parsed.data.to}::date
-          order by date`,
+    await assertHealthDataConsent(tx);
+    // One statement, so the series and the recompute state come from the same snapshot: a worker commit in between
+    // can't pair the old series with `pending: false`. Without days in range, the single row has a null date.
+    const { rows } = await tx.execute<{
+      date: string | null;
+      load: number;
+      ctl: number;
+      atl: number;
+      tsb: number;
+      pending: boolean;
+    }>(
+      sql`select d.date::text, d.load, d.ctl, d.atl, d.tsb, p.pending
+          from (select exists(select from app.training_load_recompute where user_id = app.current_user_id())
+                  as pending) p
+          left join app.daily_training_load d
+            on d.user_id = app.current_user_id()
+           and d.date between ${parsed.data.from}::date and ${parsed.data.to}::date
+          order by d.date`,
     );
-    const pending = await tx.execute(
-      sql`select from app.training_load_recompute where user_id = app.current_user_id()`,
+    const days = rows.flatMap(({ date, load, ctl, atl, tsb }) =>
+      date === null ? [] : [{ date, load, ctl, atl, tsb }],
     );
-    return { days: rows, pending: pending.rows.length > 0 };
+    return { days, pending: rows[0]?.pending === true };
   }
 }
 

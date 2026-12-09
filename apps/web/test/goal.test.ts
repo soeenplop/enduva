@@ -5,9 +5,10 @@ import { goalForm, goalPayload } from '../src/nutrition/goal';
 const stored: NutritionGoal = {
   goal: 'lose',
   paceKgPerWeek: 0.33,
+  activitySource: 'measure',
   activityLevel: 'light',
-  dynamicMode: 'partial',
-  trainingEnergyFactor: 0.4,
+  activeEnergyShare: 0.6,
+  activeEnergyWindowDays: 3,
   proteinGPerKg: 1.85,
   fatShare: 0.3333,
   updatedAt: '2026-12-08T10:00:00Z',
@@ -24,9 +25,10 @@ describe('goal form', () => {
     expect(goalPayload(stored, form)).toEqual({
       goal: 'lose',
       paceKgPerWeek: 0.33,
+      activitySource: 'measure',
       activityLevel: 'active',
-      dynamicMode: 'partial',
-      trainingEnergyFactor: 0.4,
+      activeEnergyShare: 0.6,
+      activeEnergyWindowDays: 3,
       proteinGPerKg: 1.85,
       fatShare: 0.3333,
     });
@@ -51,12 +53,20 @@ describe('goal form', () => {
     expect(goalPayload(undefined, { ...goalForm(undefined), goal: 'gain' })).toEqual({
       goal: 'gain',
       paceKgPerWeek: 0.5,
+      activitySource: 'estimate',
       activityLevel: 'moderate',
-      dynamicMode: 'partial',
-      trainingEnergyFactor: null,
+      activeEnergyShare: 0.7,
+      activeEnergyWindowDays: 7,
       proteinGPerKg: null,
       fatShare: null,
     });
+  });
+
+  it('shows the share in percent and sends it as a tenth (#496)', () => {
+    expect(goalForm(stored)).toMatchObject({ activitySource: 'measure', sharePercent: 60, windowDays: 3 });
+    const form = { ...goalForm(stored), sharePercent: 30, windowDays: 1 };
+    expect(goalPayload(stored, form)).toMatchObject({ activeEnergyShare: 0.3, activeEnergyWindowDays: 1 });
+    expect(goalPayload(stored, { ...form, sharePercent: 70 })?.activeEnergyShare).toBe(0.7);
   });
 
   it('rejects values outside the API ranges', () => {

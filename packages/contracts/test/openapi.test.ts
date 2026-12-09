@@ -149,6 +149,7 @@ describe('OpenAPI document', () => {
       'PUT /v1/integrations/hevy',
       'PUT /v1/me/consents/{purpose}',
       'PUT /v1/me/thresholds/{validFrom}',
+      'PUT /v1/nutrition/active-energy',
       'PUT /v1/nutrition/goal',
       'PUT /v1/nutrition/medications/{id}',
       'PUT /v1/routine-folders/{id}',

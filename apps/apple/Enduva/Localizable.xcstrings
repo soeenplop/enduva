@@ -205,19 +205,19 @@
         }
       }
     },
-    "activity.chart.pace" : {
-      "comment" : "Activity detail chart title: pace over time.",
+    "activity.chart.pace %@" : {
+      "comment" : "Activity detail chart title: pace over time, with its unit (/km, or /100 m for swims).",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pace"
+            "value" : "Pace (%@)"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pace"
+            "value" : "Pace (%@)"
           }
         }
       }
@@ -235,6 +235,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Speed"
+          }
+        }
+      }
+    },
+    "activity.chart.summary %@ %@ %@" : {
+      "comment" : "Activity detail chart, VoiceOver: the average, then the lowest and highest value, each with its unit.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durchschnitt %1$@, von %2$@ bis %3$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Average %1$@, from %2$@ to %3$@"
           }
         }
       }

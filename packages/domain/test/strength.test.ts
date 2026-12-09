@@ -45,6 +45,16 @@ describe('estimateOneRepMax', () => {
     expect(estimateOneRepMax(-10, 5)).toBeNull();
     expect(estimateOneRepMax(Number.NaN, 5)).toBeNull();
   });
+
+  it('applies the same limits to the formula helpers', () => {
+    for (const helper of [epleyOneRepMax, brzyckiOneRepMax]) {
+      expect(helper(100, 0)).toBeNull();
+      expect(helper(100, 13)).toBeNull();
+      expect(helper(100, 2.5)).toBeNull();
+      expect(helper(0, 5)).toBeNull();
+      expect(helper(Number.NaN, 5)).toBeNull();
+    }
+  });
 });
 
 describe('volume', () => {
@@ -89,6 +99,14 @@ describe('computeStrengthRecords', () => {
       set(100, 5, { setId: 'early', completedAt: '2026-11-01T10:00:00Z' }),
     ]);
     expect(records.max_weight?.setId).toBe('early');
+  });
+
+  it('breaks ties on the same time by set id, whatever the input order', () => {
+    const at = '2026-12-02T10:00:00Z';
+    const a = set(100, 5, { setId: 'a', completedAt: at });
+    const b = set(100, 5, { setId: 'b', completedAt: at });
+    expect(computeStrengthRecords([a, b]).max_weight?.setId).toBe('a');
+    expect(computeStrengthRecords([b, a]).max_weight?.setId).toBe('a');
   });
 
   it('only tracks reps for bodyweight sets', () => {

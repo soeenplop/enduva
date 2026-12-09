@@ -123,6 +123,8 @@ public protocol APIProtocol: Sendable {
     func downloadDataExport(_ input: Operations.downloadDataExport.Input) async throws -> Operations.downloadDataExport.Output
     /// The thresholds on a day, which are estimates, and the user’s overrides
     ///
+    /// Needs an active `health_data` consent.
+    ///
     /// - Remark: HTTP `GET /v1/me/thresholds`.
     /// - Remark: Generated from `#/paths//v1/me/thresholds/get(getThresholds)`.
     func getThresholds(_ input: Operations.getThresholds.Input) async throws -> Operations.getThresholds.Output
@@ -141,6 +143,8 @@ public protocol APIProtocol: Sendable {
     /// - Remark: Generated from `#/paths//v1/me/thresholds/{validFrom}/delete(deleteThresholdOverride)`.
     func deleteThresholdOverride(_ input: Operations.deleteThresholdOverride.Input) async throws -> Operations.deleteThresholdOverride.Output
     /// Daily load with CTL (fitness), ATL (fatigue) and TSB (form)
+    ///
+    /// Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/training-load`.
     /// - Remark: Generated from `#/paths//v1/training-load/get(getTrainingLoad)`.
@@ -231,26 +235,37 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/nutrition/medications/{id}`.
     /// - Remark: Generated from `#/paths//v1/nutrition/medications/{id}/delete(deleteMedicationPeriod)`.
     func deleteMedicationPeriod(_ input: Operations.deleteMedicationPeriod.Input) async throws -> Operations.deleteMedicationPeriod.Output
+    /// Store Apple Health’s daily active energy
+    ///
+    /// The all-day active energy per local day (steps, everyday movement and workouts; not Enduva’s own samples), today’s as the running total. Replaces the stored days it lists and keeps the others. Health data: needs the `health_data` consent.
+    ///
+    /// - Remark: HTTP `PUT /v1/nutrition/active-energy`.
+    /// - Remark: Generated from `#/paths//v1/nutrition/active-energy/put(putDailyActiveEnergy)`.
+    func putDailyActiveEnergy(_ input: Operations.putDailyActiveEnergy.Input) async throws -> Operations.putDailyActiveEnergy.Output
     /// The day’s kcal and macro targets
     ///
-    /// Computed per request from the goal, the profile (sex, birth date, height), the latest weight and body fat on or before the day (body metrics) and the active energy of the day’s activities and strength workouts, so it changes when one of them does. A HealthKit activity that is the same HealthKit workout as a strength workout counts once. The effect of the medication period active on the day changes the base target; the minimum intake still applies. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.
+    /// Computed per request from the goal, the profile (sex, birth date, height) and the latest weight and body fat on or before the day (body metrics), so it changes when one of them does. When the goal measures activity energy, the TDEE is BMR plus the credited share of the daily active energy (`PUT /v1/nutrition/active-energy`) averaged over the day and the days before it; days without data count as 0, and without any data the TDEE is BMR × 1.2. Workouts don’t change an estimated target. The effect of the medication period active on the day changes the target; the minimum intake still applies. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.
     ///
     /// - Remark: HTTP `GET /v1/nutrition/targets`.
     /// - Remark: Generated from `#/paths//v1/nutrition/targets/get(getNutritionTargets)`.
     func getNutritionTargets(_ input: Operations.getNutritionTargets.Input) async throws -> Operations.getNutritionTargets.Output
     /// The user’s activities, newest first
     ///
+    /// Needs an active `health_data` consent.
+    ///
     /// - Remark: HTTP `GET /v1/activities`.
     /// - Remark: Generated from `#/paths//v1/activities/get(listActivities)`.
     func listActivities(_ input: Operations.listActivities.Input) async throws -> Operations.listActivities.Output
     /// Personal records across the user’s activities
     ///
-    /// Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport.
+    /// Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport. Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/activities/records`.
     /// - Remark: Generated from `#/paths//v1/activities/records/get(listPersonalRecords)`.
     func listPersonalRecords(_ input: Operations.listPersonalRecords.Input) async throws -> Operations.listPersonalRecords.Output
     /// One activity with its laps
+    ///
+    /// Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/activities/{id}`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/get(getActivity)`.
@@ -285,7 +300,7 @@ public protocol APIProtocol: Sendable {
     func regenerateActivityAnalysis(_ input: Operations.regenerateActivityAnalysis.Input) async throws -> Operations.regenerateActivityAnalysis.Output
     /// The full stream of an activity
     ///
-    /// The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`.
+    /// The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`. Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/activities/{id}/streams`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/streams/get(getActivityStreams)`.
@@ -902,6 +917,8 @@ extension APIProtocol {
     }
     /// The thresholds on a day, which are estimates, and the user’s overrides
     ///
+    /// Needs an active `health_data` consent.
+    ///
     /// - Remark: HTTP `GET /v1/me/thresholds`.
     /// - Remark: Generated from `#/paths//v1/me/thresholds/get(getThresholds)`.
     public func getThresholds(
@@ -946,6 +963,8 @@ extension APIProtocol {
         ))
     }
     /// Daily load with CTL (fitness), ATL (fatigue) and TSB (form)
+    ///
+    /// Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/training-load`.
     /// - Remark: Generated from `#/paths//v1/training-load/get(getTrainingLoad)`.
@@ -1142,9 +1161,24 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// Store Apple Health’s daily active energy
+    ///
+    /// The all-day active energy per local day (steps, everyday movement and workouts; not Enduva’s own samples), today’s as the running total. Replaces the stored days it lists and keeps the others. Health data: needs the `health_data` consent.
+    ///
+    /// - Remark: HTTP `PUT /v1/nutrition/active-energy`.
+    /// - Remark: Generated from `#/paths//v1/nutrition/active-energy/put(putDailyActiveEnergy)`.
+    public func putDailyActiveEnergy(
+        headers: Operations.putDailyActiveEnergy.Input.Headers = .init(),
+        body: Operations.putDailyActiveEnergy.Input.Body
+    ) async throws -> Operations.putDailyActiveEnergy.Output {
+        try await putDailyActiveEnergy(Operations.putDailyActiveEnergy.Input(
+            headers: headers,
+            body: body
+        ))
+    }
     /// The day’s kcal and macro targets
     ///
-    /// Computed per request from the goal, the profile (sex, birth date, height), the latest weight and body fat on or before the day (body metrics) and the active energy of the day’s activities and strength workouts, so it changes when one of them does. A HealthKit activity that is the same HealthKit workout as a strength workout counts once. The effect of the medication period active on the day changes the base target; the minimum intake still applies. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.
+    /// Computed per request from the goal, the profile (sex, birth date, height) and the latest weight and body fat on or before the day (body metrics), so it changes when one of them does. When the goal measures activity energy, the TDEE is BMR plus the credited share of the daily active energy (`PUT /v1/nutrition/active-energy`) averaged over the day and the days before it; days without data count as 0, and without any data the TDEE is BMR × 1.2. Workouts don’t change an estimated target. The effect of the medication period active on the day changes the target; the minimum intake still applies. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.
     ///
     /// - Remark: HTTP `GET /v1/nutrition/targets`.
     /// - Remark: Generated from `#/paths//v1/nutrition/targets/get(getNutritionTargets)`.
@@ -1159,6 +1193,8 @@ extension APIProtocol {
     }
     /// The user’s activities, newest first
     ///
+    /// Needs an active `health_data` consent.
+    ///
     /// - Remark: HTTP `GET /v1/activities`.
     /// - Remark: Generated from `#/paths//v1/activities/get(listActivities)`.
     public func listActivities(
@@ -1172,7 +1208,7 @@ extension APIProtocol {
     }
     /// Personal records across the user’s activities
     ///
-    /// Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport.
+    /// Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport. Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/activities/records`.
     /// - Remark: Generated from `#/paths//v1/activities/records/get(listPersonalRecords)`.
@@ -1186,6 +1222,8 @@ extension APIProtocol {
         ))
     }
     /// One activity with its laps
+    ///
+    /// Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/activities/{id}`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/get(getActivity)`.
@@ -1262,7 +1300,7 @@ extension APIProtocol {
     }
     /// The full stream of an activity
     ///
-    /// The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`.
+    /// The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`. Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/activities/{id}/streams`.
     /// - Remark: Generated from `#/paths//v1/activities/{id}/streams/get(getActivityStreams)`.

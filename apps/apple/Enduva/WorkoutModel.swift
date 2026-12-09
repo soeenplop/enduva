@@ -36,6 +36,9 @@ final class WorkoutModel {
     @ObservationIgnored private var settling = false
     /// The Watch of a mirrored workout (task 2.9); nil: phone-only.
     @ObservationIgnored private let mirror: (any WorkoutMirroring)?
+    /// Loads started, and the latest one whose results were applied (`load`).
+    @ObservationIgnored private var loads = 0
+    @ObservationIgnored private var appliedLoad = 0
 
     init(
         logger: WorkoutLogger, catalog: ExerciseCatalog, sync: @escaping @MainActor () async -> Void,
@@ -50,16 +53,24 @@ final class WorkoutModel {
         self.mirror = mirror
     }
 
+    /// Reloads everything from the store. Loads overlap (a background refresh and a change's own load), so one that
+    /// started before the latest applied load drops its results: an older read never overwrites a newer one, e.g.
+    /// shows a just-finished workout as running again.
     func load() async {
-        active = try? await logger.activeWorkout()
+        loads += 1
+        let ticket = loads
+        let active = try? await logger.activeWorkout()
         var previous: [UUID: [WorkoutSetData]] = [:]
         for id in active?.exercises.compactMap(\.exerciseId) ?? [] where previous[id] == nil {
             previous[id] = try? await logger.previousSets(of: id)
         }
-        self.previous = previous
-        history = (try? await logger.history()) ?? []
-        routines = (try? await logger.routines()) ?? []
-        names = await catalog.names()
+        let history = (try? await logger.history()) ?? []
+        let routines = (try? await logger.routines()) ?? []
+        let names = await catalog.names()
+        guard ticket > appliedLoad else { return }
+        appliedLoad = ticket
+        (self.active, self.previous, self.history, self.routines, self.names) =
+            (active, previous, history, routines, names)
         showLiveActivity()
     }
 

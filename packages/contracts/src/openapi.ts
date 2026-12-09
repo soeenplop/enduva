@@ -59,6 +59,7 @@ import {
   MedicationPeriod,
   MedicationPeriodData,
   MedicationPeriodList,
+  DailyActiveEnergyUpload,
   NutritionGoal,
   NutritionGoalData,
   NutritionTargets,
@@ -597,10 +598,12 @@ export const openApiDocument = createDocument(
         get: {
           operationId: 'getThresholds',
           summary: 'The thresholds on a day, which are estimates, and the user’s overrides',
+          description: 'Needs an active `health_data` consent.',
           requestParams: { query: ThresholdsQuery },
           responses: {
             '200': json('The thresholds', Thresholds, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid date'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
             ...authenticatedErrors,
           },
         },
@@ -636,10 +639,12 @@ export const openApiDocument = createDocument(
         get: {
           operationId: 'getTrainingLoad',
           summary: 'Daily load with CTL (fitness), ATL (fatigue) and TSB (form)',
+          description: 'Needs an active `health_data` consent.',
           requestParams: { query: TrainingLoadQuery },
           responses: {
             '200': json('The stored days of the range', TrainingLoad, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid range'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
             ...authenticatedErrors,
           },
         },
@@ -775,12 +780,27 @@ export const openApiDocument = createDocument(
           },
         },
       },
+      '/v1/nutrition/active-energy': {
+        put: {
+          operationId: 'putDailyActiveEnergy',
+          summary: 'Store Apple Health’s daily active energy',
+          description:
+            'The all-day active energy per local day (steps, everyday movement and workouts; not Enduva’s own samples), today’s as the running total. Replaces the stored days it lists and keeps the others. Health data: needs the `health_data` consent.',
+          requestBody: { required: true, content: { 'application/json': { schema: DailyActiveEnergyUpload } } },
+          responses: {
+            '204': { description: 'Stored. No body', headers: z.object({ 'Cache-Control': noStore }) },
+            '400': problem('`bad_request`: invalid body'),
+            ...noConsent,
+            ...authenticatedErrors,
+          },
+        },
+      },
       '/v1/nutrition/targets': {
         get: {
           operationId: 'getNutritionTargets',
           summary: 'The day’s kcal and macro targets',
           description:
-            'Computed per request from the goal, the profile (sex, birth date, height), the latest weight and body fat on or before the day (body metrics) and the active energy of the day’s activities and strength workouts, so it changes when one of them does. A HealthKit activity that is the same HealthKit workout as a strength workout counts once. The effect of the medication period active on the day changes the base target; the minimum intake still applies. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.',
+            'Computed per request from the goal, the profile (sex, birth date, height) and the latest weight and body fat on or before the day (body metrics), so it changes when one of them does. When the goal measures activity energy, the TDEE is BMR plus the credited share of the daily active energy (`PUT /v1/nutrition/active-energy`) averaged over the day and the days before it; days without data count as 0, and without any data the TDEE is BMR × 1.2. Workouts don’t change an estimated target. The effect of the medication period active on the day changes the target; the minimum intake still applies. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.',
           requestParams: { query: NutritionTargetsQuery },
           responses: {
             '200': json('The targets', NutritionTargets, z.object({ 'Cache-Control': noStore })),
@@ -794,10 +814,12 @@ export const openApiDocument = createDocument(
         get: {
           operationId: 'listActivities',
           summary: 'The user’s activities, newest first',
+          description: 'Needs an active `health_data` consent.',
           requestParams: { query: ActivityListQuery },
           responses: {
             '200': json('A page of activities', ActivityList, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid filter, cursor or limit'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
             ...authenticatedErrors,
           },
         },
@@ -807,11 +829,12 @@ export const openApiDocument = createDocument(
           operationId: 'listPersonalRecords',
           summary: 'Personal records across the user’s activities',
           description:
-            'Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport.',
+            'Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport. Needs an active `health_data` consent.',
           requestParams: { query: PersonalRecordsQuery },
           responses: {
             '200': json('The user’s personal records', PersonalRecordList, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid sport filter'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
             ...authenticatedErrors,
           },
         },
@@ -820,9 +843,12 @@ export const openApiDocument = createDocument(
         get: {
           operationId: 'getActivity',
           summary: 'One activity with its laps',
+          description: 'Needs an active `health_data` consent.',
           requestParams: { path: activityId },
           responses: {
             '200': json('The activity', Activity, cacheHeaders(strongEtag)),
+            '400': problem('`bad_request`: the id is not a UUID'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
             '404': problem('`not_found`: no such live activity of the user'),
             ...authenticatedErrors,
           },
@@ -898,7 +924,7 @@ export const openApiDocument = createDocument(
           operationId: 'getActivityStreams',
           summary: 'The full stream of an activity',
           description:
-            'The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`.',
+            'The `enduva-stream-1` JSON file (parallel columns, SI units, `null` for a missing sample), sent with `Content-Encoding: gzip`. Needs an active `health_data` consent.',
           requestParams: { path: activityId },
           responses: {
             '200': {
@@ -906,6 +932,8 @@ export const openApiDocument = createDocument(
               headers: z.object({ 'Cache-Control': noStore }),
               content: { 'application/json': { schema: z.record(z.string(), z.unknown()) } },
             },
+            '400': problem('`bad_request`: the id is not a UUID'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
             '404': problem('`not_found`: no such live activity, or it has no stream'),
             ...authenticatedErrors,
             '503': problem('`database_unavailable`, `auth_unavailable` or `storage_unavailable`'),

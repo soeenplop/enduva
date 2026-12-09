@@ -54,6 +54,7 @@ export function estimateVo2max(session: Vo2maxSession, thresholds: Thresholds): 
   if (hrr < VO2MAX_HRR_FRACTION.min || hrr > VO2MAX_HRR_FRACTION.max) return null;
   const vo2 = RESTING_VO2 + 0.2 * speedMps * 60;
   const value = RESTING_VO2 + (vo2 - RESTING_VO2) / hrr;
-  if (value < VO2MAX_PLAUSIBLE.min || value > VO2MAX_PLAUSIBLE.max) return null;
+  // NaN fails no comparison, so a non-finite input would slip past the range checks.
+  if (!Number.isFinite(value) || value < VO2MAX_PLAUSIBLE.min || value > VO2MAX_PLAUSIBLE.max) return null;
   return { value: Math.round(value * 10) / 10, method: 'acsm_hrr' };
 }

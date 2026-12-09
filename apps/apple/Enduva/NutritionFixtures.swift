@@ -60,9 +60,9 @@
                 return NutritionTargets(
                     date: date, missing: [],
                     target: .init(
-                        totalKcal: 2400, baseKcal: 2400, medicationKcal: 0, bmrKcal: 1700, trainingKcal: 0,
-                        trainingKcalAdded: 0,
-                        proteinG: 140, fatG: 80, carbsG: 280, proteinCapped: false),
+                        totalKcal: 2400, medicationKcal: 0, bmrKcal: 1700, tdeeKcal: 2400, baseKcal: 2400,
+                        trainingKcal: 0, trainingKcalAdded: 0, proteinG: 140, fatG: 80, carbsG: 280,
+                        proteinCapped: false),
                     weightKg: 72, trainingSessions: 0)
             }
             func search(_ query: String) async throws(NutritionReadError) -> [FoodSummary] {

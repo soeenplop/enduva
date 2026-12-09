@@ -709,11 +709,25 @@ describe.skipIf(stack === undefined)('account deletion', () => {
 });
 
 describe.skipIf(stack === undefined)('onboarding and consent', () => {
+  it('stores the page language on the profile when onboarding is skipped', async () => {
+    const { page, errors, close } = await open();
+    const user = await newSession(stack!);
+    expect(((await (await apiMe(user.accessToken)).json()) as { locale: string }).locale).toBe('de');
+    await page.context().addCookies(sessionCookies(user));
+    await page.goto(`${origin}/onboarding`);
+    await page.getByRole('button', { name: 'Skip for now' }).click();
+    await page.waitForURL(`${origin}/profile`);
+    expect(((await (await apiMe(user.accessToken)).json()) as { locale: string }).locale).toBe('en');
+    expect(errors).toEqual([]);
+    await close();
+  });
+
   // Task 0.13a: height stays locked until the health-data consent is given; the AI consents are separate decisions;
   // withdrawing takes one click, as giving did, and afterwards body data can't be set any more.
   it('onboards with separate consents, then withdraws the health-data consent in the profile', async () => {
     const { page, errors, close } = await open();
-    await page.context().addCookies(sessionCookies(await newSession(stack!)));
+    const user = await newSession(stack!);
+    await page.context().addCookies(sessionCookies(user));
     await page.goto(`${origin}/onboarding`);
     await page.getByRole('heading', { name: 'Set up Enduva' }).waitFor();
     const height = page.getByLabel('Height (cm)');
@@ -729,6 +743,8 @@ describe.skipIf(stack === undefined)('onboarding and consent', () => {
     await page.getByRole('button', { name: 'Finish' }).click();
 
     await page.waitForURL(`${origin}/profile`);
+    // Finish stores the language the user onboarded in (#143); a new profile starts with the default `de`.
+    expect(((await (await apiMe(user.accessToken)).json()) as { locale: string }).locale).toBe('en');
     expect(await page.getByLabel('Height (cm)').inputValue()).toBe('171.5');
     expect(await page.getByLabel('Endurance (running, cycling, swimming)').isChecked()).toBe(true);
     const states = async (name: string) =>

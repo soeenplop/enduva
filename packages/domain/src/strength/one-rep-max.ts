@@ -6,14 +6,21 @@ export const DEFAULT_ONE_REP_MAX_FORMULA: OneRepMaxFormula = 'epley';
 /** Rep-based estimates get unreliable for high-rep sets, so estimates are only made up to this many reps. */
 export const MAX_ONE_REP_MAX_REPS = 12;
 
-/** Epley: `w × (1 + r / 30)`. */
-export function epleyOneRepMax(weightKg: number, reps: number): number {
-  return weightKg * (1 + reps / 30);
+/** Whether a set allows a rep-based estimate: weight > 0 and reps an integer in `1..MAX_ONE_REP_MAX_REPS`. */
+function isEstimable(weightKg: number, reps: number): boolean {
+  return (
+    Number.isFinite(weightKg) && weightKg > 0 && Number.isInteger(reps) && reps >= 1 && reps <= MAX_ONE_REP_MAX_REPS
+  );
 }
 
-/** Brzycki: `w × 36 / (37 − r)`. */
-export function brzyckiOneRepMax(weightKg: number, reps: number): number {
-  return (weightKg * 36) / (37 - reps);
+/** Epley: `w × (1 + r / 30)`, or `null` outside the limits of `estimateOneRepMax`. */
+export function epleyOneRepMax(weightKg: number, reps: number): number | null {
+  return isEstimable(weightKg, reps) ? weightKg * (1 + reps / 30) : null;
+}
+
+/** Brzycki: `w × 36 / (37 − r)`, or `null` outside the limits of `estimateOneRepMax`. */
+export function brzyckiOneRepMax(weightKg: number, reps: number): number | null {
+  return isEstimable(weightKg, reps) ? (weightKg * 36) / (37 - reps) : null;
 }
 
 /**
@@ -25,8 +32,7 @@ export function estimateOneRepMax(
   reps: number,
   formula: OneRepMaxFormula = DEFAULT_ONE_REP_MAX_FORMULA,
 ): number | null {
-  if (!Number.isFinite(weightKg) || weightKg <= 0) return null;
-  if (!Number.isInteger(reps) || reps < 1 || reps > MAX_ONE_REP_MAX_REPS) return null;
+  if (!isEstimable(weightKg, reps)) return null;
   if (reps === 1) return weightKg;
   return formula === 'epley' ? epleyOneRepMax(weightKg, reps) : brzyckiOneRepMax(weightKg, reps);
 }

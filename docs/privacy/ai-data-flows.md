@@ -42,9 +42,12 @@ output twice, or a provider error) may leave no row.
 - **Sent, first call:** the user's language, the meal photo (if one was uploaded: JPEG, PNG or WebP, at most 8 MiB) and
   the user's description of the meal (if given, at most 500 characters). The photo's metadata is stripped on the server
   first (`apps/api/src/ai/nutrition/image-metadata.ts`): JPEG APP1–APP15 segments (EXIF, XMP, ICC) and comments anywhere
-  in the file (between scans too) and any bytes after its end marker, PNG
-  `eXIf`/`tEXt`/`iTXt`/`zTXt`/`tIME` chunks, WebP `EXIF`/`XMP ` chunks. So no GPS position, capture time or device is
-  sent. A container the stripper can't walk from start to end is refused (`invalid_photo`) and deleted, never sent. The EXIF orientation goes with it: a sideways photo reaches the model sideways. The image data itself is not
+  in the file (between scans too) and any bytes after its end marker; a JFIF APP0 is cut to its bare header (no
+  thumbnail), any other APP0 dropped. PNG keeps only an allowlist of chunks (`IHDR`, `PLTE`, `IDAT`, `IEND`, `tRNS`,
+  `gAMA`, `cHRM`, `sRGB`, `sBIT`, `pHYs`), each only with its spec length and a palette that fits the colour type (else the file is refused): text, EXIF, time,
+  ICC profile, animation and private chunks go. WebP drops its `EXIF`/`XMP ` chunks. So no GPS position, capture time
+  or device is sent. A container the stripper can't walk from start to end, or without image data (no JPEG scan with
+  entropy-coded data, no non-empty PNG `IDAT`), is refused (`invalid_photo`) and deleted, never sent. The EXIF orientation goes with it: a sideways photo reaches the model sideways. The image data itself is not
   re-encoded. The photo is sent once: invalid output of a call with a photo is not retried, it fails `output_invalid`.
 - **Sent, refinement:** the user's language, the description, the first estimate's item names and grams, and the
   clarifying questions with the user's answers (at most 200 characters each). Not the photo.

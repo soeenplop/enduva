@@ -18,6 +18,9 @@ struct Vo2maxCard: View {
     let activitySyncs: Int
 
     @State private var state = LoadState.loading
+    /// Counts retries; with `activitySyncs` it keys the one load task, so a newer load cancels the older one and an
+    /// older response can never land last.
+    @State private var retries = 0
 
     var body: some View {
         FjordCard(spacing: 8) {
@@ -27,7 +30,7 @@ struct Vo2maxCard: View {
                 ProgressView().frame(maxWidth: .infinity)
             case .failed:
                 Text("vo2max.failed").font(.subheadline).foregroundStyle(Palette.muted)
-                Button("trainingLoad.retry") { Task { await load() } }
+                Button("trainingLoad.retry") { retries += 1 }
                     .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
             case .loaded(let points):
                 if let latest = points.last {
@@ -42,7 +45,7 @@ struct Vo2maxCard: View {
             }
         }
         .accessibilityIdentifier("vo2max.card")
-        .task(id: activitySyncs) { await load() }
+        .task(id: [activitySyncs, retries]) { await load() }
     }
 
     /// Loads the trend; a cancelled load (the view left, or the session ended) keeps what is shown.

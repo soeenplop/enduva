@@ -8,6 +8,7 @@ private final class MockBackgroundDelivery: HealthKitBackgroundDelivering, @unch
     private let lock = NSLock()
     private var handlers: [@Sendable (@escaping @Sendable () -> Void) -> Void] = []
     private var calls: [Bool] = []
+    private var disableWaiters: [CheckedContinuation<Void, Never>] = []
 
     var observerCount: Int { lock.withLock { handlers.count } }
     var deliveryCalls: [Bool] { lock.withLock { calls } }
@@ -17,7 +18,25 @@ private final class MockBackgroundDelivery: HealthKitBackgroundDelivering, @unch
     }
 
     func setBackgroundDelivery(enabled: Bool) async throws {
-        lock.withLock { calls.append(enabled) }
+        let waiters = lock.withLock {
+            calls.append(enabled)
+            guard !enabled else { return [CheckedContinuation<Void, Never>]() }
+            defer { disableWaiters = [] }
+            return disableWaiters
+        }
+        waiters.forEach { $0.resume() }
+    }
+
+    /// Returns once background delivery was asked to stop: deregistration runs after HealthKit's completion handler.
+    func disableRequested() async {
+        await withCheckedContinuation { continuation in
+            let done = lock.withLock {
+                if calls.contains(false) { return true }
+                disableWaiters.append(continuation)
+                return false
+            }
+            if done { continuation.resume() }
+        }
     }
 
     /// Reports a workout change like HealthKit does and returns once the completion handler was called.
@@ -30,6 +49,14 @@ private final class MockBackgroundDelivery: HealthKitBackgroundDelivering, @unch
             handler { continuation.resume() }
         }
     }
+}
+
+/// The statuses the import passes returned, in order.
+private final class StatusLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var entries: [HealthKitCatchUpStatus] = []
+    var statuses: [HealthKitCatchUpStatus] { lock.withLock { entries } }
+    func append(_ status: HealthKitCatchUpStatus) { lock.withLock { entries.append(status) } }
 }
 
 private final class Flag: @unchecked Sendable {
@@ -49,6 +76,7 @@ private struct Fixture {
     let streams: MockActivityStreamTransport
     let consent: Flag
     let signedIn: Flag
+    let statuses: StatusLog
 }
 
 @Suite struct HealthKitBackgroundSyncTests {
@@ -76,10 +104,15 @@ private struct Fixture {
             isSessionActive: { sessionFlag.value }, now: { now })
         let delivery = MockBackgroundDelivery()
         let sync = HealthKitBackgroundSync(delivery: delivery)
-        sync.start { await importer.catchUp().status }
+        let statuses = StatusLog()
+        sync.start {
+            let status = await importer.catchUp().status
+            statuses.append(status)
+            return status
+        }
         return Fixture(
             sync: sync, delivery: delivery, store: store, server: server, engine: engine, streams: streams,
-            consent: consentFlag, signedIn: sessionFlag)
+            consent: consentFlag, signedIn: sessionFlag, statuses: statuses)
     }
 
     private func addRun(to store: MockHealthKitStore) async -> UUID {
@@ -131,6 +164,7 @@ private struct Fixture {
 
         #expect(await fixture.store.anchoredWorkoutsCallCount == 0)
         #expect(try await fixture.engine.items(ActivityEntity.self).isEmpty)
+        await fixture.delivery.disableRequested()
         #expect(fixture.delivery.deliveryCalls == [false])
     }
 
@@ -144,6 +178,7 @@ private struct Fixture {
         #expect(await fixture.store.anchoredWorkoutsCallCount == 0)
         #expect(try await fixture.engine.items(ActivityEntity.self).isEmpty)
         #expect(await fixture.streams.uploads.isEmpty)
+        #expect(fixture.statuses.statuses == [.offline])
         #expect(fixture.delivery.deliveryCalls == [true])
     }
 
@@ -154,6 +189,7 @@ private struct Fixture {
         await fixture.delivery.fireChange()
 
         #expect(await fixture.store.anchoredWorkoutsCallCount == 0)
+        await fixture.delivery.disableRequested()
         #expect(fixture.delivery.deliveryCalls == [false])
     }
 
