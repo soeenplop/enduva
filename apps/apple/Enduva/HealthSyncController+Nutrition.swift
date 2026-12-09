@@ -23,14 +23,14 @@ extension HealthSyncController {
             sync: { [weak self] in await self?.sync(auth: auth) },
             health: makeHealthNutrition(
                 engine: engine, accountId: accountId, session: session, auth: auth, consents: consents))
-        let isAllowed: @MainActor () -> Bool = {
-            auth.isSessionActive(session) && consents.allowsUse(.health_data) && consents.allowsUse(.ai_nutrition)
+        let access: @MainActor () -> RecognitionAccess = {
+            consents.recognitionAccess(sessionActive: auth.isSessionActive(session))
         }
         let recognition = RecognitionCenter(
             nutrition: nutrition,
             queue: RecognitionQueue(directory: try? RecognitionQueue.directory(account: accountId)),
-            remote: APIRecognitionSource(client: client, admitUpload: { await MainActor.run { isAllowed() } }),
-            isAllowed: isAllowed)
+            remote: APIRecognitionSource(client: client, admitUpload: { await MainActor.run { access() == .allowed } }),
+            access: access)
         return AccountDiary(foodCache: foodCache, nutrition: nutrition, recognition: recognition)
     }
 

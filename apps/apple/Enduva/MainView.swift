@@ -50,9 +50,10 @@ struct MainView: View {
             }
         }
         .task { await load() }
-        // A withdrawn consent deletes the meal recognitions not sent yet, with their photos.
-        .onChange(of: consents.allowsUse(.health_data) && consents.allowsUse(.ai_nutrition)) { _, _ in
-            Task { await healthSync.recognition?.enforceConsent() }
+        // A withdrawn consent deletes the meal recognitions not sent yet, with their photos; once the consents are
+        // confirmed, the ones waiting are sent.
+        .onChange(of: consents.recognitionAccess(sessionActive: true)) { _, _ in
+            Task { await healthSync.recognition?.sendQueued() }
         }
         .onChange(of: auth.sessionId) { _, _ in
             Task { await healthSync.invalidate() }

@@ -21,25 +21,29 @@ final class RecognitionCenter {
     @ObservationIgnored let nutrition: NutritionModel
     @ObservationIgnored private let queue: RecognitionQueue
     @ObservationIgnored private let remote: any RecognitionRemote
-    /// The session is active and both consents a recognition needs are given (health data, AI nutrition).
-    @ObservationIgnored private let isAllowed: @MainActor () -> Bool
+    /// Allowed while the session is active and both consents a recognition needs are given (health data, AI
+    /// nutrition); withdrawn only once a loaded consent says so.
+    @ObservationIgnored private let access: @MainActor () -> RecognitionAccess
 
     init(
         nutrition: NutritionModel, queue: RecognitionQueue, remote: any RecognitionRemote,
-        isAllowed: @escaping @MainActor () -> Bool
+        access: @escaping @MainActor () -> RecognitionAccess
     ) {
         self.nutrition = nutrition
         self.queue = queue
         self.remote = remote
-        self.isAllowed = isAllowed
+        self.access = access
     }
+
+    private var isAllowed: Bool { access() == .allowed }
 
     func load() async { requests = await queue.all() }
 
-    /// Without the session or a consent, requests not sent yet are deleted with their photos; sent ones stay to
-    /// review (their photos are gone already). Runs when a consent changes and before every send.
+    /// Once a consent is known to be withdrawn, requests not sent yet are deleted with their photos; sent ones stay
+    /// to review (their photos are gone already). While the consents are unknown (loading, or offline) they wait.
+    /// Runs before every send.
     func enforceConsent() async {
-        guard !isAllowed() else { return }
+        guard access() == .withdrawn else { return }
         await queue.dropUnsent()
         await load()
     }
@@ -50,17 +54,17 @@ final class RecognitionCenter {
         requests = []
     }
 
-    /// Sends what waits for a connection; runs on appear, on reconnect and in the foreground.
+    /// Sends what waits for a connection; runs on appear, on reconnect, in the foreground and when a consent changes.
     func sendQueued() async {
         await enforceConsent()
-        guard isAllowed() else { return }
+        guard isAllowed else { return }
         await queue.sendAll(via: remote)
         await load()
     }
 
     /// Stores the request on the device first, then tries to send it.
     func start(text: String?, photo: Data?, meal: DiaryMeal, date: String) async -> Start {
-        guard isAllowed() else { return .consentRequired }
+        guard isAllowed else { return .consentRequired }
         guard let request = try? await queue.enqueue(text: text, photo: photo, meal: meal, date: date) else {
             return .failed
         }
@@ -71,7 +75,7 @@ final class RecognitionCenter {
 
     func retry(_ id: UUID) async -> RecognitionRequest? {
         await enforceConsent()
-        guard isAllowed() else { return nil }
+        guard isAllowed else { return nil }
         await queue.retry(id)
         let sent = await queue.send(id, via: remote)
         await load()

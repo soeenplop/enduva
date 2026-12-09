@@ -122,6 +122,12 @@ public final class ConsentsModel {
     /// Whether the server sent this purpose's state. Unknown is never "not given".
     public func isKnown(_ purpose: ConsentPurpose) -> Bool { consents[purpose] != nil }
 
+    /// Whether this session's loaded state says the purpose isn't given, with no change of it in flight. An unknown or
+    /// pending state is never "withdrawn": work kept on the device for it must wait, not be deleted.
+    public func isWithdrawn(_ purpose: ConsentPurpose) -> Bool {
+        stateSession == auth.sessionId && !pending.contains(purpose) && consents[purpose]?.granted == false
+    }
+
     private func write(_ purpose: ConsentPurpose, granted: Bool) async -> Failure? {
         let update = Components.Schemas.ConsentUpdate(
             granted: granted, consentVersion: granted ? purpose.textVersion : nil, source: .ios)
