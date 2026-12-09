@@ -6,6 +6,8 @@ import HealthKit
 public final class LiveHealthNutritionStore: HealthNutritionStoring, @unchecked Sendable {
     private let store: HKHealthStore
     private let bundleIdentifier: String
+    /// For the active energy read in an extension.
+    var healthStore: HKHealthStore { store }
 
     public init(store: HKHealthStore = HKHealthStore(), bundleIdentifier: String = Bundle.main.bundleIdentifier ?? "") {
         self.store = store

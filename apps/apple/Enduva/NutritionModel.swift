@@ -47,17 +47,20 @@ final class NutritionModel {
     @ObservationIgnored private let sync: @MainActor () async -> SyncOutcome?
     /// Writes the diary to Apple Health and reads weights from it; nil without Health (fixtures).
     @ObservationIgnored private let health: HealthNutritionSync?
+    /// Sends Apple Health's daily active energy for a goal that measures it (#496); nil without Health (fixtures).
+    @ObservationIgnored private let activeEnergy: HealthActiveEnergySync?
     /// Catalog foods read this session, by `LoggableFood.id`, so an edit can recompute from the food.
     @ObservationIgnored private var foods: [String: LoggableFood] = [:]
 
     init(
         diary: Diary, remote: any NutritionRemote, sync: @escaping @MainActor () async -> SyncOutcome?,
-        health: HealthNutritionSync? = nil
+        health: HealthNutritionSync? = nil, activeEnergy: HealthActiveEnergySync? = nil
     ) {
         self.diary = diary
         self.remote = remote
         self.sync = sync
         self.health = health
+        self.activeEnergy = activeEnergy
         date = diary.today
         day = DiaryDay(date: diary.today, entries: [], water: [])
     }
@@ -83,12 +86,13 @@ final class NutritionModel {
         notices = (try? await diary.notices()) ?? []
     }
 
-    /// Syncs, brings Apple Health in step, shows what the server has (e.g. entries made on the web) and reads the day's
-    /// targets.
+    /// Syncs, brings Apple Health in step, sends its active energy, shows what the server has (e.g. entries made on the
+    /// web) and reads the day's targets.
     func refresh() async {
         let outcome = await sync()
         if outcome == .consentRequired { consentRequired = true } else if outcome == .synced { consentRequired = false }
         await health?.run()
+        await activeEnergy?.run()
         await load()
         await loadTargets()
     }
