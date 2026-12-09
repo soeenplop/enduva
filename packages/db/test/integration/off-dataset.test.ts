@@ -609,15 +609,21 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
         await a.query(first);
         const pid = (await b.query<{ pid: number }>('select pg_backend_pid() as pid')).rows[0]!.pid;
         const later = b.query(`begin; ${second}; commit`);
-        for (let i = 0; i < 100; i++) {
+        let waited = false;
+        const deadline = performance.now() + 10_000;
+        while (performance.now() < deadline) {
           const { rows } = await a.query<{ waiting: boolean }>(
             `select wait_event_type = 'Lock' as waiting from pg_stat_activity where pid = ${pid}`,
           );
-          if (rows[0]?.waiting) break;
+          if (rows[0]?.waiting) {
+            waited = true;
+            break;
+          }
           await new Promise((resolve) => setTimeout(resolve, 20));
         }
         await a.query('commit');
         await later;
+        expect(waited, 'the second connection must wait on a lock').toBe(true);
       } finally {
         a.release();
         b.release();
