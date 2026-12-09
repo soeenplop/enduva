@@ -54,6 +54,13 @@ export async function seedActivity(admin: Database, userId: string): Promise<str
       sql`insert into app.ai_recognitions (user_id, status, photo, input_text, items, questions, prompt, model_id, locale)
           values (${userId}, 'ready', false, 'Porridge', '[]', '[]', 'nutrition-recognition@1', 'fixture-model', 'en')`,
     );
+    // The overall analysis (#520): one version.
+    await tx.execute(
+      sql`insert into app.overall_analyses (user_id, status, output, input_summary, prompt, model_id, locale, completed_at)
+          values (${userId}, 'ready', '{"assessment": "Steady.", "risks": [], "focus": "Base.", "training": [], "nutrition": []}',
+                  '{"from": "2026-10-15", "to": "2026-12-09", "blocks": [], "dropped": []}', 'overall-analysis@1',
+                  'fixture-model', 'en', now())`,
+    );
     return id;
   });
 }
