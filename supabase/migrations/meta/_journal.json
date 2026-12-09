@@ -624,6 +624,13 @@
       "when": 1796825665249,
       "tag": "20261209141425_workout_analysis_security",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1796826942946,
+      "tag": "20261209143542_off_nutrition_basis",
+      "breakpoints": true
     }
   ]
 }

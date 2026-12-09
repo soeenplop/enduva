@@ -17,6 +17,8 @@ const SCANNED = '2999100000016';
 const UPC = '299910000002';
 const UNREACHABLE = '2999100000030';
 const RATE_LIMITED = '2999100000054';
+const ICE_CREAM = '2999100000061';
+const OIL = '2999100000078';
 const offApi: OffProducts & { calls: string[]; down: boolean } = {
   calls: [],
   down: false,
@@ -34,8 +36,44 @@ const offApi: OffProducts & { calls: string[]; down: boolean } = {
         serving_quantity: 40,
         nutriments: { 'energy-kcal_100g': 420, proteins_100g: 9, fat_100g: 12, carbohydrates_100g: 65 },
       };
-    // OFF spells UPC-A without the padding zero.
-    if (barcode === `0${UPC}`) return { code: UPC, lang: 'en', product_name: 'Test cola', quantity: '330 ml' };
+    // OFF spells UPC-A without the padding zero; legacy OFF beverages carry nutrition_data_per: '100g' with en:beverages.
+    if (barcode === `0${UPC}`)
+      return {
+        code: UPC,
+        lang: 'en',
+        product_name: 'Test cola',
+        quantity: '330 ml',
+        product_quantity_unit: 'ml',
+        nutrition_data_per: '100g',
+        categories_tags: ['en:beverages', 'en:diet-sodas'],
+        last_modified_t: 1796000000,
+      };
+    // Volume package labelled per 100 g (e.g. a 500 ml ice cream tub).
+    if (barcode === ICE_CREAM)
+      return {
+        code: ICE_CREAM,
+        lang: 'de',
+        product_name: 'High Protein Eis',
+        quantity: '500 ml',
+        product_quantity_unit: 'ml',
+        nutrition_data_per: '100g',
+        categories_tags: ['en:desserts', 'en:ice-creams'],
+        last_modified_t: 1796000000,
+        nutriments: { 'energy-kcal_100g': 132 },
+      };
+    // Legacy OFF cooking oil (Rapso shape): nutrition_data_per is '100g' with en:vegetable-oils, values per 100 ml.
+    if (barcode === OIL)
+      return {
+        code: OIL,
+        lang: 'de',
+        product_name: 'Rapso Rapsöl',
+        quantity: '750 ml',
+        product_quantity_unit: 'ml',
+        nutrition_data_per: '100g',
+        categories_tags: ['en:fats', 'en:vegetable-fats', 'en:vegetable-oils', 'en:rapeseed-oils'],
+        last_modified_t: 1796000000,
+        nutriments: { 'energy-kcal_100g': 824, fat_100g: 92 },
+      };
     return null;
   },
 };
@@ -237,6 +275,65 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
       } finally {
         offApi.down = false;
       }
+    });
+
+    it('refreshes a stale ml product on lookup and stores the per-100 g label basis despite a volume package', async () => {
+      await withAdmin(async (client) => {
+        await client.query(
+          `insert into app.off_products (barcode, quantity, basis, synced_at, modified_at)
+           values ($1, '500 ml', 'ml', 'epoch', to_timestamp(1796000000))`,
+          [ICE_CREAM],
+        );
+        await client.query(`insert into app.off_nutrients (barcode, values) values ($1, '{"energy-kcal": 132}')`, [
+          ICE_CREAM,
+        ]);
+        await client.query(
+          `insert into app.off_translations (barcode, locale, name, search_key)
+           values ($1, 'de', 'High Protein Eis', 'high protein eis')`,
+          [ICE_CREAM],
+        );
+      });
+      offApi.calls.length = 0;
+      const refreshed = await get(`/v1/foods/off/${ICE_CREAM}?locale=de`);
+      expect(refreshed.status).toBe(200);
+      expect(Food.parse(refreshed.body)).toMatchObject({
+        ref: ICE_CREAM,
+        basis: 'g',
+        quantity: '500 ml',
+        nutrients: { energyKcal: 132 },
+      });
+      expect(offApi.calls).toEqual([ICE_CREAM]);
+      // Now fresh: second read stays cached without hitting OFF again.
+      expect((await get(`/v1/foods/off/${ICE_CREAM}?locale=de`)).status).toBe(200);
+      expect(offApi.calls).toEqual([ICE_CREAM]);
+    });
+
+    it('keeps a legacy per-100 ml cooking oil in ml after stale refresh', async () => {
+      await withAdmin(async (client) => {
+        await client.query(
+          `insert into app.off_products (barcode, quantity, basis, synced_at, modified_at)
+           values ($1, '750 ml', 'ml', 'epoch', to_timestamp(1796000000))`,
+          [OIL],
+        );
+        await client.query(
+          `insert into app.off_nutrients (barcode, values) values ($1, '{"energy-kcal": 824, "fat": 92}')`,
+          [OIL],
+        );
+        await client.query(
+          `insert into app.off_translations (barcode, locale, name, search_key)
+           values ($1, 'de', 'Rapso Rapsöl', 'rapso rapsol')`,
+          [OIL],
+        );
+      });
+      offApi.calls.length = 0;
+      const refreshed = await get(`/v1/foods/off/${OIL}?locale=de`);
+      expect(refreshed.status).toBe(200);
+      expect(Food.parse(refreshed.body)).toMatchObject({
+        ref: OIL,
+        basis: 'ml',
+        nutrients: { energyKcal: 824, fat: 92 },
+      });
+      expect(offApi.calls).toEqual([OIL]);
     });
   });
 });

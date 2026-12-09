@@ -96,12 +96,18 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
     });
   });
 
-  it('pads UPC-A, detects volumes, converts alcohol and skips products without barcode or name', async () => {
+  it('pads UPC-A, reads a per-100 ml label, converts alcohol and skips products without barcode or name', async () => {
     const result = await rolledBack(
       (fn) => admin.transaction(fn),
       async (tx) => {
         const { rows } = await upsert(tx, [
-          { code: '299900000002', product_name: 'Testbier', quantity: '0,5 l', nutriments: { alcohol_100g: 5 } },
+          {
+            code: '299900000002',
+            product_name: 'Testbier',
+            quantity: '0,5 l',
+            nutrition_data_per: '100ml',
+            nutriments: { alcohol_100g: 5 },
+          },
           { code: 'abc', product_name: 'No barcode' },
           { code: '2999000000031' },
           'not an object',
@@ -124,6 +130,71 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
     });
   });
 
+  it('derives basis from nutrition_data_per and volume-packaged beverage tags, not volume alone', async () => {
+    const result = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        await upsert(tx, [
+          // Ice cream: a 500 ml tub, labelled per 100 g (not a beverage).
+          {
+            code: '2999000000109',
+            product_name: 'Testeis',
+            quantity: '500 ml',
+            product_quantity_unit: 'ml',
+            nutrition_data_per: '100g',
+            categories_tags: ['en:desserts', 'en:ice-creams'],
+          },
+          // Volume-packaged non-beverage without nutrition_data_per: per 100 g.
+          { code: '2999000000116', product_name: 'Testsorbet', quantity: '1 l', product_quantity_unit: 'ml' },
+          // Explicit per-100 ml label (even without beverage tag).
+          { code: '2999000000123', product_name: 'Testsaft', quantity: '1 l', nutrition_data_per: ' 100ML ' },
+          // Real legacy OFF beverage response (e.g. Coca-Cola Zero 5449000214799): nutrition_data_per is "100g",
+          // yet the normalised *_100g values are per 100 ml.
+          {
+            code: '2999000000130',
+            product_name: 'Testcola Zero',
+            quantity: '330 mL',
+            product_quantity_unit: 'ml',
+            nutrition_data_per: '100g',
+            categories_tags: ['en:beverages', 'en:diet-sodas'],
+          },
+          // Real legacy OFF cooking oil response (Rapso 9001466207911): nutrition_data_per is "100g" and
+          // categories_tags has en:vegetable-oils (no en:beverages), while values (824 kcal, 92 g fat) are per 100 ml.
+          {
+            code: '2999000000154',
+            product_name: 'Rapso Rapsöl',
+            quantity: '750 ml',
+            product_quantity_unit: 'ml',
+            nutrition_data_per: '100g',
+            categories_tags: [
+              'en:plant-based-foods',
+              'en:fats',
+              'en:vegetable-fats',
+              'en:vegetable-oils',
+              'en:rapeseed-oils',
+            ],
+            nutriments: { 'energy-kcal_100g': 824, fat_100g: 92 },
+          },
+          // Powdered beverage mix sold by weight stays per 100 g even with en:beverages.
+          {
+            code: '2999000000147',
+            product_name: 'Testkakaopulver',
+            quantity: '500 g',
+            product_quantity_unit: 'g',
+            nutrition_data_per: '100g',
+            categories_tags: ['en:beverages'],
+          },
+        ]);
+        return Promise.all(
+          ['2999000000109', '2999000000116', '2999000000123', '2999000000130', '2999000000154', '2999000000147'].map(
+            (b) => stored(tx, b),
+          ),
+        );
+      },
+    );
+    expect(result.map((r) => r?.basis)).toEqual(['g', 'g', 'ml', 'ml', 'ml', 'g']);
+  });
+
   it('skips unusable products without rolling back the valid ones in the batch', async () => {
     const result = await rolledBack(
       (fn) => admin.transaction(fn),
@@ -135,6 +206,7 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
             quantity: '1 l',
             serving_quantity: 250,
             serving_quantity_unit: 'ml',
+            nutrition_data_per: '100ml',
             nutriments: { 'energy-kcal_100g': 'HUGE', fat_100g: 1.5 },
           },
           { code: '2999000000086', product_name_de: '\t\n ', product_name_en: 'Oats', serving_quantity: 40 },
