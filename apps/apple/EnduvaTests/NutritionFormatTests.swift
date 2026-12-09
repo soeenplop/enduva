@@ -31,8 +31,45 @@ struct NutritionFormatTests {
             amountUnit: .g, servingUnit: .slice, servingCount: 2, nutrients: nutrients, source: .manual)
         #expect(NutritionFormat.portion(two, locale: english) == "2 × Slice · 80 g")
 
+        let tiny = DiaryEntryData(
+            date: "2027-01-15", meal: .snack, foodSource: .off, foodRef: "1", name: "Granola", amount: 2,
+            amountUnit: .g, servingUnit: .package, servingCount: 1.0 / 250.0, nutrients: nutrients, source: .barcode)
+        #expect(NutritionFormat.portion(tiny, locale: english) == "0.004 × Package · 2 g")
+        #expect(NutritionFormat.portion(tiny, locale: german) == "0,004 × Packung · 2 g")
+
         let quickAdd = DiaryEntryData(date: "2027-01-15", meal: .dinner, nutrients: nutrients, source: .manual)
         #expect(NutritionFormat.portion(quickAdd, locale: english) == nil)
+    }
+
+    @Test func numberFieldSyncPreservesUneditedPrecisionAndHandlesUserEdits() {
+        let english = Locale(identifier: "en_US")
+        var sync = NumberFieldSync()
+        let oneThird = 1.0 / 3.0
+
+        // Loading a saved/remembered `1/3` formats as "0.33" without mutating the bound value.
+        sync.sync(from: oneThird, locale: english)
+        #expect(sync.text == "0.33")
+        #expect(sync.handleTextChange("0.33", locale: english) == nil)
+
+        // Tiny positive counts don't display as "0".
+        sync.sync(from: 1.0 / 250.0, locale: english)
+        #expect(sync.text == "0.004")
+        #expect(sync.handleTextChange("0.004", locale: english) == nil)
+
+        // Real user edits update the bound value, including editing back to the formatted string.
+        sync.sync(from: oneThird, locale: english)
+        #expect(sync.handleTextChange("0.3", locale: english) == .some(0.3))
+        #expect(sync.handleTextChange("0.33", locale: english) == .some(0.33))
+
+        // Typing a fraction keeps the user's text when the bound value reflects it back.
+        #expect(sync.handleTextChange("1/3", locale: english) == .some(oneThird))
+        sync.syncIfNeeded(from: oneThird, locale: english)
+        #expect(sync.text == "1/3")
+
+        // External value changes (e.g. tapping a quick pick) update display text cleanly.
+        sync.syncIfNeeded(from: 0.5, locale: english)
+        #expect(sync.text == "0.5")
+        #expect(sync.handleTextChange("0.5", locale: english) == nil)
     }
 
     @Test func numberFieldParsesZeroDecimalsAndFractions() {
