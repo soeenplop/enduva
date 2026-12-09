@@ -7,18 +7,44 @@ successful run of the AI runner is recorded as one row in `app.ai_usage` (featur
 counts; no content); when a retry succeeds, the row holds the tokens of both attempts. A run that fails (invalid
 output twice, or a provider error) may leave no row.
 
-## Post-activity analysis (task 1.9)
+## Post-activity analysis (task 1.9, #518)
 
-- **Consent:** `health_data` + `ai_coach`.
+- **Consent:** `health_data` + `ai_coach`, checked (rows locked) before the worker reads any of the activity's data or
+  its stream, and again right before the call. The nutrition block additionally needs `ai_nutrition`; without it the block
+  is left out and the analysis runs without it. That consent is checked (and its row locked) in the egress
+  transaction, together with the gate, so a withdrawal waits for a call in flight and no later call includes the block.
 - **When:** in the worker, for a new activity that started in the last 3 days (after ingest), or when the user asks
   for it (`POST /v1/activities/{id}/analysis/regenerate`), within the daily AI quota.
-- **Sent:** the user's language (`de`/`en`, as the instruction's language) and the session's numbers: sport and
-  sub-type (known variants only, e.g. `trail` or `indoor`; any other client-chosen value is left out), duration,
-  moving time, distance, elevation gain, average and maximum heart rate, average speed, average
-  cadence, energy, RPE, the training load and its method, and up to 30 laps or kilometre splits (duration, distance,
-  average heart rate, average speed).
+- **Sent:** the user's language (`de`/`en`, as the instruction's language) and these blocks, built by the shared
+  context builders (`apps/api/src/ai/context`), as numbers and fixed-list values only:
+  - **Session:** sport and sub-type (known variants only, e.g. `trail` or `indoor`; any other client-chosen value is
+    left out), duration, moving time, distance, elevation gain, average and maximum heart rate, average speed, average
+    cadence, energy, RPE, the training load and its method; up to 30 each of device laps and kilometre splits
+    (duration, distance, average heart rate, average speed) as separate lists; pool lengths grouped into up to 30 swim
+    sets (lengths, distance, duration, pace per 100 m over the lengths with a distance, average heart rate, rest after); the heart-rate zone shares and
+    boundaries, and the first vs second half's average heart rate and speed, computed on the server from the full
+    stream (the stream itself is not sent); the session's best times over standard distances.
+  - **Same-sport history before the session:** volume per week for 8 weeks (sessions, distance, moving time, load,
+    metres per heartbeat); up to 5 sessions of the last 180 days within ±20 % of the distance (days ago, distance,
+    moving time, average speed and heart rate, elevation gain, load); personal best times over standard distances
+    (with days ago).
+  - **Training load:** CTL, ATL and TSB on the session's day and 7 and 28 days before; the latest VO2max and the one
+    8 weeks earlier; the thresholds in force (max and resting heart rate, LTHR, threshold speed, CSS, and which are
+    estimated).
+  - **Strength:** up to 10 finished strength workouts of the 14 days before (hours before the session, duration,
+    working sets, volume in kg, up to 5 primary muscle groups from the exercise library's fixed list with their set
+    counts, RPE, load).
+  - **Nutrition (only with `ai_nutrition`):** for each logged day of the 7 up to the session's day: how many meal
+    slots (breakfast, lunch, dinner, snack) and entries were logged, total energy, protein (grams and per kg body
+    weight) and carbohydrates, each with the day's target if the user has one; and, if an active medication period
+    changed the energy target, only that fact.
+- **Size:** the serialized context is capped at 16,000 characters. Above it, whole blocks are dropped in a fixed
+  order: personal records, nutrition, weekly history, strength, training load, comparable sessions. The session block
+  always stays.
 - **Not sent:** title, description, private notes, start time and time zone, device, source and external IDs, the
-  route and the full stream, and any account or profile data.
+  route, location and the full stream; workout titles, notes and exercise names; food names, meals, meal times and
+  the diary's free text; the medication's substance, dose and dates; sleep, resting heart rate and HRV samples (not
+  imported yet); and any account or profile data.
 - **Stored:** the text in `app.activity_analyses` with the prompt version, model and language. It is removed with its
   activity and the account, and included in the data export.
 
