@@ -2,7 +2,7 @@ import { RoutineData, RoutineFolderData, WorkoutData, WorkoutExerciseData, Worko
 import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
-import { queueWorkoutAnalysisOnIngest } from '../ai/training/workout-analysis.js';
+import { queueWorkoutAnalysisOnIngest, removeWorkoutAnalysis } from '../ai/training/workout-analysis.js';
 import { hasActiveConsent } from '../consent/consent.js';
 import type { SyncEntity } from '../sync/entity.js';
 import { refreshWorkoutLoad } from '../training-load/workout-load.js';
@@ -70,8 +70,8 @@ export const WORKOUT_SET_COLUMNS = {
 } as const satisfies Record<keyof WorkoutSetData, string>;
 
 /**
- * Tombstones the live sets of a workout exercise, or the live exercises and sets of a workout (and removes the
- * workout's AI analysis, #520): a delete takes the children with it, so no device keeps sets of a deleted workout. A device that deleted them
+ * Tombstones the live sets of a workout exercise, or the live exercises and sets of a workout:
+ * a delete takes the children with it, so no device keeps sets of a deleted workout. A device that deleted them
  * itself gets a conflict carrying the tombstone and drops its mutation (ADR-0004).
  */
 export async function tombstoneChildren(
@@ -86,13 +86,11 @@ export async function tombstoneChildren(
     sql`update app.workout_sets set deleted_at = now()
         where workout_exercise_id in (${exercises}) and deleted_at is null`,
   );
-  if ('workoutId' in parent) {
+  if ('workoutId' in parent)
     await tx.execute(
       sql`update app.workout_exercises set deleted_at = now()
           where workout_id = ${parent.workoutId} and deleted_at is null`,
     );
-    await tx.execute(sql`delete from app.workout_analyses where workout_id = ${parent.workoutId}`);
-  }
 }
 
 export const routineFolderEntity: SyncEntity = {
@@ -117,7 +115,10 @@ export const workoutEntity: SyncEntity = {
   columns: WORKOUT_COLUMNS,
   ...healthData,
   afterApply: async (tx, row) => {
-    if (row.deleted_at !== null) await tombstoneChildren(tx, { workoutId: row.id });
+    if (row.deleted_at !== null) {
+      await tombstoneChildren(tx, { workoutId: row.id });
+      await removeWorkoutAnalysis(tx, row.id);
+    }
     await refreshWorkoutLoad(tx, row.id);
   },
 };

@@ -9,6 +9,7 @@ import {
 import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
+import { removeWorkoutAnalysis } from '../ai/training/workout-analysis.js';
 import { RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
 import type { SyncRow } from '../sync/entity.js';
@@ -97,6 +98,7 @@ export class WorkoutsController {
     );
     if ((rowCount ?? 0) === 0) throw new ProblemException('not_found');
     await tombstoneChildren(tx, { workoutId: id });
+    await removeWorkoutAnalysis(tx, id);
     await refreshWorkoutLoad(tx, id);
   }
 }

@@ -36,6 +36,14 @@ export async function queueWorkoutAnalysis(tx: Transaction, workoutId: string): 
 }
 
 /**
+ * Removes a deleted workout's analysis, so a later sync restore never brings back a stale one. Only for a real delete
+ * (REST, sync, Hevy): an edit, e.g. a Hevy update that replaces the exercises, keeps it.
+ */
+export async function removeWorkoutAnalysis(tx: Transaction, workoutId: string): Promise<void> {
+  await tx.execute(sql`delete from app.workout_analyses where workout_id = ${workoutId}`);
+}
+
+/**
  * On ingest (the sync push's `afterApply` of a workout): queues the analysis of a recent, finished workout that has
  * none yet, if the user has both consents and quota left (checked under the user's quota lock, as for activities).
  * A workout is pushed again while it is logged and when it is finished, so only the first push of a finished one
