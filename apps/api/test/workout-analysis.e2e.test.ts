@@ -105,12 +105,27 @@ describe.skipIf(auth === undefined)('AI workout analysis (e2e, local Supabase)',
   }
 
   /**
-   * Pushes a workout started `hoursAgo` (default 1) with one exercise of 3 sets of 5 at `kg` (default 100); finished
-   * unless `finished` is false.
+   * Pushes a workout with one exercise of 3 sets of 5 at `kg` (default 100). It starts `hoursAgo` (default 1)
+   * unless `started` is supplied, and is finished unless `finished` is false.
    */
-  async function push(user: Session, { finished = true, on = app, hoursAgo = 1, kg = 100 } = {}): Promise<string> {
+  async function push(
+    user: Session,
+    {
+      finished = true,
+      on = app,
+      hoursAgo = 1,
+      kg = 100,
+      started,
+    }: {
+      finished?: boolean;
+      on?: typeof app;
+      hoursAgo?: number;
+      kg?: number;
+      started?: number;
+    } = {},
+  ): Promise<string> {
     const [workoutId, exerciseRowId] = [randomUUID(), randomUUID()];
-    const started = Date.now() - hoursAgo * 3_600_000;
+    started ??= Date.now() - hoursAgo * 3_600_000;
     const workout = {
       routineId: null,
       title: 'Secret leg day',
@@ -257,19 +272,21 @@ describe.skipIf(auth === undefined)('AI workout analysis (e2e, local Supabase)',
     ['without', ['health_data', 'ai_coach']],
   ] as const)('sends nutrition and medication only %s ai_nutrition', async (_, purposes) => {
     const user = await newUser(...purposes);
+    const started = Date.now() - 3_600_000;
+    const workoutDay = sql`(${new Date(started).toISOString()}::timestamptz at time zone 'Europe/Berlin')::date`;
     await admin.execute(
       sql`insert into app.medication_periods (user_id, substance, start_date, dose_amount, dose_unit, frequency, effect)
-          values (${user.userId}, 'semaglutide', current_date - 10, 0.5, 'mg', 'weekly', 'none')`,
+          values (${user.userId}, 'semaglutide', ${workoutDay} - 10, 0.5, 'mg', 'weekly', 'none')`,
     );
     await admin.transaction(async (tx) => {
       await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: user.userId })}, true)`);
       await tx.execute(
         sql`insert into app.diary_entries (id, user_id, date, meal, name, nutrients, source)
-            values (gen_random_uuid(), ${user.userId}, (now() at time zone 'Europe/Berlin')::date, 'lunch',
+            values (gen_random_uuid(), ${user.userId}, ${workoutDay}, 'lunch',
                     'Grandma''s stew', '{"energyKcal": 700, "protein": 45, "carbohydrate": 60}', 'manual')`,
       );
     });
-    const id = await push(user);
+    const id = await push(user, { started });
     const { prompts } = await work(user, id);
     const input = inputOf(prompts[0]!);
     if (purposes.length === 3) {
