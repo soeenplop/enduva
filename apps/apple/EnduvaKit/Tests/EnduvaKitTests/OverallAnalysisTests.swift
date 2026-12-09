@@ -198,11 +198,12 @@ import Testing
     }
 
     @Test func failedRefreshOnLoadedScreenSurfacesNotice() async {
-        var shouldFail = false
+        var reads = 0
         let model = OverallAnalysisModel(
             requests: .init(
                 history: {
-                    if shouldFail { throw OverallAnalysisProblem.unavailable }
+                    reads += 1
+                    if reads >= 2 { throw OverallAnalysisProblem.unavailable }
                     return OverallAnalysisHistory(availability: .available, versions: [self.newer])
                 },
                 version: { _ in self.full(self.newer) },
@@ -210,7 +211,6 @@ import Testing
         await model.load()
         #expect(model.state == .loaded)
         #expect(model.notice == nil)
-        shouldFail = true
         await model.load()
         #expect(model.state == .loaded)
         #expect(model.notice == .requestFailed)
@@ -277,5 +277,43 @@ import Testing
         await model.generate()
         #expect(calls == 1)
         #expect(model.shown == nil)
+    }
+
+    @Test func pollingRecoversWhenPendingVersionReturnsNotFound() async {
+        let pending = OverallAnalysisVersion(id: UUID(), status: .pending, requestedAt: Date(timeIntervalSince1970: 20))
+        let replacement = OverallAnalysisVersion(
+            id: UUID(), status: .ready, requestedAt: Date(timeIntervalSince1970: 30))
+        var historyReads = 0
+        var pendingReads = 0
+        let model = OverallAnalysisModel(
+            pollInterval: .milliseconds(10),
+            requests: .init(
+                history: {
+                    historyReads += 1
+                    if historyReads == 1 {
+                        return OverallAnalysisHistory(availability: .available, versions: [pending, self.older])
+                    }
+                    return OverallAnalysisHistory(availability: .available, versions: [replacement, self.older])
+                },
+                version: { id in
+                    if id == pending.id {
+                        pendingReads += 1
+                        if pendingReads == 1 { return pending }
+                        throw OverallAnalysisProblem.notFound
+                    }
+                    if id == replacement.id { return self.full(replacement) }
+                    return self.full(self.older)
+                },
+                generate: { pending }))
+        let run = Task { await model.run() }
+        while model.state != .loaded { await Task.yield() }
+        #expect(!model.canGenerate)
+        while !model.canGenerate { await Task.yield() }
+        run.cancel()
+        await run.value
+        #expect(historyReads >= 2)
+        #expect(model.versions.map(\.id) == [replacement.id, older.id])
+        #expect(model.shown == full(replacement))
+        #expect(model.canGenerate)
     }
 }

@@ -64,7 +64,7 @@ import Observation
     @ObservationIgnored let pollInterval: Duration
     @ObservationIgnored private let requests: Requests
     @ObservationIgnored private var current: Task<Void, Never>?
-    @ObservationIgnored private var poll: Task<Void, Never>?
+    @ObservationIgnored private var poll: Task<Bool, Never>?
 
     public init(pollInterval: Duration = .seconds(4), requests: Requests) {
         self.pollInterval = pollInterval
@@ -126,24 +126,12 @@ import Observation
             return
         }
         shown = version
-        await fetchShown { [weak self] problem in
-            if problem == .notFound {
-                Task { @MainActor [weak self] in await self?.load() }
-            } else {
-                self?.requestFailed(problem)
-            }
-        }
+        await fetchShownOrReload()
     }
 
     /// Reads the version on screen again, e.g. after opening it failed.
     public func retryShown() async {
-        await fetchShown { [weak self] problem in
-            if problem == .notFound {
-                Task { @MainActor [weak self] in await self?.load() }
-            } else {
-                self?.requestFailed(problem)
-            }
-        }
+        await fetchShownOrReload()
     }
 
     /// Asks for a new version (also the retry after a failed one) and shows it.
@@ -160,27 +148,43 @@ import Observation
     private func pollPending(_ id: UUID) async {
         poll?.cancel()
         let requests = requests
-        let task = Task { @MainActor [weak self] in
+        let task = Task { @MainActor [weak self] () -> Bool in
             do {
                 let version = try await requests.version(id)
-                guard !Task.isCancelled, let self, self.versions.contains(where: { $0.id == id }) else { return }
+                guard !Task.isCancelled, let self, self.versions.contains(where: { $0.id == id }) else { return false }
                 self.update(version)
+                return false
             } catch {
-                guard !(Task.isCancelled || error is CancellationError), let self else { return }
+                guard !(Task.isCancelled || error is CancellationError), let self else { return false }
                 let problem = error as? OverallAnalysisProblem ?? .unavailable
                 if problem == .healthConsentRequired {
                     self.state = .healthConsentRequired
                 } else if problem == .notFound {
-                    await self.load()
+                    return true
                 }
+                return false
             }
         }
         poll = task
-        await withTaskCancellationHandler {
+        let shouldReload = await withTaskCancellationHandler {
             await task.value
         } onCancel: {
             task.cancel()
         }
+        if poll == task { poll = nil }
+        if shouldReload && !Task.isCancelled { await load() }
+    }
+
+    private func fetchShownOrReload() async {
+        var missing = false
+        await fetchShown { [weak self] problem in
+            if problem == .notFound {
+                missing = true
+            } else {
+                self?.requestFailed(problem)
+            }
+        }
+        if missing && !Task.isCancelled { await load() }
     }
 
     private func fetchShown(fail: @escaping @MainActor (OverallAnalysisProblem) -> Void) async {
