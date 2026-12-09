@@ -187,6 +187,12 @@ describe.skipIf(auth === undefined)('Hevy sync job (e2e, local Supabase, fake He
     hevy.workouts = [PUSH, CORE, older];
     expect(await runHevySync(deps, { userId })).toBe('imported');
     const [push, core, old] = await imported(userId);
+    // Both have an AI analysis (#520): an update in Hevy keeps it, a delete removes it.
+    for (const workout of [push!, core!])
+      await admin.execute(
+        sql`insert into app.workout_analyses (workout_id, user_id, status, text, prompt, model_id, locale)
+            values (${workout.id}, ${userId}, 'ready', 'Good work.', 'workout-analysis@1', 'fixture-model', 'en')`,
+      );
     // The user deletes it in Enduva (any writer takes the sync sequence first).
     await withWorkerTx(worker, userId, async (tx) => {
       await tx.execute(sql`select app.sync_begin()`);
@@ -221,6 +227,10 @@ describe.skipIf(auth === undefined)('Hevy sync job (e2e, local Supabase, fake He
       sql`select count(*)::int as live from app.workout_exercises where workout_id = ${core!.id} and deleted_at is null`,
     );
     expect(rows[0]!.live).toBe(0);
+    const { rows: analyses } = await admin.execute<{ workout_id: string }>(
+      sql`select workout_id from app.workout_analyses where user_id = ${userId}`,
+    );
+    expect(analyses).toEqual([{ workout_id: push!.id }]);
   });
 
   it('records a refused key, retries Hevy being down, and skips a user without a connection', async () => {

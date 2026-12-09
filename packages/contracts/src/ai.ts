@@ -31,6 +31,10 @@ export const ActivityAnalysis = z
   .meta({ id: 'ActivityAnalysis' });
 export type ActivityAnalysis = z.output<typeof ActivityAnalysis>;
 
+/** The AI analysis of a strength workout (#520): the same states and fields as an activity's. */
+export const WorkoutAnalysis = ActivityAnalysis.meta({ id: 'WorkoutAnalysis' });
+export type WorkoutAnalysis = z.output<typeof WorkoutAnalysis>;
+
 // AI routine generation (task 2.11): a goal in a few choices becomes a weekly program of routines, validated against
 // the exercise library and volume limits on the server. Nothing is saved: the client saves the drafts it keeps.
 

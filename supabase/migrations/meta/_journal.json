@@ -610,6 +610,20 @@
       "when": 1796823679434,
       "tag": "20261209134119_overall_analyses_security",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1796825664788,
+      "tag": "20261209141424_workout_analysis",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796825665249,
+      "tag": "20261209141425_workout_analysis_security",
+      "breakpoints": true
     }
   ]
 }

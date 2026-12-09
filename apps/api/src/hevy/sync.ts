@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { type Database, type Transaction, withWorkerScanTx, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
+import { removeWorkoutAnalysis } from '../ai/training/workout-analysis.js';
 import { withHealthDataConsent } from '../consent/consent.js';
 import { tombstoneChildren } from '../strength/entities.js';
 import { refreshWorkoutLoad } from '../training-load/workout-load.js';
@@ -285,6 +286,7 @@ export async function deleteWorkout(tx: Transaction, hevyWorkoutId: string): Pro
   );
   if ((rowCount ?? 0) === 0) return;
   await tombstoneChildren(tx, { workoutId });
+  await removeWorkoutAnalysis(tx, workoutId);
   await refreshWorkoutLoad(tx, workoutId);
 }
 

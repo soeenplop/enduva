@@ -2,6 +2,7 @@ import { RoutineData, RoutineFolderData, WorkoutData, WorkoutExerciseData, Worko
 import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
+import { queueWorkoutAnalysisOnIngest, removeWorkoutAnalysis } from '../ai/training/workout-analysis.js';
 import { hasActiveConsent } from '../consent/consent.js';
 import type { SyncEntity } from '../sync/entity.js';
 import { refreshWorkoutLoad } from '../training-load/workout-load.js';
@@ -114,7 +115,10 @@ export const workoutEntity: SyncEntity = {
   columns: WORKOUT_COLUMNS,
   ...healthData,
   afterApply: async (tx, row) => {
-    if (row.deleted_at !== null) await tombstoneChildren(tx, { workoutId: row.id });
+    if (row.deleted_at !== null) {
+      await tombstoneChildren(tx, { workoutId: row.id });
+      await removeWorkoutAnalysis(tx, row.id);
+    }
     await refreshWorkoutLoad(tx, row.id);
   },
 };
@@ -145,3 +149,20 @@ export const STRENGTH_ENTITIES: readonly SyncEntity[] = [
   workoutExerciseEntity,
   workoutSetEntity,
 ];
+
+/**
+ * `STRENGTH_ENTITIES` with a workout that also queues its AI analysis once it is finished (#520), for when AI is
+ * configured: with `quota`, the user's `AI_DAILY_QUOTA`.
+ */
+export const analysedStrengthEntities = (quota: number): readonly SyncEntity[] =>
+  STRENGTH_ENTITIES.map((entity) =>
+    entity !== workoutEntity
+      ? entity
+      : {
+          ...workoutEntity,
+          afterApply: async (tx, row) => {
+            await workoutEntity.afterApply?.(tx, row);
+            if (row.deleted_at === null) await queueWorkoutAnalysisOnIngest(tx, row.id, quota);
+          },
+        },
+  );

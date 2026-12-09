@@ -133,6 +133,7 @@ describe('schema app', () => {
       'vo2max_estimates',
       'vo2max_readings',
       'water_entries',
+      'workout_analyses',
       'workout_exercises',
       'workout_load',
       'workout_load_backfill',
@@ -427,6 +428,7 @@ describe('runtime role grants', () => {
       'enduva_api DELETE privacy_zones(*)',
       'enduva_api DELETE user_thresholds(*)',
       'enduva_api DELETE vo2max_estimates(*)',
+      'enduva_api DELETE workout_analyses(*)',
       'enduva_api INSERT account_deletions(user_id)',
       'enduva_api INSERT activities(avg_cadence, avg_heart_rate, avg_speed_mps, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title, user_id)',
       'enduva_api INSERT activity_analyses(activity_id, requested_at, status, user_id)',
@@ -465,6 +467,7 @@ describe('runtime role grants', () => {
       'enduva_api INSERT vo2max_estimates(activity_id, activity_version, computed_at, method, user_id, value)',
       'enduva_api INSERT vo2max_readings(external_id, id, measured_at, source, time_zone, user_id, value)',
       'enduva_api INSERT water_entries(amount_ml, date, id, user_id)',
+      'enduva_api INSERT workout_analyses(requested_at, status, user_id, workout_id)',
       'enduva_api INSERT workout_exercises(exercise_id, id, notes, sort_order, superset_group, user_id, workout_id)',
       'enduva_api INSERT workout_load(computed_at, intensity_factor, load_value, local_date, method, user_id, workout_id, workout_version)',
       'enduva_api INSERT workout_sets(completed_at, distance_m, duration_s, id, kind, reps, rir, rpe, sort_order, user_id, weight_kg, workout_exercise_id)',
@@ -520,6 +523,7 @@ describe('runtime role grants', () => {
       'enduva_api SELECT vo2max_estimates(*)',
       'enduva_api SELECT vo2max_readings(*)',
       'enduva_api SELECT water_entries(*)',
+      'enduva_api SELECT workout_analyses(*)',
       'enduva_api SELECT workout_exercises(*)',
       'enduva_api SELECT workout_load(*)',
       'enduva_api SELECT workout_sets(*)',
@@ -556,6 +560,7 @@ describe('runtime role grants', () => {
       'enduva_api UPDATE vo2max_estimates(activity_version, computed_at, method, value)',
       'enduva_api UPDATE vo2max_readings(deleted_at, external_id, measured_at, source, time_zone, value)',
       'enduva_api UPDATE water_entries(amount_ml, date, deleted_at)',
+      'enduva_api UPDATE workout_analyses(completed_at, locale, model_id, prompt, requested_at, status, text)',
       'enduva_api UPDATE workout_exercises(deleted_at, exercise_id, notes, sort_order, superset_group, workout_id)',
       'enduva_api UPDATE workout_load(computed_at, intensity_factor, load_value, local_date, method, workout_version)',
       'enduva_api UPDATE workout_sets(completed_at, deleted_at, distance_m, duration_s, kind, reps, rir, rpe, sort_order, weight_kg, workout_exercise_id)',
@@ -576,6 +581,7 @@ describe('runtime role grants', () => {
       'enduva_worker DELETE vo2max_estimates(*)',
       'enduva_worker DELETE vo2max_readings(*)',
       'enduva_worker DELETE water_entries(*)',
+      'enduva_worker DELETE workout_analyses(*)',
       'enduva_worker DELETE workout_exercises(*)',
       'enduva_worker DELETE workout_load_backfill(*)',
       'enduva_worker DELETE workout_sets(*)',
@@ -597,6 +603,7 @@ describe('runtime role grants', () => {
       'enduva_worker INSERT training_load_recompute(from_date, requested_at, user_id)',
       'enduva_worker INSERT user_thresholds(css_mps, hr_max, hr_rest, lthr, source, threshold_speed_mps, user_id, valid_from)',
       'enduva_worker INSERT vo2max_estimates(activity_id, activity_version, computed_at, method, user_id, value)',
+      'enduva_worker INSERT workout_analyses(requested_at, status, user_id, workout_id)',
       'enduva_worker INSERT workout_exercises(exercise_id, id, notes, sort_order, superset_group, user_id, workout_id)',
       'enduva_worker INSERT workout_load(computed_at, intensity_factor, load_value, local_date, method, user_id, workout_id, workout_version)',
       'enduva_worker INSERT workout_sets(completed_at, distance_m, duration_s, id, kind, reps, rpe, sort_order, user_id, weight_kg, workout_exercise_id)',
@@ -653,6 +660,7 @@ describe('runtime role grants', () => {
       'enduva_worker SELECT vo2max_estimates(*)',
       'enduva_worker SELECT vo2max_readings(*)',
       'enduva_worker SELECT water_entries(*)',
+      'enduva_worker SELECT workout_analyses(*)',
       'enduva_worker SELECT workout_exercises(*)',
       'enduva_worker SELECT workout_load(*)',
       'enduva_worker SELECT workout_load_backfill(*)',
@@ -680,6 +688,7 @@ describe('runtime role grants', () => {
       'enduva_worker UPDATE user_settings(health_sync, notification_prefs, theme, week_start)',
       'enduva_worker UPDATE user_thresholds(css_mps, hr_max, hr_rest, lthr, threshold_speed_mps)',
       'enduva_worker UPDATE vo2max_estimates(activity_version, computed_at, method, value)',
+      'enduva_worker UPDATE workout_analyses(completed_at, locale, model_id, prompt, requested_at, status, text)',
       'enduva_worker UPDATE workout_exercises(deleted_at)',
       'enduva_worker UPDATE workout_load(computed_at, intensity_factor, load_value, local_date, method, workout_version)',
       'enduva_worker UPDATE workout_sets(deleted_at)',
@@ -708,7 +717,7 @@ describe('runtime role grants', () => {
     expect(rows).toEqual([]);
   });
 
-  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports, expired sync log rows, threshold overrides, privacy zones, revoked shares, custom exercises, Hevy connections, nutrition goals, medication periods, Watch link codes, done load recomputes and workout-load backfills, stale VO2max estimates, activity analyses and failed or dropped overall analyses', async () => {
+  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports, expired sync log rows, threshold overrides, privacy zones, revoked shares, custom exercises, Hevy connections, nutrition goals, medication periods, Watch link codes, done load recomputes and workout-load backfills, stale VO2max estimates, activity and workout analyses, and failed or dropped overall analyses', async () => {
     const rows = await query(
       sql`select c.relname::text as table, r.role from pg_class c, unnest(array['enduva_api', 'enduva_worker']) r(role)
           where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p')
@@ -766,6 +775,9 @@ describe('runtime role grants', () => {
       { table: 'vo2max_readings', role: 'enduva_worker' },
       // The sync purge of expired tombstones, limited by a restrictive policy (diary_security migration).
       { table: 'water_entries', role: 'enduva_worker' },
+      // A deleted workout's analysis, a regenerate and a dropped analysis job (workout_analysis_security migration).
+      { table: 'workout_analyses', role: 'enduva_api' },
+      { table: 'workout_analyses', role: 'enduva_worker' },
       // The sync purge of expired tombstones, limited by a restrictive policy (strength_security migration).
       { table: 'workout_exercises', role: 'enduva_worker' },
       // The recompute job removing a workout backfill marker it has worked (…_backfill_security migration).
