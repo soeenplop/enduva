@@ -28,6 +28,8 @@ const QUOTA = 3;
 describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)', () => {
   let app: NestExpressApplication;
   let unconfigured: NestExpressApplication;
+  /** Storage refuses every signed upload URL, as in an outage. */
+  let signingDown: NestExpressApplication;
   let admin: Database;
   let worker: Database;
   let storage: Storage;
@@ -51,10 +53,14 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
     worker = createDatabase({ connectionString: WORKER_URL, max: 2 });
     storage = supabaseStorage(supabaseUrl, auth.secretKey);
+    signingDown = await createTestApp(env, {
+      models,
+      storage: { ...storage, signUpload: () => Promise.reject(new StorageError(503)) },
+    });
   });
 
   afterAll(async () => {
-    await Promise.all([app?.close(), unconfigured?.close()]);
+    await Promise.all([app?.close(), unconfigured?.close(), signingDown?.close()]);
     for (const userId of users) await deleteUserObjects(storage, userId).catch(() => undefined);
     await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
     await Promise.all([admin?.$client.end(), worker?.$client.end()]);
@@ -401,6 +407,37 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     const retried = AiRecognitionUpload.parse((await create(photoUser, { id: photoId, photo: true })).body);
     expect(retried.recognition.status).toBe('awaiting_upload');
     expect(retried.upload?.url).toBeDefined();
+  });
+
+  it('answers a retry without an upload URL only once the photo is in Storage', async () => {
+    const user = await newUser('health_data', 'ai_nutrition');
+    const id = crypto.randomUUID();
+    const first = AiRecognitionUpload.parse((await create(user, { id, photo: true })).body);
+    // Signing fails before the photo arrived: an outage to retry, not a sign to submit.
+    const outage = await create(user, { id, photo: true }, signingDown);
+    expect(outage.status).toBe(503);
+    expect(Problem.parse(outage.body).code).toBe('storage_unavailable');
+
+    const put = await fetch(first.upload!.url, {
+      method: 'PUT',
+      body: TEST_PHOTO,
+      headers: { 'content-type': 'image/jpeg' },
+    });
+    expect(put.status).toBe(200);
+    const again = await fetch(first.upload!.url, {
+      method: 'PUT',
+      body: TEST_PHOTO,
+      headers: { 'content-type': 'image/jpeg' },
+    });
+    // What iOS takes as "uploaded by an attempt whose answer was lost".
+    expect(again.status).toBe(400);
+    expect(await again.json()).toMatchObject({ error: 'Duplicate' });
+    // Uploaded: Storage refuses a second URL, and the retry goes on to submit.
+    for (const on of [app, signingDown]) {
+      const retried = AiRecognitionUpload.parse((await create(user, { id, photo: true }, on)).body);
+      expect(retried.recognition.status).toBe('awaiting_upload');
+      expect(retried.upload).toBeUndefined();
+    }
   });
 
   it('is its owner’s only, and unavailable without a provider', async () => {

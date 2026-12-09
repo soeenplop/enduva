@@ -86,12 +86,14 @@ export class AiRecognitionsController {
 
   /**
    * The recognition, and a fresh signed upload URL while it awaits its photo. On a replay the photo may be uploaded
-   * already, so Storage can refuse a new URL for it: then there is none, and the client submits.
+   * already, so Storage refuses a new URL for it: then there is none, and the client submits. Without the photo in
+   * Storage, a refused URL is an outage worth a retry, never a reason to submit.
    */
   private async withUpload(row: RecognitionRow, replay = false): Promise<AiRecognitionUpload> {
     if (row.status !== 'awaiting_upload') return { recognition: recognitionView(row) };
-    const url = await this.storage!.signUpload(MEAL_PHOTO_BUCKET, mealPhotoPath(row.user_id, row.id)).catch(() => {
-      if (replay) return undefined;
+    const path = mealPhotoPath(row.user_id, row.id);
+    const url = await this.storage!.signUpload(MEAL_PHOTO_BUCKET, path).catch(async () => {
+      if (replay && (await this.photoUploaded(path))) return undefined;
       throw new ProblemException('storage_unavailable');
     });
     if (url === undefined) return { recognition: recognitionView(row) };
@@ -99,6 +101,13 @@ export class AiRecognitionsController {
       recognition: recognitionView(row),
       upload: { url, maxBytes: AI_RECOGNITION_MAX_PHOTO_BYTES, contentTypes: [...MEAL_PHOTO_TYPES] },
     };
+  }
+
+  /** Whether the photo is in Storage; false when Storage can't tell. */
+  private async photoUploaded(path: string): Promise<boolean> {
+    const photo = await this.storage!.open(MEAL_PHOTO_BUCKET, path).catch(() => undefined);
+    await photo?.cancel();
+    return photo !== undefined;
   }
 
   @Get(':id')
