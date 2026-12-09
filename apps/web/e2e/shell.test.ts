@@ -41,7 +41,16 @@ describe('web app shell', () => {
     expect(await lang(page)).toBe('en');
     expect(await heading(page)).toBe('Welcome to Enduva');
 
-    await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Deutsch' }).click()]);
+    await page.waitForLoadState('networkidle');
+    const english = page.getByRole('button', { name: 'English' });
+    const german = page.getByRole('button', { name: 'Deutsch' });
+    expect(await english.getAttribute('aria-pressed')).toBe('true');
+    await english.click();
+    expect(await english.isEnabled()).toBe(true);
+    expect(await german.isEnabled()).toBe(true);
+    expect(await lang(page)).toBe('en');
+
+    await Promise.all([page.waitForEvent('load'), german.click()]);
     expect(await lang(page)).toBe('de');
     expect(await heading(page)).toBe('Willkommen bei Enduva');
     expect(await page.getByRole('button', { name: 'Deutsch' }).getAttribute('aria-pressed')).toBe('true');
