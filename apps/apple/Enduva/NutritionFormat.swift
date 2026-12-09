@@ -34,19 +34,19 @@ enum NutritionFormat {
     /// Grams or millilitres with up to one decimal, e.g. "12.5".
     static func amount(_ value: Double?) -> String { (value ?? 0).formatted(.number.precision(.fractionLength(0...1))) }
 
-    /// A value as typed into a field: no grouping, up to two decimals (or 1–2 significant digits for tiny positive
-    /// values so counts like `1/250` don't display as `"0"`).
+    /// A value as typed into a field: no grouping, up to two decimals (or 1–2 significant digits for positive
+    /// values below 0.01 so counts like `1/200` don't display as `"0"`).
     static func input(_ value: Double, locale: Locale = .current) -> String {
-        if value > 0 && value < 0.005 {
+        if value > 0 && value < 0.01 {
             return value.formatted(.number.grouping(.never).precision(.significantDigits(1...2)).locale(locale))
         }
         return value.formatted(.number.grouping(.never).precision(.fractionLength(0...2)).locale(locale))
     }
 
     /// Serving count with up to two decimals (e.g. "0.25", "0.5", "1", "2"), or 1–2 significant digits for positive
-    /// counts below 0.005 so tiny counts like `1/250` never render as `"0"`.
+    /// counts below 0.01 so tiny counts like `1/200` never render as `"0"`.
     static func servingCount(_ value: Double, locale: Locale = .current) -> String {
-        if value > 0 && value < 0.005 {
+        if value > 0 && value < 0.01 {
             return value.formatted(.number.precision(.significantDigits(1...2)).locale(locale))
         }
         return value.formatted(.number.precision(.fractionLength(0...2)).locale(locale))
