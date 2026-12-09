@@ -37,7 +37,11 @@ function NavLink({
   to,
   icon,
   label,
-}: Readonly<{ to: '/' | '/endurance' | '/strength' | '/nutrition' | '/profile'; icon: IconName; label: string }>) {
+}: Readonly<{
+  to: '/' | '/endurance' | '/strength' | '/nutrition' | '/analysis' | '/profile';
+  icon: IconName;
+  label: string;
+}>) {
   return (
     <li>
       <Link
@@ -81,6 +85,7 @@ export function AppNavItems() {
       <NavLink to="/endurance" icon="directionsRun" label={m.nav_endurance()} />
       <NavLink to="/strength" icon="fitnessCenter" label={m.nav_strength()} />
       <NavLink to="/nutrition" icon="restaurant" label={m.nav_nutrition()} />
+      <NavLink to="/analysis" icon="description" label={m.nav_analysis()} />
       <Soon icon="calendarMonth" label={m.nav_week()} />
       <NavLink to="/profile" icon="settings" label={m.nav_account()} />
     </>
