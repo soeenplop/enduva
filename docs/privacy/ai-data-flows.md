@@ -58,6 +58,38 @@ output twice, or a provider error) may leave no row.
 - **Stored:** the text in `app.activity_analyses` with the prompt version, model and language. It is removed with its
   activity and the account, and included in the data export.
 
+## Strength workout analysis (#520)
+
+- **Consent:** as the post-activity analysis: `health_data` + `ai_coach`, checked (rows locked) before the worker
+  reads any of the workout's data, and again right before the call. Nutrition, medication and the weight goal
+  additionally need `ai_nutrition`, checked in the egress transaction.
+- **When:** in the worker, when a workout that started in the last 3 days is first pushed finished, or when the user
+  asks for it (`POST /v1/workouts/{id}/analysis/regenerate`), within the daily AI quota. Only finished workouts.
+- **Sent:** the user's language and these blocks (`apps/api/src/ai/context`), as numbers, fixed-list values and
+  library exercise names only:
+  - **Workout:** duration, working sets, volume, session RPE, load, average and maximum heart rate, energy, the
+    median time between completed sets, and working sets and volume per primary muscle group. Per exercise (at most
+    15, in workout order): the library name in the user's language (`null` for a custom exercise), equipment and
+    primary muscle groups from the library's fixed lists, superset group, warm-up count, up to 8 working sets (weight,
+    reps, duration, RPE, reps in reserve, drop/failure), volume, top weight, estimated 1RM, median time between its
+    sets, and which records (max weight, estimated 1RM, best set volume, max reps) it beat against all earlier
+    workouts, or that it is the first time.
+  - **Progression:** the latest 3 earlier workouts with each exercise (days ago, working sets, top weight, estimated
+    1RM, volume).
+  - **Muscle balance:** working sets per primary muscle group over the 14 days up to and including the workout.
+  - **Recent endurance:** up to 10 activities of the 7 days before (hours before, sport, duration, distance, average
+    heart rate, load).
+  - **Training load, other strength workouts, nutrition (only with `ai_nutrition`), medication (only with
+    `ai_nutrition`, the new category described above) and body:** the same blocks as the post-activity analysis, on
+    the workout's day.
+- **Size:** capped at 16,000 characters. Above it, whole blocks are dropped in a fixed order: body, medication,
+  nutrition, other strength workouts, training load, recent endurance, muscle balance, progression. The workout block
+  always stays.
+- **Not sent:** the workout's title and notes, exercise notes, custom exercise names, start time and time zone,
+  source, routine, HealthKit IDs, and everything listed as not sent for the post-activity analysis.
+- **Stored:** the text in `app.workout_analyses` with the prompt version, model and language. It is removed with its
+  workout and the account, and included in the data export.
+
 ## Routine generation (task 2.11)
 
 - **Consent:** `health_data` + `ai_coach`.
