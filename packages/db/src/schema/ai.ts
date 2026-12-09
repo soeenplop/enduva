@@ -4,8 +4,9 @@ import { boolean, check, foreignKey, index, integer, jsonb, text, timestamp, uui
 import { profiles } from './account.js';
 import { activities } from './activity.js';
 import { app } from './app.js';
+import { workouts } from './strength.js';
 
-// AI (tasks 1.8, 1.9, 3.8a). Row-level security, grants and the worker's scan policy are hand-written SQL in
+// AI (tasks 1.8, 1.9, 3.8a, #520). Row-level security, grants and the worker's scan policy are hand-written SQL in
 // supabase/migrations.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
@@ -61,6 +62,38 @@ export const activityAnalyses = app.table(
       .where(sql`${t.status} = 'pending'`),
     check('activity_analyses_status_check', sql`${t.status} in (${inList(activityAnalysisStatuses)})`),
     check('activity_analyses_ready_check', sql`${t.status} <> 'ready' or ${t.text} is not null`),
+  ],
+);
+
+/**
+ * The AI analysis of a strength workout (#520), like `activity_analyses`: a `pending` row is the worker's queue entry;
+ * `ready` carries the text and the prompt, model and language that produced it. No row: none was requested.
+ */
+export const workoutAnalyses = app.table(
+  'workout_analyses',
+  {
+    workoutId: uuid('workout_id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => profiles.userId, { onDelete: 'cascade' }),
+    status: text('status', { enum: activityAnalysisStatuses }).notNull(),
+    text: text('text'),
+    prompt: text('prompt'),
+    modelId: text('model_id'),
+    locale: text('locale', { enum: ['de', 'en'] }),
+    requestedAt: timestamptz('requested_at').notNull().defaultNow(),
+    completedAt: timestamptz('completed_at'),
+  },
+  (t) => [
+    // The workout of the same user: a foreign key alone is checked without row-level security.
+    foreignKey({ columns: [t.workoutId, t.userId], foreignColumns: [workouts.id, workouts.userId] }).onDelete(
+      'cascade',
+    ),
+    index('workout_analyses_pending_idx')
+      .on(t.requestedAt)
+      .where(sql`${t.status} = 'pending'`),
+    check('workout_analyses_status_check', sql`${t.status} in (${inList(activityAnalysisStatuses)})`),
+    check('workout_analyses_ready_check', sql`${t.status} <> 'ready' or ${t.text} is not null`),
   ],
 );
 

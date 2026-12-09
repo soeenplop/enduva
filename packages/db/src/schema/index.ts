@@ -50,6 +50,7 @@ export {
 export {
   activityAnalyses,
   activityAnalysisStatuses,
+  workoutAnalyses,
   aiRecognitionErrors,
   aiRecognitions,
   aiRecognitionStatuses,
