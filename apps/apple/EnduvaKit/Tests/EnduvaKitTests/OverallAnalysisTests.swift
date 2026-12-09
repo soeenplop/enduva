@@ -164,7 +164,9 @@ import Testing
         #expect(model.versions.first?.status == .ready)
         #expect(model.canGenerate)
     }
+}
 
+extension OverallAnalysisModelTests {
     @Test func keepsPollingPendingVersionWhileViewingAnOlderVersion() async {
         let pending = OverallAnalysisVersion(id: UUID(), status: .pending, requestedAt: Date(timeIntervalSince1970: 20))
         var pendingReads = 0
