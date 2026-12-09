@@ -24,7 +24,7 @@
 	<string>Enduva saves workouts you record with Enduva, and the food, water and weight you log, to Apple Health so they count toward your rings and stay in one place.</string>
 	<!-- The food barcode scanner (3.7b). -->
 	<key>NSCameraUsageDescription</key>
-	<string>Enduva uses the camera to scan food barcodes for your nutrition diary.</string>
+	<string>Enduva uses the camera to scan food barcodes and photograph meals for your nutrition diary.</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

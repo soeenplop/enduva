@@ -85,6 +85,7 @@ struct DeleteAccountButton: View {
             if let account {
                 FoodCache.delete(account: account)
                 HealthNutritionSync.deleteLedger(account: account)
+                RecognitionQueue.delete(account: account)
             }
         case .signedOut: break
         }

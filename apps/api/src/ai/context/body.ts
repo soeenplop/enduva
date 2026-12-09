@@ -1,8 +1,11 @@
 // The body block of an AI context (#520): the weight trend (weekly means), body fat if known, and the weight goal with
 // its pace, so an analysis can compare the trend with the goal. Values only: no measurement times, sources or devices.
+// The goal is part of the nutrition setup, so it is included only with the `ai_nutrition` consent besides the
+// feature's own; load the block in the egress transaction, like the nutrition block (egress.ts).
 import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
+import { hasActiveConsent } from '../../consent/consent.js';
 import { round } from './round.js';
 
 /** Weeks of weight trend. */
@@ -17,11 +20,11 @@ export interface BodyContext {
   readonly latestWeight?: { readonly kg: number; readonly daysAgo: number };
   /** Body fat (%): the latest, and the earliest in the trend's weeks. */
   readonly bodyFat?: { readonly percent: number; readonly daysAgo: number; readonly earlierPercent: N };
-  /** The nutrition goal's direction and pace (kg per week; 0 for `maintain`). */
+  /** The nutrition goal's direction and pace (kg per week; 0 for `maintain`); only with `ai_nutrition`. */
   readonly goal?: { readonly type: string; readonly paceKgPerWeek: number };
 }
 
-/** The body block up to `at` (ISO 8601). Undefined if the user has no weight, body fat or goal. */
+/** The body block up to `at` (ISO 8601). Undefined if the user has no weight, body fat or (included) goal. */
 export async function bodyContext(tx: Transaction, scope: { readonly at: string }): Promise<BodyContext | undefined> {
   const at = sql`${scope.at}::timestamptz`;
   const live = sql`deleted_at is null and measured_at <= ${at}`;
@@ -42,9 +45,12 @@ export async function bodyContext(tx: Transaction, scope: { readonly at: string 
         where ${live} and kind in ('weight', 'body_fat')
         order by kind, measured_at desc`,
   );
-  const { rows: goals } = await tx.execute<{ goal: string; pace: number }>(
-    sql`select goal, pace_kg_per_week::float8 as pace from app.nutrition_goals where user_id = app.current_user_id()`,
-  );
+  const { rows: goals } = (await hasActiveConsent(tx, 'ai_nutrition'))
+    ? await tx.execute<{ goal: string; pace: number }>(
+        sql`select goal, pace_kg_per_week::float8 as pace from app.nutrition_goals
+            where user_id = app.current_user_id()`,
+      )
+    : { rows: [] };
   const weight = last.find((row) => row.kind === 'weight');
   const fat = last.find((row) => row.kind === 'body_fat');
   const goal = goals[0];

@@ -1,7 +1,7 @@
 // The AI activity analysis (task 1.9) against the LOCAL Supabase stack: queued on ingest or on request only with both
 // consents, written by the worker's step (`analyse`) from a recorded fixture in the user's language, dropped when a
-// consent is withdrawn before the call, built with the user's context (strength; nutrition only with `ai_nutrition`,
-// #518), quota-limited (under the user's quota lock), scoped to its owner, and
+// consent is withdrawn before the call, built with the user's context (strength and body weight; nutrition, medication
+// and the weight goal only with `ai_nutrition`, #518, #520), quota-limited (under the user's quota lock), scoped to its owner, and
 // `unavailable` without a provider.
 import { randomUUID } from 'node:crypto';
 
@@ -131,11 +131,11 @@ describe.skipIf(auth === undefined)('AI activity analysis (e2e, local Supabase)'
       status: 'ready',
       text: (JSON.parse(recording().responses[0]!.text) as { analysis: string }).analysis,
       locale: 'de',
-      prompt: 'activity-analysis@2',
+      prompt: 'activity-analysis@3',
       model: 'fixture-model',
     });
     const usage = await admin.execute(sql`select feature, prompt from app.ai_usage where user_id = ${user.userId}`);
-    expect(usage.rows).toEqual([{ feature: 'activity_analysis', prompt: 'activity-analysis@2' }]);
+    expect(usage.rows).toEqual([{ feature: 'activity_analysis', prompt: 'activity-analysis@3' }]);
 
     // Regenerating queues it again, once, however often it is asked.
     expect((await regenerate(user, id)).body).toMatchObject({ status: 'pending' });
@@ -226,6 +226,57 @@ describe.skipIf(auth === undefined)('AI activity analysis (e2e, local Supabase)'
     for (const text of ['Secret leg day', 'Knee felt odd', 'porridge', 'Morning run', 'Felt good', 'Apple Watch'])
       expect(prompts[0]).not.toContain(text);
   });
+
+  it.each([
+    ['with', ['health_data', 'ai_coach', 'ai_nutrition']],
+    ['without', ['health_data', 'ai_coach']],
+  ] as const)(
+    'sends body weight, and medication and the weight goal only %s ai_nutrition (#520)',
+    async (_, purposes) => {
+      const user = await newUser(...purposes);
+      await admin.transaction(async (tx) => {
+        await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: user.userId })}, true)`);
+        await tx.execute(
+          sql`insert into app.body_metrics (id, user_id, kind, value, measured_at, time_zone, source)
+            values (gen_random_uuid(), ${user.userId}, 'weight', 80.4, now() - interval '2 days', 'Europe/Berlin',
+                    'manual')`,
+        );
+      });
+      await admin.execute(
+        sql`insert into app.nutrition_goals (user_id, goal, pace_kg_per_week, activity_level, dynamic_mode)
+          values (${user.userId}, 'lose', 0.5, 'moderate', 'off')`,
+      );
+      await admin.execute(
+        sql`insert into app.medication_periods (user_id, substance, custom_substance, start_date, dose_amount, dose_unit,
+                                              frequency, effect, effect_value)
+          values (${user.userId}, 'other', 'Secret pill', current_date - 30, 1.5, 'mg', 'daily', 'percent', -10)`,
+      );
+      const id = await push(user);
+      const { model, prompts } = capture();
+      expect((await work(user, id, model as never)).outcome).toBe('ready');
+      const input = JSON.parse(prompts[0]!.slice(prompts[0]!.indexOf('\n{') + 1)) as Record<string, unknown>;
+      expect(input['body']).toMatchObject({ latestWeight: { kg: 80.4, daysAgo: 1 }, weightWeeks: [{ kg: 80.4 }] });
+      if (purposes.length === 3) {
+        expect(input['body']).toMatchObject({ goal: { type: 'lose', paceKgPerWeek: 0.5 } });
+        expect(input['medication']).toEqual([
+          {
+            substance: 'other',
+            dose: 1.5,
+            doseUnit: 'mg',
+            frequency: 'daily',
+            startedDaysAgo: expect.any(Number),
+            endedDaysAgo: null,
+            kcalEffect: 'percent',
+            kcalEffectValue: -10,
+          },
+        ]);
+      } else {
+        expect(input['body']).not.toHaveProperty('goal');
+        expect(input).not.toHaveProperty('medication');
+      }
+      expect(prompts[0]).not.toContain('Secret pill');
+    },
+  );
 
   it('queues an older activity only on request', async () => {
     const user = await newUser('health_data', 'ai_coach');

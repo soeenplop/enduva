@@ -95,7 +95,7 @@ describe('active-energy block', () => {
 });
 
 describe('body block', () => {
-  it('gives the weight trend, latest weight, body fat and goal', async () => {
+  it('gives the weight trend, latest weight, body fat and, with ai_nutrition, the goal', async () => {
     const tx = fakeTx(
       [
         { weeks_ago: 0, kg: 81.24 },
@@ -105,6 +105,7 @@ describe('body block', () => {
         { kind: 'body_fat', value: 18.04, days_ago: 3, earlier: 19.2 },
         { kind: 'weight', value: 81.1, days_ago: 1, earlier: 82.5 },
       ],
+      [{}],
       [{ goal: 'lose', pace: 0.5 }],
     );
     expect(await bodyContext(tx, { at })).toEqual({
@@ -118,8 +119,14 @@ describe('body block', () => {
     });
   });
 
+  it('leaves out the goal without ai_nutrition, reading none', async () => {
+    const tx = fakeTx([], [{ kind: 'weight', value: 81.1, days_ago: 1, earlier: null }], []);
+    expect(await bodyContext(tx, { at })).toEqual({ latestWeight: { kg: 81.1, daysAgo: 1 } });
+    expect(tx.statements).toBe(3);
+  });
+
   it('is undefined without any body data or goal', async () => {
-    expect(await bodyContext(fakeTx([], [], []), { at })).toBeUndefined();
+    expect(await bodyContext(fakeTx([], [], [{}], []), { at })).toBeUndefined();
   });
 });
 

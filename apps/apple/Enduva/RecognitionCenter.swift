@@ -1,0 +1,126 @@
+import EnduvaKit
+import Foundation
+import Observation
+
+/// AI meal recognition in the diary (task 3.8d): starts a recognition from a photo and/or a description, keeps it in
+/// the device's queue while offline (`RecognitionQueue`), polls and answers it, and logs the confirmed items through
+/// the diary and its outbox.
+@MainActor @Observable
+final class RecognitionCenter {
+    enum Start {
+        /// Stored; sent, or waiting for a connection.
+        case started(RecognitionRequest)
+        /// The health-data or AI nutrition consent isn't given: nothing was stored.
+        case consentRequired
+        case failed
+    }
+
+    /// Requests not confirmed or discarded yet, oldest first: waiting for a connection, refused, or sent.
+    private(set) var requests: [RecognitionRequest] = []
+
+    @ObservationIgnored let nutrition: NutritionModel
+    @ObservationIgnored private let queue: RecognitionQueue
+    @ObservationIgnored private let remote: any RecognitionRemote
+    /// Allowed while the session is active and both consents a recognition needs are given (health data, AI
+    /// nutrition); withdrawn only once a loaded consent says so.
+    @ObservationIgnored private let access: @MainActor () -> RecognitionAccess
+    /// Reads the consents again while they are unknown (they failed to load offline), before the queue is sent.
+    @ObservationIgnored private let reloadUnknownConsents: @MainActor () async -> Void
+
+    init(
+        nutrition: NutritionModel, queue: RecognitionQueue, remote: any RecognitionRemote,
+        access: @escaping @MainActor () -> RecognitionAccess,
+        reloadUnknownConsents: @escaping @MainActor () async -> Void = {}
+    ) {
+        self.nutrition = nutrition
+        self.queue = queue
+        self.remote = remote
+        self.access = access
+        self.reloadUnknownConsents = reloadUnknownConsents
+    }
+
+    private var isAllowed: Bool { access() == .allowed }
+
+    func load() async { requests = await queue.all() }
+
+    /// Once a consent is known to be withdrawn, requests not sent yet are deleted with their photos; sent ones stay
+    /// to review (their photos are gone already). While the consents are unknown (loading, or offline) they wait.
+    /// Runs before every send.
+    func enforceConsent() async {
+        guard access() == .withdrawn else { return }
+        await queue.dropUnsent()
+        await load()
+    }
+
+    /// Deletes the queue and its photos: the session ended.
+    func close() async {
+        await queue.close()
+        requests = []
+    }
+
+    /// Sends what waits for a connection; runs on appear, on reconnect, in the foreground and when a consent changes.
+    func sendQueued() async {
+        if access() == .unknown { await reloadUnknownConsents() }
+        await enforceConsent()
+        guard isAllowed else { return }
+        await queue.sendAll(via: remote)
+        await load()
+    }
+
+    /// Stores the request on the device first, then tries to send it.
+    func start(text: String?, photo: Data?, meal: DiaryMeal, date: String) async -> Start {
+        guard isAllowed else { return .consentRequired }
+        guard let request = try? await queue.enqueue(text: text, photo: photo, meal: meal, date: date) else {
+            return .failed
+        }
+        let sent = await queue.send(request.id, via: remote)
+        await load()
+        return sent.map(Start.started) ?? .failed
+    }
+
+    func retry(_ id: UUID) async -> RecognitionRequest? {
+        await enforceConsent()
+        guard isAllowed else { return nil }
+        await queue.retry(id)
+        let sent = await queue.send(id, via: remote)
+        await load()
+        return sent
+    }
+
+    func discard(_ id: UUID) async {
+        await queue.remove(id)
+        await load()
+    }
+
+    func recognition(_ id: String) async throws(RecognitionProblem) -> AiRecognition {
+        try await remote.recognition(id)
+    }
+
+    func answer(_ id: String, _ answers: [AiRecognitionAnswer]) async throws(RecognitionProblem) -> AiRecognition {
+        try await remote.answer(id, answers)
+    }
+
+    /// Logs the kept items to `meal` of the request's day, with the full catalog food where it can be read, and
+    /// forgets the request. False when nothing could be logged.
+    func confirm(
+        _ request: RecognitionRequest, _ recognition: AiRecognition, choices: [String: RecognitionChoice],
+        meal: DiaryMeal
+    ) async -> Bool {
+        let target = RecognitionTarget(meal: meal, date: request.date, source: recognition.source)
+        var entries: [RecognizedEntry] = []
+        for item in recognition.items {
+            guard let choice = choices[item.id], choice.included else { continue }
+            var food: LoggableFood?
+            if let match = RecognitionDraft.match(item, choice), let ref = match.ref,
+                let source = DiaryFoodSource(rawValue: match.source.rawValue)
+            {
+                food = await nutrition.food(source: source, ref: ref)
+            }
+            guard let entry = RecognitionDraft.entry(item, choice, food: food, to: target) else { return false }
+            entries.append(RecognizedEntry(itemId: item.id, entry: entry))
+        }
+        guard await nutrition.logRecognized(recognition, entries) else { return false }
+        await discard(request.id)
+        return true
+    }
+}
