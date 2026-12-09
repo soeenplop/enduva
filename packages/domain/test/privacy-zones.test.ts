@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import {
   decodePolyline,
   distanceToSegmentMetres,
+  encodePolyline,
   haversineMetres,
   isPointInPrivacyZone,
   type LatLng,
@@ -270,5 +271,24 @@ describe('redactRoute', () => {
       [antiPoints[0], antiPoints[1]],
       [antiPoints[2], antiPoints[3]],
     ]);
+  });
+
+  test('splits a nearly antipodal edge that crosses a zone only after polyline rounding', () => {
+    const zone: PrivacyZoneArea = { centerLat: 0, centerLng: 90, radiusM: 100 };
+    const start: LatLng = [0, 0];
+    const end: LatLng = [0.000004, 179.99999];
+    const before: LatLng = [0, -0.01];
+    const after: LatLng = [0, 179.99];
+    const [roundedStart, roundedEnd] = decodePolyline(encodePolyline([start, end]));
+
+    expect(distanceToSegmentMetres([zone.centerLat, zone.centerLng], start, end)).toBeGreaterThan(101);
+    expect(segmentIntersectsPrivacyZone(roundedStart!, roundedEnd!, [zone])).toBe(true);
+
+    const result = redactRoute([before, start, end, after], [zone]);
+    expect(result.segments).toEqual([
+      [before, start],
+      [end, after],
+    ]);
+    expect(result.segmentPolylines).toEqual([encodePolyline([before, start]), encodePolyline([end, after])]);
   });
 });
