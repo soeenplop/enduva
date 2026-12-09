@@ -35,11 +35,15 @@ export interface AiDeps {
   readonly egress?: AiEgress;
 }
 
-export interface AiCall<Input> {
+/**
+ * One run's call. Its input is given, or loaded in the egress transaction once the gate has allowed the call
+ * (`loadInput`): for data whose inclusion depends on a further consent, which is then checked (and locked, see
+ * egress.ts) in the same transaction as the call, so a withdrawal can't slip in between the check and the call.
+ */
+export type AiCall<Input> = {
   readonly userId: string;
-  readonly input: Input;
   readonly locale: AiLocale;
-}
+} & ({ readonly input: Input } | { readonly loadInput: (tx: Transaction) => Promise<Input> });
 
 export type AiOutcome<Output> =
   | {
@@ -72,10 +76,10 @@ export async function runPrompt<Input, Output>(
 ): Promise<AiOutcome<Output>> {
   if (deps.models === undefined) return { status: 'unavailable' };
   const model = deps.models[AI_FEATURES[prompt.feature].model];
-  const messages = prompt.render(call.input, call.locale);
   const egress: AiEgress = deps.egress ?? ((userId, feature, fn) => withAiEgress(deps.db, userId, feature, fn));
   const result = await egress(call.userId, prompt.feature, async (tx) => {
     await tx.execute(sql`select set_config('transaction_timeout', ${`${AI_EGRESS_TX_TIMEOUT_MS}ms`}, true)`);
+    const messages = prompt.render('input' in call ? call.input : await call.loadInput(tx), call.locale);
     const attempts: Attempts = { sent: 0, inputTokens: 0, outputTokens: 0 };
     const record = (modelId: string) =>
       recordUsage(tx, {

@@ -1,75 +1,104 @@
-// The post-activity analysis (task 1.9): a short read of one session, "what went well, what to watch", in the user's
-// language. Input is data-minimised (docs/privacy/ai-data-flows.md): the session's numbers only, no title, notes,
-// route, time of day or account data.
+// The post-activity analysis (task 1.9, #518): a coach's read of one session against the user's history, with 2–3
+// concrete recommendations, in the user's language. Input is data-minimised (docs/privacy/ai-data-flows.md):
+// aggregates only, no title, notes, route, time of day, food names or account data. Its blocks come from the shared
+// context builders (src/ai/context) and fit a hard size cap (`fitToBudget`).
 import * as z from 'zod';
 
+import { fitToBudget } from '../context/budget.js';
+import type { ComparableSession, HistoryWeek, PersonalRecord } from '../context/history.js';
+import type { NutritionContext } from '../context/nutrition.js';
+import type { SessionContext } from '../context/session.js';
+import type { StrengthSession } from '../context/strength.js';
+import type { TrainingLoadContext } from '../context/training-load.js';
 import { definePrompt } from './prompt.js';
 
-/**
- * The sport variants sent to the model: the ones the iOS app and the file import set (HealthKit, FIT sub-sports). Any
- * other `subType` is a client-chosen slug that may be a personal label, so it is never sent.
- */
-export const ANALYSIS_SUB_TYPES: ReadonlySet<string> = new Set([
-  'indoor',
-  'outdoor',
-  'trail',
-  'road',
-  'track',
-  'treadmill',
-  'walking',
-  'mountain',
-  'gravel_cycling',
-  'indoor_cycling',
-  'virtual_activity',
-  'cyclocross',
-  'lap_swimming',
-  'open_water',
-]);
-
-/** Most laps sent: enough to read pacing, bounded for long sessions. */
-export const ANALYSIS_MAX_LAPS = 30;
-
-export interface AnalysisLap {
-  readonly durationS: number;
-  readonly distanceM: number | null;
-  readonly avgHeartRate: number | null;
-  readonly avgSpeedMps: number | null;
+export interface AnalysisContext {
+  readonly session: SessionContext;
+  readonly comparableSessions?: readonly ComparableSession[] | undefined;
+  readonly trainingLoad?: TrainingLoadContext | undefined;
+  readonly strength?: readonly StrengthSession[] | undefined;
+  readonly weeklyHistory?: readonly HistoryWeek[] | undefined;
+  readonly nutrition?: NutritionContext | undefined;
+  readonly personalRecords?: readonly PersonalRecord[] | undefined;
 }
 
-export interface AnalysisInput {
-  readonly sport: string;
-  readonly subType: string | null;
-  readonly durationS: number;
-  readonly movingTimeS: number | null;
-  readonly distanceM: number | null;
-  readonly elevationGainM: number | null;
-  readonly avgHeartRate: number | null;
-  readonly maxHeartRate: number | null;
-  readonly avgSpeedMps: number | null;
-  readonly avgCadence: number | null;
-  readonly energyKcal: number | null;
-  readonly rpe: number | null;
-  /** TSS-equivalent load and its method (ADR-0006), if computed. */
-  readonly load: { readonly value: number; readonly method: string } | null;
-  readonly laps: readonly AnalysisLap[];
+/** The prompt's input: the context within the size cap. */
+export type AnalysisInput = AnalysisContext;
+
+/** What goes first when the context is too large: what the analysis can best do without. `session` always stays. */
+export const ANALYSIS_DROP_ORDER = [
+  'personalRecords',
+  'nutrition',
+  'weeklyHistory',
+  'strength',
+  'trainingLoad',
+  'comparableSessions',
+] as const satisfies readonly (keyof AnalysisContext)[];
+
+/** The input from its blocks: a fixed key order (the same data renders the same request), within the size cap. */
+export function analysisInput(context: AnalysisContext, maxChars?: number): AnalysisInput {
+  const ordered: AnalysisContext = {
+    session: context.session,
+    ...(context.comparableSessions === undefined ? {} : { comparableSessions: context.comparableSessions }),
+    ...(context.trainingLoad === undefined ? {} : { trainingLoad: context.trainingLoad }),
+    ...(context.strength === undefined ? {} : { strength: context.strength }),
+    ...(context.weeklyHistory === undefined ? {} : { weeklyHistory: context.weeklyHistory }),
+    ...(context.nutrition === undefined ? {} : { nutrition: context.nutrition }),
+    ...(context.personalRecords === undefined ? {} : { personalRecords: context.personalRecords }),
+  };
+  return fitToBudget(ordered, ANALYSIS_DROP_ORDER, maxChars).context;
 }
 
 const SYSTEM = {
-  en: `You are an endurance coach. Write a short analysis of one training session from its data, in English:
-what went well and what to watch next time. At most 4 sentences, plain text, no headings or lists. Base every
-statement on the data; if data is missing, don't guess it. No medical advice or diagnoses.`,
-  de: `Du bist Ausdauertrainer. Schreibe eine kurze Analyse einer Trainingseinheit anhand ihrer Daten, auf Deutsch:
-was gut lief und worauf beim nächsten Mal zu achten ist. Höchstens 4 Sätze, Fließtext, keine Überschriften oder
-Listen. Stütze jede Aussage auf die Daten; fehlen Daten, rate sie nicht. Keine medizinischen Ratschläge oder Diagnosen.`,
+  en: `You are an endurance coach. Analyse one training session for the athlete, in English, using the data below.
+The athlete already sees the session's totals (duration, distance, pace, heart rate, elevation, energy) on the
+activity card: don't repeat them. Use them only to compare.
+Write plain text without headings or lists, at most 6 sentences:
+- First, 1–2 sentences on how this session compares with the athlete's history and current state: pace or speed at a
+  similar heart rate compared with similar sessions, heart-rate zones, drift between the halves, pacing across laps, splits
+  or swim sets, training load and form, recent strength work, and nutrition, where the data allows it.
+- Then 2–3 concrete recommendations for the next sessions, each tied to a number in the data.
+Device laps, kilometre splits and swim sets are separate views of the same session: never add them up or compare
+their sums with the total. Only point out a mismatch or an inconsistency if the data clearly shows it. Compare
+nutrition only with the targets given in it, and not for days with few meals logged: the diary may be incomplete. If a block is
+missing, don't mention it and don't guess its content. No medical advice or diagnoses.`,
+  de: `Du bist Ausdauertrainer. Analysiere eine Trainingseinheit für die Sportlerin oder den Sportler, auf Deutsch,
+anhand der Daten unten. Die Gesamtwerte der Einheit (Dauer, Distanz, Pace, Herzfrequenz, Höhenmeter, Energie) stehen
+schon auf der Aktivitätskarte: wiederhole sie nicht. Nutze sie nur zum Vergleich.
+Schreibe Fließtext ohne Überschriften oder Listen, höchstens 6 Sätze:
+- Zuerst 1–2 Sätze dazu, wie sich die Einheit zur bisherigen Historie und zum aktuellen Zustand verhält: Pace oder
+  Tempo bei ähnlicher Herzfrequenz im Vergleich zu ähnlichen Einheiten, Herzfrequenzzonen, Drift zwischen den Hälften,
+  Pacing über Runden, Kilometer-Splits oder Schwimmserien, Trainingsbelastung und Form, Krafttraining der letzten Tage
+  und Ernährung, soweit die Daten es zulassen.
+- Dann 2–3 konkrete Empfehlungen für die nächsten Einheiten, jede mit Bezug auf einen Wert aus den Daten.
+Geräterunden, Kilometer-Splits und Schwimmserien sind getrennte Sichten auf dieselbe Einheit: zähle sie nie zusammen
+und vergleiche ihre Summen nicht mit dem Gesamtwert. Weise nur auf Abweichungen oder Unstimmigkeiten hin, wenn die
+Daten sie eindeutig zeigen. Vergleiche Ernährung nur mit den Zielen, die in den Daten stehen, und nicht für Tage mit
+wenigen erfassten Mahlzeiten: das Tagebuch kann unvollständig sein. Fehlt ein Block, erwähne ihn nicht und rate seinen Inhalt nicht. Keine medizinischen
+Ratschläge oder Diagnosen.`,
 } as const;
+
+/** What the blocks and units mean; the same for both languages, like the data. */
+const LEGEND = `Data (JSON). Units: seconds, metres, m/s, bpm, kg, kcal, grams; load on the TSS scale.
+- session: this session. deviceLaps, kmSplits and swimSets are separate views of it (never add them up);
+  secPer100m is swim pace; heartRateZones.percent is the time share of zones 1-5; drift compares the first and second
+  half, decouplingPercent > 5 means heart rate rose relative to speed; bestEfforts are its best times by distance.
+- comparableSessions: the latest earlier sessions of the same sport within 20 % of its distance.
+- trainingLoad: ctl (fitness), atl (fatigue), tsb (form) by daysBefore this session; vo2max now and 8 weeks earlier;
+  thresholds (hrMax, hrRest, lthr, thresholdSpeedMps, cssMps).
+- strength: strength workouts of the 14 days before, hoursBefore this session, muscles by working sets.
+- weeklyHistory: same-sport volume per week, weeksAgo 0 = the 7 days before; metresPerBeat is efficiency.
+- nutrition: logged daily totals, possibly incomplete (mealsLogged, entries); daysBefore 0 = the session's day,
+  including food after the session; targets are null when none is set.
+- personalRecords: the best earlier times by distance in this sport.`;
 
 export const activityAnalysisPrompt = definePrompt({
   id: 'activity-analysis',
-  version: 1,
+  version: 2,
   feature: 'activity_analysis',
   output: z.object({ analysis: z.string().min(1).max(2000) }),
   render: (input: AnalysisInput, locale) => ({
     system: SYSTEM[locale],
-    prompt: `Session data (SI units: seconds, metres, m/s, bpm):\n${JSON.stringify(input)}`,
+    prompt: `${LEGEND}\n${JSON.stringify(input)}`,
   }),
 });
