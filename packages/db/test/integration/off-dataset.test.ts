@@ -394,6 +394,27 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
             product_quantity: 600,
             product_quantity_unit: 'g',
           },
+          // Full label is validated before the 100-character storage cap is applied.
+          {
+            code: '2999000000482',
+            product_name: 'Ambiguous Over-100-Char Suffix Text Only',
+            quantity: `125 g${' '.repeat(95)}× 4`,
+          },
+          {
+            code: '2999000000499',
+            product_name: 'Ambiguous Over-100-Char Prefix Structured',
+            quantity: `${'a'.repeat(100)} 4 Stück à 125 g`,
+            product_quantity: 125,
+            product_quantity_unit: 'g',
+          },
+          // Estimated-quantity symbol ℮ (U+212E) is accepted like the e suffix.
+          {
+            code: '2999000000505',
+            product_name: 'Estimated Symbol Suffix',
+            quantity: '500 g \u212e',
+            product_quantity: 500,
+            product_quantity_unit: 'g',
+          },
           // Valid normalized multipack totals from OFF (`product_quantity` matches N * item).
           {
             code: '2999000000390',
@@ -443,6 +464,9 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
             '2999000000451',
             '2999000000468',
             '2999000000475',
+            '2999000000482',
+            '2999000000499',
+            '2999000000505',
             '2999000000390',
             '2999000000406',
           ].map(async (b) => ({
@@ -480,6 +504,9 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
       { barcode: '2999000000451', basis: 'ml', servings: [] },
       { barcode: '2999000000468', basis: 'g', servings: [] },
       { barcode: '2999000000475', basis: 'g', servings: [] },
+      { barcode: '2999000000482', basis: 'g', servings: [] },
+      { barcode: '2999000000499', basis: 'g', servings: [] },
+      { barcode: '2999000000505', basis: 'g', servings: ['package 500.00'] },
       { barcode: '2999000000390', basis: 'g', servings: ['portion 125.00', 'package 500.00'] },
       { barcode: '2999000000406', basis: 'ml', servings: ['portion 330.00', 'package 1980.00'] },
     ]);

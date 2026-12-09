@@ -93,10 +93,10 @@ create or replace function app.off_parse_quantity(p_text text, p_basis text) ret
     if p_text is null or v_basis_unit is null then
       return null;
     end if;
-    -- Single quantity in the basis unit family (e.g. "400 g e", "1,5 l", "0.5 kg").
+    -- Single quantity in the basis unit family (e.g. "400 g e", "500 g ℮", "1,5 l", "0.5 kg").
     v_m := regexp_match(
       p_text,
-      '^\s*(?:e\.?\s+)?' || v_num || '\s*' || v_basis_unit || '(?:\s*e\.?)?\s*$',
+      '^\s*(?:[e℮]\.?\s+)?' || v_num || '\s*' || v_basis_unit || '(?:\s*[e℮]\.?)?\s*$',
       'i'
     );
     if v_m is not null then
@@ -106,9 +106,9 @@ create or replace function app.off_parse_quantity(p_text text, p_basis text) ret
       -- Dual mass+volume label with the other family first (e.g. "500 ml (290 g)", "500 ml / 290 g").
       v_m := regexp_match(
         p_text,
-        '^\s*(?:e\.?\s+)?' || v_num || '\s*' || v_other_unit || '(?:\s*e\.?)?\s*(?:\(\s*'
-          || v_num || '\s*' || v_basis_unit || '(?:\s*e\.?)?\s*\)|[,/]\s*'
-          || v_num || '\s*' || v_basis_unit || '(?:\s*e\.?)?)\s*$',
+        '^\s*(?:[e℮]\.?\s+)?' || v_num || '\s*' || v_other_unit || '(?:\s*[e℮]\.?)?\s*(?:\(\s*'
+          || v_num || '\s*' || v_basis_unit || '(?:\s*[e℮]\.?)?\s*\)|[,/]\s*'
+          || v_num || '\s*' || v_basis_unit || '(?:\s*[e℮]\.?)?)\s*$',
         'i'
       );
       if v_m is not null then
@@ -118,9 +118,9 @@ create or replace function app.off_parse_quantity(p_text text, p_basis text) ret
         -- Dual mass+volume label with the basis family first (e.g. "290 g (500 ml)", "290 g / 500 ml").
         v_m := regexp_match(
           p_text,
-          '^\s*(?:e\.?\s+)?' || v_num || '\s*' || v_basis_unit || '(?:\s*e\.?)?\s*(?:\(\s*'
-            || v_num || '\s*' || v_other_unit || '(?:\s*e\.?)?\s*\)|[,/]\s*'
-            || v_num || '\s*' || v_other_unit || '(?:\s*e\.?)?)\s*$',
+          '^\s*(?:[e℮]\.?\s+)?' || v_num || '\s*' || v_basis_unit || '(?:\s*[e℮]\.?)?\s*(?:\(\s*'
+            || v_num || '\s*' || v_other_unit || '(?:\s*[e℮]\.?)?\s*\)|[,/]\s*'
+            || v_num || '\s*' || v_other_unit || '(?:\s*[e℮]\.?)?)\s*$',
           'i'
         );
         if v_m is not null then
@@ -193,9 +193,9 @@ create or replace function app.off_package_amount(
     if v_struct is not null then
       v_m := regexp_match(
         p_text,
-        '^\s*([1-9][0-9]{0,2})\s*[x×*]\s*' || v_num || '\s*' || v_basis_unit || '(?:\s*e\.?)?'
-          || '(?:\s*(?:\(\s*' || v_num || '\s*' || v_basis_unit || '(?:\s*e\.?)?\s*\)|=\s*'
-          || v_num || '\s*' || v_basis_unit || '(?:\s*e\.?)?))?\s*$',
+        '^\s*([1-9][0-9]{0,2})\s*[x×*]\s*' || v_num || '\s*' || v_basis_unit || '(?:\s*[e℮]\.?)?'
+          || '(?:\s*(?:\(\s*' || v_num || '\s*' || v_basis_unit || '(?:\s*[e℮]\.?)?\s*\)|=\s*'
+          || v_num || '\s*' || v_basis_unit || '(?:\s*[e℮]\.?)?))?\s*$',
         'i'
       );
       if v_m is not null then
@@ -239,7 +239,8 @@ create or replace function app.off_normalise(p jsonb) returns jsonb
     v_any text := left(nullif(btrim(regexp_replace(p ->> 'product_name', '\s+', ' ', 'g')), ''), 200);
     v_de text := left(nullif(btrim(regexp_replace(p ->> 'product_name_de', '\s+', ' ', 'g')), ''), 200);
     v_en text := left(nullif(btrim(regexp_replace(p ->> 'product_name_en', '\s+', ' ', 'g')), ''), 200);
-    v_quantity text := left(nullif(btrim(p ->> 'quantity'), ''), 100);
+    v_raw_quantity text := nullif(btrim(p ->> 'quantity'), '');
+    v_quantity text := left(v_raw_quantity, 100);
     v_n jsonb := case when jsonb_typeof(p -> 'nutriments') = 'object' then p -> 'nutriments' else '{}' end;
     v_kcal float8;
     v_kj float8;
@@ -302,7 +303,7 @@ create or replace function app.off_normalise(p jsonb) returns jsonb
     v_package := app.off_package_amount(
       p -> 'product_quantity',
       p ->> 'product_quantity_unit',
-      v_quantity,
+      v_raw_quantity,
       v_basis
     );
     return jsonb_build_object(
