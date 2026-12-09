@@ -30,6 +30,66 @@ import Testing
         return id
     }
 
+    /// The phone pushed the create before attaching, so the Watch binds while its store is still missing the row.
+    private func bindBeforePull(recording: WorkoutRecording = .mirroredFromPhone) async throws -> UUID {
+        let id = try await phone.start(title: "Push", recording: recording)
+        try #require(await phone.engine.sync() == .synced)
+        recorder.startUnbound()
+        try await watch.receiveOnWatch(try await phone.outgoingMessage(attach: id), recorder: recorder)
+        try #require(recorder.isRecording && recorder.workoutId == id)
+        try #require(try await watch.workout(id) == nil)
+        return id
+    }
+
+    @Test(arguments: [WorkoutRecording.mirroredFromPhone, .phoneOnly])
+    func aBoundSessionStopsWhenThePullShowsItCannotSave(_ recording: WorkoutRecording) async throws {
+        let id = try await bindBeforePull(recording: recording)
+        if recording == .mirroredFromPhone {
+            try await phone.finish(id)
+            try await phone.recordHealth(id, RecordedHealth(status: .saved, workoutUUID: .v7()))
+            try #require(await phone.engine.sync() == .synced)
+        }
+
+        try #require(await watch.engine.sync() == .synced)
+        let pulled = try #require(try await watch.workout(id)?.workout)
+        try await watch.settleOnWatch(recorder: recorder)
+
+        #expect(recorder.discarded && !recorder.isRecording && recorder.workoutId == nil)
+        #expect(recorder.endedAt == nil)
+        #expect(try await watch.workout(id)?.workout == pulled)
+        #expect(try await watch.engine.pendingCount() == 0)
+    }
+
+    @Test func aPulledTombstoneStopsASessionBoundBeforeTheWorkoutArrived() async throws {
+        let id = try await bindBeforePull()
+        try await phone.discard(id)
+        try #require(await phone.engine.sync() == .synced)
+        try #require(await watch.engine.sync() == .synced)
+        #expect(try await watch.engine.rowState(WorkoutEntity.self, id: id) == .deleted)
+
+        try await watch.settleOnWatch(recorder: recorder)
+
+        #expect(recorder.discarded && !recorder.isRecording && recorder.workoutId == nil)
+        #expect(recorder.endedAt == nil)
+    }
+
+    @Test func aResyncClearingAWorkoutRowKeepsItsBoundSession() async throws {
+        let id = try await bindBeforePull()
+        try #require(await watch.engine.sync() == .synced)
+        try #require(try await watch.engine.rowState(WorkoutEntity.self, id: id) == .live)
+        try await phone.discard(id)
+        try #require(await phone.engine.sync() == .synced)
+        // The purge expires the Watch's cursor before it has seen a tombstone. The snapshot clears its cache row.
+        await server.purge()
+        try #require(await watch.engine.sync() == .synced)
+        #expect(try await watch.engine.rowState(WorkoutEntity.self, id: id) == .absent)
+
+        try await watch.settleOnWatch(recorder: recorder)
+
+        #expect(recorder.isRecording && recorder.workoutId == id)
+        #expect(!recorder.discarded && recorder.endedAt == nil)
+    }
+
     @Test func aSessionTheIPhoneStartedRecordsItsWorkoutAndSavesWhenTheIPhoneFinishes() async throws {
         let id = try await startOnPhone()
         #expect(recorder.workoutId == id && recorder.isRecording)

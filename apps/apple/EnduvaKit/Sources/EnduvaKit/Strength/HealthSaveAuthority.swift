@@ -16,12 +16,16 @@ public enum HealthSaveAuthority {
         phoneReachable ? .mirroredFromWatch : .watchOnly
     }
 
+    /// Whether a session bound to this workout still has authority to save it.
+    static func canWatchSave(_ workout: WorkoutData) -> Bool {
+        workout.healthkitSaveOwner == .watch && workout.healthkitStatus == .recording
+    }
+
     /// What the Watch does about a workout's Health save. `recording` is whether this Watch's workout session records
     /// it right now.
     public static func watchAction(for workout: WorkoutData, recording: Bool) -> WatchHealthAction {
-        guard workout.healthkitSaveOwner == .watch, workout.healthkitStatus == .recording,
-            let endedAt = workout.endedAt
-        else { return .none }
+        guard canWatchSave(workout) else { return recording ? .discard : .none }
+        guard let endedAt = workout.endedAt else { return .none }
         // Finished (here, or on the iPhone): the session ends at the authoritative end time and saves. Without a
         // session (power loss, failed recovery) the recording is lost, unless its save went through before.
         return recording ? .endAndSave(at: endedAt) : .reportLost
@@ -42,9 +46,11 @@ public enum HealthSaveAuthority {
     }
 }
 
-/// The Watch's next step for a workout it is the save authority of.
+/// The Watch's next step for a workout's Health recording.
 public enum WatchHealthAction: Equatable, Sendable {
     case none
+    /// End the bound session without writing a Health workout.
+    case discard
     /// End this Watch's session at the workout's end time and save the `HKWorkout`.
     case endAndSave(at: Date)
     /// No session records it: report `saved` if this Watch's own save of it is in Health, `lost` otherwise.
