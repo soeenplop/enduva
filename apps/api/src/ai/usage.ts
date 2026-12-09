@@ -23,9 +23,8 @@ export async function recordUsage(tx: Transaction, usage: AiUsageRecord): Promis
 }
 
 /**
- * Whether the transaction's user may queue one more call: their calls of the last 24 hours plus the activity and
- * workout analyses and food
- * recognitions still queued (or a recent one still awaiting its photo) stay below `quota`.
+ * Whether the transaction's user may queue one more call: their calls of the last 24 hours plus the activity, workout
+ * and overall analyses and food recognitions still queued (or a recent one still awaiting its photo) stay below `quota`.
  */
 export async function withinQuota(tx: Transaction, quota: number): Promise<boolean> {
   const { rows } = await tx.execute<{ used: number }>(
@@ -34,6 +33,8 @@ export async function withinQuota(tx: Transaction, quota: number): Promise<boole
              + (select count(*) from app.activity_analyses
                 where user_id = app.current_user_id() and status = 'pending')
              + (select count(*) from app.workout_analyses
+                where user_id = app.current_user_id() and status = 'pending')
+             + (select count(*) from app.overall_analyses
                 where user_id = app.current_user_id() and status = 'pending')
              + (select count(*) from app.ai_recognitions
                 where user_id = app.current_user_id() and (status = 'pending'

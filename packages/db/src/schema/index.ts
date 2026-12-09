@@ -55,6 +55,8 @@ export {
   aiRecognitions,
   aiRecognitionStatuses,
   aiUsage,
+  overallAnalyses,
+  overallAnalysisStatuses,
 } from './ai.js';
 export {
   routineFolders,

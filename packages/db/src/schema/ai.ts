@@ -1,5 +1,16 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, foreignKey, index, integer, jsonb, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 import { profiles } from './account.js';
 import { activities } from './activity.js';
@@ -152,5 +163,46 @@ export const aiRecognitions = app.table(
     check('ai_recognitions_input_check', sql`${t.photo} or ${t.inputText} is not null`),
     check('ai_recognitions_ready_check', sql`${t.status} <> 'ready' or ${t.items} is not null`),
     check('ai_recognitions_failed_check', sql`(${t.status} = 'failed') = (${t.error} is not null)`),
+  ],
+);
+
+export const overallAnalysisStatuses = ['pending', 'ready', 'failed'] as const;
+
+/**
+ * A version of the overall AI analysis (#520): every generation is a new row, so older ones stay viewable. A
+ * `pending` row is the worker's queue entry (at most one per user); `ready` carries the structured output, the input
+ * window it was built from and the prompt, model and language that produced it.
+ */
+export const overallAnalyses = app.table(
+  'overall_analyses',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => profiles.userId, { onDelete: 'cascade' }),
+    status: text('status', { enum: overallAnalysisStatuses }).notNull(),
+    /** The input window: `{ from, to }` (local days) and the context blocks sent and dropped. No user data. */
+    inputSummary: jsonb('input_summary'),
+    /** `{ assessment, risks, focus, training, nutrition }`. */
+    output: jsonb('output'),
+    locale: text('locale', { enum: ['de', 'en'] }),
+    prompt: text('prompt'),
+    modelId: text('model_id'),
+    requestedAt: timestamptz('requested_at').notNull().defaultNow(),
+    completedAt: timestamptz('completed_at'),
+  },
+  (t) => [
+    index('overall_analyses_user_idx').on(t.userId, t.requestedAt),
+    uniqueIndex('overall_analyses_one_pending_key')
+      .on(t.userId)
+      .where(sql`${t.status} = 'pending'`),
+    index('overall_analyses_pending_idx')
+      .on(t.requestedAt)
+      .where(sql`${t.status} = 'pending'`),
+    check('overall_analyses_status_check', sql`${t.status} in (${inList(overallAnalysisStatuses)})`),
+    check(
+      'overall_analyses_ready_check',
+      sql`${t.status} <> 'ready' or (${t.output} is not null and ${t.inputSummary} is not null)`,
+    ),
   ],
 );
