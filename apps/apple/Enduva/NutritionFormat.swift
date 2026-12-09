@@ -24,6 +24,7 @@ enum NutritionFormat {
         case .tablespoon: "nutrition.serving.tablespoon"
         case .teaspoon: "nutrition.serving.teaspoon"
         case .handful: "nutrition.serving.handful"
+        case .package: "nutrition.serving.package"
         }
     }
 
@@ -60,6 +61,7 @@ enum NutritionFormat {
         case .tablespoon: "nutrition.serving.tablespoon"
         case .teaspoon: "nutrition.serving.teaspoon"
         case .handful: "nutrition.serving.handful"
+        case .package: "nutrition.serving.package"
         }
     }
 

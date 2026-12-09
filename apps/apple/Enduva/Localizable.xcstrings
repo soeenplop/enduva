@@ -3656,6 +3656,23 @@
         }
       }
     },
+    "nutrition.serving.package" : {
+      "comment" : "Serving unit.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Package"
+          }
+        }
+      }
+    },
     "nutrition.serving.piece" : {
       "comment" : "Serving unit.",
       "localizations" : {

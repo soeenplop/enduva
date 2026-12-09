@@ -24,7 +24,17 @@ const XLSX_NAME = 'BLS_4_0_Daten_2025_DE.xlsx';
 const SERVINGS = new URL('../seed/bls/servings.json', import.meta.url);
 
 export const QUALIFIERS = ['TR', '<LOD', '<LOQ', '<LOD or <LOQ'];
-export const SERVING_UNITS = ['piece', 'slice', 'portion', 'cup', 'glass', 'tablespoon', 'teaspoon', 'handful'];
+export const SERVING_UNITS = [
+  'piece',
+  'slice',
+  'portion',
+  'cup',
+  'glass',
+  'tablespoon',
+  'teaspoon',
+  'handful',
+  'package',
+];
 /** Components every food must be able to carry; the header must have them. */
 const REQUIRED = ['ENERCC', 'ENERCJ', 'PROT625', 'FAT', 'CHO', 'SUGAR', 'FIBT', 'FASAT', 'NACL'];
 

@@ -13,6 +13,7 @@ export const servingName: Readonly<Record<ServingUnit, () => string>> = {
   tablespoon: m.serving_tablespoon,
   teaspoon: m.serving_teaspoon,
   handful: m.serving_handful,
+  package: m.serving_package,
 };
 
 /** The nutrient rows of a food, in label order, with their unit. Sub-values ("of which") are indented. */

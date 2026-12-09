@@ -19,6 +19,8 @@ const UNREACHABLE = '2999100000030';
 const RATE_LIMITED = '2999100000054';
 const ICE_CREAM = '2999100000061';
 const OIL = '2999100000078';
+const ICE_CREAM_MIXED = '2999100000085';
+const SOLID = '2999100000092';
 const offApi: OffProducts & { calls: string[]; down: boolean } = {
   calls: [],
   down: false,
@@ -68,11 +70,41 @@ const offApi: OffProducts & { calls: string[]; down: boolean } = {
         lang: 'de',
         product_name: 'Rapso Rapsöl',
         quantity: '750 ml',
+        product_quantity: 750,
         product_quantity_unit: 'ml',
         nutrition_data_per: '100g',
         categories_tags: ['en:fats', 'en:vegetable-fats', 'en:vegetable-oils', 'en:rapeseed-oils'],
         last_modified_t: 1796000000,
         nutriments: { 'energy-kcal_100g': 824, fat_100g: 92 },
+      };
+    // Ice cream with mixed volume + gram quantity ("500 ml (290 g)"): g basis, package uses 290 g.
+    if (barcode === ICE_CREAM_MIXED)
+      return {
+        code: ICE_CREAM_MIXED,
+        lang: 'de',
+        product_name: 'High Protein Eis Double Chocolate',
+        quantity: '500 ml (290 g)',
+        product_quantity: 500,
+        product_quantity_unit: 'ml',
+        nutrition_data_per: '100g',
+        categories_tags: ['en:desserts', 'en:ice-creams'],
+        last_modified_t: 1796000000,
+        nutriments: { 'energy-kcal_100g': 132, proteins_100g: 10 },
+      };
+    // Solid food with explicit 30 g portion and 500 g package.
+    if (barcode === SOLID)
+      return {
+        code: SOLID,
+        lang: 'de',
+        product_name: 'Bio Haferflocken',
+        quantity: '500 g',
+        product_quantity: 500,
+        product_quantity_unit: 'g',
+        serving_quantity: 30,
+        serving_quantity_unit: 'g',
+        nutrition_data_per: '100g',
+        last_modified_t: 1796000000,
+        nutriments: { 'energy-kcal_100g': 370, proteins_100g: 13.5 },
       };
     return null;
   },
@@ -218,10 +250,21 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
         brand: 'Ferrero',
         quantity: '400 g e',
         basis: 'g',
+        servings: [{ unit: 'package', grams: 400 }],
         attribution: FOOD_ATTRIBUTIONS.off,
       });
       // OFF has no water value: missing, not 0.
       expect(Food.parse(res.body).nutrients.water).toBeNull();
+      // Seeded beverage (1 L bottle, 250 ml serving) exposes both ml portion and package servings.
+      const cola = await get('/v1/foods/off/5449000054227?locale=en');
+      expect(cola.status).toBe(200);
+      expect(Food.parse(cola.body)).toMatchObject({
+        basis: 'ml',
+        servings: [
+          { unit: 'portion', grams: 250 },
+          { unit: 'package', grams: 1000 },
+        ],
+      });
       expect(offApi.calls).toEqual([]);
     });
 
@@ -234,7 +277,10 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
         locale: 'de',
         name: 'Testmüsli Knusper',
         brand: 'Testmarke',
-        servings: [{ unit: 'portion', grams: 40 }],
+        servings: [
+          { unit: 'portion', grams: 40 },
+          { unit: 'package', grams: 750 },
+        ],
       });
       expect((await get(`/v1/foods/off/${SCANNED}`)).status).toBe(200);
       expect(offApi.calls).toEqual([SCANNED]);
@@ -300,6 +346,7 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
         ref: ICE_CREAM,
         basis: 'g',
         quantity: '500 ml',
+        servings: [],
         nutrients: { energyKcal: 132 },
       });
       expect(offApi.calls).toEqual([ICE_CREAM]);
@@ -331,9 +378,38 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
       expect(Food.parse(refreshed.body)).toMatchObject({
         ref: OIL,
         basis: 'ml',
+        servings: [{ unit: 'package', grams: 750 }],
         nutrients: { energyKcal: 824, fat: 92 },
       });
       expect(offApi.calls).toEqual([OIL]);
+      // Now fresh: second read stays cached without hitting OFF again.
+      expect((await get(`/v1/foods/off/${OIL}?locale=de`)).status).toBe(200);
+      expect(offApi.calls).toEqual([OIL]);
+    });
+
+    it('derives package from mixed volume/gram quantity and portion + package for solids', async () => {
+      offApi.calls.length = 0;
+      const mixed = await get(`/v1/foods/off/${ICE_CREAM_MIXED}?locale=de`);
+      expect(mixed.status).toBe(200);
+      expect(Food.parse(mixed.body)).toMatchObject({
+        ref: ICE_CREAM_MIXED,
+        basis: 'g',
+        quantity: '500 ml (290 g)',
+        servings: [{ unit: 'package', grams: 290 }],
+      });
+
+      const solid = await get(`/v1/foods/off/${SOLID}?locale=de`);
+      expect(solid.status).toBe(200);
+      expect(Food.parse(solid.body)).toMatchObject({
+        ref: SOLID,
+        basis: 'g',
+        quantity: '500 g',
+        servings: [
+          { unit: 'portion', grams: 30 },
+          { unit: 'package', grams: 500 },
+        ],
+      });
+      expect(offApi.calls).toEqual([ICE_CREAM_MIXED, SOLID]);
     });
   });
 });
