@@ -161,6 +161,21 @@ public actor SyncEngine: ModelActor {
         try write { try stageUpdate(E.key, id: id, E.encode(payload)) }
     }
 
+    /// Transforms the current payload and stages it in the same local write. An unchanged payload queues nothing.
+    public func update<E: SyncEntity>(
+        _: E.Type, id: UUID, applying transform: @Sendable (E.Payload) -> E.Payload
+    ) throws where E.Payload: Equatable {
+        try write {
+            let checkpoint = try checkpoint()
+            let row = try live(E.key, id)
+            guard let data = row.data else { throw SyncStoreError.notFound }
+            let current = try E.decode(data)
+            let updated = transform(current)
+            guard current != updated else { return }
+            stageUpdate(row, try E.encode(updated), checkpoint)
+        }
+    }
+
     /// Changes the row's current payload in one step on this actor, so nothing that arrived meanwhile (an adopted or
     /// pulled change) is overwritten with a stale copy: `change` sees the head and returns false to leave it as is.
     /// False also when the row doesn't exist.
@@ -220,6 +235,10 @@ public actor SyncEngine: ModelActor {
     func stageUpdate(_ entity: String, id: UUID, _ data: Data) throws {
         let checkpoint = try checkpoint()
         let row = try live(entity, id)
+        stageUpdate(row, data, checkpoint)
+    }
+
+    private func stageUpdate(_ row: SyncedRow, _ data: Data, _ checkpoint: SyncCheckpoint) {
         let base = row.version
         row.version += 1
         row.data = data
@@ -284,6 +303,13 @@ public actor SyncEngine: ModelActor {
     public func pendingCount() throws -> Int {
         try checkpoint()
         return try context.fetchCount(FetchDescriptor<OutboxEntry>())
+    }
+
+    /// Whether a row has queued changes, including a delete hidden from the live items.
+    public func hasPending<E: SyncEntity>(_: E.Type, id: UUID) throws -> Bool {
+        try checkpoint()
+        guard let row = try row(E.key, id) else { return false }
+        return try hasPending(row)
     }
 
     // MARK: Store helpers

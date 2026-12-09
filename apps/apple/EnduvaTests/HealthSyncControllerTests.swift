@@ -77,11 +77,11 @@ import Testing
             auth: auth, consents: consents, loadProfile: { _ in .loaded(profileA, etag: "\"1-x\"") },
             loadConsents: {})
         await controller.loadActivities(auth: auth, consents: consents)
-        var activity = try #require(controller.activities.first).payload
-        activity.title = "Lake loop"
+        var edit = ActivityEdit(try #require(controller.activities.first).payload)
+        edit.title = "Lake loop"
 
-        // The server takes nothing (`OneActivityServer.push`), so both changes wait in the outbox.
-        #expect(await controller.updateActivity(id: activityId, activity, auth: auth) == .savedOnDevice)
+        // The edit lacks consent and the server takes no deletes, so both changes wait in the outbox.
+        #expect(await controller.updateActivity(id: activityId, edit, auth: auth) == .savedOnDevice)
         #expect(controller.activities.map(\.payload.title) == ["Lake loop"])
         #expect(controller.activities.first?.pending == true)
         #expect(await controller.deleteActivity(id: activityId, auth: auth) == .savedOnDevice)
@@ -89,6 +89,76 @@ import Testing
         // An activity the store doesn't have can't change.
         #expect(await controller.deleteActivity(id: activityId, auth: auth) == .failed)
         await controller.invalidate()
+    }
+
+    @Test func anEditStagedDuringPullReportsThatItIsStillQueued() async throws {
+        let auth = signedInAsA()
+        let consents = ConsentsModel(auth: auth)
+        let activityId = UUID()
+        let server = try OneActivityServer(activityId: activityId)
+        let controller = HealthSyncController(healthStore: UnavailableHealthStore(), syncTransport: server)
+        await controller.configure(accountId: UUID(), session: auth.sessionId, auth: auth, consents: consents)
+        await controller.syncActivities(auth: auth)
+        var edit = ActivityEdit(try #require(controller.activities.first).payload)
+        edit.title = "Lake loop"
+
+        await server.holdNextPull()
+        async let refresh = controller.sync(auth: auth)
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(5)
+        while await !server.isPullHeld, clock.now < deadline {
+            try await clock.sleep(for: .milliseconds(10))
+        }
+        let pullWasHeld = await server.isPullHeld
+
+        let save = Task { await controller.updateActivity(id: activityId, edit, auth: auth) }
+        while controller.activities.first?.pending != true, clock.now < deadline {
+            try await clock.sleep(for: .milliseconds(10))
+        }
+        #expect(pullWasHeld && controller.activities.first?.pending == true)
+        await server.releasePull()
+
+        #expect(await refresh == .synced)
+        #expect(await save.value == .savedOnDevice)
+        #expect(controller.activities.first?.pending == true)
+        await controller.invalidate()
+    }
+
+    @Test func savingAnOpenEditPreservesFieldsFromARefresh() async throws {
+        let auth = signedInAsA()
+        let consents = ConsentsModel(auth: auth)
+        let activityId = UUID()
+        let accountId = UUID()
+        let server = try OneActivityServer(activityId: activityId)
+        let controller = HealthSyncController(healthStore: UnavailableHealthStore(), syncTransport: server)
+        await controller.configure(accountId: accountId, session: auth.sessionId, auth: auth, consents: consents)
+        await controller.syncActivities(auth: auth)
+        let original = try #require(controller.activities.first).payload
+        var edit = ActivityEdit(original)
+        edit.title = "  Lake loop "
+        edit.rpe = nil
+
+        var refreshed = original
+        refreshed.description = "Updated on the web"
+        refreshed.distanceM = 12_000
+        try await server.publish(refreshed)
+        await controller.syncActivities(auth: auth)
+        try #require(controller.activities.first?.version == 2)
+
+        #expect(await controller.updateActivity(id: activityId, edit, auth: auth) == .savedOnDevice)
+        let saved = try #require(controller.activities.first)
+        #expect(saved.version == 3 && saved.pending)
+        refreshed.title = "Lake loop"
+        refreshed.rpe = nil
+        #expect(saved.payload == refreshed)
+        await controller.invalidate()
+        let store = try SyncEngine(
+            container: SyncEngine.container(account: accountId), account: accountId, transport: server)
+        let queued = try await store.pendingMutations(of: [ActivityEntity.key])
+        let mutation = try #require(queued.first)
+        #expect(mutation.baseVersion == 2)
+        let payload = try #require(mutation.payload)
+        #expect(try ActivityEntity.decode(payload) == refreshed)
     }
 
     private let profileA = Profile(
@@ -124,24 +194,47 @@ import Testing
 }
 
 /// A sync server holding one activity uploaded on the web.
-private struct OneActivityServer: SyncTransport {
-    let record: SyncRecord
+private actor OneActivityServer: SyncTransport {
+    private var record: SyncRecord
+    private var shouldHoldPull = false
+    private var heldPull: CheckedContinuation<Void, Never>?
 
     init(activityId: UUID) throws {
         let activity = ActivityData(
             sport: .run, startedAt: Date(timeIntervalSince1970: 1_795_996_800), timeZone: "UTC", durationS: 3600,
-            distanceM: 10_000, source: .manual, laps: [])
+            distanceM: 10_000, rpe: 6, source: .manual, laps: [])
         record = SyncRecord(
             entity: ActivityEntity.key, id: activityId, version: 1, deleted: false,
             data: try ActivityEntity.encode(activity))
     }
 
+    func publish(_ activity: ActivityData) throws {
+        record = SyncRecord(
+            entity: record.entity, id: record.id, version: record.version + 1, deleted: false,
+            data: try ActivityEntity.encode(activity))
+    }
+
+    var isPullHeld: Bool { heldPull != nil }
+
+    func holdNextPull() { shouldHoldPull = true }
+
+    func releasePull() {
+        shouldHoldPull = false
+        heldPull?.resume()
+        heldPull = nil
+    }
+
     func push(_ mutations: [SyncMutation]) async throws(SyncTransportError) -> [SyncResult] { [] }
     func pull(cursor: String?, limit: Int) async throws(SyncTransportError) -> SyncChanges {
-        SyncChanges(changes: cursor == nil ? [record] : [], cursor: "c1", hasMore: false)
+        if shouldHoldPull {
+            shouldHoldPull = false
+            await withCheckedContinuation { heldPull = $0 }
+        }
+        let next = "c\(record.version)"
+        return SyncChanges(changes: cursor == next ? [] : [record], cursor: next, hasMore: false)
     }
     func snapshot(page: String?) async throws(SyncTransportError) -> SyncSnapshotPage {
-        SyncSnapshotPage(records: [record], nextPage: nil, cursor: "c1")
+        SyncSnapshotPage(records: [record], nextPage: nil, cursor: "c\(record.version)")
     }
 }
 

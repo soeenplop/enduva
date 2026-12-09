@@ -19,9 +19,11 @@ public struct ActivityEdit: Equatable, Sendable {
     public var rpe: Int?
     public var description: String
     public var privateNotes: String
+    private let original: ActivityData
 
     /// The form's start: the activity's current values, an empty text for an unset one.
     public init(_ activity: ActivityData) {
+        original = activity
         title = activity.title ?? ""
         sport = activity.sport
         rpe = activity.rpe
@@ -38,16 +40,21 @@ public struct ActivityEdit: Equatable, Sendable {
         return problems
     }
 
-    /// `activity` with these fields. Texts are trimmed and a blank one is cleared (`nil`), as on the web; an RPE
-    /// outside 1–10 is cleared too. Every other field is kept, so the result is the whole payload a sync upsert
-    /// sends.
+    public var hasChanges: Bool { applied(to: original) != original }
+
+    /// Applies only fields changed since the form opened to the current activity. Changed texts are trimmed
+    /// and blank ones cleared, as on the web. A changed RPE outside 1–10 is cleared too.
     public func applied(to activity: ActivityData) -> ActivityData {
         var result = activity
-        result.title = Self.clean(title)
-        result.sport = sport
-        result.rpe = rpe.flatMap { Self.rpeValues.contains($0) ? $0 : nil }
-        result.description = Self.clean(description)
-        result.privateNotes = Self.clean(privateNotes)
+        if Self.clean(title) != original.title.flatMap(Self.clean) { result.title = Self.clean(title) }
+        if sport != original.sport { result.sport = sport }
+        if rpe != original.rpe { result.rpe = rpe.flatMap { Self.rpeValues.contains($0) ? $0 : nil } }
+        if Self.clean(description) != original.description.flatMap(Self.clean) {
+            result.description = Self.clean(description)
+        }
+        if Self.clean(privateNotes) != original.privateNotes.flatMap(Self.clean) {
+            result.privateNotes = Self.clean(privateNotes)
+        }
         return result
     }
 
