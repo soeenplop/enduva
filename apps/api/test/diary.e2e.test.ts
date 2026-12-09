@@ -282,4 +282,93 @@ describe.skipIf(auth === undefined)('diary API (e2e, local Supabase)', () => {
       }),
     ]);
   });
+
+  it('filters GET /v1/diary/recents by foodSource and foodRef beyond the top 20 and validates inputs', async () => {
+    const user = await newUser();
+    const post = async (body: object) => {
+      const res = await http(app).post('/v1/diary/entries').set(as(user)).send(body);
+      expect(res.status).toBe(201);
+      return DiaryEntry.parse(res.body);
+    };
+
+    // Never logged yet -> empty list.
+    const empty = DiaryRecentList.parse(
+      (await http(app).get('/v1/diary/recents?foodSource=off&foodRef=3229820019307').set(as(user))).body,
+    );
+    expect(empty.items).toEqual([]);
+
+    // Log target food twice: the newer entry must win.
+    await post(
+      entry({
+        date: '2026-12-07',
+        foodSource: 'off',
+        foodRef: '3229820019307',
+        name: "Flocons d'avoine",
+        amount: 60,
+        amountUnit: 'g',
+        servingUnit: 'portion',
+        servingCount: 1,
+      }),
+    );
+    await post(
+      entry({
+        date: '2026-12-06',
+        foodSource: 'off',
+        foodRef: '3229820019307',
+        name: "Flocons d'avoine",
+        amount: 250,
+        amountUnit: 'g',
+        servingUnit: 'package',
+        servingCount: 0.5,
+      }),
+    );
+
+    // Log 22 other distinct foods so the target drops out of the default 20-item recents list.
+    for (let i = 1; i <= 22; i++) {
+      await post(
+        entry({
+          date: '2026-12-08',
+          foodSource: 'bls',
+          foodRef: `B${String(100000 + i)}`,
+          name: `Other food ${i}`,
+          amount: 100,
+          amountUnit: 'g',
+        }),
+      );
+    }
+
+    const defaultRecents = DiaryRecentList.parse((await http(app).get('/v1/diary/recents').set(as(user))).body);
+    expect(defaultRecents.items).toHaveLength(20);
+    expect(defaultRecents.items.some((item) => item.foodRef === '3229820019307')).toBe(false);
+
+    const filtered = DiaryRecentList.parse(
+      (await http(app).get('/v1/diary/recents?foodSource=off&foodRef=3229820019307').set(as(user))).body,
+    );
+    expect(filtered.items).toEqual([
+      expect.objectContaining({
+        foodSource: 'off',
+        foodRef: '3229820019307',
+        amount: 250,
+        amountUnit: 'g',
+        servingUnit: 'package',
+        servingCount: 0.5,
+        lastDate: '2026-12-06',
+      }),
+    ]);
+
+    // Supplying only one of foodSource / foodRef returns 400 bad_request.
+    for (const query of ['?foodSource=off', '?foodRef=3229820019307']) {
+      const bad = await http(app).get(`/v1/diary/recents${query}`).set(as(user));
+      expect(bad.status).toBe(400);
+      expect(bad.body).toMatchObject({ code: 'bad_request' });
+    }
+
+    // Without health_data consent -> 403 consent_required.
+    const noConsentUser = await newUser(false);
+    const forbidden = await http(app)
+      .get('/v1/diary/recents?foodSource=off&foodRef=3229820019307')
+      .set(as(noConsentUser));
+    expect(forbidden.status).toBe(403);
+    expect(forbidden.body).toMatchObject({ code: 'consent_required' });
+  });
 });

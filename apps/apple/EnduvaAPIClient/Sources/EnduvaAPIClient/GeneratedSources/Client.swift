@@ -15811,6 +15811,8 @@ public struct Client: APIProtocol {
     }
     /// The foods logged most recently, each as last logged
     ///
+    /// Optionally filtered to a single food by `foodSource` and `foodRef` (paired), returning at most its most recently logged entry.
+    ///
     /// - Remark: HTTP `GET /v1/diary/recents`.
     /// - Remark: Generated from `#/paths//v1/diary/recents/get(listDiaryRecents)`.
     public func listDiaryRecents(_ input: Operations.listDiaryRecents.Input) async throws -> Operations.listDiaryRecents.Output {
@@ -15833,6 +15835,20 @@ public struct Client: APIProtocol {
                     explode: true,
                     name: "limit",
                     value: input.query.limit
+                )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "foodSource",
+                    value: input.query.foodSource
+                )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "foodRef",
+                    value: input.query.foodRef
                 )
                 converter.setAcceptHeader(
                     in: &request.headerFields,

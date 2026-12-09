@@ -463,6 +463,8 @@ public protocol APIProtocol: Sendable {
     func getDiaryDay(_ input: Operations.getDiaryDay.Input) async throws -> Operations.getDiaryDay.Output
     /// The foods logged most recently, each as last logged
     ///
+    /// Optionally filtered to a single food by `foodSource` and `foodRef` (paired), returning at most its most recently logged entry.
+    ///
     /// - Remark: HTTP `GET /v1/diary/recents`.
     /// - Remark: Generated from `#/paths//v1/diary/recents/get(listDiaryRecents)`.
     func listDiaryRecents(_ input: Operations.listDiaryRecents.Input) async throws -> Operations.listDiaryRecents.Output
@@ -1727,6 +1729,8 @@ extension APIProtocol {
         ))
     }
     /// The foods logged most recently, each as last logged
+    ///
+    /// Optionally filtered to a single food by `foodSource` and `foodRef` (paired), returning at most its most recently logged entry.
     ///
     /// - Remark: HTTP `GET /v1/diary/recents`.
     /// - Remark: Generated from `#/paths//v1/diary/recents/get(listDiaryRecents)`.

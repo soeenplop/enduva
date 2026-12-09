@@ -8996,6 +8996,7 @@
       "get": {
         "operationId": "listDiaryRecents",
         "summary": "The foods logged most recently, each as last logged",
+        "description": "Optionally filtered to a single food by `foodSource` and `foodRef` (paired), returning at most its most recently logged entry.",
         "parameters": [
           {
             "in": "query",
@@ -9004,6 +9005,23 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 50
+            }
+          },
+          {
+            "in": "query",
+            "name": "foodSource",
+            "schema": {
+              "$ref": "#/components/schemas/DiaryFoodSource"
+            }
+          },
+          {
+            "in": "query",
+            "name": "foodRef",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "BLS code, OFF barcode or custom food id"
             }
           }
         ],
@@ -9029,7 +9047,7 @@
             }
           },
           "400": {
-            "description": "`bad_request`: invalid limit",
+            "description": "`bad_request`: invalid limit, or only one of `foodSource` and `foodRef` supplied",
             "content": {
               "application/problem+json": {
                 "schema": {

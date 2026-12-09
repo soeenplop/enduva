@@ -1127,10 +1127,12 @@ export const openApiDocument = createDocument(
         get: {
           operationId: 'listDiaryRecents',
           summary: 'The foods logged most recently, each as last logged',
+          description:
+            'Optionally filtered to a single food by `foodSource` and `foodRef` (paired), returning at most its most recently logged entry.',
           requestParams: { query: DiaryRecentsQuery },
           responses: {
             '200': json('Most recent first', DiaryRecentList, z.object({ 'Cache-Control': noStore })),
-            '400': problem('`bad_request`: invalid limit'),
+            '400': problem('`bad_request`: invalid limit, or only one of `foodSource` and `foodRef` supplied'),
             '403': problem('`consent_required`: no active `health_data` consent'),
             ...authenticatedErrors,
           },
