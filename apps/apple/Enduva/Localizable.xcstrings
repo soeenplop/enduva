@@ -4251,6 +4251,295 @@
         }
       }
     },
+    "overallAnalysis.assessment" : {
+      "comment" : "Overall analysis: section heading for the current state and trends.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stand und Trends"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "State and trends"
+          }
+        }
+      }
+    },
+    "overallAnalysis.card.text" : {
+      "comment" : "Training tab, overall analysis card: subtitle.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stand, Risiken und Fokus über Training, Ernährung und Körper."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "State, risks and focus across training, nutrition and body."
+          }
+        }
+      }
+    },
+    "overallAnalysis.focus" : {
+      "comment" : "Overall analysis: section heading for the focus.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokus für die nächsten 1–2 Wochen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Focus for the next 1–2 weeks"
+          }
+        }
+      }
+    },
+    "overallAnalysis.generate" : {
+      "comment" : "Overall analysis screen: button to generate a new version.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Analyse erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generate new analysis"
+          }
+        }
+      }
+    },
+    "overallAnalysis.healthConsentRequired" : {
+      "comment" : "Overall analysis screen: the health data consent isn't given.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für die Gesamtanalyse brauchst du die Einwilligung zur Verarbeitung deiner Gesundheitsdaten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The overall analysis needs the consent to process your health data."
+          }
+        }
+      }
+    },
+    "overallAnalysis.history" : {
+      "comment" : "Overall analysis screen: title of the version history.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versionen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versions"
+          }
+        }
+      }
+    },
+    "overallAnalysis.intro" : {
+      "comment" : "Overall analysis screen: what it looks at.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betrachtet dein Training, deine Belastung, Kraft und deinen Körper der letzten acht Wochen und mit der Einwilligung zur KI-Ernährung auch deine Ernährung und Medikation."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Looks at your training, load, strength and body over the last eight weeks, and with the AI nutrition consent also at your nutrition and medication."
+          }
+        }
+      }
+    },
+    "overallAnalysis.loadFailed" : {
+      "comment" : "Overall analysis screen: loading failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Gesamtanalyse konnte nicht geladen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The overall analysis couldn’t be loaded."
+          }
+        }
+      }
+    },
+    "overallAnalysis.noRisks" : {
+      "comment" : "Overall analysis: no risks were named.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine besonderen Risiken."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No particular risks."
+          }
+        }
+      }
+    },
+    "overallAnalysis.none" : {
+      "comment" : "Overall analysis screen: no version yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gibt noch keine Gesamtanalyse."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There’s no overall analysis yet."
+          }
+        }
+      }
+    },
+    "overallAnalysis.nutrition" : {
+      "comment" : "Overall analysis: section heading for the nutrition recommendations.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ernährung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutrition"
+          }
+        }
+      }
+    },
+    "overallAnalysis.risks" : {
+      "comment" : "Overall analysis: section heading for the risks.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risiken"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risks"
+          }
+        }
+      }
+    },
+    "overallAnalysis.status.failed" : {
+      "comment" : "Overall analysis version history: writing a version failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehlgeschlagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed"
+          }
+        }
+      }
+    },
+    "overallAnalysis.status.pending" : {
+      "comment" : "Overall analysis version history: a version is being written.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird erstellt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Being written"
+          }
+        }
+      }
+    },
+    "overallAnalysis.title" : {
+      "comment" : "Overall analysis screen and Training tab card: title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesamtanalyse"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overall analysis"
+          }
+        }
+      }
+    },
+    "overallAnalysis.training" : {
+      "comment" : "Overall analysis: section heading for the training recommendations.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training"
+          }
+        }
+      }
+    },
+    "overallAnalysis.version %@" : {
+      "comment" : "Overall analysis screen: when the version on screen was asked for. %@ is the date and time.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stand vom %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version of %@"
+          }
+        }
+      }
+    },
     "profile.birthDate" : {
       "comment" : "Label of the date of birth on the profile screen.",
       "localizations" : {

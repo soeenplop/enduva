@@ -21,6 +21,8 @@ struct ActivityListView<HealthImport: View>: View {
     var loadVo2max: Vo2maxCard.Fetch = { [] }
     /// The AI analysis requests for the detail; without them the detail has no analysis card.
     var analysis: ActivityAnalysisCard.Requests?
+    /// The overall AI analysis screen; without it the list has no card for it.
+    var overallAnalysis: (() -> AnyView)?
     /// The strength screens; without them the header has no workout button.
     var strength: (() -> AnyView)?
     @ViewBuilder let healthImport: () -> HealthImport
@@ -34,6 +36,7 @@ struct ActivityListView<HealthImport: View>: View {
             header
             TrainingLoadCard(model: trainingLoad, fetch: loadTrainingLoad)
             Vo2maxCard(fetch: loadVo2max, activitySyncs: activitySyncs)
+            if let overallAnalysis { OverallAnalysisLinkCard(destination: overallAnalysis) }
             SportChips(selection: $sport)
             if visible.isEmpty {
                 emptyCard
