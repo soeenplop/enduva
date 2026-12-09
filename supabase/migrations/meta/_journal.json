@@ -596,6 +596,20 @@
       "when": 1796806027526,
       "tag": "20261209084707_ai_recognitions_client_id",
       "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1796823678570,
+      "tag": "20261209134118_overall_analyses",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1796823679434,
+      "tag": "20261209134119_overall_analyses_security",
+      "breakpoints": true
     }
   ]
 }

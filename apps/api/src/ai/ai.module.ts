@@ -6,6 +6,7 @@ import { supabaseStorage } from '../storage/storage.js';
 import { openAiModels } from './models.js';
 import { NutritionLabelScansController } from './nutrition/label-scans.controller.js';
 import { AiRecognitionsController } from './nutrition/recognitions.controller.js';
+import { OverallAnalysisController } from './overall/analysis.controller.js';
 import { AI_DAILY_QUOTA, AI_MODELS } from './tokens.js';
 import { ActivityAnalysisController } from './training/analysis.controller.js';
 import { RoutineGenerationController } from './training/routine-generation.controller.js';
@@ -21,6 +22,7 @@ export class AiModule {
       global: true,
       controllers: [
         ActivityAnalysisController,
+        OverallAnalysisController,
         RoutineGenerationController,
         AiRecognitionsController,
         NutritionLabelScansController,

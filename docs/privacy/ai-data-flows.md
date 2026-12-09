@@ -58,6 +58,49 @@ output twice, or a provider error) may leave no row.
 - **Stored:** the text in `app.activity_analyses` with the prompt version, model and language. It is removed with its
   activity and the account, and included in the data export.
 
+## Overall analysis (#520)
+
+- **Consent:** `health_data` + `ai_coach`, checked (rows locked) in the egress transaction **before any of the user's
+  data is read**, and held until the call. The nutrition, active-energy and medication blocks additionally need
+  `ai_nutrition`; without it they are left out and the analysis runs without them. That consent is checked (and its
+  row locked) in the same transaction, so a withdrawal waits for a call in flight and no later call includes them.
+- **When:** in the worker, only when the user asks for it (`POST /v1/ai/overall-analyses`), within the daily AI quota.
+- **Sent:** the user's language and these blocks, built by the shared context builders (`apps/api/src/ai/context`),
+  as numbers and fixed-list values only, counted back from the user's local today:
+  - **Training load:** as for the post-activity analysis (CTL, ATL, TSB today and 7 and 28 days before; VO2max now
+    and 8 weeks earlier; thresholds), plus the CTL ramp rate over 7 days, monotony and strain of the last 7 days, and
+    the load of endurance sessions vs strength workouts over the last 7 and 28 days.
+  - **Endurance:** per sport (up to 6), sessions, distance, moving time, load and metres per heartbeat of the last 4
+    weeks and the 4 before; the share of the last 4 weeks' moving time by intensity factor (easy, moderate, hard,
+    unknown); all sports' volume per week for 8 weeks; personal best times over standard distances per sport (with
+    days ago).
+  - **Strength:** finished workouts of the last 4 weeks and the 4 before; working sets and volume per primary muscle
+    group (the exercise library's fixed list) in both windows; the best estimated 1RM in both windows of up to 6
+    global library exercises, by their library key.
+  - **Body:** mean weight per week for 8 weeks, the latest weight (days ago), the latest body fat and the earliest in
+    those weeks, and, only with `ai_nutrition`, the nutrition goal's direction and pace (kg per week).
+  - **Nutrition (only with `ai_nutrition`):** as for the post-activity analysis, for the logged days of the last 14.
+  - **Active energy (only with `ai_nutrition`):** the mean measured daily active energy (Apple Health, #496) over the
+    last 7 and 28 days, with the number of measured days.
+  - **Medication (only with `ai_nutrition`), a new category of data sent to the AI provider:** up to 5 medication
+    periods (#488) active in the last 90 days: the substance from the fixed list (`semaglutide`, `tirzepatide`,
+    `liraglutide`, `dulaglutide`, or `other`; a custom substance's name is **never** sent), dose and unit, frequency,
+    days since the start and the end, and the effect on the energy target the user configured (none, fixed kcal or
+    percent). Sent as context only; the prompt forbids any comment on the medication, its dose or whether to take it,
+    and any medical advice.
+- **Size:** the serialized context is capped at 24,000 characters. Above it, whole blocks are dropped in a fixed
+  order: personal records, weekly volume, active energy, medication, body, nutrition, strength, endurance, load
+  balance, training load.
+- **Not sent:** titles, descriptions, notes and exercise names (custom exercises not at all); start times, time zones,
+  routes and locations; devices, sources and external IDs; food names, meals, meal times and the diary's free text;
+  a custom medication's name; measurement times; sleep, resting heart rate and HRV (not imported yet); and any account
+  or profile data.
+- **Stored:** every generation is a new version in `app.overall_analyses`: the output (assessment, risks, focus,
+  training and nutrition recommendations), the input window (the first and last day of the eight-week trend window, though medication periods
+  reach back 90 days and personal records are all-time, and the blocks sent and dropped, no values), the prompt version, model and language. Kept until the account is deleted, like the activity analyses;
+  removed with the account and included in the data export. A failed version is removed when the user asks for a new
+  one.
+
 ## Routine generation (task 2.11)
 
 - **Consent:** `health_data` + `ai_coach`.

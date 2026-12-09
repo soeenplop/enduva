@@ -45,6 +45,7 @@ import { deleteUserObjects, StorageError, supabaseStorage } from './storage/stor
 import { SyncRegistry, syncEntities } from './sync/entity.js';
 import { openAiModels } from './ai/models.js';
 import { analysePending } from './ai/training/analysis.js';
+import { analyseOverallPending } from './ai/overall/analysis.js';
 import { recognizePending, sweepMealPhotos } from './ai/nutrition/recognition.js';
 import { allObjects, purgeSync } from './sync/purge.js';
 import { hevyConfig } from './hevy/hevy-config.js';
@@ -266,8 +267,8 @@ if (streamStorage !== undefined) {
   loadTimer = setInterval(() => void recomputeLoads(), LOAD_RECOMPUTE_INTERVAL_MS);
 }
 
-// AI activity analyses (task 1.9): the pending ones, through the egress gate. Without a provider none is queued, so
-// the job doesn't run. One run at a time; no user or activity id in the log.
+// AI activity analyses (task 1.9) and overall analyses (#520): the pending ones, through the egress gate. Without a
+// provider none is queued, so the job doesn't run. One run at a time; no user, activity or version id in the log.
 const ANALYSIS_INTERVAL_MS = 15_000;
 let analysisTimer: NodeJS.Timeout | undefined;
 if (aiModels !== undefined) {
@@ -284,6 +285,17 @@ if (aiModels !== undefined) {
       if (jobs > 0) logger.info({ jobs }, 'activity analyses worked');
     } catch (error) {
       logger.error({ err: safeError(error) }, 'listing activity analyses failed, retrying on the next run');
+      captureError(error);
+    }
+    // Overall analyses (#520), in the same run: both are slow model calls of the same kind.
+    try {
+      const jobs = await analyseOverallPending(aiDeps, (error) => {
+        logger.error({ err: safeError(error) }, 'an overall analysis failed');
+        captureError(error);
+      });
+      if (jobs > 0) logger.info({ jobs }, 'overall analyses worked');
+    } catch (error) {
+      logger.error({ err: safeError(error) }, 'listing overall analyses failed, retrying on the next run');
       captureError(error);
     } finally {
       running = false;

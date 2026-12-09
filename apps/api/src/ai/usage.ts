@@ -32,6 +32,8 @@ export async function withinQuota(tx: Transaction, quota: number): Promise<boole
                 where user_id = app.current_user_id() and created_at > now() - interval '24 hours')
              + (select count(*) from app.activity_analyses
                 where user_id = app.current_user_id() and status = 'pending')
+             + (select count(*) from app.overall_analyses
+                where user_id = app.current_user_id() and status = 'pending')
              + (select count(*) from app.ai_recognitions
                 where user_id = app.current_user_id() and (status = 'pending'
                   or status = 'awaiting_upload' and created_at > now() - interval '3 hours')) as used`,

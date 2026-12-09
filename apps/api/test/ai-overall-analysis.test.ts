@@ -1,8 +1,9 @@
 // The overall analysis prompt (#520): the input's fixed block order, its size budget with the drop order, and the
-// rendered request.
+// rendered request, and what a version stores about its input.
 import { describe, expect, it } from 'vitest';
 
 import { ContextTooLarge } from '../src/ai/context/budget.js';
+import { inputSummary } from '../src/ai/overall/analysis.js';
 import {
   OVERALL_BLOCKS,
   OVERALL_DROP_ORDER,
@@ -49,5 +50,14 @@ describe('overall input', () => {
     expect(en.prompt.endsWith(JSON.stringify(input.context))).toBe(true);
     expect(en.system).toContain('no medical advice');
     expect(overallAnalysisPrompt.render(input, 'de').system).toContain('keine medizinischen Ratschläge');
+  });
+
+  it('summarises the window and blocks without data', () => {
+    expect(inputSummary({ day: '2026-12-09', at: '2026-12-09T07:00:00Z' }, overallInput(blocks, 2))).toEqual({
+      from: '2026-10-15',
+      to: '2026-12-09',
+      blocks: [],
+      dropped: ['trainingLoad', 'nutrition', 'body', 'personalRecords'],
+    });
   });
 });
