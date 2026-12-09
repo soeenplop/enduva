@@ -102,7 +102,16 @@ const WORKOUT_ANALYSIS_INPUT: WorkoutAnalysisInput = {
     },
     { exercise: 1, previous: [{ daysAgo: 4, workingSets: 3, topWeightKg: 160, bestE1rmKg: 197.3, volumeKg: 3360 }] },
   ],
-  muscleBalance: { quadriceps: 12, glutes: 6, chest: 6, hamstrings: 3, lats: 2 },
+  strengthOverview: {
+    workoutsRecent: 8,
+    workoutsPrevious: 7,
+    muscles: [
+      { muscle: 'quadriceps', setsRecent: 24, setsPrevious: 20, volumeKgRecent: 18_400, volumeKgPrevious: 15_100 },
+      { muscle: 'chest', setsRecent: 24, setsPrevious: 22, volumeKgRecent: 14_200, volumeKgPrevious: 13_000 },
+      { muscle: 'hamstrings', setsRecent: 6, setsPrevious: 6, volumeKgRecent: 2_100, volumeKgPrevious: 2_000 },
+    ],
+    exercises: [{ exercise: 'barbell_squat', e1rmKgRecent: 116.7, e1rmKgPrevious: 112 }],
+  },
   recentEndurance: [
     { hoursBefore: 20, sport: 'run', durationMin: 95, distanceKm: 18.2, avgHeartRate: 146, load: 118.5 },
   ],
@@ -141,26 +150,25 @@ const WORKOUT_ANALYSIS_INPUT: WorkoutAnalysisInput = {
     ],
     kcalTargetAdjustedForMedication: true,
   },
-  medication: {
-    periods: [
-      {
-        substance: 'tirzepatide',
-        dose: 5,
-        doseUnit: 'mg',
-        frequency: 'weekly',
-        startedDaysBefore: 70,
-        endedDaysBefore: null,
-        kcalEffect: { kind: 'percent', percent: -10 },
-      },
-    ],
-  },
+  medication: [
+    {
+      substance: 'tirzepatide',
+      dose: 5,
+      doseUnit: 'mg',
+      frequency: 'weekly',
+      startedDaysAgo: 70,
+      endedDaysAgo: null,
+      kcalEffect: 'percent',
+      kcalEffectValue: -10,
+    },
+  ],
   body: {
-    weightTrendKg: 78.9,
-    lastWeighInDaysBefore: 0,
-    trendKgPerWeek: -0.6,
-    weighIns: 30,
-    bodyFatPercent: null,
-    goal: { goal: 'lose', paceKgPerWeek: 0.5 },
+    weightWeeks: [
+      { weeksAgo: 0, kg: 78.9 },
+      { weeksAgo: 1, kg: 79.5 },
+    ],
+    latestWeight: { kg: 78.8, daysAgo: 0 },
+    goal: { type: 'lose', paceKgPerWeek: 0.5 },
   },
 };
 
@@ -207,7 +215,7 @@ describe('workout analysis input within the size cap', () => {
     expect(Object.keys(workoutAnalysisInput(full))).toEqual([
       'workout',
       'progression',
-      'muscleBalance',
+      'strengthOverview',
       'recentEndurance',
       'trainingLoad',
       'strength',

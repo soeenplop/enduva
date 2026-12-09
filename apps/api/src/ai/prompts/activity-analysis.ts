@@ -7,7 +7,7 @@ import * as z from 'zod';
 import type { BodyContext } from '../context/body.js';
 import { fitToBudget } from '../context/budget.js';
 import type { ComparableSession, HistoryWeek, PersonalRecord } from '../context/history.js';
-import type { MedicationContext } from '../context/medication.js';
+import type { MedicationPeriodContext } from '../context/medication.js';
 import type { NutritionContext } from '../context/nutrition.js';
 import type { SessionContext } from '../context/session.js';
 import type { StrengthSession } from '../context/strength.js';
@@ -21,7 +21,7 @@ export interface AnalysisContext {
   readonly strength?: readonly StrengthSession[] | undefined;
   readonly weeklyHistory?: readonly HistoryWeek[] | undefined;
   readonly nutrition?: NutritionContext | undefined;
-  readonly medication?: MedicationContext | undefined;
+  readonly medication?: readonly MedicationPeriodContext[] | undefined;
   readonly body?: BodyContext | undefined;
   readonly personalRecords?: readonly PersonalRecord[] | undefined;
 }
@@ -90,10 +90,11 @@ Dosis oder die eingestellte Wirkung und schlage nie vor, sie zu ändern. Keine m
 } as const;
 
 /** The legend lines of the medication and body blocks, shared with the strength analysis. */
-export const MEDICATION_LEGEND = `- medication: medication periods, context only; startedDaysBefore and endedDaysBefore (null while ongoing) count
-  days before this session's day; kcalEffect is the change to the daily energy target the athlete configured for it.`;
-export const BODY_LEGEND = `- body: smoothed weight (weightTrendKg) and its change per week, latest body fat; goal is the weight goal with its
-  pace in kg per week.`;
+export const MEDICATION_LEGEND = `- medication: medication periods, context only; startedDaysAgo and endedDaysAgo (null while ongoing) count days
+  before this session's day; kcalEffect (none, fixed kcal per day, percent) with kcalEffectValue is the change to the
+  daily energy target the athlete configured for it.`;
+export const BODY_LEGEND = `- body: mean weight per week (weightWeeks, weeksAgo 0 = the 7 days before), the latest weight and body fat with
+  daysAgo; goal is the weight goal with its pace in kg per week.`;
 
 /** What the blocks and units mean; the same for both languages, like the data. */
 const LEGEND = `Data (JSON). Units: seconds, metres, m/s, bpm, kg, kcal, grams; load on the TSS scale.

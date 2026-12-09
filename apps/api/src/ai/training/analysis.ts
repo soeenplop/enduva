@@ -158,7 +158,7 @@ export async function loadAnalysisInput(tx: Transaction, activity: AnalysedActiv
     weeklyHistory: await weeklyHistory(tx, scope),
     nutrition: await nutritionContext(tx, { day: activity.localDate }),
     medication: await medicationContext(tx, { day: activity.localDate }),
-    body: await bodyContext(tx, { day: activity.localDate }),
+    body: await bodyContext(tx, { at: activity.startedAt }),
     personalRecords: await personalRecords(tx, scope),
   });
 }
