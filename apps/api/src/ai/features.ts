@@ -15,6 +15,7 @@ interface AiFeatureConfig {
 /** Training features fall under the AI training/coach consent, food recognition under the AI nutrition one. */
 export const AI_FEATURES = {
   activity_analysis: { purpose: 'ai_coach', model: 'smart' },
+  overall_analysis: { purpose: 'ai_coach', model: 'smart' },
   routine_generation: { purpose: 'ai_coach', model: 'smart' },
   plan_generation: { purpose: 'ai_coach', model: 'smart' },
   coach_chat: { purpose: 'ai_coach', model: 'smart' },
