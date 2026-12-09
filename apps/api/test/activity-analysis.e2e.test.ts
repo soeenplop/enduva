@@ -1,6 +1,7 @@
 // The AI activity analysis (task 1.9) against the LOCAL Supabase stack: queued on ingest or on request only with both
 // consents, written by the worker's step (`analyse`) from a recorded fixture in the user's language, dropped when a
-// consent is withdrawn before the call, quota-limited (under the user's quota lock), scoped to its owner, and
+// consent is withdrawn before the call, built with the user's context (strength; nutrition only with `ai_nutrition`,
+// #518), quota-limited (under the user's quota lock), scoped to its owner, and
 // `unavailable` without a provider.
 import { randomUUID } from 'node:crypto';
 
@@ -8,10 +9,12 @@ import { ActivityAnalysis, type ConsentPurpose, consentVersions, SyncPushRespons
 import { createDatabase, type Database } from '@enduva/db';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { sql } from 'drizzle-orm';
+import { MockLanguageModelV4 } from 'ai/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { activityAnalysisPrompt } from '../src/ai/prompts/activity-analysis.js';
 import { analyse } from '../src/ai/training/analysis.js';
+import type { Storage } from '../src/storage/storage.js';
 import { syncEntities } from '../src/sync/entity.js';
 import { fixtureModels, loadRecording, replay } from './ai-fixtures.js';
 import { activityData } from './activity-fixtures.js';
@@ -92,31 +95,136 @@ describe.skipIf(auth === undefined)('AI activity analysis (e2e, local Supabase)'
     expect(res.status).toBe(200);
     return ActivityAnalysis.parse(res.body);
   };
-  const work = (user: Session, id: string, model = replay(recording())) =>
-    analyse({ db: worker, models: fixtureModels(model) }, user.userId, id).then((outcome) => ({ outcome, model }));
+  const work = (user: Session, id: string, model = replay(recording()), storage?: Storage) =>
+    analyse({ db: worker, models: fixtureModels(model), storage }, user.userId, id).then((outcome) => ({
+      outcome,
+      model,
+    }));
+  /** A stream row for the activity, so the analysis looks for its object. */
+  const addStreamRow = (user: Session, id: string) =>
+    admin.execute(
+      sql`insert into app.activity_streams (activity_id, user_id, sample_count, duration_s, channels, preview)
+          values (${id}, ${user.userId}, 1, 0, '{heartRate}', '{}')`,
+    );
+  /** Storage that has no objects and records which ones were asked for. */
+  const spyStorage = () => {
+    const opened: string[] = [];
+    const storage = {
+      open: async (_bucket: string, path: string) => (opened.push(path), undefined),
+    } as unknown as Storage;
+    return { storage, opened };
+  };
 
   it('analyses a new activity after ingest, in the user’s language, and records the usage', async () => {
     const user = await newUser('health_data', 'ai_coach');
     const id = await push(user);
     expect(await analysisOf(user, id)).toMatchObject({ status: 'pending' });
 
-    const { outcome, model } = await work(user, id);
+    // With both consents the stream is looked for (zones and drift); this one has no object, so they're left out.
+    await addStreamRow(user, id);
+    const { storage, opened } = spyStorage();
+    const { outcome, model } = await work(user, id, replay(recording()), storage);
     expect(outcome).toBe('ready');
+    expect(opened).toHaveLength(2);
     expect(model.doGenerateCalls).toHaveLength(1);
     expect(await analysisOf(user, id)).toMatchObject({
       status: 'ready',
       text: (JSON.parse(recording().responses[0]!.text) as { analysis: string }).analysis,
       locale: 'de',
-      prompt: 'activity-analysis@1',
+      prompt: 'activity-analysis@2',
       model: 'fixture-model',
     });
     const usage = await admin.execute(sql`select feature, prompt from app.ai_usage where user_id = ${user.userId}`);
-    expect(usage.rows).toEqual([{ feature: 'activity_analysis', prompt: 'activity-analysis@1' }]);
+    expect(usage.rows).toEqual([{ feature: 'activity_analysis', prompt: 'activity-analysis@2' }]);
 
     // Regenerating queues it again, once, however often it is asked.
     expect((await regenerate(user, id)).body).toMatchObject({ status: 'pending' });
     expect((await regenerate(user, id)).status).toBe(202);
     expect((await analysisOf(user, id)).text).toBeUndefined();
+  });
+
+  /** A model that answers every request and keeps the prompts it got. */
+  function capture() {
+    const prompts: string[] = [];
+    const model = new MockLanguageModelV4({
+      modelId: 'fixture-model',
+      doGenerate: async (options) => {
+        for (const message of options.prompt)
+          if (message.role === 'user')
+            for (const part of message.content) if (part.type === 'text') prompts.push(part.text);
+        return {
+          content: [{ type: 'text', text: JSON.stringify({ analysis: 'Easy does it.' }) }],
+          finishReason: { unified: 'stop', raw: 'stop' },
+          usage: {
+            inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+            outputTokens: { total: 1, text: 1, reasoning: 0 },
+          },
+          response: { modelId: 'fixture-model' },
+          warnings: [],
+        };
+      },
+    });
+    return { model, prompts };
+  }
+
+  /** As the user: yesterday's leg workout (3 working sets, a warm-up) and today's diary entry, with free text. */
+  async function seedContext(user: Session) {
+    await admin.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: user.userId })}, true)`);
+      const { rows } = await tx.execute<{ id: string }>(
+        sql`insert into app.workouts (id, user_id, title, started_at, ended_at, time_zone, source, recording_mode,
+                                      healthkit_save_owner, notes)
+            values (gen_random_uuid(), ${user.userId}, 'Secret leg day', now() - interval '20 hours',
+                    now() - interval '19 hours', 'Europe/Berlin', 'web', 'none', 'none', 'Knee felt odd')
+            returning id`,
+      );
+      const { rows: exercises } = await tx.execute<{ id: string }>(
+        sql`insert into app.workout_exercises (id, user_id, workout_id, exercise_id, sort_order)
+            select gen_random_uuid(), ${user.userId}, ${rows[0]!.id}, e.id, 0 from app.exercises e
+            where e.owner_user_id is null and 'quadriceps' = any(e.primary_muscles) order by e.id limit 1
+            returning id`,
+      );
+      for (const [i, kind] of ['warmup', 'normal', 'normal', 'normal'].entries())
+        await tx.execute(
+          sql`insert into app.workout_sets (id, user_id, workout_exercise_id, sort_order, kind, weight_kg, reps,
+                                            completed_at)
+              values (gen_random_uuid(), ${user.userId}, ${exercises[0]!.id}, ${i}, ${kind}, 100, 5, now())`,
+        );
+      await tx.execute(
+        sql`insert into app.diary_entries (id, user_id, date, meal, name, nutrients, source)
+            values (gen_random_uuid(), ${user.userId}, (now() at time zone 'Europe/Berlin')::date, 'breakfast',
+                    'Grandma''s porridge', '{"energyKcal": 450, "protein": 20, "carbohydrate": 60}', 'manual')`,
+      );
+    });
+  }
+
+  it.each([
+    ['with', ['health_data', 'ai_coach', 'ai_nutrition']],
+    ['without', ['health_data', 'ai_coach']],
+  ] as const)('sends recent strength, and nutrition aggregates only %s ai_nutrition', async (_, purposes) => {
+    const user = await newUser(...purposes);
+    await seedContext(user);
+    const id = await push(user);
+    const { model, prompts } = capture();
+    expect((await work(user, id, model as never)).outcome).toBe('ready');
+    expect(prompts).toHaveLength(1);
+    const input = JSON.parse(prompts[0]!.slice(prompts[0]!.indexOf('\n{') + 1)) as Record<string, unknown>;
+    expect(input['strength']).toEqual([
+      {
+        hoursBefore: 19,
+        durationMin: 60,
+        workingSets: 3,
+        volumeKg: 1500,
+        muscles: { quadriceps: 3 },
+        rpe: null,
+        load: null,
+      },
+    ]);
+    if (purposes.length === 3) {
+      expect(input['nutrition']).toMatchObject({ days: [{ daysBefore: 0, kcal: 450, proteinG: 20, carbsG: 60 }] });
+    } else expect(input).not.toHaveProperty('nutrition');
+    for (const text of ['Secret leg day', 'Knee felt odd', 'porridge', 'Morning run', 'Felt good', 'Apple Watch'])
+      expect(prompts[0]).not.toContain(text);
   });
 
   it('queues an older activity only on request', async () => {
@@ -139,14 +247,18 @@ describe.skipIf(auth === undefined)('AI activity analysis (e2e, local Supabase)'
   });
 
   it.each(['ai_coach', 'health_data'] as const)(
-    'drops a queued analysis when %s is withdrawn before the call',
+    'drops a queued analysis when %s is withdrawn, before reading its stream',
     async (purpose) => {
       const user = await newUser('health_data', 'ai_coach');
       const id = await push(user);
+      await addStreamRow(user, id);
       await setConsent(user, purpose, false);
-      const { outcome, model } = await work(user, id);
+      const { storage, opened } = spyStorage();
+      const { outcome, model } = await work(user, id, replay(recording()), storage);
       expect(outcome).toBe('dropped');
       expect(model.doGenerateCalls).toHaveLength(0);
+      // Nothing of the activity was processed: its stream was never opened.
+      expect(opened).toEqual([]);
       const rows = await admin.execute(sql`select from app.activity_analyses where activity_id = ${id}`);
       expect(rows.rows).toHaveLength(0);
     },

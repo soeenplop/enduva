@@ -1,7 +1,7 @@
 // Nutrition targets (task 3.5): the age on a day, from the profile's birth date.
 import { expect, it } from 'vitest';
 
-import { ageOn } from '../src/nutrition/nutrition.controller.js';
+import { ageOn } from '../src/nutrition/targets.js';
 
 it('counts full years up to the day', () => {
   expect(ageOn('1990-06-15', '2026-06-14')).toBe(35);

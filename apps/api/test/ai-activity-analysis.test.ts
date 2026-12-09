@@ -3,9 +3,15 @@
 import type { Database } from '@enduva/db';
 import { describe, expect, it, vi } from 'vitest';
 
-import { type AnalysisInput, activityAnalysisPrompt } from '../src/ai/prompts/activity-analysis.js';
+import { CONTEXT_MAX_CHARS } from '../src/ai/context/budget.js';
+import { sessionContext, type StoredLap, type StoredSession } from '../src/ai/context/session.js';
+import {
+  ANALYSIS_DROP_ORDER,
+  type AnalysisInput,
+  activityAnalysisPrompt,
+  analysisInput,
+} from '../src/ai/prompts/activity-analysis.js';
 import { runPrompt } from '../src/ai/run.js';
-import { analysisInput, type StoredActivity } from '../src/ai/training/analysis.js';
 import { fixtureModels, loadRecording, replay } from './ai-fixtures.js';
 
 const recorded = vi.hoisted(() => ({ usage: [] as unknown[] }));
@@ -14,25 +20,107 @@ vi.mock('../src/ai/egress.js', () => ({
     fn({ execute: async (query: unknown) => (recorded.usage.push(query), { rows: [] }) }),
 }));
 
-/** A 10 km run with two kilometre splits and its load. */
+/** A 10 km trail run with device laps and kilometre splits, and every context block. */
 const ANALYSIS_INPUT: AnalysisInput = {
-  sport: 'run',
-  subType: 'trail',
-  durationS: 3600,
-  movingTimeS: 3450,
-  distanceM: 10_000,
-  elevationGainM: 120.5,
-  avgHeartRate: 148,
-  maxHeartRate: 171,
-  avgSpeedMps: 2.9,
-  avgCadence: 172,
-  energyKcal: 690,
-  rpe: 6,
-  load: { value: 72.4, method: 'hr_tss' },
-  laps: [
-    { durationS: 345, distanceM: 1000, avgHeartRate: 140, avgSpeedMps: 2.9 },
-    { durationS: 338, distanceM: 1000, avgHeartRate: 151, avgSpeedMps: 2.96 },
+  session: {
+    sport: 'run',
+    subType: 'trail',
+    durationS: 3600,
+    movingTimeS: 3450,
+    distanceM: 10_000,
+    elevationGainM: 121,
+    avgHeartRate: 148,
+    maxHeartRate: 171,
+    avgSpeedMps: 2.9,
+    avgCadence: 172,
+    energyKcal: 690,
+    rpe: 6,
+    load: { value: 72.4, method: 'hrtss' },
+    deviceLaps: [
+      { durationS: 1720, distanceM: 5000, avgHeartRate: 143, avgSpeedMps: 2.91 },
+      { durationS: 1730, distanceM: 5000, avgHeartRate: 153, avgSpeedMps: 2.89 },
+    ],
+    kmSplits: [
+      { durationS: 345, distanceM: 1000, avgHeartRate: 140, avgSpeedMps: 2.9 },
+      { durationS: 338, distanceM: 1000, avgHeartRate: 151, avgSpeedMps: 2.96 },
+    ],
+    heartRateZones: {
+      basis: 'hr_reserve',
+      isEstimate: false,
+      boundsBpm: [133, 147, 161, 176],
+      percent: [8, 42, 38, 12, 0],
+    },
+    drift: {
+      firstHalf: { avgHeartRate: 143, avgSpeedMps: 2.91 },
+      secondHalf: { avgHeartRate: 153, avgSpeedMps: 2.89 },
+      decouplingPercent: 7.2,
+    },
+    bestEfforts: [{ distanceM: 5000, seconds: 1690 }],
+  },
+  comparableSessions: [
+    {
+      daysAgo: 6,
+      distanceM: 9800,
+      movingTimeS: 3290,
+      avgSpeedMps: 2.98,
+      avgHeartRate: 146,
+      elevationGainM: 40,
+      load: 64.1,
+    },
   ],
+  trainingLoad: {
+    load: [
+      { daysBefore: 0, ctl: 41.2, atl: 58.3, tsb: -14.6 },
+      { daysBefore: 7, ctl: 39.8, atl: 44, tsb: -2.1 },
+      { daysBefore: 28, ctl: 35.5, atl: 37.2, tsb: 0.4 },
+    ],
+    vo2max: { current: 49.8, earlier: 48.9 },
+    thresholds: { hrMax: 189, hrRest: 49, lthr: 168, thresholdSpeedMps: 3.45 },
+  },
+  strength: [
+    {
+      hoursBefore: 19,
+      durationMin: 58,
+      workingSets: 16,
+      volumeKg: 7840,
+      muscles: { quadriceps: 7, glutes: 5, hamstrings: 4 },
+      rpe: 8,
+      load: 48.5,
+    },
+  ],
+  weeklyHistory: [
+    { weeksAgo: 0, sessions: 3, distanceKm: 26.4, movingHours: 2.6, load: 182, metresPerBeat: 1.19 },
+    { weeksAgo: 1, sessions: 3, distanceKm: 24.1, movingHours: 2.4, load: 165, metresPerBeat: 1.21 },
+  ],
+  nutrition: {
+    days: [
+      {
+        daysBefore: 0,
+        mealsLogged: 3,
+        entries: 7,
+        kcal: 1650,
+        targetKcal: 2550,
+        proteinG: 85,
+        targetProteinG: 125,
+        proteinGPerKg: 1.2,
+        carbsG: 180,
+        targetCarbsG: 330,
+      },
+      {
+        daysBefore: 1,
+        mealsLogged: 4,
+        entries: 9,
+        kcal: 2380,
+        targetKcal: 2400,
+        proteinG: 120,
+        targetProteinG: 120,
+        proteinGPerKg: 1.7,
+        carbsG: 290,
+        targetCarbsG: 300,
+      },
+    ],
+  },
+  personalRecords: [{ distanceM: 5000, seconds: 1580, daysAgo: 45 }],
 };
 
 describe('activity analysis prompt', () => {
@@ -47,7 +135,7 @@ describe('activity analysis prompt', () => {
     expect(outcome).toEqual({
       status: 'done',
       output: JSON.parse(recording.responses[0]!.text),
-      prompt: 'activity-analysis@1',
+      prompt: 'activity-analysis@2',
       modelId: recording.modelId,
       usage: { inputTokens: recording.responses[0]!.inputTokens, outputTokens: recording.responses[0]!.outputTokens },
     });
@@ -55,43 +143,116 @@ describe('activity analysis prompt', () => {
     expect(recorded.usage.length).toBeGreaterThan(0);
   });
 
-  it('sends none of the free-text fields or the route', () => {
+  it('sends none of the free-text fields, times, foods or the route', () => {
     const { prompt } = activityAnalysisPrompt.render(ANALYSIS_INPUT, 'en');
-    for (const field of ['title', 'description', 'privateNotes', 'startedAt', 'timeZone', 'device', 'externalId'])
-      expect(prompt).not.toContain(field);
+    for (const field of [
+      'title',
+      'description',
+      'privateNotes',
+      'notes',
+      'startedAt',
+      'timeZone',
+      'device',
+      'externalId',
+      'name',
+      'lat',
+      'polyline',
+    ])
+      expect(prompt).not.toContain(`"${field}"`);
   });
 
-  describe('input from a stored activity', () => {
-    const stored = (subType: string | null): StoredActivity => ({
-      sport: 'run',
-      sub_type: subType,
-      duration_s: 3600,
-      moving_time_s: 3450,
-      distance_m: 10_000,
-      elevation_gain_m: 120.5,
-      avg_heart_rate: 148,
-      max_heart_rate: 171,
-      avg_speed_mps: 2.9,
-      avg_cadence: 172,
-      energy_kcal: 690,
-      rpe: 6,
-      load_value: 72.4,
-      load_method: 'hr_tss',
-      laps: [
-        { kind: 'auto_km', durationS: 345, distanceM: 1000, avgHeartRate: 140, avgSpeedMps: 2.9 },
-        { kind: 'auto_km', durationS: 338, distanceM: 1000, avgHeartRate: 151, avgSpeedMps: 2.96 },
-        { kind: 'pool_length', durationS: 30, distanceM: 25, avgHeartRate: null, avgSpeedMps: null },
-      ],
-    });
+  it.each(['en', 'de'] as const)(
+    'tells the model in %s not to add laps and splits up or restate the card',
+    (locale) => {
+      const { system, prompt } = activityAnalysisPrompt.render(ANALYSIS_INPUT, locale);
+      expect(system).toMatch(locale === 'en' ? /never add them up/ : /zähle sie nie zusammen/);
+      expect(system).toMatch(locale === 'en' ? /don't repeat them/ : /wiederhole sie nicht/);
+      expect(system).toMatch(locale === 'en' ? /2–3 concrete recommendations/ : /2–3 konkrete Empfehlungen/);
+      expect(system).toMatch(locale === 'en' ? /No medical advice/ : /Keine medizinischen/);
+      expect(prompt).toContain('"deviceLaps"');
+      expect(prompt).toContain('"kmSplits"');
+    },
+  );
+});
 
-    it('is the recorded input for a known sub-type, without pool lengths or lap details', () => {
-      expect(analysisInput(stored('trail'))).toEqual(ANALYSIS_INPUT);
-    });
+const stored = (overrides: Partial<StoredSession> = {}): StoredSession => ({
+  sport: 'run',
+  sub_type: 'road',
+  duration_s: 1717,
+  moving_time_s: 1700,
+  distance_m: 5330,
+  elevation_gain_m: 12,
+  avg_heart_rate: 151,
+  max_heart_rate: 172,
+  avg_speed_mps: 3.14,
+  avg_cadence: 170,
+  energy_kcal: 402,
+  rpe: null,
+  load_value: 41.3,
+  load_method: 'hrtss',
+  laps: [],
+  splits: null,
+  best_efforts: null,
+  ...overrides,
+});
 
-    it.each(['anna_birthday_run', 'with_my_coach', 'kliniktest'])('leaves out the unknown sub-type %s', (subType) => {
-      const input = analysisInput(stored(subType));
-      expect(input.subType).toBeNull();
-      expect(activityAnalysisPrompt.render(input, 'en').prompt).not.toContain(subType);
-    });
+const lap = (kind: string, startOffsetS: number, durationS: number, distanceM: number): StoredLap => ({
+  kind,
+  startOffsetS,
+  durationS,
+  distanceM,
+  avgHeartRate: 150,
+  avgSpeedMps: distanceM / durationS,
+});
+
+describe('analysis input within the size cap', () => {
+  const big = (n: number) => Array.from({ length: n }, (_, i) => ({ daysAgo: i, distanceM: 5000, movingTimeS: 1500 }));
+
+  it('drops the analysis blocks in ANALYSIS_DROP_ORDER', () => {
+    const session = sessionContext(stored());
+    const full = {
+      session,
+      comparableSessions: big(5) as never,
+      trainingLoad: { vo2max: { current: 50, earlier: null } },
+      strength: big(10) as never,
+      weeklyHistory: big(8) as never,
+      nutrition: { days: big(7) as never },
+      personalRecords: big(40) as never,
+    };
+    const size = (o: object) => JSON.stringify(o).length;
+    const withoutRecords = size({ ...full, personalRecords: undefined });
+    expect(Object.keys(analysisInput(full, withoutRecords))).not.toContain('personalRecords');
+    expect(Object.keys(analysisInput(full, withoutRecords))).toContain('nutrition');
+    expect(Object.keys(analysisInput(full, size({ session, comparableSessions: full.comparableSessions })))).toEqual([
+      'session',
+      'comparableSessions',
+    ]);
+    expect(ANALYSIS_DROP_ORDER[0]).toBe('personalRecords');
+    expect(ANALYSIS_DROP_ORDER.at(-1)).toBe('comparableSessions');
+  });
+
+  it('fits the largest possible session block within the default cap', () => {
+    const many = (kind: string, distanceM: number) =>
+      Array.from({ length: 100 }, (_, i) => ({ ...lap(kind, i * 999.99, 999.99, distanceM), avgHeartRate: 199.99 }));
+    const session = sessionContext(
+      stored({
+        laps: [...many('device_lap', 12345.67), ...many('auto_km', 1000), ...many('pool_length', 25)],
+        best_efforts: [1000, 5000, 10000, 21097.5, 42195].map((distanceM) => ({ distanceM, elapsedS: 99999.9 })),
+      }),
+      {
+        heartRateZones: {
+          basis: 'hr_reserve',
+          isEstimate: true,
+          boundsBpm: [111, 122, 133, 144],
+          percent: [20, 20, 20, 20, 20],
+        },
+        drift: {
+          firstHalf: { avgHeartRate: 150, avgSpeedMps: 3.33 },
+          secondHalf: { avgHeartRate: 160, avgSpeedMps: 3.21 },
+          decouplingPercent: 9.9,
+        },
+      },
+    );
+    expect(JSON.stringify(analysisInput({ session })).length).toBeLessThan(CONTEXT_MAX_CHARS / 2);
   });
 });

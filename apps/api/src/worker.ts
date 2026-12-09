@@ -271,7 +271,7 @@ if (streamStorage !== undefined) {
 const ANALYSIS_INTERVAL_MS = 15_000;
 let analysisTimer: NodeJS.Timeout | undefined;
 if (aiModels !== undefined) {
-  const aiDeps = { db, models: aiModels };
+  const aiDeps = { db, models: aiModels, storage: streamStorage };
   let running = false;
   const analyse = async (): Promise<void> => {
     if (running) return;

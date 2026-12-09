@@ -6,14 +6,22 @@ import { type Transaction, withWorkerScanTx, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
 import { hasActiveConsent } from '../../consent/consent.js';
-import { AI_FEATURES } from '../features.js';
+import type { Storage } from '../../storage/storage.js';
+import { comparableSessions, personalRecords, weeklyHistory } from '../context/history.js';
+import { nutritionContext } from '../context/nutrition.js';
 import {
-  ANALYSIS_MAX_LAPS,
-  ANALYSIS_SUB_TYPES,
-  type AnalysisInput,
-  type AnalysisLap,
-  activityAnalysisPrompt,
-} from '../prompts/activity-analysis.js';
+  SESSION_COLUMNS,
+  SESSION_JOINS,
+  type SessionContext,
+  sessionContext,
+  type StoredSession,
+  streamFacts,
+} from '../context/session.js';
+import { recentStrength } from '../context/strength.js';
+import { trainingLoadContext } from '../context/training-load.js';
+import { aiEgressAllowed } from '../egress.js';
+import { AI_FEATURES } from '../features.js';
+import { type AnalysisInput, activityAnalysisPrompt, analysisInput } from '../prompts/activity-analysis.js';
 import { type AiDeps, runPrompt } from '../run.js';
 import { tryLockAiQuota, withinQuota } from '../usage.js';
 
@@ -56,82 +64,99 @@ export async function queueAnalysisOnIngest(tx: Transaction, activityId: string,
   await queueAnalysis(tx, activityId);
 }
 
+/** What the analysis's egress needs besides `AiDeps`: Storage for the activity's stream (zones, drift), if configured. */
+export interface AnalysisDeps extends AiDeps {
+  readonly storage?: Storage | undefined;
+}
+
+/** The analysed activity: its session block (built before the egress) and what the other blocks are scoped by. */
+export interface AnalysedActivity {
+  readonly session: SessionContext;
+  readonly sport: string;
+  /** ISO 8601. */
+  readonly startedAt: string;
+  /** The start's local day, `YYYY-MM-DD`. */
+  readonly localDate: string;
+}
+
 interface Job {
   readonly requestedAt: string;
   readonly locale: 'de' | 'en';
-  readonly input: AnalysisInput | undefined;
+  /** Undefined if the activity was deleted or the gate refused: the job is dropped. */
+  readonly activity: AnalysedActivity | undefined;
 }
-
-type N = number | null;
-
-/** An activity as stored, with its load: what the analysis's input is built from. */
-export type StoredActivity = {
-  sport: string;
-  sub_type: string | null;
-  duration_s: number;
-  moving_time_s: N;
-  distance_m: N;
-  elevation_gain_m: N;
-  avg_heart_rate: N;
-  max_heart_rate: N;
-  avg_speed_mps: N;
-  avg_cadence: N;
-  energy_kcal: N;
-  rpe: N;
-  load_value: N;
-  load_method: string | null;
-  laps: (AnalysisLap & { kind: string })[];
-};
 
 /**
- * The prompt's input from a stored activity. `subType` is a client-chosen slug, so only known sport variants are
- * sent; any other (it may be a personal label) is left out. Fixed key order, so the same activity always renders the
- * same request. Device laps and kilometre splits only (pool lengths say little), each without its index, kind or
- * offset.
+ * The pending job of an activity: its request time, the user's language and the session block, with zones and drift
+ * from the stream if Storage is configured. The egress gate (account active, both consents, rows locked until the
+ * transaction ends) is checked before any activity data is read, so a job whose consent was withdrawn processes
+ * nothing: it has no session block and is dropped. Without a block also if the activity was deleted.
  */
-export function analysisInput(row: StoredActivity): AnalysisInput {
-  return {
-    sport: row.sport,
-    subType: row.sub_type !== null && ANALYSIS_SUB_TYPES.has(row.sub_type) ? row.sub_type : null,
-    durationS: row.duration_s,
-    movingTimeS: row.moving_time_s,
-    distanceM: row.distance_m,
-    elevationGainM: row.elevation_gain_m,
-    avgHeartRate: row.avg_heart_rate,
-    maxHeartRate: row.max_heart_rate,
-    avgSpeedMps: row.avg_speed_mps,
-    avgCadence: row.avg_cadence,
-    energyKcal: row.energy_kcal,
-    rpe: row.rpe,
-    load:
-      row.load_value === null || row.load_method === null ? null : { value: row.load_value, method: row.load_method },
-    laps: row.laps
-      .filter((lap) => lap.kind !== 'pool_length')
-      .slice(0, ANALYSIS_MAX_LAPS)
-      .map(({ durationS, distanceM, avgHeartRate, avgSpeedMps }) => ({
-        durationS,
-        distanceM,
-        avgHeartRate,
-        avgSpeedMps,
-      })),
-  };
-}
-
-/** The pending job of an activity: its request time, the user's language and the prompt's input (none if deleted). */
-async function loadJob(tx: Transaction, activityId: string): Promise<Job | undefined> {
+async function loadJob(tx: Transaction, storage: Storage | undefined, activityId: string): Promise<Job | undefined> {
+  const pending = (
+    await tx.execute<{ requested_at: string; locale: 'de' | 'en' }>(
+      sql`select x.requested_at::text, p.locale
+          from app.activity_analyses x join app.profiles p on p.user_id = x.user_id
+          where x.activity_id = ${activityId} and x.status = 'pending'`,
+    )
+  ).rows[0];
+  if (pending === undefined) return undefined;
+  if (!(await aiEgressAllowed(tx, 'activity_analysis')))
+    return { requestedAt: pending.requested_at, locale: pending.locale, activity: undefined };
   const row = (
-    await tx.execute<StoredActivity & { requested_at: string; locale: 'de' | 'en'; deleted: boolean }>(
-      sql`select x.requested_at::text, p.locale, a.deleted_at is not null as deleted, a.sport, a.sub_type,
-                 a.duration_s, a.moving_time_s, a.distance_m, a.elevation_gain_m, a.avg_heart_rate, a.max_heart_rate,
-                 a.avg_speed_mps, a.avg_cadence, a.energy_kcal, a.rpe, round(l.load_value::numeric, 1)::float8 as load_value,
-                 l.method as load_method, a.laps
+    await tx.execute<
+      StoredSession & {
+        requested_at: string;
+        locale: 'de' | 'en';
+        deleted: boolean;
+        started_at: string;
+        local_date: string;
+      }
+    >(
+      sql`select x.requested_at::text, p.locale, a.deleted_at is not null as deleted,
+                 to_jsonb(a.started_at) #>> '{}' as started_at, app.local_date(a.started_at, a.time_zone)::text as local_date,
+                 ${SESSION_COLUMNS}
           from app.activity_analyses x join app.activities a on a.id = x.activity_id
-            join app.profiles p on p.user_id = x.user_id left join app.activity_load l on l.activity_id = a.id
+            join app.profiles p on p.user_id = x.user_id ${SESSION_JOINS}
           where x.activity_id = ${activityId} and x.status = 'pending'`,
     )
   ).rows[0];
   if (row === undefined) return undefined;
-  return { requestedAt: row.requested_at, locale: row.locale, input: row.deleted ? undefined : analysisInput(row) };
+  if (row.deleted) return { requestedAt: row.requested_at, locale: row.locale, activity: undefined };
+  const stream = await streamFacts(tx, storage, {
+    id: activityId,
+    localDate: row.local_date,
+    maxHeartRate: row.max_heart_rate,
+  });
+  return {
+    requestedAt: row.requested_at,
+    locale: row.locale,
+    activity: {
+      session: sessionContext(row, stream),
+      sport: row.sport,
+      startedAt: row.started_at,
+      localDate: row.local_date,
+    },
+  };
+}
+
+/**
+ * The prompt's input for an activity: its session block and the user's context before it (same-sport history,
+ * training load, strength, and nutrition with the `ai_nutrition` consent), within the size cap. Runs in the egress
+ * transaction, so the nutrition consent holds until the call.
+ */
+export async function loadAnalysisInput(tx: Transaction, activity: AnalysedActivity): Promise<AnalysisInput> {
+  const scope = { before: activity.startedAt, sport: activity.sport };
+  const distanceM = activity.session.distanceM;
+  return analysisInput({
+    session: activity.session,
+    comparableSessions: distanceM === null ? undefined : await comparableSessions(tx, { ...scope, distanceM }),
+    trainingLoad: await trainingLoadContext(tx, { day: activity.localDate, at: activity.startedAt }),
+    strength: await recentStrength(tx, { before: activity.startedAt }),
+    weeklyHistory: await weeklyHistory(tx, scope),
+    nutrition: await nutritionContext(tx, { day: activity.localDate }),
+    personalRecords: await personalRecords(tx, scope),
+  });
 }
 
 /** The request is still the one the job loaded: a newer one (regenerate) is left alone. */
@@ -139,18 +164,27 @@ const sameRequest = (activityId: string, requestedAt: string) =>
   sql`activity_id = ${activityId} and status = 'pending' and requested_at = ${requestedAt}::timestamptz`;
 
 /** Works one pending analysis. Returns what became of it; throws (after marking it `failed`) if the call failed. */
-export async function analyse(deps: AiDeps, userId: string, activityId: string): Promise<'ready' | 'dropped' | 'gone'> {
-  const job = await withWorkerTx(deps.db, userId, (tx) => loadJob(tx, activityId));
+export async function analyse(
+  deps: AnalysisDeps,
+  userId: string,
+  activityId: string,
+): Promise<'ready' | 'dropped' | 'gone'> {
+  const job = await withWorkerTx(deps.db, userId, (tx) => loadJob(tx, deps.storage, activityId));
   if (job === undefined) return 'gone';
   const write = (query: ReturnType<typeof sql>) => withWorkerTx(deps.db, userId, (tx) => tx.execute(query));
   const drop = sql`delete from app.activity_analyses where ${sameRequest(activityId, job.requestedAt)}`;
-  if (job.input === undefined) {
+  const { activity } = job;
+  if (activity === undefined) {
     await write(drop);
     return 'dropped';
   }
   let outcome;
   try {
-    outcome = await runPrompt(deps, activityAnalysisPrompt, { userId, input: job.input, locale: job.locale });
+    outcome = await runPrompt(deps, activityAnalysisPrompt, {
+      userId,
+      locale: job.locale,
+      loadInput: (tx) => loadAnalysisInput(tx, activity),
+    });
   } catch (error) {
     await write(
       sql`update app.activity_analyses set status = 'failed', completed_at = now()
@@ -175,7 +209,7 @@ export async function analyse(deps: AiDeps, userId: string, activityId: string):
  * The worker job: works the oldest pending analyses, one at a time. A failure marks its analysis `failed` (the user
  * can regenerate it), is reported, and doesn't stop the others. Returns the number worked.
  */
-export async function analysePending(deps: AiDeps, report: (error: unknown) => void): Promise<number> {
+export async function analysePending(deps: AnalysisDeps, report: (error: unknown) => void): Promise<number> {
   const pending = await withWorkerScanTx(deps.db, async (tx) => {
     const { rows } = await tx.execute<{ activity_id: string; user_id: string }>(
       sql`select activity_id, user_id from app.activity_analyses where status = 'pending'
