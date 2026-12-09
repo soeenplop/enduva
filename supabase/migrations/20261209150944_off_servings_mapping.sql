@@ -68,53 +68,84 @@ create or replace function app.off_quantity_amount(p_value jsonb, p_unit text, p
     where scaled >= 0.01 and scaled <= 5000
   $$;
 
--- Unambiguous package quantity in `p_basis`'s unit family parsed from free-text `quantity` (e.g. "500 ml (290 g)",
--- "1,5 l", "0.5 kg"), rounded to 2 decimals, in [0.01, 5000], else null. Multipacks ("6 x 330 ml", "4 x (125 g)"),
--- fractions ("1/2 l"), ranges ("500–600 g", "500-600 g"), additive combos ("250 + 50 g") and strings with multiple
--- figures in the same unit family are rejected as ambiguous.
+-- Unambiguous package quantity in `p_basis`'s unit family parsed from free-text `quantity` using a strict allowlist:
+--   1. A single quantity in `p_basis`'s family (e.g. "400 g e", "1,5 l", "0.5 kg"), or
+--   2. A dual mass+volume pair (e.g. "500 ml (290 g)", "290 g (500 ml)", "500 ml / 290 g"), taking `p_basis`'s side.
+-- Rounded to 2 decimals, in [0.01, 5000], else null. Any other syntax (ranges with any dash/hyphen, fractions with any
+-- slash, prose/parenthesized multipacks, drained weights, etc.) is rejected.
 create or replace function app.off_parse_quantity(p_text text, p_basis text) returns float8
-  language sql
+  language plpgsql
   immutable
   parallel safe
   set search_path = pg_catalog, pg_temp
   as $$
-    with pattern as (
-      select case p_basis
-        when 'g' then '(?:^|[^a-zA-Z0-9.,–—−-])([-−]?[0-9]{1,6}(?:[.,][0-9]{1,6})?)\s*(kilograms?|kilogramm|kg|grams?|gramm|gr|g)(?![a-zA-Z])'
-        when 'ml' then '(?:^|[^a-zA-Z0-9.,–—−-])([-−]?[0-9]{1,6}(?:[.,][0-9]{1,6})?)\s*(milliliters?|millilitres?|ml|cl|dl|liters?|litres?|l)(?![a-zA-Z])'
-      end as re
-    ),
-    matches as (
-      select m[1] as raw_num, m[2] as raw_unit
-      from pattern,
-           lateral regexp_matches(p_text, pattern.re, 'gi') m
-      where p_text is not null
-        and pattern.re is not null
-        and p_text !~* '[0-9]\s*(?:[-–—−~]|(?:\m(?:to|bis|à)\M))\s*[0-9]'
-        and p_text !~ '[0-9]\s*/\s*[0-9]'
-        and p_text !~ '[¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]'
-        and p_text !~ '[0-9]\s*\+\s*[0-9]'
-        and p_text !~* '(?:[0-9]\s*[x×*]|\mx\M|[×*])\s*[\(\[]?\s*[0-9]'
-    ),
-    single as (
-      select min(raw_num) as raw_num, min(raw_unit) as raw_unit
-      from matches
-      having count(*) = 1
-    ),
-    computed as (
-      select replace(replace(raw_num, ',', '.'), '−', '-')::numeric * app.off_unit_factor(p_basis, raw_unit) as raw_scaled
-      from single
-    )
-    select round(raw_scaled, 2)::float8
-    from computed
-    where raw_scaled > 0 and raw_scaled <= 5000 and round(raw_scaled, 2) >= 0.01
+  declare
+    v_num text := '([0-9]{1,6}(?:[.,][0-9]{1,6})?)';
+    v_g text := '(kilograms?|kilogramm|kg|grams?|gramm|gr|g)';
+    v_ml text := '(milliliters?|millilitres?|ml|cl|dl|liters?|litres?|l)';
+    v_basis_unit text := case p_basis when 'g' then v_g when 'ml' then v_ml end;
+    v_other_unit text := case p_basis when 'g' then v_ml when 'ml' then v_g end;
+    v_m text[];
+    v_raw_num text;
+    v_raw_unit text;
+    v_scaled numeric;
+  begin
+    if p_text is null or v_basis_unit is null then
+      return null;
+    end if;
+    -- Single quantity in the basis unit family (e.g. "400 g e", "1,5 l", "0.5 kg").
+    v_m := regexp_match(
+      p_text,
+      '^\s*(?:e\.?\s+)?' || v_num || '\s*' || v_basis_unit || '(?:\s*e\.?)?\s*$',
+      'i'
+    );
+    if v_m is not null then
+      v_raw_num := v_m[1];
+      v_raw_unit := v_m[2];
+    else
+      -- Dual mass+volume label with the other family first (e.g. "500 ml (290 g)", "500 ml / 290 g").
+      v_m := regexp_match(
+        p_text,
+        '^\s*(?:e\.?\s+)?' || v_num || '\s*' || v_other_unit || '(?:\s*e\.?)?\s*(?:\(\s*'
+          || v_num || '\s*' || v_basis_unit || '(?:\s*e\.?)?\s*\)|[,/]\s*'
+          || v_num || '\s*' || v_basis_unit || '(?:\s*e\.?)?)\s*$',
+        'i'
+      );
+      if v_m is not null then
+        v_raw_num := coalesce(v_m[3], v_m[5]);
+        v_raw_unit := coalesce(v_m[4], v_m[6]);
+      else
+        -- Dual mass+volume label with the basis family first (e.g. "290 g (500 ml)", "290 g / 500 ml").
+        v_m := regexp_match(
+          p_text,
+          '^\s*(?:e\.?\s+)?' || v_num || '\s*' || v_basis_unit || '(?:\s*e\.?)?\s*(?:\(\s*'
+            || v_num || '\s*' || v_other_unit || '(?:\s*e\.?)?\s*\)|[,/]\s*'
+            || v_num || '\s*' || v_other_unit || '(?:\s*e\.?)?)\s*$',
+          'i'
+        );
+        if v_m is not null then
+          v_raw_num := v_m[1];
+          v_raw_unit := v_m[2];
+        end if;
+      end if;
+    end if;
+    if v_raw_num is null or v_raw_unit is null then
+      return null;
+    end if;
+    v_scaled := replace(v_raw_num, ',', '.')::numeric * app.off_unit_factor(p_basis, v_raw_unit);
+    if v_scaled > 0 and v_scaled <= 5000 and round(v_scaled, 2) >= 0.01 then
+      return round(v_scaled, 2)::float8;
+    end if;
+    return null;
+  end
   $$;
 
--- Package quantity in `p_basis` ('g' or 'ml'), validating free-text `quantity` before accepting either structured
--- `product_quantity` or the text fallback. Open Food Facts derives `product_quantity` from `quantity` and can fall
--- back to the first `<number> <unit>` on ambiguous labels (e.g. "4 x (125 g)" -> 125 g, "500–600 g" -> 600 g), so
--- ambiguous labels are rejected in both paths. Normalized multipack totals (e.g. "4 x 125 g" with 500 g, "6 x 330 ml"
--- with 1980 ml) are accepted only when `product_quantity` matches the multipack total.
+-- Package quantity in `p_basis` ('g' or 'ml'), validating free-text `quantity` with a strict allowlist before
+-- accepting either structured `product_quantity` or the text fallback. Open Food Facts derives `product_quantity`
+-- from `quantity` and can fall back to the first `<number> <unit>` on ambiguous labels (e.g. "4 x (125 g)",
+-- "4 Stück à 125 g", "500‑600 g", "1⁄2 l"), so any label containing digits or fractions that does not match an
+-- explicit unambiguous form is rejected in both paths. Normalized multipack totals (`N x M <unit>` matching
+-- `product_quantity`, e.g. "4 x 125 g" -> 500 g, "6 x 330 ml" -> 1980 ml) are accepted.
 create or replace function app.off_package_amount(
   p_value jsonb,
   p_unit text,
@@ -128,86 +159,67 @@ create or replace function app.off_package_amount(
   as $$
   declare
     v_struct float8 := app.off_quantity_amount(p_value, p_unit, p_basis);
-    v_unit_re text := case p_basis
-      when 'g' then '(kilograms?|kilogramm|kg|grams?|gramm|gr|g)(?![a-zA-Z])'
-      when 'ml' then '(milliliters?|millilitres?|ml|cl|dl|liters?|litres?|l)(?![a-zA-Z])'
+    v_num text := '([0-9]{1,6}(?:[.,][0-9]{1,6})?)';
+    v_basis_unit text := case p_basis
+      when 'g' then '(kilograms?|kilogramm|kg|grams?|gramm|gr|g)'
+      when 'ml' then '(milliliters?|millilitres?|ml|cl|dl|liters?|litres?|l)'
     end;
-    v_item_re text;
-    v_mult_re text;
-    v_mult_ops integer;
-    v_mult_count integer;
-    v_item_amount numeric;
-    v_expected numeric;
-    v_match_count integer;
-    v_bad_matches integer;
     v_parsed float8;
+    v_m text[];
+    v_expected numeric;
+    v_explicit_total numeric;
   begin
-    if v_unit_re is null then
+    if v_basis_unit is null then
       return null;
     end if;
-    if p_text is null or btrim(p_text) = '' then
-      return v_struct;
-    end if;
-    -- Ranges, fractions and additive combos are ambiguous in both structured and free-text paths.
-    if p_text ~* '[0-9]\s*(?:[-–—−~]|(?:\m(?:to|bis|à)\M))\s*[0-9]'
-      or p_text ~ '[0-9]\s*/\s*[0-9]'
-      or p_text ~ '[¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]'
-      or p_text ~ '[0-9]\s*\+\s*[0-9]'
+    -- Absent or non-numeric label (e.g. null, "", "approx. bag"): accept valid structured quantity.
+    if p_text is null or btrim(p_text) = ''
+      or p_text !~ '[0-9[:digit:]¹²³⁴⁵⁶⁷⁸⁹⁰¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]'
     then
-      return null;
-    end if;
-
-    v_item_re := '(?:^|[^a-zA-Z0-9.,–—−-])([-−]?[0-9]{1,6}(?:[.,][0-9]{1,6})?)\s*' || v_unit_re;
-
-    -- Multipacks: reject parenthesized or unnormalized forms (e.g. "4 x (125 g)" -> 125 g), and accept a structured
-    -- total only when it matches an unambiguous single `N x M <unit>` total (e.g. "4 x 125 g" -> 500 g).
-    if p_text ~* '(?:[0-9]\s*[x×*]|\mx\M|[×*])\s*[\(\[]?\s*[0-9]' then
-      if v_struct is null or p_text ~* '[x×*]\s*[\(\[]' then
-        return null;
-      end if;
-      select count(*) into v_mult_ops
-      from regexp_matches(p_text, '(?:[0-9]\s*[x×*]|\mx\M|[×*])\s*[0-9]', 'gi');
-      if v_mult_ops <> 1 then
-        return null;
-      end if;
-      v_mult_re := '(?:^|[^a-zA-Z0-9.,–—−-])([1-9][0-9]{0,2})\s*[x×*]\s*([0-9]{1,6}(?:[.,][0-9]{1,6})?)\s*' || v_unit_re;
-      select
-        count(*),
-        min(round(replace(m[2], ',', '.')::numeric * app.off_unit_factor(p_basis, m[3]), 2)),
-        min(round(m[1]::numeric * replace(m[2], ',', '.')::numeric * app.off_unit_factor(p_basis, m[3]), 2))
-      into v_mult_count, v_item_amount, v_expected
-      from regexp_matches(p_text, v_mult_re, 'gi') m;
-      if v_mult_count <> 1 or v_expected is null or v_expected < 0.01 or v_expected > 5000 then
-        return null;
-      end if;
-      if abs(v_struct::numeric - v_expected) > 0.01 then
-        return null;
-      end if;
-      -- Reject labels with extra conflicting figures in the basis family (e.g. drained weight), while allowing an
-      -- explicit matching total alongside the multipack (e.g. "4 x 125 g (500 g)").
-      select count(*) into v_bad_matches
-      from regexp_matches(p_text, v_item_re, 'gi') m
-      where round(replace(replace(m[1], ',', '.'), '−', '-')::numeric * app.off_unit_factor(p_basis, m[2]), 2)
-        not in (v_item_amount, v_expected);
-      if v_bad_matches > 0 then
-        return null;
-      end if;
       return v_struct;
     end if;
 
-    select count(*) into v_match_count
-    from regexp_matches(p_text, v_item_re, 'gi');
-    if v_match_count = 0 then
-      return v_struct;
-    end if;
-    if v_match_count > 1 then
-      return null;
-    end if;
+    -- Single or dual-unit label matching the strict allowlist (e.g. "400 g e", "500 ml (290 g)").
     v_parsed := app.off_parse_quantity(p_text, p_basis);
-    if v_parsed is null then
-      return null;
+    if v_parsed is not null then
+      if v_struct is not null and abs(v_struct::numeric - v_parsed::numeric) > 0.01 then
+        return null;
+      end if;
+      return coalesce(v_struct, v_parsed);
     end if;
-    return coalesce(v_struct, v_parsed);
+
+    -- Clean multipack label (`N x M <unit>`, optionally followed by matching `(<total>)` or `= <total>`):
+    -- accept structured `product_quantity` only when it equals `N * M` in `p_basis`.
+    if v_struct is not null then
+      v_m := regexp_match(
+        p_text,
+        '^\s*([1-9][0-9]{0,2})\s*[x×*]\s*' || v_num || '\s*' || v_basis_unit || '(?:\s*e\.?)?'
+          || '(?:\s*(?:\(\s*' || v_num || '\s*' || v_basis_unit || '(?:\s*e\.?)?\s*\)|=\s*'
+          || v_num || '\s*' || v_basis_unit || '(?:\s*e\.?)?))?\s*$',
+        'i'
+      );
+      if v_m is not null then
+        v_expected := round(
+          v_m[1]::numeric * replace(v_m[2], ',', '.')::numeric * app.off_unit_factor(p_basis, v_m[3]),
+          2
+        );
+        if v_expected >= 0.01 and v_expected <= 5000 and abs(v_struct::numeric - v_expected) <= 0.01 then
+          if coalesce(v_m[4], v_m[6]) is not null then
+            v_explicit_total := round(
+              replace(coalesce(v_m[4], v_m[6]), ',', '.')::numeric
+                * app.off_unit_factor(p_basis, coalesce(v_m[5], v_m[7])),
+              2
+            );
+            if abs(v_explicit_total - v_expected) > 0.01 then
+              return null;
+            end if;
+          end if;
+          return v_struct;
+        end if;
+      end if;
+    end if;
+
+    return null;
   end
   $$;
 
