@@ -73,7 +73,7 @@ export class WorkoutAnalysisController {
     @RequestTx() tx: Transaction,
     @Param('id', new ParseUUIDPipe()) id: string,
   ): Promise<WorkoutAnalysis> {
-    await this.finishedWorkout(tx, id);
+    await this.finishedWorkout(tx, id, true);
     if (this.models === undefined) throw new ProblemException('ai_unavailable');
     if (!(await analysisConsented(tx))) throw new ProblemException('ai_consent_required');
     const current = await storedWorkoutAnalysis(tx, id);
@@ -85,10 +85,11 @@ export class WorkoutAnalysisController {
   }
 
   /** `404` unless the workout is a live, finished one of the user; `403` without the health-data consent. */
-  private async finishedWorkout(tx: Transaction, id: string): Promise<void> {
+  private async finishedWorkout(tx: Transaction, id: string, lock = false): Promise<void> {
     await assertHealthDataConsent(tx);
     const { rows } = await tx.execute(
-      sql`select from app.workouts where id = ${id} and deleted_at is null and ended_at is not null`,
+      sql`select from app.workouts where id = ${id} and deleted_at is null and ended_at is not null
+          ${lock ? sql`for share` : sql``}`,
     );
     if (rows.length === 0) throw new ProblemException('not_found');
   }

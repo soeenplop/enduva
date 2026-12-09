@@ -63,7 +63,7 @@ const SYSTEM = {
 The athlete already sees the workout's exercises, sets and totals: don't list them again. Use them only to compare.
 Write plain text without headings or lists, at most 6 sentences:
 - First, 1–2 sentences on how this workout went and compares: progression against the earlier workouts with the same
-  exercises (top weight, estimated 1RM, volume), records, effort (RPE, reps in reserve), rest between sets, volume per
+  exercises (top weight, estimated 1RM, volume), records, effort (RPE, reps in reserve), gaps between sets within an exercise, volume per
   muscle group and imbalances over the last weeks, and fatigue from recent endurance sessions, training load,
   nutrition and body weight, where the data allows it.
 - Then 2–3 concrete recommendations for the next workouts, each tied to a number in the data.
@@ -77,7 +77,7 @@ Nutze sie nur zum Vergleich.
 Schreibe Fließtext ohne Überschriften oder Listen, höchstens 6 Sätze:
 - Zuerst 1–2 Sätze dazu, wie das Training lief und sich einordnet: Progression gegenüber den früheren Trainings mit
   denselben Übungen (Höchstgewicht, geschätztes 1RM, Volumen), Rekorde, Anstrengung (RPE, Wiederholungen in Reserve),
-  Pausen zwischen den Sätzen, Volumen pro Muskelgruppe und Ungleichgewichte der letzten Wochen sowie Ermüdung durch
+  Abstände zwischen Sätzen derselben Übung, Volumen pro Muskelgruppe und Ungleichgewichte der letzten Wochen sowie Ermüdung durch
   Ausdauereinheiten der letzten Tage, Trainingsbelastung, Ernährung und Körpergewicht, soweit die Daten es zulassen.
 - Dann 2–3 konkrete Empfehlungen für die nächsten Trainings, jede mit Bezug auf einen Wert aus den Daten.
 Weise nur auf Abweichungen oder Unstimmigkeiten hin, wenn die Daten sie eindeutig zeigen. Vergleiche Ernährung nur mit
@@ -91,9 +91,10 @@ schlage nie vor, sie zu ändern. Keine medizinischen Ratschläge oder Diagnosen.
 const LEGEND = `Data (JSON). Units: seconds, minutes (…Min), kg, km, bpm, kcal, grams; load on the TSS scale.
 - workout: this strength workout. muscles: working sets and volume (kg × reps) per primary muscle group. exercises in
   order: warm-ups excluded from sets, volume and records; bestE1rmKg is the estimated one-rep max; medianRestS is the
-  median time between completed sets (rest plus the set); newRecords are records beaten against all earlier workouts
+  median gap between completed sets within the same exercise (rest plus the set); newRecords are records beaten against all earlier workouts
   (max_weight, est_1rm, max_volume_set, max_reps); firstTime means no earlier workout had the exercise; name is null
-  for a custom exercise.
+  for a custom exercise. If exercisesOmitted is present, exercise details, working-set and volume totals, muscle
+  totals and the rest metric cover only the listed exercises.
 - progression: the latest earlier workouts with each exercise (exercise is its index in workout.exercises), daysAgo.
 - strengthOverview: working sets and volume per primary muscle group in the 4 weeks before this workout (recent) and
   the 4 weeks before those (previous), and the best estimated 1RM of the most trained library exercises in each.
@@ -108,7 +109,7 @@ ${BODY_LEGEND}`;
 
 export const workoutAnalysisPrompt = definePrompt({
   id: 'workout-analysis',
-  version: 1,
+  version: 2,
   feature: 'workout_analysis',
   output: z.object({ analysis: z.string().min(1).max(2000) }),
   render: (input: WorkoutAnalysisInput, locale) => ({

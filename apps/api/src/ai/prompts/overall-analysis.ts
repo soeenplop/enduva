@@ -92,10 +92,13 @@ English, using the data below: endurance, strength, training load, nutrition, me
 - focus: 1–2 sentences on what to focus on in the next 1–2 weeks.
 - training: 2–4 concrete training recommendations, each tied to a number in the data.
 - nutrition: up to 3 concrete nutrition recommendations, only if nutrition data is given, else empty.
-Compare nutrition only with the targets given in it, and not for days with few meals logged: the diary may be
-incomplete. Medication periods are context only, as the user configured them: never comment on the medication, its
-dose or whether to take it, and give no medical advice or diagnoses. If a block is missing, don't mention it and don't
-guess its content. If there is little data, say so briefly and keep the recommendations general.`,
+Use configured nutrition targets when present. Without an energy target, you may flag intake far below measured
+expenditure over a comparable period if the diary and measurements have sufficient coverage. Active energy is only
+part of total expenditure. Do not infer a full energy balance or invent a target. Skip comparisons for days with few
+meals logged: the diary may be incomplete. Medication periods are context only, as the user configured them: never
+comment on the medication, its dose or whether to take it, and give no medical advice or diagnoses. If a block is
+missing, don't mention it and don't guess its content. If there is little data, say so briefly and keep the
+recommendations general.`,
   de: `Du bist Ausdauer- und Krafttrainer. Schreibe eine Gesamtanalyse des aktuellen Zustands der Sportlerin oder des
 Sportlers, auf Deutsch, anhand der Daten unten: Ausdauer, Kraft, Trainingsbelastung, Ernährung, Medikation und Körper,
 soweit vorhanden.
@@ -107,8 +110,11 @@ soweit vorhanden.
 - focus: 1–2 Sätze dazu, worauf in den nächsten 1–2 Wochen der Fokus liegen sollte.
 - training: 2–4 konkrete Trainingsempfehlungen, jede mit Bezug auf einen Wert aus den Daten.
 - nutrition: bis zu 3 konkrete Ernährungsempfehlungen, nur wenn Ernährungsdaten vorhanden sind, sonst leer.
-Vergleiche Ernährung nur mit den Zielen, die in den Daten stehen, und nicht für Tage mit wenigen erfassten Mahlzeiten:
-das Tagebuch kann unvollständig sein. Medikationsphasen sind nur Kontext, so wie die Person sie eingetragen hat:
+Verwende die eingestellten Ernährungsziele, soweit vorhanden. Ohne Energieziel darfst du auf eine Zufuhr weit unter
+dem gemessenen Verbrauch in einem vergleichbaren Zeitraum hinweisen, wenn Tagebuch und Messungen ausreichend
+vollständig sind. Aktive Energie ist nur ein Teil des Gesamtverbrauchs. Leite daraus keine vollständige Energiebilanz
+ab und erfinde kein Ziel. Vergleiche keine Tage mit wenigen erfassten Mahlzeiten: Das Tagebuch kann unvollständig sein.
+Medikationsphasen sind nur Kontext, so wie die Person sie eingetragen hat:
 kommentiere nie das Medikament, seine Dosis oder ob es genommen werden soll, und gib keine medizinischen Ratschläge
 oder Diagnosen. Fehlt ein Block, erwähne ihn nicht und rate seinen Inhalt nicht. Gibt es wenige Daten, sage das kurz
 und halte die Empfehlungen allgemein.`,
@@ -148,7 +154,7 @@ export type OverallAnalysisOutput = z.output<typeof OverallAnalysisOutput>;
 
 export const overallAnalysisPrompt = definePrompt({
   id: 'overall-analysis',
-  version: 1,
+  version: 2,
   feature: 'overall_analysis',
   output: OverallAnalysisOutput,
   render: (input: OverallInput, locale) => ({

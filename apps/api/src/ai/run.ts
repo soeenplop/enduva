@@ -39,11 +39,12 @@ export interface AiDeps {
  * One run's call. Its input is given, or loaded in the egress transaction once the gate has allowed the call
  * (`loadInput`): for data whose inclusion depends on a further consent, which is then checked (and locked, see
  * egress.ts) in the same transaction as the call, so a withdrawal can't slip in between the check and the call.
+ * A loader may return undefined to skip the call if its source is no longer available.
  */
 export type AiCall<Input> = {
   readonly userId: string;
   readonly locale: AiLocale;
-} & ({ readonly input: Input } | { readonly loadInput: (tx: Transaction) => Promise<Input> });
+} & ({ readonly input: Input } | { readonly loadInput: (tx: Transaction) => Promise<Input | undefined> });
 
 export type AiOutcome<Output> =
   | {
@@ -55,7 +56,7 @@ export type AiOutcome<Output> =
       /** Both attempts, if the first one's output was invalid. */
       readonly usage: { readonly inputTokens: number; readonly outputTokens: number };
     }
-  /** The gate refused (account inactive or a consent missing): nothing was sent. */
+  /** The gate or input loader refused the call: nothing was sent. */
   | { readonly status: 'refused' }
   /** AI is not configured: nothing was sent. */
   | { readonly status: 'unavailable' };
@@ -79,7 +80,9 @@ export async function runPrompt<Input, Output>(
   const egress: AiEgress = deps.egress ?? ((userId, feature, fn) => withAiEgress(deps.db, userId, feature, fn));
   const result = await egress(call.userId, prompt.feature, async (tx) => {
     await tx.execute(sql`select set_config('transaction_timeout', ${`${AI_EGRESS_TX_TIMEOUT_MS}ms`}, true)`);
-    const messages = prompt.render('input' in call ? call.input : await call.loadInput(tx), call.locale);
+    const input = 'input' in call ? call.input : await call.loadInput(tx);
+    if (input === undefined) return undefined;
+    const messages = prompt.render(input, call.locale);
     const attempts: Attempts = { sent: 0, inputTokens: 0, outputTokens: 0 };
     const record = (modelId: string) =>
       recordUsage(tx, {
