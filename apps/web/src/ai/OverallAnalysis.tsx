@@ -1,6 +1,6 @@
 import type { OverallAnalysis, OverallAnalysisOutput } from '@enduva/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { primaryButton, useHydrated } from '../components/form';
@@ -37,6 +37,7 @@ function ConsentHint({ text }: Readonly<{ text: string }>) {
 export function OverallAnalysisPage({ userId, version }: Readonly<{ userId: string; version: string | undefined }>) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const router = useRouter();
   const hydrated = useHydrated();
   const listQuery = overallAnalysisListQuery(userId);
   const listResult = useQuery(listQuery);
@@ -44,22 +45,27 @@ export function OverallAnalysisPage({ userId, version }: Readonly<{ userId: stri
   const list = overallListView(listResult.data);
   const versions = list.kind === 'list' ? list.versions : [];
   const selected = selectedVersion(versions, version);
+  const selectedId = selected?.id;
+  const selectedStatus = selected?.status;
   const versionResult = useQuery({
-    ...overallAnalysisQuery(userId, selected?.id ?? ''),
-    enabled: selected !== undefined,
+    ...overallAnalysisQuery(userId, selectedId ?? ''),
+    enabled: selectedId !== undefined,
   });
   useAccountGuard([versionResult.data], '/analysis');
   const view = overallVersionView(versionResult.data);
   const [requesting, setRequesting] = useState(false);
   const [feedback, setFeedback] = useState<OverallRequestFeedback>(null);
 
-  // The version finished while the list still says pending: refresh the list so the history and the button follow.
-  const listStale = selected?.status === 'pending' && (view.kind === 'ready' || view.kind === 'failed');
   useEffect(() => {
-    if (listStale) void queryClient.invalidateQueries({ queryKey: listQuery.queryKey });
-  }, [listStale, queryClient, listQuery.queryKey]);
+    // The detail can detect a change before the list, which drives the history and generation button.
+    const finished = selectedStatus === 'pending' && (view.kind === 'ready' || view.kind === 'failed');
+    if (finished || view.kind === 'not_found' || view.kind === 'consent_required') {
+      void queryClient.invalidateQueries({ queryKey: overallAnalysisListQuery(userId).queryKey });
+    }
+  }, [queryClient, userId, selectedId, selectedStatus, view.kind]);
 
   async function generate() {
+    const startingLocation = router.history.location;
     setRequesting(true);
     setFeedback(null);
     const result = await requestOverallAnalysis({ data: { userId } }).catch((): OverallAnalysisRequestResult => ({
@@ -74,7 +80,9 @@ export function OverallAnalysisPage({ userId, version }: Readonly<{ userId: stri
     if (result.ok) {
       queryClient.setQueryData(overallAnalysisQuery(userId, result.analysis.id).queryKey, result.analysis);
       await queryClient.invalidateQueries({ queryKey: listQuery.queryKey });
-      if (version !== undefined) await navigate({ to: '/analysis', search: {} });
+      if (version !== undefined && router.history.location === startingLocation) {
+        await navigate({ to: '/analysis', search: {} });
+      }
       return;
     }
     if (result.error !== 'quota_exceeded' && result.error !== 'unavailable') {
@@ -152,7 +160,7 @@ export function OverallAnalysisPage({ userId, version }: Readonly<{ userId: stri
                 </>
               )}
             </section>
-            <History versions={versions} selectedId={selected?.id} />
+            <History versions={versions} selectedId={selectedId} />
           </div>
         )}
       </div>
@@ -165,6 +173,9 @@ function VersionBody({
   loadError,
   onRetry,
 }: Readonly<{ view: ReturnType<typeof overallVersionView>; loadError: boolean; onRetry: () => void }>) {
+  if (view.kind === 'consent_required') return <ConsentHint text={m.overall_analysis_health_consent()} />;
+  if (view.kind === 'not_found')
+    return <LoadError onRetry={onRetry} message={m.overall_analysis_version_unavailable()} />;
   if (loadError) return <LoadError onRetry={onRetry} />;
   if (view.kind === 'hidden') return <p className="text-small text-muted">{m.overall_analysis_loading()}</p>;
   if (view.kind === 'pending') {

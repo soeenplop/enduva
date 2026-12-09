@@ -1089,6 +1089,7 @@
   "overall_analysis_empty_title": "No analysis yet",
   "overall_analysis_empty": "Generate an analysis to get an assessment of your current state, risks, a focus for the next 1–2 weeks and recommendations for training and nutrition.",
   "overall_analysis_version_title": "Analysis from {time}",
+  "overall_analysis_version_unavailable": "This version of the analysis is no longer available.",
   "overall_analysis_older": "This is an older version.",
   "overall_analysis_show_latest": "Show the latest",
   "overall_analysis_pending": "The analysis is being written… This can take a minute.",
