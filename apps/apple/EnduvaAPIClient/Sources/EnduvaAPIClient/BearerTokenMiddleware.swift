@@ -37,8 +37,8 @@ public struct BearerTokenMiddleware: ClientMiddleware {
 
 extension Client {
     /// The generated client for the API at `serverURL` (e.g. `https://api.example.com`), authenticated with the
-    /// user's access token, with entity tags sent unencoded (`EntityTagHeaderMiddleware`). Timestamps carry milliseconds (`2026-11-27T08:00:00.123Z`, JavaScript's `toISOString`),
-    /// which the runtime's default ISO 8601 transcoder refuses.
+    /// user's access token, with entity tags sent unencoded (`EntityTagHeaderMiddleware`). Timestamps come with or
+    /// without a fraction, which neither of the runtime's ISO 8601 transcoders reads both of (`EnduvaDateTranscoder`).
     public static func enduva(
         serverURL: URL,
         transport: any ClientTransport = URLSessionTransport(),
@@ -47,7 +47,7 @@ extension Client {
     ) -> Client {
         Client(
             serverURL: serverURL,
-            configuration: Configuration(dateTranscoder: .iso8601WithFractionalSeconds),
+            configuration: Configuration(dateTranscoder: EnduvaDateTranscoder()),
             transport: transport,
             middlewares: [
                 BearerTokenMiddleware(accessToken: accessToken, admit: admit), EntityTagHeaderMiddleware(),
