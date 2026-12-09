@@ -85,6 +85,7 @@ export async function strengthOverview(
           join app.exercises e on e.id = we.exercise_id and e.owner_user_id is null
         where ${workouts} and ${working} and s.weight_kg > 0
         group by e.slug
+        having bool_or(s.reps between 1 and ${E1RM_MAX_REPS})
         order by count(*) filter (where w.started_at >= ${split}) desc, count(*) desc, e.slug
         limit ${STRENGTH_MAX_EXERCISES}`,
   );

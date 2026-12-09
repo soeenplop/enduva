@@ -85,8 +85,9 @@ Geräterunden, Kilometer-Splits und Schwimmserien sind getrennte Sichten auf die
 und vergleiche ihre Summen nicht mit dem Gesamtwert. Weise nur auf Abweichungen oder Unstimmigkeiten hin, wenn die
 Daten sie eindeutig zeigen. Vergleiche Ernährung nur mit den Zielen, die in den Daten stehen, und nicht für Tage mit
 wenigen erfassten Mahlzeiten: das Tagebuch kann unvollständig sein. Fehlt ein Block, erwähne ihn nicht und rate seinen
-Inhalt nicht. Medikamente sind nur Kontext, etwa für eine geringere Energiezufuhr: bewerte nie das Medikament, seine
-Dosis oder die eingestellte Wirkung und schlage nie vor, sie zu ändern. Keine medizinischen Ratschläge oder Diagnosen.`,
+Inhalt nicht. Medikamente sind nur Kontext, etwa für eine geringere Energiezufuhr: bewerte und kommentiere weder das
+Medikament noch seine Dosis oder die eingestellte Wirkung und schlage nie vor, sie zu ändern. Keine medizinischen
+Ratschläge oder Diagnosen.`,
 } as const;
 
 /** The legend lines of the medication and body blocks, shared with the strength analysis. */
@@ -114,7 +115,7 @@ ${BODY_LEGEND}
 
 export const activityAnalysisPrompt = definePrompt({
   id: 'activity-analysis',
-  version: 3,
+  version: 4,
   feature: 'activity_analysis',
   output: z.object({ analysis: z.string().min(1).max(2000) }),
   render: (input: AnalysisInput, locale) => ({

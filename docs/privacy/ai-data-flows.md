@@ -60,15 +60,18 @@ output twice, or a provider error) may leave no row.
 
 ## Strength workout analysis (#520)
 
-- **Consent:** as the post-activity analysis: `health_data` + `ai_coach`, checked (rows locked) before the worker
-  reads any of the workout's data, and again right before the call. Nutrition, medication and the weight goal
-  additionally need `ai_nutrition`, checked in the egress transaction.
+- **Consent:** `health_data` + `ai_coach`, checked (rows locked) in the egress transaction before the worker reads
+  any of the workout's data. The workout must still be live and finished and the request still pending in that
+  transaction. Nutrition, medication and the weight goal additionally need `ai_nutrition`, checked in the same
+  transaction.
 - **When:** in the worker, when a workout that started in the last 3 days is first pushed finished, or when the user
   asks for it (`POST /v1/workouts/{id}/analysis/regenerate`), within the daily AI quota. Only finished workouts.
 - **Sent:** the user's language and these blocks (`apps/api/src/ai/context`), as numbers, fixed-list values and
   library exercise names only:
   - **Workout:** duration, working sets, volume, session RPE, load, average and maximum heart rate, energy, the
-    median time between completed sets, and working sets and volume per primary muscle group. Per exercise (at most
+    median time between completed sets within each exercise, and working sets and volume per primary muscle group.
+    If exercises are omitted, the block includes their count and the sets, volume, rest and muscle totals cover
+    the listed exercises. Per exercise (at most
     15, in workout order): the library name in the user's language (`null` for a custom exercise), equipment and
     primary muscle groups from the library's fixed lists, superset group, warm-up count, up to 8 working sets (weight,
     reps, duration, RPE, reps in reserve, drop/failure), volume, top weight, estimated 1RM, median time between its
@@ -99,6 +102,7 @@ output twice, or a provider error) may leave no row.
   `ai_nutrition`; without it they are left out and the analysis runs without them. That consent is checked (and its
   row locked) in the same transaction, so a withdrawal waits for a call in flight and no later call includes them.
 - **When:** in the worker, only when the user asks for it (`POST /v1/ai/overall-analyses`), within the daily AI quota.
+  The worker claims the pending version with a row lock held through the provider call and status update.
 - **Sent:** the user's language and these blocks, built by the shared context builders (`apps/api/src/ai/context`),
   as numbers and fixed-list values only, counted back from the user's local today:
   - **Training load:** as for the post-activity analysis (CTL, ATL, TSB today and 7 and 28 days before; VO2max now
@@ -110,7 +114,7 @@ output twice, or a provider error) may leave no row.
     days ago).
   - **Strength:** finished workouts of the last 4 weeks and the 4 before; working sets and volume per primary muscle
     group (the exercise library's fixed list) in both windows; the best estimated 1RM in both windows of up to 6
-    global library exercises, by their library key.
+    global library exercises with at least one eligible set (1–12 reps with weight), by their library key.
   - **Body:** mean weight per week for 8 weeks, the latest weight (days ago), the latest body fat and the earliest in
     those weeks, and, only with `ai_nutrition`, the nutrition goal's direction and pace (kg per week).
   - **Nutrition (only with `ai_nutrition`):** as for the post-activity analysis, for the logged days of the last 14.

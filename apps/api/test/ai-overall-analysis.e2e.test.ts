@@ -37,7 +37,7 @@ const OUTPUT = {
 };
 
 /** A stand-in model that answers every request with `OUTPUT` and keeps the prompts it got. */
-function standIn() {
+function standIn(beforeAnswer?: () => Promise<void>) {
   const prompts: string[] = [];
   const model = new MockLanguageModelV4({
     modelId: 'fixture-model',
@@ -45,6 +45,7 @@ function standIn() {
       for (const message of options.prompt)
         if (message.role === 'user')
           for (const part of message.content) if (part.type === 'text') prompts.push(part.text);
+      await beforeAnswer?.();
       return {
         content: [{ type: 'text', text: JSON.stringify(OUTPUT) }],
         finishReason: { unified: 'stop', raw: 'stop' },
@@ -190,13 +191,13 @@ describe.skipIf(auth === undefined)('overall AI analysis (e2e, local Supabase)',
       status: 'ready',
       output: OUTPUT,
       locale: 'de',
-      prompt: 'overall-analysis@1',
+      prompt: 'overall-analysis@2',
       model: 'fixture-model',
       window: { blocks: [], dropped: [] },
     });
     expect(ready.window!.to).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     const usage = await admin.execute(sql`select feature, prompt from app.ai_usage where user_id = ${user.userId}`);
-    expect(usage.rows).toEqual([{ feature: 'overall_analysis', prompt: 'overall-analysis@1' }]);
+    expect(usage.rows).toEqual([{ feature: 'overall_analysis', prompt: 'overall-analysis@2' }]);
 
     const second = await queued(user);
     expect(second.id).not.toBe(first.id);
@@ -207,6 +208,30 @@ describe.skipIf(auth === undefined)('overall AI analysis (e2e, local Supabase)',
     expect(listed.versions.every((v) => v.output === undefined && v.status === 'ready')).toBe(true);
     // The old version stays as it was.
     expect((await get(user, first.id)).body).toEqual(ready);
+  });
+
+  it('only lets one worker send a pending version to the provider', async () => {
+    const user = await newUser('health_data', 'ai_coach');
+    const { id } = await queued(user);
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const { model } = standIn(async () => {
+      entered.resolve();
+      await release.promise;
+    });
+    const first = analyseOverall({ db: worker, models: fixtureModels(model) }, user.userId, id);
+    try {
+      await Promise.race([entered.promise, first]);
+      const { outcome, prompts } = await work(user, id);
+      expect(outcome).toBe('gone');
+      expect(prompts).toEqual([]);
+    } finally {
+      release.resolve();
+      expect(await first).toBe('ready');
+    }
+    expect(model.doGenerateCalls).toHaveLength(1);
+    const usage = await admin.execute(sql`select feature from app.ai_usage where user_id = ${user.userId}`);
+    expect(usage.rows).toEqual([{ feature: 'overall_analysis' }]);
   });
 
   it.each([
@@ -272,11 +297,17 @@ describe.skipIf(auth === undefined)('overall AI analysis (e2e, local Supabase)',
   it('is limited by the daily quota, and replaces failed versions', async () => {
     const user = await newUser('health_data', 'ai_coach');
     const { id } = await queued(user);
-    await admin.execute(sql`update app.overall_analyses set status = 'failed' where id = ${id}`);
+    const { model } = standIn(() => Promise.reject(new Error('Fixture provider failure')));
+    await expect(analyseOverall({ db: worker, models: fixtureModels(model) }, user.userId, id)).rejects.toThrow(
+      'Fixture provider failure',
+    );
+    expect(OverallAnalysis.parse((await get(user, id)).body).status).toBe('failed');
+    const usage = await admin.execute(sql`select feature from app.ai_usage where user_id = ${user.userId}`);
+    expect(usage.rows).toEqual([{ feature: 'overall_analysis' }]);
     await admin.execute(
       sql`insert into app.ai_usage (user_id, feature, prompt, model_id, input_tokens, output_tokens)
           select ${user.userId}, 'overall_analysis', 'overall-analysis@1', 'fixture-model', 1, 1
-          from generate_series(1, ${QUOTA})`,
+          from generate_series(1, ${QUOTA - 1})`,
     );
     const res = await generate(user);
     expect(res.status).toBe(429);

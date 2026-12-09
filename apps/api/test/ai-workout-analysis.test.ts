@@ -184,7 +184,7 @@ describe('workout analysis prompt', () => {
     expect(outcome).toEqual({
       status: 'done',
       output: JSON.parse(recording.responses[0]!.text),
-      prompt: 'workout-analysis@1',
+      prompt: 'workout-analysis@2',
       modelId: recording.modelId,
       usage: { inputTokens: recording.responses[0]!.inputTokens, outputTokens: recording.responses[0]!.outputTokens },
     });

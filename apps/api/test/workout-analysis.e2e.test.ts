@@ -6,12 +6,14 @@
 import { randomUUID } from 'node:crypto';
 
 import { type ConsentPurpose, consentVersions, WorkoutAnalysis } from '@enduva/contracts';
-import { createDatabase, type Database } from '@enduva/db';
+import { createDatabase, type Database, withWorkerTx } from '@enduva/db';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { MockLanguageModelV4 } from 'ai/test';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { strengthOverview } from '../src/ai/context/strength-overview.js';
+import { withAiEgress } from '../src/ai/egress.js';
 import { analyseWorkout } from '../src/ai/training/workout-analysis.js';
 import { syncEntities } from '../src/sync/entity.js';
 import { fixtureModels } from './ai-fixtures.js';
@@ -219,11 +221,11 @@ describe.skipIf(auth === undefined)('AI workout analysis (e2e, local Supabase)',
       status: 'ready',
       text: 'Add one squat set next week.',
       locale: 'de',
-      prompt: 'workout-analysis@1',
+      prompt: 'workout-analysis@2',
       model: 'fixture-model',
     });
     const usage = await admin.execute(sql`select feature, prompt from app.ai_usage where user_id = ${user.userId}`);
-    expect(usage.rows).toEqual([{ feature: 'workout_analysis', prompt: 'workout-analysis@1' }]);
+    expect(usage.rows).toEqual([{ feature: 'workout_analysis', prompt: 'workout-analysis@2' }]);
 
     // Another accepted push of the finished workout (the RPE changed) keeps the analysis.
     const update = {
@@ -250,21 +252,91 @@ describe.skipIf(auth === undefined)('AI workout analysis (e2e, local Supabase)',
 
   it('compares with earlier workouts of the same exercise and the strength overview', async () => {
     const user = await newUser('health_data', 'ai_coach');
-    await push(user, { hoursAgo: 73, kg: 95 });
-    const id = await push(user);
+    const started = Date.now() - 3_600_000;
+    for (const [days, kg] of [
+      [4, 105],
+      [3, 95],
+      [2, 95],
+      [1, 95],
+    ] as const)
+      await push(user, { started: started - days * 86_400_000, kg });
+    const id = await push(user, { started });
     const { outcome, prompts } = await work(user, id);
     expect(outcome).toBe('ready');
     const input = inputOf(prompts[0]!);
     expect(input['workout']).toMatchObject({
-      exercises: [{ newRecords: ['max_weight', 'est_1rm', 'max_volume_set'] }],
+      exercises: [{ topWeightKg: 100 }],
     });
+    expect(input['workout']).not.toMatchObject({ exercises: [{ newRecords: expect.anything() }] });
     expect(input['progression']).toEqual([
-      { exercise: 0, previous: [{ daysAgo: 3, workingSets: 3, topWeightKg: 95, bestE1rmKg: 110.8, volumeKg: 1425 }] },
+      {
+        exercise: 0,
+        previous: [1, 2, 3].map((daysAgo) => ({
+          daysAgo,
+          workingSets: 3,
+          topWeightKg: 95,
+          bestE1rmKg: 110.8,
+          volumeKg: 1425,
+        })),
+      },
     ]);
     expect(input['strengthOverview']).toMatchObject({
-      workoutsRecent: 1,
-      muscles: [{ muscle: 'quadriceps', setsRecent: 3 }],
+      workoutsRecent: 4,
+      muscles: [{ muscle: 'quadriceps', setsRecent: 12 }],
     });
+  });
+
+  it('marks omitted workout exercises and reserves trend slots for exercises with an estimate', async () => {
+    const user = await newUser('health_data', 'ai_coach');
+    const id = await push(user);
+    await admin.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: user.userId })}, true)`);
+      await tx.execute(
+        sql`with added as (
+              insert into app.workout_exercises (id, user_id, workout_id, exercise_id, sort_order)
+              select gen_random_uuid(), ${user.userId}, ${id}, e.id, row_number() over (order by e.id)
+              from app.exercises e where e.owner_user_id is null and e.id <> ${squatId} order by e.id limit 15
+              returning id
+            )
+            insert into app.workout_sets (id, user_id, workout_exercise_id, sort_order, kind, weight_kg, reps, completed_at)
+            select gen_random_uuid(), ${user.userId}, added.id, n, 'normal', 50, 15, now() - make_interval(mins => n)
+            from added cross join generate_series(1, 4) as n`,
+      );
+    });
+    const { outcome, prompts } = await work(user, id);
+    expect(outcome).toBe('ready');
+    const workout = inputOf(prompts[0]!)['workout'] as { exercises: unknown[] };
+    expect(workout.exercises).toHaveLength(15);
+    expect(workout).toMatchObject({
+      exercisesOmitted: 1,
+      workingSets: 59,
+    });
+    const overview = await withWorkerTx(worker, user.userId, (tx) =>
+      strengthOverview(tx, { before: new Date().toISOString() }),
+    );
+    expect(overview?.exercises).toEqual([expect.objectContaining({ e1rmKgRecent: 116.7 })]);
+  });
+
+  it('skips egress when the workout is deleted after the worker reads the pending request', async () => {
+    const user = await newUser('health_data', 'ai_coach');
+    const id = await push(user);
+    const { model } = standIn();
+    const outcome = await analyseWorkout(
+      {
+        db: worker,
+        models: fixtureModels(model),
+        egress: async (userId, feature, run) => {
+          expect((await http(app).delete(`/v1/workouts/${id}`).set('authorization', bearer(user))).status).toBe(204);
+          return withAiEgress(worker, userId, feature, run);
+        },
+      },
+      user.userId,
+      id,
+    );
+    expect(outcome).toBe('dropped');
+    expect(model.doGenerateCalls).toEqual([]);
+    const usage = await admin.execute(sql`select feature from app.ai_usage where user_id = ${user.userId}`);
+    expect(usage.rows).toEqual([]);
   });
 
   it.each([

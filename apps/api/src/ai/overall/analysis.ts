@@ -15,6 +15,7 @@ import { nutritionContext } from '../context/nutrition.js';
 import { sportsOverview } from '../context/sports.js';
 import { strengthOverview } from '../context/strength-overview.js';
 import { trainingLoadContext } from '../context/training-load.js';
+import { aiEgressAllowed } from '../egress.js';
 import { AI_FEATURES } from '../features.js';
 import {
   type OverallContext,
@@ -82,60 +83,65 @@ export function inputSummary(scope: OverallScope, input: OverallInput) {
   return { from: from.toISOString().slice(0, 10), to: scope.day, blocks: input.blocks, dropped: input.dropped };
 }
 
-interface Job extends OverallScope {
-  readonly requestedAt: string;
-  readonly locale: 'de' | 'en';
-}
-
-/** The request is still the one the job loaded. */
-const sameRequest = (id: string, requestedAt: string) =>
-  sql`id = ${id} and status = 'pending' and requested_at = ${requestedAt}::timestamptz`;
-
 /** Works one pending version. Returns what became of it; throws (after marking it `failed`) if the call failed. */
-export async function analyseOverall(deps: AiDeps, userId: string, id: string): Promise<'ready' | 'dropped' | 'gone'> {
-  const job = (
-    await withWorkerTx(deps.db, userId, (tx) =>
-      tx.execute<{ requestedAt: string; locale: 'de' | 'en'; day: string; at: string }>(
-        sql`select o.requested_at::text as "requestedAt", p.locale, (now() at time zone p.time_zone)::date::text as day,
-                   to_jsonb(now()) #>> '{}' as at
+export async function analyseOverall(
+  deps: Pick<AiDeps, 'db' | 'models'>,
+  userId: string,
+  id: string,
+): Promise<'ready' | 'dropped' | 'gone'> {
+  const result = await withWorkerTx(deps.db, userId, async (tx) => {
+    // Match the egress lock order: account and consents, then the job. Keep the claim until the terminal write commits.
+    const allowed = await aiEgressAllowed(tx, 'overall_analysis');
+    const job = (
+      await tx.execute<{ locale: 'de' | 'en'; day: string; at: string }>(
+        sql`select p.locale, (now() at time zone p.time_zone)::date::text as day, to_jsonb(now()) #>> '{}' as at
             from app.overall_analyses o join app.profiles p on p.user_id = o.user_id
-            where o.id = ${id} and o.status = 'pending'`,
-      ),
-    )
-  ).rows[0] satisfies Job | undefined;
-  if (job === undefined) return 'gone';
-  const write = (query: ReturnType<typeof sql>) => withWorkerTx(deps.db, userId, (tx) => tx.execute(query));
-  let summary: ReturnType<typeof inputSummary> | undefined;
-  let outcome;
-  try {
-    outcome = await runPrompt(deps, overallAnalysisPrompt, {
-      userId,
-      locale: job.locale,
-      loadInput: async (tx) => {
-        const input = overallInput(await loadOverallContext(tx, job));
-        summary = inputSummary(job, input);
-        return input;
-      },
-    });
-  } catch (error) {
-    await write(
-      sql`update app.overall_analyses set status = 'failed', completed_at = now()
-          where ${sameRequest(id, job.requestedAt)}`,
+            where o.id = ${id} and o.status = 'pending'
+            for update of o skip locked`,
+      )
+    ).rows[0];
+    if (job === undefined) return { status: 'gone' } as const;
+
+    let summary: ReturnType<typeof inputSummary> | undefined;
+    let outcome;
+    try {
+      if (allowed)
+        outcome = await runPrompt(
+          // The gate already holds in this transaction. A savepoint lets us still mark the job failed if loading
+          // context raises a SQL error. Usage for provider errors is recorded before the savepoint is released.
+          { ...deps, egress: (_userId, _feature, run) => tx.transaction(run) },
+          overallAnalysisPrompt,
+          {
+            userId,
+            locale: job.locale,
+            loadInput: async (egressTx) => {
+              const input = overallInput(await loadOverallContext(egressTx, job));
+              summary = inputSummary(job, input);
+              return input;
+            },
+          },
+        );
+    } catch (error) {
+      await tx.execute(
+        sql`update app.overall_analyses set status = 'failed', completed_at = clock_timestamp() where id = ${id}`,
+      );
+      return { status: 'failed', error } as const;
+    }
+    if (outcome?.status !== 'done') {
+      await tx.execute(sql`delete from app.overall_analyses where id = ${id}`);
+      return { status: 'dropped' } as const;
+    }
+    await tx.execute(
+      sql`update app.overall_analyses
+          set status = 'ready', output = ${JSON.stringify(outcome.output)}::jsonb,
+              input_summary = ${JSON.stringify(summary)}::jsonb, prompt = ${outcome.prompt}, model_id = ${outcome.modelId},
+              locale = ${job.locale}, completed_at = clock_timestamp()
+          where id = ${id}`,
     );
-    throw error;
-  }
-  if (outcome.status !== 'done') {
-    await write(sql`delete from app.overall_analyses where ${sameRequest(id, job.requestedAt)}`);
-    return 'dropped';
-  }
-  await write(
-    sql`update app.overall_analyses
-        set status = 'ready', output = ${JSON.stringify(outcome.output)}::jsonb,
-            input_summary = ${JSON.stringify(summary)}::jsonb, prompt = ${outcome.prompt}, model_id = ${outcome.modelId},
-            locale = ${job.locale}, completed_at = now()
-        where ${sameRequest(id, job.requestedAt)}`,
-  );
-  return 'ready';
+    return { status: 'ready' } as const;
+  });
+  if (result.status === 'failed') throw result.error;
+  return result.status;
 }
 
 /**
