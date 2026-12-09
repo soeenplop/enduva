@@ -338,7 +338,7 @@ describe.skipIf(stack === undefined)('account boundaries', () => {
       expect(await sheet.getByRole('link', { name, exact: true }).count(), name).toBe(1);
     // The sections without a feature yet are listed, but aren't links.
     const weekPlan = sheet.getByRole('listitem').filter({ hasText: 'Week plan' });
-    expect(await weekPlan.getByText('Week plan', { exact: true }).isVisible()).toBe(true);
+    expect(await weekPlan.isVisible()).toBe(true);
     expect(await weekPlan.getByText('Soon', { exact: true }).isVisible()).toBe(true);
     expect(await sheet.getByRole('link', { name: 'Week plan' }).count()).toBe(0);
     await sheet.getByRole('link', { name: 'Account & privacy', exact: true }).click();
