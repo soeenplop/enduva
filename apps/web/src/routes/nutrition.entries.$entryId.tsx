@@ -131,7 +131,11 @@ function EntryForm({ userId, entry }: Readonly<{ userId: string; entry: DiaryEnt
       const count = parseQuantity(quantity);
       if (count === undefined || (byServing && count > 100)) return undefined;
       const oldAmount = entry.amount!;
-      const amount = byServing ? Math.round((oldAmount / entry.servingCount!) * count * 10) / 10 : count;
+      const amount = byServing
+        ? count === entry.servingCount
+          ? oldAmount
+          : Math.round((oldAmount / entry.servingCount!) * count * 10) / 10
+        : count;
       if (amount <= 0 || amount > 10_000) return undefined;
       return {
         ...base,

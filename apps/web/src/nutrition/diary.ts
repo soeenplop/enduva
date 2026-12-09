@@ -116,17 +116,17 @@ export const QUICK_SERVING_COUNTS = [
   { label: '3', value: 3 },
 ] as const;
 
-const UNICODE_FRACTIONS: Readonly<Record<string, number>> = {
-  '¼': 1 / 4,
-  '½': 1 / 2,
-  '¾': 3 / 4,
-  '⅓': 1 / 3,
-  '⅔': 2 / 3,
-  '⅛': 1 / 8,
-  '⅜': 3 / 8,
-  '⅝': 5 / 8,
-  '⅞': 7 / 8,
-};
+const UNICODE_FRACTIONS: ReadonlyMap<string, number> = new Map([
+  ['¼', 1 / 4],
+  ['½', 1 / 2],
+  ['¾', 3 / 4],
+  ['⅓', 1 / 3],
+  ['⅔', 2 / 3],
+  ['⅛', 1 / 8],
+  ['⅜', 3 / 8],
+  ['⅝', 5 / 8],
+  ['⅞', 7 / 8],
+]);
 
 const roundQuantity = (value: number) => Math.round(value * 10_000) / 10_000;
 
@@ -144,13 +144,13 @@ export function parseQuantity(raw: string): number | undefined {
     return Number.isFinite(value) && value > 0 ? value : undefined;
   }
 
-  const singleUnicode = UNICODE_FRACTIONS[trimmed];
+  const singleUnicode = UNICODE_FRACTIONS.get(trimmed);
   if (singleUnicode !== undefined) return roundQuantity(singleUnicode);
 
   const mixedUnicode = /^(\d+)\s*([¼½¾⅓⅔⅛⅜⅝⅞])$/.exec(trimmed);
   if (mixedUnicode !== null) {
     const whole = Number(mixedUnicode[1]);
-    const frac = UNICODE_FRACTIONS[mixedUnicode[2]!];
+    const frac = UNICODE_FRACTIONS.get(mixedUnicode[2]!);
     if (frac === undefined) return undefined;
     const value = roundQuantity(whole + frac);
     return Number.isFinite(value) && value > 0 ? value : undefined;
@@ -208,11 +208,23 @@ export function defaultPortion(
   return { unit: 'base', amount: 100 };
 }
 
-/** Formats a numeric quantity for a text input without floating-point noise (e.g. `0.25`, `0.5`, `1`, `100`). */
+/**
+ * Formats a numeric quantity for a text input without losing saved precision (e.g. `0.25`, `12.345678`, `100`),
+ * expanding small scientific-notation values (`1e-7` → `0.0000001`) so `parseQuantity` round-trips them losslessly.
+ */
 export function formatQuantityInput(value: number): string {
   if (!Number.isFinite(value)) return '';
-  const rounded = roundQuantity(value);
-  return String(rounded === 0 && value > 0 ? value : rounded);
+  const text = String(value);
+  const match = /^(-?)(\d+)(?:\.(\d+))?[eE]-(\d+)$/.exec(text);
+  if (match === null) return text;
+  const [, sign, intPart, fracPart = '', expStr] = match;
+  const exp = Number(expStr);
+  const digits = `${intPart}${fracPart}`;
+  if (exp >= intPart!.length) {
+    return `${sign}0.${'0'.repeat(exp - intPart!.length)}${digits}`;
+  }
+  const split = intPart!.length - exp;
+  return `${sign}${digits.slice(0, split)}.${digits.slice(split)}`;
 }
 
 // Calendar days as `YYYY-MM-DD`, computed in UTC so no time zone or DST shifts them.

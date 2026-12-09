@@ -125,6 +125,9 @@ describe('parseQuantity', () => {
       'NaN',
       'Infinity',
       '1e3',
+      'constructor',
+      '__proto__',
+      'toString',
     ]) {
       expect(parseQuantity(raw), raw).toBeUndefined();
     }
@@ -176,12 +179,14 @@ describe('defaultPortion', () => {
 });
 
 describe('formatQuantityInput and QUICK_SERVING_COUNTS', () => {
-  it('formats numbers cleanly without floating-point noise', () => {
+  it('preserves saved precision and round-trips through parseQuantity', () => {
+    for (const value of [0.25, 0.5, 1, 100, 12.345678, 0.333333, 1e-7, 1.25e-7]) {
+      const formatted = formatQuantityInput(value);
+      expect(parseQuantity(formatted), String(value)).toBe(value);
+    }
     expect(formatQuantityInput(0.25)).toBe('0.25');
-    expect(formatQuantityInput(0.5)).toBe('0.5');
-    expect(formatQuantityInput(1)).toBe('1');
-    expect(formatQuantityInput(100)).toBe('100');
-    expect(formatQuantityInput(0.1 + 0.2)).toBe('0.3');
+    expect(formatQuantityInput(12.345678)).toBe('12.345678');
+    expect(formatQuantityInput(1e-7)).toBe('0.0000001');
   });
 
   it('exposes the five quick serving presets', () => {
