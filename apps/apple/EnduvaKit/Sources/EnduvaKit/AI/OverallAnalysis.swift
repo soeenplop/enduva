@@ -66,8 +66,10 @@ public struct OverallAnalysisHistory: Equatable, Sendable {
 
 /// Why reading or generating the overall analysis didn't work.
 public enum OverallAnalysisProblem: Error, Equatable, Sendable {
-    /// Offline, signed out, not found or an unexpected answer. Worth a retry.
+    /// Offline, signed out or an unexpected answer. Worth a retry.
     case unavailable
+    /// The requested version no longer exists (for example replaced after another device generated a new one).
+    case notFound
     /// Today's AI quota is used up.
     case quotaExceeded
     /// The AI training/coach consent isn't given.
@@ -115,6 +117,8 @@ public struct APIOverallAnalysisSource: Sendable {
         case .ok(let ok):
             guard let body = try? ok.body.json else { throw .unavailable }
             return try Self.version(body)
+        case .notFound:
+            throw .notFound
         case .forbidden(let forbidden):
             throw Self.problem(code: try? forbidden.body.application_problem_plus_json.code)
         default:

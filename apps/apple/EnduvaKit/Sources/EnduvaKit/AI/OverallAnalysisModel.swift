@@ -21,7 +21,7 @@ import Observation
     }
 
     /// The requests on the current session.
-    public struct Requests {
+    public struct Requests: Sendable {
         let history: @MainActor () async throws -> OverallAnalysisHistory
         let version: @MainActor (UUID) async throws -> OverallAnalysisVersion
         let generate: @MainActor () async throws -> OverallAnalysisVersion
@@ -34,6 +34,22 @@ import Observation
             self.history = history
             self.version = version
             self.generate = generate
+        }
+
+        /// Binds every overall-analysis request to `session` so an old model kept alive across a direct account
+        /// switch cannot issue requests or apply results under the replacement account.
+        @MainActor public func bound(to session: UUID, isActive: @escaping @MainActor (UUID) -> Bool) -> Self {
+            @MainActor func run<Value>(_ work: () async throws -> Value) async throws -> Value {
+                guard isActive(session) else { throw CancellationError() }
+                let value = try await work()
+                guard isActive(session) else { throw CancellationError() }
+                return value
+            }
+            let base = self
+            return Self(
+                history: { try await run { try await base.history() } },
+                version: { id in try await run { try await base.version(id) } },
+                generate: { try await run { try await base.generate() } })
         }
     }
 
@@ -48,6 +64,7 @@ import Observation
     @ObservationIgnored let pollInterval: Duration
     @ObservationIgnored private let requests: Requests
     @ObservationIgnored private var current: Task<Void, Never>?
+    @ObservationIgnored private var poll: Task<Void, Never>?
 
     public init(pollInterval: Duration = .seconds(4), requests: Requests) {
         self.pollInterval = pollInterval
@@ -59,20 +76,26 @@ import Observation
         availability == .available && !versions.contains { $0.status == .pending }
     }
 
-    /// The screen's work while it is visible: loads, then polls while the version on screen is pending.
+    /// The screen's work while it is visible: loads, then polls any pending version in the history (even while the
+    /// user is viewing an older version) until it settles.
     public func run() async {
         await load()
         while !Task.isCancelled {
             try? await Task.sleep(for: pollInterval)
-            guard !Task.isCancelled, state == .loaded, shown?.status == .pending else { continue }
-            await fetchShown { [weak self] problem in
-                if problem == .healthConsentRequired { self?.state = .healthConsentRequired }
-            }
+            guard !Task.isCancelled, state == .loaded, let pendingId = pendingVersionId else { continue }
+            await pollPending(pendingId)
         }
     }
 
-    /// Loads the history and the version on screen (kept if it is still there, else the newest).
+    private var pendingVersionId: UUID? {
+        versions.first { $0.status == .pending }?.id
+    }
+
+    /// Loads the history and the version on screen (kept if it is still there, else the newest). If the selected
+    /// version disappears before its detail is read (e.g. another device generated a new version and removed a failed
+    /// row), reloads history once and falls back to a surviving version.
     public func load() async {
+        poll?.cancel()
         if state != .loaded { state = .loading }
         let keep = shown?.id
         let requests = requests
@@ -81,7 +104,17 @@ import Observation
                 let history = try await requests.history()
                 guard let id = history.versions.first(where: { $0.id == keep })?.id ?? history.versions.first?.id
                 else { return (history, nil) }
-                return (history, try await requests.version(id))
+                do {
+                    return (history, try await requests.version(id))
+                } catch OverallAnalysisProblem.notFound {
+                    let refreshed = try await requests.history()
+                    guard let fallbackId = refreshed.versions.first?.id else { return (refreshed, nil) }
+                    do {
+                        return (refreshed, try await requests.version(fallbackId))
+                    } catch OverallAnalysisProblem.notFound {
+                        return (refreshed, nil)
+                    }
+                }
             },
             apply: { [weak self] in self?.show(history: $0.0, version: $0.1) },
             fail: { [weak self] in self?.loadFailed($0) })
@@ -93,21 +126,61 @@ import Observation
             return
         }
         shown = version
-        await fetchShown { [weak self] in self?.requestFailed($0) }
+        await fetchShown { [weak self] problem in
+            if problem == .notFound {
+                Task { @MainActor [weak self] in await self?.load() }
+            } else {
+                self?.requestFailed(problem)
+            }
+        }
     }
 
     /// Reads the version on screen again, e.g. after opening it failed.
     public func retryShown() async {
-        await fetchShown { [weak self] in self?.requestFailed($0) }
+        await fetchShown { [weak self] problem in
+            if problem == .notFound {
+                Task { @MainActor [weak self] in await self?.load() }
+            } else {
+                self?.requestFailed(problem)
+            }
+        }
     }
 
     /// Asks for a new version (also the retry after a failed one) and shows it.
     public func generate() async {
+        poll?.cancel()
         let requests = requests
         await perform(
             { try await requests.generate() },
             apply: { [weak self] in self?.add($0) },
             fail: { [weak self] in self?.requestFailed($0) })
+    }
+
+    /// Polls a pending history entry without displacing the user's current version selection or cancelling `open()`.
+    private func pollPending(_ id: UUID) async {
+        poll?.cancel()
+        let requests = requests
+        let task = Task { @MainActor [weak self] in
+            do {
+                let version = try await requests.version(id)
+                guard !Task.isCancelled, let self, self.versions.contains(where: { $0.id == id }) else { return }
+                self.update(version)
+            } catch {
+                guard !(Task.isCancelled || error is CancellationError), let self else { return }
+                let problem = error as? OverallAnalysisProblem ?? .unavailable
+                if problem == .healthConsentRequired {
+                    self.state = .healthConsentRequired
+                } else if problem == .notFound {
+                    await self.load()
+                }
+            }
+        }
+        poll = task
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
     }
 
     private func fetchShown(fail: @escaping @MainActor (OverallAnalysisProblem) -> Void) async {
@@ -169,6 +242,8 @@ import Observation
             state = .healthConsentRequired
         } else if state != .loaded {
             state = .failed
+        } else {
+            requestFailed(problem)
         }
     }
 
@@ -178,7 +253,7 @@ import Observation
         case .consentRequired: availability = .consentRequired
         case .notConfigured: availability = .notConfigured
         case .healthConsentRequired: state = .healthConsentRequired
-        case .unavailable: notice = .requestFailed
+        case .unavailable, .notFound: notice = .requestFailed
         }
     }
 }

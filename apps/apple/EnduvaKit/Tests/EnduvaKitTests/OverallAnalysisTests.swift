@@ -164,4 +164,118 @@ import Testing
         #expect(model.versions.first?.status == .ready)
         #expect(model.canGenerate)
     }
+
+    @Test func keepsPollingPendingVersionWhileViewingAnOlderVersion() async {
+        let pending = OverallAnalysisVersion(id: UUID(), status: .pending, requestedAt: Date(timeIntervalSince1970: 20))
+        var pendingReads = 0
+        let model = OverallAnalysisModel(
+            pollInterval: .milliseconds(10),
+            requests: .init(
+                history: { OverallAnalysisHistory(availability: .available, versions: [older]) },
+                version: { id in
+                    if id == self.older.id { return self.full(self.older) }
+                    pendingReads += 1
+                    guard pendingReads >= 2 else { return pending }
+                    var ready = pending
+                    ready.status = .ready
+                    ready.output = Self.output
+                    return ready
+                },
+                generate: { pending }))
+        let run = Task { await model.run() }
+        while model.state != .loaded { await Task.yield() }
+        await model.generate()
+        #expect(!model.canGenerate)
+        await model.open(older.id)
+        #expect(model.shown == full(older))
+        while !model.canGenerate { await Task.yield() }
+        run.cancel()
+        await run.value
+        #expect(model.shown == full(older))
+        #expect(model.versions.first?.id == pending.id)
+        #expect(model.versions.first?.status == .ready)
+        #expect(model.canGenerate)
+    }
+
+    @Test func failedRefreshOnLoadedScreenSurfacesNotice() async {
+        var shouldFail = false
+        let model = OverallAnalysisModel(
+            requests: .init(
+                history: {
+                    if shouldFail { throw OverallAnalysisProblem.unavailable }
+                    return OverallAnalysisHistory(availability: .available, versions: [self.newer])
+                },
+                version: { _ in self.full(self.newer) },
+                generate: { throw OverallAnalysisProblem.unavailable }))
+        await model.load()
+        #expect(model.state == .loaded)
+        #expect(model.notice == nil)
+        shouldFail = true
+        await model.load()
+        #expect(model.state == .loaded)
+        #expect(model.notice == .requestFailed)
+    }
+
+    @Test func refreshRecoversWhenPreviouslySelectedFailedVersionDisappears() async {
+        let failed = OverallAnalysisVersion(id: UUID(), status: .failed, requestedAt: Date(timeIntervalSince1970: 15))
+        let replacement = OverallAnalysisVersion(
+            id: UUID(), status: .ready, requestedAt: Date(timeIntervalSince1970: 30))
+        var historyReads = 0
+        let model = OverallAnalysisModel(
+            requests: .init(
+                history: {
+                    historyReads += 1
+                    if historyReads <= 2 {
+                        return OverallAnalysisHistory(availability: .available, versions: [failed, self.older])
+                    }
+                    return OverallAnalysisHistory(availability: .available, versions: [replacement, self.older])
+                },
+                version: { id in
+                    if id == failed.id {
+                        if historyReads == 1 { return failed }
+                        throw OverallAnalysisProblem.notFound
+                    }
+                    if id == replacement.id { return self.full(replacement) }
+                    return self.full(self.older)
+                },
+                generate: { throw OverallAnalysisProblem.unavailable }))
+        await model.load()
+        #expect(model.shown == failed)
+        await model.load()
+        #expect(model.state == .loaded)
+        #expect(model.notice == nil)
+        #expect(model.versions.map(\.id) == [replacement.id, older.id])
+        #expect(model.shown == full(replacement))
+    }
+
+    @Test func sessionBoundRequestsDropCallsBeforeAndDuringSessionSwitch() async {
+        let sessionA = UUID()
+        var activeSession = sessionA
+        var calls = 0
+        let base = OverallAnalysisModel.Requests(
+            history: {
+                calls += 1
+                // Switch account while the first request is in flight.
+                activeSession = UUID()
+                return OverallAnalysisHistory(availability: .available, versions: [self.newer])
+            },
+            version: { _ in
+                calls += 1
+                return self.full(self.newer)
+            },
+            generate: {
+                calls += 1
+                return self.newer
+            })
+        let model = OverallAnalysisModel(requests: base.bound(to: sessionA, isActive: { $0 == activeSession }))
+        // In-flight account switch drops the result without updating model state.
+        await model.load()
+        #expect(calls == 1)
+        #expect(model.state == .loading)
+        #expect(model.shown == nil)
+        // Subsequent calls on the stale model never invoke the underlying source.
+        await model.generate()
+        #expect(calls == 1)
+        #expect(model.shown == nil)
+    }
 }

@@ -29,13 +29,17 @@ struct MainView: View {
                         loadTrainingLoad: loadTrainingLoad, activitySyncs: healthSync.activitySyncs,
                         loadVo2max: loadVo2max, analysis: analysisRequests,
                         overallAnalysis: {
-                            AnyView(
+                            let session = auth.sessionId
+                            return AnyView(
                                 OverallAnalysisView(
-                                    model: OverallAnalysisModel(requests: overallAnalysisRequests), consents: consents))
+                                    model: OverallAnalysisModel(requests: overallAnalysisRequests(forSession: session)),
+                                    consents: consents
+                                ).id(session))
                         },
                         strength: healthSync.strength.map { model in { AnyView(StrengthView(model: model)) } },
                         healthImport: { HealthImportView(auth: auth, consents: consents, healthSync: healthSync) })
                 }
+                .id(auth.sessionId)
             }
             SwiftUI.Tab("tab.nutrition", systemImage: "fork.knife", value: Tab.nutrition) {
                 NavigationStack {
@@ -123,21 +127,15 @@ struct MainView: View {
         return result
     }
 
-    /// The overall AI analysis, read and generated on the session current at the start; a stale result is dropped.
-    private var overallAnalysisRequests: OverallAnalysisModel.Requests {
-        OverallAnalysisModel.Requests(
-            history: { try await onOverallAnalysisSession { try await $0.history() } },
-            version: { id in try await onOverallAnalysisSession { try await $0.version(id: id) } },
-            generate: { try await onOverallAnalysisSession { try await $0.generate() } })
-    }
-
-    private func onOverallAnalysisSession<Value>(
-        _ request: (APIOverallAnalysisSource) async throws -> Value
-    ) async throws -> Value {
-        let session = auth.sessionId
-        let result = try await request(APIOverallAnalysisSource(client: auth.sessionClient(forSession: session)))
-        guard auth.isSessionActive(session) else { throw CancellationError() }
-        return result
+    /// The overall AI analysis, bound to `session` at model creation so a direct account switch cannot reuse an old
+    /// model's view or issue requests under the replacement account.
+    private func overallAnalysisRequests(forSession session: UUID) -> OverallAnalysisModel.Requests {
+        let source = APIOverallAnalysisSource(client: auth.sessionClient(forSession: session))
+        return OverallAnalysisModel.Requests(
+            history: { try await source.history() },
+            version: { id in try await source.version(id: id) },
+            generate: { try await source.generate() }
+        ).bound(to: session, isActive: { auth.isSessionActive($0) })
     }
 
     /// The VO2max trend from the server, read on the session current at the start; a stale result is dropped.
