@@ -23,6 +23,7 @@ import { decryptApiKey, type HevyConfig } from './hevy-config.js';
 import { customExercise, HEVY_LIBRARY_SLUGS, libraryNames, mapWorkout } from './mapping.js';
 
 export const HEVY_QUEUE = 'hevy-sync';
+const HEVY_STEP_TIMEOUT_MS = 15_000;
 
 export interface HevySyncJobData {
   readonly userId: string;
@@ -58,6 +59,16 @@ class Stop {
   constructor(readonly outcome: 'consent_required' | 'not_connected') {}
 }
 
+async function lockConnection(tx: Transaction, run: Run): Promise<boolean> {
+  run.signal?.throwIfAborted();
+  const { rows } = await tx.execute(
+    sql`select from app.hevy_connections
+        where user_id = app.current_user_id() and webhook_token_hash = ${run.connection} for update`,
+  );
+  run.signal?.throwIfAborted();
+  return rows.length > 0;
+}
+
 /**
  * Runs `fn` as one step of the run: unless aborted, under the consent lock and on the run's connection, locked until
  * the step commits. Throws `Stop` without running `fn` if either is gone.
@@ -65,25 +76,39 @@ class Stop {
 async function step<T>(run: Run, fn: (tx: Transaction) => Promise<T>): Promise<T> {
   run.signal?.throwIfAborted();
   const result = await withHealthDataConsent(run.db, run.userId, async (tx) => {
-    const { rows } = await tx.execute(
-      sql`select from app.hevy_connections
-          where user_id = app.current_user_id() and webhook_token_hash = ${run.connection} for update`,
-    );
-    return rows.length === 0 ? new Stop('not_connected') : { value: await fn(tx) };
+    if (!(await lockConnection(tx, run))) return new Stop('not_connected');
+    const value = await fn(tx);
+    run.signal?.throwIfAborted();
+    return { value };
   });
   if (result === undefined) throw new Stop('consent_required');
   if (result instanceof Stop) throw result;
   return result.value;
 }
 
+type StepApi = (signal: AbortSignal) => HevyApi;
+
+/** One deadline for all Hevy requests in a locked step, including every template lookup. */
+function hevyStep<T>(run: Run, api: StepApi, fn: (tx: Transaction, client: HevyApi) => Promise<T>): Promise<T> {
+  return step(run, async (tx) => {
+    const deadline = AbortSignal.timeout(HEVY_STEP_TIMEOUT_MS);
+    const signal = run.signal === undefined ? deadline : AbortSignal.any([run.signal, deadline]);
+    const value = await fn(tx, api(signal));
+    if (deadline.aborted) throw new HevyApiError('unavailable', undefined);
+    return value;
+  });
+}
+
 /** Records a failed run on its connection (not on a newer one); no consent needed, nothing about the user is read. */
 const recordSyncError = (run: Run, error: SyncError) =>
-  withWorkerTx(run.db, run.userId, (tx) =>
-    tx.execute(
+  withWorkerTx(run.db, run.userId, async (tx) => {
+    if (!(await lockConnection(tx, run))) return;
+    await tx.execute(
       sql`update app.hevy_connections set sync_error = ${error}
           where user_id = app.current_user_id() and webhook_token_hash = ${run.connection}`,
-    ),
-  );
+    );
+    run.signal?.throwIfAborted();
+  });
 
 /**
  * Runs one sync. Hevy refusing the key is recorded (`invalid_key`) and the job completes: the user has to connect
@@ -97,6 +122,7 @@ export async function runHevySync(
   const { db, config } = deps;
   signal?.throwIfAborted();
   const read = await withHealthDataConsent(db, userId, async (tx) => {
+    signal?.throwIfAborted();
     const { rows } = await tx.execute<{
       ciphertext: string;
       connection: string;
@@ -117,7 +143,7 @@ export async function runHevySync(
     await recordSyncError(run, 'invalid_key');
     return 'invalid_key';
   }
-  const api = new HevyApi(config.apiUrl, apiKey, fetch, signal);
+  const api = (stepSignal: AbortSignal) => new HevyApi(config.apiUrl, apiKey, fetch, stepSignal);
   // Changes during this run show up in the next one's events.
   const startedAt = new Date().toISOString();
   try {
@@ -157,12 +183,12 @@ async function checkpoint(tx: Transaction, startedAt: string): Promise<string> {
 }
 
 /** The initial import, page by page, each page fetched and written in one step. */
-async function importAll(run: Run, api: HevyApi): Promise<void> {
+async function importAll(run: Run, api: StepApi): Promise<void> {
   const exercises = new Map<string, string>();
   for (let page = 1; ; page++) {
-    const pages = await step(run, async (tx) => {
-      const result = await api.workouts(page).catch(emptyOnNotFound({ workouts: [] }));
-      for (const workout of result.workouts) await upsertWorkout(tx, api, workout, exercises);
+    const pages = await hevyStep(run, api, async (tx, client) => {
+      const result = await client.workouts(page).catch(emptyOnNotFound({ workouts: [] }));
+      for (const workout of result.workouts) await upsertWorkout(tx, client, workout, exercises);
       return result.page_count;
     });
     if (page >= pages) return;
@@ -170,19 +196,21 @@ async function importAll(run: Run, api: HevyApi): Promise<void> {
 }
 
 /** The changes since `since`, oldest first, so a workout's latest event wins. */
-async function syncEvents(run: Run, api: HevyApi, since: Date): Promise<void> {
+async function syncEvents(run: Run, api: StepApi, since: Date): Promise<void> {
   const events: HevyWorkoutEvent[] = [];
   for (let page = 1; ; page++) {
-    const result = await step(run, () => api.events(since, page).catch(emptyOnNotFound({ events: [] })));
+    const result = await hevyStep(run, api, (_tx, client) =>
+      client.events(since, page).catch(emptyOnNotFound({ events: [] })),
+    );
     events.push(...result.events);
     if (page >= result.page_count) break;
   }
   events.reverse();
   const exercises = new Map<string, string>();
   for (let i = 0; i < events.length; i += 10)
-    await step(run, async (tx) => {
+    await hevyStep(run, api, async (tx, client) => {
       for (const event of events.slice(i, i + 10))
-        if (event.type === 'updated') await upsertWorkout(tx, api, event.workout, exercises);
+        if (event.type === 'updated') await upsertWorkout(tx, client, event.workout, exercises);
         else await deleteWorkout(tx, event.id);
     });
 }
