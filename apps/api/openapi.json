@@ -11364,6 +11364,16 @@
               }
             }
           },
+          "409": {
+            "description": "`already_exists`: the `id` is taken by another recognition or was created with another body",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`rate_limited`, or `ai_quota_exceeded`: today’s AI quota is used up",
             "content": {
@@ -15026,6 +15036,12 @@
             "default": false,
             "description": "A photo will be uploaded: the response carries its URL",
             "type": "boolean"
+          },
+          "id": {
+            "description": "Chosen by the client, so a retry after a lost response gets the same recognition back (with a new upload URL while it awaits the photo) instead of creating another. A replay costs no quota; the same id with another body is `already_exists`",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           }
         },
         "additionalProperties": false,

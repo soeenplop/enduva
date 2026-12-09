@@ -37,6 +37,8 @@ final class HealthSyncController {
     private(set) var strength: WorkoutModel?
     /// The account's nutrition diary, on the same sync store.
     private(set) var nutrition: NutritionModel?
+    /// AI meal recognition in the diary, with the account's queue of requests.
+    private(set) var recognition: RecognitionCenter?
 
     /// The account whose store and anchors are open, if any.
     @ObservationIgnored private(set) var accountId: UUID?
@@ -82,11 +84,14 @@ final class HealthSyncController {
         nutrition = nil
         let oldFoodCache = foodCache
         foodCache = nil
+        let oldRecognition = recognition
+        recognition = nil
         workoutMirror?.reset()
         liveActivity.invalidate()
         notice = nil
         if let oldImporter { await oldImporter.invalidate() }
         await oldFoodCache?.close()
+        await oldRecognition?.close()
     }
 
     /// MainView's load: reads the profile and the consents for the session that is current when it starts, then sets
@@ -255,15 +260,11 @@ final class HealthSyncController {
         strength = makeStrength(
             engine: engine, search: APIExerciseSearch(client: client), accountId: accountId, session: session,
             auth: auth)
-        let foodCache = FoodCache(file: try? FoodCache.file(account: accountId))
-        self.foodCache = foodCache
-        nutrition = NutritionModel(
-            diary: Diary(engine: engine, foods: foodCache), remote: APINutritionSource(client: client),
-            sync: { [weak self] in await self?.sync(auth: auth) },
-            health: makeHealthNutrition(
-                engine: engine, accountId: accountId, session: session, auth: auth, consents: consents),
-            activeEnergy: makeHealthActiveEnergy(
-                uploader: APIActiveEnergyUploader(client: client), session: session, auth: auth, consents: consents))
+        let diary = makeDiary(
+            engine: engine, client: client, session: session, auth: auth, consents: consents)
+        foodCache = diary.foodCache
+        nutrition = diary.nutrition
+        recognition = diary.recognition
         return HealthKitImporter(
             healthStore: healthStore,
             syncEngine: engine,

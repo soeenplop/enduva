@@ -81,6 +81,10 @@ export const AiRecognitionCreate = z
       example: 'Auflauf mit Salat',
     }),
     photo: z.boolean().default(false).meta({ description: 'A photo will be uploaded: the response carries its URL' }),
+    id: z.uuid().optional().meta({
+      description:
+        'Chosen by the client, so a retry after a lost response gets the same recognition back (with a new upload URL while it awaits the photo) instead of creating another. A replay costs no quota; the same id with another body is `already_exists`',
+    }),
   })
   .refine((body) => body.photo || body.text !== undefined, { message: 'text or photo' })
   .meta({ id: 'AiRecognitionCreate', description: 'A description, a photo, or both' });

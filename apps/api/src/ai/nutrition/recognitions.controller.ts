@@ -51,25 +51,63 @@ export class AiRecognitionsController {
   async create(@RequestTx() tx: Transaction, @Body() body: unknown): Promise<AiRecognitionUpload> {
     const parsed = AiRecognitionCreate.safeParse(body);
     if (!parsed.success) throw new ProblemException('bad_request');
-    const { text, photo } = parsed.data;
-    const { storage } = this;
-    if (photo && storage === undefined) throw new ProblemException('storage_unavailable');
-    await this.assertCallable(tx);
+    const { text, photo, id } = parsed.data;
+    if (photo && this.storage === undefined) throw new ProblemException('storage_unavailable');
+    await this.assertConsented(tx);
+    // A retry with the client's id: the recognition it already created, without a second call or quota.
+    if (id !== undefined) {
+      const existing = await loadRecognition(tx, id);
+      if (existing !== undefined) return this.replay(existing, text, photo);
+    }
+    await this.assertQuota(tx);
     const row = (
       await tx.execute<{ row: RecognitionRow }>(
-        sql`insert into app.ai_recognitions as r (user_id, status, photo, input_text)
-            values (app.current_user_id(), ${photo ? 'awaiting_upload' : 'pending'}, ${photo}, ${text ?? null})
+        sql`insert into app.ai_recognitions as r (id, user_id, status, photo, input_text)
+            values (coalesce(${id ?? null}::uuid, gen_random_uuid()), app.current_user_id(),
+                    ${photo ? 'awaiting_upload' : 'pending'}, ${photo}, ${text ?? null})
+            on conflict (id) do nothing
             returning to_jsonb(r) as row`,
       )
-    ).rows[0]!.row;
-    if (!photo) return { recognition: recognitionView(row) };
-    const url = await storage!.signUpload(MEAL_PHOTO_BUCKET, mealPhotoPath(row.user_id, row.id)).catch(() => {
+    ).rows[0]?.row;
+    // Taken by another user's recognition, or by a concurrent request with the same id.
+    if (row === undefined) {
+      const existing = await loadRecognition(tx, id!);
+      if (existing === undefined) throw new ProblemException('already_exists');
+      return this.replay(existing, text, photo);
+    }
+    return this.withUpload(row);
+  }
+
+  /** The recognition a retried create made before; a different body under the same id is refused. */
+  private async replay(row: RecognitionRow, text: string | undefined, photo: boolean): Promise<AiRecognitionUpload> {
+    if (row.photo !== photo || row.input_text !== (text ?? null)) throw new ProblemException('already_exists');
+    return this.withUpload(row, true);
+  }
+
+  /**
+   * The recognition, and a fresh signed upload URL while it awaits its photo. On a replay the photo may be uploaded
+   * already, so Storage refuses a new URL for it: then there is none, and the client submits. Without the photo in
+   * Storage, a refused URL is an outage worth a retry, never a reason to submit.
+   */
+  private async withUpload(row: RecognitionRow, replay = false): Promise<AiRecognitionUpload> {
+    if (row.status !== 'awaiting_upload') return { recognition: recognitionView(row) };
+    const path = mealPhotoPath(row.user_id, row.id);
+    const url = await this.storage!.signUpload(MEAL_PHOTO_BUCKET, path).catch(async () => {
+      if (replay && (await this.photoUploaded(path))) return undefined;
       throw new ProblemException('storage_unavailable');
     });
+    if (url === undefined) return { recognition: recognitionView(row) };
     return {
       recognition: recognitionView(row),
       upload: { url, maxBytes: AI_RECOGNITION_MAX_PHOTO_BYTES, contentTypes: [...MEAL_PHOTO_TYPES] },
     };
+  }
+
+  /** Whether the photo is in Storage; false when Storage can't tell. */
+  private async photoUploaded(path: string): Promise<boolean> {
+    const photo = await this.storage!.open(MEAL_PHOTO_BUCKET, path).catch(() => undefined);
+    await photo?.cancel();
+    return photo !== undefined;
   }
 
   @Get(':id')
@@ -154,10 +192,5 @@ export class AiRecognitionsController {
   private async assertQuota(tx: Transaction): Promise<void> {
     if (!(await tryLockAiQuota(tx))) throw new ProblemException('rate_limited');
     if (!(await withinQuota(tx, this.quota))) throw new ProblemException('ai_quota_exceeded');
-  }
-
-  private async assertCallable(tx: Transaction): Promise<void> {
-    await this.assertConsented(tx);
-    await this.assertQuota(tx);
   }
 }

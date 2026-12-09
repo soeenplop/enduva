@@ -35,7 +35,9 @@ struct MainView: View {
             SwiftUI.Tab("tab.nutrition", systemImage: "fork.knife", value: Tab.nutrition) {
                 NavigationStack {
                     if let nutrition = healthSync.nutrition {
-                        NutritionView(model: nutrition) { AnyView(ConsentsView(model: consents)) }
+                        NutritionView(model: nutrition, recognition: healthSync.recognition) {
+                            AnyView(ConsentsView(model: consents))
+                        }
                     } else {
                         ProgressView()
                     }
@@ -48,6 +50,11 @@ struct MainView: View {
             }
         }
         .task { await load() }
+        // A withdrawn consent deletes the meal recognitions not sent yet, with their photos; once the consents are
+        // confirmed, the ones waiting are sent.
+        .onChange(of: consents.recognitionAccess(sessionActive: true)) { _, _ in
+            Task { await healthSync.recognition?.sendQueued() }
+        }
         .onChange(of: auth.sessionId) { _, _ in
             Task { await healthSync.invalidate() }
         }

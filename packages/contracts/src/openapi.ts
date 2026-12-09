@@ -1272,6 +1272,9 @@ export const openApiDocument = createDocument(
               '`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_nutrition` consent',
             ),
             ...authenticatedErrors,
+            '409': problem(
+              '`already_exists`: the `id` is taken by another recognition or was created with another body',
+            ),
             '429': problem('`rate_limited`, or `ai_quota_exceeded`: today’s AI quota is used up'),
             '503': problem(
               '`database_unavailable`, `auth_unavailable`, `ai_unavailable` (AI is switched off) or `storage_unavailable`',

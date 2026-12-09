@@ -589,6 +589,13 @@
       "when": 1796770693761,
       "tag": "20261208225813_nutrition_activity_source_security",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1796806027526,
+      "tag": "20261209084707_ai_recognitions_client_id",
+      "breakpoints": true
     }
   ]
 }
