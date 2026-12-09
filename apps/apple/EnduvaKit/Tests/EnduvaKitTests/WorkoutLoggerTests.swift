@@ -144,6 +144,25 @@ import Testing
         #expect(try await logger.activeWorkout() == nil)
     }
 
+    @Test func activeWorkoutIgnoresUnfinishedWebUploads() async throws {
+        _ = try await engine.create(
+            WorkoutEntity.self,
+            WorkoutData(
+                title: "Web Upload", startedAt: clock.now, endedAt: nil, timeZone: "Europe/Berlin", source: .web,
+                recordingMode: .none, healthkitSaveOwner: .none))
+        #expect(try await logger.activeWorkout() == nil)
+        #expect(try await logger.history().isEmpty)
+
+        let iosId = try await logger.start(title: "iOS Session")
+        clock.advance(days: 1 / 24)
+        _ = try await engine.create(
+            WorkoutEntity.self,
+            WorkoutData(
+                title: "Newer Web Upload", startedAt: clock.now, endedAt: nil, timeZone: "Europe/Berlin",
+                source: .web, recordingMode: .none, healthkitSaveOwner: .none))
+        #expect(try await logger.activeWorkout()?.id == iosId)
+    }
+
     @Test func treatsWorkoutWritesAsHealthDataButNotRoutines() {
         func mutation(_ entity: String, _ op: SyncOp = .upsert) -> SyncMutation {
             SyncMutation(

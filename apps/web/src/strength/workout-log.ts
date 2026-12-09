@@ -7,12 +7,11 @@ import {
   WorkoutSetData,
   type WorkoutSetKind,
 } from '@enduva/contracts';
+import type { Outcome } from './outcome';
 import { parseNumber } from './routine-draft';
 
-// The workout being logged on the web (task 2.5). It lives in the browser (localStorage, per account) until it is
-// finished, then goes to the server as one sync push: the workout, its exercises and sets as creates, like the iPhone
-// would push them (ADR-0004). Every entity carries its own id and mutation id from the start, so a retried finish is
-// a duplicate delivery, never a second workout.
+// The web workout lives in the browser (localStorage, per account) until Finish starts uploading it.
+// Entity and mutation ids are stable across retries (ADR-0004).
 
 /** The rest after a set when the routine names none (as on the iPhone). */
 export const DEFAULT_REST_S = 90;
@@ -47,6 +46,8 @@ export interface LogWorkout {
   readonly startedAt: string;
   readonly timeZone: string;
   readonly exercises: readonly LogExercise[];
+  /** Frozen before the first push so reloads retry the same snapshot and completion mutation. */
+  readonly finish?: { readonly mutationId: string; readonly endedAt: string };
 }
 
 const uuid = () => crypto.randomUUID();
@@ -138,9 +139,9 @@ export const restAfter = (exercise: LogExercise) => exercise.restS ?? DEFAULT_RE
 const setNumber = (value: string, integer: boolean) =>
   value.trim() === '' ? null : (parseNumber(value, integer) ?? Number.NaN);
 
-type Create = Extract<SyncMutation, { op: 'upsert' }>;
+type Upsert = Extract<SyncMutation, { op: 'upsert' }>;
 
-const upsert = (entity: string, item: { id: string; mutationId: string }, payload: object): Create => ({
+const upsert = (entity: string, item: { id: string; mutationId: string }, payload: object): Upsert => ({
   mutationId: item.mutationId,
   entity,
   entityId: item.id,
@@ -149,23 +150,26 @@ const upsert = (entity: string, item: { id: string; mutationId: string }, payloa
 });
 
 /**
- * The finished workout as sync pushes, at most `SYNC_PUSH_MAX` each, parents before children; null if a value
- * doesn't fit the contract (e.g. an empty title, a weight out of range or a malformed number).
+ * Prepares the snapshot to persist and its sync pushes. The completion gets its own request because
+ * sync processes each mutation independently, even within a batch. Null means the draft is invalid.
  */
-export function finishMutations(workout: LogWorkout, endedAt: Date): Create[][] | null {
-  const mutations: Create[] = [];
+export function prepareWorkoutFinish(workout: LogWorkout, endedAt: Date) {
+  const finish = workout.finish ?? {
+    mutationId: uuid(),
+    endedAt: new Date(Math.max(endedAt.getTime(), Date.parse(workout.startedAt))).toISOString(),
+  };
   const data = WorkoutData.safeParse({
     routineId: workout.routineId,
     title: workout.title,
     startedAt: workout.startedAt,
-    endedAt: new Date(Math.max(endedAt.getTime(), Date.parse(workout.startedAt))).toISOString(),
+    endedAt: finish.endedAt,
     timeZone: workout.timeZone,
     source: 'web',
     recordingMode: 'none',
     healthkitSaveOwner: 'none',
   });
   if (!data.success) return null;
-  mutations.push(upsert('workout', workout, data.data));
+  const mutations = [upsert('workout', workout, { ...data.data, endedAt: null })];
   for (const [index, exercise] of workout.exercises.entries()) {
     const exerciseData = WorkoutExerciseData.safeParse({
       workoutId: workout.id,
@@ -190,9 +194,28 @@ export function finishMutations(workout: LogWorkout, endedAt: Date): Create[][] 
       mutations.push(upsert('workout_set', set, setData.data));
     }
   }
-  const batches: Create[][] = [];
+  const batches: Upsert[][] = [];
   for (let i = 0; i < mutations.length; i += SYNC_PUSH_MAX) batches.push(mutations.slice(i, i + SYNC_PUSH_MAX));
-  return batches;
+  // A sync create starts at version 1 (ADR-0004). Use it to avoid overwriting a concurrent edit or deletion.
+  batches.push([
+    { ...upsert('workout', { id: workout.id, mutationId: finish.mutationId }, data.data), baseVersion: 1 },
+  ]);
+  return { workout: { ...workout, finish }, batches };
+}
+
+/** Stop on any failed request or mutation before submitting subsequent batches. */
+export async function uploadWorkout(
+  batches: readonly Upsert[][],
+  push: (mutations: Upsert[]) => Promise<Outcome<string[]>>,
+): Promise<Outcome<true>> {
+  for (const mutations of batches) {
+    const result = await push(mutations);
+    if (!result.ok) return result;
+    if (result.data.includes('consent_required')) return { ok: false, error: 'consent_required' };
+    if (result.data.length !== mutations.length || result.data.some((status) => status !== 'applied'))
+      return { ok: false, error: 'unavailable' };
+  }
+  return { ok: true, data: true };
 }
 
 const storageKey = (userId: string) => `enduva.workout-log.${userId}`;

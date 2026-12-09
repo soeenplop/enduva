@@ -30,7 +30,8 @@ function fields<T>(row: SyncRow, columns: Readonly<Record<string, string>>, omit
 
 /**
  * REST view of the synced workouts (task 2.2), for the web history and detail. Devices write through the sync push
- * (ADR-0004). Like activities, reads and deletes work without the health-data consent.
+ * (ADR-0004). The web logger's unfinished uploads stay outside history. Like activities, reads and deletes work
+ * without the health-data consent.
  */
 @Controller('workouts')
 export class WorkoutsController {
@@ -47,7 +48,7 @@ export class WorkoutsController {
                  (select count(*)::int from app.workout_exercises e
                   join app.workout_sets s on s.workout_exercise_id = e.id and s.deleted_at is null
                   where e.workout_id = w.id and e.deleted_at is null) as sets
-          from app.workouts w where w.deleted_at is null
+          from app.workouts w where w.deleted_at is null and (w.source <> 'web' or w.ended_at is not null)
           order by w.started_at desc, w.id desc offset ${offset} limit ${limit + 1}`,
     );
     const items = rows.slice(0, limit).map(({ row, exercises, sets }) => ({
@@ -62,7 +63,8 @@ export class WorkoutsController {
   @Header('Cache-Control', 'no-store')
   async get(@RequestTx() tx: Transaction, @Param('id', new ParseUUIDPipe()) id: string): Promise<Workout> {
     const { rows } = await tx.execute<{ row: SyncRow }>(
-      sql`select to_jsonb(w) as row from app.workouts w where w.id = ${id} and w.deleted_at is null`,
+      sql`select to_jsonb(w) as row from app.workouts w
+          where w.id = ${id} and w.deleted_at is null and (w.source <> 'web' or w.ended_at is not null)`,
     );
     const workout = rows[0]?.row;
     if (workout === undefined) throw new ProblemException('not_found');

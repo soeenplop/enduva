@@ -119,6 +119,14 @@ takes effect at most once.
   `reason` is one of the server's codes (`unknown_entity`, `invalid_payload`, `id_conflict`,
   `constraint_violation`, `consent_required`), enforced by a check. No client-supplied text reaches it.
 
+#### Finishing a web workout
+
+The web logger saves a frozen snapshot locally when Finish starts. It uploads the workout with `endedAt: null`,
+followed by its exercises and sets, and waits for every mutation to be applied. Only then does it send a separate
+versioned update with the finish time. A batch can accept some mutations and reject others, so even a short
+workout uses a separate completion request. Retries reuse the snapshot's mutation IDs and finish time. The
+workout history and detail endpoints omit unfinished web uploads.
+
 ### Pull: `GET /v1/sync/pull?cursor=…&limit=…`
 
 Returns live rows and tombstones whose position is after the cursor, ordered by `(change_seq, entity, id)`, at most

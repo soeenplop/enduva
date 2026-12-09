@@ -254,6 +254,29 @@ describe.skipIf(auth === undefined)('strength sync (e2e, local Supabase)', () =>
   });
 
   // REST view (task 2.2): the web history and detail, and a delete devices pull.
+  it('keeps an unfinished web upload out of workout history until completion', async () => {
+    const user = await newUser();
+    const id = randomUUID();
+    const data = workout({ source: 'web', recordingMode: 'none', healthkitSaveOwner: 'none', healthkitStatus: null });
+    const get = (path: string) => http(app).get(path).set('authorization', bearer(user));
+    const [created] = await push(user, { entity: 'workout', entityId: id, payload: data });
+    expect(created?.status).toBe('applied');
+    expect(WorkoutList.parse((await get('/v1/workouts')).body).items).toEqual([]);
+    expect((await get(`/v1/workouts/${id}`)).status).toBe(404);
+
+    const endedAt = '2026-11-20T18:00:00.000Z';
+    const [finished] = await push(user, {
+      entity: 'workout',
+      entityId: id,
+      baseVersion: 1,
+      payload: { ...data, endedAt },
+    });
+    expect(finished?.status).toBe('applied');
+    expect(WorkoutList.parse((await get('/v1/workouts')).body).items.map((item) => item.id)).toEqual([id]);
+    const detail = Workout.parse((await get(`/v1/workouts/${id}`)).body);
+    expect(Date.parse(detail.endedAt!)).toBe(Date.parse(endedAt));
+  });
+
   it('lists and shows workouts with their live exercises and sets, without another user’s, and deletes one', async () => {
     const [user, other] = [await newUser(), await newUser()];
     const { w, e, s } = await loggedWorkout(user);
