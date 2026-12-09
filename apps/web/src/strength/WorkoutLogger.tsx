@@ -13,13 +13,14 @@ import { dangerButton } from './ui';
 import {
   addExercise,
   addSet,
-  finishMutations,
   type LogExercise,
   type LogWorkout,
+  prepareWorkoutFinish,
   removeExercise,
   removeSet,
   restAfter,
   updateSet,
+  uploadWorkout,
 } from './workout-log';
 import { pushWorkout } from './workouts.functions';
 
@@ -46,7 +47,7 @@ const Lock = ({ locked, children }: Readonly<{ locked: boolean; children: ReactN
 
 /**
  * The workout in progress (task 2.5): its exercises and sets, a rest timer that starts when a set is checked off, and
- * finishing (one sync push, then the workout's page) or discarding. Every change goes to `onChange`, which keeps it in
+ * finishing (sync pushes, then the workout's page) or discarding. Every change goes to `onChange`, which keeps it in
  * the browser until then.
  */
 export function WorkoutLogger({
@@ -58,11 +59,11 @@ export function WorkoutLogger({
   const queryClient = useQueryClient();
   const [now, refreshNow] = useNow();
   const [restEnds, setRestEnds] = useState<number | null>(null);
-  const [status, setStatus] = useState<Status>('idle');
+  const [status, setStatus] = useState<Status>(workout.finish === undefined ? 'idle' : 'failed');
   const [discarding, setDiscarding] = useState(false);
   const rest = restEnds === null ? 0 : Math.ceil((restEnds - now) / 1000);
-  // Finish pushes a snapshot and then drops the draft, so nothing may change it while the push is pending.
-  const locked = status === 'pending';
+  // A retry replays the saved snapshot because applied creates ignore payload changes for the same mutation id.
+  const locked = workout.finish !== undefined || status === 'pending';
 
   /** Moves the rest's end, refreshing the clock so the countdown starts from the new value. */
   function restUntil(change: (ends: number | null) => number | null) {
@@ -76,18 +77,16 @@ export function WorkoutLogger({
   }
 
   async function finish() {
-    const batches = finishMutations(workout, new Date());
-    if (batches === null) return setStatus('invalid');
+    const prepared = prepareWorkoutFinish(workout, new Date());
+    if (prepared === null) return setStatus('invalid');
+    if (workout.finish === undefined) onChange(prepared.workout);
     setStatus('pending');
-    for (const mutations of batches) {
-      const result = await settle(pushWorkout({ data: { userId, mutations } }));
-      if (!result.ok) {
-        if (leaveOnSessionError(result.error, '/strength/log')) return;
-        return setStatus('failed');
-      }
-      // A retry after a lost answer is a duplicate delivery, answered `applied` again.
-      if (result.data.includes('consent_required')) return setStatus('consent');
-      if (result.data.some((s) => s !== 'applied')) return setStatus('failed');
+    const result = await uploadWorkout(prepared.batches, (mutations) =>
+      settle(pushWorkout({ data: { userId, mutations } })),
+    );
+    if (!result.ok) {
+      if (leaveOnSessionError(result.error, '/strength/log')) return;
+      return setStatus(result.error === 'consent_required' ? 'consent' : 'failed');
     }
     onChange(null);
     await queryClient.invalidateQueries({ queryKey: ['workouts', userId] });
@@ -159,7 +158,7 @@ export function WorkoutLogger({
           {status === 'pending' ? m.log_saving() : m.log_finish()}
         </button>
         <span className="flex-1" />
-        <Lock locked={locked}>
+        <Lock locked={status === 'pending'}>
           {discarding ? (
             <>
               <button type="button" className={dangerButton} onClick={() => onChange(null)}>

@@ -69,8 +69,8 @@ export const removeWorkout = createServerFn({ method: 'POST' })
   );
 
 /**
- * Sends a logged workout's mutations through the sync push, like the iPhone. Creates only (`upsert` without a base version is what the logger sends). Answers each mutation's status, or for a
- * rejected one its reason (e.g. `consent_required`).
+ * Sends creates or the final versioned workout update through sync push. Answers each mutation's status,
+ * or for a rejected one its reason (e.g. `consent_required`).
  */
 export const pushWorkout = createServerFn({ method: 'POST' })
   .middleware([sessionMiddleware])
