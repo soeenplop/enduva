@@ -16,20 +16,22 @@ if (res.status === 200) use(res.data, res.headers.get('ETag'));
 else if (res.status === 401 && res.data.code === 'device_revoked') wipeLocalData();
 ```
 
-Every call goes through the mutator [`src/fetcher.ts`](src/fetcher.ts), which takes everything per call (base URL,
+Every call goes through [`src/fetcher.ts`](src/fetcher.ts), which takes everything per call (base URL,
 the user's access token as `Authorization: Bearer …`, an optional `fetch`) and keeps nothing in module state, so one
 SSR process can serve several users at once. Errors are not thrown: the result is `{ data, status, headers }`, and
 `status` narrows `data` to the documented body, which it always is:
 
 - A `304` to a `GET` or `HEAD` has no body.
+- A `204` carries `data: undefined` when the operation declares that response in OpenAPI. Client generation selects
+  this behavior per operation.
 - `200`, `201` on `POST`, and `202` on non-`DELETE` carry their parsed JSON object (not validated against the schema;
   `200` with `application/zip` returns a `Blob`). Without a JSON object body (empty, malformed, `null`, an array or a
   primitive), the call rejects with `ApiResponseError` (status only, no body). A `202` to a `DELETE` has no body.
-- Every other status carries a `Problem`, because the generated types put every undeclared status there (a `204`,
-  a `304` to a `PATCH`, an undocumented `201` to a `GET`). If the response has no problem body (a proxy's HTML page,
+- Every other status carries a `Problem`, including an undeclared `204` such as one from `DELETE /v1/me`, a `304`
+  to a `PATCH`, or an undocumented `201` to a `GET`. If the response has no problem body (a proxy's HTML page,
   malformed JSON, no body), the client makes one up with `code: UNEXPECTED_RESPONSE` (`'unexpected_response'`, never
   sent by the API) and the response's status, so `res.data.code` is always readable.
 
-An operation that later declares another success status (e.g. `204`) must extend these rules in `src/fetcher.ts`.
+Adding a success status other than those covered above requires extending these rules in `src/fetcher.ts`.
 
 So a call throws only on network failures, without `baseUrl`, and with `ApiResponseError`.

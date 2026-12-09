@@ -60,32 +60,17 @@ function parseJson(text: string, contentType: string | null): { ok: true; value:
   }
 }
 
-/**
- * Orval mutator: every generated call goes through here. Returns `{ data, status, headers }`, which the generated
- * per-status response types discriminate on `status`, and `data` always has the type they promise for the current
- * operations (which declare `200`, `304` on GETs, `201` on `POST` creates (JSON), `202` on `DELETE /v1/me` (no body)
- * and `POST` async actions (JSON), `204` on `DELETE` and `POST` no-content actions (no body), and problem responses
- * for everything else, so Orval puts any other status, a GET `204`, a PATCH `304` and a GET `201` included, in the
- * `Problem` arm):
- *
- * - A `304` to a `GET` or `HEAD` has no body (`undefined`).
- * - A `204` to a `DELETE` or `POST` has no body (`undefined`).
- * - A `202` to a `DELETE` (`deleteMe`) has no body (`undefined`). Any other `202` (`requestDataExport`,
- *   `submitActivityImport`) carries its JSON object; without one (empty, malformed, not an object) the call rejects
- *   with `ApiResponseError`.
- * - A `201` to a `POST` (`createActivityImport`, `createPrivacyZone`) carries its parsed JSON object; without one the
- *   call rejects with `ApiResponseError`.
- * - A `200` with an `application/zip` body (`downloadDataExport`) carries it as a `Blob`.
- * - Any other `200` carries its parsed JSON object (not validated against the schema). Without a JSON object body
- *   (empty, malformed, `null`, an array or a primitive), the call rejects with `ApiResponseError`.
- * - Every other status carries a `Problem`: the response's problem body, or, if it has none (an HTML page from a
- *   proxy, malformed JSON, a bodyless `204` to a `GET`, an undocumented `201` to a `GET`), a made-up one with
- *   `code: UNEXPECTED_RESPONSE` and the response's status.
- *
- * So a call throws only on network failures, without `baseUrl`, and with `ApiResponseError`. An operation that later
- * declares another success status must extend these rules.
- */
-export async function apiFetch<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
+/** Default Orval mutator. The generated response type discriminates `{ data, status, headers }` by status. */
+export function apiFetch<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
+  return fetchResponse(path, init, false);
+}
+
+/** Orval mutator selected for operations with a declared 204 response. */
+export function apiFetchWithNoContent<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
+  return fetchResponse(path, init, true);
+}
+
+async function fetchResponse<T>(path: string, init: ApiRequestInit, acceptsNoContent: boolean): Promise<T> {
   const { baseUrl, accessToken, fetch: fetchFn = fetch, ...request } = init;
   if (baseUrl === undefined) throw new TypeError('apiFetch: `baseUrl` is required');
   const headers = new Headers(request.headers);
@@ -96,7 +81,7 @@ export async function apiFetch<T>(path: string, init: ApiRequestInit = {}): Prom
   const result = (data: unknown) => ({ data, status, headers: res.headers }) as T;
   const method = (request.method ?? 'GET').toUpperCase();
   if (status === 304 && (method === 'GET' || method === 'HEAD')) return result(undefined);
-  if (status === 204 && (method === 'DELETE' || method === 'POST')) return result(undefined);
+  if (status === 204 && acceptsNoContent) return result(undefined);
   if (status === 200 && BINARY_TYPES.test(res.headers.get('content-type') ?? '')) return result(await res.blob());
   // Only `DELETE /v1/me` declares a bodyless 202; any other 202 (`requestDataExport`, `submitActivityImport`) must carry its JSON object.
   if (status === 202 && method === 'DELETE') return result(undefined);

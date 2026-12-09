@@ -10,6 +10,7 @@ import {
   getHealth,
   getMe,
   type Me,
+  putDailyActiveEnergy,
   requestDataExport,
   UNEXPECTED_RESPONSE,
   updateMe,
@@ -86,6 +87,18 @@ describe('generated client', () => {
     expect(res).toMatchObject({ status: 202, data: undefined });
   });
 
+  it('returns an unexpected-response problem for a 204 from deleteMe or requestDataExport', async () => {
+    const { fetch } = stub(204, undefined, { 'cache-control': 'no-store' });
+    const options = { baseUrl: 'http://h', fetch };
+    const deletion = await deleteMe({ confirmation: 'DELETE' }, options);
+    const dataExport = await requestDataExport(options);
+
+    for (const res of [deletion, dataExport]) {
+      expect(res).toMatchObject({ status: 204, data: { status: 204, code: UNEXPECTED_RESPONSE } });
+      expect(res.headers.get('cache-control')).toBe('no-store');
+    }
+  });
+
   it('returns no body for empty 204 DELETE responses (deletePrivacyZone, deleteActivityShare)', async () => {
     const zoneId = '0b5f8f6e-6c1e-4b7a-9d6a-3d1f1f3b2c4a';
     const activityId = '1b5f8f6e-6c1e-4b7a-9d6a-3d1f1f3b2c4b';
@@ -111,6 +124,18 @@ describe('generated client', () => {
     expect(shareStub.calls[0]?.url).toBe(`http://h/v1/activities/${activityId}/share`);
     expect(shareRes).toMatchObject({ status: 204, data: undefined });
     expect(shareRes.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('returns no body for the declared 204 from putDailyActiveEnergy', async () => {
+    const { fetch, calls } = stub(204, undefined, { 'cache-control': 'no-store' });
+    const res = await putDailyActiveEnergy(
+      { days: [{ date: '2026-12-01', kcal: 400 }] },
+      { baseUrl: 'http://h/prefix', fetch },
+    );
+    expect(calls[0]?.method).toBe('PUT');
+    expect(calls[0]?.url).toBe('http://h/prefix/v1/nutrition/active-energy');
+    expect(res).toMatchObject({ status: 204, data: undefined });
+    expect(res.headers.get('cache-control')).toBe('no-store');
   });
 
   it('returns the JSON body of a 201 POST (createActivityImport)', async () => {
