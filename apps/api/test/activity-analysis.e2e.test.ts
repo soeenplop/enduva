@@ -255,22 +255,21 @@ describe.skipIf(auth === undefined)('AI activity analysis (e2e, local Supabase)'
       const { model, prompts } = capture();
       expect((await work(user, id, model as never)).outcome).toBe('ready');
       const input = JSON.parse(prompts[0]!.slice(prompts[0]!.indexOf('\n{') + 1)) as Record<string, unknown>;
-      expect(input['body']).toMatchObject({ weightTrendKg: 80.4, lastWeighInDaysBefore: 2, weighIns: 1 });
+      expect(input['body']).toMatchObject({ latestWeight: { kg: 80.4, daysAgo: 1 }, weightWeeks: [{ kg: 80.4 }] });
       if (purposes.length === 3) {
-        expect(input['body']).toMatchObject({ goal: { goal: 'lose', paceKgPerWeek: 0.5 } });
-        expect(input['medication']).toEqual({
-          periods: [
-            {
-              substance: 'other',
-              dose: 1.5,
-              doseUnit: 'mg',
-              frequency: 'daily',
-              startedDaysBefore: expect.any(Number),
-              endedDaysBefore: null,
-              kcalEffect: { kind: 'percent', percent: -10 },
-            },
-          ],
-        });
+        expect(input['body']).toMatchObject({ goal: { type: 'lose', paceKgPerWeek: 0.5 } });
+        expect(input['medication']).toEqual([
+          {
+            substance: 'other',
+            dose: 1.5,
+            doseUnit: 'mg',
+            frequency: 'daily',
+            startedDaysAgo: expect.any(Number),
+            endedDaysAgo: null,
+            kcalEffect: 'percent',
+            kcalEffectValue: -10,
+          },
+        ]);
       } else {
         expect(input['body']).not.toHaveProperty('goal');
         expect(input).not.toHaveProperty('medication');

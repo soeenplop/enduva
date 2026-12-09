@@ -120,26 +120,27 @@ const ANALYSIS_INPUT: AnalysisInput = {
       },
     ],
   },
-  medication: {
-    periods: [
-      {
-        substance: 'semaglutide',
-        dose: 0.5,
-        doseUnit: 'mg',
-        frequency: 'weekly',
-        startedDaysBefore: 60,
-        endedDaysBefore: null,
-        kcalEffect: { kind: 'fixed', kcalPerDay: -300 },
-      },
-    ],
-  },
+  medication: [
+    {
+      substance: 'semaglutide',
+      dose: 0.5,
+      doseUnit: 'mg',
+      frequency: 'weekly',
+      startedDaysAgo: 60,
+      endedDaysAgo: null,
+      kcalEffect: 'fixed',
+      kcalEffectValue: -300,
+    },
+  ],
   body: {
-    weightTrendKg: 81.4,
-    lastWeighInDaysBefore: 1,
-    trendKgPerWeek: -0.45,
-    weighIns: 21,
-    bodyFatPercent: 19.5,
-    goal: { goal: 'lose', paceKgPerWeek: 0.5 },
+    weightWeeks: [
+      { weeksAgo: 0, kg: 81.2 },
+      { weeksAgo: 1, kg: 81.7 },
+      { weeksAgo: 2, kg: 82.1 },
+    ],
+    latestWeight: { kg: 81.1, daysAgo: 1 },
+    bodyFat: { percent: 19.5, daysAgo: 6, earlierPercent: 20.1 },
+    goal: { type: 'lose', paceKgPerWeek: 0.5 },
   },
   personalRecords: [{ distanceM: 5000, seconds: 1580, daysAgo: 45 }],
 };
@@ -242,8 +243,8 @@ describe('analysis input within the size cap', () => {
       strength: big(10) as never,
       weeklyHistory: big(8) as never,
       nutrition: { days: big(7) as never },
-      medication: { periods: big(3) as never },
-      body: { weightTrendKg: 80, lastWeighInDaysBefore: 0, trendKgPerWeek: null, weighIns: 1, bodyFatPercent: null },
+      medication: big(3) as never,
+      body: { latestWeight: { kg: 80, daysAgo: 0 } },
       personalRecords: big(40) as never,
     };
     const size = (o: object) => JSON.stringify(o).length;

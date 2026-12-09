@@ -38,15 +38,15 @@ output twice, or a provider error) may leave no row.
     slots (breakfast, lunch, dinner, snack) and entries were logged, total energy, protein (grams and per kg body
     weight) and carbohydrates, each with the day's target if the user has one; and, if an active medication period
     changed the energy target, only that fact.
-  - **Medication (only with `ai_nutrition`, #520): a new category of data sent to the AI provider.** Up to 3
-    medication periods (#488) that started by the session's day and are ongoing or ended at most 90 days before it:
-    the substance from the fixed list (`semaglutide`, `tirzepatide`, `liraglutide`, `dulaglutide`, or just `other`),
-    dose and unit, daily or weekly, days since its start and since its end, and the kcal effect the user configured
-    (none, kcal per day, or percent). Sent as context only: the prompt tells the model never to comment on the
-    medication, its dose or effect setting, and never to suggest changing them.
-  - **Body (#520):** the smoothed body weight at the latest weigh-in of the 56 days up to the session's day, days
-    since that weigh-in, its change per week, the number of weigh-ins and the latest body fat; with `ai_nutrition`
-    also the nutrition goal's direction (lose, maintain, gain) and pace in kg per week.
+  - **Medication (only with `ai_nutrition`, #520): a new category of data sent to the AI provider.** Up to 5
+    medication periods (#488) active at some point in the 90 days up to the session's day: the substance from the
+    fixed list (`semaglutide`, `tirzepatide`, `liraglutide`, `dulaglutide`, or just `other`), dose and unit, daily or
+    weekly, days since its start and since its end, and the kcal effect the user configured (none, kcal per day, or
+    percent). Sent as context only: the prompt tells the model never to comment on the medication, its dose or effect
+    setting, and never to suggest changing them.
+  - **Body (#520):** the mean weight of each week with a weigh-in over the last 8 weeks, the latest weight and body fat
+    with days ago, and the earliest body fat of those weeks; with `ai_nutrition` also the nutrition goal's direction
+    (lose, maintain, gain) and pace in kg per week.
 - **Size:** the serialized context is capped at 16,000 characters. Above it, whole blocks are dropped in a fixed
   order: personal records, body, medication, nutrition, weekly history, strength, training load, comparable sessions. The session block
   always stays.
