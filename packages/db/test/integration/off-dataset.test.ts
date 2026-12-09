@@ -96,12 +96,18 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
     });
   });
 
-  it('pads UPC-A, detects volumes, converts alcohol and skips products without barcode or name', async () => {
+  it('pads UPC-A, reads a per-100 ml label, converts alcohol and skips products without barcode or name', async () => {
     const result = await rolledBack(
       (fn) => admin.transaction(fn),
       async (tx) => {
         const { rows } = await upsert(tx, [
-          { code: '299900000002', product_name: 'Testbier', quantity: '0,5 l', nutriments: { alcohol_100g: 5 } },
+          {
+            code: '299900000002',
+            product_name: 'Testbier',
+            quantity: '0,5 l',
+            nutrition_data_per: '100ml',
+            nutriments: { alcohol_100g: 5 },
+          },
           { code: 'abc', product_name: 'No barcode' },
           { code: '2999000000031' },
           'not an object',
@@ -124,6 +130,29 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
     });
   });
 
+  it('takes the basis from the label, not from a volume package', async () => {
+    const result = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        await upsert(tx, [
+          // Ice cream: a 500 ml tub, labelled per 100 g.
+          {
+            code: '2999000000109',
+            product_name: 'Testeis',
+            quantity: '500 ml',
+            product_quantity_unit: 'ml',
+            nutrition_data_per: '100g',
+          },
+          // No label basis: per 100 g, OFF's default, even when sold by volume.
+          { code: '2999000000116', product_name: 'Testsorbet', quantity: '1 l', product_quantity_unit: 'ml' },
+          { code: '2999000000123', product_name: 'Testsaft', quantity: '1 l', nutrition_data_per: ' 100ML ' },
+        ]);
+        return Promise.all(['2999000000109', '2999000000116', '2999000000123'].map((b) => stored(tx, b)));
+      },
+    );
+    expect(result.map((r) => r?.basis)).toEqual(['g', 'g', 'ml']);
+  });
+
   it('skips unusable products without rolling back the valid ones in the batch', async () => {
     const result = await rolledBack(
       (fn) => admin.transaction(fn),
@@ -135,6 +164,7 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
             quantity: '1 l',
             serving_quantity: 250,
             serving_quantity_unit: 'ml',
+            nutrition_data_per: '100ml',
             nutriments: { 'energy-kcal_100g': 'HUGE', fat_100g: 1.5 },
           },
           { code: '2999000000086', product_name_de: '\t\n ', product_name_en: 'Oats', serving_quantity: 40 },

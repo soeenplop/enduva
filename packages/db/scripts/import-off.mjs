@@ -44,6 +44,7 @@ export const FIELDS = [
   'product_quantity_unit',
   'serving_quantity',
   'serving_quantity_unit',
+  'nutrition_data_per',
   'no_nutrition_data',
   'completeness',
   'last_modified_t',
