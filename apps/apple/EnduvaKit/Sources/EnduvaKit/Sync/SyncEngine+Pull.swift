@@ -89,8 +89,9 @@ extension SyncEngine {
             // past a row this device never applied.
             target = existing
         } else {
-            // A tombstone of a row this device never had: nothing to keep.
-            guard !record.deleted else { return }
+            // A Watch session can be bound before its workout is pulled. Keep the workout tombstone so it can
+            // stop that session, even when the device never received the live row.
+            guard !record.deleted || record.entity == WorkoutEntity.key else { return }
             target = SyncedRow(
                 entity: record.entity, entityId: record.id, version: record.version, data: record.data)
             context.insert(target)

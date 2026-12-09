@@ -332,7 +332,7 @@ extension HealthSyncController {
 
     /// Stores a local change, shows it at once and sends it. A change that isn't sent yet stays in the outbox
     /// (`.savedOnDevice`); only a change the store refused is lost (`.failed`).
-    private func change(auth: AuthModel, _ write: (SyncEngine) async throws -> Void) async -> ActivityChange {
+    private func change(id: UUID, auth: AuthModel, _ write: (SyncEngine) async throws -> Void) async -> ActivityChange {
         guard let engine, let session = boundSessionId, auth.isSessionActive(session) else { return .failed }
         do { try await write(engine) } catch { return .failed }
         await refreshState()
@@ -341,7 +341,13 @@ extension HealthSyncController {
         await refreshState()
         activitySyncs += 1
         if outcome == .signedOut { auth.sessionRejected() }
-        return outcome == .synced ? .synced : .savedOnDevice
+        // A joined sync may already have finished pushing when this change was staged.
+        guard outcome == .synced, (try? await engine.hasPending(ActivityEntity.self, id: id)) == false,
+            auth.isSessionActive(session), boundSessionId == session
+        else {
+            return .savedOnDevice
+        }
+        return .synced
     }
 }
 
@@ -378,13 +384,15 @@ extension HealthSyncController {
     }
 
     /// Saves the user's edit of an activity on this device, then syncs it (`syncActivities`).
-    func updateActivity(id: UUID, _ activity: ActivityData, auth: AuthModel) async -> ActivityChange {
-        await change(auth: auth) { try await $0.update(ActivityEntity.self, id: id, activity) }
+    func updateActivity(id: UUID, _ edit: ActivityEdit, auth: AuthModel) async -> ActivityChange {
+        await change(id: id, auth: auth) {
+            try await $0.update(ActivityEntity.self, id: id, applying: edit.applied(to:))
+        }
     }
 
     /// Deletes an activity on this device (a tombstone, ADR-0004), then syncs the delete.
     func deleteActivity(id: UUID, auth: AuthModel) async -> ActivityChange {
-        await change(auth: auth) { try await $0.delete(ActivityEntity.self, id: id) }
+        await change(id: id, auth: auth) { try await $0.delete(ActivityEntity.self, id: id) }
     }
 }
 

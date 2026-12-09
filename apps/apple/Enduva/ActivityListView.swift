@@ -10,7 +10,7 @@ struct ActivityListView<HealthImport: View>: View {
     /// The stream preview of the activity with this id, for its detail.
     let loadPreview: (UUID) async throws -> ActivityStreamPreview?
     /// Saves an edit of the activity with this id.
-    let save: (UUID, ActivityData) async -> ActivityChange
+    let save: (UUID, ActivityEdit) async -> ActivityChange
     /// Deletes the activity with this id.
     let delete: (UUID) async -> ActivityChange
     /// The training-load series and methods on the current session.

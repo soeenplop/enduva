@@ -95,20 +95,20 @@ it("forwards the browser SDK's envelopes from the same-origin tunnel to GlitchTi
 it('answers 413 to an oversized chunked upload to the tunnel', async () => {
   // Chunked, no Content-Length: the server stops reading at the cap, and the 413 must still reach the client.
   const status = await new Promise<number>((resolve, reject) => {
-    const req = httpRequest(`${web}/relay`, { method: 'POST' }, (res) => {
-      res.resume();
+    const req = httpRequest(`${web}/relay`, { method: 'POST', signal: AbortSignal.timeout(3000) }, (res) => {
       resolve(res.statusCode ?? 0);
+      req.destroy();
     });
     req.on('error', reject);
     req.write(`${JSON.stringify({ dsn })}\n{"type":"event"}\n`);
     const chunk = ' '.repeat(64 * 1024);
     let sent = 0;
     const pump = () => {
-      while (sent < 2 * 1024 * 1024) {
+      while (!req.destroyed && sent < 2 * 1024 * 1024) {
         sent += chunk.length;
         if (!req.write(chunk)) return void req.once('drain', pump);
       }
-      req.end();
+      // Leave the request body unfinished until the server responds.
     };
     pump();
   });
