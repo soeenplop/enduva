@@ -605,6 +605,20 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/workouts/{id}`.
     /// - Remark: Generated from `#/paths//v1/workouts/{id}/delete(deleteWorkout)`.
     func deleteWorkout(_ input: Operations.deleteWorkout.Input) async throws -> Operations.deleteWorkout.Output
+    /// The AI analysis of a strength workout
+    ///
+    /// Written by the worker once a recent workout is finished (with the AI training/coach consent) or on regenerate, in the user’s language. Poll while `pending`. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `GET /v1/workouts/{id}/analysis`.
+    /// - Remark: Generated from `#/paths//v1/workouts/{id}/analysis/get(getWorkoutAnalysis)`.
+    func getWorkoutAnalysis(_ input: Operations.getWorkoutAnalysis.Input) async throws -> Operations.getWorkoutAnalysis.Output
+    /// Write the AI analysis of a strength workout (again)
+    ///
+    /// Queues a new analysis, replacing the current one when it is done. Idempotent while one is `pending`. Counts towards the daily AI quota, also when it fails after reaching the model. Needs the `health_data` and the AI training/coach consent.
+    ///
+    /// - Remark: HTTP `POST /v1/workouts/{id}/analysis/regenerate`.
+    /// - Remark: Generated from `#/paths//v1/workouts/{id}/analysis/regenerate/post(regenerateWorkoutAnalysis)`.
+    func regenerateWorkoutAnalysis(_ input: Operations.regenerateWorkoutAnalysis.Input) async throws -> Operations.regenerateWorkoutAnalysis.Output
     /// The user’s privacy zones
     ///
     /// - Remark: HTTP `GET /v1/privacy-zones`.
@@ -2037,6 +2051,36 @@ extension APIProtocol {
         headers: Operations.deleteWorkout.Input.Headers = .init()
     ) async throws -> Operations.deleteWorkout.Output {
         try await deleteWorkout(Operations.deleteWorkout.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// The AI analysis of a strength workout
+    ///
+    /// Written by the worker once a recent workout is finished (with the AI training/coach consent) or on regenerate, in the user’s language. Poll while `pending`. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `GET /v1/workouts/{id}/analysis`.
+    /// - Remark: Generated from `#/paths//v1/workouts/{id}/analysis/get(getWorkoutAnalysis)`.
+    public func getWorkoutAnalysis(
+        path: Operations.getWorkoutAnalysis.Input.Path,
+        headers: Operations.getWorkoutAnalysis.Input.Headers = .init()
+    ) async throws -> Operations.getWorkoutAnalysis.Output {
+        try await getWorkoutAnalysis(Operations.getWorkoutAnalysis.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Write the AI analysis of a strength workout (again)
+    ///
+    /// Queues a new analysis, replacing the current one when it is done. Idempotent while one is `pending`. Counts towards the daily AI quota, also when it fails after reaching the model. Needs the `health_data` and the AI training/coach consent.
+    ///
+    /// - Remark: HTTP `POST /v1/workouts/{id}/analysis/regenerate`.
+    /// - Remark: Generated from `#/paths//v1/workouts/{id}/analysis/regenerate/post(regenerateWorkoutAnalysis)`.
+    public func regenerateWorkoutAnalysis(
+        path: Operations.regenerateWorkoutAnalysis.Input.Path,
+        headers: Operations.regenerateWorkoutAnalysis.Input.Headers = .init()
+    ) async throws -> Operations.regenerateWorkoutAnalysis.Output {
+        try await regenerateWorkoutAnalysis(Operations.regenerateWorkoutAnalysis.Input(
             path: path,
             headers: headers
         ))

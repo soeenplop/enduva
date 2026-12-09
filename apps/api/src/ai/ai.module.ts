@@ -9,6 +9,7 @@ import { AiRecognitionsController } from './nutrition/recognitions.controller.js
 import { AI_DAILY_QUOTA, AI_MODELS } from './tokens.js';
 import { ActivityAnalysisController } from './training/analysis.controller.js';
 import { RoutineGenerationController } from './training/routine-generation.controller.js';
+import { WorkoutAnalysisController } from './training/workout-analysis.controller.js';
 
 export { AI_DAILY_QUOTA, AI_MODELS } from './tokens.js';
 
@@ -21,6 +22,7 @@ export class AiModule {
       global: true,
       controllers: [
         ActivityAnalysisController,
+        WorkoutAnalysisController,
         RoutineGenerationController,
         AiRecognitionsController,
         NutritionLabelScansController,

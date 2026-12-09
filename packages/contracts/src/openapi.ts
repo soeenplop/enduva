@@ -19,6 +19,7 @@ import {
   AiRecognitionUpload,
   GeneratedProgram,
   RoutineGenerationRequest,
+  WorkoutAnalysis,
 } from './ai.js';
 import { NutritionLabel, NutritionLabelScanUpload } from './nutrition-label.js';
 import { ActivityImport, ActivityImportCreate, ActivityImportList, ActivityImportUpload } from './activity-import.js';
@@ -1365,6 +1366,40 @@ export const openApiDocument = createDocument(
             '204': { description: 'Deleted', headers: z.object({ 'Cache-Control': noStore }) },
             '404': problem('`not_found`: no such live workout of the user'),
             ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/workouts/{id}/analysis': {
+        get: {
+          operationId: 'getWorkoutAnalysis',
+          summary: 'The AI analysis of a strength workout',
+          description:
+            'Written by the worker once a recent workout is finished (with the AI training/coach consent) or on regenerate, in the user’s language. Poll while `pending`. Needs an active `health_data` consent.',
+          requestParams: { path: workoutId },
+          responses: {
+            '200': json('Its state, and the text once ready', WorkoutAnalysis, z.object({ 'Cache-Control': noStore })),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            '404': problem('`not_found`: no such live, finished workout of the user'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/workouts/{id}/analysis/regenerate': {
+        post: {
+          operationId: 'regenerateWorkoutAnalysis',
+          summary: 'Write the AI analysis of a strength workout (again)',
+          description:
+            'Queues a new analysis, replacing the current one when it is done. Idempotent while one is `pending`. Counts towards the daily AI quota, also when it fails after reaching the model. Needs the `health_data` and the AI training/coach consent.',
+          requestParams: { path: workoutId },
+          responses: {
+            '202': json('The analysis, `pending`', WorkoutAnalysis, z.object({ 'Cache-Control': noStore })),
+            '403': problem(
+              '`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_coach` consent',
+            ),
+            '404': problem('`not_found`: no such live, finished workout of the user'),
+            ...authenticatedErrors,
+            '429': problem('`rate_limited`, or `ai_quota_exceeded`: today’s AI quota is used up'),
+            '503': problem('`database_unavailable`, `auth_unavailable`, or `ai_unavailable`: AI is switched off'),
           },
         },
       },

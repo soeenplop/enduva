@@ -8264,6 +8264,8 @@ extension Components {
                 case completedAt
             }
         }
+        /// - Remark: Generated from `#/components/schemas/WorkoutAnalysis`.
+        public typealias WorkoutAnalysis = Components.Schemas.ActivityAnalysis
         /// - Remark: Generated from `#/components/schemas/PrivacyZoneList`.
         public struct PrivacyZoneList: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/PrivacyZoneList/items`.

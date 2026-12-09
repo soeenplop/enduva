@@ -6,7 +6,7 @@ import type * as z from 'zod';
 import { activityEntity, analysedActivityEntity } from '../activities/activity-entity.js';
 import { bodyMetricEntity } from '../body/entity.js';
 import { DIARY_ENTITIES } from '../diary/entities.js';
-import { STRENGTH_ENTITIES } from '../strength/entities.js';
+import { analysedStrengthEntities, STRENGTH_ENTITIES } from '../strength/entities.js';
 import { vo2maxReadingEntity } from '../vo2max/reading-entity.js';
 
 /**
@@ -109,14 +109,17 @@ export const SYNC_ENTITIES: readonly SyncEntity[] = [
   bodyMetricEntity,
 ];
 
-/** The production entities; with AI configured, a new activity also queues its analysis (task 1.9). */
+/**
+ * The production entities; with AI configured, a new activity (task 1.9) and a finished workout (#520) also queue
+ * their analysis.
+ */
 export const syncEntities = (ai: { readonly quota: number } | undefined): readonly SyncEntity[] =>
   ai === undefined
     ? SYNC_ENTITIES
     : [
         analysedActivityEntity(ai.quota),
         vo2maxReadingEntity,
-        ...STRENGTH_ENTITIES,
+        ...analysedStrengthEntities(ai.quota),
         ...DIARY_ENTITIES,
         bodyMetricEntity,
       ];

@@ -33,6 +33,8 @@ export const EXPORTED_TABLES = [
   'privacy_zones',
   'activity_shares',
   'activity_analyses',
+  // Strength workout analyses (#520).
+  'workout_analyses',
   'ai_usage',
   // Food recognitions (task 3.8a); a photo still in the `meal-photos` bucket (at most 3 hours) is exported as an object.
   'ai_recognitions',

@@ -9,7 +9,8 @@
 // it works the `activity-import` queue (src/activity-import/job.ts), cleans up imports past retention hourly and
 // recomputes pending training loads (src/training-load/recompute.ts) every `LOAD_RECOMPUTE_INTERVAL_MS`. With
 // `HEVY_KEY_ENCRYPTION_KEY`, it works the `hevy-sync` queue (src/hevy/sync.ts). With an AI
-// provider, it writes the pending activity analyses (src/ai/training/analysis.ts) every `ANALYSIS_INTERVAL_MS` and works
+// provider, it writes the pending activity and workout analyses (src/ai/training/analysis.ts, workout-analysis.ts) every
+// `ANALYSIS_INTERVAL_MS` and works
 // the pending food recognitions (src/ai/nutrition/recognition.ts) every `RECOGNITION_INTERVAL_MS`; with Storage, the
 // hourly cleanup also sweeps meal photos past their retention.
 import { createDatabase } from '@enduva/db';
@@ -45,6 +46,7 @@ import { deleteUserObjects, StorageError, supabaseStorage } from './storage/stor
 import { SyncRegistry, syncEntities } from './sync/entity.js';
 import { openAiModels } from './ai/models.js';
 import { analysePending } from './ai/training/analysis.js';
+import { analysePendingWorkouts } from './ai/training/workout-analysis.js';
 import { recognizePending, sweepMealPhotos } from './ai/nutrition/recognition.js';
 import { allObjects, purgeSync } from './sync/purge.js';
 import { hevyConfig } from './hevy/hevy-config.js';
@@ -266,8 +268,8 @@ if (streamStorage !== undefined) {
   loadTimer = setInterval(() => void recomputeLoads(), LOAD_RECOMPUTE_INTERVAL_MS);
 }
 
-// AI activity analyses (task 1.9): the pending ones, through the egress gate. Without a provider none is queued, so
-// the job doesn't run. One run at a time; no user or activity id in the log.
+// AI activity and workout analyses (task 1.9, #520): the pending ones, through the egress gate. Without a provider none
+// is queued, so the job doesn't run. One run at a time; no user, activity or workout id in the log.
 const ANALYSIS_INTERVAL_MS = 15_000;
 let analysisTimer: NodeJS.Timeout | undefined;
 if (aiModels !== undefined) {
@@ -282,8 +284,13 @@ if (aiModels !== undefined) {
         captureError(error);
       });
       if (jobs > 0) logger.info({ jobs }, 'activity analyses worked');
+      const workoutJobs = await analysePendingWorkouts(aiDeps, (error) => {
+        logger.error({ err: safeError(error) }, 'a workout analysis failed');
+        captureError(error);
+      });
+      if (workoutJobs > 0) logger.info({ jobs: workoutJobs }, 'workout analyses worked');
     } catch (error) {
-      logger.error({ err: safeError(error) }, 'listing activity analyses failed, retrying on the next run');
+      logger.error({ err: safeError(error) }, 'listing AI analyses failed, retrying on the next run');
       captureError(error);
     } finally {
       running = false;

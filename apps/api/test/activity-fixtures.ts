@@ -144,8 +144,8 @@ export function runStream(samples: number) {
 }
 
 /**
- * Inserts a routine folder, a routine and a workout with one exercise and set and its load row for `userId` as the
- * migration role (tasks 2.2, 2.12). Synced rows, so written as their own user like `seedActivity`.
+ * Inserts a routine folder, a routine and a workout with one exercise and set, its load row and its AI analysis for
+ * `userId` as the migration role (tasks 2.2, 2.12, #520). Synced rows, so written as their own user like `seedActivity`.
  */
 export async function seedStrength(admin: Database, userId: string): Promise<void> {
   await admin.transaction(async (tx) => {
@@ -172,6 +172,11 @@ export async function seedStrength(admin: Database, userId: string): Promise<voi
     await tx.execute(
       sql`insert into app.workout_load (workout_id, user_id, workout_version, local_date)
           values (${workout}, ${userId}, 1, current_date)`,
+    );
+    // Its AI analysis (#520).
+    await tx.execute(
+      sql`insert into app.workout_analyses (workout_id, user_id, status, text, prompt, model_id, locale)
+          values (${workout}, ${userId}, 'ready', 'Solid pressing.', 'workout-analysis@1', 'fixture-model', 'en')`,
     );
   });
 }
