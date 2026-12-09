@@ -34,21 +34,37 @@ enum NutritionFormat {
     /// Grams or millilitres with up to one decimal, e.g. "12.5".
     static func amount(_ value: Double?) -> String { (value ?? 0).formatted(.number.precision(.fractionLength(0...1))) }
 
-    /// A value as typed into a field: no grouping, up to two decimals.
-    static func input(_ value: Double) -> String {
-        value.formatted(.number.grouping(.never).precision(.fractionLength(0...2)))
+    /// A value as typed into a field: no grouping, up to two decimals (or 1–2 significant digits for tiny positive
+    /// values so counts like `1/250` don't display as `"0"`).
+    static func input(_ value: Double, locale: Locale = .current) -> String {
+        if value > 0 && value < 0.005 {
+            return value.formatted(.number.grouping(.never).precision(.significantDigits(1...2)).locale(locale))
+        }
+        return value.formatted(.number.grouping(.never).precision(.fractionLength(0...2)).locale(locale))
+    }
+
+    /// Serving count with up to two decimals (e.g. "0.25", "0.5", "1", "2"), or 1–2 significant digits for positive
+    /// counts below 0.005 so tiny counts like `1/250` never render as `"0"`.
+    static func servingCount(_ value: Double, locale: Locale = .current) -> String {
+        if value > 0 && value < 0.005 {
+            return value.formatted(.number.precision(.significantDigits(1...2)).locale(locale))
+        }
+        return value.formatted(.number.precision(.fractionLength(0...2)).locale(locale))
     }
 
     static func unit(_ basis: AmountUnit) -> String { basis == .ml ? "ml" : "g" }
 
-    /// How an entry was logged, e.g. "2 × Slice · 80 g", or nil for a quick-add.
-    static func portion(_ entry: DiaryEntryData) -> String? {
+    /// How an entry was logged, e.g. "2 × Slice · 80 g" or "0.25 × Package · 125 g", or nil for a quick-add.
+    static func portion(_ entry: DiaryEntryData, locale: Locale = .current) -> String? {
         guard let amount = entry.amount else { return nil }
-        let base = "\(Self.amount(amount)) \(entry.amountUnit == .ml ? "ml" : "g")"
+        let formattedAmount = amount.formatted(.number.precision(.fractionLength(0...1)).locale(locale))
+        let base = "\(formattedAmount) \(entry.amountUnit == .ml ? "ml" : "g")"
         guard let raw = entry.servingUnit?.rawValue, let unit = ServingUnit(rawValue: raw),
             let count = entry.servingCount
         else { return base }
-        return "\(Self.amount(count)) × \(String(localized: servingResource(unit))) · \(base)"
+        var resource = servingResource(unit)
+        resource.locale = locale
+        return "\(servingCount(count, locale: locale)) × \(String(localized: resource)) · \(base)"
     }
 
     static func servingResource(_ unit: ServingUnit) -> LocalizedStringResource {
@@ -74,6 +90,33 @@ enum NutritionFormat {
     }
 }
 
+/// Tracks programmatic text updates so formatting a high-precision value (e.g. `1/3` -> `"0.33"`) for display never
+/// feeds the rounded string back into the bound `Double?`.
+struct NumberFieldSync {
+    private(set) var text = ""
+    private var syncedText: String?
+
+    mutating func sync(from value: Double?, locale: Locale = .current) {
+        let formatted = value.map { NutritionFormat.input($0, locale: locale) } ?? ""
+        syncedText = formatted
+        text = formatted
+    }
+
+    mutating func syncIfNeeded(from value: Double?, locale: Locale = .current) {
+        if NumberField.parse(text, locale: locale) != value {
+            sync(from: value, locale: locale)
+        }
+    }
+
+    /// Returns `.some(parsed)` for a user edit, or `nil` when `newText` merely echoes the last programmatic sync.
+    mutating func handleTextChange(_ newText: String, locale: Locale = .current) -> Double?? {
+        text = newText
+        if newText == syncedText { return nil }
+        syncedText = nil
+        return .some(NumberField.parse(newText, locale: locale))
+    }
+}
+
 /// A number field for an optional value, e.g. grams of protein. The value follows every keystroke (a formatted
 /// `TextField` only commits on submit, so a toolbar button would save the old value); empty or unreadable is nil.
 struct NumberField: View {
@@ -81,32 +124,37 @@ struct NumberField: View {
     @Binding var value: Double?
     var unit: String?
     var identifier: String?
+    var keyboard: UIKeyboardType = .decimalPad
 
-    @State private var text = ""
+    @State private var field = NumberFieldSync()
+
+    private var textBinding: Binding<String> {
+        Binding(
+            get: { field.text },
+            set: { new in
+                if let updated = field.handleTextChange(new) { value = updated }
+            })
+    }
 
     var body: some View {
         LabeledContent {
             HStack(spacing: 4) {
-                TextField(title, text: $text)
-                    .keyboardType(.decimalPad)
+                TextField(title, text: textBinding)
+                    .keyboardType(keyboard)
                     .multilineTextAlignment(.trailing)
                     .accessibilityIdentifier(identifier ?? "")
-                    .onChange(of: text) { _, new in value = Self.parse(new) }
                 if let unit { Text(verbatim: unit).foregroundStyle(Palette.muted) }
             }
         } label: {
             Text(title)
         }
-        .onAppear { text = value.map(NutritionFormat.input) ?? "" }
-        .onChange(of: value) { _, new in
-            // Set from outside (e.g. a form filled from an entry): show it unless the text already says so.
-            if Self.parse(text) != new { text = new.map(NutritionFormat.input) ?? "" }
-        }
+        .onAppear { field.sync(from: value) }
+        .onChange(of: value) { _, new in field.syncIfNeeded(from: new) }
     }
 
-    static func parse(_ text: String) -> Double? {
-        let trimmed = text.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { return nil }
-        return (try? Double(trimmed, format: .number)) ?? Double(trimmed.replacingOccurrences(of: ",", with: "."))
+    static func parse(_ text: String, locale: Locale = .current) -> Double? {
+        if let quantity = DiaryMath.parseQuantity(text, locale: locale) { return quantity }
+        guard let decimal = DiaryMath.parseDecimal(text, locale: locale), decimal == 0 else { return nil }
+        return 0
     }
 }

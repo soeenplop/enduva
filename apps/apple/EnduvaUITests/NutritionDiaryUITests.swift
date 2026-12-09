@@ -143,8 +143,110 @@ final class NutritionDiaryUITests: XCTestCase {
         XCTAssertTrue(barcode.label.contains("96385074"), barcode.label)
     }
 
+    @MainActor func testScannedProductDefaultsToPortionUsesQuickPickAndRemembersLastLogged() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["fixture.reconnect"].waitForExistence(timeout: 10))
+        app.buttons["fixture.reconnect"].tap()
+
+        // First scan defaults to 1 portion (30 g = 120 kcal).
+        app.buttons["nutrition.add.breakfast"].tap()
+        let scan = app.buttons["nutrition.barcode.scan"]
+        XCTAssertTrue(scan.waitForExistence(timeout: 5))
+        scan.tap()
+        app.buttons["fixture.scan.4008400404127"].tap()
+
+        let preview = app.staticTexts["nutrition.preview.kcal"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 10))
+        XCTAssertTrue(preview.label.hasSuffix("120 kcal"), preview.label)
+        let amount = app.textFields["nutrition.amount"]
+        XCTAssertEqual(amount.value as? String, "1")
+
+        // Switch to package (500 g) and tap ½ -> 250 g = 1,000 kcal.
+        let unit = app.buttons["nutrition.unit"]
+        XCTAssertTrue(unit.waitForExistence(timeout: 5))
+        unit.tap()
+        let packageOption = app.buttons["Package (500 g)"]
+        XCTAssertTrue(packageOption.waitForExistence(timeout: 5))
+        packageOption.tap()
+
+        let half = app.buttons["nutrition.quickPick.0.5"]
+        XCTAssertTrue(half.waitForExistence(timeout: 5))
+        half.tap()
+        let halfKcal = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label ENDSWITH '1,000 kcal'"), object: preview)
+        XCTAssertEqual(XCTWaiter.wait(for: [halfKcal], timeout: 10), .completed, preview.label)
+        XCTAssertEqual(amount.value as? String, "0.5")
+
+        app.buttons["nutrition.amount.add"].tap()
+        let total = app.staticTexts["nutrition.total.kcal"]
+        waitForLabel(total, "1,000")
+
+        // Scanning the same product again defaults to the last-logged 0.5 package (1,000 kcal).
+        app.buttons["nutrition.add.snack"].tap()
+        XCTAssertTrue(scan.waitForExistence(timeout: 5))
+        scan.tap()
+        app.buttons["fixture.scan.4008400404127"].tap()
+        XCTAssertTrue(preview.waitForExistence(timeout: 10))
+        XCTAssertTrue(preview.label.hasSuffix("1,000 kcal"), preview.label)
+        XCTAssertEqual(amount.value as? String, "0.5")
+        app.buttons["nutrition.amount.add"].tap()
+        waitForLabel(total, "2,000")
+    }
+
     @MainActor func testShowsTheConsentHintWithoutHealthDataConsent() {
         let app = launch(["-ui-test-nutrition-no-consent"])
         XCTAssertTrue(app.descendants(matching: .any)["nutrition.consent"].waitForExistence(timeout: 10))
+    }
+}
+
+extension NutritionDiaryUITests {
+    @MainActor func testOneThirdServingPreservesPrecisionOnMealEditAndRememberedDefault() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["fixture.reconnect"].waitForExistence(timeout: 10))
+        app.buttons["fixture.reconnect"].tap()
+
+        // Scan granola (500 g package, 400 kcal/100 g) and log 1/3 package -> 166.7 g = 667 kcal (0.33 would be 660).
+        app.buttons["nutrition.add.breakfast"].tap()
+        let scan = app.buttons["nutrition.barcode.scan"]
+        XCTAssertTrue(scan.waitForExistence(timeout: 5))
+        scan.tap()
+        app.buttons["fixture.scan.4008400404127"].tap()
+
+        let unit = app.buttons["nutrition.unit"]
+        XCTAssertTrue(unit.waitForExistence(timeout: 10))
+        unit.tap()
+        let packageOption = app.buttons["Package (500 g)"]
+        XCTAssertTrue(packageOption.waitForExistence(timeout: 5))
+        packageOption.tap()
+
+        replace(app.textFields["nutrition.amount"], with: "1/3")
+        let preview = app.staticTexts["nutrition.preview.kcal"]
+        let thirdKcal = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label ENDSWITH '667 kcal'"), object: preview)
+        XCTAssertEqual(XCTWaiter.wait(for: [thirdKcal], timeout: 10), .completed, preview.label)
+        app.buttons["nutrition.amount.add"].tap()
+        let total = app.staticTexts["nutrition.total.kcal"]
+        waitForLabel(total, "667")
+
+        // Reopen the entry and change only the meal: serving count stays 1/3 (667 kcal, not 660).
+        app.buttons["nutrition.entry"].firstMatch.tap()
+        let mealPicker = app.buttons["nutrition.meal"]
+        XCTAssertTrue(mealPicker.waitForExistence(timeout: 5))
+        mealPicker.tap()
+        let dinnerOption = app.buttons["Dinner"]
+        XCTAssertTrue(dinnerOption.waitForExistence(timeout: 5))
+        dinnerOption.tap()
+        app.buttons["nutrition.entry.save"].tap()
+        waitForLabel(total, "667")
+
+        // Scanning granola again remembers 1/3 package (667 kcal, not 660) -> total becomes 1,334 kcal.
+        app.buttons["nutrition.add.snack"].tap()
+        XCTAssertTrue(scan.waitForExistence(timeout: 5))
+        scan.tap()
+        app.buttons["fixture.scan.4008400404127"].tap()
+        XCTAssertTrue(preview.waitForExistence(timeout: 10))
+        XCTAssertTrue(preview.label.hasSuffix("667 kcal"), preview.label)
+        app.buttons["nutrition.amount.add"].tap()
+        waitForLabel(total, "1,334")
     }
 }

@@ -73,6 +73,89 @@ public enum DiaryMath {
         guard let date = formatter.date(from: day), formatter.string(from: date) == day else { return nil }
         return date
     }
+
+    /// Parses a positive user-entered quantity: decimals (`.` or `,`), ASCII/Unicode fractions (`1/2`, `1 1/2`, `1⁄4`),
+    /// and Unicode vulgar fractions (`¼`, `½`, `1¼`, `1 ½`). Returns nil for empty, non-positive, or malformed input.
+    public static func parseQuantity(_ text: String, locale: Locale = .current) -> Double? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if let vulgar = parseVulgarFraction(trimmed) { return vulgar > 0 ? vulgar : nil }
+        if let slash = parseSlashFraction(trimmed) { return slash }
+        guard let decimal = parseDecimal(trimmed, locale: locale), decimal > 0 else { return nil }
+        return decimal
+    }
+
+    /// Parses a non-negative plain decimal using `.`, `,`, or the locale's decimal separator (no signs or grouping).
+    public static func parseDecimal(_ text: String, locale: Locale = .current) -> Double? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let separators = decimalSeparators(for: locale)
+        let parts = trimmed.split(omittingEmptySubsequences: false) { separators.contains($0) }
+        guard parts.count <= 2,
+            parts.allSatisfy({ $0.allSatisfy { $0.isASCII && $0.isWholeNumber } }),
+            parts.contains(where: { !$0.isEmpty })
+        else { return nil }
+        return Double(parts.joined(separator: ".")).flatMap { $0.isFinite ? $0 : nil }
+    }
+
+    private static func decimalSeparators(for locale: Locale) -> Set<Character> {
+        var separators: Set<Character> = [".", ","]
+        if let separator = locale.decimalSeparator, separator.count == 1, let first = separator.first {
+            separators.insert(first)
+        }
+        return separators
+    }
+
+    private static let vulgarFractions: [Character: Double] = [
+        "¼": 1.0 / 4.0, "½": 1.0 / 2.0, "¾": 3.0 / 4.0,
+        "⅐": 1.0 / 7.0, "⅑": 1.0 / 9.0, "⅒": 1.0 / 10.0,
+        "⅓": 1.0 / 3.0, "⅔": 2.0 / 3.0,
+        "⅕": 1.0 / 5.0, "⅖": 2.0 / 5.0, "⅗": 3.0 / 5.0, "⅘": 4.0 / 5.0,
+        "⅙": 1.0 / 6.0, "⅚": 5.0 / 6.0,
+        "⅛": 1.0 / 8.0, "⅜": 3.0 / 8.0, "⅝": 5.0 / 8.0, "⅞": 7.0 / 8.0,
+    ]
+
+    private static func parseWholeNumber(_ text: String) -> Double? {
+        guard !text.isEmpty, text.allSatisfy({ $0.isASCII && $0.isWholeNumber }),
+            let value = Double(text), value.isFinite
+        else { return nil }
+        return value
+    }
+
+    private static func parseVulgarFraction(_ trimmed: String) -> Double? {
+        guard let last = trimmed.last, let fraction = vulgarFractions[last] else { return nil }
+        let prefix = trimmed.dropLast().trimmingCharacters(in: .whitespaces)
+        if prefix.isEmpty { return fraction }
+        guard let whole = parseWholeNumber(prefix) else { return nil }
+        let total = whole + fraction
+        return total.isFinite ? total : nil
+    }
+
+    private static func parseSlashFraction(_ trimmed: String) -> Double? {
+        let normalized = trimmed.replacingOccurrences(of: "⁄", with: "/").replacingOccurrences(of: "∕", with: "/")
+        let parts = normalized.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count == 2,
+            let denominator = parseWholeNumber(parts[1].trimmingCharacters(in: .whitespaces)),
+            denominator > 0
+        else { return nil }
+        let leftParts = parts[0].split(whereSeparator: \.isWhitespace).map(String.init)
+        guard let value = fractionValue(leftParts: leftParts, denominator: denominator),
+            value.isFinite, value > 0
+        else { return nil }
+        return value
+    }
+
+    private static func fractionValue(leftParts: [String], denominator: Double) -> Double? {
+        if leftParts.count == 1, let numerator = parseWholeNumber(leftParts[0]), numerator > 0 {
+            return numerator / denominator
+        }
+        if leftParts.count == 2, let whole = parseWholeNumber(leftParts[0]),
+            let numerator = parseWholeNumber(leftParts[1]), numerator > 0
+        {
+            return whole + numerator / denominator
+        }
+        return nil
+    }
 }
 
 extension DiaryNutrients {
@@ -149,8 +232,50 @@ public struct LoggableFood: Codable, Sendable, Hashable, Identifiable {
 
 /// How the amount is chosen: grams (or ml) directly, or a count of one of the food's servings.
 public enum Portion: Sendable, Hashable {
+    /// A quick-pick serving count shown in the portion picker.
+    public struct QuickCount: Sendable, Hashable, Identifiable {
+        public let id: String
+        public let label: String
+        public let value: Double
+
+        public init(id: String, label: String, value: Double) {
+            self.id = id
+            self.label = label
+            self.value = value
+        }
+    }
+
+    /// Quick-pick counts shown when logging by serving unit.
+    public static let quickCounts: [QuickCount] = [
+        QuickCount(id: "0.25", label: "¼", value: 0.25),
+        QuickCount(id: "0.5", label: "½", value: 0.5),
+        QuickCount(id: "1", label: "1", value: 1),
+        QuickCount(id: "2", label: "2", value: 2),
+        QuickCount(id: "3", label: "3", value: 3),
+    ]
+
     case base(Double)
     case serving(ServingUnit, count: Double)
+
+    /// The default portion when logging `food`: the last logged portion if still valid on the food (falling back to
+    /// its base amount if that serving unit is no longer on the food), else 1 `portion` if the food defines one, else
+    /// 100 g/ml.
+    public static func `default`(for food: LoggableFood, lastLogged: DiaryEntryData?) -> Portion {
+        if let lastLogged, let logged = Portion(entry: lastLogged) {
+            if case .serving(let unit, let count) = logged, count.isFinite, count > 0,
+                food.servings.contains(where: { $0.unit == unit })
+            {
+                return .serving(unit, count: count)
+            }
+            if let amount = lastLogged.amount, amount.isFinite, amount > 0 {
+                return .base(amount)
+            }
+        }
+        if food.servings.contains(where: { $0.unit == .portion }) {
+            return .serving(.portion, count: 1)
+        }
+        return .base(100)
+    }
 
     /// The amount in g or ml it stands for; nil for a serving the food doesn't have.
     public func amount(of food: LoggableFood) -> Double? {

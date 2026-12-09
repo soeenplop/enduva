@@ -60,6 +60,60 @@ import Testing
         #expect(
             !HealthDataSendGate.carriesHealthData([mutation(CustomFoodEntity.key), mutation(FavouriteFoodEntity.key)]))
     }
+
+    @Test func defaultPortionUsesLastLoggedThenPortionThen100() {
+        let granola = LoggableFood(
+            source: .off, ref: "4008400404127", name: "Granola", brand: nil, basis: .g, nutrients: oats,
+            servings: [.init(unit: .portion, grams: 30), .init(unit: .package, grams: 500)])
+        let packageOnly = LoggableFood(
+            source: .off, ref: "P1", name: "Chips", brand: nil, basis: .g, nutrients: oats,
+            servings: [.init(unit: .package, grams: 200)])
+        let noServings = LoggableFood(
+            source: .off, ref: "N1", name: "Crispbread", brand: nil, basis: .g, nutrients: oats, servings: [])
+        let drink = LoggableFood(
+            source: .off, ref: "D1", name: "Oat milk", brand: nil, basis: .ml, nutrients: oats,
+            servings: [.init(unit: .package, grams: 1000)])
+
+        // Never logged: prefers portion, else 100 g/ml (never 1 package).
+        #expect(Portion.default(for: granola, lastLogged: nil) == .serving(.portion, count: 1))
+        #expect(Portion.default(for: packageOnly, lastLogged: nil) == .base(100))
+        #expect(Portion.default(for: noServings, lastLogged: nil) == .base(100))
+        #expect(Portion.default(for: drink, lastLogged: nil) == .base(100))
+
+        // Last logged serving that still exists on the food.
+        let halfPack = DiaryEntryData(
+            date: "2027-01-15", meal: .snack, foodSource: .off, foodRef: granola.ref, name: granola.name, amount: 250,
+            amountUnit: .g, servingUnit: .package, servingCount: 0.5, nutrients: oats, source: .barcode)
+        #expect(Portion.default(for: granola, lastLogged: halfPack) == .serving(.package, count: 0.5))
+
+        // Last logged base amount.
+        let baseLogged = DiaryEntryData(
+            date: "2027-01-15", meal: .lunch, foodSource: .off, foodRef: granola.ref, name: granola.name, amount: 75,
+            amountUnit: .g, nutrients: oats, source: .manual)
+        #expect(Portion.default(for: granola, lastLogged: baseLogged) == .base(75))
+
+        // Last logged serving removed from the food falls back to its logged base amount.
+        let removedServing = DiaryEntryData(
+            date: "2027-01-15", meal: .breakfast, foodSource: .off, foodRef: granola.ref, name: granola.name,
+            amount: 80, amountUnit: .g, servingUnit: .slice, servingCount: 2, nutrients: oats, source: .manual)
+        #expect(Portion.default(for: granola, lastLogged: removedServing) == .base(80))
+    }
+
+    @Test func parsesDecimalsAndFractionsAndRejectsInvalidQuantities() {
+        let valid: [(String, Double)] = [
+            ("1", 1), (" 2.5 ", 2.5), ("0.25", 0.25), ("0,5", 0.5), ("1,25", 1.25),
+            ("1/4", 0.25), ("1/2", 0.5), ("3/4", 0.75), ("1/3", 1.0 / 3.0), ("2/3", 2.0 / 3.0),
+            ("1 1/2", 1.5), ("1⁄2", 0.5), ("1¼", 1.25), ("1 ½", 1.5),
+            ("¼", 0.25), ("½", 0.5), ("¾", 0.75), ("⅓", 1.0 / 3.0), ("⅔", 2.0 / 3.0), ("⅛", 0.125),
+        ]
+        for (input, expected) in valid {
+            let parsed = DiaryMath.parseQuantity(input, locale: Locale(identifier: "en_US"))
+            #expect(parsed != nil && abs((parsed ?? 0) - expected) < 0.0001, "input: \(input)")
+        }
+        for invalid in ["", "   ", "0", "0.0", "-1", "-1/2", "1/0", "0/2", "1/2/3", "1/2 abc", "1.2.3", "NaN", "abc"] {
+            #expect(DiaryMath.parseQuantity(invalid, locale: Locale(identifier: "en_US")) == nil, "input: \(invalid)")
+        }
+    }
 }
 
 /// The diary on the sync store: logged offline, sent on reconnect, and the server ends up with what the device shows.
@@ -274,5 +328,33 @@ import Testing
             name: "Bar", brand: String(repeating: "😀", count: 51), basis: .g, nutrients: DiaryNutrients(),
             origin: .manual)
         #expect(!DiaryLimits.isValid(food))
+    }
+
+    @Test func lastLoggedEntryReturnsNewestLiveEntryOffline() async throws {
+        await server.setOffline(true)
+        #expect(try await diary.lastLoggedEntry(source: .bls, ref: bread.ref) == nil)
+        try await diary.quickAdd(name: "Snack", nutrients: DiaryNutrients(energyKcal: 120), meal: .snack, date: day)
+        #expect(try await diary.lastLoggedEntry(source: .bls, ref: bread.ref) == nil)
+
+        try await diary.log(bread, .base(60), meal: .breakfast, date: DiaryMath.addDays(day, -2))
+        try await diary.log(bread, .serving(.slice, count: 2), meal: .lunch, date: day)
+        let deleted = try await diary.log(bread, .base(200), meal: .dinner, date: DiaryMath.addDays(day, 1))
+        try await diary.delete(deleted)
+
+        let latest = try #require(try await diary.lastLoggedEntry(source: .bls, ref: bread.ref))
+        #expect(latest.servingUnit == .slice && latest.servingCount == 2 && latest.amount == 80)
+
+        // Newer entry on the same day wins by UUIDv7 ordering.
+        try await diary.log(bread, .serving(.slice, count: 0.5), meal: .snack, date: day)
+        let sameDayLatest = try #require(try await diary.lastLoggedEntry(source: .bls, ref: bread.ref))
+        #expect(sameDayLatest.servingCount == 0.5 && sameDayLatest.amount == 20)
+
+        // Custom foods match regardless of UUID casing.
+        let customId = try await diary.saveCustomFood(
+            nil, CustomFoodData(name: "Shake", basis: .ml, nutrients: DiaryNutrients(energyKcal: 80), origin: .manual))
+        let custom = LoggableFood(custom: customId, try #require(try await diary.customFoods().first).payload)
+        try await diary.log(custom, .base(300), meal: .snack, date: day)
+        let customLast = try #require(try await diary.lastLoggedEntry(source: .custom, ref: customId.uuidString))
+        #expect(customLast.amount == 300)
     }
 }

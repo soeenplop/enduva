@@ -275,3 +275,19 @@ public enum DiaryError: Error, Equatable {
     /// No amount, a serving the food doesn't have, or a value outside the API's bounds (`DiaryLimits`).
     case invalidAmount
 }
+
+extension Diary {
+    /// The newest live diary entry for this food across all synced history on this device; nil if never logged.
+    public func lastLoggedEntry(source: DiaryFoodSource, ref: String) async throws -> DiaryEntryData? {
+        let customId = source == .custom ? UUID(uuidString: ref) : nil
+        return try await engine.items(DiaryEntryEntity.self)
+            .filter { item in
+                guard item.payload.foodSource?.rawValue == source.rawValue, let entryRef = item.payload.foodRef else {
+                    return false
+                }
+                return customId.map { entryRef.refers(to: $0) } ?? (entryRef == ref)
+            }
+            .max { ($0.payload.date, $0.id.uuidString) < ($1.payload.date, $1.id.uuidString) }?
+            .payload
+    }
+}

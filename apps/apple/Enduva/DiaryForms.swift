@@ -35,6 +35,7 @@ struct EntryEditView: View {
                     Picker("nutrition.meal", selection: $meal) {
                         ForEach(NutritionFormat.meals, id: \.self) { Text(NutritionFormat.meal($0)).tag($0) }
                     }
+                    .accessibilityIdentifier("nutrition.meal")
                 }
                 .fjordCard()
                 Section {
