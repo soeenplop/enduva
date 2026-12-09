@@ -18,7 +18,17 @@ const grams = z.number().min(0).max(100_000);
 // Nullable enum fields use the value lists inline: a nullable `$ref` becomes `anyOf`, which the Swift generator drops.
 const diaryFoodSources = ['bls', 'off', 'custom'] as const;
 const amountUnits = ['g', 'ml'] as const;
-const servingUnits = ['piece', 'slice', 'portion', 'cup', 'glass', 'tablespoon', 'teaspoon', 'handful'] as const;
+const servingUnits = [
+  'piece',
+  'slice',
+  'portion',
+  'cup',
+  'glass',
+  'tablespoon',
+  'teaspoon',
+  'handful',
+  'package',
+] as const;
 
 export const DiaryFoodSource = z
   .enum(diaryFoodSources)

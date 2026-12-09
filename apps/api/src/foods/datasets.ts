@@ -157,7 +157,7 @@ export async function findOffProduct(
           'source', 'off', 'ref', p.barcode, 'locale', d.locale, 'name', d.name, 'brand', p.brand,
           'quantity', p.quantity, 'note', null, 'basis', p.basis,
           'nutrients', jsonb_build_object(${nutrients}),
-          'servings', coalesce((select jsonb_agg(jsonb_build_object('unit', s.unit, 'grams', s.grams) order by s.grams)
+          'servings', coalesce((select jsonb_agg(jsonb_build_object('unit', s.unit, 'grams', s.grams) order by s.grams, s.unit = 'portion' desc, s.unit)
                                 from app.off_servings s where s.barcode = p.barcode), '[]')) as row,
           p.synced_at
         from app.off_products p

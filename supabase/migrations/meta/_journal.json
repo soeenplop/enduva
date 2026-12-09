@@ -631,6 +631,20 @@
       "when": 1796826942946,
       "tag": "20261209143542_off_nutrition_basis",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1796828974178,
+      "tag": "20261209150934_package_serving_unit",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1796828984131,
+      "tag": "20261209150944_off_servings_mapping",
+      "breakpoints": true
     }
   ]
 }

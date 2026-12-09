@@ -41,6 +41,7 @@ export const FIELDS = [
   'product_name_en',
   'brands',
   'quantity',
+  'product_quantity',
   'product_quantity_unit',
   'serving_quantity',
   'serving_quantity_unit',

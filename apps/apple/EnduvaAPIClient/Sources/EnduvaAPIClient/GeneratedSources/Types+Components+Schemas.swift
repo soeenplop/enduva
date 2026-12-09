@@ -1133,6 +1133,7 @@ extension Components {
             case tablespoon = "tablespoon"
             case teaspoon = "teaspoon"
             case handful = "handful"
+            case package = "package"
         }
         /// A catalog dataset, or one of the user’s custom foods
         ///
@@ -2790,6 +2791,7 @@ extension Components {
                 case tablespoon = "tablespoon"
                 case teaspoon = "teaspoon"
                 case handful = "handful"
+                case package = "package"
                 case _empty = ""
             }
             /// The serving the amount was chosen as
@@ -6357,6 +6359,7 @@ extension Components {
                 case tablespoon = "tablespoon"
                 case teaspoon = "teaspoon"
                 case handful = "handful"
+                case package = "package"
                 case _empty = ""
             }
             /// The serving the amount was chosen as
@@ -6641,6 +6644,7 @@ extension Components {
                 case tablespoon = "tablespoon"
                 case teaspoon = "teaspoon"
                 case handful = "handful"
+                case package = "package"
                 case _empty = ""
             }
             /// - Remark: Generated from `#/components/schemas/DiaryRecent/servingUnit`.

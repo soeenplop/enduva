@@ -12,7 +12,7 @@ export const FoodSource = z
 export type FoodSource = z.output<typeof FoodSource>;
 export const FoodLocale = z.enum(['de', 'en']).meta({ id: 'FoodLocale' });
 export const ServingUnit = z
-  .enum(['piece', 'slice', 'portion', 'cup', 'glass', 'tablespoon', 'teaspoon', 'handful'])
+  .enum(['piece', 'slice', 'portion', 'cup', 'glass', 'tablespoon', 'teaspoon', 'handful', 'package'])
   .meta({ id: 'ServingUnit', description: 'What one serving is; clients translate it' });
 export type ServingUnit = z.output<typeof ServingUnit>;
 export const FoodBasis = z

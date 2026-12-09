@@ -15314,7 +15314,8 @@
           "glass",
           "tablespoon",
           "teaspoon",
-          "handful"
+          "handful",
+          "package"
         ],
         "description": "What one serving is; clients translate it"
       },
@@ -16303,6 +16304,7 @@
               "tablespoon",
               "teaspoon",
               "handful",
+              "package",
               null
             ]
           },
@@ -19382,6 +19384,7 @@
               "tablespoon",
               "teaspoon",
               "handful",
+              "package",
               null
             ]
           },
@@ -19639,6 +19642,7 @@
               "tablespoon",
               "teaspoon",
               "handful",
+              "package",
               null
             ]
           },

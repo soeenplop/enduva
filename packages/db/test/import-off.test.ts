@@ -30,6 +30,8 @@ describe('pick', () => {
       product({
         unique_scans_n: 7,
         ingredients_text: 'dropped',
+        product_quantity: 750,
+        product_quantity_unit: 'ml',
         nutrition_data_per: '100g',
         categories_tags: ['en:fats', 'en:vegetable-oils', 'en:rapeseed-oils'],
         nutriments: {
@@ -48,9 +50,53 @@ describe('pick', () => {
       product: {
         code: '4000000000001',
         product_name: 'Testprodukt',
+        product_quantity: 750,
+        product_quantity_unit: 'ml',
         nutrition_data_per: '100g',
         categories_tags: ['en:vegetable-oils'],
         nutriments: { 'energy-kj_100g': 418, proteins_100g: 1, fat_100g: 2, carbohydrates_100g: 3 },
+      },
+    });
+  });
+
+  it('keeps every field needed by the SQL basis and serving rules for a volume-packaged cooking oil (Rapso)', () => {
+    const picked = pick(
+      {
+        code: '9001466207911',
+        countries_tags: ['en:germany', 'en:austria'],
+        lang: 'de',
+        product_name: 'Rapso 100% reines Rapsöl',
+        brands: 'Rapso',
+        quantity: '750 ml',
+        product_quantity: 750,
+        product_quantity_unit: 'ml',
+        nutrition_data_per: '100g',
+        categories_tags: ['en:fats', 'en:vegetable-fats', 'en:vegetable-oils', 'en:rapeseed-oils'],
+        unique_scans_n: 42,
+        last_modified_t: 1796000000,
+        nutriments: {
+          'energy-kcal_100g': 824,
+          fat_100g: 92,
+          proteins_100g: 0,
+          carbohydrates_100g: 0,
+        },
+      },
+      DACH,
+    );
+    expect(picked).toEqual({
+      scans: 42,
+      product: {
+        code: '9001466207911',
+        lang: 'de',
+        product_name: 'Rapso 100% reines Rapsöl',
+        brands: 'Rapso',
+        quantity: '750 ml',
+        product_quantity: 750,
+        product_quantity_unit: 'ml',
+        nutrition_data_per: '100g',
+        categories_tags: ['en:vegetable-oils'],
+        last_modified_t: 1796000000,
+        nutriments: { 'energy-kcal_100g': 824, fat_100g: 92, proteins_100g: 0, carbohydrates_100g: 0 },
       },
     });
   });

@@ -230,4 +230,56 @@ describe.skipIf(auth === undefined)('diary API (e2e, local Supabase)', () => {
     expect((await http(app).delete(path).set(as(other)).set('if-match', '"1"')).status).toBe(404);
     expect((await http(app).get(path).set(as(owner))).body).toMatchObject({ id, version: 1, name: 'Granola' });
   });
+
+  it('logs a fractional package serving (0.5 package) with half the package weight', async () => {
+    const user = await newUser();
+    const packageGrams = 500;
+    const servingCount = 0.5;
+    const loggedAmount = packageGrams * servingCount;
+    const createdEntry = await http(app)
+      .post('/v1/diary/entries')
+      .set(as(user))
+      .send(
+        entry({
+          date: '2026-12-08',
+          meal: 'snack',
+          foodSource: 'off',
+          foodRef: '3229820019307',
+          name: "Flocons d'avoine",
+          amount: loggedAmount,
+          amountUnit: 'g',
+          servingUnit: 'package',
+          servingCount,
+          nutrients: {
+            energyKcal: (362 * loggedAmount) / 100,
+            protein: (11 * loggedAmount) / 100,
+            carbohydrate: (58 * loggedAmount) / 100,
+            fat: (7.1 * loggedAmount) / 100,
+          },
+          source: 'barcode',
+        }),
+      );
+    expect(createdEntry.status).toBe(201);
+    const parsed = DiaryEntry.parse(createdEntry.body);
+    expect(parsed).toMatchObject({
+      amount: 250,
+      amountUnit: 'g',
+      servingUnit: 'package',
+      servingCount: 0.5,
+      nutrients: { energyKcal: 905, protein: 27.5, carbohydrate: 145, fat: 17.75 },
+    });
+
+    const day = DiaryDay.parse((await http(app).get('/v1/diary/days/2026-12-08').set(as(user))).body);
+    expect(day.entries).toEqual([parsed]);
+    const recents = DiaryRecentList.parse((await http(app).get('/v1/diary/recents').set(as(user))).body);
+    expect(recents.items).toEqual([
+      expect.objectContaining({
+        foodSource: 'off',
+        foodRef: '3229820019307',
+        amount: 250,
+        servingUnit: 'package',
+        servingCount: 0.5,
+      }),
+    ]);
+  });
 });

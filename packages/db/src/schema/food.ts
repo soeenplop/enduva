@@ -23,7 +23,17 @@ const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${
 export const foodSources = ['bls', 'off'] as const;
 export const foodLocales = ['de', 'en'] as const;
 /** What one serving of a food is. Clients translate the unit; the grams are per food. */
-export const servingUnits = ['piece', 'slice', 'portion', 'cup', 'glass', 'tablespoon', 'teaspoon', 'handful'] as const;
+export const servingUnits = [
+  'piece',
+  'slice',
+  'portion',
+  'cup',
+  'glass',
+  'tablespoon',
+  'teaspoon',
+  'handful',
+  'package',
+] as const;
 /** BLS marks some values as traces or below a detection/quantification limit instead of giving a number. */
 export const blsQualifiers = ['TR', '<LOD', '<LOQ', '<LOD or <LOQ'] as const;
 
@@ -187,7 +197,7 @@ export const offTranslations = app.table(
   ],
 );
 
-/** The serving OFF states for a product, as a `portion`. */
+/** Servings derived from OFF for a product (`portion` and/or `package`). */
 export const offServings = app.table(
   'off_servings',
   {

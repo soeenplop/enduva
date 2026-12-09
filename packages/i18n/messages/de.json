@@ -778,6 +778,7 @@
   "serving_tablespoon": "1 Esslöffel",
   "serving_teaspoon": "1 Teelöffel",
   "serving_handful": "1 Handvoll",
+  "serving_package": "1 Packung",
   "food_attribution_label": "Datenquelle",
   "food_attribution": "Quelle: {name}, {publisher}",
   "food_attribution_licence": "Lizenz: {licence}",
