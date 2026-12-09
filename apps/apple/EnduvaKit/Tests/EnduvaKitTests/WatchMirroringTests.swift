@@ -293,7 +293,9 @@ import Testing
         let workout = try #require(try await watch.workout(id)?.workout)
         #expect(workout.healthkitStatus == .saved && workout.healthkitWorkoutUuid == saved.wire)
     }
+}
 
+extension WatchMirroringTests {
     @Test func onlyTheWatchThatRecordedAWorkoutReportsItLost() async throws {
         // A Watch-only workout recorded elsewhere (another Watch of the account) and finished: this Watch's sync pulls
         // it, but it has no session of its own, so it stays pending rather than `lost`.
