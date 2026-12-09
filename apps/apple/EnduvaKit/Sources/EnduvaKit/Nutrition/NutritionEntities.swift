@@ -20,6 +20,7 @@ public typealias CatalogFood = Components.Schemas.Food
 public typealias NutritionTargets = Components.Schemas.NutritionTargets
 public typealias NutritionTargetInput = Components.Schemas.NutritionTargetInput
 public typealias DailyNutritionTarget = Components.Schemas.DailyNutritionTarget
+public typealias MeasuredActiveEnergy = Components.Schemas.MeasuredActiveEnergy
 
 // The synced nutrition entities (task 3.3, ADR-0004). Diary entries, water and body metrics are health data: the
 // server refuses their writes without the `health_data` consent and hides their rows from pull and snapshot. Custom

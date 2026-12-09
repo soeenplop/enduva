@@ -261,7 +261,9 @@ final class HealthSyncController {
             diary: Diary(engine: engine, foods: foodCache), remote: APINutritionSource(client: client),
             sync: { [weak self] in await self?.sync(auth: auth) },
             health: makeHealthNutrition(
-                engine: engine, accountId: accountId, session: session, auth: auth, consents: consents))
+                engine: engine, accountId: accountId, session: session, auth: auth, consents: consents),
+            activeEnergy: makeHealthActiveEnergy(
+                uploader: APIActiveEnergyUploader(client: client), session: session, auth: auth, consents: consents))
         return HealthKitImporter(
             healthStore: healthStore,
             syncEngine: engine,

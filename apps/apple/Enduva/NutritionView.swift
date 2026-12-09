@@ -154,6 +154,9 @@ struct NutritionView: View {
             case .loaded(let targets):
                 summary(totals, target: targets.target)
                 if targets.target == nil { missing(targets.missing) }
+                if targets.target != nil, let active = targets.activeEnergy {
+                    ActiveEnergyLine(active: active, isToday: model.isToday)
+                }
             }
         }
         .accessibilityElement(children: .contain)
