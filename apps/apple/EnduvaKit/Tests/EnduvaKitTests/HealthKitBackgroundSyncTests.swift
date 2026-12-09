@@ -8,7 +8,6 @@ private final class MockBackgroundDelivery: HealthKitBackgroundDelivering, @unch
     private let lock = NSLock()
     private var handlers: [@Sendable (@escaping @Sendable () -> Void) -> Void] = []
     private var calls: [Bool] = []
-    private var disableWaiters: [CheckedContinuation<Void, Never>] = []
 
     var observerCount: Int { lock.withLock { handlers.count } }
     var deliveryCalls: [Bool] { lock.withLock { calls } }
@@ -18,25 +17,17 @@ private final class MockBackgroundDelivery: HealthKitBackgroundDelivering, @unch
     }
 
     func setBackgroundDelivery(enabled: Bool) async throws {
-        let waiters = lock.withLock {
-            calls.append(enabled)
-            guard !enabled else { return [CheckedContinuation<Void, Never>]() }
-            defer { disableWaiters = [] }
-            return disableWaiters
-        }
-        waiters.forEach { $0.resume() }
+        lock.withLock { calls.append(enabled) }
     }
 
-    /// Returns once background delivery was asked to stop: deregistration runs after HealthKit's completion handler.
-    func disableRequested() async {
-        await withCheckedContinuation { continuation in
-            let done = lock.withLock {
-                if calls.contains(false) { return true }
-                disableWaiters.append(continuation)
-                return false
-            }
-            if done { continuation.resume() }
+    /// Waits for deregistration, which runs after HealthKit's completion handler.
+    func disableRequested() async throws -> Bool {
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(2)
+        while !deliveryCalls.contains(false), clock.now < deadline {
+            try await clock.sleep(until: min(clock.now + .milliseconds(10), deadline))
         }
+        return deliveryCalls.contains(false)
     }
 
     /// Reports a workout change like HealthKit does and returns once the completion handler was called.
@@ -164,7 +155,7 @@ private struct Fixture {
 
         #expect(await fixture.store.anchoredWorkoutsCallCount == 0)
         #expect(try await fixture.engine.items(ActivityEntity.self).isEmpty)
-        await fixture.delivery.disableRequested()
+        try #require(await fixture.delivery.disableRequested(), "Timed out waiting for background delivery to stop")
         #expect(fixture.delivery.deliveryCalls == [false])
     }
 
@@ -189,7 +180,7 @@ private struct Fixture {
         await fixture.delivery.fireChange()
 
         #expect(await fixture.store.anchoredWorkoutsCallCount == 0)
-        await fixture.delivery.disableRequested()
+        try #require(await fixture.delivery.disableRequested(), "Timed out waiting for background delivery to stop")
         #expect(fixture.delivery.deliveryCalls == [false])
     }
 
