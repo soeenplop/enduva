@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
+import { waitForApi } from './api-readiness.js';
+
 // The LOCAL Supabase stack only (`pnpm --filter @enduva/db db:start`), never a hosted project, plus the API built
 // from this checkout. Users are synthetic. ENDUVA_SUPABASE_WORKDIR points at another local stack's directory.
 
@@ -125,6 +127,7 @@ export async function startApi(stack: LocalStack, env: Record<string, string> = 
 }
 
 async function startApiOn(stack: LocalStack, privacyLog: string, port: number, env: Record<string, string>) {
+  const readinessToken = randomUUID();
   const child = spawn('node', ['dist/main.js'], {
     cwd: new URL('../../api/', import.meta.url),
     env: {
@@ -141,22 +144,19 @@ async function startApiOn(stack: LocalStack, privacyLog: string, port: number, e
       // The tests sign in and save more often than a person would.
       THROTTLE_LIMIT: '10000',
       ...env,
+      ENDUVA_E2E_READINESS_TOKEN: readinessToken,
     },
     stdio: ['ignore', 'inherit', 'inherit'],
   });
   const url = `http://127.0.0.1:${port}`;
   const stop = () => void child.kill();
-  for (let attempt = 0; attempt < 100; attempt++) {
-    if (child.exitCode !== null) throw new Error(`API exited with code ${String(child.exitCode)}`);
-    const ready = await fetch(`${url}/v1/health/ready`).then(
-      (res) => res.ok,
-      () => false,
-    );
-    if (ready) return { url, stop };
-    await new Promise((resolve) => setTimeout(resolve, 200));
+  try {
+    await waitForApi(child, url, readinessToken);
+    return { url, stop };
+  } catch (error) {
+    stop();
+    throw error;
   }
-  stop();
-  throw new Error('API not ready within 20 s');
 }
 
 /**

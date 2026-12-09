@@ -14,7 +14,6 @@ import { recentStrength } from '../context/strength.js';
 import { strengthOverview } from '../context/strength-overview.js';
 import { trainingLoadContext } from '../context/training-load.js';
 import { type StoredWorkout, workoutBlocks } from '../context/workout.js';
-import { aiEgressAllowed } from '../egress.js';
 import { type WorkoutAnalysisInput, workoutAnalysisInput, workoutAnalysisPrompt } from '../prompts/workout-analysis.js';
 import { type AiDeps, runPrompt } from '../run.js';
 import { tryLockAiQuota, withinQuota } from '../usage.js';
@@ -69,35 +68,36 @@ interface AnalysedWorkout extends StoredWorkout {
 interface Job {
   readonly requestedAt: string;
   readonly locale: 'de' | 'en';
-  /** Undefined if the workout was deleted or isn't finished, or the gate refused: the job is dropped. */
-  readonly workout: AnalysedWorkout | undefined;
 }
 
-/**
- * The pending job of a workout: its request time, the user's language and the workout's row. The egress gate is
- * checked before any workout data is read, so a job whose consent was withdrawn processes nothing and is dropped.
- */
+/** The pending request, without reading any workout data before the egress gate. */
 async function loadJob(tx: Transaction, workoutId: string): Promise<Job | undefined> {
-  const pending = (
-    await tx.execute<{ requested_at: string; locale: 'de' | 'en' }>(
-      sql`select x.requested_at::text, p.locale
+  return (
+    await tx.execute<{ requestedAt: string; locale: 'de' | 'en' }>(
+      sql`select x.requested_at::text as "requestedAt", p.locale
           from app.workout_analyses x join app.profiles p on p.user_id = x.user_id
           where x.workout_id = ${workoutId} and x.status = 'pending'`,
     )
   ).rows[0];
-  if (pending === undefined) return undefined;
-  const job = { requestedAt: pending.requested_at, locale: pending.locale };
-  if (!(await aiEgressAllowed(tx, 'workout_analysis'))) return { ...job, workout: undefined };
-  const row = (
+}
+
+/** Re-check the workout and the exact request after the egress gate, in the same lock order as deletion. */
+async function loadLiveWorkout(tx: Transaction, workoutId: string, requestedAt: string) {
+  const workout = (
     await tx.execute<AnalysedWorkout & Record<string, unknown>>(
       sql`select to_jsonb(w.started_at) #>> '{}' as started_at, app.local_date(w.started_at, w.time_zone)::text as local_date,
                  extract(epoch from (w.ended_at - w.started_at))::float8 / 60 as duration_min, w.rpe,
                  l.load_value::float8 as load, w.avg_heart_rate, w.max_heart_rate, w.energy_kcal
           from app.workouts w left join app.workout_load l on l.workout_id = w.id
-          where w.id = ${workoutId} and w.deleted_at is null and w.ended_at is not null`,
+          where w.id = ${workoutId} and w.deleted_at is null and w.ended_at is not null
+          for share of w`,
     )
   ).rows[0];
-  return { ...job, workout: row };
+  if (workout === undefined) return undefined;
+  const { rows } = await tx.execute(
+    sql`select from app.workout_analyses where ${sameRequest(workoutId, requestedAt)} for share`,
+  );
+  return rows.length === 0 ? undefined : workout;
 }
 
 /**
@@ -139,17 +139,16 @@ export async function analyseWorkout(
   if (job === undefined) return 'gone';
   const write = (query: ReturnType<typeof sql>) => withWorkerTx(deps.db, userId, (tx) => tx.execute(query));
   const drop = sql`delete from app.workout_analyses where ${sameRequest(workoutId, job.requestedAt)}`;
-  const { workout } = job;
-  if (workout === undefined) {
-    await write(drop);
-    return 'dropped';
-  }
   let outcome;
   try {
     outcome = await runPrompt(deps, workoutAnalysisPrompt, {
       userId,
       locale: job.locale,
-      loadInput: (tx) => loadWorkoutAnalysisInput(tx, workoutId, workout, job.locale),
+      loadInput: async (tx) => {
+        const workout = await loadLiveWorkout(tx, workoutId, job.requestedAt);
+        if (workout === undefined) return undefined;
+        return loadWorkoutAnalysisInput(tx, workoutId, workout, job.locale);
+      },
     });
   } catch (error) {
     await write(

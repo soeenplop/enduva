@@ -73,6 +73,8 @@ export interface WorkoutSessionContext {
   /** Working sets and volume per primary muscle group, most sets first. */
   readonly muscles: Readonly<Record<string, { readonly sets: number; readonly volumeKg: number }>>;
   readonly exercises: readonly WorkoutExerciseContext[];
+  /** Number of exercises with completed sets omitted from the block and its totals. */
+  readonly exercisesOmitted?: number;
 }
 
 export interface ProgressionSession {
@@ -128,12 +130,14 @@ interface BestRow extends Record<string, unknown> {
 const e1rm = sql`case when s.weight_kg > 0 and s.reps = 1 then s.weight_kg
                       when s.weight_kg > 0 and s.reps between 2 and 12 then s.weight_kg * (1 + s.reps / 30.0) end`;
 
+/** Working sets of an exercise in a workout. */
+const workingExerciseSets = sql`app.workout_exercises we
+        join app.workout_sets s on s.workout_exercise_id = we.id and s.deleted_at is null
+          and s.completed_at is not null and s.kind <> 'warmup'`;
+
 /** Working sets of finished, live workouts. */
 const workingSetsOf = (where: SQL) =>
-  sql`from app.workouts w
-        join app.workout_exercises we on we.workout_id = w.id and we.deleted_at is null
-        join app.workout_sets s on s.workout_exercise_id = we.id and s.deleted_at is null
-          and s.completed_at is not null and s.kind <> 'warmup'
+  sql`from app.workouts w join ${workingExerciseSets} on we.workout_id = w.id and we.deleted_at is null
       where w.deleted_at is null and w.ended_at is not null and ${where}`;
 
 function median(values: readonly number[]): N {
@@ -243,19 +247,19 @@ export async function workoutBlocks(
   const exerciseIds = [...new Set(groups.map((g) => g.at(0)!.exercise_id))];
   const ids =
     exerciseIds.length === 0
-      ? sql`null::uuid`
-      : sql.join(
-          exerciseIds.map((id) => sql`${id}::uuid`),
+      ? sql`'{}'::uuid[]`
+      : sql`array[${sql.join(
+          exerciseIds.map((id) => sql`${id}`),
           sql`, `,
-        );
-  const earlier = sql`w.started_at < ${start} and w.id <> ${workoutId} and we.exercise_id in (${ids})`;
+        )}]::uuid[]`;
+  const earlier = sql`w.started_at < ${start} and w.id <> ${workoutId}`;
   const { rows: bests } = await tx.execute<BestRow>(
     sql`select we.exercise_id,
                max(s.weight_kg) filter (where s.weight_kg > 0 and s.reps > 0)::float8 as max_weight,
                max(${e1rm})::float8 as est_1rm,
                max(s.weight_kg * s.reps) filter (where s.weight_kg > 0 and s.reps > 0)::float8 as max_volume_set,
                max(s.reps) filter (where s.reps > 0) as max_reps
-        ${workingSetsOf(earlier)} group by we.exercise_id`,
+        ${workingSetsOf(sql`${earlier} and we.exercise_id = any(${ids})`)} group by we.exercise_id`,
   );
   const { rows: previous } = await tx.execute<{
     exercise_id: string;
@@ -265,14 +269,25 @@ export async function workoutBlocks(
     e1rm: N;
     volume: number;
   }>(
-    sql`select exercise_id, days_ago, sets, top, e1rm, volume from (
-          select we.exercise_id, floor(extract(epoch from (${start} - w.started_at)) / 86400)::int as days_ago,
+    sql`select e.exercise_id, floor(extract(epoch from (${start} - recent.started_at)) / 86400)::int as days_ago,
+               stats.sets, stats.top, stats.e1rm, stats.volume
+        from unnest(${ids}) as e(exercise_id)
+        cross join lateral (
+          select w.id, w.started_at from app.workouts w
+          where w.user_id = app.current_user_id() and w.deleted_at is null and w.ended_at is not null and ${earlier}
+            and exists (select from ${workingExerciseSets}
+                        where we.workout_id = w.id and we.exercise_id = e.exercise_id and we.deleted_at is null)
+          order by w.started_at desc, w.id limit ${PROGRESSION_SESSIONS}
+        ) recent
+        cross join lateral (
+          select
                  count(*)::int as sets, max(s.weight_kg) filter (where s.weight_kg > 0 and s.reps > 0)::float8 as top,
                  max(${e1rm})::float8 as e1rm,
-                 coalesce(sum(s.weight_kg * s.reps) filter (where s.weight_kg > 0 and s.reps > 0), 0)::float8 as volume,
-                 row_number() over (partition by we.exercise_id order by w.started_at desc, w.id) as n
-          ${workingSetsOf(earlier)} group by we.exercise_id, w.id, w.started_at
-        ) p where n <= ${PROGRESSION_SESSIONS} order by exercise_id, n`,
+                 coalesce(sum(s.weight_kg * s.reps) filter (where s.weight_kg > 0 and s.reps > 0), 0)::float8 as volume
+          from ${workingExerciseSets}
+          where we.workout_id = recent.id and we.exercise_id = e.exercise_id and we.deleted_at is null
+        ) stats
+        order by e.exercise_id, recent.started_at desc, recent.id`,
   );
 
   const exercises = groups.map((g) =>
@@ -319,6 +334,7 @@ export async function workoutBlocks(
         [...muscles].toSorted(([a, x], [b, y]) => y.sets - x.sets || (a < b ? -1 : 1)).map(([m, v]) => [m, v]),
       ),
       exercises,
+      ...(byExercise.size > groups.length ? { exercisesOmitted: byExercise.size - groups.length } : {}),
     },
     ...(progression.length === 0 ? {} : { progression }),
   };

@@ -37,7 +37,7 @@ describe.skipIf(auth === undefined)('AI egress gate (e2e, local Supabase)', () =
       }),
     );
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
-    worker = createDatabase({ connectionString: WORKER_URL, max: 2 });
+    worker = createDatabase({ connectionString: WORKER_URL, max: 1 });
   });
 
   afterAll(async () => {
@@ -115,16 +115,18 @@ describe.skipIf(auth === undefined)('AI egress gate (e2e, local Supabase)', () =
     expect(model.doGenerateCalls).toHaveLength(0);
   });
 
-  /** Resolves once some transaction waits for a lock of the given kind (advisory or not). */
-  async function blockedOn(advisory: boolean) {
+  async function blockedOn(blockerPid: number, lockType: 'transactionid' | 'advisory', waiterPid?: number) {
     for (let tries = 0; tries < 100; tries++) {
-      const { rows } = await admin.execute<{ n: number }>(
-        sql`select count(*)::int as n from pg_catalog.pg_locks where not granted and (locktype = 'advisory') = ${advisory}`,
-      );
-      if ((rows[0]?.n ?? 0) > 0) return;
+      const { rows } = await admin.execute<{ pid: number }>(sql`
+        select pid from pg_catalog.pg_locks
+        where not granted and locktype = ${lockType}
+          ${waiterPid === undefined ? sql`` : sql`and pid = ${waiterPid}`}
+          and ${blockerPid} = any(pg_catalog.pg_blocking_pids(pid))
+      `);
+      if (rows[0]) return rows[0].pid;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    throw new Error(`No transaction waits for ${advisory ? 'an advisory' : 'a row'} lock`);
+    throw new Error(`No ${lockType} lock wait for blocker PID ${blockerPid}`);
   }
 
   it('drops a job when the account deletion commits while the gate waits for it', async () => {
@@ -135,25 +137,50 @@ describe.skipIf(auth === undefined)('AI egress gate (e2e, local Supabase)', () =
     );
     let release!: () => void;
     const released = new Promise<void>((resolve) => (release = resolve));
-    let holding!: () => void;
-    const held = new Promise<void>((resolve) => (holding = resolve));
+    const { model, deps } = fixture();
+    let holding!: (pid: number) => void;
+    const held = new Promise<number>((resolve) => (holding = resolve));
     const holder = admin.transaction(async (tx) => {
       await tx.execute(sql`select from app.devices where user_id = ${user.userId} for update`);
-      holding();
+      const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+      holding(rows[0]!.pid);
       await released;
     });
-    await held;
-    const deletion = http(app)
-      .delete('/v1/me')
-      .set('authorization', bearer(user))
-      .send({ confirmation: 'DELETE' })
-      .then((response) => response.status);
-    await blockedOn(false);
-    const { model, deps } = fixture();
-    const job = runPrompt(deps, testSummaryPrompt, queued(user));
-    // The gate waits for the account lock the deletion holds.
-    await blockedOn(true);
-    release();
+
+    let deletion: Promise<number> | undefined;
+    let job: ReturnType<typeof runPrompt> | undefined;
+    try {
+      const holderPid = await Promise.race([
+        held,
+        holder.then(() => {
+          throw new Error('Device-lock holder exited before signaling readiness');
+        }),
+      ]);
+      deletion = http(app)
+        .delete('/v1/me')
+        .set('authorization', bearer(user))
+        .send({ confirmation: 'DELETE' })
+        .then((response) => response.status);
+      const deletionPid = await Promise.race([
+        blockedOn(holderPid, 'transactionid'),
+        deletion.then((status) => {
+          throw new Error(`Deletion returned HTTP ${status} before waiting for the device lock`);
+        }),
+      ]);
+
+      // The worker pool has one connection, so the gate uses the backend identified here.
+      const { rows } = await worker.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+      job = runPrompt(deps, testSummaryPrompt, queued(user));
+      await Promise.race([
+        blockedOn(deletionPid, 'advisory', rows[0]!.pid),
+        job.then((result) => {
+          throw new Error(`AI job returned ${result.status} before waiting for the account lock`);
+        }),
+      ]);
+    } finally {
+      release();
+      await Promise.allSettled([holder, deletion, job]);
+    }
     await holder;
     expect(await deletion).toBe(202);
     expect(await job).toEqual({ status: 'refused' });
