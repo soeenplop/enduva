@@ -41,6 +41,25 @@ struct NutritionFormatTests {
         #expect(NutritionFormat.portion(quickAdd, locale: english) == nil)
     }
 
+    @Test func oneTwoHundredthServingKeepsItsPrecision() {
+        let english = Locale(identifier: "en_US")
+        let german = Locale(identifier: "de_DE")
+        let count = 1.0 / 200.0
+        let entry = DiaryEntryData(
+            date: "2027-01-15", meal: .snack, foodSource: .off, foodRef: "1", name: "Granola", amount: 2.5,
+            amountUnit: .g, servingUnit: .package, servingCount: count, nutrients: DiaryNutrients(energyKcal: 4),
+            source: .barcode)
+        #expect(NutritionFormat.portion(entry, locale: english) == "0.005 × Package · 2.5 g")
+        #expect(NutritionFormat.portion(entry, locale: german) == "0,005 × Packung · 2,5 g")
+        #expect(NutritionFormat.input(count, locale: english) == "0.005")
+        #expect(NutritionFormat.input(count, locale: german) == "0,005")
+
+        var sync = NumberFieldSync()
+        sync.sync(from: count, locale: english)
+        #expect(sync.text == "0.005")
+        #expect(sync.handleTextChange("0.005", locale: english) == nil)
+    }
+
     @Test func numberFieldSyncPreservesUneditedPrecisionAndHandlesUserEdits() {
         let english = Locale(identifier: "en_US")
         var sync = NumberFieldSync()
