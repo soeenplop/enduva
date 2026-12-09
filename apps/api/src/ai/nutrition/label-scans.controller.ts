@@ -6,6 +6,7 @@ import { AI_RECOGNITION_MAX_PHOTO_BYTES, type NutritionLabel, type NutritionLabe
 import type { Database, Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
+import { lockAccountStatus } from '../../account-deletion/purge.js';
 import { assertHealthDataConsent, hasActiveConsent } from '../../consent/consent.js';
 import { STORAGE } from '../../data-export/data-export.controller.js';
 import { DATABASE } from '../../db/database.js';
@@ -77,27 +78,45 @@ export class NutritionLabelScansController {
     this.running.add(claims.sub);
     const path = labelPhotoPath(claims.sub, id);
     try {
-      return await this.run(claims, path, services);
+      const result = await withRequestUser(this.db, claims, async (tx) => {
+        const { rows } = await tx.execute<{ locked: boolean }>(
+          sql`select pg_try_advisory_xact_lock(
+                hashtextextended('nutrition_label_scan:' || app.current_user_id()::text || ':' || ${id}::uuid::text, 0)
+              ) as locked`,
+        );
+        if (!rows[0]!.locked) throw new ProblemException('rate_limited');
+
+        try {
+          // A provider failure still commits the usage recorded by runPrompt.
+          return { ok: true as const, label: await this.run(tx, claims, path, services) };
+        } catch (error) {
+          return { ok: false as const, error };
+        } finally {
+          // Only the lock holder cleans up. Keep the claim until the removal settles.
+          await services.storage.remove(MEAL_PHOTO_BUCKET, [path]).catch(() => undefined);
+        }
+      });
+      if (!result.ok) throw result.error;
+      return result.label;
     } finally {
-      // Sent once at most, and kept no longer than the read. A failed removal is left to the sweep. The guard holds
-      // until the removal has settled, so a second read on this instance can't find the photo still there.
-      await services.storage.remove(MEAL_PHOTO_BUCKET, [path]).catch(() => undefined);
       this.running.delete(claims.sub);
     }
   }
 
   private async run(
+    tx: Transaction,
     claims: Claims,
     path: string,
     { models, storage }: { models: ModelRegistry; storage: Storage },
   ): Promise<NutritionLabel> {
-    const locale = await withRequestUser(this.db, claims, async (tx) => {
-      await this.assertCallable(tx);
-      const { rows } = await tx.execute<{ locale: 'de' | 'en' }>(
-        sql`select locale from app.profiles where user_id = app.current_user_id()`,
-      );
-      return rows[0]?.locale ?? 'en';
-    });
+    // Match the egress lock order: quota, account, then consents.
+    await lockAiQuota(tx);
+    await lockAccountStatus(tx, 'shared');
+    await this.assertCallable(tx);
+    const { rows } = await tx.execute<{ locale: 'de' | 'en' }>(
+      sql`select locale from app.profiles where user_id = app.current_user_id()`,
+    );
+    const locale = rows[0]?.locale ?? 'en';
     const bytes = await storage.download(MEAL_PHOTO_BUCKET, path).catch(() => {
       throw new ProblemException('storage_unavailable');
     });
@@ -106,14 +125,8 @@ export class NutritionLabelScansController {
     const stripped = mediaType === undefined ? undefined : stripImageMetadata(bytes, mediaType);
     if (mediaType === undefined || stripped === undefined) throw new ProblemException('unsupported_media_type');
 
-    // The call egresses in a transaction of the request's user that takes the quota lock and re-checks the quota,
-    // the account and both consents right before sending (as routine generation does).
-    const egress: AiEgress = (_userId, feature, fn) =>
-      withRequestUser(this.db, claims, async (tx) => {
-        await lockAiQuota(tx);
-        if (!(await withinQuota(tx, this.quota))) throw new ProblemException('ai_quota_exceeded');
-        return (await aiEgressAllowed(tx, feature)) ? fn(tx) : undefined;
-      });
+    const egress: AiEgress = async (_userId, feature, fn) =>
+      (await aiEgressAllowed(tx, feature)) ? fn(tx) : undefined;
     let outcome;
     try {
       outcome = await runPrompt({ db: this.db, models, egress }, nutritionLabelPrompt, {

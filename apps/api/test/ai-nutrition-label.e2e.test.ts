@@ -5,7 +5,7 @@ import { type ConsentPurpose, consentVersions, NutritionLabel, NutritionLabelSca
 import { createDatabase, type Database } from '@enduva/db';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { ModelRegistry } from '../src/ai/models.js';
 import { labelPhotoPath } from '../src/ai/nutrition/label.js';
@@ -26,6 +26,7 @@ const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 
 describe.skipIf(auth === undefined)('nutrition label scans (e2e, local Supabase)', () => {
   let app: NestExpressApplication;
+  let secondApp: NestExpressApplication;
   let admin: Database;
   let storage: Storage;
   const users: string[] = [];
@@ -43,12 +44,14 @@ describe.skipIf(auth === undefined)('nutrition label scans (e2e, local Supabase)
       SUPABASE_SECRET_KEY: auth.secretKey,
       PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
     });
-    app = await createTestApp(env, { models });
-    admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
     storage = supabaseStorage(supabaseUrl, auth.secretKey);
+    app = await createTestApp(env, { models, storage });
+    secondApp = await createTestApp(env, { models, storage });
+    admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
   });
 
   afterAll(async () => {
+    await secondApp?.close();
     await app?.close();
     for (const userId of users) await deleteUserObjects(storage, userId).catch(() => undefined);
     await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
@@ -69,8 +72,8 @@ describe.skipIf(auth === undefined)('nutrition label scans (e2e, local Supabase)
     return session;
   }
   const create = (user: Session) => http(app).post('/v1/ai/nutrition/label-scans').set('authorization', bearer(user));
-  const read = (user: Session, id: string) =>
-    http(app).post(`/v1/ai/nutrition/label-scans/${id}/read`).set('authorization', bearer(user));
+  const read = (user: Session, id: string, instance = app) =>
+    http(instance).post(`/v1/ai/nutrition/label-scans/${id}/read`).set('authorization', bearer(user));
   async function uploaded(user: Session, body: Uint8Array): Promise<string> {
     const res = await create(user);
     expect(res.status).toBe(201);
@@ -151,18 +154,41 @@ describe.skipIf(auth === undefined)('nutrition label scans (e2e, local Supabase)
     expect(model.doGenerateCalls).toHaveLength(0);
   });
 
-  it('sends a photo once when it is read twice at the same time', async () => {
+  it('rejects reads on another API instance while the photo is awaiting deletion', async () => {
     const user = await newUser('health_data', 'ai_nutrition');
     const model = fresh();
     models.vision = model;
     const id = await uploaded(user, LABEL_PHOTO_DE);
-    const statuses = (await Promise.all([read(user, id), read(user, id)]))
-      .map((res) => res.status)
-      .sort((a, b) => a - b);
-    expect(statuses[0]).toBe(200);
-    expect([404, 429]).toContain(statuses[1]);
-    // After the first read has settled, the photo is gone.
-    expect((await read(user, id)).status).toBe(404);
+    const deleting = Promise.withResolvers<void>();
+    const allowDeletion = Promise.withResolvers<void>();
+    const remove = storage.remove.bind(storage);
+    const removal = vi.spyOn(storage, 'remove').mockImplementation(async (bucket, paths) => {
+      deleting.resolve();
+      await allowDeletion.promise;
+      await remove(bucket, paths);
+    });
+    const download = vi.spyOn(storage, 'download');
+    const first = read(user, id).then((response) => response);
+    try {
+      await Promise.race([
+        deleting.promise,
+        first.then(() => {
+          throw new Error('The first read finished without reaching photo deletion');
+        }),
+      ]);
+      expect((await read(user, id, secondApp)).body).toMatchObject({ status: 429, code: 'rate_limited' });
+      expect(download).toHaveBeenCalledTimes(1);
+      expect(removal).toHaveBeenCalledTimes(1);
+    } finally {
+      allowDeletion.resolve();
+      try {
+        expect((await first).status).toBe(200);
+      } finally {
+        download.mockRestore();
+        removal.mockRestore();
+      }
+    }
+    expect((await read(user, id, secondApp)).body).toMatchObject({ status: 404, code: 'not_found' });
     expect(model.doGenerateCalls).toHaveLength(1);
   });
 });
