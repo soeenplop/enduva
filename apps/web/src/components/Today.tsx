@@ -19,13 +19,20 @@ export function isoWeek(date: Date): number {
   return 1 + Math.round(((day.getTime() - january4.getTime()) / 86_400_000 - 3 + ((january4.getUTCDay() + 6) % 7)) / 7);
 }
 
-const noSubscription = () => () => {};
+export function subscribeToToday(onChange: () => void) {
+  window.addEventListener('focus', onChange);
+  document.addEventListener('visibilitychange', onChange);
+  return () => {
+    window.removeEventListener('focus', onChange);
+    document.removeEventListener('visibilitychange', onChange);
+  };
+}
 
 /**
- * "Sunday, 29 November · Week 48" in the browser's time zone. Rendered once hydrated (the server's date could be
+ * "Sunday, 29 November · Week 48" in the browser's time zone. Rendered only after hydration (the server's date could be
  * another day); a string, so the snapshot stays equal between renders.
  */
-const todayLine = () => {
+export const todayLine = () => {
   const today = new Date();
   return m.today_date({
     date: new Intl.DateTimeFormat(getLocale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(today),
@@ -84,7 +91,7 @@ function SessionCard({
  * fills with its feature (training load 1.12c, strength logging in Phase 2, nutrition in Phase 3, watch sync).
  */
 export function Today() {
-  const date = useSyncExternalStore(noSubscription, todayLine, () => undefined);
+  const date = useSyncExternalStore(subscribeToToday, todayLine, () => undefined);
   return (
     <>
       <PageHeader

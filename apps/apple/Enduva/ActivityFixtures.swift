@@ -66,11 +66,12 @@
             var body: some View {
                 ActivityListView(
                     activities: activities, refresh: {}, loadPreview: ActivityFixtures.preview(for:),
-                    save: { id, activity in
+                    save: { id, edit in
                         guard let index = activities.firstIndex(where: { $0.id == id }) else { return .failed }
                         let old = activities[index]
                         activities[index] = SyncItem(
-                            id: id, version: old.version + 1, payload: activity, pending: old.pending)
+                            id: id, version: old.version + 1, payload: edit.applied(to: old.payload),
+                            pending: old.pending)
                         return .synced
                     },
                     delete: { id in

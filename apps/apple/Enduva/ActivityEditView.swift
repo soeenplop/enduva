@@ -4,8 +4,7 @@ import SwiftUI
 /// The activity's metadata editor, a sheet with the web's fields: title, sport, RPE, description and private note.
 /// Saving stores the change on this device and syncs it; one that can't be sent yet waits, and the sheet says so.
 struct ActivityEditView: View {
-    let activity: ActivityData
-    let save: (ActivityData) async -> ActivityChange
+    let save: (ActivityEdit) async -> ActivityChange
 
     @State private var edit: ActivityEdit
     @State private var saving = false
@@ -13,8 +12,7 @@ struct ActivityEditView: View {
     @State private var savedOnDevice = false
     @Environment(\.dismiss) private var dismiss
 
-    init(activity: ActivityData, save: @escaping (ActivityData) async -> ActivityChange) {
-        self.activity = activity
+    init(activity: ActivityData, save: @escaping (ActivityEdit) async -> ActivityChange) {
         self.save = save
         _edit = State(initialValue: ActivityEdit(activity))
     }
@@ -84,11 +82,10 @@ struct ActivityEditView: View {
 
     /// An unchanged form just closes, as on the web.
     private func submit() async {
-        let changed = edit.applied(to: activity)
-        guard changed != activity else { return dismiss() }
+        guard edit.hasChanges else { return dismiss() }
         saving = true
         failed = false
-        let result = await save(changed)
+        let result = await save(edit)
         saving = false
         switch result {
         case .synced: dismiss()

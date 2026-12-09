@@ -1,7 +1,8 @@
 import type { MeUpdate } from '@enduva/api-client';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { card, Field, formText, primaryButton, secondaryButton, selectControl, useHydrated } from '../components/form';
 import { m } from '../paraglide/messages.js';
 import { getLocale, setLocale } from '../paraglide/runtime.js';
@@ -459,12 +460,13 @@ function DataExportSection({ userId }: Readonly<{ userId: string }>) {
 }
 
 const dangerButton =
-  'inline-flex items-center justify-center rounded-md bg-danger px-4 py-2 font-semibold text-surface disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-11 items-center justify-center rounded-md bg-danger px-4 py-2 font-semibold text-surface disabled:cursor-not-allowed disabled:opacity-60';
 
 /** Account deletion with a confirmation step. Afterwards the page only says that the account is gone. */
 function DeleteAccount({ userId, onDeleted }: Readonly<{ userId: string; onDeleted: () => void }>) {
   const queryClient = useQueryClient();
   const hydrated = useHydrated();
+  const deleteTrigger = useRef<HTMLButtonElement>(null);
   const [step, setStep] = useState<'idle' | 'confirm' | 'pending' | 'failed'>('idle');
   // Apple accounts (task 0.14): the server must hold an Apple token to revoke the authorization on deletion.
   const appleKey = ['apple-deletion-status', userId];
@@ -513,7 +515,13 @@ function DeleteAccount({ userId, onDeleted }: Readonly<{ userId: string; onDelet
       {step === 'idle' ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
           <span className="text-caption font-semibold text-muted">{m.profile_delete_note()}</span>
-          <button type="button" className={dangerButton} disabled={!hydrated} onClick={openConfirmation}>
+          <button
+            ref={deleteTrigger}
+            type="button"
+            className={dangerButton}
+            disabled={!hydrated}
+            onClick={openConfirmation}
+          >
             {m.profile_delete_start()}
           </button>
         </div>
@@ -536,9 +544,12 @@ function DeleteAccount({ userId, onDeleted }: Readonly<{ userId: string; onDelet
             </button>
             <button
               type="button"
-              className={secondaryButton}
+              className={`${secondaryButton} min-h-11`}
               disabled={step === 'pending'}
-              onClick={() => setStep('idle')}
+              onClick={() => {
+                flushSync(() => setStep('idle'));
+                deleteTrigger.current?.focus();
+              }}
             >
               {m.profile_delete_cancel()}
             </button>

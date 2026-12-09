@@ -12,7 +12,19 @@ private let activity = ActivityData(
         let edit = ActivityEdit(activity)
         #expect(edit.title == "Morning run" && edit.sport == .run && edit.rpe == 6)
         #expect(edit.description.isEmpty && edit.privateNotes == "Knee felt fine")
+        #expect(!edit.hasChanges)
         #expect(edit.applied(to: activity) == activity)
+    }
+
+    @Test func whitespaceOnlyEditsLeaveRefreshedMetadataIntact() {
+        var edit = ActivityEdit(activity)
+        edit.title = "  Morning run "
+        edit.description = "  "
+        var refreshed = activity
+        refreshed.title = "Afternoon run"
+        refreshed.description = "Updated description"
+        #expect(!edit.hasChanges)
+        #expect(edit.applied(to: refreshed) == refreshed)
     }
 
     @Test func trimsTextsAndClearsBlankOnes() {
