@@ -1,4 +1,12 @@
-import type { CustomFood, DiaryMeal, DiaryNutrients, Food, FoodBasis, ServingUnit } from '@enduva/api-client';
+import type {
+  CustomFood,
+  DiaryMeal,
+  DiaryNutrients,
+  DiaryRecent,
+  Food,
+  FoodBasis,
+  ServingUnit,
+} from '@enduva/api-client';
 
 // The diary's arithmetic (task 3.6): the nutrient snapshot of a logged amount, which the client computes from the
 // food's values per 100 g or ml (the API stores it as sent), and local calendar days.
@@ -97,6 +105,126 @@ export function portionAmount(food: Pick<LoggableFood, 'servings'>, portion: Por
   if (portion.unit === 'base') return portion.amount;
   const serving = food.servings.find((s) => s.unit === portion.unit);
   return serving === undefined ? undefined : Math.round(serving.grams * portion.count * 10) / 10;
+}
+
+/** Quick-pick serving counts shown alongside the quantity field whenever a serving unit is active. */
+export const QUICK_SERVING_COUNTS = [
+  { label: '¼', value: 0.25 },
+  { label: '½', value: 0.5 },
+  { label: '1', value: 1 },
+  { label: '2', value: 2 },
+  { label: '3', value: 3 },
+] as const;
+
+const UNICODE_FRACTIONS: ReadonlyMap<string, number> = new Map([
+  ['¼', 1 / 4],
+  ['½', 1 / 2],
+  ['¾', 3 / 4],
+  ['⅓', 1 / 3],
+  ['⅔', 2 / 3],
+  ['⅛', 1 / 8],
+  ['⅜', 3 / 8],
+  ['⅝', 5 / 8],
+  ['⅞', 7 / 8],
+]);
+
+const roundQuantity = (value: number) => Math.round(value * 10_000) / 10_000;
+
+/**
+ * Parses a positive quantity from user input: decimals with `.` or `,`, ASCII fractions (`1/2`, `1 1/2`), and Unicode
+ * vulgar fractions (`¼`, `½`, `1¼`, `1 ½`). Returns `undefined` for empty, zero, negative, non-finite or malformed
+ * input.
+ */
+export function parseQuantity(raw: string): number | undefined {
+  const trimmed = raw.trim();
+  if (trimmed === '') return undefined;
+
+  if (/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(trimmed)) {
+    const value = Number(trimmed.replace(',', '.'));
+    return Number.isFinite(value) && value > 0 ? value : undefined;
+  }
+
+  const singleUnicode = UNICODE_FRACTIONS.get(trimmed);
+  if (singleUnicode !== undefined) return roundQuantity(singleUnicode);
+
+  const mixedUnicode = /^(\d+)\s*([¼½¾⅓⅔⅛⅜⅝⅞])$/.exec(trimmed);
+  if (mixedUnicode !== null) {
+    const whole = Number(mixedUnicode[1]);
+    const frac = UNICODE_FRACTIONS.get(mixedUnicode[2]!);
+    if (frac === undefined) return undefined;
+    const value = roundQuantity(whole + frac);
+    return Number.isFinite(value) && value > 0 ? value : undefined;
+  }
+
+  const simpleFraction = /^(\d+)\s*[/⁄]\s*(\d+)$/.exec(trimmed);
+  if (simpleFraction !== null) {
+    const num = Number(simpleFraction[1]);
+    const den = Number(simpleFraction[2]);
+    if (den <= 0) return undefined;
+    const value = roundQuantity(num / den);
+    return Number.isFinite(value) && value > 0 ? value : undefined;
+  }
+
+  const mixedFraction = /^(\d+)\s+(\d+)\s*[/⁄]\s*(\d+)$/.exec(trimmed);
+  if (mixedFraction !== null) {
+    const whole = Number(mixedFraction[1]);
+    const num = Number(mixedFraction[2]);
+    const den = Number(mixedFraction[3]);
+    if (num <= 0 || den <= 0) return undefined;
+    const value = roundQuantity(whole + num / den);
+    return Number.isFinite(value) && value > 0 ? value : undefined;
+  }
+
+  return undefined;
+}
+
+/**
+ * Picks the initial portion when opening a food to log:
+ * 1. The user's last-logged serving (if the food still has it), else their last-logged base amount.
+ * 2. 1 `portion` if the food defines a `portion` serving.
+ * 3. 100 g/ml (so a package-only food never silently defaults to a whole package).
+ */
+export function defaultPortion(
+  food: Pick<LoggableFood, 'servings'>,
+  lastLogged?: Pick<DiaryRecent, 'amount' | 'servingUnit' | 'servingCount'>,
+): Portion {
+  if (lastLogged !== undefined) {
+    if (
+      lastLogged.servingUnit != null &&
+      lastLogged.servingCount != null &&
+      Number.isFinite(lastLogged.servingCount) &&
+      lastLogged.servingCount > 0 &&
+      food.servings.some((s) => s.unit === lastLogged.servingUnit)
+    ) {
+      return { unit: lastLogged.servingUnit, count: lastLogged.servingCount };
+    }
+    if (Number.isFinite(lastLogged.amount) && lastLogged.amount > 0) {
+      return { unit: 'base', amount: lastLogged.amount };
+    }
+  }
+  if (food.servings.some((s) => s.unit === 'portion')) {
+    return { unit: 'portion', count: 1 };
+  }
+  return { unit: 'base', amount: 100 };
+}
+
+/**
+ * Formats a numeric quantity for a text input without losing saved precision (e.g. `0.25`, `12.345678`, `100`),
+ * expanding small scientific-notation values (`1e-7` → `0.0000001`) so `parseQuantity` round-trips them losslessly.
+ */
+export function formatQuantityInput(value: number): string {
+  if (!Number.isFinite(value)) return '';
+  const text = String(value);
+  const match = /^(-?)(\d+)(?:\.(\d+))?[eE]-(\d+)$/.exec(text);
+  if (match === null) return text;
+  const [, sign, intPart, fracPart = '', expStr] = match;
+  const exp = Number(expStr);
+  const digits = `${intPart}${fracPart}`;
+  if (exp >= intPart!.length) {
+    return `${sign}0.${'0'.repeat(exp - intPart!.length)}${digits}`;
+  }
+  const split = intPart!.length - exp;
+  return `${sign}${digits.slice(0, split)}.${digits.slice(split)}`;
 }
 
 // Calendar days as `YYYY-MM-DD`, computed in UTC so no time zone or DST shifts them.

@@ -1,9 +1,9 @@
-import type { FoodLocale, FoodSource } from '@enduva/api-client';
+import type { DiaryFoodSource, FoodLocale, FoodSource } from '@enduva/api-client';
 import { queryOptions } from '@tanstack/react-query';
 import type { Outcome } from '../strength/outcome';
 import { type Read, read } from '../strength/queries';
 import { getWeights, getWeightTrend } from './body.functions';
-import { getCustomFoods, getDay, getEntry, getFavourites, getRecents } from './diary.functions';
+import { getCustomFoods, getDay, getEntry, getFavourites, getLastLoggedFood, getRecents } from './diary.functions';
 import { getGoal, getTargets } from './goal.functions';
 import { getFoodDetail, searchFoodCatalog } from './foods.functions';
 import { getMedications } from './medication.functions';
@@ -49,6 +49,14 @@ export const diaryRecentsQuery = (userId: string) =>
   queryOptions({
     queryKey: ['diary', userId, 'recents'],
     queryFn: ({ signal }) => readHealth(getRecents({ data: { userId }, signal })),
+  });
+
+export const diaryLastLoggedQuery = (userId: string, foodSource: DiaryFoodSource, foodRef: string) =>
+  queryOptions({
+    queryKey: ['diary', userId, 'last-logged', foodSource, foodRef],
+    queryFn: ({ signal }) => readHealth(getLastLoggedFood({ data: { userId, foodSource, foodRef }, signal })),
+    gcTime: 0,
+    retry: false,
   });
 
 export const diaryEntryQuery = (userId: string, id: string) =>

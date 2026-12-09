@@ -34,6 +34,10 @@ export const nutrientRows: readonly { key: keyof FoodNutrients; label: () => str
 export const formatAmount = (value: number, unit: string) =>
   new Intl.NumberFormat(getLocale(), { maximumFractionDigits: unit === 'kcal' ? 0 : 1 }).format(value);
 
+/** A serving count in the page's language, with up to two decimals so quarters (0.25, 0.75) stay exact. */
+export const formatServingCount = (value: number) =>
+  new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 2 }).format(value);
+
 /** "540 kcal per 100 g" or "per 100 ml", by the food's basis. */
 export const kcalPer100 = (kcal: number, basis: FoodBasis) =>
   (basis === 'ml' ? m.foods_kcal_per_100ml : m.foods_kcal_per_100g)({ kcal: formatAmount(kcal, 'kcal') });

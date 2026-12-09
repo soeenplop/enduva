@@ -36386,6 +36386,8 @@ public enum Operations {
     }
     /// The foods logged most recently, each as last logged
     ///
+    /// Optionally filtered to a single food by `foodSource` and `foodRef` (paired), returning at most its most recently logged entry.
+    ///
     /// - Remark: HTTP `GET /v1/diary/recents`.
     /// - Remark: Generated from `#/paths//v1/diary/recents/get(listDiaryRecents)`.
     public enum listDiaryRecents {
@@ -36395,12 +36397,24 @@ public enum Operations {
             public struct Query: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/v1/diary/recents/GET/query/limit`.
                 public var limit: Swift.Int?
+                /// - Remark: Generated from `#/paths/v1/diary/recents/GET/query/foodSource`.
+                public var foodSource: Components.Schemas.DiaryFoodSource?
+                /// - Remark: Generated from `#/paths/v1/diary/recents/GET/query/foodRef`.
+                public var foodRef: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - limit:
-                public init(limit: Swift.Int? = nil) {
+                ///   - foodSource:
+                ///   - foodRef:
+                public init(
+                    limit: Swift.Int? = nil,
+                    foodSource: Components.Schemas.DiaryFoodSource? = nil,
+                    foodRef: Swift.String? = nil
+                ) {
                     self.limit = limit
+                    self.foodSource = foodSource
+                    self.foodRef = foodRef
                 }
             }
             public var query: Operations.listDiaryRecents.Input.Query
@@ -36530,7 +36544,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `bad_request`: invalid limit
+            /// `bad_request`: invalid limit, or only one of `foodSource` and `foodRef` supplied
             ///
             /// - Remark: Generated from `#/paths//v1/diary/recents/get(listDiaryRecents)/responses/400`.
             ///

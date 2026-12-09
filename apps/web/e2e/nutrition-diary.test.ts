@@ -191,4 +191,83 @@ describe.skipIf(stack === undefined)(`diary (local Supabase${stack ? '' : ': SKI
     expect(await hint.getByRole('link').getAttribute('href')).toBe('/profile#consent-title');
     await close();
   });
+
+  it('defaults OFF products by portion vs package-only, supports quick-pick fractions and remembers last logged', async () => {
+    const user = await app.newUser();
+    await consent(user);
+    const { page, errors, close } = await app.open(user);
+
+    // 1. OFF product with both portion (60 g) and package (500 g): defaults to 1 portion.
+    await page.goto(`${app.origin()}/nutrition/log/off/3229820019307?date=${DAY}&meal=breakfast&via=barcode`);
+    await page.getByRole('heading', { level: 1, name: "Flocons d'avoine" }).waitFor();
+    expect(await page.getByLabel('Unit').inputValue()).toBe('portion');
+    expect(await page.getByLabel('Quantity').inputValue()).toBe('1');
+    await page.getByText('60 g', { exact: true }).waitFor();
+
+    // Switch to package and click ½ -> logs 250 g (0.5 package) and half the package nutrients (362 * 2.5 = 905 kcal).
+    await page.getByLabel('Unit').selectOption('package');
+    await page.getByRole('button', { name: '½' }).click();
+    expect(await page.getByLabel('Quantity').inputValue()).toBe('0.5');
+    expect(await page.getByRole('button', { name: '½' }).getAttribute('aria-pressed')).toBe('true');
+    await page.getByText('250 g', { exact: true }).waitFor();
+    await page.getByText('905 kcal', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Add to diary' }).click();
+    await page.waitForURL(new RegExp(`/nutrition\\?date=${DAY}$`));
+
+    const breakfast = page.getByRole('region', { name: 'Breakfast' });
+    await breakfast.getByText('0.5 × 1 package (250 g)').waitFor();
+
+    // Opening the same product again defaults to 0.5 package (remembered from last-logged).
+    await page.goto(`${app.origin()}/nutrition/log/off/3229820019307?date=${DAY}&meal=breakfast&via=barcode`);
+    await page.getByRole('heading', { level: 1, name: "Flocons d'avoine" }).waitFor();
+    expect(await page.getByLabel('Unit').inputValue()).toBe('package');
+    expect(await page.getByLabel('Quantity').inputValue()).toBe('0.5');
+    expect(await page.getByRole('button', { name: '½' }).getAttribute('aria-pressed')).toBe('true');
+
+    // 2. OFF product with ONLY package (400 g Nutella, no portion): defaults to 100 g, NOT 1 package.
+    await page.goto(`${app.origin()}/nutrition/log/off/3017620422003?date=${DAY}&meal=snack&via=barcode`);
+    await page.getByRole('heading', { level: 1, name: 'Nutella' }).waitFor();
+    expect(await page.getByLabel('Unit').inputValue()).toBe('base');
+    expect(await page.getByLabel('Quantity').inputValue()).toBe('100');
+    expect(await page.getByRole('group', { name: 'Quick serving amounts' }).count()).toBe(0);
+
+    // Choose package + ¼ -> logs 100 g (0.25 package) and displays 0.25 (not rounded to 0.3).
+    await page.getByLabel('Unit').selectOption('package');
+    await page.getByRole('button', { name: '¼' }).click();
+    expect(await page.getByLabel('Quantity').inputValue()).toBe('0.25');
+    expect(await page.getByRole('button', { name: '¼' }).getAttribute('aria-pressed')).toBe('true');
+    await page.getByText('100 g', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Add to diary' }).click();
+    await page.waitForURL(new RegExp(`/nutrition\\?date=${DAY}$`));
+
+    const snack = page.getByRole('region', { name: 'Snacks' });
+    await snack.getByText('0.25 × 1 package (100 g)').waitFor();
+
+    // 3. Typing an ASCII fraction ("1/2") in the quantity field logs half a serving (Tuc Original: 30 g portion -> 15 g).
+    await page.goto(`${app.origin()}/nutrition/log/off/5410041001204?date=${DAY}&meal=lunch`);
+    await page.getByRole('heading', { level: 1, name: 'Tuc Original' }).waitFor();
+    expect(await page.getByLabel('Unit').inputValue()).toBe('portion');
+    await page.getByLabel('Quantity').fill('1/2');
+    expect(await page.getByRole('button', { name: '½' }).getAttribute('aria-pressed')).toBe('true');
+    await page.getByText('15 g', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Add to diary' }).click();
+    await page.waitForURL(new RegExp(`/nutrition\\?date=${DAY}$`));
+
+    const lunch = page.getByRole('region', { name: 'Lunch' });
+    await lunch.getByText('0.5 × 1 portion (15 g)').waitFor();
+
+    const day = (await app.call(user, 'GET', `/diary/days/${DAY}`)) as {
+      entries: { foodRef: string; amount: number; servingUnit: string; servingCount: number }[];
+    };
+    expect(day.entries).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ foodRef: '3229820019307', amount: 250, servingUnit: 'package', servingCount: 0.5 }),
+        expect.objectContaining({ foodRef: '3017620422003', amount: 100, servingUnit: 'package', servingCount: 0.25 }),
+        expect.objectContaining({ foodRef: '5410041001204', amount: 15, servingUnit: 'portion', servingCount: 0.5 }),
+      ]),
+    );
+
+    expect(errors).toEqual([]);
+    await close();
+  });
 });

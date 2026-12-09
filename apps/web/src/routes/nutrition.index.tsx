@@ -20,7 +20,7 @@ import {
 } from '../nutrition/DiaryUi';
 import { diaryDayQuery, loaded, targetsQuery } from '../nutrition/queries';
 import { MeasuredActivity, MedicationAdjustment, MissingInputs } from '../nutrition/Targets';
-import { formatAmount, servingName } from '../nutrition/ui';
+import { formatAmount, formatServingCount, servingName } from '../nutrition/ui';
 import { type Status, useWrite } from '../nutrition/write';
 import type { Outcome } from '../strength/outcome';
 import { m } from '../paraglide/messages.js';
@@ -217,7 +217,7 @@ function amountText(entry: DiaryEntry) {
   const unit = entry.amountUnit ?? 'g';
   const base = `${formatAmount(entry.amount, unit)} ${unit}`;
   if (entry.servingUnit === null || entry.servingUnit === undefined || entry.servingCount == null) return base;
-  return `${formatAmount(entry.servingCount, 'g')} × ${servingName[entry.servingUnit]()} (${base})`;
+  return `${formatServingCount(entry.servingCount)} × ${servingName[entry.servingUnit]()} (${base})`;
 }
 
 function Meal({

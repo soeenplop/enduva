@@ -109,13 +109,23 @@ export class DiaryController {
     const parsed = DiaryRecentsQuery.safeParse(query);
     if (!parsed.success) throw new ProblemException('bad_request');
     await requireHealthData(tx);
-    const { rows } = await tx.execute<{ row: SyncRow }>(
-      sql`select row from (
-            select distinct on (t.food_source, t.food_ref) to_jsonb(t) as row, t.created_at
-            from app.diary_entries t where t.food_source is not null and t.deleted_at is null
-            order by t.food_source, t.food_ref, t.created_at desc
-          ) last order by last.created_at desc limit ${parsed.data.limit ?? DEFAULT_RECENTS}`,
-    );
+    const { foodSource, foodRef, limit } = parsed.data;
+    const { rows } =
+      foodSource !== undefined && foodRef !== undefined
+        ? await tx.execute<{ row: SyncRow }>(
+            sql`select to_jsonb(t) as row
+                from app.diary_entries t
+                where t.food_source = ${foodSource} and t.food_ref = ${foodRef} and t.deleted_at is null
+                order by t.created_at desc, t.id desc
+                limit 1`,
+          )
+        : await tx.execute<{ row: SyncRow }>(
+            sql`select row from (
+                  select distinct on (t.food_source, t.food_ref) to_jsonb(t) as row, t.created_at, t.id
+                  from app.diary_entries t where t.food_source is not null and t.deleted_at is null
+                  order by t.food_source, t.food_ref, t.created_at desc, t.id desc
+                ) last order by last.created_at desc, last.id desc limit ${limit ?? DEFAULT_RECENTS}`,
+          );
     return {
       items: rows.map(({ row }) => {
         const { foodSource, foodRef, name, amount, amountUnit, servingUnit, servingCount, nutrients, date } =

@@ -190,6 +190,12 @@ export const DiaryRecentList = z
 export type DiaryRecentList = z.output<typeof DiaryRecentList>;
 
 export const DIARY_RECENTS_MAX_LIMIT = 50;
-export const DiaryRecentsQuery = z.strictObject({
-  limit: z.coerce.number().int().min(1).max(DIARY_RECENTS_MAX_LIMIT).optional(),
-});
+export const DiaryRecentsQuery = z
+  .strictObject({
+    limit: z.coerce.number().int().min(1).max(DIARY_RECENTS_MAX_LIMIT).optional(),
+    foodSource: DiaryFoodSource.optional(),
+    foodRef: foodRef.optional(),
+  })
+  .refine((query) => (query.foodSource === undefined) === (query.foodRef === undefined), {
+    message: 'foodSource and foodRef must be given together',
+  });
