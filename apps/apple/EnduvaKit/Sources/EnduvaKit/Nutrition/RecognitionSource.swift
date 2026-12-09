@@ -146,15 +146,22 @@ public struct APIRecognitionSource: RecognitionRemote {
         request.httpMethod = "PUT"
         request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
         do {
-            let (_, response) = try await session.upload(for: request, from: photo)
+            let (body, response) = try await session.upload(for: request, from: photo)
             guard let http = response as? HTTPURLResponse else { throw RecognitionProblem.unavailable }
-            // 409 (or Storage's 400 "Duplicate"): uploaded by an attempt whose answer was lost; the submit goes on.
-            guard (200..<300).contains(http.statusCode) || http.statusCode == 409 || http.statusCode == 400 else {
+            guard (200..<300).contains(http.statusCode) || Self.isDuplicate(http.statusCode, body) else {
                 throw RecognitionProblem.unavailable
             }
         } catch {
             throw .unavailable
         }
+    }
+
+    /// Storage's answer to a photo already there (`400` with `"error": "Duplicate"`, or `409`): uploaded by an attempt
+    /// whose answer was lost, so the submit goes on. Any other `400` is a failed upload.
+    static func isDuplicate(_ status: Int, _ body: Data) -> Bool {
+        struct Answer: Decodable { let error: String? }
+        if status == 409 { return true }
+        return status == 400 && (try? JSONDecoder().decode(Answer.self, from: body))?.error == "Duplicate"
     }
 
     static func problem(_ error: any Error) -> RecognitionProblem {

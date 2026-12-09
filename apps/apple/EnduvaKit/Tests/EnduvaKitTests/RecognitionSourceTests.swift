@@ -1,0 +1,74 @@
+import Foundation
+import Testing
+
+@testable import EnduvaKit
+
+/// The photo path of `APIRecognitionSource` (task 3.8d): the recognition is submitted only after its photo arrived.
+@Suite struct APIRecognitionSourceTests {
+    let server = APIStub.server()
+    let id = UUID()
+    var source: APIRecognitionSource {
+        APIRecognitionSource(client: server.config.api.client { "access" }, admitUpload: { true })
+    }
+
+    /// The create's answer: the recognition awaiting its photo, with an upload URL on the stub's host.
+    private var created: (status: Int, body: String) {
+        let recognition = """
+            {"id":"\(id.uuidString.lowercased())","status":"awaiting_upload","source":"ai_photo","text":null,\
+            "items":[],"questions":[],"answers":[],"refined":false,"answerable":false,\
+            "createdAt":"2026-12-09T10:00:00.000Z"}
+            """
+        let upload = #"{"url":"https://\#(server.host)/upload","maxBytes":1000000,"contentTypes":["image/jpeg"]}"#
+        return (201, #"{"recognition":\#(recognition),"upload":\#(upload)}"#)
+    }
+
+    @Test func failedUploadIsNotSubmitted() async {
+        server.answers["POST"] = created
+        for failure in [(503, "{}"), (400, #"{"statusCode":"400","error":"InvalidRequest"}"#)] {
+            server.answers["PUT"] = failure
+            await #expect(throws: RecognitionProblem.unavailable) {
+                try await source.start(id: id, text: nil, photo: Data([0xFF, 0xD8]))
+            }
+            // The PUT was the last request: no submit followed it.
+            #expect(server.request?.method == "PUT")
+            #expect(server.request?.path == "/upload")
+        }
+    }
+
+    @Test func duplicateUploadGoesOnToSubmit() async {
+        server.answers["POST"] = created
+        server.answers["PUT"] = (400, #"{"statusCode":"409","error":"Duplicate","message":"exists"}"#)
+        _ = try? await source.start(id: id, text: nil, photo: Data([0xFF, 0xD8]))
+        #expect(server.request?.method == "POST")
+        #expect(server.request?.path == "/v1/ai/nutrition/recognitions/\(id.uuidString.lowercased())/submit")
+    }
+}
+
+/// In the API suite: recognition's access from the consents (task 3.8d). Only a loaded withdrawal deletes the queue.
+extension APIClientTests {
+    private static func consents(health: Bool, ai: Bool) -> String {
+        let list = [("health_data", health), ("ai_nutrition", ai)].map { purpose, granted in
+            let version = granted ? #""2026-11-draft""# : "null"
+            return #"{"purpose":"\#(purpose)","granted":\#(granted),"consentVersion":\#(version),"#
+                + #""grantedAt":null,"currentVersion":"2026-11-draft"}"#
+        }
+        return #"{"consents":[\#(list.joined(separator: ","))]}"#
+    }
+
+    @Test func recognitionAccessIsUnknownUntilTheConsentsLoad() async {
+        let consents = ConsentsModel(auth: model)
+        // Before the first load, and after one that failed offline: the queue waits.
+        #expect(consents.recognitionAccess(sessionActive: true) == .unknown)
+        server.answer = (503, #"{"type":"about:blank","title":"x","status":503,"code":"database_unavailable"}"#)
+        await consents.load()
+        #expect(consents.recognitionAccess(sessionActive: true) == .unknown)
+
+        server.answer = (200, Self.consents(health: true, ai: false))
+        await consents.load()
+        #expect(consents.recognitionAccess(sessionActive: true) == .withdrawn)
+        #expect(consents.recognitionAccess(sessionActive: false) == .unknown)
+        server.answer = (200, Self.consents(health: true, ai: true))
+        await consents.load()
+        #expect(consents.recognitionAccess(sessionActive: true) == .allowed)
+    }
+}
