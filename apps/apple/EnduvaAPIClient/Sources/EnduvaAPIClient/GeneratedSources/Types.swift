@@ -587,7 +587,7 @@ public protocol APIProtocol: Sendable {
     func getOverallAnalysis(_ input: Operations.getOverallAnalysis.Input) async throws -> Operations.getOverallAnalysis.Output
     /// Recognise a meal with AI
     ///
-    /// From a description, a photo, or both. Without a photo the recognition is queued at once; with one, `PUT` the JPEG, PNG or WebP photo (at most 8 MiB) to `upload.url`, then submit. The worker estimates items with grams and nutrients and asks clarifying questions, in the user’s language; poll until `ready` or `failed`. The photo is deleted right after the recognition, and after 3 hours at most. Nothing is logged to the diary. Counts towards the daily AI quota. Needs the `health_data` and the AI nutrition consent.
+    /// From a description, a photo, or both. Without a photo the recognition is queued at once; with one, `PUT` the JPEG, PNG or WebP photo (at most 8 MiB) to the short-lived `upload.url` (valid for 5 minutes), then submit within 20 minutes. The worker estimates items with grams and nutrients and asks clarifying questions, in the user’s language; poll until `ready` or `failed`. The photo is deleted right after the recognition, and swept once no longer awaiting recognition or after 3 hours at most. Nothing is logged to the diary. Counts towards the daily AI quota (released at the 20-minute submission deadline if abandoned). Needs the `health_data` and the AI nutrition consent.
     ///
     /// - Remark: HTTP `POST /v1/ai/nutrition/recognitions`.
     /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/post(createAiRecognition)`.
@@ -599,9 +599,16 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/ai/nutrition/recognitions/{id}`.
     /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/get(getAiRecognition)`.
     func getAiRecognition(_ input: Operations.getAiRecognition.Input) async throws -> Operations.getAiRecognition.Output
+    /// Upload a meal photo through its short-lived upload URL
+    ///
+    /// Called with the `upload.url` returned by `POST /v1/ai/nutrition/recognitions` (which carries the short-lived `token` query parameter; no bearer header or cookies). Verifies the token, the session, the account, both consents and that the recognition is still `awaiting_upload` within its submission deadline before storing the JPEG, PNG or WebP photo (at most 8 MiB) once without overwriting.
+    ///
+    /// - Remark: HTTP `PUT /v1/ai/nutrition/recognitions/{id}/photo`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/photo/put(uploadAiRecognitionPhoto)`.
+    func uploadAiRecognitionPhoto(_ input: Operations.uploadAiRecognitionPhoto.Input) async throws -> Operations.uploadAiRecognitionPhoto.Output
     /// Queue an uploaded meal photo for recognition
     ///
-    /// Call after the upload. Idempotent: a recognition already submitted is returned as it is. Too late (over 2¼ hours after creating it) it fails with `upload_missing`; a photo that never arrived fails with `photo_missing`. Needs the `health_data` and the AI nutrition consent.
+    /// Call after the upload. Idempotent: a recognition already submitted is returned as it is. Too late (over 20 minutes after creating it) it fails with `upload_missing`; a photo that never arrived fails with `photo_missing`. Needs the `health_data` and the AI nutrition consent.
     ///
     /// - Remark: HTTP `POST /v1/ai/nutrition/recognitions/{id}/submit`.
     /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/submit/post(submitAiRecognition)`.
@@ -2014,7 +2021,7 @@ extension APIProtocol {
     }
     /// Recognise a meal with AI
     ///
-    /// From a description, a photo, or both. Without a photo the recognition is queued at once; with one, `PUT` the JPEG, PNG or WebP photo (at most 8 MiB) to `upload.url`, then submit. The worker estimates items with grams and nutrients and asks clarifying questions, in the user’s language; poll until `ready` or `failed`. The photo is deleted right after the recognition, and after 3 hours at most. Nothing is logged to the diary. Counts towards the daily AI quota. Needs the `health_data` and the AI nutrition consent.
+    /// From a description, a photo, or both. Without a photo the recognition is queued at once; with one, `PUT` the JPEG, PNG or WebP photo (at most 8 MiB) to the short-lived `upload.url` (valid for 5 minutes), then submit within 20 minutes. The worker estimates items with grams and nutrients and asks clarifying questions, in the user’s language; poll until `ready` or `failed`. The photo is deleted right after the recognition, and swept once no longer awaiting recognition or after 3 hours at most. Nothing is logged to the diary. Counts towards the daily AI quota (released at the 20-minute submission deadline if abandoned). Needs the `health_data` and the AI nutrition consent.
     ///
     /// - Remark: HTTP `POST /v1/ai/nutrition/recognitions`.
     /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/post(createAiRecognition)`.
@@ -2042,9 +2049,28 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// Upload a meal photo through its short-lived upload URL
+    ///
+    /// Called with the `upload.url` returned by `POST /v1/ai/nutrition/recognitions` (which carries the short-lived `token` query parameter; no bearer header or cookies). Verifies the token, the session, the account, both consents and that the recognition is still `awaiting_upload` within its submission deadline before storing the JPEG, PNG or WebP photo (at most 8 MiB) once without overwriting.
+    ///
+    /// - Remark: HTTP `PUT /v1/ai/nutrition/recognitions/{id}/photo`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/photo/put(uploadAiRecognitionPhoto)`.
+    public func uploadAiRecognitionPhoto(
+        path: Operations.uploadAiRecognitionPhoto.Input.Path,
+        query: Operations.uploadAiRecognitionPhoto.Input.Query,
+        headers: Operations.uploadAiRecognitionPhoto.Input.Headers = .init(),
+        body: Operations.uploadAiRecognitionPhoto.Input.Body
+    ) async throws -> Operations.uploadAiRecognitionPhoto.Output {
+        try await uploadAiRecognitionPhoto(Operations.uploadAiRecognitionPhoto.Input(
+            path: path,
+            query: query,
+            headers: headers,
+            body: body
+        ))
+    }
     /// Queue an uploaded meal photo for recognition
     ///
-    /// Call after the upload. Idempotent: a recognition already submitted is returned as it is. Too late (over 2¼ hours after creating it) it fails with `upload_missing`; a photo that never arrived fails with `photo_missing`. Needs the `health_data` and the AI nutrition consent.
+    /// Call after the upload. Idempotent: a recognition already submitted is returned as it is. Too late (over 20 minutes after creating it) it fails with `upload_missing`; a photo that never arrived fails with `photo_missing`. Needs the `health_data` and the AI nutrition consent.
     ///
     /// - Remark: HTTP `POST /v1/ai/nutrition/recognitions/{id}/submit`.
     /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/submit/post(submitAiRecognition)`.
