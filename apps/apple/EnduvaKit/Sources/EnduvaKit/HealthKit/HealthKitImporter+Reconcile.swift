@@ -164,15 +164,20 @@ extension HealthKitImporter {
             return nil
         }
 
-        if entry.needsRemoteStreamCheck {
-            if let outcome = await reconcileRemoteStream(stream: stream, entry: &entry) { return outcome }
-            if entry.streamUploaded {
-                session.state.importedWorkouts[workoutId] = entry
-                return nil
-            }
+        let reconciled: ActivityStreamPayload?
+        do {
+            reconciled = try await streamForUpload(stream, entry: &entry)
+        } catch {
+            return mapUploadError(error)
+        }
+        guard let upload = reconciled else {
+            entry.streamFingerprint = try? stream.fingerprint()
+            entry.streamUploaded = true
+            session.state.importedWorkouts[workoutId] = entry
+            return nil
         }
 
-        let gzip = try stream.encodedGzip()
+        let gzip = try upload.encodedGzip()
         guard gzip.count <= ActivityStreamPayload.maxUploadBytes else {
             entry.streamUploaded = true
             session.state.importedWorkouts[workoutId] = entry
@@ -181,7 +186,7 @@ extension HealthKitImporter {
 
         try await ensureActiveAndConsented()
         if let failure = await uploadOne(
-            activityId: entry.activityId, gzip: gzip, stream: stream, entry: &entry, session: &session)
+            activityId: entry.activityId, gzip: gzip, localStream: stream, entry: &entry, session: &session)
         {
             return failure
         }
@@ -189,41 +194,23 @@ extension HealthKitImporter {
         return nil
     }
 
-    /// Checks whether the server already holds a richer stream (e.g. GPS uploaded by another device) so an adopted
-    /// partial snapshot never overwrites it. Runs before every replacement upload of an adopted activity, since the
-    /// remote stream can change between passes. Returns an error status if the check failed, or `nil` when resolved.
-    private func reconcileRemoteStream(
-        stream: ActivityStreamPayload,
+    /// Re-reads the server stream on every adopted-activity upload so each pass can add its local samples.
+    /// Returns nil when the server already holds the merged stream.
+    private func streamForUpload(
+        _ local: ActivityStreamPayload,
         entry: inout ImportedWorkoutState
-    ) async -> HealthKitCatchUpStatus? {
-        let remote: RemoteActivityStreamInfo?
-        do {
-            remote = try await streamTransport.existingStreamInfo(activityId: entry.activityId)
-        } catch {
-            return mapUploadError(error)
-        }
-        guard let remote else { return nil }
-        if remote.hasRoutePolyline || remote.channels.contains("lat") {
-            entry.hasRoute = true
-        }
-        if !Self.shouldReplaceRemoteStream(local: stream, remote: remote) {
-            // Deliberately superseded by the richer remote stream: this fingerprint never needs uploading.
-            entry.streamFingerprint = try? stream.fingerprint()
-            entry.streamUploaded = true
-        }
-        return nil
-    }
+    ) async throws(ActivityStreamUploadError) -> ActivityStreamPayload? {
+        guard entry.needsRemoteStreamCheck,
+            let remote = try await streamTransport.existingStream(activityId: entry.activityId)
+        else { return local }
 
-    /// Keeps the remote stream only where it has coverage the local one lacks: a channel (or the route) missing
-    /// locally, or more rows. Otherwise the local stream is uploaded, so a late sample that lands in an existing row
-    /// (same channels, same row count) still reaches the server. A partial local snapshot (e.g. HR-only without GPS)
-    /// never overwrites a remote stream that has GPS.
-    static func shouldReplaceRemoteStream(local: ActivityStreamPayload, remote: RemoteActivityStreamInfo) -> Bool {
-        let localChannels = local.presentChannels
-        if remote.hasRoutePolyline && (!localChannels.contains("lat") || !localChannels.contains("lng")) {
-            return false
+        if remote.lat != nil { entry.hasRoute = true }
+        let merged = local.mergingSamples(onto: remote)
+        guard merged.isValid else {
+            if merged.time.count > ActivityStreamPayload.maxSamples { throw .payloadTooLarge }
+            throw .badRequest
         }
-        return localChannels.isSuperset(of: remote.channels) && local.time.count >= remote.sampleCount
+        return merged == remote ? nil : merged
     }
 
     private func loadStream(
@@ -241,7 +228,7 @@ extension HealthKitImporter {
     private func uploadOne(
         activityId: UUID,
         gzip: Data,
-        stream: ActivityStreamPayload,
+        localStream: ActivityStreamPayload,
         entry: inout ImportedWorkoutState,
         session: inout CatchUpSession
     ) async -> HealthKitCatchUpStatus? {
@@ -250,7 +237,7 @@ extension HealthKitImporter {
         } catch {
             return mapUploadError(error)
         }
-        entry.streamFingerprint = try? stream.fingerprint()
+        entry.streamFingerprint = try? localStream.fingerprint()
         entry.streamUploaded = true
         session.streamsUploaded += 1
         return nil

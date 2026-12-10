@@ -299,8 +299,8 @@ private actor InMemoryActivityServer: SyncTransport, ActivityStreamTransport {
         }
     }
 
-    func existingStreamInfo(activityId: UUID) async throws(ActivityStreamUploadError) -> RemoteActivityStreamInfo? {
-        nil
+    func existingStream(activityId: UUID) async throws(ActivityStreamUploadError) -> ActivityStreamPayload? {
+        lastStreams[activityId]
     }
 
     func streamUploadCount(for activityId: UUID) -> Int { streamUploads[activityId, default: 0] }
