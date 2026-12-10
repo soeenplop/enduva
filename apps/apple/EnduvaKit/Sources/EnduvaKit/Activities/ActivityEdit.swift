@@ -48,7 +48,8 @@ public struct ActivityEdit: Equatable, Sendable {
         var result = activity
         if Self.clean(title) != original.title.flatMap(Self.clean) { result.title = Self.clean(title) }
         if sport != original.sport { result.sport = sport }
-        if rpe != original.rpe { result.rpe = rpe.flatMap { Self.rpeValues.contains($0) ? $0 : nil } }
+        let cleanedRPE = Self.cleanRPE(rpe)
+        if cleanedRPE != Self.cleanRPE(original.rpe) { result.rpe = cleanedRPE }
         if Self.clean(description) != original.description.flatMap(Self.clean) {
             result.description = Self.clean(description)
         }
@@ -60,6 +61,10 @@ public struct ActivityEdit: Equatable, Sendable {
 
     /// The saved text's length in UTF-16 code units, as the server counts it.
     private static func length(_ text: String) -> Int { clean(text)?.utf16.count ?? 0 }
+
+    private static func cleanRPE(_ rpe: Int?) -> Int? {
+        rpe.flatMap { rpeValues.contains($0) ? $0 : nil }
+    }
 
     private static func clean(_ text: String) -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -37,6 +37,11 @@ import Testing
             HealthSaveAuthority.watchAction(for: workout(.mirroredFromPhone, ended: false), recording: true) == .none)
     }
 
+    @Test func watchDiscardsItsSessionWhenTheWorkoutWasAlreadySaved() {
+        let saved = workout(.mirroredFromPhone, status: .saved)
+        #expect(HealthSaveAuthority.watchAction(for: saved, recording: true) == .discard)
+    }
+
     @Test func watchWithoutASessionReportsLostOnlyOnceFinished() {
         // Power loss: no session survived. Lost is reported only for a finished workout still recording.
         #expect(HealthSaveAuthority.watchAction(for: workout(.watchOnly), recording: false) == .reportLost)
