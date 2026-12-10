@@ -15,6 +15,7 @@ import { type SQL, sql } from 'drizzle-orm';
 import { DATABASE } from '../db/database.js';
 import { type IdentifiedRequest, OwnTransactions, RequestTx, withRequestUser } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
+import { FOOD_CATALOG_DATABASE } from './catalog-database.js';
 import { FOOD_DATASETS, findOffProduct, searchFoods, searchTermOf } from './datasets.js';
 import { OFF_PRODUCTS, type OffProducts, OffRateLimitedError, OffUnavailableError } from './off-api.js';
 
@@ -26,6 +27,13 @@ const OFF_MAX_AGE_MS = 30 * 24 * 60 * 60_000;
 const localeOf = (requested: string | undefined) =>
   sql`coalesce(${requested ?? null}::text, (select p.locale from app.profiles p where p.user_id = app.current_user_id()), 'en')`;
 
+/** Resolve the profile locale on the user database before sending a query to the dedicated catalog. */
+async function resolveLocale(tx: Transaction, requested: string | undefined): Promise<SQL> {
+  if (requested !== undefined) return sql`${requested}::text`;
+  const { rows } = await tx.execute<{ locale: string }>(sql`select ${localeOf(undefined)} as locale`);
+  return sql`${rows[0]!.locale}::text`;
+}
+
 /**
  * The food catalog (tasks 3.1, 3.2): search across the datasets and one food's details, which for Open Food Facts is
  * the barcode lookup. Catalog data is not personal.
@@ -34,6 +42,7 @@ const localeOf = (requested: string | undefined) =>
 export class FoodsController {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
+    @Inject(FOOD_CATALOG_DATABASE) private readonly catalog: Database | undefined,
     @Inject(OFF_PRODUCTS) private readonly off: OffProducts,
   ) {}
 
@@ -43,7 +52,12 @@ export class FoodsController {
     const parsed = FoodSearchQuery.safeParse(query);
     if (!parsed.success) throw new ProblemException('bad_request');
     const { q, locale, limit = DEFAULT_LIMIT } = parsed.data;
-    const items = await searchFoods(tx, searchTermOf(q), localeOf(locale), limit);
+    const items = await searchFoods(
+      this.catalog ?? tx,
+      searchTermOf(q),
+      this.catalog === undefined ? localeOf(locale) : await resolveLocale(tx, locale),
+      limit,
+    );
     const sources = [...new Set(items.map((item) => item.source))];
     return { items, attributions: sources.map((source) => FOOD_ATTRIBUTIONS[source]) };
   }
@@ -63,10 +77,16 @@ export class FoodsController {
     const parsedSource = FoodSource.safeParse(source);
     const parsed = FoodQuery.safeParse(query);
     if (!parsedSource.success || !parsed.success || ref.length > 64) throw new ProblemException('bad_request');
-    const locale = localeOf(parsed.data.locale);
-    const read = <T>(fn: (tx: Transaction) => Promise<T>) => withRequestUser(this.db, claims, fn);
-    if (parsedSource.data === 'off') return this.lookUpBarcode(ref, claims.sub, locale, read);
-    const food = await read((tx) => FOOD_DATASETS[parsedSource.data].find(tx, ref, locale));
+    const requested = parsed.data.locale;
+    const userRead = <T>(fn: (tx: Transaction) => Promise<T>) => withRequestUser(this.db, claims, fn);
+    const read = async <T>(fn: (tx: Transaction, locale: SQL) => Promise<T>): Promise<T> => {
+      const catalog = this.catalog;
+      if (catalog === undefined) return userRead((tx) => fn(tx, localeOf(requested)));
+      const locale = await userRead((tx) => resolveLocale(tx, requested));
+      return catalog.transaction((tx) => fn(tx, locale));
+    };
+    if (parsedSource.data === 'off') return this.lookUpBarcode(ref, claims.sub, read);
+    const food = await read((tx, locale) => FOOD_DATASETS[parsedSource.data].find(tx, ref, locale));
     if (food === undefined) throw new ProblemException('not_found');
     return food;
   }
@@ -79,12 +99,11 @@ export class FoodsController {
   private async lookUpBarcode(
     ref: string,
     userId: string,
-    locale: SQL,
-    read: <T>(fn: (tx: Transaction) => Promise<T>) => Promise<T>,
+    read: <T>(fn: (tx: Transaction, locale: SQL) => Promise<T>) => Promise<T>,
   ): Promise<Food> {
     if (!Barcode.safeParse(ref).success) throw new ProblemException('bad_request');
     const barcode = normaliseBarcode(ref);
-    const cached = await read((tx) => findOffProduct(tx, barcode, locale));
+    const cached = await read((tx, locale) => findOffProduct(tx, barcode, locale));
     if (cached !== undefined && Date.now() - cached.syncedAt.getTime() < OFF_MAX_AGE_MS) return cached.food;
     let product: Record<string, unknown> | null;
     try {
@@ -99,7 +118,7 @@ export class FoodsController {
       throw new ProblemException('not_found');
     }
     // Stored under the barcode asked for; OFF may spell it differently (e.g. without the leading zeros).
-    const stored = await read(async (tx) => {
+    const stored = await read(async (tx, locale) => {
       await tx.execute(sql`select app.off_upsert_products(${JSON.stringify([{ ...product, code: barcode }])}::jsonb)`);
       return findOffProduct(tx, barcode, locale);
     });

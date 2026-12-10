@@ -105,6 +105,21 @@ node packages/db/scripts/import-exercises.mjs supabase/migrations/<that file>.sq
 The script refuses a download whose hash differs and any exercise without a German name. Its SQL upserts by `slug`,
 so a newer dataset version (bump `COMMIT` and `SHA256` in the script) becomes a new migration; never edit a merged one.
 
+## Dedicated food catalog
+
+The local Compose and Dokploy stacks keep BLS and OFF in their own Postgres, on a private network with a persistent
+`food-catalog-data` volume. The one-shot `food-catalog-migrate` service applies the catalog SQL from
+`supabase/migrations` before the API and worker start. Add new catalog migrations to the provisioner's list in
+[`apps/api/src/foods/provision.ts`](../../apps/api/src/foods/provision.ts) so both databases use the same schema.
+With no `FOOD_CATALOG_DATABASE_URL`, API and worker processes use the catalog in `DATABASE_URL`, including
+`pnpm dev` and the Supabase fixtures.
+
+Run imports against the dedicated catalog's bootstrap role `food_catalog` when using Compose. It can import both
+datasets. The runtime role `food_catalog_app` has read access and can cache barcode lookups through
+`app.off_upsert_products()`. To import without publishing a database port, generate the SQL locally with each
+importer's `--out` option and stream it into Postgres on the Compose host (see the
+[deploy runbook](../../docs/runbooks/deploy.md#food-catalog)).
+
 ## BLS food dataset
 
 The BLS 4.0 food dataset (`app.bls_*`, task 3.1) is the Bundeslebensmittelschlüssel of the Max Rubner-Institut,
@@ -119,7 +134,7 @@ servings); a complete release also deletes foods it no longer contains. `--unpin
 
 ```sh
 # Operator, once per environment and after a new BLS release (bump XLSX_SHA256 in the script):
-BLS_DATABASE_URL='<direct connection string of the migration role>' node packages/db/scripts/import-bls.mjs --apply
+BLS_DATABASE_URL='<direct connection string of the catalog owner or Supabase migration role>' node packages/db/scripts/import-bls.mjs --apply
 # or write the SQL and apply it with psql -v ON_ERROR_STOP=1 -f bls.sql:
 node packages/db/scripts/import-bls.mjs --out bls.sql
 ```
@@ -161,9 +176,9 @@ alterations that the data-sources page offers under ODbL 4.6). Neither replaces 
   fails on a corrupt or truncated download (gzip checks every member), on more than 1 in 10,000 malformed lines, or
   on a `--sha256` mismatch, and only then writes.
 
-Size: about 1.1 KB per product in Postgres with indexes (measured with 20,000 products), so the default limit of
-50,000 is about 60 MB, which fits the Free plan's 500 MB next to everything else (T13a). On Pro (8 GB) a limit of
-300,000 (about 350 MB) covers nearly all DACH products with nutrition data. The dry run prints the estimate.
+The default cap is 300,000. Pass `--limit all` for every eligible DACH barcode or a lower numeric cap when
+importing into a space-constrained Supabase project. The dry run prints an approximate dataset size. Budget room
+for the compact search index, temporary disk usage and WAL during full imports, which run in one transaction.
 
 The operator runs it, never CI. `--apply` refuses to write without `--sha256`, the expected SHA-256 of the file as
 downloaded, from a source the operator trusts:
@@ -181,7 +196,7 @@ downloaded, from a source the operator trusts:
 # Dry run (default): stream, filter and print what would be imported, with the SHA-256, writing nothing.
 node packages/db/scripts/import-off.mjs --source openfoodfacts-products.jsonl.gz
 # Full import, then each delta file oldest first.
-export OFF_DATABASE_URL='<direct connection string of the migration role>'
+export OFF_DATABASE_URL='<direct connection string of the catalog owner or Supabase migration role>'
 node packages/db/scripts/import-off.mjs --source openfoodfacts-products.jsonl.gz --sha256 <hex> --apply
 node packages/db/scripts/import-off.mjs --delta --source openfoodfacts_products_<from>_<to>.json.gz --sha256 <hex> --apply
 ```

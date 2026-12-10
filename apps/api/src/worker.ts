@@ -39,6 +39,7 @@ import { appleTokenRevoker } from './apple/revoke.js';
 import { InvalidEnvError, loadWorkerEnv, type WorkerEnv } from './config/env.js';
 import { runExports } from './data-export/build.js';
 import { captureError, flushErrorTracking, initErrorTracking } from './error-tracking.js';
+import { createFoodCatalogDatabase } from './foods/catalog-database.js';
 import { safeError } from './logging/safe-error.js';
 import { PrivacyLogMismatchError, PrivacyLogUnboundError } from './privacy-log/binding.js';
 import { postgresPrivacyLog } from './privacy-log/log.js';
@@ -81,6 +82,9 @@ const db = createDatabase({
   connectionString: env.DATABASE_URL,
   max: env.DATABASE_POOL_MAX,
   applicationName: 'enduva-worker',
+});
+const catalog = createFoodCatalogDatabase(env.FOOD_CATALOG_DATABASE_URL, (error) => {
+  logger.error({ err: error }, 'idle food catalog client failed');
 });
 const pool = db.$client;
 pool.on('error', (error) => {
@@ -319,7 +323,7 @@ if (aiModels !== undefined) {
 const RECOGNITION_INTERVAL_MS = 3_000;
 let recognitionTimer: NodeJS.Timeout | undefined;
 if (aiModels !== undefined) {
-  const recognitionDeps = { db, models: aiModels, storage: streamStorage };
+  const recognitionDeps = { db, catalog, models: aiModels, storage: streamStorage };
   let running = false;
   const recognize = async (): Promise<void> => {
     if (running) return;
@@ -451,7 +455,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     clearInterval(hevyTimer);
     void boss
       .stop()
-      .then(() => pool.end())
+      .then(() => Promise.all([pool.end(), catalog?.$client.end()]))
       .then(flushErrorTracking)
       .then(() => process.exit(0));
   });

@@ -97,6 +97,8 @@ its environment and its domains, with DNS already resolving. To set it up from s
    | `APPLE_SIGNIN_P8` | That key's `.p8` PEM, **base64-encoded** (`base64 -i AuthKey_<key id>.p8`). API (redeems Apple codes) and worker (revokes Apple tokens on account deletion). The owner owns the key |
    | `APPLE_TOKEN_ENCRYPTION_KEY` | 32 random bytes, base64 (`openssl rand -base64 32`): encrypts the stored Apple refresh tokens. API and worker. Losing it only means stored tokens can't be revoked any more (users re-authenticate on deletion); never rotate it without re-encrypting |
    | `HEVY_KEY_ENCRYPTION_KEY` | Optional. 32 random bytes, base64 (`openssl rand -base64 32`): encrypts the users' stored Hevy API keys (Hevy sync, #293). API and worker. Empty turns the Hevy sync off (connecting answers `503 hevy_unavailable`). Losing it means every user has to reconnect Hevy; never rotate it without re-encrypting |
+   | `FOOD_CATALOG_DB_PASSWORD` | Required. Dedicated catalog bootstrap password, used by Postgres and the one-shot `food-catalog-migrate`. Use a random URL-safe value (`openssl rand -hex 32`). Postgres keeps the initial value on its volume. Change the database role password as well if rotating it |
+   | `FOOD_CATALOG_APP_PASSWORD` | Required. Separate random URL-safe password for the least-privilege catalog login used by the API and worker. The provisioner sets it on each deploy |
    | `PRIVACY_LOG_DB_PASSWORD` | Owner password of the stack's own `privacy-log` Postgres (privacy event log, [ADR-0007](../adr/0007-privacy-event-log.md)), used only by the one-shot `privacy-log-migrate`: a long random value without URL-reserved characters (`openssl rand -hex 32`). Set once, before the first deploy that has the service; Postgres keeps the first value, so changing it later needs `ALTER ROLE` inside the container too |
    | `PRIVACY_LOG_APP_PASSWORD` | Password of the log's runtime role `privacy_log_app` (INSERT and SELECT only), used by the API and the worker. Same format (`openssl rand -hex 32`), different from the owner password. `privacy-log-migrate` sets it on every deploy, so rotating it is a redeploy |
    | `COMPOSE_PROFILES` | `privacy-log`: starts the privacy event log's Postgres and its one-shot `privacy-log-migrate` ([ADR-0007 → Modes](../adr/0007-privacy-event-log.md#modes)). Leave it out only together with `PRIVACY_LOG_ENABLED=false`: an enabled API without its log refuses to start (missing password) or isn't ready (`503 privacy_log_unavailable`), which fails the deploy's smoke test |
@@ -221,6 +223,33 @@ passed, and the setup above is complete.
 4. Open the failed run and choose **Re-run all jobs**. The verifier checks the same SHA against the history that
    now exists. The gate passes, `db push` has nothing left to apply, and the deploy and smoke tests go green.
 5. Comment in #20 with the run link.
+
+## Food catalog
+
+Set both catalog passwords in Dokploy before deploying this stack. The API and worker connect using
+`FOOD_CATALOG_DATABASE_URL` as `food_catalog_app`. The catalog has its own persistent volume and internal network.
+Provisioning prepares the schema before either process starts. On first deploy, the catalog is empty until the
+operator imports the datasets. Existing catalog rows in Supabase remain available to processes that run without
+`FOOD_CATALOG_DATABASE_URL`. Newly scanned barcodes are cached on the database the API is configured to use.
+
+Generate the import SQL on an operator machine with the repository dependencies installed. Verify and pin the OFF
+snapshot's digest as described in the [database README](../../packages/db/README.md#open-food-facts-dataset).
+
+```sh
+node packages/db/scripts/import-bls.mjs --out bls.sql
+node packages/db/scripts/import-off.mjs --source openfoodfacts-products.jsonl.gz --sha256 <hex> --limit all --out off.sql
+```
+
+On the Dokploy host, use the running stack's `food-catalog` container name. Run the imports after
+`food-catalog-migrate` succeeds. The local Compose stack can use the same commands with its own container name.
+
+```sh
+docker exec -i <food-catalog-container> psql -U food_catalog -d food_catalog -v ON_ERROR_STOP=1 -q < bls.sql
+docker exec -i <food-catalog-container> psql -U food_catalog -d food_catalog -v ON_ERROR_STOP=1 -q < off.sql
+```
+
+For repeat imports and OFF deltas, follow the database README. Keep the catalog volume across redeploys. The
+upstream imports can rebuild the dataset. Back up the volume if you also need to preserve the barcode cache.
 
 ## Changing the stack
 

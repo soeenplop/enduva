@@ -2,8 +2,9 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { HealthStatus } from '@enduva/contracts';
 import type { Database } from '@enduva/db';
 
-import { API_LOGIN } from '../config/env.js';
+import { API_LOGIN, FOOD_CATALOG_ROLE } from '../config/env.js';
 import { DATABASE } from '../db/database.js';
+import { FOOD_CATALOG_DATABASE } from '../foods/catalog-database.js';
 import { PrivacyLogMismatchError, PrivacyLogUnboundError } from '../privacy-log/binding.js';
 import { PRIVACY_LOG, PRIVACY_LOG_DISABLED, type PrivacyLogProvider } from '../privacy-log/privacy-log.module.js';
 import { ProblemException } from '../problem/problem.js';
@@ -17,6 +18,7 @@ export class HealthService {
 
   constructor(
     @Inject(DATABASE) private readonly db: Database,
+    @Inject(FOOD_CATALOG_DATABASE) private readonly catalog: Database | undefined,
     @Inject(PRIVACY_LOG) private readonly privacyLog: PrivacyLogProvider,
   ) {}
 
@@ -38,7 +40,7 @@ export class HealthService {
    * query's `query_timeout` a stalled query, whose client is then destroyed rather than returned to the pool.
    */
   async ready(): Promise<HealthStatus> {
-    this.probe ??= this.currentLogin().finally(() => {
+    this.probe ??= this.checkDatabases().finally(() => {
       this.probe = undefined;
     });
     let timer: NodeJS.Timeout | undefined;
@@ -116,6 +118,27 @@ export class HealthService {
       client.off('error', onError);
       client.release(failed);
     }
+  }
+
+  private async checkDatabases(): Promise<unknown> {
+    const login = await this.currentLogin();
+    if (login === API_LOGIN) await this.checkCatalog();
+    return login;
+  }
+
+  private async checkCatalog(): Promise<void> {
+    if (this.catalog === undefined) return;
+    const query = {
+      text: `select current_user as login, (select search_compact from app.off_translations limit 1)`,
+      query_timeout: READINESS_TIMEOUT_MS,
+    };
+    try {
+      const { rows } = await this.catalog.$client.query<{ login: string }>(query);
+      if (rows[0]?.login === FOOD_CATALOG_ROLE) return;
+    } catch {
+      // Connection error details can quote credentials.
+    }
+    throw new Error('dedicated food catalog unavailable');
   }
 
   private async currentLogin(): Promise<unknown> {

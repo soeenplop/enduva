@@ -30,19 +30,54 @@ x-api-env: &api-env
   # `PRIVACY_LOG_ENABLED=false docker compose … up` runs the API without the log (ADR-0007 → Modes).
   PRIVACY_LOG_ENABLED: ${PRIVACY_LOG_ENABLED:-true}
   PRIVACY_LOG_DATABASE_URL: postgresql://privacy_log_app:enduva-local-privacy-log-app@privacy-log:5432/privacy_log
+  FOOD_CATALOG_DATABASE_URL: postgresql://food_catalog_app:enduva-local-food-catalog-app@food-catalog:5432/food_catalog
 
 services:
   api:
     build: { <<: *build, target: api }
+    networks: [default, catalog]
     image: ${API_IMAGE:-enduva-api:local}
     <<: *host-gateway
     environment: *api-env
     ports:
       - 127.0.0.1:3000:3000
     depends_on:
+      food-catalog-migrate:
+        condition: service_completed_successfully
       privacy-log-migrate:
         condition: service_completed_successfully
     restart: unless-stopped
+
+  # BLS and Open Food Facts on a private stack network. This database holds shared catalog data.
+  food-catalog:
+    image: 'postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
+    networks: [catalog]
+    environment:
+      POSTGRES_USER: food_catalog
+      POSTGRES_DB: food_catalog
+      POSTGRES_PASSWORD: enduva-local-food-catalog
+    volumes:
+      - food-catalog-data:/var/lib/postgresql
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, food_catalog, -d, food_catalog]
+      interval: 5s
+      retries: 12
+    restart: unless-stopped
+
+  # Applies catalog migrations and grants its runtime role before the API and worker start.
+  food-catalog-migrate:
+    image: ${API_IMAGE:-enduva-api:local}
+    networks: [catalog]
+    command: [--enable-source-maps, dist/food-catalog-provision.js]
+    environment:
+      FOOD_CATALOG_OWNER_URL: postgresql://food_catalog:enduva-local-food-catalog@food-catalog:5432/food_catalog
+      FOOD_CATALOG_APP_PASSWORD: enduva-local-food-catalog-app
+    depends_on:
+      food-catalog:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    restart: 'no'
 
   # Privacy event log (ADR-0007): its own Postgres, outside the Supabase database, as in production.
   privacy-log:
@@ -103,8 +138,11 @@ services:
   # pg-boss over the direct port as the worker login: the local pooler runs in transaction mode, and the worker
   # needs a session (apps/api README, Worker). Hosted, it uses the session pooler.
   worker:
+    networks: [default, catalog]
     image: ${API_IMAGE:-enduva-api:local}
     depends_on:
+      food-catalog-migrate:
+        condition: service_completed_successfully
       api:
         condition: service_started
     <<: *host-gateway
@@ -114,6 +152,7 @@ services:
       DATABASE_URL: postgresql://enduva_worker_login:enduva-local-worker@host.docker.internal:54322/postgres
       PRIVACY_LOG_ENABLED: ${PRIVACY_LOG_ENABLED:-true}
       PRIVACY_LOG_DATABASE_URL: postgresql://privacy_log_app:enduva-local-privacy-log-app@privacy-log:5432/privacy_log
+      FOOD_CATALOG_DATABASE_URL: postgresql://food_catalog_app:enduva-local-food-catalog-app@food-catalog:5432/food_catalog
     command: [--enable-source-maps, dist/worker.js]
     healthcheck:
       disable: true
@@ -156,3 +195,10 @@ services:
     ports:
       - 127.0.0.1:3003:8080
     restart: unless-stopped
+
+volumes:
+  food-catalog-data:
+
+networks:
+  catalog:
+    internal: true
