@@ -607,7 +607,10 @@ describe.skipIf(stack === undefined)('auth pages', () => {
     for (const path of ['/sign-in', '/sign-up', '/auth/confirm?token_hash=x']) {
       await page.goto(origin + path);
       if (path === '/sign-in' || path === '/sign-up') {
-        await page.locator('iframe[src^="https://challenges.cloudflare.com/"]').waitFor({ timeout: 20_000 });
+        await expect
+          .poll(() => page.locator('button[type="submit"]').first().isEnabled(), { timeout: 20_000 })
+          .toBe(true);
+        expect(await page.locator('input[name="cf-turnstile-response"]').count(), path).toBe(1);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320);
     }
