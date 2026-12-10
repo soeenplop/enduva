@@ -154,7 +154,11 @@ export async function runHevySync(
     // what changed meanwhile, deletes of workouts imported by an earlier, failed attempt included.
     const since = read.imported ? read.since! : await step(run, (tx) => checkpoint(tx, startedAt));
     if (!read.imported) await importAll(run, api);
-    await syncEvents(run, api, new Date(since));
+    const events = await readEvents(run, api, new Date(since));
+    // A deletion can shift an unchanged workout into a page already read, leaving no event for that workout.
+    // Rescan once before applying the events, with the same per-page lock and deadline as the first pass.
+    if (!read.imported && events.some((event) => event.type === 'deleted')) await importAll(run, api);
+    await applyEvents(run, api, events);
     await step(run, (tx) =>
       tx.execute(
         sql`update app.hevy_connections set imported_at = coalesce(imported_at, now()), synced_at = now(),
@@ -199,7 +203,7 @@ async function importAll(run: Run, api: StepApi): Promise<void> {
 }
 
 /** The changes since `since`, oldest first, so a workout's latest event wins. */
-async function syncEvents(run: Run, api: StepApi, since: Date): Promise<void> {
+async function readEvents(run: Run, api: StepApi, since: Date): Promise<HevyWorkoutEvent[]> {
   const events: HevyWorkoutEvent[] = [];
   for (let page = 1; ; page++) {
     const result = await hevyStep(run, api, (_tx, client) =>
@@ -208,7 +212,10 @@ async function syncEvents(run: Run, api: StepApi, since: Date): Promise<void> {
     events.push(...result.events);
     if (page >= result.page_count) break;
   }
-  events.reverse();
+  return events.reverse();
+}
+
+async function applyEvents(run: Run, api: StepApi, events: readonly HevyWorkoutEvent[]): Promise<void> {
   const exercises = new Map<string, string>();
   for (let i = 0; i < events.length; i += 10)
     await hevyStep(run, api, async (tx, client) => {

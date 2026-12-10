@@ -262,6 +262,26 @@ describe.skipIf(auth === undefined)('Hevy sync job (e2e, local Supabase, fake He
   const paths = () => hevy.calls.map((c) => c.path);
   const tick = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+  it('imports an unchanged workout shifted onto page one by a deletion during the initial import', async () => {
+    const userId = await connectedUser();
+    const older = olderWorkouts(10);
+    hevy.workouts = [PUSH, CORE, ...older];
+    hevy.onRequest = (path) => {
+      if (path !== PAGE_2) return;
+      hevy.onRequest = undefined;
+      // Removing Core moves Older 8 from page two to page one without changing the page count.
+      hevy.workouts = [PUSH, ...older];
+      const now = new Date().toISOString();
+      hevy.events = [{ at: now, event: { type: 'deleted', id: CORE['id'], deleted_at: now } }];
+    };
+
+    expect(await runHevySync(deps, { userId })).toBe('imported');
+    const workouts = await imported(userId);
+    expect(workouts.filter((w) => w.live).map((w) => w.hevy_id)).toEqual(hevy.workouts.map((w) => w['id']));
+    expect(workouts.filter((w) => !w.live).map((w) => w.hevy_id)).toEqual([CORE['id']]);
+    expect(paths().filter((path) => path.startsWith('/v1/workouts?'))).toEqual([PAGE_1, PAGE_2, PAGE_1, PAGE_2]);
+  });
+
   it('fetches nothing more once the consent is withdrawn, which waits for the page in flight', async () => {
     const userId = await connectedUser();
     hevy.workouts = [PUSH, CORE, ...olderWorkouts(10)];
