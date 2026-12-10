@@ -234,20 +234,59 @@ private let baseStart = Date(timeIntervalSince1970: 1_800_000_000)
 
     @Test func readsExistingRemoteStreamMetadataFromActivityDetail() async throws {
         let activityId = UUID()
-        let detail =
-            #"{"id":"\#(activityId.uuidString.lowercased())","version":1,"sport":"run","subType":null,"#
-            + #""startedAt":"2026-12-01T10:00:00.000Z","timeZone":"Europe/Berlin","durationS":1800,"movingTimeS":1800,"#
-            + #""distanceM":5000,"elevationGainM":null,"avgHeartRate":150,"maxHeartRate":170,"avgSpeedMps":2.8,"#
-            + #""maxSpeedMps":3.5,"avgCadence":null,"energyKcal":300,"rpe":null,"title":null,"description":null,"#
-            + #""privateNotes":null,"source":"healthkit","externalId":"abc","device":null,"pace":null,"#
-            + #""createdAt":"2026-12-01T10:00:00.000Z","updatedAt":"2026-12-01T10:00:00.000Z","laps":[],"#
-            + #""streams":{"sampleCount":42,"durationS":1800,"channels":["lat","lng","heartRate"],"preview":{},"#
-            + #""routePolyline":"_p~iF~ps|U","splits":[],"updatedAt":"2026-12-01T10:00:00.000Z"}}"#
-        server.answer = (200, detail)
+        server.answer = (200, activityDetail(activityId: activityId, streams: streamMetadata))
         let info = try await transport.existingStreamInfo(activityId: activityId)
         #expect(
             info
                 == RemoteActivityStreamInfo(
                     channels: ["lat", "lng", "heartRate"], sampleCount: 42, hasRoutePolyline: true))
+    }
+}
+
+extension APIActivityStreamTransportTests {
+    @Test func returnsNilWhenMissingStreamHasNoMetadata() async throws {
+        let activityId = UUID()
+        let detailPath = stubMissingStream(activityId: activityId, streams: "null")
+
+        let stream = try await transport.existingStream(activityId: activityId)
+
+        #expect(stream == nil)
+        #expect(server.request?.path == detailPath)
+    }
+
+    @Test func throwsUnavailableWhenMissingStreamStillHasMetadata() async {
+        let activityId = UUID()
+        let detailPath = stubMissingStream(activityId: activityId, streams: streamMetadata)
+
+        await #expect(throws: ActivityStreamUploadError.unavailable) {
+            try await transport.existingStream(activityId: activityId)
+        }
+        #expect(server.request?.path == detailPath)
+    }
+
+    private func stubMissingStream(activityId: UUID, streams: String) -> String {
+        let detailPath = "/v1/activities/\(activityId.uuidString.lowercased())"
+        server.pathAnswers = [
+            detailPath + "/streams": (
+                404, #"{"type":"about:blank","title":"Not Found","status":404,"code":"not_found"}"#
+            ),
+            detailPath: (200, activityDetail(activityId: activityId, streams: streams)),
+        ]
+        return detailPath
+    }
+
+    private var streamMetadata: String {
+        #"{"sampleCount":42,"durationS":1800,"channels":["lat","lng","heartRate"],"preview":{},"#
+            + #""routePolyline":"_p~iF~ps|U","splits":[],"updatedAt":"2026-12-01T10:00:00.000Z"}"#
+    }
+
+    private func activityDetail(activityId: UUID, streams: String) -> String {
+        #"{"id":"\#(activityId.uuidString.lowercased())","version":1,"sport":"run","subType":null,"#
+            + #""startedAt":"2026-12-01T10:00:00.000Z","timeZone":"Europe/Berlin","durationS":1800,"movingTimeS":1800,"#
+            + #""distanceM":5000,"elevationGainM":null,"avgHeartRate":150,"maxHeartRate":170,"avgSpeedMps":2.8,"#
+            + #""maxSpeedMps":3.5,"avgCadence":null,"energyKcal":300,"rpe":null,"title":null,"description":null,"#
+            + #""privateNotes":null,"source":"healthkit","externalId":"abc","device":null,"pace":null,"#
+            + #""createdAt":"2026-12-01T10:00:00.000Z","updatedAt":"2026-12-01T10:00:00.000Z","laps":[],"#
+            + #""streams":\#(streams)}"#
     }
 }

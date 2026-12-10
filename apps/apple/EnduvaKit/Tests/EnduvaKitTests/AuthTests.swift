@@ -212,6 +212,7 @@ func body(_ request: URLRequest) -> [String: Any] {
 private struct APIStubState {
     var answer: (status: Int, body: String) = (200, "")
     var answers: [String: (status: Int, body: String)] = [:]
+    var pathAnswers: [String: (status: Int, body: String)] = [:]
     var delays: [String: TimeInterval] = [:]
     var gates: [String: APIStub.Gate] = [:]
     var request: APIStub.Recorded?
@@ -245,6 +246,11 @@ final class APIStub: URLProtocol, @unchecked Sendable {
             get { lock.withLock { state.answers } }
             set { lock.withLock { state.answers = newValue } }
         }
+        /// Answers for individual request paths, taking precedence over method and default answers.
+        var pathAnswers: [String: (status: Int, body: String)] {
+            get { lock.withLock { state.pathAnswers } }
+            set { lock.withLock { state.pathAnswers = newValue } }
+        }
         /// How long a GET answer is held back.
         var delays: [String: TimeInterval] {
             get { lock.withLock { state.delays } }
@@ -273,10 +279,12 @@ final class APIStub: URLProtocol, @unchecked Sendable {
             _ request: URLRequest
         ) -> (answer: (status: Int, body: String), hold: (delay: TimeInterval, gate: Gate?)) {
             let method = request.httpMethod ?? ""
+            let path = request.url?.path ?? ""
             return lock.withLock {
                 state.authorization = request.value(forHTTPHeaderField: "Authorization")
-                state.request = Recorded(method: method, path: request.url?.path ?? "", body: APIStub.json(request))
-                return (state.answers[method] ?? state.answer, (state.delays[method] ?? 0, state.gates[method]))
+                state.request = Recorded(method: method, path: path, body: APIStub.json(request))
+                let answer = state.pathAnswers[path] ?? state.answers[method] ?? state.answer
+                return (answer, (state.delays[method] ?? 0, state.gates[method]))
             }
         }
     }
