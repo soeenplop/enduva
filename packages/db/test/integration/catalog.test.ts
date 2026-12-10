@@ -358,6 +358,17 @@ describe('schema app', () => {
     ]);
   });
 
+  it('grants both catalog readers the immutable compact helper', async () => {
+    const rows = await query(
+      sql`select p.provolatile as volatility,
+                 has_function_privilege('enduva_api', p.oid, 'execute') as api,
+                 has_function_privilege('enduva_worker', p.oid, 'execute') as worker,
+                 app.food_search_compact('Tafel-Meerrettich Kräuter') as compact
+          from pg_proc p where p.oid = 'app.food_search_compact(text)'::regprocedure`,
+    );
+    expect(rows).toEqual([{ volatility: 'i', api: true, worker: true, compact: 'tafelmeerrettichkrauter' }]);
+  });
+
   it('grants nothing to PUBLIC or a Data API role, on tables, columns, functions or the schema', async () => {
     const rows = await query(
       sql`with grants as (

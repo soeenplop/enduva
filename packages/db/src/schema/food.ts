@@ -187,10 +187,12 @@ export const offTranslations = app.table(
     locale: text('locale', { enum: foodLocales }).notNull(),
     name: text('name').notNull(),
     searchKey: text('search_key').notNull(),
+    searchCompact: text('search_compact').notNull(),
   },
   (t) => [
     primaryKey({ columns: [t.barcode, t.locale] }),
     index('off_translations_search_key_trgm_idx').using('gin', sql`search_key extensions.gin_trgm_ops`),
+    index('off_translations_search_compact_trgm_idx').using('gin', sql`search_compact extensions.gin_trgm_ops`),
     check('off_translations_locale_check', sql`${t.locale} in (${inList(foodLocales)})`),
     check('off_translations_name_check', sql`length(btrim(${t.name})) between 1 and 200 and length(${t.name}) <= 200`),
     check('off_translations_search_key_check', sql`length(${t.searchKey}) <= 400`),

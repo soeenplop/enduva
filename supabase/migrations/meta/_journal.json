@@ -652,6 +652,20 @@
       "when": 1796874086525,
       "tag": "20261210034126_hevy_webhook_generation",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1796902484554,
+      "tag": "20261210113444_food_search_compact",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1796902485595,
+      "tag": "20261210113445_off_search_compact",
+      "breakpoints": true
     }
   ]
 }

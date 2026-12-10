@@ -9,8 +9,7 @@
 //   --source <file|url>  JSONL dump or delta file, gzipped or not; default: the full OFF JSONL dump (~14 GB gzipped)
 //   --delta              the source is a delta file: only updates products already stored, adds none, deletes none
 //   --countries <list>   OFF country tags to keep, default germany,austria,switzerland
-//   --limit <n>          full import: keep at most n products, the most scanned first (default 50000, sized for the
-//                        Supabase plan)
+//   --limit <n|all>      full import: keep the n most scanned products (default 300000), or every DACH product
 //   --sha256 <hex>       refuse the file unless its SHA-256 (of the bytes as downloaded) matches; required by --apply
 //
 // The import is idempotent and goes through app.off_import_products(), which normalises OFF data like the API's
@@ -26,7 +25,7 @@ import { createGunzip } from 'node:zlib';
 export const SOURCE_URL = 'https://static.openfoodfacts.org/data/openfoodfacts-products.jsonl.gz';
 export const USER_AGENT = 'Enduva/1.0 (https://enduva.de) food catalog import';
 export const DEFAULT_COUNTRIES = ['germany', 'austria', 'switzerland'];
-export const DEFAULT_LIMIT = 50_000;
+export const DEFAULT_LIMIT = 300_000;
 /** Products per app.off_import_products() call (its maximum is 1000). */
 export const BATCH = 1000;
 /** Measured bytes per imported product in Postgres, tables and indexes (README.md → size). */
@@ -147,10 +146,13 @@ export class TopProducts {
   add({ product, scans }) {
     const line = { product, scans, completeness: Number(product.completeness) || 0 };
     const previous = this.#byCode.get(product.code);
-    const entry = previous && rank(previous, line) < 0 ? { ...previous, product } : line;
-    if (previous) this.#items[this.#items.indexOf(previous)] = entry;
-    else this.#items.push(entry);
-    this.#byCode.set(product.code, entry);
+    if (previous) {
+      if (rank(previous, line) >= 0) Object.assign(previous, line);
+      else previous.product = product;
+      return;
+    }
+    this.#items.push(line);
+    this.#byCode.set(product.code, line);
     if (this.#items.length >= this.limit * 2) this.#cut();
   }
   #cut() {
@@ -265,6 +267,13 @@ export function toSql(products, { delta = false } = {}) {
 
 const megabytes = (bytes) => `${Math.round(bytes / 1e6)} MB`;
 
+export function parseLimit(value) {
+  if (value === 'all') return Infinity;
+  const limit = Number(value ?? DEFAULT_LIMIT);
+  if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('--limit must be a positive integer or all');
+  return limit;
+}
+
 async function main(args) {
   const option = (name) => {
     const index = args.indexOf(name);
@@ -276,8 +285,7 @@ async function main(args) {
   if (out && apply) throw new Error('usage: import-off.mjs [--out <file.sql> | --apply] [--source <file|url>] …');
   const source = option('--source') ?? SOURCE_URL;
   const countries = (option('--countries') ?? DEFAULT_COUNTRIES.join(',')).split(',').map((c) => c.trim());
-  const limit = delta ? Infinity : Number(option('--limit') ?? DEFAULT_LIMIT);
-  if (!delta && (!Number.isInteger(limit) || limit < 1)) throw new Error('--limit must be a positive integer');
+  const limit = delta ? Infinity : parseLimit(option('--limit'));
   const expected = option('--sha256')?.toLowerCase();
   if (apply && !/^[0-9a-f]{64}$/.test(expected ?? ''))
     throw new Error('--apply needs --sha256 <hex>, the expected SHA-256 of the source (README.md → DACH import)');

@@ -17,6 +17,7 @@ export const NUTRIENTS: readonly string[];
 export const PRUNE: readonly string[];
 export function validNutrient(key: string, value: unknown): boolean;
 export function canonicalBarcode(code: string): string;
+export function parseLimit(value: string | undefined): number;
 export function sourceLabel(source: string): string;
 export function pick(product: unknown, countries: Set<string>): Picked | undefined;
 export class TopProducts {
