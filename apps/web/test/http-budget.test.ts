@@ -1,6 +1,6 @@
 // The auth cookies' worst case through the production HTTP entry point (server.mjs on Node, after `pnpm build`):
-// the fixed cookie set at its largest must fit Node's request-header limit with room to spare, so a browser in any
-// state still reaches the app. A header over the limit is shown to be refused, so the check is real.
+// Exercise the normal two-token budget and an overlap with delayed refresh cookies. The HTTP server still has
+// a finite header limit if enough distinct generations return responses before inactive cookies can be pruned.
 import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { request } from 'node:http';
@@ -60,19 +60,30 @@ function get(path: string, cookie: string): Promise<{ status: number }> {
 const filled = (name: string, bytes: number) => `${name}=${'x'.repeat(bytes - name.length - 1)}`;
 
 describe('auth cookie budget over HTTP', () => {
-  it('serves a browser holding every auth cookie at its largest', async () => {
-    const loginId = 'AAAAAAAAAAAAAAAA';
-    const cookie = [
-      `__Host-enduva-login=a.${loginId}`,
-      filled('__Host-enduva-session-a', SLOT_MAX_BYTES),
-      filled('__Host-enduva-session-b', SLOT_MAX_BYTES),
-      `__Host-enduva-ended-a=${loginId}.local`,
-      `__Host-enduva-ended-b=${loginId}.revoked`,
-      // The ten-minute Google sign-in state and the locale, the other cookies the app sets.
-      filled('__Host-enduva-oauth', 200),
-      'enduva-locale=de',
-    ].join('; ');
+  const loginId = 'AAAAAAAAAAAAAAAA';
+  const base = [
+    `__Host-enduva-login=a.${loginId}`,
+    filled('__Host-enduva-session-a', SLOT_MAX_BYTES),
+    filled(`__Host-enduva-refresh-${loginId}`, SLOT_MAX_BYTES),
+    `__Host-enduva-ended-${loginId}=local`,
+    // The ten-minute OAuth state and the locale, the other cookies the app sets.
+    filled('__Host-enduva-oauth', 200),
+    'enduva-locale=de',
+  ];
+
+  it('serves the active generation at its largest in under 8 KiB', async () => {
+    const cookie = base.join('; ');
     expect(Buffer.byteLength(cookie)).toBeLessThan(8 * 1024);
+    expect((await get('/', cookie)).status).toBe(200);
+  });
+
+  it('accepts a second full slot and a late refresh cookie within the HTTP header limit', async () => {
+    const cookie = [
+      ...base,
+      filled('__Host-enduva-session-b', SLOT_MAX_BYTES),
+      filled('__Host-enduva-refresh-BBBBBBBBBBBBBBBB', SLOT_MAX_BYTES),
+    ].join('; ');
+    expect(Buffer.byteLength(cookie)).toBeLessThan(16 * 1024);
     expect((await get('/', cookie)).status).toBe(200);
   });
 

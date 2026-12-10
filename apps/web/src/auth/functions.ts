@@ -19,16 +19,6 @@ export type { AuthError, AuthOutcome } from './outcomes';
  * Sign-in). What the browser learns from Auth's answers is decided in ./outcomes: never whether an account exists.
  */
 
-/** Ends a session Auth created but that won't be kept (too large for its cookie, or the wrong account). */
-async function endAtAuth(session: gotrue.AuthSession, reason: string): Promise<void> {
-  await gotrue.signOut(session.accessToken).then(
-    (ended) => {
-      if (!ended.ok) console.error(`Ending the ${reason} session failed`, ended.status, ended.code);
-    },
-    (error: unknown) => console.error(`Ending the ${reason} session failed`, error),
-  );
-}
-
 /**
  * Starts the login in the profile's language, or ends the new session at Auth if its cookie would be too large
  * (false).
@@ -38,7 +28,7 @@ async function keepLogin(session: gotrue.AuthSession): Promise<boolean> {
     await applyProfileLocale(session.accessToken);
     return true;
   }
-  await endAtAuth(session, 'oversized');
+  await gotrue.endUnusedSession(session, 'oversized');
   return false;
 }
 
@@ -129,7 +119,7 @@ export const confirmEmail = createServerFn({ method: 'POST' })
         if (email.toLowerCase() !== data.email.toLowerCase()) {
           // The link is spent either way; the session it created is ended rather than left unused. The browser keeps
           // its current login whatever Auth answers.
-          await endAtAuth(session, 'mismatched');
+          await gotrue.endUnusedSession(session, 'mismatched');
           return { ok: false, error: 'email_mismatch' };
         }
         return (await keepLogin(session)) ? ok : fail('unavailable');
@@ -145,9 +135,8 @@ export const startOAuthSignIn = createServerFn({ method: 'POST' })
   .handler(({ data }) => ({ url: beginOAuth(data.provider, data.redirect) }));
 
 /**
- * Signs out. The cookies go in every case; `revoked` says whether Auth confirmed it ended the session. If it didn't
- * (Auth down, or the session could no longer be refreshed), tokens issued to it stay valid at the API until their
- * expiry (at most an hour), and the page tells the user so.
+ * Signs out locally even when Auth can't confirm revocation. In that case the server-side session may remain
+ * active beyond the expiry of its current access token.
  */
 export const signOut = createServerFn({ method: 'POST' })
   .middleware([sessionMiddleware])

@@ -3,7 +3,7 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 /** An unsigned token with `sub` and `email`; the web server only reads them for display. */
 const jwt = (email: string) =>
@@ -12,6 +12,7 @@ const encode = (tokens: [string, string, number]) => Buffer.from(JSON.stringify(
 const VERIFIER = 'v'.repeat(43);
 const LOGIN_A = 'AAAAAAAAAAAAAAAA';
 const LOGIN_B = 'BBBBBBBBBBBBBBBB';
+const LOGIN_C = 'CCCCCCCCCCCCCCCC';
 
 /** A browser's cookie jar for this origin, applying responses' `Set-Cookie` the way a browser does. */
 class Jar {
@@ -61,6 +62,13 @@ const stub = createServer((req, res) => {
       return body['code_verifier'] === VERIFIER
         ? json(200, { access_token: 'a.b.c', refresh_token: 'refresh-1', expires_at: 4_102_444_800 })
         : json(400, { error_code: 'bad_code_verifier' });
+    if (req.url === '/auth/v1/token?grant_type=pkce' && body['auth_code'] === 'oversized-code')
+      return json(200, {
+        access_token: `e30.${'x'.repeat(4000)}.sig`,
+        refresh_token: 'oversized-refresh',
+        expires_at: 4_102_444_800,
+      });
+    if (req.url === '/auth/v1/logout?scope=local') return json(503, { error_code: 'logout_unavailable' });
     if (req.url === '/auth/v1/token?grant_type=refresh_token') {
       return void refreshGate.then(() => {
         if (body['refresh_token'] === 'refresh-ok')
@@ -129,6 +137,23 @@ describe('OAuth callback', () => {
       expect(line).toMatch(/; Path=\/; HttpOnly; Secure; SameSite=Lax/i);
     // The PKCE state is spent.
     expect(jar.cookies.has('__Host-enduva-oauth')).toBe(false);
+  });
+
+  it('logs a failed Auth cleanup after rejecting an oversized Google session', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const before = calls.length;
+      const res = await callback('?code=oversized-code', oauthState('/profile'));
+      expect(res.headers.get('location')).toBe('https://app.example/sign-in?error=oauth');
+      expect(res.headers.getSetCookie().some((c) => c.startsWith('__Host-enduva-login='))).toBe(false);
+      expect(calls.slice(before).map((call) => call.path)).toEqual([
+        '/auth/v1/token?grant_type=pkce',
+        '/auth/v1/logout?scope=local',
+      ]);
+      expect(logged).toHaveBeenCalledWith('Ending the oversized OAuth session failed', 503, 'logout_unavailable');
+    } finally {
+      logged.mockRestore();
+    }
   });
 
   it('keeps the fixed cookie set however many sign-ins overlap', async () => {
@@ -233,10 +258,10 @@ describe('session cookies', () => {
     expect(res.status).toBe(200);
     expect(await res.text()).toContain('Sign in');
     jar.apply(res);
-    expect(jar.cookies.has('__Host-enduva-session-a')).toBe(false);
+    expect(jar.cookies.get(`__Host-enduva-refresh-${LOGIN_A}`)).toBe('dropped');
   });
 
-  it('refreshes an expiring session once per request and stores the new tokens in the same slot', async () => {
+  it('refreshes an expiring session once per request and stores the new tokens under the login ID', async () => {
     const jar = signedIn(LOGIN_A, expiring('refresh-ok'));
     const before = calls.length;
     const res = await page(jar);
@@ -245,18 +270,18 @@ describe('session cookies', () => {
     const set = res.headers.getSetCookie();
     expect(set).toHaveLength(1);
     expect(set[0]).toMatch(
-      /^__Host-enduva-session-a=A{16}\.[^;]+; Max-Age=2592000; Path=\/; HttpOnly; Secure; SameSite=Lax/i,
+      /^__Host-enduva-refresh-A{16}=[^;]+; Max-Age=2592000; Path=\/; HttpOnly; Secure; SameSite=Lax/i,
     );
     jar.apply(res);
-    expect(jar.cookies.get('__Host-enduva-session-a')).toBe(
-      `${LOGIN_A}.${encode([jwt('fresh@example.com'), 'refresh-2', 4_102_444_800])}`,
+    expect(jar.cookies.get(`__Host-enduva-refresh-${LOGIN_A}`)).toBe(
+      encode([jwt('fresh@example.com'), 'refresh-2', 4_102_444_800]),
     );
   });
 
   it('ends the login when Auth refuses the refresh token', async () => {
     const jar = signedIn(LOGIN_A, expiring('refresh-revoked'));
     jar.apply(await page(jar));
-    expect(jar.cookies.has('__Host-enduva-session-a')).toBe(false);
+    expect(jar.cookies.get(`__Host-enduva-refresh-${LOGIN_A}`)).toBe('dropped');
   });
 
   it('keeps the session through an Auth outage', async () => {
@@ -265,23 +290,32 @@ describe('session cookies', () => {
   });
 
   it.each([
-    ['a refresh', 'refresh-ok'],
-    ['a refused refresh', 'refresh-revoked'],
-  ])('lets a late %s leave a newer login alone', async (_, refreshToken) => {
-    // Tab 1 is still refreshing login A (slot a) when tab 2 signs in as B, which takes slot b.
+    ['refresh', 'refresh-ok'],
+    ['refused refresh', 'refresh-revoked'],
+  ])('keeps a newer login active in the reused slot after a late %s', async (_, refreshToken) => {
     let release = () => {};
     refreshGate = new Promise((resolve) => (release = resolve));
     const jar = signedIn(LOGIN_A, expiring(refreshToken));
+    const before = calls.length;
     const late = page(jar);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    const sessionB = `${LOGIN_B}.${encode([jwt('b@example.com'), 'refresh-b', 4_102_444_800])}`;
-    jar.cookies.set('__Host-enduva-login', `b.${LOGIN_B}`);
-    jar.cookies.set('__Host-enduva-session-b', sessionB);
-    release();
-    jar.apply(await late);
-    refreshGate = Promise.resolve();
-    expect(jar.cookies.get('__Host-enduva-login')).toBe(`b.${LOGIN_B}`);
-    expect(jar.cookies.get('__Host-enduva-session-b')).toBe(sessionB);
+    try {
+      await expect.poll(() => calls[before]?.body['refresh_token']).toBe(refreshToken);
+      // B signed in to b, then C signed in to a while A's request was in flight.
+      const current = signedIn(LOGIN_C, [jwt('c@example.com'), 'refresh-c', 4_102_444_800]);
+      const slot = current.cookies.get('__Host-enduva-session-a');
+      release();
+      current.apply(await late);
+      expect(current.cookies.get('__Host-enduva-login')).toBe(`a.${LOGIN_C}`);
+      expect(current.cookies.get('__Host-enduva-session-a')).toBe(slot);
+      const res = await page(current);
+      expect(await res.text()).toContain('c@example.com');
+      current.apply(res);
+      expect(current.cookies.has(`__Host-enduva-refresh-${LOGIN_A}`)).toBe(false);
+    } finally {
+      release();
+      await late;
+      refreshGate = Promise.resolve();
+    }
   });
 
   it.each([
@@ -290,31 +324,24 @@ describe('session cookies', () => {
   ])('keeps a signed-out login dead when a late refresh wrote it back (%s)', async (_, tokens) => {
     // Sign-out of A marked it ended; a refresh of A that answered afterwards stored A's tokens again.
     const jar = signedIn(LOGIN_A, tokens);
-    jar.cookies.set('__Host-enduva-ended-a', `${LOGIN_A}.local`);
+    jar.cookies.delete('__Host-enduva-session-a');
+    jar.cookies.set(`__Host-enduva-refresh-${LOGIN_A}`, encode(tokens));
+    jar.cookies.set(`__Host-enduva-ended-${LOGIN_A}`, 'local');
     const before = calls.length;
     jar.apply(await page(jar));
     expect(calls.length).toBe(before);
-    expect(jar.cookies.has('__Host-enduva-session-a')).toBe(false);
-    expect(jar.cookies.get('__Host-enduva-ended-a')).toBe(`${LOGIN_A}.local`);
+    expect(jar.cookies.has(`__Host-enduva-refresh-${LOGIN_A}`)).toBe(false);
+    expect(jar.cookies.get(`__Host-enduva-ended-${LOGIN_A}`)).toBe('local');
   });
 
-  it("keeps a newer login's local sign-out when an older sign-out answers late", async () => {
-    // A (slot a) signs out; before that answer lands, B signs in (slot b) and signs out locally. A late refresh of B
-    // even put B's tokens back. Then A's sign-out answer arrives: it deletes slot a and marks A in slot a's marker.
-    const tokensB = `${LOGIN_B}.${encode([jwt('b@example.com'), 'refresh-b', 4_102_444_800])}`;
-    const jar = new Jar({
-      '__Host-enduva-login': `b.${LOGIN_B}`,
-      '__Host-enduva-session-b': tokensB,
-      '__Host-enduva-ended-b': `${LOGIN_B}.local`,
-      '__Host-enduva-ended-a': `${LOGIN_A}.revoked`,
-    });
+  it('honors a legacy sign-out marker without touching the fixed session slot', async () => {
+    const jar = signedIn(LOGIN_A, expiring('refresh-ok'));
+    jar.cookies.set('__Host-enduva-ended-a', `${LOGIN_A}.local`);
     const before = calls.length;
     const res = await page(jar);
-    expect(await res.text()).not.toContain('b@example.com');
+    expect(await res.text()).not.toContain('a@example.com');
     expect(calls.length).toBe(before);
-    jar.apply(res);
-    expect(jar.cookies.has('__Host-enduva-session-b')).toBe(false);
-    expect(jar.cookies.get('__Host-enduva-ended-b')).toBe(`${LOGIN_B}.local`);
+    expect(res.headers.getSetCookie()).toEqual([]);
   });
 
   it('signs out, never switches, when another login ended up in the active slot', async () => {
@@ -330,7 +357,7 @@ describe('session cookies', () => {
     expect(calls.length).toBe(before);
   });
 
-  it('keeps the fixed cookie set however many refresh answers overlap', async () => {
+  it('shares one cookie across overlapping refreshes of the same login', async () => {
     // Twenty requests from one snapshot are in flight at once; all of their answers land afterwards.
     let release = () => {};
     refreshGate = new Promise((resolve) => (release = resolve));
@@ -340,13 +367,13 @@ describe('session cookies', () => {
     const answers = Array.from({ length: 20 }, () =>
       server.fetch(new Request('https://app.example/', { headers: { cookie: header } })),
     );
-    await new Promise((resolve) => setTimeout(resolve, 50));
     release();
     for (const res of await Promise.all(answers)) jar.apply(res);
     refreshGate = Promise.resolve();
     expect([...jar.cookies.keys()].sort()).toEqual([
       '__Host-enduva-ended-b',
       '__Host-enduva-login',
+      `__Host-enduva-refresh-${LOGIN_A}`,
       '__Host-enduva-session-a',
     ]);
   });
@@ -356,7 +383,7 @@ describe('session cookies', () => {
     const res = await page(jar);
     for (const line of res.headers.getSetCookie()) expect(line.length).toBeLessThan(4096);
     jar.apply(res);
-    expect(jar.cookies.has('__Host-enduva-session-a')).toBe(false);
+    expect(jar.cookies.get(`__Host-enduva-refresh-${LOGIN_A}`)).toBe('dropped');
   });
 
   it('keeps pages out of shared caches', async () => {

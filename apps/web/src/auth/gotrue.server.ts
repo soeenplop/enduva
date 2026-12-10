@@ -92,6 +92,16 @@ export async function exchangeCode(
 /** Ends this session at Auth (`scope=local`: the user's other devices stay signed in). */
 export const signOut = (accessToken: string) => post('logout?scope=local', {}, accessToken);
 
+/** Ends a session Auth created but the app won't keep. */
+export async function endUnusedSession(session: AuthSession, reason: string): Promise<void> {
+  try {
+    const result = await signOut(session.accessToken);
+    if (!result.ok) console.error(`Ending the ${reason} session failed`, result.status, result.code);
+  } catch (error) {
+    console.error(`Ending the ${reason} session failed`, error);
+  }
+}
+
 /** The URL that starts an OAuth sign-in at Auth, which redirects back to `redirectTo` with `?code=`. */
 export function authorizeUrl(provider: OAuthProvider, redirectTo: string, codeChallenge: string): string {
   const url = new URL('auth/v1/authorize', authBaseUrl());
