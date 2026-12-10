@@ -18,6 +18,14 @@ import { refreshWorkoutLoad } from './workout-load.js';
 /** Users per run; the rest wait for the next. */
 const USERS_PER_RUN = 50;
 
+/** Take the same per-user feed lock as sync push, before touching session loads or the recompute queue (ADR-0006). */
+async function lockSyncFeed(tx: Transaction): Promise<void> {
+  const { rows } = await tx.execute(sql`select 1 from app.sync_state where user_id = app.current_user_id() for update`);
+  // Usually there is already a feed row and recomputing advances no sync sequence. A threshold change can queue
+  // work before the first sync write. Use the allocator to serialize with that first write even then.
+  if (rows.length === 0) await tx.execute(sql`select app.sync_begin()`);
+}
+
 /** The stored stream of an activity, or undefined if its object is gone. */
 async function readStream(storage: Storage, userId: string, activityId: string, revision: string) {
   const body = await storage.open(STREAM_BUCKET, streamObjectPath(userId, activityId, revision));
@@ -123,7 +131,7 @@ async function writeSeries(tx: Transaction, from: string, today: string): Promis
  * Works the pending recompute of the transaction's user, if any, and removes the request unless a newer one arrived
  * meanwhile. Returns whether there was one.
  */
-export async function recomputeUserLoad(tx: Transaction, storage: Storage, userId: string): Promise<boolean> {
+async function recomputeUserLoad(tx: Transaction, storage: Storage, userId: string): Promise<boolean> {
   const pending = (
     await tx.execute<{ from_date: string; requested_at: string; today: string }>(
       sql`select r.from_date::text, r.requested_at::text, app.local_date(now(), p.time_zone)::text as today
@@ -148,6 +156,7 @@ export async function recomputeUserLoad(tx: Transaction, storage: Storage, userI
  */
 export function recomputeConsentedUserLoad(db: Database, storage: Storage, userId: string): Promise<boolean> {
   return withWorkerTx(db, userId, async (tx) => {
+    await lockSyncFeed(tx);
     if (await hasActiveConsent(tx, 'health_data')) return recomputeUserLoad(tx, storage, userId);
     await tx.execute(
       sql`update app.training_load_recompute set requested_at = clock_timestamp()
@@ -167,6 +176,7 @@ export function recomputeConsentedUserLoad(db: Database, storage: Storage, userI
  */
 export function backfillUserWorkoutLoads(db: Database, storage: Storage, userId: string): Promise<void> {
   return withWorkerTx(db, userId, async (tx) => {
+    await lockSyncFeed(tx);
     if (await hasActiveConsent(tx, 'health_data')) {
       // From the earliest live workout or stored workout load: a workout the old API moved to a later day still has
       // its load on the old day, which the rewrite has to clear before the refresh moves it.
