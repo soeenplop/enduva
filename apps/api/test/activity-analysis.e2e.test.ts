@@ -10,10 +10,11 @@ import { createDatabase, type Database } from '@enduva/db';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { sql } from 'drizzle-orm';
 import { MockLanguageModelV4 } from 'ai/test';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { activityAnalysisPrompt } from '../src/ai/prompts/activity-analysis.js';
 import { analyse } from '../src/ai/training/analysis.js';
+import * as usage from '../src/ai/usage.js';
 import type { Storage } from '../src/storage/storage.js';
 import { syncEntities } from '../src/sync/entity.js';
 import { fixtureModels, loadRecording, replay } from './ai-fixtures.js';
@@ -339,19 +340,32 @@ describe.skipIf(auth === undefined)('AI activity analysis (e2e, local Supabase)'
     expect(await analysisOf(user, await push(user))).toEqual({ status: 'none' });
   });
 
-  it('is not queued while a routine generation of the user holds the quota lock', async () => {
+  it('checks quota only after acquiring the user’s quota lock', async () => {
     const user = await newUser('health_data', 'ai_coach');
     const id = await push(user, old());
-    // A generation holds the lock through its model call; queueing must neither wait on it nor overtake it.
-    await admin.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`ai_quota:${user.userId}`}, 0))`);
-      const res = await regenerate(user, id);
-      expect(res.status).toBe(429);
-      expect(res.body).toMatchObject({ code: 'rate_limited' });
-      expect(await analysisOf(user, await push(user))).toEqual({ status: 'none' });
-    });
-    expect(await analysisOf(user, id)).toEqual({ status: 'none' });
-    expect((await regenerate(user, id)).status).toBe(202);
+    const withinQuota = vi.spyOn(usage, 'withinQuota');
+    try {
+      // A routine generation holds this lock through its model call.
+      await admin.transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`ai_quota:${user.userId}`}, 0))`);
+        const res = await regenerate(user, id);
+        expect(res.status).toBe(429);
+        expect(res.body).toMatchObject({ code: 'rate_limited' });
+        expect(withinQuota).not.toHaveBeenCalled();
+
+        expect(await analysisOf(user, await push(user))).toEqual({ status: 'none' });
+        expect(withinQuota).not.toHaveBeenCalled();
+      });
+
+      expect(await analysisOf(user, id)).toEqual({ status: 'none' });
+      expect((await regenerate(user, id)).status).toBe(202);
+      expect(withinQuota).toHaveBeenCalledTimes(1);
+
+      expect(await analysisOf(user, await push(user))).toMatchObject({ status: 'pending' });
+      expect(withinQuota).toHaveBeenCalledTimes(2);
+    } finally {
+      withinQuota.mockRestore();
+    }
   });
 
   it('is the owner’s only', async () => {
