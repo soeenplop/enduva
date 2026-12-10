@@ -188,7 +188,9 @@ describe.skipIf(auth === undefined)('nutrition label scans (e2e, local Supabase)
         removal.mockRestore();
       }
     }
-    expect((await read(user, id, secondApp)).body).toMatchObject({ status: 404, code: 'not_found' });
+    const consumed = await read(user, id, secondApp);
+    expect(consumed.status).toBe(404);
+    expect(consumed.body).toMatchObject({ status: 404, code: 'not_found' });
     expect(model.doGenerateCalls).toHaveLength(1);
   });
 });

@@ -64,6 +64,16 @@ private let activity = ActivityData(
         #expect(edit.problems == [.titleTooLong])
     }
 
+    @Test(arguments: [nil, 0] as [Int?])
+    func equivalentNormalizedRPELeavesRefreshedRPEIntact(originalRPE: Int?) {
+        var original = activity
+        original.rpe = originalRPE
+        var edit = ActivityEdit(original)
+        edit.rpe = 11
+        #expect(!edit.hasChanges)
+        #expect(edit.applied(to: activity).rpe == activity.rpe)
+    }
+
     @Test func clearsAnRPEOutsideOneToTen() {
         var edit = ActivityEdit(activity)
         edit.rpe = 11

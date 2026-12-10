@@ -105,21 +105,29 @@ import Testing
         await server.holdNextPull()
         async let refresh = controller.sync(auth: auth)
         let clock = ContinuousClock()
-        let deadline = clock.now + .seconds(5)
-        while await !server.isPullHeld, clock.now < deadline {
-            try await clock.sleep(for: .milliseconds(10))
+        let pullDeadline = clock.now + .seconds(5)
+        while await !server.isPullHeld, clock.now < pullDeadline {
+            try? await clock.sleep(for: .milliseconds(10))
         }
         let pullWasHeld = await server.isPullHeld
+        #expect(pullWasHeld)
 
         let save = Task { await controller.updateActivity(id: activityId, edit, auth: auth) }
-        while controller.activities.first?.pending != true, clock.now < deadline {
-            try await clock.sleep(for: .milliseconds(10))
+        let session = auth.sessionId
+        let stagingDeadline = clock.now + .seconds(5)
+        while controller.activities.first?.pending != true, clock.now < stagingDeadline {
+            try? await clock.sleep(for: .milliseconds(10))
         }
-        #expect(pullWasHeld && controller.activities.first?.pending == true)
-        await server.releasePull()
+        #expect(controller.activities.first?.pending == true)
+        // Give the save time to finish refreshing its local state and enter sync while the pull is held.
+        try? await clock.sleep(for: .milliseconds(50))
+        await server.releasePullAsSignedOut()
 
-        #expect(await refresh == .synced)
+        // Only a save that joined the held pull sees its signed-out outcome and rejects the session.
+        // A separate sync would stop at the consent check and also return savedOnDevice.
+        _ = await refresh
         #expect(await save.value == .savedOnDevice)
+        #expect(!auth.isSessionActive(session))
         #expect(controller.activities.first?.pending == true)
         await controller.invalidate()
     }
@@ -218,7 +226,7 @@ private actor OneActivityServer: SyncTransport {
 
     func holdNextPull() { shouldHoldPull = true }
 
-    func releasePull() {
+    func releasePullAsSignedOut() {
         shouldHoldPull = false
         heldPull?.resume()
         heldPull = nil
@@ -229,6 +237,7 @@ private actor OneActivityServer: SyncTransport {
         if shouldHoldPull {
             shouldHoldPull = false
             await withCheckedContinuation { heldPull = $0 }
+            throw .signedOut
         }
         let next = "c\(record.version)"
         return SyncChanges(changes: cursor == next ? [] : [record], cursor: next, hasMore: false)
