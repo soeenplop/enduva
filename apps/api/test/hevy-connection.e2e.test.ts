@@ -10,7 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { decryptApiKey, hevyConfig, webhookTokenHash } from '../src/hevy/hevy-config.js';
 import { HEVY_WEBHOOK_LIMIT, HEVY_WEBHOOK_MAX_BYTES } from '../src/hevy/hevy-webhook.controller.js';
-import { queueDueHevySyncs } from '../src/hevy/sync.js';
+import { handleHevySyncJob, type HevySyncJobData, queueDueHevySyncs } from '../src/hevy/sync.js';
 import { type FakeHevy, startFakeHevy } from './hevy-fake.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
@@ -86,10 +86,16 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
     ).rows;
   const jobs = async (userId: string) =>
     (
-      await admin.execute<{ state: string; singleton_key: string }>(
-        sql`select state::text, singleton_key from pgboss.job where name = 'hevy-sync' and data ->> 'userId' = ${userId}`,
+      await admin.execute<{ state: string; singleton_key: string; data: HevySyncJobData }>(
+        sql`select state::text, singleton_key, data from pgboss.job where name = 'hevy-sync' and data ->> 'userId' = ${userId}`,
       )
     ).rows;
+
+  const waitingJob = (userId: string, connectionGeneration: string) => ({
+    state: 'created',
+    singleton_key: `${userId}:${connectionGeneration}`,
+    data: { userId, connectionGeneration },
+  });
 
   it('checks the key with Hevy, stores it encrypted with the webhook token hash, and queues one sync', async () => {
     const session = await user();
@@ -125,15 +131,20 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
     expect(decryptApiKey(config, randomUUID(), row!.ciphertext)).toBeUndefined();
     const token = (response.body as { webhookAuthorization: string }).webhookAuthorization.slice('Bearer '.length);
     expect(row!.hash).toBe(webhookTokenHash(token));
-    expect(await jobs(session.userId)).toEqual([{ state: 'created', singleton_key: session.userId }]);
+    expect(await jobs(session.userId)).toEqual([waitingJob(session.userId, row!.hash)]);
 
-    // Reconnecting replaces the key and the webhook token; the waiting sync is enough.
+    // Reconnecting replaces the key and token and queues a job for the new generation.
     const again = await connect(session, { apiKey: KEY });
     expect(again.status).toBe(200);
     expect((again.body as { webhookUrl: string }).webhookUrl).toBe(response.body.webhookUrl);
     expect(again.body.webhookAuthorization).not.toBe(response.body.webhookAuthorization);
-    expect((await stored(session.userId))[0]!.hash).not.toBe(row!.hash);
-    expect(await jobs(session.userId)).toHaveLength(1);
+    const newHash = (await stored(session.userId))[0]!.hash;
+    expect(newHash).not.toBe(row!.hash);
+    const queued = await jobs(session.userId);
+    expect(queued).toHaveLength(2);
+    expect(queued).toEqual(
+      expect.arrayContaining([waitingJob(session.userId, row!.hash), waitingJob(session.userId, newHash)]),
+    );
     expect((await status(session)).body).toMatchObject({ connected: true, consentRequired: true });
   });
 
@@ -196,7 +207,7 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
     const session = await user();
     const connected = await connect(session, { apiKey: KEY });
     const { webhookAuthorization } = connected.body as { webhookAuthorization: string };
-    const webhookId = (await stored(session.userId))[0]!.webhook_id;
+    const { hash, webhook_id: webhookId } = (await stored(session.userId))[0]!;
     await clearJobs(session.userId);
 
     for (const authorization of [undefined, 'Bearer wrong', webhookAuthorization.toLowerCase(), 'Bearer a b']) {
@@ -213,7 +224,7 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
     expect(response.headers['cache-control']).toBe('no-store');
     // The token alone works too, and a sync already waiting is enough.
     expect((await webhook(webhookId, webhookAuthorization.slice('Bearer '.length))).status).toBe(200);
-    expect(await jobs(session.userId)).toEqual([{ state: 'created', singleton_key: session.userId }]);
+    expect(await jobs(session.userId)).toEqual([waitingJob(session.userId, hash)]);
     // Hevy isn't asked: the job fetches what changed.
     expect(hevy.calls).toEqual([{ path: '/v1/user/info', apiKey: KEY }]);
 
@@ -222,6 +233,7 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
       .webhookAuthorization;
     expect((await webhook(webhookId, webhookAuthorization)).status).toBe(401);
     expect((await webhook(webhookId, renewed)).status).toBe(200);
+    expect(await jobs(session.userId)).toHaveLength(2);
     await http(app).delete('/v1/integrations/hevy').set('authorization', bearer(session));
     expect((await webhook(webhookId, renewed)).status).toBe(401);
   });
@@ -244,7 +256,8 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
     await clearJobs(fresh.userId);
     const due = await queueDueHevySyncs(worker);
     expect(due).toEqual(expect.arrayContaining([fresh.userId, stale.userId]));
-    expect(await jobs(fresh.userId)).toEqual([{ state: 'created', singleton_key: fresh.userId }]);
+    const { hash } = (await stored(fresh.userId))[0]!;
+    expect(await jobs(fresh.userId)).toEqual([waitingJob(fresh.userId, hash)]);
     expect(due).not.toContain(synced.userId);
     expect(due).not.toContain(refused.userId);
   });
@@ -270,39 +283,66 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
     expect(due).toEqual([eligible!.userId, stale!.userId]);
   });
 
-  /** Runs `hold` in a transaction on its own connection, then `during` while it is open; commits or rolls back after. */
-  async function whileHeld<T>(hold: string, params: unknown[], during: () => Promise<T>, end: 'commit' | 'rollback') {
-    const client = await admin.$client.connect();
-    try {
-      await client.query('begin');
-      await client.query(hold, params);
-      const pending = during();
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      await client.query(end);
-      return await pending;
-    } finally {
-      client.release();
-    }
+  /** Observe the waiter from a separate session so each probe sees fresh activity. */
+  async function lockWaitProbe(holder: Transaction, functionName: string) {
+    const { rows } = await holder.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+    const { pid } = rows[0]!;
+    return async () => {
+      const { rows: observed } = await admin.execute<{ waiting: boolean }>(
+        sql`select exists (select from pg_stat_activity
+              where wait_event_type = 'Lock' and ${pid} = any(pg_blocking_pids(pid))
+                and query like ${`%${functionName}%`}) as waiting`,
+      );
+      return observed[0]!.waiting;
+    };
   }
 
-  it('answers the webhook at once while a sync holds the connection row', async () => {
+  it('answers the webhook while the connection row is locked and skips its job after rotation', async () => {
     const session = await user();
     const { webhookAuthorization } = (await connect(session, { apiKey: KEY })).body as { webhookAuthorization: string };
-    const webhookId = (await stored(session.userId))[0]!.webhook_id;
+    const { hash, webhook_id: webhookId } = (await stored(session.userId))[0]!;
+    const replacementToken = randomUUID();
+    const replacementHash = webhookTokenHash(replacementToken);
+    await consent([session]);
     await clearJobs(session.userId);
-    const answered = await whileHeld(
-      'select from app.hevy_connections where user_id = $1 for update',
-      [session.userId],
-      async () => {
-        const started = Date.now();
-        const response = await webhook(webhookId, webhookAuthorization);
-        return { status: response.status, ms: Date.now() - started };
-      },
-      'rollback',
-    );
-    expect(answered.status).toBe(200);
-    expect(answered.ms).toBeLessThan(300);
-    expect(await jobs(session.userId)).toEqual([{ state: 'created', singleton_key: session.userId }]);
+    await admin.transaction(async (tx) => {
+      await tx.execute(sql`select from app.hevy_connections where user_id = ${session.userId} for update`);
+      await tx.execute(sql`update app.hevy_connections set webhook_token_hash = ${replacementHash}
+                           where user_id = ${session.userId}`);
+      const waiting = await lockWaitProbe(tx, 'app.queue_hevy_webhook_sync');
+      let completed = false;
+      const response = Promise.resolve(webhook(webhookId, webhookAuthorization)).finally(() => {
+        completed = true;
+      });
+      void response.catch(() => undefined);
+      let result: 'waiting' | 'completed' | 'pending' = 'pending';
+      await expect
+        .poll(async () => {
+          result = (await waiting()) ? 'waiting' : completed ? 'completed' : 'pending';
+          return result;
+        })
+        .not.toBe('pending');
+      expect(result, 'the webhook must finish while the connection row is locked').toBe('completed');
+      expect((await response).status).toBe(200);
+    });
+
+    const queued = await jobs(session.userId);
+    expect(queued).toEqual([waitingJob(session.userId, hash)]);
+    const config = hevyConfig({
+      HEVY_KEY_ENCRYPTION_KEY: Buffer.from(ENCRYPTION_KEY, 'base64'),
+      HEVY_API_URL: hevy.url,
+    })!;
+    const run = (data: HevySyncJobData) =>
+      handleHevySyncJob({ db: worker, config }, { data, retryCount: 0, retryLimit: 3 }, (error) => {
+        throw error;
+      });
+    hevy.calls.length = 0;
+    expect(await run(queued[0]!.data)).toBe('not_connected');
+    expect(hevy.calls).toEqual([]);
+    expect((await webhook(webhookId, replacementToken)).status).toBe(200);
+    const replacement = (await jobs(session.userId)).find((job) => job.data.connectionGeneration === replacementHash);
+    expect(replacement).toEqual(waitingJob(session.userId, replacementHash));
+    expect(await run(replacement!.data)).toBe('imported');
   });
 
   it('queues no poll job for an account whose purge commits meanwhile', async () => {
@@ -311,12 +351,15 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
     await consent([session]);
     await clearJobs(session.userId);
     // The purge's transaction: clear the user's jobs, delete the profile. The poll waits for it, then finds nothing.
-    const due = await whileHeld(
-      'delete from app.profiles where user_id = $1',
-      [session.userId],
-      () => queueDueHevySyncs(worker),
-      'commit',
-    );
+    const { poll } = await admin.transaction(async (tx) => {
+      await tx.execute(sql`delete from app.profiles where user_id = ${session.userId}`);
+      const waiting = await lockWaitProbe(tx, 'app.queue_due_hevy_syncs');
+      const poll = queueDueHevySyncs(worker);
+      void poll.catch(() => undefined);
+      await expect.poll(waiting, { message: 'the poll must wait for the purge lock' }).toBe(true);
+      return { poll };
+    });
+    const due = await poll;
     expect(due).not.toContain(session.userId);
     expect(await jobs(session.userId)).toEqual([]);
   });

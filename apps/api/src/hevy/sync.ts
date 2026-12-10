@@ -27,6 +27,8 @@ const HEVY_STEP_TIMEOUT_MS = 15_000;
 
 export interface HevySyncJobData {
   readonly userId: string;
+  /** The token hash at queue time. Jobs queued before generation fencing have only the user ID. */
+  readonly connectionGeneration?: string;
 }
 
 export interface HevySyncDeps {
@@ -116,7 +118,7 @@ const recordSyncError = (run: Run, error: SyncError) =>
  */
 export async function runHevySync(
   deps: HevySyncDeps,
-  { userId }: HevySyncJobData,
+  { userId, connectionGeneration }: HevySyncJobData,
   { signal, lastAttempt = false }: HevySyncOptions = {},
 ): Promise<HevySyncOutcome> {
   const { db, config } = deps;
@@ -136,7 +138,8 @@ export async function runHevySync(
     return rows[0] ?? null;
   });
   if (read === undefined) return 'consent_required';
-  if (read === null) return 'not_connected';
+  if (read === null || (connectionGeneration !== undefined && read.connection !== connectionGeneration))
+    return 'not_connected';
   const run: Run = { db, userId, connection: read.connection, signal };
   const apiKey = decryptApiKey(config, userId, read.ciphertext);
   if (apiKey === undefined) {
