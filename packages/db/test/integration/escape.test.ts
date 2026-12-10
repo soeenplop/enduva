@@ -51,15 +51,22 @@ describe.each(ACTORS)('$role without a user identity', (actor) => {
         attempt(() => rolledBack(rawIdentityTx(db, actor.role, claims), (tx) => rowCount(tx, statement)));
 
       it('reads no rows', async () => {
+        const readable = TABLE_CASES.filter((table) => table.access[actor.role].select !== false);
+        const denied = TABLE_CASES.filter((table) => table.access[actor.role].select === false);
         const counts = await rolledBack(rawIdentityTx(db, actor.role, claims), async (tx) =>
-          Promise.all(TABLE_CASES.map(({ name }) => rowCount(tx, sql`select 1 from ${tableSql(name)}`))),
+          Promise.all(readable.map(({ name }) => rowCount(tx, sql`select 1 from ${tableSql(name)}`))),
         );
         // The worker's `worker_queue` scan on data_exports and its purge scan on sync_mutations match no seeded row
         // (none is pending, overdue or expired). Its recompute scan sees every pending training-load recompute (a user
-        // id and a day, A's and B's seeded): that is how it finds the users to work.
+        // id and a day, A's and B's seeded): that is how it finds the users to work. Tables the role has no SELECT
+        // grant on are denied outright (42501).
         const scanned = (name: string) =>
           actor.role === 'enduva_worker' && name === 'training_load_recompute' ? 2 : 0;
-        expect(counts).toEqual(TABLE_CASES.map(({ name }) => scanned(name)));
+        expect(counts).toEqual(readable.map(({ name }) => scanned(name)));
+
+        for (const { name } of denied) {
+          expect(await anonymous(sql`select 1 from ${tableSql(name)}`)).toEqual({ denied: true });
+        }
       });
 
       const inserts = TABLE_CASES.filter((table) => table.access[actor.role].insert);

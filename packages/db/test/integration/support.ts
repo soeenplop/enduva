@@ -101,6 +101,8 @@ export const rawIdentityTx =
 
 /** What a runtime role may do on an account table (supabase/migrations/…_account_security.sql). */
 export interface Access {
+  /** May read the user's rows; defaults to true. */
+  readonly select?: boolean;
   /** May insert a row (with the columns of `TableCase.newRow`). */
   readonly insert: boolean;
   /** A no-op SET over columns the role may update, or undefined if it may update none. */
@@ -158,6 +160,7 @@ export interface TableCase {
 }
 
 const NO_UPDATE_OR_DELETE = { set: undefined, delete: false } as const;
+const NO_ACCESS = { select: false, insert: false, ...NO_UPDATE_OR_DELETE } as const;
 
 /** A seeded activity of each full user that has no stream row yet (supabase/seed.sql). */
 const STREAMLESS_ACTIVITY: Readonly<Record<string, string>> = {
@@ -264,6 +267,7 @@ export const TABLE_CASES: readonly TableCase[] = [
   },
   {
     // Only app.consume_device_link() marks a code used; the API deletes used and replaced codes (ADR-0005).
+    // Not exported and never read by any worker job (account deletion cascades from profiles as table owner).
     name: 'device_links',
     newRow: (userId) =>
       sql`(user_id, auth_session_id, code_hash)
@@ -271,7 +275,7 @@ export const TABLE_CASES: readonly TableCase[] = [
     freshUser: undefined,
     access: {
       enduva_api: { insert: true, set: undefined, delete: true },
-      enduva_worker: { insert: false, ...NO_UPDATE_OR_DELETE },
+      enduva_worker: NO_ACCESS,
     },
   },
   {

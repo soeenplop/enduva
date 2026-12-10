@@ -1,5 +1,5 @@
-// Food catalog (task 3.1): the BLS dataset is readable by every runtime role and every user, and immutable for them.
-// Only the migration role (the importer) writes it.
+// Food catalog (task 3.1): the BLS dataset is readable in full by the API, narrowed to search tables
+// (`bls_nutrients`, `bls_translations`) for the worker, and immutable for both. Only the migration role writes it.
 import { readFileSync } from 'node:fs';
 
 import { sql, type SQL } from 'drizzle-orm';
@@ -80,28 +80,64 @@ describe.each(ROUTES)('BLS dataset via %s', (route) => {
       await db.$client.end();
     });
 
-    it.each([USER_A, USER_B])('is readable in full by user %s', async (user) => {
-      const row = await actor.open(
-        db,
-        user,
-      )(async (tx) => {
-        const { rows } = await tx.execute<{ names: string[]; kcal: number; qualifiers: unknown; grams: string }>(
-          sql`select array(select t.name from app.bls_translations t where t.bls_code = f.code order by t.locale) as names,
-                     (n.values->>'ENERCC')::float8 as kcal, n.qualifiers, s.grams::text as grams
-              from app.bls_foods f
-              join app.bls_nutrients n on n.bls_code = f.code
-              join app.bls_servings s on s.bls_code = f.code
-              where f.code = ${CODE}`,
-        );
-        return rows[0];
+    if (actor.role === 'enduva_api') {
+      it.each([USER_A, USER_B])('is readable in full by user %s', async (user) => {
+        const row = await actor.open(
+          db,
+          user,
+        )(async (tx) => {
+          const { rows } = await tx.execute<{ names: string[]; kcal: number; qualifiers: unknown; grams: string }>(
+            sql`select array(select t.name from app.bls_translations t where t.bls_code = f.code order by t.locale) as names,
+                       (n.values->>'ENERCC')::float8 as kcal, n.qualifiers, s.grams::text as grams
+                from app.bls_foods f
+                join app.bls_nutrients n on n.bls_code = f.code
+                join app.bls_servings s on s.bls_code = f.code
+                where f.code = ${CODE}`,
+          );
+          return rows[0];
+        });
+        expect(row).toEqual({
+          names: ['Testbrot', 'Test bread'],
+          kcal: 211,
+          qualifiers: { VITB12: 'TR' },
+          grams: '45.00',
+        });
       });
-      expect(row).toEqual({
-        names: ['Testbrot', 'Test bread'],
-        kcal: 211,
-        qualifiers: { VITB12: 'TR' },
-        grams: '45.00',
+    } else {
+      it.each([USER_A, USER_B])('reads only search tables (nutrients and translations) for user %s', async (user) => {
+        const row = await actor.open(
+          db,
+          user,
+        )(async (tx) => {
+          const { rows } = await tx.execute<{ names: string[]; kcal: number; qualifiers: unknown }>(
+            sql`select array(select t.name from app.bls_translations t where t.bls_code = n.bls_code order by t.locale) as names,
+                       (n.values->>'ENERCC')::float8 as kcal, n.qualifiers
+                from app.bls_nutrients n
+                where n.bls_code = ${CODE}`,
+          );
+          return rows[0];
+        });
+        expect(row).toEqual({
+          names: ['Testbrot', 'Test bread'],
+          kcal: 211,
+          qualifiers: { VITB12: 'TR' },
+        });
       });
-    });
+
+      it.each([
+        ['bls_foods', sql`select 1 from app.bls_foods where code = ${CODE}`],
+        ['bls_servings', sql`select 1 from app.bls_servings where bls_code = ${CODE}`],
+      ])('cannot read %s', async (_, statement) => {
+        expect(
+          await attempt(() =>
+            rolledBack(
+              (fn) => actor.open(db, USER_A)(fn),
+              async (tx) => (await tx.execute(statement)).rowCount ?? 0,
+            ),
+          ),
+        ).toEqual({ denied: true });
+      });
+    }
 
     /** Runs one statement as A in its own rolled-back transaction: rows touched, or denied. */
     const tryAsA = (statement: SQL) =>
