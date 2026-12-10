@@ -9,10 +9,10 @@
 // Both lock the active consent row (`for share`) until their transaction ends. A withdrawal updates that row, so it
 // waits for running ingestion and jobs, and nothing processes health data after the withdrawal has committed.
 import type { ConsentPurpose, ConsentSource } from '@enduva/contracts';
-import type { Database, Transaction } from '@enduva/db';
+import { type Database, type Transaction, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
-import { withActiveUser } from '../account-deletion/purge.js';
+import { isAccountActive } from '../account-deletion/purge.js';
 import { ProblemException } from '../problem/problem.js';
 
 /** The user (of the transaction) has an active consent for `purpose`, of any text version. Locks it, see above. */
@@ -37,9 +37,16 @@ export async function assertHealthDataConsent(tx: Transaction): Promise<void> {
 export function withHealthDataConsent<T>(
   db: Database,
   userId: string,
-  fn: (tx: Transaction) => Promise<T>,
+  fn: (tx: Transaction, deadline: number) => Promise<T>,
+  timeoutMs?: number,
 ): Promise<T | undefined> {
-  return withActiveUser(db, userId, async (tx) => ((await hasActiveConsent(tx, 'health_data')) ? fn(tx) : undefined));
+  const deadline = timeoutMs === undefined ? Infinity : performance.now() + timeoutMs;
+  return withWorkerTx(db, userId, async (tx) => {
+    if (timeoutMs !== undefined) {
+      await tx.execute(sql`select set_config('transaction_timeout', ${`${timeoutMs}ms`}, true)`);
+    }
+    if ((await isAccountActive(tx)) && (await hasActiveConsent(tx, 'health_data'))) return fn(tx, deadline);
+  });
 }
 
 /**

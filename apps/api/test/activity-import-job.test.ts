@@ -1,6 +1,13 @@
+import { type Database, type Transaction, withWorkerTx } from '@enduva/db';
 import { describe, expect, it, vi } from 'vitest';
 
-import { handleImportJob, ImportAttemptFailed, type ImportJob } from '../src/activity-import/job.js';
+import { handleImportJob, ImportAttemptFailed, type ImportJob, runImport } from '../src/activity-import/job.js';
+
+import { ImportError } from '../src/activity-import/parsed.js';
+import type { Storage } from '../src/storage/storage.js';
+import { SyncRegistry } from '../src/sync/entity.js';
+
+vi.mock('@enduva/db', { spy: true });
 
 // The job boundary: pg-boss stores whatever the handler throws in the job row, so it only ever gets a fixed error.
 const job = (retryCount: number): ImportJob => ({
@@ -50,4 +57,49 @@ describe('handleImportJob', () => {
     expect((thrown as Error).message).toBe('activity import attempt failed');
     expect(report).toHaveBeenCalledTimes(2);
   });
+});
+
+it('deducts consent and import row lock waits and the download from the phase budgets', async () => {
+  let now = 0;
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+  const execute = vi
+    .fn()
+    .mockResolvedValueOnce({ rows: [{ active: true }] })
+    .mockResolvedValueOnce({ rows: [{}] })
+    .mockResolvedValueOnce({ rowCount: 1 })
+    .mockResolvedValueOnce({})
+    .mockResolvedValueOnce({ rows: [{ active: true }] })
+    .mockImplementationOnce(async () => {
+      now += 270_000;
+      return { rows: [{}] };
+    })
+    .mockImplementationOnce(async () => {
+      now += 10_000;
+      return { rows: [{ status: 'parsing', time_zone: 'UTC' }] };
+    });
+  const workerTx = vi
+    .mocked(withWorkerTx)
+    .mockImplementation(async (_db, _user, fn) => fn({ execute } as unknown as Transaction));
+  const download = vi.fn(async () => {
+    now += 12_000;
+    return Uint8Array.of(1);
+  });
+  const parseTimeout = new ImportError('timeout');
+  const parse = vi.fn().mockRejectedValue(parseTimeout);
+  const data = job(0).data;
+
+  try {
+    await expect(
+      runImport(
+        { db: {} as Database, storage: { download } as unknown as Storage, registry: new SyncRegistry([]), parse },
+        data,
+      ),
+    ).rejects.toBe(parseTimeout);
+    expect(download).toHaveBeenCalledWith('activity-files', `${data.userId}/${data.importId}`, 19_000);
+    expect(parse).toHaveBeenCalledWith(Uint8Array.of(1), { timeZone: 'UTC' }, { timeoutMs: 7_000 });
+    expect(execute).toHaveBeenCalledTimes(7);
+  } finally {
+    workerTx.mockRestore();
+    clock.mockRestore();
+  }
 });
