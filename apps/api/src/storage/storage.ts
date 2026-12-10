@@ -19,7 +19,7 @@ export interface Storage {
   /** Every object in the bucket, recursively, with when it was last written. */
   listAll(bucket: string): Promise<StoredObject[]>;
   /** The object's bytes, or undefined if it doesn't exist. */
-  download(bucket: string, path: string): Promise<Uint8Array | undefined>;
+  download(bucket: string, path: string, timeoutMs?: number): Promise<Uint8Array | undefined>;
   /** Streams the object, or undefined if it doesn't exist. */
   open(bucket: string, path: string): Promise<ReadableStream<Uint8Array> | undefined>;
   /** Creates or replaces the object. */
@@ -60,11 +60,12 @@ export function supabaseStorage(supabaseUrl: string, secretKey: string): Storage
   async function request(
     path: string,
     init: Omit<RequestInit, 'headers'> & { headers?: Record<string, string> } = {},
+    timeoutMs = TIMEOUT_MS,
   ): Promise<Response> {
     return fetch(`${base}${path}`, {
       ...init,
       headers: { ...headers, ...init.headers },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   }
 
@@ -111,8 +112,8 @@ export function supabaseStorage(supabaseUrl: string, secretKey: string): Storage
     }
   }
 
-  async function get(bucket: string, path: string): Promise<Response | undefined> {
-    const response = await request(`/object/authenticated/${objectUrl(bucket, path)}`);
+  async function get(bucket: string, path: string, timeoutMs?: number): Promise<Response | undefined> {
+    const response = await request(`/object/authenticated/${objectUrl(bucket, path)}`, {}, timeoutMs);
     if (await missing(response)) return undefined;
     return ok(response);
   }
@@ -124,8 +125,8 @@ export function supabaseStorage(supabaseUrl: string, secretKey: string): Storage
     },
     listObjects: async (bucket, prefix) => (await walk(bucket, prefix)).map((object) => object.path),
     listAll: (bucket) => walk(bucket, ''),
-    async download(bucket, path) {
-      const response = await get(bucket, path);
+    async download(bucket, path, timeoutMs) {
+      const response = await get(bucket, path, timeoutMs);
       return response === undefined ? undefined : new Uint8Array(await response.arrayBuffer());
     },
     async open(bucket, path) {

@@ -184,7 +184,8 @@ unfinished imports (`awaiting_upload`, `queued`, and `parsing` ones claimed but 
 `consent_required`), and their files are removed once it has committed (a rollback keeps both). Submitting needs the
 consent, so a withdrawn user can't queue anything. A signed upload URL can't be revoked: a file that still arrives
 through one after a withdrawal (or after an account deletion) belongs to a failed import, or to none, is never parsed,
-and the worker's hourly cleanup removes it. That window of at most an hour is accepted (lead decision, 1.4a review).
+and the worker's hourly cleanup removes it. With healthy hourly sweeps, a late file may remain for up to about
+70 minutes, including the 10-minute object-age grace (`IMPORT_SWEEP_GRACE_MS`).
 An import holds one of the 20 slots until its submit deadline: the URL's 2 hour lifetime plus 15 minutes for an upload
 that finished just before it expired. A submit after the deadline fails the import with `upload_missing`, and the
 cleanup fails imports still awaiting their file only 15 minutes after that, so the two never race over a file that

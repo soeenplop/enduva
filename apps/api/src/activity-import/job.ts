@@ -13,6 +13,7 @@ import { push } from '../sync/push.js';
 import { IMPORT_BUCKET, importObjectPath, UPLOAD_ABANDONED_MINUTES } from './activity-imports.controller.js';
 import type { ParseOptions, ParseResult } from './parse.js';
 import { ImportError } from './parsed.js';
+import { PARSE_TIMEOUT_MS, type ParseInThreadOptions } from './run-parse.js';
 
 export const IMPORT_QUEUE = 'activity-import';
 
@@ -70,7 +71,7 @@ export interface ImportDeps {
   readonly storage: Storage;
   readonly registry: SyncRegistry;
   /** `parseInThread` in the worker. */
-  readonly parse: (bytes: Uint8Array, options: ParseOptions) => Promise<ParseResult>;
+  readonly parse: (bytes: Uint8Array, options: ParseOptions, limits?: ParseInThreadOptions) => Promise<ParseResult>;
 }
 
 /** What became of an import. Only these codes are logged: never file content. */
@@ -90,6 +91,16 @@ const fail = (tx: Transaction, importId: string, error: ActivityImportError) =>
  */
 export const markFailed = (db: Database, { userId, importId }: ImportJobData, error: ActivityImportError) =>
   withWorkerTx(db, userId, (tx) => fail(tx, importId, error));
+
+const DOWNLOAD_TIMEOUT_MS = 30_000;
+// Allow cancellation and transaction cleanup before the server timeout.
+const TX_CLEANUP_MS = 1_000;
+
+function phaseTimeout(deadline: number, limit: number): number {
+  const remaining = Math.floor(deadline - performance.now()) - TX_CLEANUP_MS;
+  if (remaining <= 0) throw new ImportError('internal_error');
+  return Math.min(limit, remaining);
+}
 
 /**
  * Runs one import. A file's own problem is recorded as `failed` with its code and the job completes; anything else
@@ -112,25 +123,37 @@ export async function runImport(deps: ImportDeps, job: ImportJobData): Promise<I
   // withdrawal either comes first (the transaction finds no consent and processes nothing) or waits until it ends
   // (task 0.13a). Bounded like a stream upload (ADR-0003 → Stream sweep); the download and the parse have their own
   // 30 s limits.
-  const outcome = await withHealthDataConsent(db, job.userId, async (tx) => {
-    await tx.execute(sql`select set_config('transaction_timeout', ${`${STREAM_UPLOAD_TX_TIMEOUT_MS}ms`}, true)`);
-    const { rows } = await tx.execute<{ status: string; time_zone: string }>(
-      sql`select status, time_zone from app.activity_imports where id = ${job.importId} for update`,
-    );
-    if (rows[0]?.status !== 'parsing') return 'skipped';
-    let parsed: ParseResult;
-    try {
-      const bytes = await deps.storage.download(IMPORT_BUCKET, importObjectPath(job.userId, job.importId));
-      if (bytes === undefined) throw new ImportError('upload_missing');
-      // The bucket refuses larger files; this is a second guard.
-      if (bytes.byteLength > ACTIVITY_IMPORT_MAX_BYTES) throw new ImportError('too_large');
-      parsed = await deps.parse(bytes, { timeZone: rows[0].time_zone });
-    } catch (error) {
-      if (!(error instanceof ImportError) || error.code === 'internal_error') throw error;
-      return failWith(tx, job, error.code);
-    }
-    return create(tx, deps, job, parsed);
-  });
+  const outcome = await withHealthDataConsent(
+    db,
+    job.userId,
+    async (tx, deadline) => {
+      const { rows } = await tx.execute<{ status: string; time_zone: string }>(
+        sql`select status, time_zone from app.activity_imports where id = ${job.importId} for update`,
+      );
+      if (rows[0]?.status !== 'parsing') return 'skipped';
+      let parsed: ParseResult;
+      let parseTimeout = PARSE_TIMEOUT_MS;
+      try {
+        const bytes = await deps.storage.download(
+          IMPORT_BUCKET,
+          importObjectPath(job.userId, job.importId),
+          phaseTimeout(deadline, DOWNLOAD_TIMEOUT_MS),
+        );
+        if (bytes === undefined) throw new ImportError('upload_missing');
+        // The bucket refuses larger files; this is a second guard.
+        if (bytes.byteLength > ACTIVITY_IMPORT_MAX_BYTES) throw new ImportError('too_large');
+        parseTimeout = phaseTimeout(deadline, PARSE_TIMEOUT_MS);
+        parsed = await deps.parse(bytes, { timeZone: rows[0].time_zone }, { timeoutMs: parseTimeout });
+      } catch (error) {
+        if (!(error instanceof ImportError) || error.code === 'internal_error') throw error;
+        // A shortened parse can time out because of contention. Retry through the job boundary.
+        if (error.code === 'timeout' && parseTimeout < PARSE_TIMEOUT_MS) throw error;
+        return failWith(tx, job, error.code);
+      }
+      return create(tx, deps, job, parsed);
+    },
+    STREAM_UPLOAD_TX_TIMEOUT_MS,
+  );
   return outcome ?? consentWithdrawn(db, job);
 }
 
