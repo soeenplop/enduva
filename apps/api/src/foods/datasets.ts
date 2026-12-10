@@ -1,6 +1,6 @@
 import type { Food, FoodNutrients, FoodSource, FoodSummary } from '@enduva/contracts';
 import { FOOD_ATTRIBUTIONS } from '@enduva/contracts';
-import type { Transaction } from '@enduva/db';
+import type { Database } from '@enduva/db';
 import { type SQL, sql } from 'drizzle-orm';
 
 // The food catalog's datasets (task 3.1, docs/plan/02-architecture.md → Food data pipeline). Each dataset keeps its
@@ -12,6 +12,8 @@ export interface SearchTerm {
   readonly text: string;
   readonly words: readonly string[];
 }
+
+type CatalogQuery = Pick<Database, 'execute'>;
 
 const MAX_WORDS = 8;
 
@@ -30,7 +32,7 @@ export interface FoodDataset {
    */
   search(term: SearchTerm, locale: SQL): SQL;
   /** One food, or undefined if the dataset has no such ref. */
-  find(tx: Transaction, ref: string, locale: SQL): Promise<Food | undefined>;
+  find(tx: CatalogQuery, ref: string, locale: SQL): Promise<Food | undefined>;
 }
 
 /** BLS component codes of the shared nutrient fields. */
@@ -56,8 +58,8 @@ const bls: FoodDataset = {
     // A translation matches if it contains every word (accents ignored), by full text (stemmed in its language), or
     // by similarity (typos). Every locale counts: a German word finds the food in an English list too.
     const q = sql`lower(extensions.unaccent(${text}::text))`;
-    const qWords = sql`array(select lower(extensions.unaccent(w)) from jsonb_array_elements_text(${JSON.stringify(words)}::jsonb) w)`;
-    const containsAll = (column: SQL) => sql`(select bool_and(strpos(${column}, w) > 0) from unnest(${qWords}) w)`;
+    const nameMatches = containsEveryWord(words, sql`x.n`, sql`app.food_search_compact(t.name)`);
+    const aliasMatches = containsEveryWord(words, sql`app.food_search_key(a)`, sql`app.food_search_compact(a)`);
     return sql`select 'bls'::text as source, h.bls_code as ref, d.locale, d.name, null::text as brand,
         'g'::text as basis, h.score,
         ${blsValue(sql`n.values`, 'energyKcal')} as energy_kcal, ${blsValue(sql`n.values`, 'protein')} as protein,
@@ -77,8 +79,8 @@ const bls: FoodDataset = {
                  to_tsvector(c.config, t.name) @@ websearch_to_tsquery(c.config, ${text}) as fts
           from (select case t.locale when 'de' then 'german'::regconfig else 'english'::regconfig end as config) c
         ) x
-        where ${containsAll(sql`x.n`)}
-           or exists (select from unnest(t.aliases) a where ${containsAll(sql`lower(a)`)})
+        where ${nameMatches}
+           or exists (select from unnest(t.aliases) a where ${aliasMatches})
            or x.fts
            or extensions.word_similarity(${q}, x.n) >= 0.6
         group by t.bls_code
@@ -137,12 +139,24 @@ const offValue = (column: SQL, field: keyof FoodNutrients) => {
 /** Escapes `%`, `_` and `\` for a LIKE pattern. */
 const likeText = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
+/** Compact matching is reserved for longer tokens so short words cannot match across a boundary. */
+function containsEveryWord(words: readonly string[], key: SQL, compactKey: SQL): SQL {
+  return sql.join(
+    words.map((word) => {
+      const compactWord = sql`app.food_search_compact(${word}::text)`;
+      return sql`(${key} like '%' || app.food_search_key(${likeText(word)}::text) || '%'
+        or (length(${compactWord}) >= 5 and ${compactKey} like '%' || ${compactWord} || '%'))`;
+    }),
+    sql` and `,
+  );
+}
+
 /** OFF products considered before ranking: enough for any page, bounded for broad words in a large dataset. */
 const OFF_CANDIDATES = 200;
 
 /** An OFF product and when it was last written from Open Food Facts (the barcode lookup refreshes stale ones). */
 export async function findOffProduct(
-  tx: Transaction,
+  tx: CatalogQuery,
   barcode: string,
   locale: SQL,
 ): Promise<{ food: Food; syncedAt: Date } | undefined> {
@@ -182,10 +196,7 @@ const off: FoodDataset = {
   source: 'off',
   search({ text, words }, locale) {
     const q = sql`app.food_search_key(${text}::text)`;
-    const containsAll = sql.join(
-      words.map((word) => sql`t.search_key like '%' || app.food_search_key(${likeText(word)}::text) || '%'`),
-      sql` and `,
-    );
+    const containsAll = containsEveryWord(words, sql`t.search_key`, sql`t.search_compact`);
     // The candidates are cut off by the final score and tie-breaks (searchFoods()), completeness included.
     return sql`select 'off'::text as source, c.barcode as ref, c.locale, c.name, c.brand, c.basis, c.score,
         ${offValue(sql`n.values`, 'energyKcal')} as energy_kcal, ${offValue(sql`n.values`, 'protein')} as protein,
@@ -242,10 +253,8 @@ export type ScoredFood = Omit<FoodSummary, 'source'> & {
 };
 
 /** Searches every dataset, and the `extra` queries of the same row shape, and ranks the hits as one list. */
-async function searchRows(tx: Transaction, term: SearchTerm, locale: SQL, limit: number, extra: readonly SQL[]) {
-  const parts = [...Object.values(FOOD_DATASETS).map((dataset) => dataset.search(term, locale)), ...extra].map(
-    (part) => sql`(${part})`,
-  );
+async function searchRows(tx: CatalogQuery, queries: readonly SQL[], limit: number) {
+  const parts = queries.map((query) => sql`(${query})`);
   const { rows } = await tx.execute<SearchRow>(
     sql`select * from (${sql.join(parts, sql` union all `)}) hit
         order by score desc, length(name), ref
@@ -253,6 +262,9 @@ async function searchRows(tx: Transaction, term: SearchTerm, locale: SQL, limit:
   );
   return rows;
 }
+
+const catalogSearches = (term: SearchTerm, locale: SQL) =>
+  Object.values(FOOD_DATASETS).map((dataset) => dataset.search(term, locale));
 
 const hitOf = (row: SearchRow) => ({
   source: row.source,
@@ -268,8 +280,8 @@ const hitOf = (row: SearchRow) => ({
 });
 
 /** Searches every dataset and ranks the hits as one list. */
-export async function searchFoods(tx: Transaction, term: SearchTerm, locale: SQL, limit: number) {
-  const rows = await searchRows(tx, term, locale, limit, []);
+export async function searchFoods(tx: CatalogQuery, term: SearchTerm, locale: SQL, limit: number) {
+  const rows = await searchRows(tx, catalogSearches(term, locale), limit);
   // Without `extra` queries every hit is from a catalog dataset.
   return rows.map((row): FoodSummary => ({ ...hitOf(row), source: row.source as FoodSource }));
 }
@@ -279,12 +291,21 @@ export async function searchFoods(tx: Transaction, term: SearchTerm, locale: SQL
  * catalog matching, task 3.8b, adds the user's custom foods).
  */
 export async function searchScoredFoods(
-  tx: Transaction,
+  tx: CatalogQuery,
   term: SearchTerm,
   locale: SQL,
   limit: number,
   extra: readonly SQL[] = [],
 ): Promise<ScoredFood[]> {
-  const rows = await searchRows(tx, term, locale, limit, extra);
+  return searchScoredQuery(tx, [...catalogSearches(term, locale), ...extra], limit);
+}
+
+/** Ranks query rows in the same shape as the catalog datasets. */
+export async function searchScoredQuery(
+  tx: CatalogQuery,
+  queries: readonly SQL[],
+  limit: number,
+): Promise<ScoredFood[]> {
+  const rows = await searchRows(tx, queries, limit);
   return rows.map((row) => ({ ...hitOf(row), score: Number(row.score) }));
 }

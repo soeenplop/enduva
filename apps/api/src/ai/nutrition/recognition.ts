@@ -11,7 +11,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { AiRecognition, AiRecognitionAnswer, AiRecognitionItem, AiRecognitionQuestion } from '@enduva/contracts';
-import { type Transaction, withWorkerScanTx, withWorkerTx } from '@enduva/db';
+import { type Database, type Transaction, withWorkerScanTx, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
 import type { Storage } from '../../storage/storage.js';
@@ -45,6 +45,7 @@ const MAX_GRAMS = 5000;
 const JOBS_PER_RUN = 10;
 
 export interface RecognitionDeps extends AiDeps {
+  readonly catalog?: Database | undefined;
   /** Where the photos are; without it a photo recognition fails with `internal_error`. */
   readonly storage: Storage | undefined;
 }
@@ -297,7 +298,7 @@ export async function recognize(deps: RecognitionDeps, userId: string, id: strin
         }
         const items = recognitionItems(outcome.output.items);
         await withWorkerTx(deps.db, userId, async (tx) => {
-          const matched = await matchItems(tx, items, locale);
+          const matched = await matchItems(tx, items, locale, deps.catalog);
           await tx.execute(sql`update app.ai_recognitions
               set status = 'ready', error = null, items = ${JSON.stringify(matched)}::jsonb,
                   questions = ${JSON.stringify(recognitionQuestions(outcome.output.questions))}::jsonb,
@@ -325,7 +326,7 @@ export async function recognize(deps: RecognitionDeps, userId: string, id: strin
       }
       const items = recognitionItems(outcome.output.items);
       await withWorkerTx(deps.db, userId, async (tx) => {
-        const matched = await matchItems(tx, items, locale);
+        const matched = await matchItems(tx, items, locale, deps.catalog);
         await tx.execute(sql`update app.ai_recognitions
             set status = 'ready', error = null, refined_items = ${JSON.stringify(matched)}::jsonb,
                 locale = ${locale}, prompt = ${outcome.prompt}, model_id = ${outcome.modelId}, completed_at = now()

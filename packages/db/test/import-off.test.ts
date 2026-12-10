@@ -10,7 +10,16 @@ import { gzipSync } from 'node:zlib';
 
 import { describe, expect, it } from 'vitest';
 
-import { openSource, pick, PRUNE, readProducts, sourceLabel, toSql, TopProducts } from '../scripts/import-off.mjs';
+import {
+  openSource,
+  parseLimit,
+  pick,
+  PRUNE,
+  readProducts,
+  sourceLabel,
+  toSql,
+  TopProducts,
+} from '../scripts/import-off.mjs';
 
 const fixturePath = fileURLToPath(new URL('fixtures/off/products.jsonl', import.meta.url));
 const fixture = readFileSync(fixturePath, 'utf8');
@@ -23,6 +32,34 @@ const product = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 const lines = (...items: unknown[]) => Readable.from(items.map((item) => `${JSON.stringify(item)}\n`).join(''));
+
+describe('full-import limits', () => {
+  it('defaults to 300,000 and keeps low-scan DACH products with all', async () => {
+    expect(parseLimit(undefined)).toBe(300_000);
+    const products = [
+      product({ unique_scans_n: 100 }),
+      product({ code: '4045357099136', product_name_de: 'Bresso Leichtgenuss feine Kräuter', unique_scans_n: 10 }),
+      product({
+        code: '40594620',
+        product_name_de: 'Tafel Meerrettich - naturscharf',
+        brands: 'KOCHs',
+        unique_scans_n: 2,
+      }),
+    ];
+    const read = (limit: string) =>
+      readProducts(lines(...products), { countries: ['germany'], limit: parseLimit(limit) });
+    expect((await read('1')).products.map(({ code }) => code)).toEqual(['4000000000001']);
+    expect((await read('all')).products.map(({ code }) => code)).toEqual([
+      '4000000000001',
+      '4045357099136',
+      '40594620',
+    ]);
+  });
+
+  it.each(['0', '-1', '1.5', 'Infinity', 'invalid'])('rejects %s', (value) => {
+    expect(() => parseLimit(value)).toThrow('--limit must be a positive integer or all');
+  });
+});
 
 describe('pick', () => {
   it('keeps the stored fields and the nutrients per 100 g only', () => {

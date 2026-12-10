@@ -4,6 +4,7 @@ import * as z from 'zod';
 
 export const API_LOGIN = 'enduva_api_login';
 export const WORKER_LOGIN = 'enduva_worker_login';
+export const FOOD_CATALOG_ROLE = 'food_catalog_app';
 
 /**
  * Query parameters a `DATABASE_URL` may carry: TLS settings only. node-postgres (pg-connection-string) lets query
@@ -121,6 +122,20 @@ const supabaseSecretKey = z.string().min(1).optional();
 const supabaseTogether = (env: { SUPABASE_URL?: string | undefined; SUPABASE_SECRET_KEY?: string | undefined }) =>
   (env.SUPABASE_URL === undefined) === (env.SUPABASE_SECRET_KEY === undefined);
 const supabaseTogetherError = { error: 'must be set together with SUPABASE_URL', path: ['SUPABASE_SECRET_KEY'] };
+
+const foodCatalogUrl = z
+  .url({ protocol: /^postgres(ql)?$/ })
+  .refine((value) => {
+    const url = URL.parse(value);
+    return (
+      url !== null &&
+      url.username === FOOD_CATALOG_ROLE &&
+      url.password !== '' &&
+      url.pathname.length > 1 &&
+      [...url.searchParams.keys()].every((key) => allowedDatabaseParams.has(key))
+    );
+  }, `must connect as ${FOOD_CATALOG_ROLE} with a password and a database name, with TLS query parameters only`)
+  .optional();
 
 /**
  * Whether the privacy event log is in use (ADR-0007 → Modes). `false`: no connection to it is made, deletions and
@@ -306,6 +321,8 @@ export const envSchema = z
     /** Never logged. */
     SUPABASE_SECRET_KEY: supabaseSecretKey,
     ...appleFields,
+    /** Shared catalog Postgres, as its runtime role. When unset, use DATABASE_URL. */
+    FOOD_CATALOG_DATABASE_URL: foodCatalogUrl,
     /**
      * The privacy event log's Postgres (ADR-0007), outside the Supabase project. Without it account deletions and
      * consent changes answer `503 privacy_log_unavailable`. Carries a password: never logged.
@@ -351,6 +368,8 @@ export const workerEnvSchema = z
     SUPABASE_URL: supabaseUrl,
     /** Supabase secret key (`sb_secret_…`), for the Auth Admin API and Storage. Never logged. */
     SUPABASE_SECRET_KEY: supabaseSecretKey,
+    /** Shared catalog Postgres, as its runtime role. When unset, use DATABASE_URL. */
+    FOOD_CATALOG_DATABASE_URL: foodCatalogUrl,
     /**
      * The privacy event log (ADR-0007), as its runtime role: the worker records deletions that are in the log but not
      * in the database. Unset: it doesn't. Carries a password: never logged.

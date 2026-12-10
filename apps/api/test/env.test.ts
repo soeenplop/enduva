@@ -5,6 +5,29 @@ import { InvalidEnvError, loadEnv, loadReplayEnv, loadWorkerEnv } from '../src/c
 const url = 'postgresql://enduva_api_login.pooler-dev:s3cret-pw@127.0.0.1:54329/postgres';
 const issuer = 'http://127.0.0.1:54321/auth/v1';
 
+describe('food catalog database URL', () => {
+  const catalogUrl = 'postgresql://food_catalog_app:catalog-test-password@food-catalog:5432/food_catalog';
+  it('is optional for both processes and accepts the dedicated runtime URL', () => {
+    const api = { AUTH_ISSUER: issuer, DATABASE_URL: url };
+    const worker = { DATABASE_URL: url.replace('enduva_api_login', 'enduva_worker_login') };
+    expect(loadEnv(api).FOOD_CATALOG_DATABASE_URL).toBeUndefined();
+    expect(loadWorkerEnv(worker).FOOD_CATALOG_DATABASE_URL).toBeUndefined();
+    expect(loadEnv({ ...api, FOOD_CATALOG_DATABASE_URL: catalogUrl }).FOOD_CATALOG_DATABASE_URL).toBe(catalogUrl);
+    expect(loadWorkerEnv({ ...worker, FOOD_CATALOG_DATABASE_URL: catalogUrl }).FOOD_CATALOG_DATABASE_URL).toBe(
+      catalogUrl,
+    );
+  });
+
+  it.each(['not a URL', catalogUrl.replace('food_catalog_app', 'food_catalog'), `${catalogUrl}?user=food_catalog`])(
+    'rejects malformed or elevated catalog connections',
+    (value) => {
+      const load = () => loadEnv({ AUTH_ISSUER: issuer, DATABASE_URL: url, FOOD_CATALOG_DATABASE_URL: value });
+      expect(load).toThrow('FOOD_CATALOG_DATABASE_URL');
+      expect(load).not.toThrow('catalog-test-password');
+    },
+  );
+});
+
 describe('loadEnv', () => {
   it('applies the defaults', () => {
     expect(loadEnv({ AUTH_ISSUER: issuer, DATABASE_URL: url })).toEqual({

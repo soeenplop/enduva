@@ -7,10 +7,16 @@
 // whose hits rank after all others. The catalog's text score is lowered by how far a food's energy density is from the
 // model's estimate (cooked vs. raw rice, crisps vs. fries); a candidate fits from `FIT` on.
 import { AI_RECOGNITION_MAX_MATCHES, type AiRecognitionItem, type AiRecognitionMatch } from '@enduva/contracts';
-import type { Transaction } from '@enduva/db';
+import type { Database, Transaction } from '@enduva/db';
 import { type SQL, sql } from 'drizzle-orm';
 
-import { type ScoredFood, type SearchTerm, searchScoredFoods, searchTermOf } from '../../foods/datasets.js';
+import {
+  type ScoredFood,
+  type SearchTerm,
+  searchScoredFoods,
+  searchScoredQuery,
+  searchTermOf,
+} from '../../foods/datasets.js';
 
 /** A recognised item before matching. */
 export type UnmatchedItem = Omit<AiRecognitionItem, 'matches'>;
@@ -171,11 +177,31 @@ export function aiEstimate(item: UnmatchedItem): AiRecognitionMatch {
   };
 }
 
+async function matchingFoods(tx: Transaction, term: SearchTerm, locale: SQL, catalog: Database | undefined) {
+  const custom = customFoodsSearch(term, locale);
+  if (catalog === undefined) return searchScoredFoods(tx, term, locale, CANDIDATES, [custom]);
+
+  const [shared, personal] = await Promise.all([
+    searchScoredFoods(catalog, term, locale, CANDIDATES),
+    searchScoredQuery(tx, [custom], CANDIDATES),
+  ]);
+  return [...shared, ...personal]
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        // PostgreSQL length(text) counts Unicode code points.
+        Array.from(a.name).length - Array.from(b.name).length ||
+        (a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0),
+    )
+    .slice(0, CANDIDATES);
+}
+
 /** The best fitting candidates of one item, at most 3; the AI estimate alone if none fits. */
 export async function matchItem(
   tx: Transaction,
   item: UnmatchedItem,
   locale: 'de' | 'en',
+  catalog?: Database,
 ): Promise<AiRecognitionMatch[]> {
   const density = estimatedDensity(item);
   const found = new Map<string, ScoredFood & { tier: 0 | 1 }>();
@@ -184,7 +210,7 @@ export async function matchItem(
   for (const { query, tier } of searchesOf(item)) {
     if (tier === 1 && fitting().length >= AI_RECOGNITION_MAX_MATCHES) break;
     const term = searchTermOf(query);
-    const foods = await searchScoredFoods(tx, term, localeSql, CANDIDATES, [customFoodsSearch(term, localeSql)]);
+    const foods = await matchingFoods(tx, term, localeSql, catalog);
     for (const food of foods) {
       const score = food.score - energyPenalty(food.energyKcal, density);
       const known = found.get(keyOf(food));
@@ -206,8 +232,9 @@ export async function matchItems(
   tx: Transaction,
   items: readonly UnmatchedItem[],
   locale: 'de' | 'en',
+  catalog?: Database,
 ): Promise<AiRecognitionItem[]> {
   const matched: AiRecognitionItem[] = [];
-  for (const item of items) matched.push({ ...item, matches: await matchItem(tx, item, locale) });
+  for (const item of items) matched.push({ ...item, matches: await matchItem(tx, item, locale, catalog) });
   return matched;
 }

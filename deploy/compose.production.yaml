@@ -17,6 +17,7 @@ name: enduva-production
 
 services:
   api:
+    networks: [default, catalog]
     image: '@IMAGE_API@'
     environment:
       NODE_ENV: production
@@ -47,6 +48,7 @@ services:
       # consent changes are recorded there first.
       PRIVACY_LOG_ENABLED: ${PRIVACY_LOG_ENABLED:-true}
       PRIVACY_LOG_DATABASE_URL: postgresql://privacy_log_app:${PRIVACY_LOG_APP_PASSWORD:-}@privacy-log:5432/privacy_log
+      FOOD_CATALOG_DATABASE_URL: postgresql://food_catalog_app:${FOOD_CATALOG_APP_PASSWORD:?}@food-catalog:5432/food_catalog
       # Contact form on the landing page (#281, apps/api README, Environment): Turnstile secret of the shared widget
       # and the sending-only Resend key. Never sent to a client.
       TURNSTILE_SECRET: ${TURNSTILE_SECRET:?}
@@ -58,6 +60,8 @@ services:
       AI_MODEL_SMART: ${AI_MODEL_SMART:?}
       AI_MODEL_VISION: ${AI_MODEL_VISION:?}
     depends_on:
+      food-catalog-migrate:
+        condition: service_completed_successfully
       # Only with the `privacy-log` profile (see the top of this file).
       privacy-log-migrate:
         condition: service_completed_successfully
@@ -66,6 +70,7 @@ services:
 
   # Same image, pg-boss over the session pooler as enduva_worker_login (apps/api README, Worker).
   worker:
+    networks: [default, catalog]
     image: '@IMAGE_API@'
     command: [--enable-source-maps, dist/worker.js]
     environment:
@@ -86,6 +91,7 @@ services:
       # Records deletions that reached the privacy event log but not the database (ADR-0007). Runtime role only.
       PRIVACY_LOG_ENABLED: ${PRIVACY_LOG_ENABLED:-true}
       PRIVACY_LOG_DATABASE_URL: postgresql://privacy_log_app:${PRIVACY_LOG_APP_PASSWORD:-}@privacy-log:5432/privacy_log
+      FOOD_CATALOG_DATABASE_URL: postgresql://food_catalog_app:${FOOD_CATALOG_APP_PASSWORD:?}@food-catalog:5432/food_catalog
       # AI jobs (analyses, generation): AI provider (T17, OpenAI) and the model of each role (apps/api/.env.example). All four together; the key is
       # never logged or sent to a client.
       OPENAI_API_KEY: ${OPENAI_API_KEY:?}
@@ -93,6 +99,8 @@ services:
       AI_MODEL_SMART: ${AI_MODEL_SMART:?}
       AI_MODEL_VISION: ${AI_MODEL_VISION:?}
     depends_on:
+      food-catalog-migrate:
+        condition: service_completed_successfully
       # Only with the `privacy-log` profile (see the top of this file).
       privacy-log-migrate:
         condition: service_completed_successfully
@@ -100,6 +108,37 @@ services:
     healthcheck:
       disable: true
     restart: unless-stopped
+
+  # BLS and Open Food Facts on a private stack network. This database holds shared catalog data.
+  food-catalog:
+    image: 'postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
+    networks: [catalog]
+    environment:
+      POSTGRES_USER: food_catalog
+      POSTGRES_DB: food_catalog
+      POSTGRES_PASSWORD: ${FOOD_CATALOG_DB_PASSWORD:?}
+    volumes:
+      - food-catalog-data:/var/lib/postgresql
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, food_catalog, -d, food_catalog]
+      interval: 5s
+      retries: 12
+    restart: unless-stopped
+
+  # Applies catalog migrations and grants its runtime role before the API and worker start.
+  food-catalog-migrate:
+    image: '@IMAGE_API@'
+    networks: [catalog]
+    command: [--enable-source-maps, dist/food-catalog-provision.js]
+    environment:
+      FOOD_CATALOG_OWNER_URL: postgresql://food_catalog:${FOOD_CATALOG_DB_PASSWORD:?}@food-catalog:5432/food_catalog
+      FOOD_CATALOG_APP_PASSWORD: ${FOOD_CATALOG_APP_PASSWORD:?}
+    depends_on:
+      food-catalog:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    restart: 'no'
 
   # Privacy event log (ADR-0007): its own Postgres and volume, outside the Supabase project, so a restore of the
   # Supabase database or Storage can't roll it back. Only on the stack's network; no domain. Its bootstrap user is the
@@ -174,3 +213,8 @@ services:
 
 volumes:
   privacy-log-data:
+  food-catalog-data:
+
+networks:
+  catalog:
+    internal: true
