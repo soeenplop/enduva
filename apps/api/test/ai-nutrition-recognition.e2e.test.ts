@@ -2,13 +2,27 @@
 // worker's step (`recognize`) from a recorded fixture in the user's language ("Auflauf" → a question about cheese),
 // the answers refine the grams; a photo goes through the signed upload into the private `meal-photos` bucket, is sent
 // once and deleted; consent, quota and ownership are enforced, and nothing is sent once a consent is withdrawn.
-import { AiRecognition, AiRecognitionUpload, type ConsentPurpose, consentVersions, Problem } from '@enduva/contracts';
+import {
+  AI_RECOGNITION_MAX_PHOTO_BYTES,
+  AiRecognition,
+  AiRecognitionUpload,
+  type ConsentPurpose,
+  consentVersions,
+  Problem,
+} from '@enduva/contracts';
 import { createDatabase, type Database } from '@enduva/db';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { MEAL_PHOTO_BUCKET, recognize } from '../src/ai/nutrition/recognition.js';
+import { labelPhotoPath } from '../src/ai/nutrition/label.js';
+import {
+  MEAL_PHOTO_BUCKET,
+  RECOGNITION_SUBMIT_DEADLINE_MINUTES,
+  recognize,
+  sweepMealPhotos,
+} from '../src/ai/nutrition/recognition.js';
+import { mealPhotoUploadKey, mealPhotoUploadUrl, signMealPhotoUploadToken } from '../src/ai/nutrition/upload-token.js';
 import { nutritionRecognitionPrompt, nutritionRefinementPrompt } from '../src/ai/prompts/nutrition-recognition.js';
 import { deleteUserObjects, type Storage, StorageError, supabaseStorage } from '../src/storage/storage.js';
 import { fixtureModels, loadRecording, replay } from './ai-fixtures.js';
@@ -23,13 +37,14 @@ if (auth === undefined)
 
 const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
+const API_PUBLIC_URL = 'http://127.0.0.1:3000';
 const QUOTA = 3;
 
 describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)', () => {
   let app: NestExpressApplication;
   let unconfigured: NestExpressApplication;
-  /** Storage refuses every signed upload URL, as in an outage. */
-  let signingDown: NestExpressApplication;
+  /** Storage refuses reads and uploads, as in an outage. */
+  let storageDown: NestExpressApplication;
   let admin: Database;
   let worker: Database;
   let storage: Storage;
@@ -45,6 +60,7 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
       SUPABASE_SECRET_KEY: auth.secretKey,
       PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       AI_DAILY_QUOTA: String(QUOTA),
+      API_PUBLIC_URL,
     });
     // The API never calls the model; it only needs to know AI is configured.
     const models = fixtureModels(replay(loadRecording('nutrition-recognition-de', nutritionRecognitionPrompt)));
@@ -53,14 +69,18 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
     worker = createDatabase({ connectionString: WORKER_URL, max: 2 });
     storage = supabaseStorage(supabaseUrl, auth.secretKey);
-    signingDown = await createTestApp(env, {
+    storageDown = await createTestApp(env, {
       models,
-      storage: { ...storage, signUpload: () => Promise.reject(new StorageError(503)) },
+      storage: {
+        ...storage,
+        open: () => Promise.reject(new StorageError(503)),
+        upload: () => Promise.reject(new StorageError(503)),
+      },
     });
   });
 
   afterAll(async () => {
-    await Promise.all([app?.close(), unconfigured?.close(), signingDown?.close()]);
+    await Promise.all([app?.close(), unconfigured?.close(), storageDown?.close()]);
     for (const userId of users) await deleteUserObjects(storage, userId).catch(() => undefined);
     await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
     await Promise.all([admin?.$client.end(), worker?.$client.end()]);
@@ -88,6 +108,10 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     http(app).post(`/v1/ai/nutrition/recognitions/${id}/submit`).set('authorization', bearer(user));
   const answer = (user: Session, id: string, answers: object[]) =>
     http(app).post(`/v1/ai/nutrition/recognitions/${id}/answers`).set('authorization', bearer(user)).send({ answers });
+  const putPhoto = (url: string, body: Uint8Array, contentType = 'image/jpeg', on = app) => {
+    const parsed = new URL(url);
+    return http(on).put(`${parsed.pathname}${parsed.search}`).set('content-type', contentType).send(Buffer.from(body));
+  };
   const view = async (user: Session, id: string) => {
     const res = await get(user, id);
     expect(res.status).toBe(200);
@@ -209,26 +233,34 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
       expect((await answer(user, id, answers)).status).toBe(400);
   });
 
-  it('takes a photo through the signed upload, sends it once and deletes it', async () => {
+  it('takes a photo through the short-lived API upload link, sends it once and deletes it', async () => {
     const user = await newUser('health_data', 'ai_nutrition');
     const res = await create(user, { photo: true });
     expect(res.status).toBe(201);
+    expect(res.headers['access-control-allow-origin']).toBeUndefined();
     const { recognition, upload } = AiRecognitionUpload.parse(res.body);
     expect(recognition).toMatchObject({ status: 'awaiting_upload', source: 'ai_photo', text: null });
     expect(upload!.contentTypes).toEqual(['image/jpeg', 'image/png', 'image/webp']);
-    // The bucket takes images only.
-    const wrongType = await fetch(upload!.url, {
-      method: 'PUT',
-      body: TEST_PHOTO,
-      headers: { 'content-type': 'application/pdf' },
-    });
-    expect(wrongType.ok).toBe(false);
-    const put = await fetch(upload!.url, {
-      method: 'PUT',
-      body: TEST_PHOTO,
-      headers: { 'content-type': 'image/jpeg' },
-    });
+    expect(
+      upload!.url.startsWith(`${API_PUBLIC_URL}/v1/ai/nutrition/recognitions/${recognition.id}/photo?token=`),
+    ).toBe(true);
+
+    // Browser CORS preflight on the photo upload route.
+    const parsedUrl = new URL(upload!.url);
+    const preflight = await http(app).options(`${parsedUrl.pathname}${parsedUrl.search}`);
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers['access-control-allow-origin']).toBe('*');
+    expect(preflight.headers['access-control-allow-methods']).toBe('PUT');
+    expect(preflight.headers['access-control-allow-headers']).toBe('Content-Type');
+
+    // Only accepted image content types pass.
+    const wrongType = await putPhoto(upload!.url, TEST_PHOTO, 'application/pdf');
+    expect(wrongType.status).toBe(415);
+    expect(Problem.parse(wrongType.body).code).toBe('unsupported_media_type');
+
+    const put = await putPhoto(upload!.url, TEST_PHOTO);
     expect(put.status).toBe(200);
+    expect(put.headers['access-control-allow-origin']).toBe('*');
     const path = `${user.userId}/${recognition.id}`;
     expect(await storage.download(MEAL_PHOTO_BUCKET, path)).toEqual(TEST_PHOTO);
 
@@ -242,6 +274,12 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     expect(outcome).toBe('ready');
     expect(model.doGenerateCalls).toHaveLength(1);
     expect(await view(user, recognition.id)).toMatchObject({ status: 'ready', answerable: false, questions: [] });
+    expect(await storage.download(MEAL_PHOTO_BUCKET, path)).toBeUndefined();
+
+    // Replaying the still-unexpired upload URL after recognition finished is rejected and cannot recreate the photo.
+    const latePut = await putPhoto(upload!.url, TEST_PHOTO);
+    expect(latePut.status).toBe(409);
+    expect(Problem.parse(latePut.body).code).toBe('already_exists');
     expect(await storage.download(MEAL_PHOTO_BUCKET, path)).toBeUndefined();
   });
 
@@ -258,11 +296,7 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
   /** A submitted photo recognition of `user`. */
   async function submittedPhoto(user: Session): Promise<{ id: string; path: string }> {
     const { recognition, upload } = AiRecognitionUpload.parse((await create(user, { photo: true })).body);
-    const put = await fetch(upload!.url, {
-      method: 'PUT',
-      body: TEST_PHOTO,
-      headers: { 'content-type': 'image/jpeg' },
-    });
+    const put = await putPhoto(upload!.url, TEST_PHOTO);
     expect(put.status).toBe(200);
     expect((await submit(user, recognition.id)).status).toBe(202);
     return { id: recognition.id, path: `${user.userId}/${recognition.id}` };
@@ -287,11 +321,7 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     const { recognition, upload } = AiRecognitionUpload.parse((await create(user, { photo: true })).body);
     // A JPEG whose scan runs to the end of the file, without EOI.
     const truncated = TEST_PHOTO.subarray(0, TEST_PHOTO.length - 2);
-    const put = await fetch(upload!.url, {
-      method: 'PUT',
-      body: truncated,
-      headers: { 'content-type': 'image/jpeg' },
-    });
+    const put = await putPhoto(upload!.url, truncated);
     expect(put.status).toBe(200);
     await submit(user, recognition.id);
     const model = photoModel();
@@ -427,31 +457,186 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     const user = await newUser('health_data', 'ai_nutrition');
     const id = crypto.randomUUID();
     const first = AiRecognitionUpload.parse((await create(user, { id, photo: true })).body);
-    // Signing fails before the photo arrived: an outage to retry, not a sign to submit.
-    const outage = await create(user, { id, photo: true }, signingDown);
+    // Storage outage on replay before the photo arrived: an outage to retry, not a sign to submit.
+    const outage = await create(user, { id, photo: true }, storageDown);
     expect(outage.status).toBe(503);
     expect(Problem.parse(outage.body).code).toBe('storage_unavailable');
 
-    const put = await fetch(first.upload!.url, {
-      method: 'PUT',
-      body: TEST_PHOTO,
-      headers: { 'content-type': 'image/jpeg' },
-    });
+    const put = await putPhoto(first.upload!.url, TEST_PHOTO);
     expect(put.status).toBe(200);
-    const again = await fetch(first.upload!.url, {
-      method: 'PUT',
-      body: TEST_PHOTO,
-      headers: { 'content-type': 'image/jpeg' },
+    // Single-use without overwriting: a duplicate PUT gets 409 (what iOS treats as already uploaded).
+    const again = await putPhoto(first.upload!.url, TEST_PHOTO.subarray(0, 10));
+    expect(again.status).toBe(409);
+    expect(Problem.parse(again.body).code).toBe('already_exists');
+    expect(await storage.download(MEAL_PHOTO_BUCKET, `${user.userId}/${id}`)).toEqual(TEST_PHOTO);
+
+    // Uploaded: the retry finds the photo in Storage and omits the upload URL so the client submits.
+    const retried = AiRecognitionUpload.parse((await create(user, { id, photo: true })).body);
+    expect(retried.recognition.status).toBe('awaiting_upload');
+    expect(retried.upload).toBeUndefined();
+    // If Storage is unreachable during replay, answer 503 rather than guessing.
+    const retryOutage = await create(user, { id, photo: true }, storageDown);
+    expect(retryOutage.status).toBe(503);
+    expect(Problem.parse(retryOutage.body).code).toBe('storage_unavailable');
+  });
+
+  it('rejects photo uploads that are tampered, expired, oversized, unconsented, submitted or after account deletion', async () => {
+    const user = await newUser('health_data', 'ai_nutrition');
+    const { recognition, upload } = AiRecognitionUpload.parse((await create(user, { photo: true })).body);
+    const path = `${user.userId}/${recognition.id}`;
+    const key = mealPhotoUploadKey(auth!.secretKey);
+
+    // Tampered token, missing token, wrong recognition ID, expired token.
+    expect((await putPhoto(`${upload!.url}x`, TEST_PHOTO)).status).toBe(401);
+    const noToken = await http(app)
+      .put(`/v1/ai/nutrition/recognitions/${recognition.id}/photo`)
+      .set('content-type', 'image/jpeg')
+      .send(Buffer.from(TEST_PHOTO));
+    expect(noToken.status).toBe(401);
+    const otherId = crypto.randomUUID();
+    const wrongPath = upload!.url.replace(recognition.id, otherId);
+    expect((await putPhoto(wrongPath, TEST_PHOTO)).status).toBe(401);
+    const expiredToken = signMealPhotoUploadToken(key, {
+      userId: user.userId,
+      sessionId: user.sessionId,
+      recognitionId: recognition.id,
+      expiresAt: Math.floor(Date.now() / 1000) - 1,
     });
-    // What iOS takes as "uploaded by an attempt whose answer was lost".
-    expect(again.status).toBe(400);
-    expect(await again.json()).toMatchObject({ error: 'Duplicate' });
-    // Uploaded: Storage refuses a second URL, and the retry goes on to submit.
-    for (const on of [app, signingDown]) {
-      const retried = AiRecognitionUpload.parse((await create(user, { id, photo: true }, on)).body);
-      expect(retried.recognition.status).toBe('awaiting_upload');
-      expect(retried.upload).toBeUndefined();
-    }
+    expect((await putPhoto(mealPhotoUploadUrl(API_PUBLIC_URL, recognition.id, expiredToken), TEST_PHOTO)).status).toBe(
+      401,
+    );
+
+    // Empty body and oversized body.
+    expect((await putPhoto(upload!.url, new Uint8Array())).status).toBe(400);
+    const tooLarge = await putPhoto(upload!.url, new Uint8Array(AI_RECOGNITION_MAX_PHOTO_BYTES + 1));
+    expect(tooLarge.status).toBe(413);
+    expect(Problem.parse(tooLarge.body).code).toBe('payload_too_large');
+
+    // Consent withdrawal refuses the upload before writing to Storage.
+    await setConsent(user, 'ai_nutrition', false);
+    const noAiConsent = await putPhoto(upload!.url, TEST_PHOTO);
+    expect(noAiConsent.status).toBe(403);
+    expect(Problem.parse(noAiConsent.body).code).toBe('ai_consent_required');
+    expect(await storage.download(MEAL_PHOTO_BUCKET, path)).toBeUndefined();
+    await setConsent(user, 'ai_nutrition', true);
+
+    // Submitting moves it past `awaiting_upload`: the upload link can no longer write a photo.
+    expect((await submit(user, recognition.id)).status).toBe(202);
+    const afterSubmit = await putPhoto(upload!.url, TEST_PHOTO);
+    expect(afterSubmit.status).toBe(409);
+    expect(Problem.parse(afterSubmit.body).code).toBe('already_exists');
+    expect(await storage.download(MEAL_PHOTO_BUCKET, path)).toBeUndefined();
+
+    // Account deletion refuses any still-valid upload link before writing to Storage.
+    const deletingUser = await newUser('health_data', 'ai_nutrition');
+    const createdForDelete = AiRecognitionUpload.parse((await create(deletingUser, { photo: true })).body);
+    const deleteRes = await http(app)
+      .delete('/v1/me')
+      .set('authorization', bearer(deletingUser))
+      .send({ confirmation: 'DELETE' });
+    expect(deleteRes.status).toBe(202);
+    const afterDelete = await putPhoto(createdForDelete.upload!.url, TEST_PHOTO);
+    expect(afterDelete.status).toBe(401);
+    expect(Problem.parse(afterDelete.body).code).toBe('device_revoked');
+    expect(
+      await storage.download(MEAL_PHOTO_BUCKET, `${deletingUser.userId}/${createdForDelete.recognition.id}`),
+    ).toBeUndefined();
+  });
+
+  it('sweeps photos of finished, refining, expired recognitions and deleted accounts immediately, keeping active ones', async () => {
+    const user = await newUser('health_data', 'ai_nutrition');
+    // 1. Active awaiting_upload within deadline: kept.
+    const awaitingRes = await create(user, { photo: true });
+    expect(awaitingRes.status).toBe(201);
+    const awaiting = AiRecognitionUpload.parse(awaitingRes.body).recognition;
+    const awaitingPath = `${user.userId}/${awaiting.id}`;
+    await storage.upload(MEAL_PHOTO_BUCKET, awaitingPath, TEST_PHOTO, 'image/jpeg');
+
+    // 2. Active pending (first pass): kept.
+    const pending = await submittedPhoto(user);
+
+    // 3. Finished recognition with a photo recreated directly in Storage (as an older signed URL could): swept.
+    const finished = await submittedPhoto(user);
+    expect((await work(user, finished.id, 'nutrition-recognition-photo-de')).outcome).toBe('ready');
+    await storage.upload(MEAL_PHOTO_BUCKET, finished.path, TEST_PHOTO, 'image/jpeg');
+
+    // Separate user so the daily quota (QUOTA = 3) isn't exceeded.
+    const secondUser = await newUser('health_data', 'ai_nutrition');
+
+    // 4. Refining recognition (`pending` with answers): first pass already consumed its photo; recreated photo is swept.
+    const refining = await submittedPhoto(secondUser);
+    expect((await work(secondUser, refining.id, 'nutrition-recognition-photo-de')).outcome).toBe('ready');
+    await admin.execute(
+      sql`update app.ai_recognitions
+          set status = 'pending', answers = '[{"questionId":"q1","answer":"Ja"}]'::jsonb, completed_at = null
+          where id = ${refining.id}`,
+    );
+    await storage.upload(MEAL_PHOTO_BUCKET, refining.path, TEST_PHOTO, 'image/jpeg');
+
+    // 5. Abandoned awaiting_upload past submission deadline: swept.
+    const expiredRes = await create(secondUser, { photo: true });
+    expect(expiredRes.status).toBe(201);
+    const expired = AiRecognitionUpload.parse(expiredRes.body).recognition;
+    const expiredPath = `${secondUser.userId}/${expired.id}`;
+    await storage.upload(MEAL_PHOTO_BUCKET, expiredPath, TEST_PHOTO, 'image/jpeg');
+    await admin.execute(
+      sql`update app.ai_recognitions
+          set created_at = now() - make_interval(mins => ${RECOGNITION_SUBMIT_DEADLINE_MINUTES + 1})
+          where id = ${expired.id}`,
+    );
+
+    // 6. Account pending deletion with photos recreated directly in Storage (recognition + label): swept.
+    const deleted = await newUser('health_data', 'ai_nutrition');
+    const deletedRecRes = await create(deleted, { photo: true });
+    expect(deletedRecRes.status).toBe(201);
+    const deletedRec = AiRecognitionUpload.parse(deletedRecRes.body).recognition;
+    const deletedPath = `${deleted.userId}/${deletedRec.id}`;
+    const deletedLabelPath = labelPhotoPath(deleted.userId, crypto.randomUUID());
+    await storage.upload(MEAL_PHOTO_BUCKET, deletedPath, TEST_PHOTO, 'image/jpeg');
+    await storage.upload(MEAL_PHOTO_BUCKET, deletedLabelPath, TEST_PHOTO, 'image/jpeg');
+    const del = await http(app).delete('/v1/me').set('authorization', bearer(deleted)).send({ confirmation: 'DELETE' });
+    expect(del.status).toBe(202);
+
+    await sweepMealPhotos(worker, storage);
+
+    expect(await storage.download(MEAL_PHOTO_BUCKET, awaitingPath)).toEqual(TEST_PHOTO);
+    expect(await storage.download(MEAL_PHOTO_BUCKET, pending.path)).toEqual(TEST_PHOTO);
+    expect(await storage.download(MEAL_PHOTO_BUCKET, finished.path)).toBeUndefined();
+    expect(await storage.download(MEAL_PHOTO_BUCKET, refining.path)).toBeUndefined();
+    expect(await storage.download(MEAL_PHOTO_BUCKET, expiredPath)).toBeUndefined();
+    expect(await storage.download(MEAL_PHOTO_BUCKET, deletedPath)).toBeUndefined();
+    expect(await storage.download(MEAL_PHOTO_BUCKET, deletedLabelPath)).toBeUndefined();
+  });
+
+  it('releases an abandoned upload’s quota reservation at the submission deadline', async () => {
+    const user = await newUser('health_data', 'ai_nutrition');
+    const abandonedId = crypto.randomUUID();
+    const first = AiRecognitionUpload.parse((await create(user, { id: abandonedId, photo: true })).body);
+    for (let i = 1; i < QUOTA; i++) await createText(user);
+
+    // Quota is full while the abandoned upload is still before its deadline.
+    expect(Problem.parse((await create(user, { text: 'Over quota' })).body).code).toBe('ai_quota_exceeded');
+    await admin.execute(
+      sql`update app.ai_recognitions
+          set created_at = now() - make_interval(mins => ${RECOGNITION_SUBMIT_DEADLINE_MINUTES - 1})
+          where id = ${abandonedId}`,
+    );
+    expect(Problem.parse((await create(user, { text: 'Still reserved' })).body).code).toBe('ai_quota_exceeded');
+
+    // Right past the submission deadline, the reservation is released immediately.
+    await admin.execute(
+      sql`update app.ai_recognitions
+          set created_at = now() - make_interval(mins => ${RECOGNITION_SUBMIT_DEADLINE_MINUTES + 1})
+          where id = ${abandonedId}`,
+    );
+    expect((await create(user, { text: 'Slot freed at deadline' })).status).toBe(201);
+
+    // Uploading or replaying the expired recognition cannot reactivate it.
+    expect((await putPhoto(first.upload!.url, TEST_PHOTO)).status).toBe(401);
+    expect(await storage.download(MEAL_PHOTO_BUCKET, `${user.userId}/${abandonedId}`)).toBeUndefined();
+    const replayed = AiRecognitionUpload.parse((await create(user, { id: abandonedId, photo: true })).body);
+    expect(replayed.recognition).toMatchObject({ status: 'failed', error: 'upload_missing' });
+    expect(replayed.upload).toBeUndefined();
   });
 
   it('is its owner’s only, and unavailable without a provider', async () => {

@@ -337,7 +337,7 @@ export const envSchema = z
     ...contactFields,
     ...aiFields,
     ...hevyFields,
-    /** The API's public URL, without a trailing slash: the base of the Hevy webhook URL users enter in Hevy. */
+    /** The API's public URL, without a trailing slash: the base of Hevy webhook URLs and meal-photo upload links. */
     API_PUBLIC_URL: z
       .string()
       .refine(isIssuer, { error: 'must be an https URL without a trailing slash (http only on a loopback host)' })

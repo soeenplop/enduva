@@ -10,6 +10,7 @@ import type { HttpLogger } from 'pino-http';
 
 import { ActivitiesModule } from './activities/activities.module.js';
 import { AiModule } from './ai/ai.module.js';
+import { mealPhotoUploadCors } from './ai/nutrition/upload-token.js';
 import { AppleModule } from './apple/apple.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { BodyMetricsModule } from './body/body-metrics.controller.js';
@@ -115,6 +116,7 @@ export function configureApp(app: NestExpressApplication, env: Env): NestExpress
   const hevyWebhookBody: RequestHandler = (request, response, next) => hevyWebhookParser(request, response, next);
   app.use('/v1/integrations/hevy/webhook', hevyWebhookBody);
   app.use('/v1/contact', contactCors(env.CONTACT_ORIGINS));
+  app.use('/v1/ai/nutrition/recognitions', mealPhotoUploadCors());
   app.useLogger(app.get(Logger));
   // `/v1/…` through URI versioning rather than a global prefix, so unknown paths outside /v1 also get the
   // problem+json 404.

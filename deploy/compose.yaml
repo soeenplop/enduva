@@ -31,6 +31,7 @@ x-api-env: &api-env
   PRIVACY_LOG_ENABLED: ${PRIVACY_LOG_ENABLED:-true}
   PRIVACY_LOG_DATABASE_URL: postgresql://privacy_log_app:enduva-local-privacy-log-app@privacy-log:5432/privacy_log
   FOOD_CATALOG_DATABASE_URL: postgresql://food_catalog_app:enduva-local-food-catalog-app@food-catalog:5432/food_catalog
+  API_PUBLIC_URL: http://127.0.0.1:3000
 
 services:
   api:

@@ -5,15 +5,18 @@
 // call; a refused call fails the row with `consent_required`. The items are stored with their catalog candidates
 // (`matchItems`, task 3.8b), found in the same transaction.
 //
-// Photo retention: a meal photo (`meal-photos/<user_id>/<id>`) is sent once, without its metadata, in the first call,
-// and deleted right after it, whatever the outcome; the refinement doesn't need it. The hourly sweep (`sweepMealPhotos`) removes any photo older
-// than `MEAL_PHOTO_RETENTION_HOURS` (an abandoned upload, a failed removal).
+// Photo retention: a meal photo (`meal-photos/<user_id>/<id>`) is uploaded through a short-lived API upload link,
+// sent once without its metadata in the first call, and deleted right after it, whatever the outcome; the refinement
+// doesn't need it. The hourly sweep (`sweepMealPhotos`) removes any photo older than `MEAL_PHOTO_RETENTION_HOURS`
+// (label scans never read, abandoned uploads, failed removals) and any recognition photo whose recognition is no
+// longer awaiting a photo or its first call (or whose account is deleted/deleting).
 import { randomUUID } from 'node:crypto';
 
 import type { AiRecognition, AiRecognitionAnswer, AiRecognitionItem, AiRecognitionQuestion } from '@enduva/contracts';
 import { type Database, type Transaction, withWorkerScanTx, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
+import { isAccountActive } from '../../account-deletion/purge.js';
 import type { Storage } from '../../storage/storage.js';
 import { aiEgressAllowed } from '../egress.js';
 import {
@@ -26,6 +29,9 @@ import type { PromptImage } from '../prompts/prompt.js';
 import { type AiDeps, AiOutputInvalid, runPrompt } from '../run.js';
 import { stripImageMetadata } from './image-metadata.js';
 import { aiEstimate, matchItems, type UnmatchedItem } from './matching.js';
+import { MEAL_PHOTO_UPLOAD_TTL_MINUTES, RECOGNITION_SUBMIT_DEADLINE_MINUTES } from './upload-token.js';
+
+export { MEAL_PHOTO_UPLOAD_TTL_MINUTES, RECOGNITION_SUBMIT_DEADLINE_MINUTES };
 
 export const MEAL_PHOTO_BUCKET = 'meal-photos';
 /** A photo's object key. UUIDs in canonical lower case, so the export and deletion find them. */
@@ -33,10 +39,8 @@ export const mealPhotoPath = (userId: string, recognitionId: string) =>
   `${userId.toLowerCase()}/${recognitionId.toLowerCase()}`;
 /** The `Content-Type`s the bucket accepts. */
 export const MEAL_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
-/** Longest a photo is kept in any case: the signed upload URL lives 2 hours. */
+/** Longest any object in `meal-photos` is kept (label scans still use 2-hour Storage upload URLs). */
 export const MEAL_PHOTO_RETENTION_HOURS = 3;
-/** A photo recognition may be submitted until this many minutes after it was created (the URL's lifetime + 15). */
-export const RECOGNITION_SUBMIT_DEADLINE_MINUTES = 2 * 60 + 15;
 
 const MAX_ITEMS = 20;
 const MAX_QUESTIONS = 3;
@@ -369,12 +373,71 @@ export async function recognizePending(deps: RecognitionDeps, report: (error: un
   return pending.length;
 }
 
-/** Removes every meal photo older than `MEAL_PHOTO_RETENTION_HOURS`. Returns how many. */
-export async function sweepMealPhotos(storage: Storage, now = new Date()): Promise<number> {
-  const cutoff = now.getTime() - MEAL_PHOTO_RETENTION_HOURS * 3_600_000;
-  const stale = (await storage.listAll(MEAL_PHOTO_BUCKET))
-    .filter((object) => object.updatedAt.getTime() < cutoff)
-    .map((object) => object.path);
+const UUID_PATTERN = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const RECOGNITION_PHOTO_PATH = new RegExp(`^(${UUID_PATTERN})/(${UUID_PATTERN})$`);
+const LABEL_PHOTO_PATH = new RegExp(`^(${UUID_PATTERN})/labels/(${UUID_PATTERN})$`);
+/** Grace period before an unknown path in `meal-photos` is removed. */
+const UNKNOWN_PHOTO_GRACE_MS = 10 * 60 * 1000;
+
+/**
+ * Removes meal photos that should no longer be in `meal-photos`:
+ * - any object older than `MEAL_PHOTO_RETENTION_HOURS` (label scans never read, abandoned uploads, failed removals),
+ * - any recognition photo (`<user_id>/<id>`) whose recognition is no longer awaiting its photo or first call (`ready`,
+ *   `failed`, refining, past the submit deadline, missing, or whose account is deleted/deleting),
+ * - any label photo (`<user_id>/labels/<id>`) whose account is deleted or pending deletion,
+ * - any unknown path older than `UNKNOWN_PHOTO_GRACE_MS`.
+ *
+ * Each user's rows are checked in a worker transaction for that user (`own_rows`). Returns how many were removed.
+ */
+export async function sweepMealPhotos(db: Database, storage: Storage, now = new Date()): Promise<number> {
+  const retentionCutoff = now.getTime() - MEAL_PHOTO_RETENTION_HOURS * 3_600_000;
+  const unknownCutoff = now.getTime() - UNKNOWN_PHOTO_GRACE_MS;
+  const stale: string[] = [];
+  const byUser = new Map<string, { recognitions: { path: string; id: string }[]; labels: string[] }>();
+  const userEntry = (userId: string) => {
+    let entry = byUser.get(userId);
+    if (entry === undefined) {
+      entry = { recognitions: [], labels: [] };
+      byUser.set(userId, entry);
+    }
+    return entry;
+  };
+  for (const { path, updatedAt } of await storage.listAll(MEAL_PHOTO_BUCKET)) {
+    if (updatedAt.getTime() < retentionCutoff) {
+      stale.push(path);
+      continue;
+    }
+    const recognition = RECOGNITION_PHOTO_PATH.exec(path);
+    if (recognition !== null) {
+      userEntry(recognition[1]!).recognitions.push({ path, id: recognition[2]! });
+      continue;
+    }
+    const label = LABEL_PHOTO_PATH.exec(path);
+    if (label !== null) {
+      userEntry(label[1]!).labels.push(path);
+      continue;
+    }
+    if (updatedAt.getTime() < unknownCutoff) stale.push(path);
+  }
+  const nowIso = now.toISOString();
+  for (const [userId, { recognitions, labels }] of byUser) {
+    const { active, kept } = await withWorkerTx(db, userId, async (tx) => {
+      if (!(await isAccountActive(tx))) return { active: false, kept: new Set<string>() };
+      if (recognitions.length === 0) return { active: true, kept: new Set<string>() };
+      const ids = `{${recognitions.map((r) => r.id).join(',')}}`;
+      const { rows } = await tx.execute<{ id: string }>(
+        sql`select id from app.ai_recognitions
+            where id = any(${ids}::uuid[]) and photo and (
+              (status = 'pending' and answers is null)
+              or (status = 'awaiting_upload'
+                and created_at > ${nowIso}::timestamptz - make_interval(mins => ${RECOGNITION_SUBMIT_DEADLINE_MINUTES}))
+            )`,
+      );
+      return { active: true, kept: new Set(rows.map((row) => row.id)) };
+    });
+    if (!active) stale.push(...recognitions.map((r) => r.path), ...labels);
+    else for (const r of recognitions) if (!kept.has(r.id)) stale.push(r.path);
+  }
   if (stale.length > 0) await storage.remove(MEAL_PHOTO_BUCKET, stale);
   return stale.length;
 }

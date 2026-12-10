@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+
 import { type DynamicModule, Module } from '@nestjs/common';
 
 import type { Env } from '../config/env.js';
@@ -6,8 +8,9 @@ import { supabaseStorage } from '../storage/storage.js';
 import { openAiModels } from './models.js';
 import { NutritionLabelScansController } from './nutrition/label-scans.controller.js';
 import { AiRecognitionsController } from './nutrition/recognitions.controller.js';
+import { mealPhotoUploadKey } from './nutrition/upload-token.js';
 import { OverallAnalysisController } from './overall/analysis.controller.js';
-import { AI_DAILY_QUOTA, AI_MODELS } from './tokens.js';
+import { AI_API_PUBLIC_URL, AI_DAILY_QUOTA, AI_MODELS, MEAL_PHOTO_UPLOAD_KEY } from './tokens.js';
 import { ActivityAnalysisController } from './training/analysis.controller.js';
 import { RoutineGenerationController } from './training/routine-generation.controller.js';
 import { WorkoutAnalysisController } from './training/workout-analysis.controller.js';
@@ -40,6 +43,12 @@ export class AiModule {
         },
         { provide: AI_MODELS, useValue: openAiModels(env) },
         { provide: AI_DAILY_QUOTA, useValue: env.AI_DAILY_QUOTA },
+        { provide: AI_API_PUBLIC_URL, useValue: env.API_PUBLIC_URL },
+        {
+          provide: MEAL_PHOTO_UPLOAD_KEY,
+          useValue:
+            env.SUPABASE_SECRET_KEY === undefined ? randomBytes(32) : mealPhotoUploadKey(env.SUPABASE_SECRET_KEY),
+        },
       ],
       exports: [AI_MODELS, AI_DAILY_QUOTA],
     };

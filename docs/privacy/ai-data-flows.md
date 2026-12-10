@@ -172,9 +172,13 @@ output twice, or a provider error) may leave no row.
 - **Order of checks:** the worker claims the call (each is sent at most once), then checks the account and both
   consents **before reading the photo**; without them the photo is deleted unread. The gate checks again right before
   the call.
-- **Photo retention:** the photo is uploaded to the private `meal-photos` bucket through a single-use signed URL, sent
-  once and deleted right after the first call, whatever its outcome. The worker's hourly sweep deletes any meal photo
-  older than 3 hours (an abandoned upload, a failed deletion). Photos are not backed up.
+- **Photo retention:** the photo is uploaded to the private `meal-photos` bucket through a short-lived (5-minute)
+  HMAC-signed API upload link (`PUT /v1/ai/nutrition/recognitions/{id}/photo`) that verifies the session, account,
+  both consents and `awaiting_upload` state within the 20-minute submission deadline before storing once without
+  overwriting; it is sent once and deleted right after the first call, whatever its outcome. The worker's hourly sweep
+  deletes any recognition photo whose recognition is no longer awaiting a photo or its first call (including after
+  completion or account deletion), any label photo of a deleted/deleting account, and any meal photo older than 3
+  hours (an abandoned upload, a failed deletion). Photos are not backed up.
 - **Stored:** `app.ai_recognitions`: the description, the estimated items and questions, the answers, the refined items,
   the prompt version, model and language. Each item also holds its catalog candidates (task 3.8b), found on the server
   in the catalog and the user's own custom foods; matching sends nothing to the model. Removed with the account and included in the data export (a photo still in
