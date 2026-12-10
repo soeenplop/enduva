@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { deleteCookie, getCookie, getRequest, setCookie } from '@tanstack/react-start/server';
 import { webOrigin } from '../config.server';
 import { handOverAppleToken } from './apple.server';
-import { authorizeUrl, exchangeCode, type OAuthProvider, signOut } from './gotrue.server';
+import { authorizeUrl, endUnusedSession, exchangeCode, type OAuthProvider } from './gotrue.server';
 import { applyProfileLocale } from './locale.server';
 import { safeRedirect } from './redirect';
 import { authCookie, startLogin } from './session.server';
@@ -54,7 +54,7 @@ export async function finishOAuth(request: Request): Promise<Response> {
           const { providerRefreshToken } = result.value;
           if (state.provider === 'apple' && providerRefreshToken !== undefined)
             await handOverAppleToken(result.value.accessToken, { client: 'web', refreshToken: providerRefreshToken });
-        } else await signOut(result.value.accessToken).catch(() => undefined);
+        } else await endUnusedSession(result.value, 'oversized OAuth');
       }
     } catch (error) {
       console.error('OAuth code exchange failed', error);

@@ -69,22 +69,22 @@ const openMailedLink = async (page: Page, email: string, typed = email) => {
   return link;
 };
 
-/**
- * The browser's active login (`enduva-login` = `<slot>.<id>`), its ID, and its session: the slot's cookie if it holds
- * that ID. `tokens` is the session's value without the ID prefix.
- */
+/** Reads the browser's active login and its effective session cookie. */
 async function loginCookies(page: Page) {
   const cookies = await page.context().cookies();
   const login = cookies.find((c) => c.name === 'enduva-login');
   const [slot = '', loginId] = login?.value.split('.') ?? [];
-  const session = cookies.find((c) => c.name === `enduva-session-${slot}` && c.value.startsWith(`${loginId ?? ''}.`));
+  const initial = cookies.find((c) => c.name === `enduva-session-${slot}` && c.value.startsWith(`${loginId ?? ''}.`));
+  const refresh = cookies.find((c) => c.name === `enduva-refresh-${loginId ?? ''}`);
+  const ended = cookies.find((c) => c.name === `enduva-ended-${loginId ?? ''}`);
+  const session = ended !== undefined || refresh?.value === 'dropped' ? undefined : (refresh ?? initial);
   return {
     login,
     loginId,
     session,
-    tokens: session?.value.slice((loginId?.length ?? 0) + 1),
-    slot,
-    all: cookies.filter((c) => /^enduva-(session-[ab]|ended-[ab]|login)$/.test(c.name)),
+    tokens: session === initial ? initial?.value.slice((loginId?.length ?? 0) + 1) : session?.value,
+    ended,
+    all: cookies.filter((c) => /^enduva-(?:session-[ab]|(?:refresh|ended)-[A-Za-z0-9_-]{16}|login)$/.test(c.name)),
   };
 }
 
@@ -108,7 +108,7 @@ describe.skipIf(stack === undefined)(`sign-in (local Supabase${stack ? '' : ': S
     expect(await page.getByText(email).isVisible()).toBe(true);
 
     // The login and session cookies are HttpOnly and Lax, and the tokens are nowhere in the page.
-    const { loginId, slot, tokens, all } = await loginCookies(page);
+    const { loginId, tokens, all } = await loginCookies(page);
     expect(tokens).toBeDefined();
     for (const cookie of all) expect(cookie).toMatchObject({ httpOnly: true, sameSite: 'Lax', path: '/' });
     const [accessToken, refreshToken] = JSON.parse(Buffer.from(tokens!, 'base64url').toString()) as [string, string];
@@ -132,7 +132,7 @@ describe.skipIf(stack === undefined)(`sign-in (local Supabase${stack ? '' : ': S
     // The login's session is gone and the marker names it as revoked; `enduva-login` is left to the next sign-in.
     const after = await loginCookies(page);
     expect(after.session).toBeUndefined();
-    expect(after.all.find((c) => c.name === `enduva-ended-${slot}`)?.value).toBe(`${loginId!}.revoked`);
+    expect(after.ended?.value).toBe('revoked');
     expect((await me(accessToken)).status).toBe(401);
     await page.goto(`${origin}/profile`);
     await page.waitForURL(`${origin}/sign-in?redirect=%2Fprofile`);
@@ -405,7 +405,7 @@ describe.skipIf(stack === undefined)('two tabs, one browser', () => {
     await close();
   });
 
-  it("an older sign-out answering late doesn't undo a newer login's sign-out", async () => {
+  it.each(['a', 'b'] as const)('keeps a newer local sign-out in slot %s after older answers arrive', async (slot) => {
     const { page: tab1, errors, close } = await open();
     const tab2 = await tab1.context().newPage();
     const [a, b] = await Promise.all([newSession(stack!), newSession(stack!)]);
@@ -416,9 +416,10 @@ describe.skipIf(stack === undefined)('two tabs, one browser', () => {
     const held = await holdPosts(tab1);
     await tab1.getByRole('button', { name: 'Sign out' }).click();
     await held.sent;
-    // Meanwhile B signs in (slot b) and signs out in tab 2. Auth already lost B's session, so this sign-out is
-    // local-only: B's tokens are still unexpired.
-    await tab2.context().addCookies(sessionCookies(b, 'E2EloginB0000000', 'b'));
+    // Install B in the other slot or simulate a switch through it followed by reuse of slot a.
+    const loginB = 'E2EloginB0000000';
+    await tab2.context().addCookies(sessionCookies(b, loginB, slot));
+    // Auth already lost B's session, so its sign-out is local-only and its tokens are still unexpired.
     await revokeAtAuth(b);
     await tab2.goto(origin);
     await tab2.waitForLoadState('networkidle');
@@ -435,11 +436,13 @@ describe.skipIf(stack === undefined)('two tabs, one browser', () => {
     });
     await tab2.getByRole('button', { name: 'Sign out' }).click();
     await loading;
-    // B's sign-out answer is in; now A's lands, then B's page load goes out. B must stay signed out.
+    // Let A's sign-out answer land before a late refresh of B and B's next request.
     const reloaded = tab1.waitForEvent('load');
     held.release();
     await reloaded;
     await held.dispose();
+    await tab2.context().addCookies([{ name: `enduva-refresh-${loginB}`, value: encodeSession(b), url: origin }]);
+    expect((await loginCookies(tab2)).ended?.value).toBe('local');
     releaseLoad();
     await tab2.waitForLoadState('load');
     await tab2.unroute('**/*');
@@ -447,6 +450,7 @@ describe.skipIf(stack === undefined)('two tabs, one browser', () => {
     await tab2.getByRole('navigation', { name: 'Account' }).getByRole('link', { name: 'Sign in' }).waitFor();
     expect(await tab2.getByText(b.email).count()).toBe(0);
     expect((await loginCookies(tab2)).session).toBeUndefined();
+    expect((await tab2.context().cookies()).some((cookie) => cookie.name === `enduva-refresh-${loginB}`)).toBe(false);
     expect(errors).toEqual([]);
     await close();
   });
@@ -484,19 +488,20 @@ describe.skipIf(stack === undefined)('late answers after an account switch', () 
     await tab1.context().addCookies(sessionCookies(a, 'E2EloginA0000000'));
     await tab1.goto(`${origin}/profile`);
     await tab1.getByText(a.email).waitFor();
-    // A's save reaches the server; its answer is held while the tab moves on to B.
+    // Keep the form mounted and refetch as B while A's save is still pending.
     const held = await holdPosts(tab1);
     await tab1.getByLabel('Name').fill('Alpha 2');
-    await tab1.getByRole('button', { name: 'Save' }).click();
+    const save = tab1.getByRole('button', { name: 'Save' });
+    await save.click();
     await held.sent;
     await tab1.context().addCookies(sessionCookies(b, 'E2EloginB0000000', 'b'));
-    await tab1.getByRole('navigation', { name: 'App' }).getByRole('link', { name: 'Today' }).click();
     await tab1.getByRole('link', { name: 'Account & privacy' }).click();
     await tab1.getByText(b.email).waitFor();
     expect(await tab1.getByLabel('Name').inputValue()).toBe('Bravo');
+    expect(await save.isDisabled()).toBe(true);
     held.release();
-    // Give the late answer time to land: the page must keep showing B.
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    // The form enables Save only after it has handled the server reply.
+    await expect.poll(() => save.isEnabled()).toBe(true);
     expect(await tab1.getByText(a.email).count()).toBe(0);
     expect(await tab1.getByLabel('Name').inputValue()).toBe('Bravo');
     expect(await tab1.getByRole('status').filter({ hasText: 'Saved.' }).count()).toBe(0);
@@ -554,7 +559,7 @@ describe.skipIf(stack === undefined)('late answers after an account switch', () 
     await page.context().addCookies(sessionCookies(await newSession(stack!)));
     await page.goto(`${origin}/?signedOut=local`);
     expect(page.url()).toBe(`${origin}/?signedOut=local`);
-    await page.getByRole('status').filter({ hasText: "couldn't end it on our server" }).waitFor();
+    await page.getByRole('status').filter({ hasText: 'The session may still be active there.' }).waitFor();
     await close();
   });
 });

@@ -52,18 +52,19 @@ Email + password, magic link and Google, all through Supabase Auth (02-architect
 the web server over Auth's REST API ([`src/auth/gotrue.server.ts`](src/auth/gotrue.server.ts)). The pages post to
 server functions ([`src/auth/functions.ts`](src/auth/functions.ts)), so no token ever reaches the browser.
 
-- **Session cookies** ([`src/auth/session.server.ts`](src/auth/session.server.ts)): a fixed set of names, so
-  overlapping responses can only overwrite cookies, never add them. `enduva-login` = `<slot>.<login ID>` names the
-  active login (only a sign-in writes it); `enduva-session-a`/`-b` are two slots holding `<login ID>.<tokens>` (a
-  sign-in takes the slot the current login doesn't use); `enduva-ended-a`/`-b` = `<login ID>.<revoked|local>` mark,
-  per slot, the last login signed out there. All are `HttpOnly`, `SameSite=Lax`, `Path=/`, 30 days; over https also `Secure` with the `__Host-`
-  prefix. A session counts only if its slot holds the active login's ID and that slot's marker doesn't name it, and a
-  sign-out deletes its own slot's tokens at once, so a late response from one tab (a refresh, a refused refresh, a
-  sign-out) can't replace, clear or revive another tab's newer login; if overlapping sign-ins put two logins in one slot, the browser is signed out, never switched. A request
-  whose access token expires within 60 s refreshes it first, once per request; a refresh token that Auth refuses ends
-  that login, an outage or rate limit doesn't. A session cookie over 3800 bytes is never written (sign-in fails, a
-  refresh signs out), so the worst case, pointer plus two full slots plus two markers, stays under 8 KiB, half of
-  Node's request-header limit ([`test/http-budget.test.ts`](test/http-budget.test.ts) checks it through `server.mjs`).
+- **Session cookies** ([`src/auth/session.server.ts`](src/auth/session.server.ts)): `enduva-login` names the active
+  slot and login ID. Only sign-ins write it and the two fixed slots of initial tokens. Refreshes write
+  `enduva-refresh-<login ID>`, so a late refresh or refusal can only affect the login that requested it, even when
+  a newer login has reused its slot. A request refreshes an access token within 60 seconds of expiry, at most
+  once per request. A refusal masks that login's initial tokens until they are cleared or replaced. Outages and
+  rate limits leave the session in place for a retry.
+  `enduva-ended-<login ID>` records sign-out and takes precedence over late tokens for that login while the browser
+  retains the marker. In a same-slot race, an older explicit sign-out can still remove a newer login's initial
+  tokens. Only a sign-in can change the active login.
+  The cookies are `HttpOnly`, `SameSite=Lax`, `Path=/`, and last up to 30 days. Over HTTPS they also use
+  `Secure` and the `__Host-` prefix. Each token cookie is capped at 3800 bytes. A request clears any inactive
+  generation cookies it sees. Responses delayed across several logins can temporarily add cookies until the next
+  request. [`test/http-budget.test.ts`](test/http-budget.test.ts) checks the header budget through `server.mjs`.
   Server functions get the session from `sessionMiddleware` as `context.session`. The web server only forwards the
   access token: the API verifies it on every call. Every response from the server is `Cache-Control: private,
   no-store` unless it sets its own, so no shared cache keeps a page or a cookie.
@@ -79,9 +80,9 @@ server functions ([`src/auth/functions.ts`](src/auth/functions.ts)), so no token
   mail scanner that follows links can't spend the single-use link, and it works in any browser. The user types the
   address the mail went to, and the session is kept only if the link belongs to it, so someone else's link can't
   switch this browser to their account.
-- **Sign-out** ends the session at Auth and clears the cookies. If Auth can't confirm it (outage, or a session that
-  could no longer be refreshed), the cookies still go, `signOut` answers `revoked: false` and the home page (`/?signedOut=local`, which never redirects) says that
-  tokens already issued stay valid until they expire (at most an hour).
+- **Sign-out** clears the local session and asks Auth to revoke the server-side session. If Auth can't confirm
+  revocation, `signOut` reports `revoked: false` and the home page (`/?signedOut=local`) warns that the server-side
+  session may still be active. A refresh token may continue to renew it after the current access token expires.
 - **Google and Apple** (PKCE): `startOAuthSignIn` keeps the verifier and the page to return to in an `HttpOnly` cookie for ten
   minutes and sends the browser to Auth; [`/auth/callback`](src/routes/auth/callback.ts) redeems the code with it.
   Only a verified exchange spends that state, so a callback anyone can trigger leaves a pending sign-in alone.
@@ -191,9 +192,9 @@ tests can never reach another server. The landing page's reflow check lives in [
 - a link to another account, confirmed with the signed-in user's address, leaves that login in place;
 - a session the API refuses during client navigation ends on `/sign-in` without bouncing back, also when coming
   back to a profile loaded earlier;
-- two tabs: a sign-out answered after the other tab signed in leaves that new login alone (the answer and its
-  cookies are held in a separate request context until then), a profile form rendered for A never saves to B (it
-  reloads and shows B), and a save answer for A that arrives after the tab shows B is dropped;
+- two tabs: a delayed sign-out leaves a login in the other slot active. An older sign-out and a late refresh
+  leave the newer login signed out even when it reused the same slot. A profile form rendered for A never saves
+  to B, and a save answer for A that arrives after the tab shows B is dropped;
 - the local-only sign-out notice shows on home even with an active login;
 - a sign-out request that gets no answer is reported, and a retry signs out;
 - captcha: the stack refuses valid credentials without a token (`captcha_failed`), and the web server forwards the
