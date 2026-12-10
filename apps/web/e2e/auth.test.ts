@@ -99,6 +99,8 @@ describe.skipIf(stack === undefined)(`sign-in (local Supabase${stack ? '' : ': S
     await page.getByLabel('Password').fill(password);
     await submit(page, 'Create account');
     await page.getByRole('status').filter({ hasText: "you'll get an email with a link to confirm it" }).waitFor();
+    const pending = page.getByRole('heading', { level: 1, name: 'Email confirmation pending' });
+    await expect.poll(() => pending.evaluate((element) => element === document.activeElement)).toBe(true);
 
     await openMailedLink(page, email);
     await skipOnboarding(page);
@@ -176,6 +178,8 @@ describe.skipIf(stack === undefined)(`sign-in (local Supabase${stack ? '' : ': S
     await page.getByRole('textbox', { name: 'Email' }).fill(email);
     await submit(page, 'Continue');
     await page.getByRole('alert').filter({ hasText: 'invalid or has expired' }).waitFor();
+    const expired = page.getByRole('heading', { level: 1, name: 'This link no longer works' });
+    await expect.poll(() => expired.evaluate((element) => element === document.activeElement)).toBe(true);
     expect(errors).toEqual([]);
     await close();
   });
@@ -602,6 +606,12 @@ describe.skipIf(stack === undefined)('auth pages', () => {
     const page = await context.newPage();
     for (const path of ['/sign-in', '/sign-up', '/auth/confirm?token_hash=x']) {
       await page.goto(origin + path);
+      if (path === '/sign-in' || path === '/sign-up') {
+        await expect
+          .poll(() => page.locator('button[type="submit"]').first().isEnabled(), { timeout: 20_000 })
+          .toBe(true);
+        expect(await page.locator('input[name="cf-turnstile-response"]').count(), path).toBe(1);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320);
     }
     const user = await newSession(stack!);
