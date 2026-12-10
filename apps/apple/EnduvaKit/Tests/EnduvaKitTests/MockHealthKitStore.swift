@@ -129,35 +129,28 @@ actor MockActivityStreamTransport: ActivityStreamTransport {
     }
 
     private(set) var uploads: [Upload] = []
-    private var remoteInfoByActivity: [UUID: RemoteActivityStreamInfo] = [:]
+    private var remoteStreams: [UUID: ActivityStreamPayload] = [:]
     private var nextError: ActivityStreamUploadError?
     private var onUpload: (@Sendable () async -> Void)?
 
     func setNextError(_ error: ActivityStreamUploadError?) { nextError = error }
     func setOnUpload(_ hook: (@Sendable () async -> Void)?) { onUpload = hook }
-    func setRemoteStreamInfo(_ info: RemoteActivityStreamInfo?, for activityId: UUID) {
-        remoteInfoByActivity[activityId] = info
+    func setRemoteStream(_ stream: ActivityStreamPayload?, for activityId: UUID) {
+        remoteStreams[activityId] = stream
     }
 
     func upload(activityId: UUID, gzipData: Data) async throws(ActivityStreamUploadError) {
         if let hook = onUpload { await hook() }
         if let error = nextError { throw error }
         uploads.append(Upload(activityId: activityId, gzipData: gzipData))
-        if let raw = try? Gzip.decompress(gzipData),
-            let payload = try? JSONDecoder().decode(ActivityStreamPayload.self, from: raw)
-        {
-            let channels = payload.presentChannels
-            remoteInfoByActivity[activityId] = RemoteActivityStreamInfo(
-                channels: channels,
-                sampleCount: payload.time.count,
-                hasRoutePolyline: channels.contains("lat") && channels.contains("lng")
-            )
+        remoteStreams[activityId] = (try? Gzip.decompress(gzipData)).flatMap {
+            try? JSONDecoder().decode(ActivityStreamPayload.self, from: $0)
         }
     }
 
-    func existingStreamInfo(activityId: UUID) async throws(ActivityStreamUploadError) -> RemoteActivityStreamInfo? {
+    func existingStream(activityId: UUID) async throws(ActivityStreamUploadError) -> ActivityStreamPayload? {
         if let error = nextError { throw error }
-        return remoteInfoByActivity[activityId]
+        return remoteStreams[activityId]
     }
 
     func decodedPayloads(for activityId: UUID) throws -> [ActivityStreamPayload] {

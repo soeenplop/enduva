@@ -132,7 +132,9 @@ private actor RejectingSyncTransport: SyncTransport {
         #expect(try stateStore.load().pendingRetryWorkoutIds.isEmpty)
         #expect(try await engine.items(ActivityEntity.self).count == 1)
     }
+}
 
+extension HealthKitResilienceTests {
     @Test func adoptingExistingActivityDoesNotOverwriteRicherServerRouteStream() async throws {
         let server = FakeSyncServer()
         let workoutId = UUID()
@@ -147,8 +149,10 @@ private actor RejectingSyncTransport: SyncTransport {
 
         // Server already has a full GPS + HR stream uploaded by device A.
         let streamsB = MockActivityStreamTransport()
-        await streamsB.setRemoteStreamInfo(
-            RemoteActivityStreamInfo(channels: ["lat", "lng", "heartRate"], sampleCount: 120, hasRoutePolyline: true),
+        await streamsB.setRemoteStream(
+            ActivityStreamPayload(
+                time: [0, 10, 30], lat: [52.52, 52.53, 52.54], lng: [13.405, 13.41, 13.42],
+                heartRate: [150, 152, nil]),
             for: activityId)
 
         let deviceB = try SyncEngine(
@@ -166,7 +170,7 @@ private actor RejectingSyncTransport: SyncTransport {
         #expect(report.status == .completed && report.streamsUploaded == 0 && report.pendingRouteCount == 0)
         #expect(await streamsB.uploads.isEmpty)
 
-        // A later HR-only pass changes the local fingerprint; the remote GPS stream must still win.
+        // A later HR-only pass adds a timestamp while retaining the existing GPS stream.
         await storeB.updateSamples(
             for: workoutId,
             samples: HealthKitWorkoutSamples(heartRateBpm: [
@@ -174,13 +178,14 @@ private actor RejectingSyncTransport: SyncTransport {
                 HealthKitQuantityPoint(startDate: start.addingTimeInterval(20), value: 158),
             ]))
         let second = await importer.reimport(workoutId: workoutId)
-        #expect(second.status == .completed && second.streamsUploaded == 0)
-        #expect(await streamsB.uploads.isEmpty)
+        #expect(second.status == .completed && second.streamsUploaded == 1)
+        let uploaded = try #require(try await streamsB.decodedPayloads(for: activityId).first)
+        #expect(uploaded.time == [0, 10, 20, 30])
+        #expect(uploaded.lat == [52.52, 52.53, nil, 52.54])
+        #expect(uploaded.heartRate == [150, 152, 158, nil])
     }
 
-    /// A late HR sample in a row that already holds GPS changes neither the channels nor the row count, yet it must
-    /// still replace the remote stream of an adopted activity.
-    @Test func lateSampleInAnOccupiedRowReplacesTheRemoteStream() async throws {
+    @Test func adoptingEqualSummaryStreamsPreservesRemoteGPSAndAddsLocalHeartRate() async throws {
         let server = FakeSyncServer()
         let start = baseNow.addingTimeInterval(-3600)
         let workoutId = UUID()
@@ -196,8 +201,16 @@ private actor RejectingSyncTransport: SyncTransport {
             HealthKitLocationPoint(
                 timestamp: start.addingTimeInterval($0), latitude: 52.52, longitude: 13.405, altitude: 30, speed: 3)
         }
-        let heartRate = [HealthKitQuantityPoint(startDate: start, value: 150)]
+        let heartRate = [
+            HealthKitQuantityPoint(startDate: start, value: 150),
+            HealthKitQuantityPoint(startDate: start.addingTimeInterval(5), value: 160),
+        ]
         let streams = MockActivityStreamTransport()
+        await streams.setRemoteStream(
+            ActivityStreamPayload(
+                time: [0, 5, 10], lat: [52.52, 52.53, 52.52], lng: [13.405, 13.41, 13.405],
+                altitude: [30, 42, 30], heartRate: [150, nil, nil], speed: [3, 4, 3]),
+            for: activityId)
         let deviceB = try SyncEngine(
             container: SyncEngine.inMemoryContainer(), account: account, transport: server, now: { baseNow })
         let store = MockHealthKitStore(authState: .requested)
@@ -205,17 +218,15 @@ private actor RejectingSyncTransport: SyncTransport {
         let importer = HealthKitImporter(
             healthStore: store, syncEngine: deviceB, streamTransport: streams,
             stateStore: InMemoryHealthKitImportStateStore(), hasHealthDataConsent: { true }, now: { baseNow })
-        #expect(await importer.catchUp().streamsUploaded == 1)
-
-        // The late HR sample lands at t = 10 s, a row that already holds a GPS point.
-        let lateHeartRate = heartRate + [HealthKitQuantityPoint(startDate: start.addingTimeInterval(10), value: 160)]
-        await store.updateSamples(
-            for: workoutId, samples: HealthKitWorkoutSamples(locations: locations, heartRateBpm: lateHeartRate))
-        let second = await importer.reimport(workoutId: workoutId)
-        #expect(second.status == .completed && second.streamsUploaded == 1)
-        let uploaded = try await streams.decodedPayloads(for: activityId)
-        #expect(uploaded.count == 2 && uploaded[0].time.count == uploaded[1].time.count)
-        #expect(uploaded.last?.heartRate?.compactMap { $0 } == [150, 160])
+        let report = await importer.catchUp()
+        #expect(report.status == .completed && report.streamsUploaded == 1)
+        let uploaded = try #require(try await streams.decodedPayloads(for: activityId).first)
+        #expect(uploaded.time == [0, 5, 10])
+        #expect(uploaded.lat == [52.52, 52.53, 52.52])
+        #expect(uploaded.lng == [13.405, 13.41, 13.405])
+        #expect(uploaded.altitude == [30, 42, 30])
+        #expect(uploaded.heartRate == [150, 160, nil])
+        #expect(uploaded.speed == [3, 4, 3])
     }
 
     @Test func failedRouteRefreshRecoversOldWorkoutFromDurablePendingQueue() async throws {

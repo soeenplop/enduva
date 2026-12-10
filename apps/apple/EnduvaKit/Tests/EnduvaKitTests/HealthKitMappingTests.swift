@@ -220,6 +220,18 @@ private let baseStart = Date(timeIntervalSince1970: 1_800_000_000)
         }
     }
 
+    @Test func readsExistingRemoteStreamWithSparseSamples() async throws {
+        let activityId = UUID()
+        server.answer = (
+            200,
+            #"{ "format": "enduva-stream-1", "time": [0, 5, 10], "heartRate": [150, null, 160] }"#
+        )
+        let stream = try await transport.existingStream(activityId: activityId)
+        #expect(stream == ActivityStreamPayload(time: [0, 5, 10], heartRate: [150, nil, 160]))
+        #expect(server.request?.method == "GET")
+        #expect(server.request?.path == "/v1/activities/\(activityId.uuidString.lowercased())/streams")
+    }
+
     @Test func readsExistingRemoteStreamMetadataFromActivityDetail() async throws {
         let activityId = UUID()
         let detail =

@@ -30,10 +30,10 @@ public struct RemoteActivityStreamInfo: Equatable, Sendable {
 }
 
 /// Uploads gzip-compressed `enduva-stream-1` JSON streams to `PUT /v1/activities/{id}/streams` (ADR-0003) and reads
-/// existing server stream metadata to avoid overwriting richer streams from another device.
+/// existing samples so imports can preserve coverage from other devices.
 public protocol ActivityStreamTransport: Sendable {
     func upload(activityId: UUID, gzipData: Data) async throws(ActivityStreamUploadError)
-    func existingStreamInfo(activityId: UUID) async throws(ActivityStreamUploadError) -> RemoteActivityStreamInfo?
+    func existingStream(activityId: UUID) async throws(ActivityStreamUploadError) -> ActivityStreamPayload?
 }
 
 /// Production stream transport backed by the generated `EnduvaAPIClient`.
@@ -70,6 +70,35 @@ public struct APIActivityStreamTransport: ActivityStreamTransport {
             throw .badRequest
         case .contentTooLarge:
             throw .payloadTooLarge
+        default:
+            throw .unavailable
+        }
+    }
+
+    public func existingStream(activityId: UUID) async throws(ActivityStreamUploadError) -> ActivityStreamPayload? {
+        let response: Operations.getActivityStreams.Output
+        do {
+            response = try await client.getActivityStreams(path: .init(id: activityId.uuidString.lowercased()))
+        } catch {
+            if unwrapAPIClientError(error) is AuthSessionError { throw .signedOut }
+            throw .unavailable
+        }
+        switch response {
+        case .ok(let ok):
+            // The generated client exposes the full JSON as additional properties.
+            guard let json = try? JSONEncoder().encode(ok.body.json),
+                let stream = try? JSONDecoder().decode(ActivityStreamPayload.self, from: json),
+                stream.isValid
+            else { throw .unavailable }
+            return stream
+        case .unauthorized:
+            throw .signedOut
+        case .forbidden:
+            throw .consentRequired
+        case .notFound:
+            // A missing object, a missing stream and a missing activity all return 404 from the stream endpoint.
+            guard try await existingStreamInfo(activityId: activityId) == nil else { throw .unavailable }
+            return nil
         default:
             throw .unavailable
         }
