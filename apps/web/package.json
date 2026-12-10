@@ -11,7 +11,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "oxlint -c node_modules/@enduva/config/oxlint.json --type-aware --deny-warnings --ignore-pattern 'src/paraglide/**' --ignore-pattern src/routeTree.gen.ts src test e2e scripts *.mjs",
     "test": "vitest run",
-    "test:e2e": "vitest run --config vitest.e2e.config.mjs"
+    "test:e2e": "vitest run --config vitest.e2e.config.mjs",
+    "test:e2e:captcha-fail": "node scripts/e2e-captcha-fail.mjs"
   },
   "dependencies": {
     "@enduva/api-client": "workspace:*",
