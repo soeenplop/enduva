@@ -65,6 +65,8 @@ export function RoutineEditor({
   const [draft, setDraft] = useState<Draft>(() => (routine === null ? emptyDraft(null) : fromRoutine(routine)));
   /** The draft as last rendered, for work that finishes after an await (edits made meanwhile included). */
   const latestDraft = useRef(draft);
+  // Progression is returned in saved routine order, even after the draft rows move.
+  const savedDraft = useRef(draft);
   useEffect(() => {
     latestDraft.current = draft;
   }, [draft]);
@@ -113,6 +115,7 @@ export function RoutineEditor({
     }
     queryClient.setQueryData(routineQuery(userId, result.data.id).queryKey, result.data);
     void queryClient.invalidateQueries({ queryKey: ['routines', userId, 'overview'] });
+    savedDraft.current = draft;
     setVersion(result.data.version);
     setStatus('saved');
     if (id === undefined)
@@ -122,18 +125,18 @@ export function RoutineEditor({
   /**
    * Writes the double-progression suggestions from the last workouts into the draft (task 2.11); saving is up to the
    * user. The editor stays usable while they load, so they go into the draft as it is then, keeping edits made meanwhile,
-   * matched to the exercises by their keys as they were when asked for.
+   * matched to the saved exercise occurrences by their stable draft keys.
    */
   async function suggestProgression() {
     if (routine === null) return;
-    const asked = draft;
+    const saved = savedDraft.current;
     setStatus('pending');
     const result = await settle(getProgression({ data: { userId, id: routine.id } }));
     if (!result.ok) {
       if (leaveOnSessionError(result.error, `/strength/routines/${routine.id}`)) return;
       return setStatus('progression_failed');
     }
-    const byKey = matchProgression(asked, result.data.items);
+    const byKey = matchProgression(saved, result.data.items);
     setDraft((current) => applyProgression(current, byKey).draft);
     setStatus({ progressed: applyProgression(latestDraft.current, byKey).changed });
   }
@@ -148,7 +151,9 @@ export function RoutineEditor({
     // The latest version becomes the editor's only once the reload is shown or the overwrite saved (save sets it).
     if (choice === 'overwrite') return save(latest.version);
     setVersion(latest.version);
-    setDraft(fromRoutine(latest));
+    const reloaded = fromRoutine(latest);
+    savedDraft.current = reloaded;
+    setDraft(reloaded);
     setStatus('idle');
   }
 

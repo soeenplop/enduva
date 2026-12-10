@@ -1,7 +1,7 @@
 import type { Routine, RoutineFolder } from '@enduva/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { controlClass, formText, primaryButton, secondaryButton, useHydrated } from '../components/form';
 import { Icon } from '../components/icons';
@@ -125,15 +125,22 @@ function FolderSection({
 function NewFolder({ userId }: Readonly<{ userId: string }>) {
   const queryClient = useQueryClient();
   const hydrated = useHydrated();
-  const [failed, setFailed] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'pending' | 'failed'>('idle');
+  const submitting = useRef(false);
   async function submit(form: HTMLFormElement) {
     const name = formText(new FormData(form), 'name').trim();
-    if (name === '') return;
-    const result = await settle(addRoutineFolder({ data: { userId, folder: { name, sortOrder: 0 } } }));
-    if (!result.ok && leaveOnSessionError(result.error, '/strength/routines')) return;
-    setFailed(!result.ok);
-    if (result.ok) form.reset();
-    void queryClient.invalidateQueries({ queryKey: ['routines', userId] });
+    if (submitting.current || name === '') return;
+    submitting.current = true;
+    setStatus('pending');
+    try {
+      const result = await settle(addRoutineFolder({ data: { userId, folder: { name, sortOrder: 0 } } }));
+      if (!result.ok && leaveOnSessionError(result.error, '/strength/routines')) return;
+      setStatus(result.ok ? 'idle' : 'failed');
+      if (result.ok) form.reset();
+      void queryClient.invalidateQueries({ queryKey: ['routines', userId] });
+    } finally {
+      submitting.current = false;
+    }
   }
   return (
     <form
@@ -147,10 +154,10 @@ function NewFolder({ userId }: Readonly<{ userId: string }>) {
         {m.routines_folder_name()}
         <input name="name" required maxLength={100} className={controlClass} />
       </label>
-      <button type="submit" className={`${secondaryButton} h-11`} disabled={!hydrated}>
+      <button type="submit" className={`${secondaryButton} h-11`} disabled={!hydrated || status === 'pending'}>
         {m.routines_folder_add()}
       </button>
-      {failed && (
+      {status === 'failed' && (
         <p role="alert" className="w-full text-danger">
           {m.strength_save_error()}
         </p>

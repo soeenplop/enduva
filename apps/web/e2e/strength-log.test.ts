@@ -159,4 +159,49 @@ describe.skipIf(stack === undefined)(`workout logging (local Supabase${stack ? '
     expect(errors).toEqual([]);
     await close();
   });
+
+  it('starts rest at the configured second and leaves zero rest hidden', async () => {
+    const user = await app.newUser();
+    const bench = await exerciseId(user, BENCH);
+    const flyes = await exerciseId(user, FLYES);
+    await app.call(
+      user,
+      'POST',
+      '/routines',
+      {
+        name: 'Rest timing',
+        exercises: [60, 0].map((restS, i) => ({
+          exerciseId: i === 0 ? bench : flyes,
+          restS,
+          sets: [{ kind: 'normal', reps: 5 }],
+        })),
+      },
+      201,
+    );
+    const { page, close } = await app.open(user);
+    await page.goto(`${app.origin()}/strength/log`);
+    await page.getByRole('button', { name: 'Start Rest timing' }).click();
+
+    const startRest = (exercise: string) =>
+      page
+        .getByRole('region', { name: exercise })
+        .getByLabel('Set 1 done')
+        .evaluate(async (checkbox: HTMLInputElement) => {
+          // Make a second clock read during this click observably later.
+          const now = Date.now;
+          let time = now();
+          Date.now = () => time++;
+          try {
+            checkbox.click();
+            await Promise.resolve();
+            return document.querySelector('[role="timer"]')?.textContent ?? null;
+          } finally {
+            Date.now = now;
+          }
+        });
+
+    expect(await startRest(BENCH)).toBe('Rest 1:00');
+    expect(await startRest(FLYES)).toBeNull();
+    await close();
+  });
 });

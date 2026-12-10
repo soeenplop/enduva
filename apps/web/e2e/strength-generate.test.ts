@@ -68,7 +68,7 @@ const app = strengthApp({
 });
 
 describe.skipIf(stack === undefined)(`AI generation (local Supabase${stack ? '' : ': SKIPPED, not running'})`, () => {
-  it('waits for a slow program and saves it once, also after a rejected day and a lost answer', async () => {
+  it('recovers a folder collision and saves a slow program once despite a rejected day and lost answer', async () => {
     const user = await app.newUser();
     for (const purpose of ['health_data', 'ai_coach'] as const)
       await app.call(user, 'PUT', `/me/consents/${purpose}`, {
@@ -83,21 +83,41 @@ describe.skipIf(stack === undefined)(`AI generation (local Supabase${stack ? '' 
     await page.getByRole('heading', { level: 2, name: 'Barbell Basics' }).waitFor({ timeout: 30_000 });
 
     const save = page.getByRole('button', { name: 'Save in new folder “Barbell Basics”' });
-    // The first save loses day B: its id is taken just before the push (the body lists the user's id, then the
-    // folder's and each routine's id and mutation id). The folder and day A commit.
+    // Collide with the first folder id and with day B when the browser retries the folder.
+    let takenFolderId: string | undefined;
+    let attempts = 0;
     await page.route('**/_serverFn/**', async (route) => {
       const req = route.request();
       if (req.method() !== 'POST') return route.continue();
       const ids = (req.postData() ?? '').match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g) ?? [];
-      const payload = { name: 'Taken', folderId: null, notes: null, sortOrder: 9, exercises: [] };
-      await app.call(user, 'POST', '/sync/push', {
-        mutations: [{ mutationId: randomUUID(), entity: 'routine', entityId: ids[5], op: 'upsert', payload }],
-      });
+      attempts++;
+      if (attempts === 1) {
+        takenFolderId = ids[1]!;
+        await app.call(user, 'POST', '/sync/push', {
+          mutations: [
+            {
+              mutationId: randomUUID(),
+              entity: 'routine_folder',
+              entityId: takenFolderId,
+              op: 'upsert',
+              payload: { name: 'Existing plans', sortOrder: 0 },
+            },
+          ],
+        });
+      }
+      if (attempts === 2) {
+        expect(await app.call(user, 'GET', '/routines')).toMatchObject({ items: [] });
+        const payload = { name: 'Taken', folderId: null, notes: null, sortOrder: 9, exercises: [] };
+        await app.call(user, 'POST', '/sync/push', {
+          mutations: [{ mutationId: randomUUID(), entity: 'routine', entityId: ids[5], op: 'upsert', payload }],
+        });
+      }
       await route.continue();
     });
     await save.click();
     await page.getByText("Part of the program couldn't be saved.", { exact: false }).waitFor();
     await page.unroute('**/_serverFn/**');
+    expect(attempts).toBe(2);
 
     // The next save commits the rest, but its answer is lost on the way back.
     const upstream = await request.newContext();
@@ -120,15 +140,17 @@ describe.skipIf(stack === undefined)(`AI generation (local Supabase${stack ? '' 
     await page.waitForURL(`${app.origin()}/strength/routines`);
 
     const folders = (await app.call(user, 'GET', '/routine-folders')) as { items: { id: string; name: string }[] };
-    expect(folders.items.map((folder) => folder.name)).toEqual(['Barbell Basics']);
+    expect(folders.items.map((folder) => folder.name).sort()).toEqual(['Barbell Basics', 'Existing plans']);
+    const generated = folders.items.find((folder) => folder.name === 'Barbell Basics')!;
+    expect(generated.id).not.toBe(takenFolderId);
     const routines = (await app.call(user, 'GET', '/routines')) as {
       items: { name: string; folderId: string | null }[];
     };
     expect(
       routines.items.filter((routine) => routine.name !== 'Taken').map((routine) => [routine.name, routine.folderId]),
     ).toEqual([
-      ['Day A', folders.items[0]!.id],
-      ['Day B', folders.items[0]!.id],
+      ['Day A', generated.id],
+      ['Day B', generated.id],
     ]);
     expect(routines.items).toHaveLength(3);
     expect(errors).toEqual([]);

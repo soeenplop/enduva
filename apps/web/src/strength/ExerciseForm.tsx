@@ -159,7 +159,7 @@ export function ExerciseForm({
         <button type="submit" className={primaryButton} disabled={!hydrated || state === 'pending'}>
           {m.strength_save()}
         </button>
-        <button type="button" className={secondaryButton} onClick={onCancel}>
+        <button type="button" className={secondaryButton} disabled={state === 'pending'} onClick={onCancel}>
           {m.strength_cancel()}
         </button>
       </div>

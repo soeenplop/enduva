@@ -10,7 +10,7 @@ const app = strengthApp();
 const BENCH_PRESS = '227b0340-fc52-4817-8537-977b4a401c56';
 
 describe.skipIf(stack === undefined)(`progression (local Supabase${stack ? '' : ': SKIPPED, not running'})`, () => {
-  it('writes the suggestions from the last workout into the routine for review', async () => {
+  it('keeps suggestions with their saved occurrences after a draft reorder', async () => {
     const user = await app.newUser();
     await app.call(user, 'PUT', '/me/consents/health_data', {
       granted: true,
@@ -22,7 +22,13 @@ describe.skipIf(stack === undefined)(`progression (local Supabase${stack ? '' : 
       user,
       'POST',
       '/routines',
-      { name: 'Push', exercises: [{ exerciseId: BENCH_PRESS, sets: [target, target] }] },
+      {
+        name: 'Push',
+        exercises: [
+          { exerciseId: BENCH_PRESS, sets: [target, target] },
+          { exerciseId: BENCH_PRESS, sets: [{ ...target, reps: 8, repsMax: 10 }] },
+        ],
+      },
       201,
     )) as { id: string };
     const [w, e] = [randomUUID(), randomUUID()];
@@ -68,6 +74,13 @@ describe.skipIf(stack === undefined)(`progression (local Supabase${stack ? '' : 
     const { page, errors, close } = await app.open(user);
     await page.goto(`${app.origin()}/strength/routines/${id}`);
     await page.getByRole('heading', { level: 1, name: 'Push' }).waitFor();
+    const rows = page.getByRole('list', { name: 'Exercises in this routine' }).getByRole('listitem');
+    await rows
+      .nth(1)
+      .getByRole('button', { name: /^Move .* up$/ })
+      .click();
+    expect(await rows.first().getByLabel('Set 1: Reps', { exact: true }).inputValue()).toBe('8');
+
     // An edit made while the suggestions load stays.
     let release = () => {};
     const released = new Promise<void>((resolve) => (release = resolve));
@@ -78,11 +91,13 @@ describe.skipIf(stack === undefined)(`progression (local Supabase${stack ? '' : 
     await page.getByRole('button', { name: 'Suggest progression' }).click();
     await page.getByLabel('Name', { exact: true }).fill('Push heavy');
     release();
-    await page.getByText('Exercises updated from your last workouts: 1.', { exact: false }).waitFor();
+    await page.getByText('Exercises updated from your last workouts: 2.', { exact: false }).waitFor();
     await page.unroute('**/_serverFn/**');
     expect(await page.getByLabel('Name', { exact: true }).inputValue()).toBe('Push heavy');
-    expect(await page.getByLabel('Set 1: Weight (kg)').inputValue()).toBe('82.5');
-    expect(await page.getByLabel('Set 2: Reps', { exact: true }).inputValue()).toBe('6');
+    expect(await rows.first().getByLabel('Set 1: Weight (kg)').inputValue()).toBe('80');
+    expect(await rows.first().getByLabel('Set 1: Reps', { exact: true }).inputValue()).toBe('9');
+    expect(await rows.last().getByLabel('Set 1: Weight (kg)').inputValue()).toBe('82.5');
+    expect(await rows.last().getByLabel('Set 2: Reps', { exact: true }).inputValue()).toBe('6');
     expect(errors).toEqual([]);
     await close();
   });

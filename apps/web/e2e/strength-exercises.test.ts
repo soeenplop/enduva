@@ -53,7 +53,10 @@ describe.skipIf(stack === undefined)(
       await results
         .getByRole('link', { name: /Kniebeuge/ })
         .first()
-        .waitFor();
+        .click();
+      await page.getByRole('link', { name: 'Alle Übungen', exact: true }).waitFor();
+      await page.reload();
+      await page.getByRole('link', { name: 'Alle Übungen', exact: true }).waitFor();
       await close();
     });
 
@@ -66,9 +69,21 @@ describe.skipIf(stack === undefined)(
       await form.getByLabel('Name').fill('Hill lunge');
       await form.getByLabel('Equipment').selectOption('dumbbell');
       await form.getByRole('group', { name: 'Primary muscles' }).getByLabel('Glutes').check();
-      await form.getByRole('button', { name: 'Save' }).click();
+      let release = () => {};
+      const response = new Promise<void>((resolve) => (release = resolve));
+      await page.route('**/_serverFn/**', async (route) => {
+        if (route.request().method() === 'POST') await response;
+        await route.continue();
+      });
+      try {
+        await form.getByRole('button', { name: 'Save' }).click();
+        await expect.poll(() => form.getByRole('button', { name: 'Cancel' }).isDisabled()).toBe(true);
+      } finally {
+        release();
+      }
 
       await page.getByRole('heading', { level: 1, name: 'Hill lunge' }).waitFor();
+      await page.unroute('**/_serverFn/**');
       await page.getByText('Own').first().waitFor();
       await page.getByRole('button', { name: 'Edit' }).click();
       const edit = page.getByRole('form', { name: 'Edit exercise' });

@@ -84,14 +84,20 @@ function GeneratePage() {
 
   async function save({ program: kept, identity }: { program: GeneratedProgram; identity: SaveIdentity }) {
     setStatus('saving');
-    const result = await saveProgram({
-      data: { userId, identity, folderName: kept.name, routines: kept.routines },
-    }).catch(() => ({ ok: false as const, error: 'unavailable' as const }));
+    const attempt = (current: SaveIdentity) =>
+      saveProgram({
+        data: { userId, identity: current, folderName: kept.name, routines: kept.routines },
+      }).catch(() => ({ ok: false as const, error: 'unavailable' as const }));
+    let result = await attempt(identity);
+    if (!result.ok && result.error === 'folder_conflict') {
+      // Keep the new identity before sending it: a lost answer may hide a successful save.
+      setProgram({ program: kept, identity: result.identity });
+      result = await attempt(result.identity);
+    }
     if (!result.ok) {
-      // Part of it is saved: the next save adds the rest under new ids.
-      if (result.error === 'incomplete') {
+      if (result.error === 'incomplete' || result.error === 'folder_conflict') {
         setProgram({ program: kept, identity: result.identity });
-        return setStatus('save_incomplete');
+        return setStatus(result.error === 'incomplete' ? 'save_incomplete' : 'save_failed');
       }
       if (leaveOnSessionError(result.error, '/strength/routines/generate')) return;
       return setStatus(result.error === 'invalid' ? 'save_invalid' : 'save_failed');
