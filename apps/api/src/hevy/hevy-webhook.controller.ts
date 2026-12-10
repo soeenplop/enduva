@@ -22,9 +22,9 @@ const BEARER = /^(?:Bearer\s+)?(\S{1,200})$/i;
 
 /**
  * Hevy's webhook (#293): Hevy calls it when the user logs a workout, with the Authorization value the user entered in
- * Hevy. One statement checks the token's hash and queues the user's `hevy-sync` job (one waiting job per user, so
- * repeated calls add nothing) and Hevy gets `200` at once, well within its 5 seconds. The body (the workout
- * id) is ignored: the job asks Hevy what changed. An unknown webhook or a wrong token is the same `401`; after its
+ * Hevy. One statement checks the token's hash and queues the connection's `hevy-sync` job (one waiting job per
+ * generation, so repeated calls add nothing) and Hevy gets `200` at once, well within its 5 seconds. The body (the
+ * workout id) is ignored: the job asks Hevy what changed. An unknown webhook or a wrong token is the same `401`; after its
  * retries Hevy removes the webhook, which is what a disconnected user wants.
  */
 @Controller('integrations/hevy/webhook')

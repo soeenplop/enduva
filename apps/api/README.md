@@ -244,8 +244,8 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   feature) through `PUT /v1/integrations/hevy`. The API checks it with Hevy (`GET /v1/user/info`; `400
   hevy_key_invalid` if refused, `503 hevy_unavailable` if Hevy is down, limits us or the sync is off), holding no
   database connection meanwhile, stores it AES-256-GCM encrypted in `app.hevy_connections` (`HEVY_KEY_ENCRYPTION_KEY`,
-  bound to the user) and queues a `hevy-sync` job through `app.queue_hevy_sync()` (one waiting job per user). It also
-  answers a new webhook token, shown only then: Hevy has no API for webhook subscriptions, so the user enters
+  bound to the user) and queues a `hevy-sync` job through `app.queue_hevy_sync()` (one waiting job per connection
+  generation). It also returns a new webhook token, shown only then. Hevy has no API for webhook subscriptions, so the user enters
   `webhookUrl` and `webhookAuthorization` in Hevy's developer settings (API key & webhooks); only the token's SHA-256
   is stored. `GET` shows the state (`consentRequired`: connected, but nothing syncs without the `health_data`
   consent); `DELETE` deletes the key and token, so the webhook is refused and Hevy drops it after its retries. The key
@@ -265,9 +265,11 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
 - **Hevy webhook and poll** (#293): Hevy calls `POST /v1/integrations/hevy/webhook/{webhookId}` (public, 600 calls a
   minute per IP, body up to 1 KiB) when the user logs a workout. Acting for no user, the API queues the sync of the
   connection with that webhook id and the presented token's SHA-256 in one statement (`app.queue_hevy_webhook_sync`),
-  answering `200` at once; the body is ignored, the job fetches what changed. An unknown webhook or a wrong token is `401`, and Hevy removes a webhook after its retries fail. Hevy's
-  webhook reports new workouts only, so the worker also queues every hour the syncs that are due (never synced, or not
-  for 6 hours; with the `health_data` consent; not after `invalid_key`; `app.queue_due_hevy_syncs`, which also skips accounts being deleted): changes and deletes made in Hevy arrive within about 7 hours.
+  answering `200` at once; the body is ignored, the job fetches what changed. The job carries the token hash so the
+  worker can skip it if the connection has been replaced. An unknown webhook or a wrong token is `401`, and Hevy
+  removes a webhook after its retries fail. The webhook reports new workouts only, so the worker also queues due syncs
+  every hour (never synced, or not for 6 hours; with the `health_data` consent; not after `invalid_key`).
+  `app.queue_due_hevy_syncs` skips accounts being deleted. Changes and deletes made in Hevy arrive within about 7 hours.
 - **Hevy routine import** (#487, [`src/hevy/routines.ts`](src/hevy/routines.ts)): on the user's request,
   `POST /v1/integrations/hevy/routines/import` reads every routine (`GET /v1/routines`, every page) and the templates
   of exercises that map to nothing yet with the stored key, holding no database connection, then writes them in one

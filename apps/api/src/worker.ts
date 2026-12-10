@@ -227,8 +227,8 @@ if (hevy !== undefined) {
       logger.info({ jobId: job.id, outcome }, 'Hevy sync processed');
     },
   );
-  // The poll: syncs that are due (Hevy's webhook reports new workouts only), one waiting job per user, queued in SQL
-  // so that a purged account gets none. No user id in the log.
+  // The poll: syncs that are due (Hevy's webhook reports new workouts only), one waiting job per connection generation.
+  // SQL checks for purged accounts. No user id in the log.
   const pollHevy = async (): Promise<void> => {
     try {
       const due = (await queueDueHevySyncs(db)).length;
