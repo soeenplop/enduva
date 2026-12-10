@@ -145,6 +145,13 @@ about 1 % higher for CTL and 7 % higher for ATL. TSB uses the previous day's val
 from the next day. A day without sessions has load 0. Series start at 0 on the day of the first session unless seeded.
 Breakdowns by method and sport, plus the share that is estimated, are plain sums over a date range.
 
+Sync push and the recompute worker, including the workout backfill, lock the user's `sync_state` row before taking
+consent locks or locking any activity, workout, derived load or recompute queue row. Sync push uses `app.sync_begin()`
+([ADR-0004](0004-sync-protocol.md)). The worker locks the existing row without advancing the sequence and uses
+`app.sync_begin()` to initialize the feed if a threshold change queued work before the first synced write. The
+lock lasts through commit, so a sync edit cannot hold a session row while the worker holds its derived load or
+the user's queue row.
+
 ### Threshold auto-estimation (`user_thresholds.source = auto`)
 
 User values always win; auto values are labelled as estimates.

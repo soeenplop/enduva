@@ -6,14 +6,14 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 import { type ActivityData, consentVersions, SyncPushResponse } from '@enduva/contracts';
-import { createDatabase, type Database, withWorkerTx } from '@enduva/db';
+import { createDatabase, type Database } from '@enduva/db';
 import { dailyLoadSeries } from '@enduva/domain';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
-import { recomputeConsentedUserLoad, recomputeUserLoad } from '../src/training-load/recompute.js';
+import { recomputeConsentedUserLoad } from '../src/training-load/recompute.js';
 import { activityData, runStream } from './activity-fixtures.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
 import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
@@ -156,8 +156,7 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     expect(await loadOf(id)).toEqual(uploaded);
   });
 
-  const recompute = (user: Session) =>
-    withWorkerTx(worker, user.userId, (tx) => recomputeUserLoad(tx, storage, user.userId));
+  const recompute = (user: Session) => recomputeConsentedUserLoad(worker, storage, user.userId);
   const seriesOf = async (user: Session) =>
     (
       await admin.execute<{ date: string; load: number; ctl: number; atl: number; tsb: number }>(

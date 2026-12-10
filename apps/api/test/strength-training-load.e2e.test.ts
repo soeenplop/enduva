@@ -6,18 +6,14 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
 import { consentVersions, SyncPushResponse, type WorkoutData } from '@enduva/contracts';
-import { createDatabase, type Database, withWorkerTx } from '@enduva/db';
+import { createDatabase, type Database } from '@enduva/db';
 import { dailyLoadSeries, type DatedLoad } from '@enduva/domain';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { type Storage, supabaseStorage } from '../src/storage/storage.js';
-import {
-  backfillUserWorkoutLoads,
-  recomputeConsentedUserLoad,
-  recomputeUserLoad,
-} from '../src/training-load/recompute.js';
+import { backfillUserWorkoutLoads, recomputeConsentedUserLoad } from '../src/training-load/recompute.js';
 import { activityData } from './activity-fixtures.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
 import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
@@ -122,8 +118,7 @@ describe.skipIf(auth === undefined)('strength training load (e2e, local Supabase
             from app.workout_load where workout_id = ${id}`,
       )
     ).rows[0];
-  const recompute = (user: Session) =>
-    withWorkerTx(worker, user.userId, (tx) => recomputeUserLoad(tx, storage, user.userId));
+  const recompute = (user: Session) => recomputeConsentedUserLoad(worker, storage, user.userId);
   const seriesOf = async (user: Session) =>
     (
       await admin.execute<{ date: string; load: number; ctl: number; atl: number; tsb: number }>(
@@ -132,6 +127,74 @@ describe.skipIf(auth === undefined)('strength training load (e2e, local Supabase
       )
     ).rows;
   const day = (rows: Awaited<ReturnType<typeof seriesOf>>, date: string) => rows.find((d) => d.date === date)!;
+
+  it('takes the feed lock before recomputing stale loads while sync edits both sessions', async () => {
+    const user = await newUser();
+    const date = daysAgo(2);
+    const activityId = randomUUID();
+    const workoutId = randomUUID();
+    const run = activityData({ startedAt: at(date, '07:00'), durationS: 3600, rpe: 8 });
+    await push(user, 'activity', activityId, run);
+    await push(user, 'workout', workoutId, workout(date));
+    await admin.execute(sql`delete from app.activity_load where activity_id = ${activityId}`);
+    await admin.execute(sql`delete from app.workout_load where workout_id = ${workoutId}`);
+
+    const mutations = [
+      { entity: 'workout', entityId: workoutId, payload: workout(date, { rpe: 6 }) },
+      { entity: 'activity', entityId: activityId, payload: { ...run, rpe: 6 } },
+    ].map((mutation) => ({ ...mutation, mutationId: randomUUID(), op: 'upsert', baseVersion: 1 }));
+
+    let job: Promise<boolean> | undefined;
+    const edit = () => http(app).post('/v1/sync/push').set('authorization', bearer(user)).send({ mutations });
+    let sync: Promise<Awaited<ReturnType<typeof edit>>> | undefined;
+    try {
+      await admin.transaction(async (tx) => {
+        await tx.execute(sql`select 1 from app.sync_state where user_id = ${user.userId} for update`);
+        const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+        const waitsOnFeed = (query: string, blocker?: number) =>
+          expect
+            .poll(async () => {
+              const { rows: waiting } = await admin.execute<{ waiting: boolean }>(
+                sql`select exists (select from pg_stat_activity
+                    where query like ${query} and ${
+                      blocker === undefined
+                        ? sql`cardinality(pg_blocking_pids(pid)) > 0`
+                        : sql`${blocker} = any(pg_blocking_pids(pid))`
+                    }) as waiting`,
+              );
+              return waiting[0]?.waiting;
+            })
+            .toBe(true);
+
+        job = recompute(user);
+        void job.catch(() => undefined);
+        await waitsOnFeed('%from app.sync_state%for update%', rows[0]!.pid);
+        const { rows: loadLocks } = await admin.execute(
+          sql`select relation::regclass::text as relation from pg_locks join pg_stat_activity using (pid)
+              where ${rows[0]!.pid} = any(pg_blocking_pids(pid)) and query like '%from app.sync_state%for update%'
+                and relation in ('app.activities'::regclass, 'app.workouts'::regclass, 'app.activity_load'::regclass,
+                                 'app.workout_load'::regclass, 'app.training_load_recompute'::regclass)`,
+        );
+        expect(loadLocks).toEqual([]);
+
+        sync = Promise.resolve(edit());
+        void sync.catch(() => undefined);
+        await waitsOnFeed('%select app.sync_begin()%');
+      });
+    } finally {
+      await Promise.allSettled([job, sync]);
+    }
+
+    expect(await job).toBe(true);
+    const response = (await sync)!;
+    expect(response.status).toBe(200);
+    expect(SyncPushResponse.parse(response.body).results.map(({ status, version }) => [status, version])).toEqual([
+      ['applied', 2],
+      ['applied', 2],
+    ]);
+    await recompute(user);
+    expect(day(await seriesOf(user), date).load).toBeCloseTo(2 * 100 * 0.875 ** 2);
+  });
 
   it('computes a workout’s load from its RPE once it ends, labelled srpe_if', async () => {
     const user = await newUser();

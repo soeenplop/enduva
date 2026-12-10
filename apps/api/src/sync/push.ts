@@ -34,7 +34,7 @@ export async function push(
   registry: SyncRegistry,
   mutations: readonly SyncMutation[],
 ): Promise<SyncMutationResult[]> {
-  // Lock the user's feed before any entity row, as every writer does, so two pushes can't deadlock.
+  // Lock the user's feed before any entity, derived-load or recompute queue row (ADR-0006).
   await tx.execute(sql`select app.sync_begin()`);
   // Without consent, results echo no live health-data row (a conflict or duplicate could carry one).
   const health = await healthDataVisible(tx);
