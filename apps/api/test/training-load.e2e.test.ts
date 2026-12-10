@@ -12,8 +12,9 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { STREAM_BUCKET, streamObjectPath } from '../src/activities/streams.js';
 import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
-import { recomputeConsentedUserLoad } from '../src/training-load/recompute.js';
+import { type MissingStream, recomputeConsentedUserLoad } from '../src/training-load/recompute.js';
 import { activityData, runStream } from './activity-fixtures.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
 import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
@@ -55,7 +56,7 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
       }),
     );
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
-    worker = createDatabase({ connectionString: WORKER_URL, max: 2 });
+    worker = createDatabase({ connectionString: WORKER_URL, max: 3 });
     storage = supabaseStorage(supabaseUrl, auth.secretKey);
   });
 
@@ -401,5 +402,182 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
 
     expect(await recompute(user)).toBe(true);
     expect((await seriesOf(user)).find((d) => d.date === date)?.load).toBe(100);
+  });
+
+  const revisionOf = async (id: string) =>
+    (
+      await admin.execute<{ revision: string }>(
+        sql`select revision::text as revision from app.activity_streams where activity_id = ${id}`,
+      )
+    ).rows[0]?.revision;
+  const loadRevisionOf = async (id: string) =>
+    (
+      await admin.execute<{ load: number | null; revision: string | null }>(
+        sql`select load_value as load, stream_revision::text as revision from app.activity_load where activity_id = ${id}`,
+      )
+    ).rows[0];
+  const hrStream = (heartRate: number) =>
+    gzipSync(JSON.stringify({ ...runStream(1800), heartRate: Array.from({ length: 1800 }, () => heartRate) }));
+  const uploadStream = async (user: Session, id: string, body: Buffer) => {
+    const res = await http(app)
+      .put(`/v1/activities/${id}/streams`)
+      .set('authorization', bearer(user))
+      .set('content-type', 'application/gzip')
+      .send(body);
+    expect(res.status).toBe(200);
+  };
+  const pauseOnOpen = (targetPath: string) => {
+    let resolveEntered!: () => void;
+    let resolveRelease!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      resolveEntered = resolve;
+    });
+    const release = new Promise<void>((resolve) => {
+      resolveRelease = resolve;
+    });
+    const wrapped: Storage = {
+      ...storage,
+      async open(bucket, path) {
+        if (bucket === STREAM_BUCKET && path === targetPath) {
+          resolveEntered();
+          await release;
+        }
+        return storage.open(bucket, path);
+      },
+    };
+    return { storage: wrapped, entered, release: resolveRelease };
+  };
+
+  it('does not stamp an earlier revision’s load as a replacement upload that committed during Storage.open', async () => {
+    const user = await newUser();
+    const date = daysAgo(3);
+    await override(user, '2026-01-01', 150, 50);
+    const id = await pushActivity(user, activityData({ startedAt: noonOf(date), rpe: null }));
+    await uploadStream(user, id, hrStream(120));
+    await recompute(user);
+    const revA = (await revisionOf(id))!;
+
+    // Trigger a worker recompute by changing thresholds, pausing the worker while it fetches revision A.
+    await override(user, date, 170, 50);
+    const paused = pauseOnOpen(streamObjectPath(user.userId, id, revA));
+    let run: Promise<boolean> | undefined;
+    let uploaded: { load: number | null; revision: string | null } | undefined;
+    try {
+      run = recomputeConsentedUserLoad(worker, paused.storage, user.userId);
+      await paused.entered;
+      // Replacement upload commits revision B (higher HR -> much higher load) while revision A is still in flight.
+      await uploadStream(user, id, hrStream(165));
+      uploaded = await loadRevisionOf(id);
+      expect(uploaded?.revision).not.toBe(revA);
+    } finally {
+      paused.release();
+      await Promise.allSettled([run]);
+    }
+
+    expect(await run).toBe(true);
+    expect(await loadRevisionOf(id)).toEqual(uploaded);
+    expect((await seriesOf(user)).find((d) => d.date === date)?.load).toBeCloseTo(uploaded!.load!);
+
+    // Draining the upload's own recompute request keeps revision B's load intact.
+    expect(await recompute(user)).toBe(true);
+    expect(await pending(user)).toBe(0);
+    expect(await loadRevisionOf(id)).toEqual(uploaded);
+    expect((await seriesOf(user)).find((d) => d.date === date)?.load).toBeCloseTo(uploaded!.load!);
+  });
+
+  it('serializes concurrent workers for the same user so an older run cannot overwrite a newer series', async () => {
+    const user = await newUser();
+    const date = daysAgo(3);
+    await override(user, '2026-01-01', 150, 50);
+    const id = await pushActivity(user, activityData({ startedAt: noonOf(date), rpe: null }));
+    await uploadStream(user, id, hrStream(145));
+    await recompute(user);
+    const revA = (await revisionOf(id))!;
+
+    // First threshold change starts Worker 1; pause it after it has taken the per-user sync_state lock.
+    await override(user, date, 160, 50);
+    const paused = pauseOnOpen(streamObjectPath(user.userId, id, revA));
+    let worker1: Promise<boolean> | undefined;
+    let worker2: Promise<boolean> | undefined;
+    try {
+      worker1 = recomputeConsentedUserLoad(worker, paused.storage, user.userId);
+      await paused.entered;
+
+      // Worker 2 must wait on the per-user sync_state lock rather than racing ahead of Worker 1.
+      worker2 = recomputeConsentedUserLoad(worker, storage, user.userId);
+      await expect
+        .poll(async () => {
+          const { rows } = await admin.execute<{ waiting: boolean }>(
+            sql`select exists (select from pg_stat_activity
+                where query like '%from app.sync_state%for update%'
+                  and cardinality(pg_blocking_pids(pid)) > 0) as waiting`,
+          );
+          return rows[0]?.waiting;
+        })
+        .toBe(true);
+
+      // A newer threshold override arrives while Worker 1 is still in flight and Worker 2 is waiting.
+      await override(user, date, 180, 50);
+    } finally {
+      paused.release();
+      await Promise.allSettled([worker1, worker2]);
+    }
+
+    expect(await worker1).toBe(true);
+    expect(await worker2).toBe(true);
+    expect(await pending(user)).toBe(0);
+
+    // Worker 2 ran after Worker 1 committed, so both activity_load and daily_training_load reflect LTHR 180.
+    const finalLoad = (await loadOf(id))!.load!;
+    expect((await seriesOf(user)).find((d) => d.date === date)?.load).toBeCloseTo(finalLoad);
+    // Verify the final load matches LTHR 180 (IF = (145 - 50) / (180 - 50) = 95/130, 0.5 h -> ~26.7).
+    expect(finalLoad).toBeCloseTo(50 * (95 / 130) ** 2, 0);
+    expect(await recompute(user)).toBe(false);
+  });
+
+  it('keeps a recompute request pending with a diagnostic when a stream object is missing and repairs after restore', async () => {
+    const user = await newUser();
+    const [first, second] = [daysAgo(4), daysAgo(2)];
+    await override(user, '2026-01-01', 150, 50);
+    const id1 = await pushActivity(user, activityData({ startedAt: noonOf(first), rpe: null }));
+    const streamBytes = hrStream(145);
+    await uploadStream(user, id1, streamBytes);
+    const id2 = await pushActivity(user, session(second));
+    await recompute(user);
+
+    const before = (await loadOf(id1))!;
+    const revA = (await revisionOf(id1))!;
+    const objectPath = streamObjectPath(user.userId, id1, revA);
+
+    // Change thresholds (making id1 stale) and edit id2 (healthy summary change), then remove id1's Storage object.
+    await override(user, first, 170, 50);
+    await edit(user, id2, { rpe: 6 });
+    await storage.remove(STREAM_BUCKET, [objectPath]);
+
+    const missing: MissingStream[] = [];
+    expect(
+      await recomputeConsentedUserLoad(worker, storage, user.userId, {
+        onMissingStream: (event) => missing.push(event),
+      }),
+    ).toBe(false);
+    expect(missing).toEqual([{ userId: user.userId, activityId: id1, revision: revA }]);
+    expect(await pending(user)).toBe(1);
+    expect(await loadOf(id1)).toEqual(before);
+    // Healthy activities still update in the daily series while id1 awaits stream restoration.
+    expect((await seriesOf(user)).find((d) => d.date === second)?.load).toBeCloseTo(100 * 0.875 ** 2);
+
+    // Restore the missing object in Storage: the next worker run repairs id1's load and series and clears the request.
+    await storage.upload(STREAM_BUCKET, objectPath, streamBytes, 'application/gzip');
+    expect(
+      await recomputeConsentedUserLoad(worker, storage, user.userId, {
+        onMissingStream: (event) => missing.push(event),
+      }),
+    ).toBe(true);
+    expect(missing).toHaveLength(1);
+    expect(await pending(user)).toBe(0);
+
+    const after = (await loadOf(id1))!;
+    expect(after.load).toBeLessThan(before.load!);
+    expect((await seriesOf(user)).find((d) => d.date === first)?.load).toBeCloseTo(after.load!);
   });
 });

@@ -150,7 +150,18 @@ consent locks or locking any activity, workout, derived load or recompute queue 
 ([ADR-0004](0004-sync-protocol.md)). The worker locks the existing row without advancing the sequence and uses
 `app.sync_begin()` to initialize the feed if a threshold change queued work before the first synced write. The
 lock lasts through commit, so a sync edit cannot hold a session row while the worker holds its derived load or
-the user's queue row.
+the user's queue row, and concurrent recompute workers for the same user serialize on it (including workout
+backfills, which re-check their marker under the lock) so an older worker cannot overwrite `daily_training_load`
+with a calculation from before a newer worker's commit.
+
+Stream uploads (`PUT /v1/activities/:id/streams`) do not lock `sync_state`, so `refreshActivityLoad` binds stream
+bytes to the `activity_streams.revision` read before fetching from Storage and checks that expected revision at write
+time: if a replacement upload commits while the worker fetches an earlier revision, the worker never stamps that
+earlier calculation as the newer revision and re-checks whether the row is still stale. When a live activity's
+`activity_streams` row points to a missing Storage object (confirmed against the database after the miss), the worker
+emits a diagnostic warning (counts only in logs), leaves the stale load row untouched, refreshes the remaining
+sessions and series, and keeps the user's recompute request queued from the earliest affected day at the back of the
+queue so restoring or replacing the stream repairs the series on a later run.
 
 ### Threshold auto-estimation (`user_thresholds.source = auto`)
 

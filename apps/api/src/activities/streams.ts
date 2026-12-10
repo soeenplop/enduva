@@ -235,7 +235,7 @@ export async function writeStream(
           revision = excluded.revision
         returning to_jsonb(s) as row`,
   );
-  await refreshActivityLoad(tx, activity.id, stream as ActivityStream);
+  await refreshActivityLoad(tx, activity.id, { revision, stream: stream as ActivityStream });
   return rows[0]!.row;
 }
 
