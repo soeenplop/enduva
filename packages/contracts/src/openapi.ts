@@ -1679,7 +1679,9 @@ export const openApiDocument = createDocument(
           responses: {
             '200': json('A page of changes', SyncPullResponse, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid cursor or limit'),
-            '410': problem('`sync_cursor_expired`: deletes after the cursor were purged. Fetch a snapshot'),
+            '410': problem(
+              '`sync_cursor_expired`: deletes after the cursor were purged, or health-data consent was granted again after this cursor skipped hidden rows. Fetch a snapshot',
+            ),
             ...authenticatedErrors,
           },
         },

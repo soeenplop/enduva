@@ -218,6 +218,171 @@ describe.skipIf(auth === undefined)('VO2max (e2e, local Supabase)', () => {
     expect(readings(SyncSnapshotResponse.parse((await get('/v1/sync/snapshot')).body).records)).toEqual([id]);
   });
 
+  it('holds the consent lock while a stale delete waits on the row lock, blocking withdrawal until commit', async () => {
+    const user = await newUser();
+    const id = randomUUID();
+    expect((await push(user, 'vo2max_reading', reading(), id)).status).toBe('applied');
+
+    const staleDelete = () =>
+      http(app)
+        .post('/v1/sync/push')
+        .set('authorization', bearer(user))
+        .send({
+          mutations: [
+            { mutationId: randomUUID(), entity: 'vo2max_reading', entityId: id, op: 'delete', baseVersion: 9 },
+          ],
+        });
+    const withdraw = () =>
+      http(app)
+        .put('/v1/me/consents/health_data')
+        .set('authorization', bearer(user))
+        .send({ granted: false, source: 'ios' });
+
+    let pushReq: Promise<Awaited<ReturnType<typeof staleDelete>>> | undefined;
+    let withdrawReq: Promise<Awaited<ReturnType<typeof withdraw>>> | undefined;
+    let withdrawSettled = false;
+    try {
+      await admin.transaction(async (tx) => {
+        await tx.execute(sql`select 1 from app.vo2max_readings where id = ${id} for update`);
+        const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+        const holderPid = rows[0]!.pid;
+
+        pushReq = Promise.resolve(staleDelete());
+        void pushReq.catch(() => undefined);
+
+        let pushPid: number | undefined;
+        await expect
+          .poll(async () => {
+            const { rows: waiting } = await admin.execute<{ pid: number }>(
+              sql`select pid from pg_stat_activity
+                  where query like '%vo2max_readings%for update%'
+                    and ${holderPid} = any(pg_blocking_pids(pid))`,
+            );
+            pushPid = waiting[0]?.pid;
+            return pushPid !== undefined;
+          })
+          .toBe(true);
+
+        withdrawReq = Promise.resolve(withdraw()).then((res) => {
+          withdrawSettled = true;
+          return res;
+        });
+        void withdrawReq.catch(() => undefined);
+
+        await expect
+          .poll(async () => {
+            const { rows: waiting } = await admin.execute<{ waiting: boolean }>(
+              sql`select exists (select from pg_stat_activity
+                  where query like 'update app.consents%'
+                    and ${pushPid!} = any(pg_blocking_pids(pid))) as waiting`,
+            );
+            return waiting[0]?.waiting;
+          })
+          .toBe(true);
+        expect(withdrawSettled).toBe(false);
+      });
+    } finally {
+      await Promise.allSettled([pushReq, withdrawReq]);
+    }
+
+    const pushRes = (await pushReq)!;
+    const withdrawRes = (await withdrawReq)!;
+    expect(pushRes.status).toBe(200);
+    expect(withdrawRes.status).toBe(200);
+    expect(withdrawRes.body).toMatchObject({ purpose: 'health_data', granted: false });
+    const [conflict] = SyncPushResponse.parse(pushRes.body).results;
+    expect(conflict).toMatchObject({ status: 'conflict', version: 1, record: { id, deleted: false } });
+
+    // Once withdrawn, a valid delete still works and its tombstone flows through pull (snapshots drop tombstones).
+    const delRes = await http(app)
+      .post('/v1/sync/push')
+      .set('authorization', bearer(user))
+      .send({
+        mutations: [{ mutationId: randomUUID(), entity: 'vo2max_reading', entityId: id, op: 'delete', baseVersion: 1 }],
+      });
+    expect(delRes.status).toBe(200);
+    expect(SyncPushResponse.parse(delRes.body).results[0]).toMatchObject({
+      status: 'applied',
+      version: 2,
+      record: { entity: 'vo2max_reading', id, deleted: true, data: null },
+    });
+    const pulled = SyncPullResponse.parse(
+      (await http(app).get('/v1/sync/pull').set('authorization', bearer(user))).body,
+    );
+    expect(pulled.changes.filter((r) => r.entity === 'vo2max_reading')).toMatchObject([
+      { id, version: 2, deleted: true, data: null },
+    ]);
+    const snap = SyncSnapshotResponse.parse(
+      (await http(app).get('/v1/sync/snapshot').set('authorization', bearer(user))).body,
+    );
+    expect(snap.records.filter((r) => r.entity === 'vo2max_reading')).toEqual([]);
+  });
+
+  it('waits for an in-flight withdrawal on push and pull, returning no live reading once it commits', async () => {
+    const user = await newUser();
+    const id = randomUUID();
+    expect((await push(user, 'vo2max_reading', reading(), id)).status).toBe('applied');
+
+    const staleDelete = () =>
+      http(app)
+        .post('/v1/sync/push')
+        .set('authorization', bearer(user))
+        .send({
+          mutations: [
+            { mutationId: randomUUID(), entity: 'vo2max_reading', entityId: id, op: 'delete', baseVersion: 9 },
+          ],
+        });
+    const pullReqFn = () => http(app).get('/v1/sync/pull').set('authorization', bearer(user));
+
+    let pushReq: Promise<Awaited<ReturnType<typeof staleDelete>>> | undefined;
+    let pullReq: Promise<Awaited<ReturnType<typeof pullReqFn>>> | undefined;
+    try {
+      await admin.transaction(async (tx) => {
+        await tx.execute(
+          sql`update app.consents set revoked_at = now(), revoked_source = 'ios'
+              where user_id = ${user.userId} and purpose = 'health_data' and revoked_at is null`,
+        );
+        const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+        const withdrawPid = rows[0]!.pid;
+
+        pushReq = Promise.resolve(staleDelete());
+        void pushReq.catch(() => undefined);
+        pullReq = Promise.resolve(pullReqFn());
+        void pullReq.catch(() => undefined);
+
+        // Both push and pull wait on the consent row lock; push already holds the sync_state lock first (ADR-0006).
+        await expect
+          .poll(async () => {
+            const { rows: waiting } = await admin.execute<{ waiting: number; holds_feed: boolean }>(
+              sql`with blocked as (
+                    select pid from pg_stat_activity
+                    where query like '%from app.consents%for share%'
+                      and ${withdrawPid} = any(pg_blocking_pids(pid))
+                  )
+                  select (select count(*)::int from blocked) as waiting,
+                         exists (select from pg_locks
+                                 where pid in (select pid from blocked)
+                                   and relation = 'app.sync_state'::regclass
+                                   and mode = 'RowExclusiveLock') as holds_feed`,
+            );
+            return waiting[0];
+          })
+          .toEqual({ waiting: 2, holds_feed: true });
+      });
+    } finally {
+      await Promise.allSettled([pushReq, pullReq]);
+    }
+
+    const pushRes = (await pushReq)!;
+    const pullRes = (await pullReq)!;
+    expect(pushRes.status).toBe(200);
+    expect(pullRes.status).toBe(200);
+    const [conflict] = SyncPushResponse.parse(pushRes.body).results;
+    expect(conflict).toMatchObject({ status: 'conflict', version: 1 });
+    expect(conflict!.record).toBeUndefined();
+    expect(SyncPullResponse.parse(pullRes.body).changes.filter((r) => r.entity === 'vo2max_reading')).toEqual([]);
+  });
+
   it('refuses an invalid range', async () => {
     const user = await newUser();
     const res = await http(app)

@@ -176,10 +176,13 @@ payload contract and one registry entry. Entity-specific rules (e.g. the health-
 0.13a) are hooks of that entry and answer `rejected` with a reason.
 
 An entry flagged as health data (activities, VO2max readings, workouts with their exercises and sets, diary and water entries, body metrics) is hidden while the user has no active `health_data`
-consent: pull and snapshot return only its tombstones, and push results carry none of its live rows (a duplicate's or
-a conflict's record is left out). Deletes keep working. A pull cursor or snapshot page token issued while it was
-hidden carries a flag; once consent is active again, a pull with such a cursor is `410 sync_cursor_expired`, so the
-client's full resync returns the rows it skipped.
+consent: snapshots return none of its rows (snapshots never carry tombstones), pull returns only its tombstones, and
+push results carry none of its live rows (a duplicate's or a conflict's record is left out). Deletes keep working, so
+tombstones still flow through pull and delete push results. Push (after `app.sync_begin()`, ADR-0006) and pull hold the
+active `health_data` consent row locked (`for share`) through result construction, so a concurrent withdrawal waits for
+an in-flight sync response rather than committing before it echoes live health data. A pull cursor or snapshot page
+token issued while health data was hidden carries a flag; once consent is active again, a pull with such a cursor is
+`410 sync_cursor_expired`, so the client's full resync returns the rows it skipped.
 
 **Parent and child entities** (task 2.2: a workout, its exercises, their sets) are separate entries, so two devices
 can edit different children of one parent without a conflict. A child names its parent in its payload, and a
