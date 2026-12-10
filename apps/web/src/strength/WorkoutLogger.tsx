@@ -28,14 +28,14 @@ const small = `${controlClass} w-24`;
 
 type Status = 'idle' | 'pending' | 'invalid' | 'consent' | 'failed';
 
-/** The current time, every second, and a way to refresh it at once. */
+/** The current time, refreshed every second and when the rest timer changes. */
 function useNow() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  return [now, () => setNow(Date.now())] as const;
+  return [now, setNow] as const;
 }
 
 /** Disables every control inside while `locked`, without a box of its own. */
@@ -57,7 +57,7 @@ export function WorkoutLogger({
 }: Readonly<{ userId: string; workout: LogWorkout; onChange: (workout: LogWorkout | null) => void }>) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [now, refreshNow] = useNow();
+  const [now, setNow] = useNow();
   const [restEnds, setRestEnds] = useState<number | null>(null);
   const [status, setStatus] = useState<Status>(workout.finish === undefined ? 'idle' : 'failed');
   const [discarding, setDiscarding] = useState(false);
@@ -66,14 +66,15 @@ export function WorkoutLogger({
   const locked = workout.finish !== undefined || status === 'pending';
 
   /** Moves the rest's end, refreshing the clock so the countdown starts from the new value. */
-  function restUntil(change: (ends: number | null) => number | null) {
-    refreshNow();
+  function restUntil(change: (ends: number | null) => number | null, at = Date.now()) {
+    setNow(at);
     setRestEnds(change);
   }
 
   function toggle(exercise: LogExercise, setId: string, done: boolean) {
-    onChange(updateSet(workout, exercise.id, setId, { completedAt: done ? new Date().toISOString() : null }));
-    restUntil(() => (done ? Date.now() + restAfter(exercise) * 1000 : null));
+    const at = Date.now();
+    onChange(updateSet(workout, exercise.id, setId, { completedAt: done ? new Date(at).toISOString() : null }));
+    restUntil(() => (done ? at + restAfter(exercise) * 1000 : null), at);
   }
 
   async function finish() {

@@ -1,6 +1,6 @@
 import { RoutineData, RoutineFolderData, type SyncMutation, type SyncMutationResult } from '@enduva/contracts';
 
-// Saving a generated program (task 2.11) in one sync push: the folder and its routines with ids the browser chose
+// Saving a generated program (task 2.11) through sync pushes with ids the browser chose
 // when the program arrived. The push runs in one transaction and logs each mutation id, so sending the same save
 // again (after an error, or a timeout that may have hidden a commit) applies nothing twice. The push commits what it
 // applies even when it rejects another mutation, and replays a logged rejection; so the program is checked against the
@@ -19,12 +19,12 @@ export const newSaveIdentity = (count: number): SaveIdentity => ({
   routines: Array.from({ length: count }, pair),
 });
 
-/** The push that creates the folder named `folderName` with `routines` in it, in order. */
+/** The mutations for the folder named `folderName` and its routines, in order. */
 export function programMutations(
   identity: SaveIdentity,
   folderName: string,
   routines: readonly RoutineData[],
-): SyncMutation[] {
+): [SyncMutation, ...SyncMutation[]] {
   if (identity.routines.length !== routines.length) throw new Error('one id per routine');
   return [
     {
@@ -43,6 +43,13 @@ export function programMutations(
     })),
   ];
 }
+
+/** Whether the folder create collided with another row, including a row hidden by account isolation. */
+export const folderIdConflict = (result: Pick<SyncMutationResult, 'status' | 'reason'>) =>
+  result.status === 'conflict' || (result.status === 'rejected' && result.reason === 'id_conflict');
+
+/** Only the folder needs new ids when its create failed before any routines were sent. */
+export const replaceFolderIdentity = (identity: SaveIdentity): SaveIdentity => ({ ...identity, folder: pair() });
 
 /** Whether every mutation of the save took effect, now or in an earlier attempt. */
 export const savedAll = (results: readonly Pick<SyncMutationResult, 'status'>[], count: number) =>

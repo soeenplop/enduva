@@ -20,13 +20,6 @@ export const Route = createFileRoute('/strength/exercises/$exerciseId')({
   component: ExercisePage,
 });
 
-const back = (
-  <Link to="/strength/exercises" className={`${secondaryButton} min-h-11 gap-2`}>
-    <Icon name="arrowBack" size={18} />
-    {m.exercises_back()}
-  </Link>
-);
-
 /** One exercise: how it is logged, muscles, aliases and instructions; the user's own can be edited and deleted. */
 function ExercisePage() {
   const { userId } = Route.useRouteContext();
@@ -38,6 +31,12 @@ function ExercisePage() {
   if (query.isError) return <LoadError onRetry={() => void query.refetch()} />;
   if (query.isPending) return <p className="text-muted">{m.strength_loading()}</p>;
   const exercise = query.data;
+  const back = (
+    <Link to="/strength/exercises" className={`${secondaryButton} min-h-11 gap-2`}>
+      <Icon name="arrowBack" size={18} />
+      {m.exercises_back()}
+    </Link>
+  );
   if (exercise === 'not_found' || exercise === null || exercise === 'account_changed')
     return (
       <>

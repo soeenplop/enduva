@@ -181,21 +181,21 @@ export interface ProgressionItem {
 
 /** Whether the API gives the exercise a suggestion: one of its normal sets has a positive rep target (the first counts). */
 const hasRepTarget = (exercise: DraftExercise) =>
-  exercise.sets.some((set) => set.kind === 'normal' && set.reps.trim() !== '' && Number(set.reps) > 0);
+  exercise.sets.some(
+    (set) => set.kind === 'normal' && set.reps.trim() !== '' && (parseNumber(set.reps, true) ?? 0) > 0,
+  );
 
 /**
- * Matches the progression suggestions (task 2.11) to the draft's exercises, by their stable keys: each item, in routine
- * order, goes to the next exercise with its id that has a rep target (the API's filter, so an occurrence without one
- * doesn't take another's item). Match against the draft as it was when the suggestions were asked for, so a reorder
- * while they load doesn't move them to another occurrence.
+ * Matches progression suggestions to the saved draft’s stable keys. The API returns one item per saved occurrence
+ * with a rep target, in saved order. Those keys still identify the same rows after a draft reorder.
  */
 export function matchProgression(
-  draft: Draft,
+  saved: Draft,
   items: readonly ProgressionItem[],
 ): ReadonlyMap<string, ProgressionItem> {
   const queue = [...items];
   const byKey = new Map<string, ProgressionItem>();
-  for (const exercise of draft.exercises) {
+  for (const exercise of saved.exercises) {
     if (!hasRepTarget(exercise)) continue;
     const index = queue.findIndex((item) => item.exerciseId === exercise.exerciseId);
     if (index !== -1) byKey.set(exercise.key, queue.splice(index, 1)[0]!);

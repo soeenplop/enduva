@@ -135,6 +135,35 @@ import Testing
         #expect(exercises.map(\.exerciseId) == [bench, squat] && exercises.map(\.data.sortOrder) == [1, 2])
     }
 
+    @Test func rejectsNewExercisesAndSetsWithoutTheirParents() async throws {
+        await #expect(throws: SyncStoreError.notFound) {
+            try await logger.addExercise(squat, to: UUID())
+        }
+        await #expect(throws: SyncStoreError.notFound) {
+            try await logger.addSet(to: UUID())
+        }
+        #expect(try await engine.queuedMutations().isEmpty)
+    }
+
+    @Test func rejectsSetWritesWhenItsWorkoutIsMissing() async throws {
+        // A child can be present locally before the workout arrives in a pull.
+        let exercise = try await engine.create(
+            WorkoutExerciseEntity.self, .init(workoutId: UUID().wire, exerciseId: squat.wire, sortOrder: 0))
+        let data = WorkoutSetData(workoutExerciseId: exercise.wire, sortOrder: 0, kind: .normal, reps: 5)
+        let set = try await engine.create(WorkoutSetEntity.self, data)
+        let queued = try await engine.queuedMutations().map(\.mutationId)
+
+        await #expect(throws: SyncStoreError.notFound) { try await logger.addSet(to: exercise) }
+        await #expect(throws: SyncStoreError.notFound) { try await logger.setCompleted(set, true) }
+        var edited = data
+        edited.reps = 10
+        await #expect(throws: SyncStoreError.notFound) { try await logger.updateSet(set, edited) }
+
+        #expect(try await engine.item(WorkoutSetEntity.self, id: set)?.payload.reps == 5)
+        #expect(try await engine.item(WorkoutSetEntity.self, id: set)?.payload.completedAt == nil)
+        #expect(try await engine.queuedMutations().map(\.mutationId) == queued)
+    }
+
     @Test func discardDeletesTheWorkoutWithItsChildren() async throws {
         let id = try await logger.start(title: "Legs", routine: routine())
         try await logger.discard(id)
