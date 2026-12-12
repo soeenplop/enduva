@@ -155,14 +155,21 @@ try {
     }
   }
 } finally {
-  try {
-    if (attemptedStart) {
-      const stopArgs = ['stop', ...(replaceRunning ? [] : ['--no-backup']), '--workdir', workdir];
-      spawnSync('supabase', stopArgs, { stdio: 'inherit' });
+  let stopped = true;
+  if (attemptedStart) {
+    const stopArgs = ['stop', ...(replaceRunning ? [] : ['--no-backup']), '--workdir', workdir];
+    const stop = spawnSync('supabase', stopArgs, { stdio: 'inherit' });
+    stopped = stop.status === 0;
+    if (!stopped) {
+      // Keep the temporary config: its project id is what finds the remaining containers and volumes.
+      console.error(
+        `supabase stop failed (${stop.error?.message ?? `exit ${stop.status ?? stop.signal}`}); ` +
+          `clean up with: supabase ${stopArgs.join(' ')} && rm -rf ${workdir}`,
+      );
+      if (exitCode === 0) exitCode = stop.status || 1;
     }
-  } finally {
-    rmSync(workdir, { recursive: true, force: true });
   }
+  if (stopped) rmSync(workdir, { recursive: true, force: true });
 }
 
 process.exit(interruptedSignal !== null && exitCode === 0 ? 130 : exitCode);
