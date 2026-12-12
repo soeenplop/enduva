@@ -39,8 +39,11 @@ func decodesAnActivityDetailWithTheTimestampsPostgresRenders(sport: String, star
         status: .ok, headers: json, body: activityBody(sport: sport, startedAt: startedAt, streams: streams))
     let client = Client.enduva(serverURL: server, transport: transport) { "token" }
     let activity = try await client.getActivity(path: .init(id: "4d1c9a52-0f1e-4c8b-9a51-2f7f4c3e8d10")).ok.body.json
-    let expected = try #require(ISO8601DateFormatter().date(from: String(startedAt.prefix(19)) + "Z"))
-    #expect(abs(activity.startedAt.timeIntervalSince(expected)) < 1)
+    let whole = try #require(ISO8601DateFormatter().date(from: String(startedAt.prefix(19)) + "Z"))
+    // The fraction, if any, between the seconds and the offset: ".25" in "07:00:00.25+00:00".
+    let fractionDigits = String(startedAt.dropFirst(19).prefix { $0 != "+" })
+    let fraction = try #require(Double("0" + fractionDigits))
+    #expect(abs(activity.startedAt.timeIntervalSince(whole) - fraction) < 0.001)
     #expect(activity.streams?.splits.count == (streams.isEmpty ? nil : 1))
 }
 
