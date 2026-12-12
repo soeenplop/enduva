@@ -83,6 +83,8 @@ private struct TrainingLoadStatus: View {
             Button("trainingLoad.retry") { Task { await reload() } }
                 .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
                 .accessibilityIdentifier("trainingLoad.retry")
+        case .consentRequired:
+            Text("trainingLoad.consentRequired").font(.subheadline).foregroundStyle(Palette.muted)
         case .loaded(let snapshot):
             Text(snapshot.pending ? "trainingLoad.pending" : "trainingLoad.empty")
                 .font(.subheadline).foregroundStyle(Palette.muted)

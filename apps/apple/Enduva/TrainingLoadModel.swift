@@ -9,6 +9,8 @@ import Observation
         case loading
         case loaded(TrainingLoadSnapshot)
         case failed
+        /// No active `health_data` consent: the server hides the training load.
+        case consentRequired
     }
 
     typealias Fetch = @MainActor () async throws -> TrainingLoadSnapshot
@@ -26,7 +28,8 @@ import Observation
 
     /// Loads when nothing is here yet, the last load failed or activities were synced since it.
     func loadIfStale(activitySyncs: Int, _ fetch: @escaping Fetch) async {
-        guard state == .loading || state == .failed || loadedSync != activitySyncs else { return }
+        guard state == .loading || state == .failed || state == .consentRequired || loadedSync != activitySyncs
+        else { return }
         loadedSync = activitySyncs
         await load(fetch)
     }
@@ -47,6 +50,8 @@ import Observation
             let snapshot = try await fetch()
             guard !Task.isCancelled else { return }
             state = .loaded(snapshot)
+        } catch let error as TrainingLoadUnavailable where error.consentRequired {
+            if !Task.isCancelled { state = .consentRequired }
         } catch {
             if !(Task.isCancelled || error is CancellationError) { state = .failed }
         }
