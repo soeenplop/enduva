@@ -40,7 +40,11 @@ grant select,
     completed_workout_id, completion_source),
   delete
   on app.planned_sessions to enduva_api;
--- Completion matching in the worker's jobs only links and unlinks.
+-- Completion matching in the worker's jobs only links and unlinks: a row it writes is linked (`done` with a link) or
+-- open without one, never `skipped` or done without a link.
+create policy worker_link_only on app.planned_sessions as restrictive for update to enduva_worker
+  using (true)
+  with check ((completion_source is null) = (status in ('planned', 'moved')));
 grant select,
   update (status, completed_activity_id, completed_workout_id, completion_source)
   on app.planned_sessions to enduva_worker;
