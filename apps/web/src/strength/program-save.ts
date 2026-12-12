@@ -48,6 +48,13 @@ export function programMutations(
 export const folderIdConflict = (result: Pick<SyncMutationResult, 'status' | 'reason'>) =>
   result.status === 'conflict' || (result.status === 'rejected' && result.reason === 'id_conflict');
 
+/**
+ * Why the folder create didn't take effect: an id conflict, which the save retries at once under new folder ids, or
+ * anything else. Either way no routine was sent yet, so nothing of the program is saved.
+ */
+export const folderFailure = (result: Pick<SyncMutationResult, 'status' | 'reason'>) =>
+  folderIdConflict(result) ? ('folder_conflict' as const) : ('not_saved' as const);
+
 /** Only the folder needs new ids when its create failed before any routines were sent. */
 export const replaceFolderIdentity = (identity: SaveIdentity): SaveIdentity => ({ ...identity, folder: pair() });
 

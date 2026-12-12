@@ -95,7 +95,7 @@ function GeneratePage() {
       result = await attempt(result.identity);
     }
     if (!result.ok) {
-      if (result.error === 'incomplete' || result.error === 'folder_conflict') {
+      if (result.error === 'incomplete' || result.error === 'folder_conflict' || result.error === 'not_saved') {
         setProgram({ program: kept, identity: result.identity });
         return setStatus(result.error === 'incomplete' ? 'save_incomplete' : 'save_failed');
       }

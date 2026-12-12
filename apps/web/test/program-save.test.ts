@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { newSaveIdentity, programMutations, retryIdentity, savable, savedAll } from '../src/strength/program-save';
+import {
+  folderFailure,
+  folderIdConflict,
+  newSaveIdentity,
+  programMutations,
+  replaceFolderIdentity,
+  retryIdentity,
+  savable,
+  savedAll,
+} from '../src/strength/program-save';
 
 const routine = (name: string, sortOrder: number) => ({
   folderId: null,
@@ -55,5 +64,22 @@ describe('program save', () => {
     const retry = programMutations(next, 'Basics', routines);
     expect(retry.slice(0, 2)).toEqual(programMutations(identity, 'Basics', routines).slice(0, 2));
     expect(retry[2]!.op === 'upsert' ? retry[2]!.payload['folderId'] : undefined).toBe(identity.folder.id);
+  });
+
+  it('treats a folder id held by another account as a conflict and anything else as nothing saved', () => {
+    expect(folderIdConflict({ status: 'conflict', reason: null })).toBe(true);
+    // Account isolation hides the other row, so the push rejects it rather than reporting a conflict.
+    expect(folderIdConflict({ status: 'rejected', reason: 'id_conflict' })).toBe(true);
+    expect(folderIdConflict({ status: 'rejected', reason: 'constraint_violation' })).toBe(false);
+    expect(folderFailure({ status: 'rejected', reason: 'id_conflict' })).toBe('folder_conflict');
+    expect(folderFailure({ status: 'rejected', reason: 'constraint_violation' })).toBe('not_saved');
+  });
+
+  it('gives only the folder new ids when its create failed', () => {
+    const identity = newSaveIdentity(2);
+    const next = replaceFolderIdentity(identity);
+    expect(next.routines).toEqual(identity.routines);
+    expect(next.folder.id).not.toBe(identity.folder.id);
+    expect(next.folder.mutationId).not.toBe(identity.folder.mutationId);
   });
 });
