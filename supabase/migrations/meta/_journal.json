@@ -673,6 +673,20 @@
       "when": 1796919896949,
       "tag": "20261210162456_tighten_worker_read_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1797077462358,
+      "tag": "20261212121102_training_plans",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1797077465716,
+      "tag": "20261212121105_training_plans_security",
+      "breakpoints": true
     }
   ]
 }
