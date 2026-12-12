@@ -5,6 +5,8 @@ import SwiftUI
 /// Lives in a `NavigationStack`.
 struct StrengthView: View {
     let model: WorkoutModel
+    /// The AI analysis requests for a workout's detail; without them the detail has no analysis card.
+    var analysis: ActivityAnalysisCard.Requests?
     @State private var logging = false
     /// The workout whose "Save to Health from iPhone" waits for the user to confirm the warning.
     @State private var savingFromPhone: LoggedWorkout?
@@ -89,11 +91,14 @@ struct StrengthView: View {
         ForEach(model.history) { workout in
             let summary = WorkoutSummary(workout)
             FjordCard(spacing: 4) {
-                Text(verbatim: workout.workout.title).font(.headline).foregroundStyle(Palette.text)
-                Text(workout.workout.startedAt, format: .dateTime.weekday().day().month().hour().minute())
-                    .font(.subheadline).foregroundStyle(Palette.muted)
-                Text("strength.history.line \(summary.completedSets) \(WorkoutFormat.volume(summary.volumeKg))")
-                    .font(.subheadline).foregroundStyle(Palette.muted)
+                NavigationLink {
+                    WorkoutDetailView(
+                        workout: workout, names: model.names, analysis: analysis?.model(id: workout.id),
+                        consents: analysis?.consents)
+                } label: {
+                    historyLine(workout, summary: summary)
+                }
+                .accessibilityIdentifier("strength.history.open")
                 if model.isHealthSavePending(workout) { healthPending(workout) }
             }
             .accessibilityElement(children: .contain)
@@ -108,6 +113,23 @@ struct StrengthView: View {
         } message: { _ in
             Text("strength.health.warning.message")
         }
+    }
+
+    /// A history row's title, start and totals, opening the workout's detail.
+    private func historyLine(_ workout: LoggedWorkout, summary: WorkoutSummary) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: workout.workout.title).font(.headline).foregroundStyle(Palette.text)
+                Text(workout.workout.startedAt, format: .dateTime.weekday().day().month().hour().minute())
+                    .font(.subheadline).foregroundStyle(Palette.muted)
+                Text("strength.history.line \(summary.completedSets) \(WorkoutFormat.volume(summary.volumeKg))")
+                    .font(.subheadline).foregroundStyle(Palette.muted)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").foregroundStyle(Palette.muted).accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(.rect)
     }
 
     /// The Watch saves this workout, but its outcome hasn't arrived: never a takeover on a timeout, only the user's
