@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm';
 import { queueWorkoutAnalysisOnIngest, removeWorkoutAnalysis } from '../ai/training/workout-analysis.js';
 import { hasActiveConsent } from '../consent/consent.js';
 import type { SyncEntity } from '../sync/entity.js';
+import { refreshCompletion } from '../plans/completion.js';
 import { refreshWorkoutLoad } from '../training-load/workout-load.js';
 
 // The synced strength entities (task 2.2, 03-domain-model → Strength). Routines and folders are training plans, not
@@ -120,6 +121,7 @@ export const workoutEntity: SyncEntity = {
       await removeWorkoutAnalysis(tx, row.id);
     }
     await refreshWorkoutLoad(tx, row.id);
+    await refreshCompletion(tx, { kind: 'workout', id: row.id }, row.version === 1);
   },
 };
 

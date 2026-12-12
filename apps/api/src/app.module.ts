@@ -32,6 +32,7 @@ import { HevyModule } from './hevy/hevy.module.js';
 import { createHttpLogger, loggerParams } from './logging/logging.js';
 import { MeModule } from './me/me.module.js';
 import { NutritionModule } from './nutrition/nutrition.controller.js';
+import { PlansModule } from './plans/plans.controller.js';
 import { PrivacyLogModule } from './privacy-log/privacy-log.module.js';
 import { ProblemFilter } from './problem/problem.filter.js';
 import { SharesModule } from './shares/shares.module.js';
@@ -89,6 +90,7 @@ export class AppModule {
         Vo2maxModule,
         BodyMetricsModule,
         NutritionModule,
+        PlansModule,
         AiModule.register(env),
         ContactModule.register(env),
       ],

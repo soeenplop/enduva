@@ -1,0 +1,46 @@
+-- Training plans (task 4.1, ADR-0009): ownership, RLS, grants and triggers of app.training_plans and
+-- app.planned_sessions. REST only, not synced: the API writes the user's own rows. The worker reads them for the data
+-- export and links or unlinks a session's completion when one of its jobs writes an activity or workout (file import,
+-- Hevy sync). The account deletion removes them through the profile cascade. Hand-written.
+
+-- app.training_plans ----------------------------------------------------------------------------------------------
+
+alter table app.training_plans owner to enduva_owner;
+alter table app.training_plans enable row level security;
+alter table app.training_plans force row level security;
+create policy own_rows on app.training_plans for all to enduva_api, enduva_worker
+  using (user_id = (select app.current_user_id()))
+  with check (user_id = (select app.current_user_id()));
+
+create trigger set_updated_at before update on app.training_plans
+  for each row execute function app.set_updated_at();
+
+grant select,
+  insert (user_id, name, goal, focus, source, start_date, end_date),
+  update (name, goal, focus, status, start_date, end_date),
+  delete
+  on app.training_plans to enduva_api;
+grant select on app.training_plans to enduva_worker;
+
+-- app.planned_sessions --------------------------------------------------------------------------------------------
+
+alter table app.planned_sessions owner to enduva_owner;
+alter table app.planned_sessions enable row level security;
+alter table app.planned_sessions force row level security;
+create policy own_rows on app.planned_sessions for all to enduva_api, enduva_worker
+  using (user_id = (select app.current_user_id()))
+  with check (user_id = (select app.current_user_id()));
+
+create trigger set_updated_at before update on app.planned_sessions
+  for each row execute function app.set_updated_at();
+
+grant select,
+  insert (user_id, plan_id, date, sort_order, kind, sport, title, notes, targets, routine_id),
+  update (date, original_date, sort_order, sport, title, notes, targets, routine_id, status, completed_activity_id,
+    completed_workout_id, completion_source),
+  delete
+  on app.planned_sessions to enduva_api;
+-- Completion matching in the worker's jobs only links and unlinks.
+grant select,
+  update (status, completed_activity_id, completed_workout_id, completion_source)
+  on app.planned_sessions to enduva_worker;
