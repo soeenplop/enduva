@@ -129,14 +129,21 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
     await admin.execute(sql`insert into app.account_deletions (user_id) values (${marked})`);
     // ...then the backup is taken (the database and Storage as they are now are what the restore brings back), and
     // its purge ran only after the backup. `after` asked for deletion after the backup: only the log knows.
-    const { rows: backup } = await admin.execute<{ at: string }>(sql`select clock_timestamp() as at`);
-    const backupAt = new Date(backup[0]!.at).getTime();
+    // The steps a few milliseconds apart, and compared at Postgres' microsecond precision (the exact text of both
+    // timestamps, same format, so they order as strings): a millisecond Date can make them equal.
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
+    await pause();
+    const { rows: backup } = await admin.execute<{ at: string }>(
+      sql`select to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at`,
+    );
+    const backupAt = backup[0]!.at;
+    await pause();
     await log.append({ type: 'account_deletion', userId: after });
     const bystander = await restoredUser();
-    const logged = new Map<string, Date>();
-    for await (const event of log.events()) logged.set(event.userId, event.recordedAt);
-    expect(logged.get(marked)!.getTime()).toBeLessThan(backupAt);
-    expect(logged.get(after)!.getTime()).toBeGreaterThan(backupAt);
+    const logged = new Map<string, string>();
+    for await (const event of log.events()) logged.set(event.userId, event.recordedAtText);
+    expect(logged.get(marked)! < backupAt).toBe(true);
+    expect(logged.get(after)! > backupAt).toBe(true);
 
     expect(await replayPrivacyLog(log, deps())).toEqual({
       accounts: 2,
