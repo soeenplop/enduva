@@ -179,8 +179,11 @@ An entry flagged as health data (activities, VO2max readings, workouts with thei
 consent: snapshots return none of its rows (snapshots never carry tombstones), pull returns only its tombstones, and
 push results carry none of its live rows (a duplicate's or a conflict's record is left out). Deletes keep working, so
 tombstones still flow through pull and delete push results. Push (after `app.sync_begin()`, ADR-0006) and pull hold the
-active `health_data` consent row locked (`for share`) through result construction, so a concurrent withdrawal waits for
-an in-flight sync response rather than committing before it echoes live health data. A pull cursor or snapshot page
+active `health_data` consent row locked (`for share`) until their transaction commits, after the result is built, so a
+concurrent withdrawal waits until then rather than committing while a push or pull still reads live health data. The
+lock does not cover HTTP delivery: the transaction commits before Nest sends the response, so a withdrawal can commit
+while a response built before it is still on its way. A snapshot page reads the consent state in its `REPEATABLE READ`
+view and can finish from that earlier view after a withdrawal commits. A pull cursor or snapshot page
 token issued while health data was hidden carries a flag; once consent is active again, a pull with such a cursor is
 `410 sync_cursor_expired`, so the client's full resync returns the rows it skipped.
 
