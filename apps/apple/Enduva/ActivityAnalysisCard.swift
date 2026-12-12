@@ -1,24 +1,26 @@
 import EnduvaKit
 import SwiftUI
 
-/// The activity detail's AI analysis (task 1.9c): the text with an "AI-generated" note and Regenerate when it is ready,
-/// a progress line while it is written (polled while the card is visible), a button to ask for one, a retry after a
-/// failure, and quiet hints when AI is off or its consent isn't given (with the way to the consents).
+/// The AI analysis of an activity (task 1.9c) or a strength workout (#520): the text with an "AI-generated" note and
+/// Regenerate when it is ready, a progress line while it is written (polled while the card is visible), a button to ask
+/// for one, a retry after a failure, and quiet hints when AI is off or its consent isn't given (with the way to the
+/// consents).
 struct ActivityAnalysisCard: View {
-    /// The requests for one activity, on the current session.
+    /// The requests for one activity or workout (by its id), on the current session.
     struct Requests {
         let fetch: @MainActor (UUID) async throws -> ActivityAnalysisStatus
         let regenerate: @MainActor (UUID) async throws -> ActivityAnalysisStatus
         let consents: ConsentsModel?
 
-        @MainActor func model(activityId: UUID) -> ActivityAnalysisModel {
-            ActivityAnalysisModel(
-                fetch: { try await fetch(activityId) }, regenerate: { try await regenerate(activityId) })
+        @MainActor func model(id: UUID) -> ActivityAnalysisModel {
+            ActivityAnalysisModel(fetch: { try await fetch(id) }, regenerate: { try await regenerate(id) })
         }
     }
 
     let model: ActivityAnalysisModel
     let consents: ConsentsModel?
+    /// The hint before the first analysis, naming what is analysed.
+    var noneHint: LocalizedStringKey = "analysis.none"
 
     var body: some View {
         FjordCard(spacing: 8) {
@@ -58,7 +60,7 @@ struct ActivityAnalysisCard: View {
                 hint("analysis.pending")
             }
         case .none:
-            hint("analysis.none")
+            hint(noneHint)
             action("analysis.request") { await model.regenerate() }
         case .failed:
             hint("analysis.failed")

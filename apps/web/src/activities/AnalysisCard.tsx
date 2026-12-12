@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { secondaryButton, useHydrated } from '../components/form';
 import { m } from '../paraglide/messages.js';
 import { type AnalysisRequestFeedback, analysisView, requestFeedback } from './analysis';
-import { type ActivityAnalysisRequestResult, requestActivityAnalysis } from './analysis.functions';
-import { activityAnalysisQuery } from './queries';
+import type { ActivityAnalysisRequestResult } from './analysis.functions';
+import type { activityAnalysisQuery } from './queries';
 import { box } from './ui';
 
 function ConsentHint({ text }: Readonly<{ text: string }>) {
@@ -19,14 +19,21 @@ function ConsentHint({ text }: Readonly<{ text: string }>) {
   );
 }
 
+/** The analysis query of an activity or a workout; both share one shape and poll while pending. */
+export type AnalysisQuery = ReturnType<typeof activityAnalysisQuery>;
+
 /**
- * The post-activity AI analysis (task 1.9b): the text once ready, "being written" while the worker runs (polled), or
- * a button to request it. Quiet hints when AI is off on the server or the AI coach consent is missing.
+ * The post-session AI analysis of an activity (task 1.9b) or a strength workout (#520): the text once ready, "being
+ * written" while the worker runs (polled), or a button to request it. Quiet hints when AI is off on the server or the
+ * AI coach consent is missing. `path` is the page to come back to after signing in again.
  */
-export function AnalysisCard({ userId, activityId }: Readonly<{ userId: string; activityId: string }>) {
+export function AnalysisCard({
+  query,
+  request: send,
+  path,
+}: Readonly<{ query: AnalysisQuery; request: () => Promise<ActivityAnalysisRequestResult>; path: string }>) {
   const queryClient = useQueryClient();
   const hydrated = useHydrated();
-  const query = activityAnalysisQuery(userId, activityId);
   const view = analysisView(useQuery(query).data);
   const [requesting, setRequesting] = useState(false);
   const [feedback, setFeedback] = useState<AnalysisRequestFeedback>(null);
@@ -34,12 +41,10 @@ export function AnalysisCard({ userId, activityId }: Readonly<{ userId: string; 
   async function request() {
     setRequesting(true);
     setFeedback(null);
-    const result = await requestActivityAnalysis({ data: { userId, activityId } }).catch(
-      (): ActivityAnalysisRequestResult => ({ ok: false, error: 'unavailable' }),
-    );
+    const result = await send().catch((): ActivityAnalysisRequestResult => ({ ok: false, error: 'unavailable' }));
     setRequesting(false);
     if (!result.ok && result.error === 'signed_out') {
-      return window.location.assign(`/sign-in?redirect=${encodeURIComponent(`/endurance/${activityId}`)}`);
+      return window.location.assign(`/sign-in?redirect=${encodeURIComponent(path)}`);
     }
     if (!result.ok && result.error === 'account_changed') return window.location.reload();
     if (result.ok) {

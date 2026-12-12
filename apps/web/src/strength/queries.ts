@@ -1,5 +1,7 @@
 import type { ExerciseEquipment, ExerciseLocale, ExerciseMuscle } from '@enduva/api-client';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import { analysisPollInterval } from '../activities/analysis';
+import { getWorkoutAnalysisState } from '../activities/analysis.functions';
 import type { Outcome, StrengthError } from './outcome';
 import { getExerciseDetail, searchExercises } from './exercises.functions';
 import { getProgress } from './progress.functions';
@@ -90,6 +92,14 @@ export const workoutQuery = (userId: string, id: string) =>
   queryOptions({
     queryKey: ['workouts', userId, 'detail', id],
     queryFn: () => read(getWorkoutDetail({ data: { userId, id } })),
+  });
+
+/** The workout's AI analysis (#520), polled while it is being written; under `workouts`, so a delete drops it. */
+export const workoutAnalysisQuery = (userId: string, workoutId: string) =>
+  queryOptions({
+    queryKey: ['workouts', userId, 'analysis', workoutId],
+    queryFn: () => getWorkoutAnalysisState({ data: { userId, workoutId } }),
+    refetchInterval: (query) => analysisPollInterval(query.state.data),
   });
 
 /** An exercise's per-workout bests and records; under `workouts`, so logging or deleting a workout refreshes it. */
