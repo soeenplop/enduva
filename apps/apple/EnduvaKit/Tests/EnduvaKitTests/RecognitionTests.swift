@@ -9,6 +9,7 @@ private actor FakeRecognitionRemote: RecognitionRemote {
     var online = false
     var refusal: RecognitionProblem?
     var loseNextAnswer = false
+    var expireNextStart = false
     var nextStartGate: APIStub.Gate?
     struct Start: Sendable {
         let id: UUID
@@ -22,6 +23,7 @@ private actor FakeRecognitionRemote: RecognitionRemote {
     func connect() { online = true }
     func refuse(_ problem: RecognitionProblem?) { refusal = problem }
     func loseAnswer() { loseNextAnswer = true }
+    func expireNext() { expireNextStart = true }
     func pauseNextStart(_ gate: APIStub.Gate) { nextStartGate = gate }
 
     func start(id: UUID, text: String?, photo: Data?) async throws(RecognitionProblem) -> AiRecognition {
@@ -35,6 +37,10 @@ private actor FakeRecognitionRemote: RecognitionRemote {
             }
         }
         created.insert(id)
+        if expireNextStart {
+            expireNextStart = false
+            throw .expired
+        }
         if loseNextAnswer {
             loseNextAnswer = false
             throw .unavailable
@@ -118,6 +124,37 @@ private actor FakeRecognitionRemote: RecognitionRemote {
         #expect(await queue.send(request.id, via: remote)?.isSent == true)
         #expect(await remote.started.map(\.id) == [request.id, request.id])
         #expect(await remote.created == [request.id])
+    }
+
+    /// #479: reconnecting after the submission deadline fails that attempt on the server; the photo stays on the device
+    /// and a retry creates a new recognition with it.
+    @Test func anExpiredAttemptKeepsThePhotoAndRetriesUnderANewId() async throws {
+        let folder = directory()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let remote = FakeRecognitionRemote()
+        await remote.connect()
+        await remote.expireNext()
+        let queue = RecognitionQueue(directory: folder)
+        let photo = Data([0xFF, 0xD8, 0xFF])
+        let request = try await queue.enqueue(text: nil, photo: photo, meal: .lunch, date: "2026-12-08")
+
+        let expired = try #require(await queue.send(request.id, via: remote))
+        #expect(!expired.isSent && expired.problem == .expired)
+        let attempt = try #require(expired.attemptId)
+        #expect(attempt != request.id)
+        // A relaunch keeps the request, its new attempt id and the photo; a drain waits for the user's retry.
+        let reopened = RecognitionQueue(directory: folder)
+        #expect(await reopened.request(request.id)?.attemptId == attempt)
+        #expect(await reopened.photo(for: request.id) == photo)
+        await reopened.sendAll(via: remote)
+        #expect(await remote.started.count == 1)
+
+        await reopened.retry(request.id)
+        let sent = try #require(await reopened.send(request.id, via: remote))
+        #expect(sent.recognitionId == attempt.uuidString.lowercased() && sent.problem == nil)
+        #expect(await remote.started.map(\.id) == [request.id, attempt])
+        #expect(await remote.started.last?.photo == photo)
+        #expect(await reopened.photo(for: request.id) == nil)
     }
 
     @Test func sendsOneAtATimeInTheOrderAsked() async throws {

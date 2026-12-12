@@ -21,6 +21,9 @@ public enum RecognitionProblem: Error, Equatable, Sendable, Codable {
     case notConfigured
     /// The recognition is gone or can't take answers any more.
     case notFound
+    /// The photo didn't reach the server before the recognition's submission deadline (`upload_missing`). The photo
+    /// is still on the device: a retry starts a new recognition with it.
+    case expired
 }
 
 /// The AI food recognition API (task 3.8a): create, upload the photo and submit, poll, answer. A protocol, so tests
@@ -55,8 +58,10 @@ public struct APIRecognitionSource: RecognitionRemote {
     public func start(id: UUID, text: String?, photo: Data?) async throws(RecognitionProblem) -> AiRecognition {
         guard !Task.isCancelled else { throw .unavailable }
         let created = try await create(id: id, text: text, photo: photo != nil)
-        // A retry of a recognition already submitted gets it back as it is.
-        guard let photo, created.recognition.status == .awaiting_upload else { return created.recognition }
+        // A retry of a recognition already submitted gets it back as it is, unless it expired waiting for its photo.
+        guard let photo, created.recognition.status == .awaiting_upload else {
+            return try Self.checkedNotExpired(created.recognition)
+        }
         // Without a URL on a retry, the photo is uploaded already (Storage refuses a second one): submit it.
         if let upload = created.upload {
             guard let url = URL(string: upload.url) else { throw .unavailable }
@@ -65,7 +70,14 @@ public struct APIRecognitionSource: RecognitionRemote {
             try await put(photo, to: url)
         }
         guard !Task.isCancelled else { throw .unavailable }
-        return try await submit(created.recognition.id)
+        return try Self.checkedNotExpired(await submit(created.recognition.id))
+    }
+
+    /// A photo recognition that failed with `upload_missing` never got its photo: `expired`, so the queue keeps the
+    /// photo for a new attempt instead of treating the request as sent.
+    static func checkedNotExpired(_ recognition: AiRecognition) throws(RecognitionProblem) -> AiRecognition {
+        if recognition.status == .failed, recognition.error == .upload_missing { throw .expired }
+        return recognition
     }
 
     /// `POST /v1/ai/nutrition/recognitions` with the client's id: a new recognition, or the one a retry made before.

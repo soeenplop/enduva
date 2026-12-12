@@ -22,6 +22,41 @@ import Testing
         return (201, #"{"recognition":\#(recognition),"upload":\#(upload)}"#)
     }
 
+    /// The recognition failed with `error`, as the create or submit answers it after the submission deadline.
+    private func failed(_ error: String) -> String {
+        """
+        {"id":"\(id.uuidString.lowercased())","status":"failed","error":"\(error)","source":"ai_photo","text":null,\
+        "items":[],"questions":[],"answers":[],"refined":false,"answerable":false,\
+        "createdAt":"2026-12-09T10:00:00.000Z"}
+        """
+    }
+
+    /// #479: a replayed create past the deadline is `expired`, so the queue keeps the photo.
+    @Test func aCreatePastTheDeadlineIsExpired() async {
+        server.answers["POST"] = (201, #"{"recognition":\#(failed("upload_missing"))}"#)
+        await #expect(throws: RecognitionProblem.expired) {
+            try await source.start(id: id, text: nil, photo: Data([0xFF, 0xD8]))
+        }
+        #expect(server.request?.path == "/v1/ai/nutrition/recognitions")
+    }
+
+    @Test func aSubmitPastTheDeadlineIsExpired() async {
+        server.answers["POST"] = created
+        server.answers["PUT"] = (200, "")
+        let submit = "/v1/ai/nutrition/recognitions/\(id.uuidString.lowercased())/submit"
+        server.pathAnswers[submit] = (202, failed("upload_missing"))
+        await #expect(throws: RecognitionProblem.expired) {
+            try await source.start(id: id, text: nil, photo: Data([0xFF, 0xD8]))
+        }
+        #expect(server.request?.path == submit)
+    }
+
+    @Test func otherFailuresAreReturnedAsTheyAre() async throws {
+        server.answers["POST"] = (201, #"{"recognition":\#(failed("photo_missing"))}"#)
+        let recognition = try await source.start(id: id, text: nil, photo: Data([0xFF, 0xD8]))
+        #expect(recognition.status == .failed && recognition.error == .photo_missing)
+    }
+
     @Test func failedUploadIsNotSubmitted() async {
         server.answers["POST"] = created
         for failure in [(503, "{}"), (400, #"{"statusCode":"400","error":"InvalidRequest"}"#)] {

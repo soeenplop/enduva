@@ -174,7 +174,7 @@ const purgeSyncData = async (): Promise<void> => {
     captureError(error);
   }
   try {
-    const removed = await sweepMealPhotos(streamStorage);
+    const removed = await sweepMealPhotos(db, streamStorage);
     if (removed > 0) logger.info({ removed }, 'meal photos swept');
   } catch (error) {
     logger.error({ err: safeError(error), ...statusOf(error) }, 'meal photo sweep failed, retrying on the next run');

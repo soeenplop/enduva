@@ -51,7 +51,7 @@ process with exit code 1 and a list of the offending variable names (never their
 | `CONTACT_ORIGINS` | `https://enduva.de` | Comma-separated exact origins allowed by CORS on `/v1/contact` (scheme, host and optional port; no path or trailing slash) |
 | `HEVY_KEY_ENCRYPTION_KEY` | unset | Hevy sync (see Hevy sync): AES-256 key for the stored Hevy API keys, 32 bytes, base64. Unset or empty: the sync is off and `PUT /v1/integrations/hevy` answers `503 hevy_unavailable`. API and worker. Never logged |
 | `HEVY_API_URL` | `https://api.hevyapp.com` | Hevy's public API (a fake in tests). API and worker |
-| `API_PUBLIC_URL` | `https://api.enduva.de` | The API's public URL without a trailing slash: the base of the Hevy webhook URL |
+| `API_PUBLIC_URL` | `https://api.enduva.de` | The API's public URL without a trailing slash: the base of Hevy webhook URLs and short-lived meal-photo upload links |
 | `AUTH_JWT_ALGORITHM` | `ES256` | The one asymmetric algorithm the project signs access tokens with: `ES256` or `RS256`. HS256 and `none` are never accepted |
 
 Locally, start the database with `pnpm --filter @enduva/db db:start` and `db:reset` ([`packages/db`](../db/README.md)).

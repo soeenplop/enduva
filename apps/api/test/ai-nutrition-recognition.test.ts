@@ -6,11 +6,20 @@ import { MockLanguageModelV4 } from 'ai/test';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  MEAL_PHOTO_UPLOAD_TTL_MINUTES,
+  RECOGNITION_SUBMIT_DEADLINE_MINUTES,
   recognitionItems,
   recognitionQuestions,
   sniffImage,
   sweepMealPhotos,
 } from '../src/ai/nutrition/recognition.js';
+import {
+  mealPhotoUploadCors,
+  mealPhotoUploadKey,
+  mealPhotoUploadUrl,
+  signMealPhotoUploadToken,
+  verifyMealPhotoUploadToken,
+} from '../src/ai/nutrition/upload-token.js';
 import {
   type ModelItem,
   nutritionRecognitionPrompt,
@@ -24,10 +33,21 @@ import { fixtureModels, loadRecording, replay } from './ai-fixtures.js';
 import { AUFLAUF, AUFLAUF_REFINEMENT, TEST_PHOTO, TEST_PHOTO_STRIPPED } from './nutrition-fixtures.js';
 
 const recorded = vi.hoisted(() => ({ usage: [] as unknown[] }));
+const workerDb = vi.hoisted(() => ({
+  run: async (_db: unknown, _userId: string, fn: (tx: unknown) => Promise<unknown>) =>
+    fn({ execute: async () => ({ rows: [] }) }),
+}));
 vi.mock('../src/ai/egress.js', () => ({
   withAiEgress: async (_db: unknown, _userId: string, _feature: string, fn: (tx: unknown) => Promise<unknown>) =>
     fn({ execute: async (query: unknown) => (recorded.usage.push(query), { rows: [] }) }),
 }));
+vi.mock('@enduva/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@enduva/db')>();
+  return {
+    ...actual,
+    withWorkerTx: (db: unknown, userId: string, fn: (tx: unknown) => Promise<unknown>) => workerDb.run(db, userId, fn),
+  };
+});
 
 const USER = '00000000-0000-4000-8000-000000000001';
 const CHEESE = { de: /Käse/, en: /cheese/i } as const;
@@ -154,18 +174,139 @@ describe('meal photos', () => {
     expect(sniffImage(Uint8Array.from(bytes))).toBe(type);
   });
 
-  it('sweeps photos older than 3 hours', async () => {
+  it('sweeps old photos, inactive accounts and recognitions no longer awaiting a photo, keeping queued ones', async () => {
     const now = new Date('2026-12-08T12:00:00Z');
+    const activeUser = '00000000-0000-4000-8000-000000000001';
+    const deletedUser = '00000000-0000-4000-8000-000000000002';
+    const keptId = '00000000-0000-4000-8000-000000000010';
+    const finishedId = '00000000-0000-4000-8000-000000000011';
+    const deletedId = '00000000-0000-4000-8000-000000000012';
+    const freshLabel = `${activeUser}/labels/00000000-0000-4000-8000-000000000020`;
+    const oldLabel = `${activeUser}/labels/00000000-0000-4000-8000-000000000021`;
+    const deletedLabel = `${deletedUser}/labels/00000000-0000-4000-8000-000000000022`;
+
+    workerDb.run = async (_db, userId, fn) => {
+      let step = 0;
+      return fn({
+        execute: async () => {
+          step++;
+          if (step === 1) return { rows: [{ active: userId === activeUser }] };
+          // Step 2 fails expired `awaiting_upload` rows under their locks; step 3 lists the photos still needed.
+          if (step === 2) return { rows: [] };
+          return { rows: userId === activeUser ? [{ id: keptId }] : [] };
+        },
+      });
+    };
+
     const removed: string[] = [];
     const storage = {
       listAll: async () => [
-        { path: 'u/old', updatedAt: new Date('2026-12-08T08:59:00Z') },
-        { path: 'u/new', updatedAt: new Date('2026-12-08T09:30:00Z') },
+        // A label photo past the 3-hour retention ceiling: removed without querying the DB.
+        { path: oldLabel, updatedAt: new Date('2026-12-08T08:59:00Z') },
+        // Active user: a queued first call keeps its photo past 3 hours (worker outage), a finished/expired
+        // recognition's photo is removed, a fresh label is kept.
+        { path: `${activeUser}/${keptId}`, updatedAt: new Date('2026-12-08T08:00:00Z') },
+        { path: `${activeUser}/${finishedId}`, updatedAt: new Date('2026-12-08T11:55:00Z') },
+        { path: freshLabel, updatedAt: new Date('2026-12-08T11:30:00Z') },
+        // Deleted account: both fresh recognition and fresh label photos removed immediately.
+        { path: `${deletedUser}/${deletedId}`, updatedAt: new Date('2026-12-08T11:59:00Z') },
+        { path: deletedLabel, updatedAt: new Date('2026-12-08T11:59:00Z') },
+        // Unknown paths: kept within 10-minute grace, removed after.
+        { path: 'u/fresh-unknown', updatedAt: new Date('2026-12-08T11:55:00Z') },
+        { path: 'u/stale-unknown', updatedAt: new Date('2026-12-08T11:45:00Z') },
       ],
       remove: async (_bucket: string, paths: readonly string[]) => void removed.push(...paths),
     } as unknown as Storage;
-    expect(await sweepMealPhotos(storage, now)).toBe(1);
-    expect(removed).toEqual(['u/old']);
+
+    expect(await sweepMealPhotos({} as Database, storage, now)).toBe(5);
+    expect(removed.sort()).toEqual(
+      [oldLabel, `${activeUser}/${finishedId}`, `${deletedUser}/${deletedId}`, deletedLabel, 'u/stale-unknown'].sort(),
+    );
+  });
+});
+
+describe('meal photo upload links', () => {
+  const userId = '00000000-0000-4000-8000-000000000001';
+  const sessionId = '00000000-0000-4000-8000-000000000002';
+  const recognitionId = '00000000-0000-4000-8000-000000000003';
+  const otherId = '00000000-0000-4000-8000-000000000004';
+  const key = mealPhotoUploadKey('test-secret');
+
+  it('derives a deterministic 32-byte key and short-lived deadline constants', () => {
+    expect(key.byteLength).toBe(32);
+    expect(mealPhotoUploadKey('test-secret')).toEqual(key);
+    expect(mealPhotoUploadKey('other-secret')).not.toEqual(key);
+    expect(MEAL_PHOTO_UPLOAD_TTL_MINUTES).toBe(5);
+    expect(RECOGNITION_SUBMIT_DEADLINE_MINUTES).toBe(20);
+  });
+
+  it('signs and verifies a token bound to one recognition and expiry', () => {
+    const nowMs = Date.parse('2026-12-08T12:00:00Z');
+    const expiresAt = Math.floor(nowMs / 1000) + 300;
+    const token = signMealPhotoUploadToken(key, {
+      userId: userId.toUpperCase(),
+      sessionId: sessionId.toUpperCase(),
+      recognitionId: recognitionId.toUpperCase(),
+      expiresAt,
+    });
+    expect(verifyMealPhotoUploadToken(key, token, recognitionId.toUpperCase(), nowMs)).toEqual({
+      userId,
+      sessionId,
+      recognitionId,
+      expiresAt,
+    });
+    expect(mealPhotoUploadUrl('https://api.enduva.de', recognitionId.toUpperCase(), token)).toBe(
+      `https://api.enduva.de/v1/ai/nutrition/recognitions/${recognitionId}/photo?token=${encodeURIComponent(token)}`,
+    );
+
+    // Expired at or after `expiresAt`.
+    expect(verifyMealPhotoUploadToken(key, token, recognitionId, expiresAt * 1000)).toBeUndefined();
+    expect(verifyMealPhotoUploadToken(key, token, recognitionId, expiresAt * 1000 + 1)).toBeUndefined();
+    // Wrong recognition, wrong key, tampered MAC, tampered body, malformed formats.
+    expect(verifyMealPhotoUploadToken(key, token, otherId, nowMs)).toBeUndefined();
+    expect(verifyMealPhotoUploadToken(mealPhotoUploadKey('other'), token, recognitionId, nowMs)).toBeUndefined();
+    const [body, mac] = token.split('.') as [string, string];
+    const flippedMac = `${mac.slice(0, -1)}${mac.endsWith('A') ? 'B' : 'A'}`;
+    expect(verifyMealPhotoUploadToken(key, `${body}.${flippedMac}`, recognitionId, nowMs)).toBeUndefined();
+    expect(verifyMealPhotoUploadToken(key, `${body}x.${mac}`, recognitionId, nowMs)).toBeUndefined();
+    for (const bad of ['', 'no-dot', `.${mac}`, `${body}.`, `${body}.${mac}.extra`, `${'a'.repeat(600)}.${mac}`])
+      expect(verifyMealPhotoUploadToken(key, bad, recognitionId, nowMs)).toBeUndefined();
+  });
+
+  it('adds CORS headers only to the photo upload route', () => {
+    const middleware = mealPhotoUploadCors();
+    const run = (method: string, path: string) => {
+      const headers: Record<string, string> = {};
+      let endedStatus: number | undefined;
+      let nextCalled = false;
+      middleware(
+        { method, path } as Parameters<typeof middleware>[0],
+        {
+          setHeader: (name: string, value: string) => void (headers[name] = value),
+          status: (code: number) => ({ end: () => void (endedStatus = code) }),
+        } as unknown as Parameters<typeof middleware>[1],
+        () => void (nextCalled = true),
+      );
+      return { headers, endedStatus, nextCalled };
+    };
+
+    expect(run('OPTIONS', `/${recognitionId}/photo`)).toEqual({
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'PUT',
+        'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Max-Age': '600',
+      },
+      endedStatus: 204,
+      nextCalled: false,
+    });
+    expect(run('PUT', `/${recognitionId}/photo`)).toEqual({
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      endedStatus: undefined,
+      nextCalled: true,
+    });
+    for (const path of ['/', `/${recognitionId}`, `/${recognitionId}/submit`, `/${recognitionId}/answers`])
+      expect(run('POST', path)).toEqual({ headers: {}, endedStatus: undefined, nextCalled: true });
   });
 });
 

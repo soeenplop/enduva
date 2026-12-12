@@ -4,6 +4,7 @@ import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
 import type { AiFeature } from './features.js';
+import { RECOGNITION_SUBMIT_DEADLINE_MINUTES } from './nutrition/upload-token.js';
 
 export interface AiUsageRecord {
   readonly feature: AiFeature;
@@ -38,7 +39,8 @@ export async function withinQuota(tx: Transaction, quota: number): Promise<boole
                 where user_id = app.current_user_id() and status = 'pending')
              + (select count(*) from app.ai_recognitions
                 where user_id = app.current_user_id() and (status = 'pending'
-                  or status = 'awaiting_upload' and created_at > now() - interval '3 hours')) as used`,
+                  or status = 'awaiting_upload'
+                    and created_at > now() - make_interval(mins => ${RECOGNITION_SUBMIT_DEADLINE_MINUTES}))) as used`,
   );
   return Number(rows[0]!.used) < quota;
 }

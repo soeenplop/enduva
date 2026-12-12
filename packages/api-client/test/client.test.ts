@@ -14,6 +14,7 @@ import {
   requestDataExport,
   UNEXPECTED_RESPONSE,
   updateMe,
+  uploadAiRecognitionPhoto,
 } from '../src/index.js';
 
 const me: Me = {
@@ -136,6 +137,20 @@ describe('generated client', () => {
     expect(calls[0]?.url).toBe('http://h/prefix/v1/nutrition/active-energy');
     expect(res).toMatchObject({ status: 204, data: undefined });
     expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('returns no body for the 204 of a meal photo upload (uploadAiRecognitionPhoto)', async () => {
+    const { fetch, calls } = stub(204, undefined, { 'cache-control': 'no-store' });
+    const id = '0b5f8f6e-6c1e-4b7a-9d6a-3d1f1f3b2c4a';
+    const res = await uploadAiRecognitionPhoto(
+      id,
+      new Blob([new Uint8Array([0xff, 0xd8])], { type: 'image/jpeg' }),
+      { token: 't' },
+      { baseUrl: 'http://h', fetch },
+    );
+    expect(calls[0]?.method).toBe('PUT');
+    expect(calls[0]?.url).toBe(`http://h/v1/ai/nutrition/recognitions/${id}/photo?token=t`);
+    expect(res).toMatchObject({ status: 204, data: undefined });
   });
 
   it('returns the JSON body of a 201 POST (createActivityImport)', async () => {

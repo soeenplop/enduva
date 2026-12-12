@@ -146,6 +146,7 @@ describe('OpenAPI document', () => {
       'POST /v1/workouts/{id}/analysis/regenerate',
       'PUT /v1/activities/{id}/share',
       'PUT /v1/activities/{id}/streams',
+      'PUT /v1/ai/nutrition/recognitions/{id}/photo',
       'PUT /v1/body-metrics/{id}',
       'PUT /v1/custom-foods/{id}',
       'PUT /v1/diary/entries/{id}',
@@ -173,7 +174,8 @@ describe('OpenAPI document', () => {
           name === 'POST /v1/contact' ||
           name === 'GET /v1/shares/{token}' ||
           name === 'POST /v1/devices/exchange' ||
-          name === 'POST /v1/integrations/hevy/webhook/{webhookId}'
+          name === 'POST /v1/integrations/hevy/webhook/{webhookId}' ||
+          name === 'PUT /v1/ai/nutrition/recognitions/{id}/photo'
           ? []
           : undefined,
       );

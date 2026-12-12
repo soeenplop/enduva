@@ -135,6 +135,7 @@ async function startApiOn(stack: LocalStack, privacyLog: string, port: number, e
       NODE_ENV: 'test',
       HOST: '127.0.0.1',
       PORT: String(port),
+      API_PUBLIC_URL: `http://127.0.0.1:${port}`,
       LOG_LEVEL: 'warn',
       DATABASE_URL: stack.poolerUrl,
       AUTH_ISSUER: `${stack.authUrl}/auth/v1`,

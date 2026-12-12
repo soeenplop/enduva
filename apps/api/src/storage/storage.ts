@@ -22,8 +22,17 @@ export interface Storage {
   download(bucket: string, path: string, timeoutMs?: number): Promise<Uint8Array | undefined>;
   /** Streams the object, or undefined if it doesn't exist. */
   open(bucket: string, path: string): Promise<ReadableStream<Uint8Array> | undefined>;
-  /** Creates or replaces the object. */
-  upload(bucket: string, path: string, body: Uint8Array, contentType: string): Promise<void>;
+  /**
+   * Creates or replaces the object (with `upsert: false`, fails with `StorageError(409)` if it already exists).
+   * `timeoutMs` bounds the request (30 s by default).
+   */
+  upload(
+    bucket: string,
+    path: string,
+    body: Uint8Array,
+    contentType: string,
+    options?: { readonly upsert?: boolean; readonly timeoutMs?: number },
+  ): Promise<void>;
   /** Deletes the objects; missing ones are ignored. */
   remove(bucket: string, paths: readonly string[]): Promise<void>;
   /**
@@ -71,8 +80,25 @@ export function supabaseStorage(supabaseUrl: string, secretKey: string): Storage
 
   async function ok(response: Response): Promise<Response> {
     if (response.ok) return response;
-    await response.body?.cancel();
+    if (!response.bodyUsed) await response.body?.cancel();
     throw new StorageError(response.status);
+  }
+
+  /** Storage answers an existing object on `x-upsert: false` with 409 or 400 and `"statusCode": "409"` / `"Duplicate"`. */
+  async function duplicate(response: Response): Promise<boolean> {
+    if (response.ok) return false;
+    if (response.status === 409) {
+      await response.body?.cancel();
+      return true;
+    }
+    if (response.status !== 400) return false;
+    const text = await response.text();
+    try {
+      const parsed = JSON.parse(text) as { statusCode?: unknown; error?: unknown };
+      return parsed.statusCode === '409' || parsed.error === 'Duplicate';
+    } catch {
+      return false;
+    }
   }
 
   /** Storage answers a missing object with 400 or 404 and `"statusCode": "404"` in the body. */
@@ -133,12 +159,14 @@ export function supabaseStorage(supabaseUrl: string, secretKey: string): Storage
       const response = await get(bucket, path);
       return response?.body ?? undefined;
     },
-    async upload(bucket, path, body, contentType) {
-      const response = await request(`/object/${objectUrl(bucket, path)}`, {
-        method: 'POST',
-        headers: { 'content-type': contentType, 'x-upsert': 'true' },
-        body,
-      });
+    async upload(bucket, path, body, contentType, options) {
+      const upsert = options?.upsert !== false;
+      const response = await request(
+        `/object/${objectUrl(bucket, path)}`,
+        { method: 'POST', headers: { 'content-type': contentType, 'x-upsert': upsert ? 'true' : 'false' }, body },
+        options?.timeoutMs,
+      );
+      if (!upsert && (await duplicate(response))) throw new StorageError(409);
       await (await ok(response)).body?.cancel();
     },
     async remove(bucket, paths) {

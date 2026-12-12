@@ -141,12 +141,12 @@ describe.skipIf(auth === undefined)('nutrition label scans (e2e, local Supabase)
       .send({ photo: true });
     expect(res.status).toBe(201);
     const { recognition, upload } = res.body as { recognition: { id: string }; upload: { url: string } };
-    const put = await fetch(upload.url, {
-      method: 'PUT',
-      body: LABEL_PHOTO_DE,
-      headers: { 'content-type': 'image/jpeg' },
-    });
-    expect(put.status).toBe(200);
+    const uploadUrl = new URL(upload.url);
+    const put = await http(app)
+      .put(`${uploadUrl.pathname}${uploadUrl.search}`)
+      .set('content-type', 'image/jpeg')
+      .send(Buffer.from(LABEL_PHOTO_DE));
+    expect(put.status).toBe(204);
 
     // The recognition's id as a scan id names a path under `labels/`: nothing there.
     expect((await read(user, recognition.id)).body).toMatchObject({ code: 'not_found' });
