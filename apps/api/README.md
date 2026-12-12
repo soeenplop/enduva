@@ -84,8 +84,7 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   (never logged), set together; without them the worker runs no deletions and says so at start. Locally:
   `SUPABASE_URL=http://127.0.0.1:54321` and the `SECRET_KEY` from `supabase status`.
 - **Privacy event log** (G1.3, [ADR-0007](../../docs/adr/0007-privacy-event-log.md),
-  [`src/privacy-log`](src/privacy-log)): account deletions and consent changes (and, once the purge job exists,
-  health-data purges) are appended to a Postgres of their own, outside the Supabase project, and the API waits until
+  [`src/privacy-log`](src/privacy-log)): account deletions, consent changes and health-data purges are appended to a Postgres of their own, outside the Supabase project, and the API waits until
   the event is durable before it records the change, so a restore of the Supabase database or Storage can't undo
   them. The log is provisioned by `node dist/privacy-log-provision.js` with the owner's credentials
   (`PRIVACY_LOG_OWNER_URL`, `PRIVACY_LOG_APP_PASSWORD`); the API and the worker use the runtime role, which may only
@@ -98,14 +97,26 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   privacy writes answer `503 privacy_log_unavailable` with an error naming the cause, and a deploy that recreated the
   log stops at the provisioning step; recovery in ADR-0007. The e2e tests provision a database of their own on the local Supabase
   Postgres as the stand-in, all with one local identity (`PRIVACY_LOG_INSTANCE_ID`, local stacks only).
+- **Health-data purge** (issue #212, G1.3, [`src/consent/health-purge.ts`](src/consent/health-purge.ts)): once a
+  user's `health_data` consent has been withdrawn for 30 days without a new grant, the worker (every 15 s, with the
+  account jobs) writes a `health_data_purge` event with the cutoff to the privacy log under the consent endpoint's
+  lock, then calls `app.purge_health_data(cutoff)` in the same transaction, which deletes the user's health data
+  created before the cutoff (activities, imports, VO2max, body metrics, diary and water entries, workouts, active
+  energy, medication, the nutrition goal, thresholds, food recognitions, overall analyses, Hevy workout links, the
+  height, and the derived load series) and expires every sync cursor of the user, and after the commit removes their
+  objects last written before the cutoff in `activity-streams`, `activity-files` and `meal-photos`. A failed object
+  removal stays pending in `app.health_data_purges` and is retried. Account, settings, consents, devices, custom
+  foods, routines and exercises stay. With the log enabled but not configured no purge runs; with the log disabled
+  purges run unlogged.
 - **Privacy-log replay** ([`src/privacy-replay.ts`](src/privacy-replay.ts), [`src/privacy-log/replay.ts`](src/privacy-log/replay.ts)):
   after any restore of the Supabase database or Storage, run `node dist/privacy-replay.js` (same image) **with the
   API and the worker stopped** and before they start. It applies the **entire** log, idempotently: every deleted
   account gets its marker and is purged again (also if the restored marker says complete, since Storage may be
   older); with no worker running, restored `active` jobs of those users are stale and are deleted too. Each user's
   consent per purpose is set to its latest event, a withdrawal at its logged time (an Auth user without a profile gets
-  one; users the restored Auth doesn't have are skipped), and each health-data purge is re-run up to its time. It
-  refuses a log with purge events until the purge job (issue #212) is plugged in. Needs `API_DATABASE_URL` (API
+  one; users the restored Auth doesn't have are skipped), and each user's latest health-data purge is re-run with its
+  logged cutoff (`refusedPurges` counts purges the restored consents don't allow, only possible with changes from
+  while logging was off). Needs `API_DATABASE_URL` (API
   login), `WORKER_DATABASE_URL` (worker login, session pooler), `PRIVACY_LOG_DATABASE_URL` (runtime role),
   `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and the Apple variables (revocation). It logs counts only. Exit code 0: all
   applied, the API and the worker may start. 1: it failed (an unprovisioned or replaced log, a restored database not bound to a log: name the verified log's identity in `PRIVACY_LOG_EXPECTED_INSTANCE`, Auth or Storage down, …); fix the
@@ -336,4 +347,6 @@ handlers use the same schemas: request bodies are parsed with them, and response
   that nothing of it remains (every `app` table with a `user_id`, found from the catalog, the Auth user and sessions,
   its queued and finished jobs), that its token still gets `device_revoked` after the purge, that another account is
   untouched, that a 404 other than `user_not_found` keeps the purge pending, and that a first request still open
-  across the deletion leaves no profile behind.
+  across the deletion leaves no profile behind. `test/health-purge.e2e.test.ts` covers the health-data purge: only
+  after 30 days withdrawn, logged first, nothing after a new grant or without the log, and a restore whose purge event
+  predates the backup replayed back to the purged state twice, keeping what a later grant added.
