@@ -1,6 +1,210 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "about.dataSources" : {
+      "comment" : "About: link to the website's page with every data source and its licence.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Datenquellen mit ihren Lizenzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All data sources with their licences"
+          }
+        }
+      }
+    },
+    "about.disclaimer" : {
+      "comment" : "About: link to the AI and medical disclaimer on the website.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI- und Medizin-Hinweis"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI and medical disclaimer"
+          }
+        }
+      }
+    },
+    "about.imprint" : {
+      "comment" : "About: link to the imprint on the website.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impressum"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imprint"
+          }
+        }
+      }
+    },
+    "about.integrations" : {
+      "comment" : "About: connected services bring in only the user's own data.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health und Hevy bringen nur deine eigenen Daten mit, und erst, nachdem du sie verbindest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health and Hevy bring in only your own data, and only after you connect them."
+          }
+        }
+      }
+    },
+    "about.legal" : {
+      "comment" : "About: section title of the legal page links.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechtliches"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legal"
+          }
+        }
+      }
+    },
+    "about.privacy" : {
+      "comment" : "About: link to the privacy policy on the website.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenschutzerklärung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy policy"
+          }
+        }
+      }
+    },
+    "about.software" : {
+      "comment" : "About: section title of the open-source licences and the source code.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Software"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Software"
+          }
+        }
+      }
+    },
+    "about.sourceCode" : {
+      "comment" : "About: link to Enduva's public source code (Elastic License 2.0) on GitHub.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quellcode auf GitHub"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Source code on GitHub"
+          }
+        }
+      }
+    },
+    "about.sources" : {
+      "comment" : "About: section title of the data sources and their attributions.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenquellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data sources"
+          }
+        }
+      }
+    },
+    "about.sources.footer" : {
+      "comment" : "About: footer under the data sources: maps credit their data on the map itself.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Karten zeigt die Quellenangabe seiner Kartendaten direkt auf der Karte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Maps shows the attribution of its map data on the map itself."
+          }
+        }
+      }
+    },
+    "about.terms" : {
+      "comment" : "About: link to the terms of use on the website.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutzungsbedingungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terms of use"
+          }
+        }
+      }
+    },
+    "about.version" : {
+      "comment" : "About: label of the app version row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        }
+      }
+    },
     "activities.empty.filtered" : {
       "comment" : "Activity list: no activity matches the selected sport.",
       "localizations" : {
@@ -5760,6 +5964,23 @@
         }
       }
     },
+    "settings.about.open" : {
+      "comment" : "Settings: row that opens the About screen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version, Rechtliches, Datenquellen & Lizenzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version, legal, data sources & licences"
+          }
+        }
+      }
+    },
     "settings.about.title" : {
       "comment" : "Settings card title: about the app.",
       "localizations" : {
@@ -5790,23 +6011,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Data export and account deletion stay available after a withdrawal."
-          }
-        }
-      }
-    },
-    "settings.dataSources" : {
-      "comment" : "Settings: link to the website's data sources and attributions.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Datenquellen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Data sources"
           }
         }
       }
