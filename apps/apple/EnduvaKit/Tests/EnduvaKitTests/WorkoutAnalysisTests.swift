@@ -72,7 +72,9 @@ import Testing
     }
 
     @Test func aQuotaErrorKeepsTheWorkoutAnalysisAndSaysSo() async {
-        server.answers = ["GET": (200, #"{"status":"ready","text":"Old."}"#), "POST": problem(429, "ai_quota_exceeded")]
+        server.answers = [
+            "GET": (200, #"{"status":"ready","text":"Old."}"#), "POST": problem(429, "ai_quota_exceeded"),
+        ]
         let source = source
         let id = workoutId
         let model = ActivityAnalysisModel(
