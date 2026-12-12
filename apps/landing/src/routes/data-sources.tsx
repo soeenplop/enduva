@@ -23,9 +23,9 @@ interface DataSource {
   title: () => string;
   badge: () => string;
   body: () => string;
-  /** The attribution exactly as the licence asks for it. */
-  attribution: string;
-  licences: readonly ExternalLink[];
+  /** The attribution exactly as the licence asks for it; none for a service that brings in only the user's own data. */
+  attribution?: string;
+  licences?: readonly ExternalLink[];
   source: ExternalLink;
   status: () => string;
   /** Share-alike (ODbL 4.6): what we change in the dataset and where the code doing it is published. */
@@ -88,6 +88,32 @@ const sources: readonly DataSource[] = [
     source: { href: 'https://openfreemap.org/', label: () => 'openfreemap.org' },
     status: m.ds_maps_status,
   },
+  {
+    id: 'apple-maps',
+    title: m.ds_apple_maps_title,
+    badge: () => 'MapKit',
+    body: m.ds_apple_maps_body,
+    licences: [{ href: 'https://www.apple.com/legal/internet-services/maps/', label: () => 'Apple Maps' }],
+    source: { href: 'https://developer.apple.com/maps/', label: () => 'developer.apple.com/maps' },
+    status: m.ds_apple_maps_status,
+  },
+  // Services the user connects: they bring in the user's own data, so no dataset licence applies.
+  {
+    id: 'apple-health',
+    title: () => 'Apple Health',
+    badge: m.ds_integration,
+    body: m.ds_health_body,
+    source: { href: 'https://www.apple.com/health/', label: () => 'apple.com/health' },
+    status: m.ds_health_status,
+  },
+  {
+    id: 'hevy',
+    title: () => 'Hevy',
+    badge: m.ds_integration,
+    body: m.ds_hevy_body,
+    source: { href: 'https://www.hevyapp.com/', label: () => 'hevyapp.com' },
+    status: m.ds_hevy_status,
+  },
 ];
 
 function DataSources() {
@@ -102,21 +128,25 @@ function DataSources() {
             </div>
             <p>{source.body()}</p>
             <dl className="legal-facts">
-              <div>
-                <dt>{m.ds_attribution_label()}</dt>
-                <dd>{source.attribution}</dd>
-              </div>
-              <div>
-                <dt>{m.ds_licence_label()}</dt>
-                <dd>
-                  {source.licences.map((licence, index) => (
-                    <span key={licence.href}>
-                      {index > 0 ? ', ' : null}
-                      <a href={licence.href}>{licence.label()}</a>
-                    </span>
-                  ))}
-                </dd>
-              </div>
+              {source.attribution && (
+                <div>
+                  <dt>{m.ds_attribution_label()}</dt>
+                  <dd>{source.attribution}</dd>
+                </div>
+              )}
+              {source.licences && (
+                <div>
+                  <dt>{m.ds_licence_label()}</dt>
+                  <dd>
+                    {source.licences.map((licence, index) => (
+                      <span key={licence.href}>
+                        {index > 0 ? ', ' : null}
+                        <a href={licence.href}>{licence.label()}</a>
+                      </span>
+                    ))}
+                  </dd>
+                </div>
+              )}
               <div>
                 <dt>{m.ds_source_label()}</dt>
                 <dd>
