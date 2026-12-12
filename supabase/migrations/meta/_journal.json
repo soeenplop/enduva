@@ -687,6 +687,13 @@
       "when": 1797094568204,
       "tag": "20261212165608_nutrition_goals_dynamic_mode_nullable",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1797094933316,
+      "tag": "20261212170213_nutrition_goals_drop_legacy_columns",
+      "breakpoints": true
     }
   ]
 }
