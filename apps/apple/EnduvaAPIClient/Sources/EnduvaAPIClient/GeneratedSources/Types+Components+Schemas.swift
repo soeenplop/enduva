@@ -4628,6 +4628,62 @@ extension Components {
                 case updatedAt
             }
         }
+        /// - Remark: Generated from `#/components/schemas/ActivityIndex`.
+        public struct ActivityIndex: Codable, Hashable, Sendable {
+            /// Newest first
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityIndex/items`.
+            public var items: [Components.Schemas.ActivityIndexItem]
+            /// - Remark: Generated from `#/components/schemas/ActivityIndex/nextOffset`.
+            public var nextOffset: Swift.Int?
+            /// Creates a new `ActivityIndex`.
+            ///
+            /// - Parameters:
+            ///   - items: Newest first
+            ///   - nextOffset:
+            public init(
+                items: [Components.Schemas.ActivityIndexItem],
+                nextOffset: Swift.Int? = nil
+            ) {
+                self.items = items
+                self.nextOffset = nextOffset
+            }
+            public enum CodingKeys: String, CodingKey {
+                case items
+                case nextOffset
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityIndexItem`.
+        public struct ActivityIndexItem: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ActivityIndexItem/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ActivityIndexItem/startedAt`.
+            public var startedAt: Foundation.Date
+            /// Whether the activity has a public share link
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityIndexItem/shared`.
+            public var shared: Swift.Bool
+            /// Creates a new `ActivityIndexItem`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - startedAt:
+            ///   - shared: Whether the activity has a public share link
+            public init(
+                id: Swift.String,
+                startedAt: Foundation.Date,
+                shared: Swift.Bool
+            ) {
+                self.id = id
+                self.startedAt = startedAt
+                self.shared = shared
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case startedAt
+                case shared
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/PersonalRecordList`.
         public struct PersonalRecordList: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/PersonalRecordList/records`.
@@ -8242,6 +8298,54 @@ extension Components {
                 case rpe
                 case exerciseCount
                 case setCount
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/WorkoutIndex`.
+        public struct WorkoutIndex: Codable, Hashable, Sendable {
+            /// Newest first
+            ///
+            /// - Remark: Generated from `#/components/schemas/WorkoutIndex/items`.
+            public var items: [Components.Schemas.WorkoutIndexItem]
+            /// - Remark: Generated from `#/components/schemas/WorkoutIndex/nextOffset`.
+            public var nextOffset: Swift.Int?
+            /// Creates a new `WorkoutIndex`.
+            ///
+            /// - Parameters:
+            ///   - items: Newest first
+            ///   - nextOffset:
+            public init(
+                items: [Components.Schemas.WorkoutIndexItem],
+                nextOffset: Swift.Int? = nil
+            ) {
+                self.items = items
+                self.nextOffset = nextOffset
+            }
+            public enum CodingKeys: String, CodingKey {
+                case items
+                case nextOffset
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/WorkoutIndexItem`.
+        public struct WorkoutIndexItem: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/WorkoutIndexItem/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/WorkoutIndexItem/startedAt`.
+            public var startedAt: Foundation.Date
+            /// Creates a new `WorkoutIndexItem`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - startedAt:
+            public init(
+                id: Swift.String,
+                startedAt: Foundation.Date
+            ) {
+                self.id = id
+                self.startedAt = startedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case startedAt
             }
         }
         /// - Remark: Generated from `#/components/schemas/Workout`.

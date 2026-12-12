@@ -4,6 +4,7 @@ import type { Transaction } from '@enduva/db';
 import { progressionIncrementKg, type StrengthSet, suggestProgression } from '@enduva/domain';
 import { sql } from 'drizzle-orm';
 
+import { assertHealthDataConsent } from '../consent/consent.js';
 import { RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
 
@@ -48,13 +49,14 @@ async function lastSessions(tx: Transaction, exerciseIds: readonly string[]): Pr
 
 /**
  * Progression suggestions for a routine (task 2.11): deterministic double progression per exercise from its last
- * finished workout, no AI. Like the other workout reads, it works without the health-data consent.
+ * finished workout, no AI. Like the other workout reads, it needs the health-data consent (`403 consent_required`).
  */
 @Controller('routines')
 export class RoutineProgressionController {
   @Get(':id/progression')
   @Header('Cache-Control', 'no-store')
   async get(@RequestTx() tx: Transaction, @Param('id', new ParseUUIDPipe()) id: string): Promise<RoutineProgression> {
+    await assertHealthDataConsent(tx);
     const { rows } = await tx.execute<{ exercises: RoutineExercise[] }>(
       sql`select exercises from app.routines where id = ${id} and deleted_at is null`,
     );

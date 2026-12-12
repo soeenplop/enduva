@@ -1,8 +1,9 @@
 // Consent enforcement (task 0.13a, 02-architecture → AI → health-data consent at every processing step).
 //
-// - Request path: every endpoint that ingests or processes health data calls `assertHealthDataConsent(tx)` in its
-//   request transaction before it writes. Today that is the body data in `PATCH /v1/me`; every ingestion endpoint
-//   added later (activity/workout/diary/body sync pushes, file uploads) must call it too.
+// - Request path: every endpoint that ingests, processes or reads health data calls `assertHealthDataConsent(tx)` in
+//   its request transaction before it writes or reads (sync and the synced REST reads use `hasActiveConsent` or
+//   `healthDataVisible` per entity, `GET /v1/me` leaves out the height). Deletes, share revocation, export and the id
+//   indexes that deletion needs (`GET /v1/activities/index`, `GET /v1/workouts/index`) work without it.
 // - Worker: every job that processes health data runs its work through `withHealthDataConsent`, so a job queued
 //   before a withdrawal does nothing when it runs.
 //

@@ -2,6 +2,7 @@ import { Controller, Delete, Get, Header, HttpCode, Param, ParseUUIDPipe, Query 
 import {
   type Workout,
   type WorkoutExercise,
+  type WorkoutIndex,
   type WorkoutList,
   WorkoutListQuery,
   type WorkoutSet,
@@ -10,6 +11,7 @@ import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
 import { removeWorkoutAnalysis } from '../ai/training/workout-analysis.js';
+import { assertHealthDataConsent } from '../consent/consent.js';
 import { RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
 import type { SyncRow } from '../sync/entity.js';
@@ -28,10 +30,13 @@ function fields<T>(row: SyncRow, columns: Readonly<Record<string, string>>, omit
   } as T;
 }
 
+/** The history's rows: finished workouts, and every one not logged on the web (the web logger's unfinished uploads). */
+const inHistory = sql`w.deleted_at is null and (w.source <> 'web' or w.ended_at is not null)`;
+
 /**
  * REST view of the synced workouts (task 2.2), for the web history and detail. Devices write through the sync push
- * (ADR-0004). The web logger's unfinished uploads stay outside history. Like activities, reads and deletes work
- * without the health-data consent.
+ * (ADR-0004). The web logger's unfinished uploads stay outside history. Like activities, reading needs the health-data
+ * consent (`403 consent_required`, task 0.13a); deleting doesn't, and the index lists what there is to delete.
  */
 @Controller('workouts')
 export class WorkoutsController {
@@ -41,6 +46,7 @@ export class WorkoutsController {
     const parsed = WorkoutListQuery.safeParse(query);
     if (!parsed.success) throw new ProblemException('bad_request');
     const { offset = 0, limit = DEFAULT_LIMIT } = parsed.data;
+    await assertHealthDataConsent(tx);
     const { rows } = await tx.execute<{ row: SyncRow; exercises: number; sets: number }>(
       sql`select to_jsonb(w) as row,
                  (select count(*)::int from app.workout_exercises e
@@ -48,7 +54,7 @@ export class WorkoutsController {
                  (select count(*)::int from app.workout_exercises e
                   join app.workout_sets s on s.workout_exercise_id = e.id and s.deleted_at is null
                   where e.workout_id = w.id and e.deleted_at is null) as sets
-          from app.workouts w where w.deleted_at is null and (w.source <> 'web' or w.ended_at is not null)
+          from app.workouts w where ${inHistory}
           order by w.started_at desc, w.id desc offset ${offset} limit ${limit + 1}`,
     );
     const items = rows.slice(0, limit).map(({ row, exercises, sets }) => ({
@@ -59,12 +65,29 @@ export class WorkoutsController {
     return { items, nextOffset: rows.length > limit ? offset + limit : null };
   }
 
+  /** Ids and start times only, so a workout can be deleted without the consent. Before `:id`, which it would match. */
+  @Get('index')
+  @Header('Cache-Control', 'no-store')
+  async index(@RequestTx() tx: Transaction, @Query() query: unknown): Promise<WorkoutIndex> {
+    const parsed = WorkoutListQuery.safeParse(query);
+    if (!parsed.success) throw new ProblemException('bad_request');
+    const { offset = 0, limit = DEFAULT_LIMIT } = parsed.data;
+    const { rows } = await tx.execute<{ id: string; started_at: string }>(
+      sql`select w.id, w.started_at from app.workouts w where ${inHistory}
+          order by w.started_at desc, w.id desc offset ${offset} limit ${limit + 1}`,
+    );
+    return {
+      items: rows.slice(0, limit).map((row) => ({ id: row.id, startedAt: new Date(row.started_at).toISOString() })),
+      nextOffset: rows.length > limit ? offset + limit : null,
+    };
+  }
+
   @Get(':id')
   @Header('Cache-Control', 'no-store')
   async get(@RequestTx() tx: Transaction, @Param('id', new ParseUUIDPipe()) id: string): Promise<Workout> {
+    await assertHealthDataConsent(tx);
     const { rows } = await tx.execute<{ row: SyncRow }>(
-      sql`select to_jsonb(w) as row from app.workouts w
-          where w.id = ${id} and w.deleted_at is null and (w.source <> 'web' or w.ended_at is not null)`,
+      sql`select to_jsonb(w) as row from app.workouts w where w.id = ${id} and ${inHistory}`,
     );
     const workout = rows[0]?.row;
     if (workout === undefined) throw new ProblemException('not_found');

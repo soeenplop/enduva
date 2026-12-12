@@ -296,7 +296,7 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     expect(target!.proteinG * 4 + target!.fatG * 9 + target!.carbsG * 4).toBeLessThanOrEqual(target!.totalKcal);
   });
 
-  it('needs the health-data consent for the targets, setting the goal and storing active energy', async () => {
+  it('needs the health-data consent for the targets, reading and setting the goal and storing active energy', async () => {
     const user = await newUser();
     await putGoal(user, goalData());
     await setConsent(user, false);
@@ -305,7 +305,8 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('consent_required');
     expect((await putGoal(user, goalData())).status).toBe(403);
-    expect((await http(app).get('/v1/nutrition/goal').set('authorization', bearer(user))).status).toBe(200);
+    const goal = await http(app).get('/v1/nutrition/goal').set('authorization', bearer(user));
+    expect([goal.status, goal.body.code]).toEqual([403, 'consent_required']);
     expect((await http(app).delete('/v1/nutrition/goal').set('authorization', bearer(user))).status).toBe(204);
   });
 
@@ -418,7 +419,7 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     expect((await targets(user)).target).toEqual(plain.target);
   });
 
-  it('needs the health-data consent to add or change a medication period', async () => {
+  it('needs the health-data consent to list, add or change a medication period, not to remove one', async () => {
     const user = await newUser();
     const period = MedicationPeriod.parse((await postPeriod(user, periodData())).body);
     await setConsent(user, false);
@@ -426,7 +427,8 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('consent_required');
     expect((await putPeriod(user, period.id, periodData())).status).toBe(403);
-    expect((await medications(user)).status).toBe(200);
+    const list = await medications(user);
+    expect([list.status, list.body.code]).toEqual([403, 'consent_required']);
     expect((await deletePeriod(user, period.id)).status).toBe(204);
   });
 

@@ -28,6 +28,8 @@ public protocol APIProtocol: Sendable {
     func sendContactMessage(_ input: Operations.sendContactMessage.Input) async throws -> Operations.sendContactMessage.Output
     /// The signed-in user's profile
     ///
+    /// `heightCm` is health data: `null` while the user has no active `health_data` consent.
+    ///
     /// - Remark: HTTP `GET /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/get(getMe)`.
     func getMe(_ input: Operations.getMe.Input) async throws -> Operations.getMe.Output
@@ -190,6 +192,8 @@ public protocol APIProtocol: Sendable {
     func deleteBodyMetric(_ input: Operations.deleteBodyMetric.Input) async throws -> Operations.deleteBodyMetric.Output
     /// The user’s nutrition goal
     ///
+    /// Health data: needs the `health_data` consent. Removing the goal works without it.
+    ///
     /// - Remark: HTTP `GET /v1/nutrition/goal`.
     /// - Remark: Generated from `#/paths//v1/nutrition/goal/get(getNutritionGoal)`.
     func getNutritionGoal(_ input: Operations.getNutritionGoal.Input) async throws -> Operations.getNutritionGoal.Output
@@ -209,7 +213,7 @@ public protocol APIProtocol: Sendable {
     func deleteNutritionGoal(_ input: Operations.deleteNutritionGoal.Input) async throws -> Operations.deleteNutritionGoal.Output
     /// The user’s medication periods (GLP-1 and similar)
     ///
-    /// Works without consent, like reading the goal.
+    /// Special-category health data: needs the `health_data` consent. Removing a period works without it.
     ///
     /// - Remark: HTTP `GET /v1/nutrition/medications`.
     /// - Remark: Generated from `#/paths//v1/nutrition/medications/get(listMedicationPeriods)`.
@@ -256,6 +260,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/activities`.
     /// - Remark: Generated from `#/paths//v1/activities/get(listActivities)`.
     func listActivities(_ input: Operations.listActivities.Input) async throws -> Operations.listActivities.Output
+    /// The user’s activities as ids and start times, newest first
+    ///
+    /// Only what is needed to delete an activity or revoke its share link, which stay possible after the `health_data` consent is withdrawn. Works without the consent.
+    ///
+    /// - Remark: HTTP `GET /v1/activities/index`.
+    /// - Remark: Generated from `#/paths//v1/activities/index/get(listActivityIndex)`.
+    func listActivityIndex(_ input: Operations.listActivityIndex.Input) async throws -> Operations.listActivityIndex.Output
     /// Personal records across the user’s activities
     ///
     /// Fastest sliding-window best efforts over standard distances from activity streams, plus summary-level records (longest distance, longest duration, highest elevation gain) per sport. Needs an active `health_data` consent.
@@ -495,7 +506,7 @@ public protocol APIProtocol: Sendable {
     func deleteExercise(_ input: Operations.deleteExercise.Input) async throws -> Operations.deleteExercise.Output
     /// The user’s progress on an exercise: per-workout bests and all-time records
     ///
-    /// Works without the health-data consent, like the other workout reads.
+    /// Derived from workouts, which are health data: needs the `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/exercises/{id}/progress`.
     /// - Remark: Generated from `#/paths//v1/exercises/{id}/progress/get(getExerciseProgress)`.
@@ -552,7 +563,7 @@ public protocol APIProtocol: Sendable {
     func deleteRoutine(_ input: Operations.deleteRoutine.Input) async throws -> Operations.deleteRoutine.Output
     /// Progression suggestions for a routine’s exercises
     ///
-    /// Deterministic double progression (no AI) from each exercise’s last finished workout. Works without the health-data consent, like the other workout reads.
+    /// Deterministic double progression (no AI) from each exercise’s last finished workout. Derived from workouts, which are health data: needs the `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/routines/{id}/progression`.
     /// - Remark: Generated from `#/paths//v1/routines/{id}/progression/get(getRoutineProgression)`.
@@ -622,15 +633,28 @@ public protocol APIProtocol: Sendable {
     func answerAiRecognition(_ input: Operations.answerAiRecognition.Input) async throws -> Operations.answerAiRecognition.Output
     /// The user’s strength workouts, newest first
     ///
+    /// Needs an active `health_data` consent.
+    ///
     /// - Remark: HTTP `GET /v1/workouts`.
     /// - Remark: Generated from `#/paths//v1/workouts/get(listWorkouts)`.
     func listWorkouts(_ input: Operations.listWorkouts.Input) async throws -> Operations.listWorkouts.Output
+    /// The user’s workouts as ids and start times, newest first
+    ///
+    /// Only what is needed to delete a workout, which stays possible after the `health_data` consent is withdrawn. Works without the consent.
+    ///
+    /// - Remark: HTTP `GET /v1/workouts/index`.
+    /// - Remark: Generated from `#/paths//v1/workouts/index/get(listWorkoutIndex)`.
+    func listWorkoutIndex(_ input: Operations.listWorkoutIndex.Input) async throws -> Operations.listWorkoutIndex.Output
     /// A workout with its exercises and sets
+    ///
+    /// Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/workouts/{id}`.
     /// - Remark: Generated from `#/paths//v1/workouts/{id}/get(getWorkout)`.
     func getWorkout(_ input: Operations.getWorkout.Input) async throws -> Operations.getWorkout.Output
     /// Delete a workout with its exercises and sets (tombstones that devices pull)
+    ///
+    /// Works without the `health_data` consent.
     ///
     /// - Remark: HTTP `DELETE /v1/workouts/{id}`.
     /// - Remark: Generated from `#/paths//v1/workouts/{id}/delete(deleteWorkout)`.
@@ -797,6 +821,8 @@ extension APIProtocol {
         ))
     }
     /// The signed-in user's profile
+    ///
+    /// `heightCm` is health data: `null` while the user has no active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/get(getMe)`.
@@ -1120,6 +1146,8 @@ extension APIProtocol {
     }
     /// The user’s nutrition goal
     ///
+    /// Health data: needs the `health_data` consent. Removing the goal works without it.
+    ///
     /// - Remark: HTTP `GET /v1/nutrition/goal`.
     /// - Remark: Generated from `#/paths//v1/nutrition/goal/get(getNutritionGoal)`.
     public func getNutritionGoal(headers: Operations.getNutritionGoal.Input.Headers = .init()) async throws -> Operations.getNutritionGoal.Output {
@@ -1151,7 +1179,7 @@ extension APIProtocol {
     }
     /// The user’s medication periods (GLP-1 and similar)
     ///
-    /// Works without consent, like reading the goal.
+    /// Special-category health data: needs the `health_data` consent. Removing a period works without it.
     ///
     /// - Remark: HTTP `GET /v1/nutrition/medications`.
     /// - Remark: Generated from `#/paths//v1/nutrition/medications/get(listMedicationPeriods)`.
@@ -1246,6 +1274,21 @@ extension APIProtocol {
         headers: Operations.listActivities.Input.Headers = .init()
     ) async throws -> Operations.listActivities.Output {
         try await listActivities(Operations.listActivities.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// The user’s activities as ids and start times, newest first
+    ///
+    /// Only what is needed to delete an activity or revoke its share link, which stay possible after the `health_data` consent is withdrawn. Works without the consent.
+    ///
+    /// - Remark: HTTP `GET /v1/activities/index`.
+    /// - Remark: Generated from `#/paths//v1/activities/index/get(listActivityIndex)`.
+    public func listActivityIndex(
+        query: Operations.listActivityIndex.Input.Query = .init(),
+        headers: Operations.listActivityIndex.Input.Headers = .init()
+    ) async throws -> Operations.listActivityIndex.Output {
+        try await listActivityIndex(Operations.listActivityIndex.Input(
             query: query,
             headers: headers
         ))
@@ -1821,7 +1864,7 @@ extension APIProtocol {
     }
     /// The user’s progress on an exercise: per-workout bests and all-time records
     ///
-    /// Works without the health-data consent, like the other workout reads.
+    /// Derived from workouts, which are health data: needs the `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/exercises/{id}/progress`.
     /// - Remark: Generated from `#/paths//v1/exercises/{id}/progress/get(getExerciseProgress)`.
@@ -1958,7 +2001,7 @@ extension APIProtocol {
     }
     /// Progression suggestions for a routine’s exercises
     ///
-    /// Deterministic double progression (no AI) from each exercise’s last finished workout. Works without the health-data consent, like the other workout reads.
+    /// Deterministic double progression (no AI) from each exercise’s last finished workout. Derived from workouts, which are health data: needs the `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/routines/{id}/progression`.
     /// - Remark: Generated from `#/paths//v1/routines/{id}/progression/get(getRoutineProgression)`.
@@ -2102,6 +2145,8 @@ extension APIProtocol {
     }
     /// The user’s strength workouts, newest first
     ///
+    /// Needs an active `health_data` consent.
+    ///
     /// - Remark: HTTP `GET /v1/workouts`.
     /// - Remark: Generated from `#/paths//v1/workouts/get(listWorkouts)`.
     public func listWorkouts(
@@ -2113,7 +2158,24 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// The user’s workouts as ids and start times, newest first
+    ///
+    /// Only what is needed to delete a workout, which stays possible after the `health_data` consent is withdrawn. Works without the consent.
+    ///
+    /// - Remark: HTTP `GET /v1/workouts/index`.
+    /// - Remark: Generated from `#/paths//v1/workouts/index/get(listWorkoutIndex)`.
+    public func listWorkoutIndex(
+        query: Operations.listWorkoutIndex.Input.Query = .init(),
+        headers: Operations.listWorkoutIndex.Input.Headers = .init()
+    ) async throws -> Operations.listWorkoutIndex.Output {
+        try await listWorkoutIndex(Operations.listWorkoutIndex.Input(
+            query: query,
+            headers: headers
+        ))
+    }
     /// A workout with its exercises and sets
+    ///
+    /// Needs an active `health_data` consent.
     ///
     /// - Remark: HTTP `GET /v1/workouts/{id}`.
     /// - Remark: Generated from `#/paths//v1/workouts/{id}/get(getWorkout)`.
@@ -2127,6 +2189,8 @@ extension APIProtocol {
         ))
     }
     /// Delete a workout with its exercises and sets (tombstones that devices pull)
+    ///
+    /// Works without the `health_data` consent.
     ///
     /// - Remark: HTTP `DELETE /v1/workouts/{id}`.
     /// - Remark: Generated from `#/paths//v1/workouts/{id}/delete(deleteWorkout)`.

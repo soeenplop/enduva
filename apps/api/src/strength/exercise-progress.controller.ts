@@ -4,6 +4,7 @@ import type { Transaction } from '@enduva/db';
 import { type ExerciseHistoryEntry, exerciseProgress, type StrengthRecordSetInput } from '@enduva/domain';
 import { sql } from 'drizzle-orm';
 
+import { assertHealthDataConsent } from '../consent/consent.js';
 import { RequestTx } from '../db/request-transaction.js';
 
 interface SetRow extends Record<string, unknown> {
@@ -21,7 +22,7 @@ const iso = (timestamp: string) => new Date(timestamp).toISOString();
 /**
  * The user's progress on one exercise (task 2.10): per-workout bests and the all-time records over the completed sets
  * of their finished, live workouts; a workout still in progress doesn't count yet. Like the other workout reads, it
- * works without the health-data consent. Progress follows workout references, so a deleted catalog entry still
+ * needs the health-data consent (`403 consent_required`). Progress follows workout references, so a deleted catalog entry still
  * shows the caller's own workout history. Without eligible sets in the caller's workouts, progress is empty.
  */
 @Controller('exercises')
@@ -29,6 +30,7 @@ export class ExerciseProgressController {
   @Get(':id/progress')
   @Header('Cache-Control', 'no-store')
   async get(@RequestTx() tx: Transaction, @Param('id', new ParseUUIDPipe()) id: string): Promise<ExerciseProgress> {
+    await assertHealthDataConsent(tx);
     const { rows } = await tx.execute<SetRow>(
       sql`select w.id as workout_id, w.started_at, s.id as set_id, s.kind, s.weight_kg, s.reps, s.completed_at
           from app.workout_sets s

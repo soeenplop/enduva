@@ -105,9 +105,18 @@ describe.skipIf(auth === undefined)('routine progression (e2e, local Supabase)',
       { exerciseId: BENCH_PRESS, action: 'increase_weight', weightKg: 82.5, reps: 6 },
       { exerciseId: routine.exercises[1]!.exerciseId, action: 'no_history', weightKg: null, reps: null },
     ]);
-    const other = await newUser(false);
+    const other = await newUser();
     const hidden = await http(app).get(`/v1/routines/${routine.id}/progression`).set('authorization', bearer(other));
     expect(hidden.status).toBe(404);
+
+    // Derived from the workouts, so health data: not without the consent.
+    const withdrawn = await http(app)
+      .put('/v1/me/consents/health_data')
+      .set('authorization', bearer(user))
+      .send({ granted: false, source: 'web' });
+    expect(withdrawn.status).toBe(200);
+    const refused = await http(app).get(`/v1/routines/${routine.id}/progression`).set('authorization', bearer(user));
+    expect([refused.status, refused.body.code]).toEqual([403, 'consent_required']);
   });
 
   it('lowers assistance, skips warm-up-only workouts and stays within the routine bounds', async () => {

@@ -32,14 +32,15 @@ export function legacyGoalColumns(goal: Pick<NutritionGoalData, 'activitySource'
 
 /**
  * Nutrition goal and daily targets (task 3.5). The goal is one row per user, REST only. The targets are computed per
- * request (targets.ts). Health data: setting the goal, storing active energy and reading the
- * targets need an active `health_data` consent; reading and removing the goal don't.
+ * request (targets.ts). Health data: reading and setting the goal, storing active energy and reading
+ * the targets need an active `health_data` consent; removing the goal doesn't.
  */
 @Controller('nutrition')
 export class NutritionController {
   @Get('goal')
   @Header('Cache-Control', 'no-store')
   async goal(@RequestTx() tx: Transaction): Promise<NutritionGoal> {
+    await assertHealthDataConsent(tx);
     const goal = await readGoal(tx);
     if (goal === undefined) throw new ProblemException('not_found');
     return goal;
