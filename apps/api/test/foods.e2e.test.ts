@@ -580,6 +580,27 @@ describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres
     expect(stored.rowCount).toBe(0);
   });
 
+  it('refuses search and detail with an explicit locale once the session is signed out', async () => {
+    const signedOut = await createUser(auth!);
+    try {
+      const bearer = `Bearer ${signedOut.accessToken}`;
+      expect((await http(app).get('/v1/foods?q=Apfelmus&locale=de').set('authorization', bearer)).status).toBe(200);
+      const logout = await fetch(`${auth!.issuer}/logout?scope=local`, {
+        method: 'POST',
+        headers: { apikey: auth!.publishableKey, authorization: bearer },
+      });
+      expect(logout.status).toBe(204);
+      // The access token is still unexpired; the session check refuses it before the catalog is queried.
+      for (const path of ['/v1/foods?q=Apfelmus&locale=de', '/v1/foods/bls/Z999992?locale=de']) {
+        const response = await http(app).get(path).set('authorization', bearer);
+        expect(response.status).toBe(401);
+        expect(Problem.parse(response.body).code).toBe('unauthorized');
+      }
+    } finally {
+      await deleteUser(auth!, signedOut.userId);
+    }
+  });
+
   it('does not grant direct writes, importer execution, or ownership to the runtime role', async () => {
     const { rows } = await catalog.$client.query<{ proname: string }>(`
       select proname from pg_proc where pronamespace = 'app'::regnamespace

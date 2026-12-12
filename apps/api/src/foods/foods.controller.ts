@@ -27,8 +27,9 @@ const OFF_MAX_AGE_MS = 30 * 24 * 60 * 60_000;
 const localeOf = (requested: string | undefined) =>
   sql`coalesce(${requested ?? null}::text, (select p.locale from app.profiles p where p.user_id = app.current_user_id()), 'en')`;
 
-/** The profile's locale, else English, read on the user database before a query goes to the dedicated catalog. */
-async function profileLocale(tx: Transaction): Promise<SQL> {
+/** The names' locale for the dedicated catalog: the requested one, else the profile's, else English. */
+async function catalogLocale(tx: Transaction, requested: string | undefined): Promise<SQL> {
+  if (requested !== undefined) return sql`${requested}::text`;
   const { rows } = await tx.execute<{ locale: string }>(sql`select ${localeOf(undefined)} as locale`);
   return sql`${rows[0]!.locale}::text`;
 }
@@ -45,7 +46,7 @@ export class FoodsController {
     @Inject(OFF_PRODUCTS) private readonly off: OffProducts,
   ) {}
 
-  /** Own short transactions: with a dedicated catalog, no user database connection is held across its query. */
+  /** Own short transactions: with a dedicated catalog, no user database transaction is held across its query. */
   @Get()
   @OwnTransactions()
   @Header('Cache-Control', 'no-store')
@@ -84,8 +85,9 @@ export class FoodsController {
 
   /**
    * Runs `fn` in a short transaction on the catalog: the dedicated catalog database if configured, else the user
-   * database. The names' locale is `requested`, else the profile's; the dedicated catalog reads the profile only when
-   * no locale was requested.
+   * database. The names' locale is `requested`, else the profile's. With the dedicated catalog a short user
+   * transaction comes first for the session and account check (and the profile's locale), and ends before the
+   * catalog query.
    */
   private async read<T>(
     claims: VerifiedClaims,
@@ -94,8 +96,7 @@ export class FoodsController {
   ): Promise<T> {
     const catalog = this.catalog;
     if (catalog === undefined) return withRequestUser(this.db, claims, (tx) => fn(tx, localeOf(requested)));
-    const locale =
-      requested === undefined ? await withRequestUser(this.db, claims, profileLocale) : sql`${requested}::text`;
+    const locale = await withRequestUser(this.db, claims, (tx) => catalogLocale(tx, requested));
     return catalog.transaction((tx) => fn(tx, locale));
   }
 
