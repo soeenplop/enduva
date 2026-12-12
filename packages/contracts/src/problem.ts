@@ -42,6 +42,10 @@ export const problemStatus = {
   hevy_routine_limit: 409,
   /** The user already has this, e.g. a favourite of the same food. */
   already_exists: 409,
+  /** The plan already has the maximum number of sessions (1,000). */
+  planned_session_limit: 409,
+  /** The planned session is linked to an activity or workout: remove the link (`DELETE …/completion`) first. */
+  planned_session_completed: 409,
   /** The AI food recognition has no open questions to answer: not `ready`, answered already, or none asked. */
   recognition_not_answerable: 409,
   /** The sync cursor may have missed purged deletes or hidden health data after a consent re-grant: fetch a snapshot (full resync), then pull from its cursor. */

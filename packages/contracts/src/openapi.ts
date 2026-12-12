@@ -67,6 +67,19 @@ import {
   NutritionTargets,
   NutritionTargetsQuery,
 } from './nutrition.js';
+import {
+  PlanCreate,
+  PlannedSession,
+  PlannedSessionCompletion,
+  PlannedSessionData,
+  PlannedSessionList,
+  PlannedSessionListQuery,
+  PlannedSessionUpdate,
+  PlanUpdate,
+  TrainingPlan,
+  TrainingPlanDetail,
+  TrainingPlanList,
+} from './plan.js';
 import { Problem, PROBLEM_CONTENT_TYPE } from './problem.js';
 import {
   ActivityShare,
@@ -191,6 +204,8 @@ const privacyLogUnavailable = problem('`database_unavailable`, `auth_unavailable
 const activityId = z.object({ id: z.uuid() });
 const privacyZoneId = z.object({ id: z.uuid() });
 const medicationId = z.object({ id: z.uuid() });
+const planId = z.object({ id: z.uuid() });
+const plannedSessionId = z.object({ id: z.uuid() });
 const exerciseId = z.object({ id: z.uuid() });
 const foodRef = z.object({
   source: FoodSource,
@@ -777,6 +792,166 @@ export const openApiDocument = createDocument(
           requestParams: { path: medicationId },
           responses: {
             '204': { description: 'Removed', headers: z.object({ 'Cache-Control': noStore }) },
+            '404': problem('`not_found`'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/plans': {
+        get: {
+          operationId: 'listPlans',
+          summary: 'The user’s training plans, newest start first',
+          responses: {
+            '200': json('The plans', TrainingPlanList, z.object({ 'Cache-Control': noStore })),
+            ...authenticatedErrors,
+          },
+        },
+        post: {
+          operationId: 'createPlan',
+          summary: 'Create a training plan, optionally with its sessions',
+          description:
+            'The plan starts `active` with source `manual`. At most 1,000 sessions, on any day (moves may leave the plan’s range).',
+          requestBody: { required: true, content: { 'application/json': { schema: PlanCreate } } },
+          responses: {
+            '201': json(
+              'The created plan with its sessions',
+              TrainingPlanDetail,
+              z.object({ 'Cache-Control': noStore }),
+            ),
+            '400': problem('`bad_request`: invalid body'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/plans/{id}': {
+        get: {
+          operationId: 'getPlan',
+          summary: 'A training plan with all its sessions',
+          requestParams: { path: planId },
+          responses: {
+            '200': json('The plan', TrainingPlanDetail, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid id'),
+            '404': problem('`not_found`'),
+            ...authenticatedErrors,
+          },
+        },
+        patch: {
+          operationId: 'updatePlan',
+          summary: 'Change a training plan, e.g. archive it',
+          description: 'Changes the fields sent; the last write wins. Completion matching uses `active` plans only.',
+          requestParams: { path: planId },
+          requestBody: { required: true, content: { 'application/json': { schema: PlanUpdate } } },
+          responses: {
+            '200': json('The stored plan', TrainingPlan, z.object({ 'Cache-Control': noStore })),
+            '400': problem(
+              '`bad_request`: invalid id or body, or a range longer than 366 days or ending before it starts',
+            ),
+            '404': problem('`not_found`'),
+            ...authenticatedErrors,
+          },
+        },
+        delete: {
+          operationId: 'deletePlan',
+          summary: 'Delete a training plan with its sessions',
+          description: 'The activities and workouts that completed its sessions stay.',
+          requestParams: { path: planId },
+          responses: {
+            '204': { description: 'Deleted', headers: z.object({ 'Cache-Control': noStore }) },
+            '404': problem('`not_found`'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/plans/{id}/sessions': {
+        post: {
+          operationId: 'createPlannedSession',
+          summary: 'Add a session to a training plan',
+          requestParams: { path: planId },
+          requestBody: { required: true, content: { 'application/json': { schema: PlannedSessionData } } },
+          responses: {
+            '201': json('The created session', PlannedSession, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid id or body'),
+            '404': problem('`not_found`: no such plan'),
+            '409': problem('`planned_session_limit`: the plan has 1,000 sessions'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/planned-sessions': {
+        get: {
+          operationId: 'listPlannedSessions',
+          summary: 'Planned sessions in a date range (the calendar)',
+          description:
+            'Sessions of the user’s `active` plans by day, then order; with `planId`, that plan’s sessions whatever its status.',
+          requestParams: { query: PlannedSessionListQuery },
+          responses: {
+            '200': json('The sessions', PlannedSessionList, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid range (at most 366 days) or plan id'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/planned-sessions/{id}': {
+        get: {
+          operationId: 'getPlannedSession',
+          summary: 'A planned session',
+          requestParams: { path: plannedSessionId },
+          responses: {
+            '200': json('The session', PlannedSession, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid id'),
+            '404': problem('`not_found`'),
+            ...authenticatedErrors,
+          },
+        },
+        patch: {
+          operationId: 'updatePlannedSession',
+          summary: 'Change, move, skip or reopen a planned session',
+          description:
+            'Changes the fields sent; the last write wins. Moving an open session to another day makes it `moved` and keeps its first planned day in `originalDate`; moving it back makes it `planned` again. While an activity or workout is linked, its day, sport and status can’t change.',
+          requestParams: { path: plannedSessionId },
+          requestBody: { required: true, content: { 'application/json': { schema: PlannedSessionUpdate } } },
+          responses: {
+            '200': json('The stored session', PlannedSession, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid id or body, or a field the session’s kind doesn’t take'),
+            '404': problem('`not_found`'),
+            '409': problem('`planned_session_completed`: an activity or workout is linked'),
+            ...authenticatedErrors,
+          },
+        },
+        delete: {
+          operationId: 'deletePlannedSession',
+          summary: 'Delete a planned session',
+          requestParams: { path: plannedSessionId },
+          responses: {
+            '204': { description: 'Deleted', headers: z.object({ 'Cache-Control': noStore }) },
+            '404': problem('`not_found`'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/planned-sessions/{id}/completion': {
+        put: {
+          operationId: 'linkPlannedSessionCompletion',
+          summary: 'Link the activity or workout that completed a planned session',
+          description:
+            'An activity completes an endurance session, a strength workout a strength session; the sport may differ. The session becomes `done`. A link the activity or workout had to another session moves here, and that session reopens.',
+          requestParams: { path: plannedSessionId },
+          requestBody: { required: true, content: { 'application/json': { schema: PlannedSessionCompletion } } },
+          responses: {
+            '200': json('The completed session', PlannedSession, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid id or body, or the session’s kind doesn’t match'),
+            '404': problem('`not_found`: no such session, activity or workout'),
+            ...authenticatedErrors,
+          },
+        },
+        delete: {
+          operationId: 'unlinkPlannedSessionCompletion',
+          summary: 'Remove the link to the activity or workout of a planned session',
+          description: 'The session reopens: `planned`, or `moved` if it was moved. Without a link, nothing changes.',
+          requestParams: { path: plannedSessionId },
+          responses: {
+            '200': json('The session', PlannedSession, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid id'),
             '404': problem('`not_found`'),
             ...authenticatedErrors,
           },
