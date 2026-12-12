@@ -673,6 +673,20 @@
       "when": 1796919896949,
       "tag": "20261210162456_tighten_worker_read_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1797094002569,
+      "tag": "20261212164642_health_data_purges",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1797094011336,
+      "tag": "20261212164651_health_data_purge_security",
+      "breakpoints": true
     }
   ]
 }

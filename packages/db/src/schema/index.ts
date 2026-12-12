@@ -18,6 +18,7 @@ export {
   deviceLinks,
   devices,
   entitlements,
+  healthDataPurges,
   privacyLogBinding,
   profileGoals,
   profiles,
