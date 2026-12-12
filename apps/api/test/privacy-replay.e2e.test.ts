@@ -143,7 +143,6 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
       pending: 0,
       consents: 0,
       purges: 0,
-      refusedPurges: 0,
     });
     for (const userId of [after, marked])
       expect(await stateOf(userId)).toEqual({ profiles: 0, auth_users: 0, completed: true, objects: 0, consents: [] });
@@ -482,7 +481,7 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
     const purged: [string, string][] = [];
     const purgeHealthData = (userId: string, before: string) => {
       purged.push([userId, before]);
-      return Promise.resolve(true);
+      return Promise.resolve();
     };
     expect(await replayPrivacyLog(log, deps({ purgeHealthData }))).toMatchObject({ accounts: 1, purges: 1 });
     // Up to the latest purge, which covers the earlier ones; the deleted account is purged as a whole instead.
@@ -564,7 +563,6 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
       pending: 0,
       consents: 0,
       purges: 0,
-      refusedPurges: 0,
     });
     expect(await stateOf(userId)).toMatchObject({ profiles: 0, auth_users: 0, completed: true });
   });

@@ -5,15 +5,14 @@
 import { randomUUID } from 'node:crypto';
 
 import { consentVersions } from '@enduva/contracts';
-import { createDatabase, type Database } from '@enduva/db';
+import { createDatabase, type Database, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { STREAM_BUCKET } from '../src/activities/streams.js';
 import { IMPORT_BUCKET } from '../src/activity-import/activity-imports.controller.js';
 import { MEAL_PHOTO_BUCKET } from '../src/ai/nutrition/recognition.js';
-import { authUserDeleter } from '../src/account-deletion/auth-admin.js';
-import { HEALTH_DATA_BUCKETS, purgeHealthData, runHealthDataPurges } from '../src/consent/health-purge.js';
+import { HEALTH_DATA_BUCKETS, replayHealthDataPurge, runHealthDataPurges } from '../src/consent/health-purge.js';
 import { type PrivacyLog, postgresPrivacyLog } from '../src/privacy-log/log.js';
 import { replayPrivacyLog } from '../src/privacy-log/replay.js';
 import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
@@ -224,34 +223,22 @@ describe.skipIf(auth === undefined)('health-data purge (e2e, local Supabase)', (
     expect(errors.length).toBeGreaterThanOrEqual(1);
     expect([await counts(regranted), await counts(unlogged)]).toEqual(kept);
     expect(await purgeEvents(unlogged)).toEqual([]);
-    // The database refuses a direct purge as well while a grant is active.
-    expect(await purgeHealthData(deps(), regranted, new Date().toISOString())).toBe(false);
+    // The database refuses the worker's purge as well while a grant is active.
+    const { rows } = await withWorkerTx(worker, regranted, (tx) =>
+      tx.execute<{ purged: boolean }>(sql`select app.purge_health_data(now()) as purged`),
+    );
+    expect(rows).toEqual([{ purged: false }]);
   });
 
-  it('replays a purge whose event predates the backup, twice without change', async () => {
-    const userId = await withdrawnUser(35);
-    await seedHealthData(userId);
-    // The worker logged the purge, then stopped before its transaction committed; the backup is taken now, with the
-    // data and objects still there. Replay of the restored system completes the purge.
-    const { rows } = await admin.execute<{ at: string }>(
-      sql`select to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at`,
-    );
-    await log.append({ type: 'health_data_purge', userId, before: rows[0]!.at });
+  const now = async () =>
+    (
+      await admin.execute<{ at: string }>(
+        sql`select to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at`,
+      )
+    ).rows[0]!.at;
 
-    const summary = await replayPrivacyLog(log, {
-      api,
-      purge: {
-        db: worker,
-        deleteAuthUser: authUserDeleter(auth!.issuer.replace(/\/auth\/v1$/, ''), auth!.secretKey),
-        deleteObjects: (id) => deleteUserObjects(storage, id),
-        revokeAppleToken: () => Promise.resolve(),
-      },
-      purgeHealthData: (id, before) => purgeHealthData(deps(), id, before),
-    });
-    expect(summary).toMatchObject({ purges: 1, refusedPurges: 0 });
-    expect(await counts(userId)).toEqual(PURGED);
-
-    await replayPrivacyLog(log, {
+  const replay = () =>
+    replayPrivacyLog(log, {
       api,
       purge: {
         db: worker,
@@ -259,31 +246,105 @@ describe.skipIf(auth === undefined)('health-data purge (e2e, local Supabase)', (
         deleteObjects: () => Promise.resolve(),
         revokeAppleToken: () => Promise.resolve(),
       },
-      purgeHealthData: (id, before) => purgeHealthData(deps(), id, before),
+      purgeHealthData: (id, before) => replayHealthDataPurge(deps(), id, before),
     });
+
+  /** What a second replay must leave unchanged: the change feed, the purge record, the load series and the consents. */
+  async function bookkeeping(userId: string) {
+    const { rows } = await admin.execute(
+      sql`select (select to_jsonb(s) from app.sync_state s where user_id = ${userId}) as feed,
+                 (select to_jsonb(h) from app.health_data_purges h where user_id = ${userId}) as marker,
+                 (select jsonb_agg(d order by date) from app.daily_training_load d where user_id = ${userId}) as load,
+                 (select jsonb_agg(to_jsonb(c) - 'created_at' order by granted_at) from app.consents c
+                  where user_id = ${userId}) as consents`,
+    );
+    return { ...rows[0], counts: await counts(userId) };
+  }
+
+  const consentHistory = async (userId: string) =>
+    (
+      await admin.execute<{ source: string; active: boolean; revoked_source: string | null }>(
+        sql`select granted_source as source, revoked_at is null as active, revoked_source
+            from app.consents where user_id = ${userId} and purpose = 'health_data' order by granted_at`,
+      )
+    ).rows;
+
+  it('replays a purge whose event predates the backup, and a second replay changes nothing', async () => {
+    const userId = await withdrawnUser(35);
+    await seedHealthData(userId);
+    // The worker logged the purge, then stopped before its transaction committed; the backup is taken now, with the
+    // data and objects still there. Replay of the restored system completes the purge.
+    await log.append({ type: 'health_data_purge', userId, before: await now() });
+
+    expect(await replay()).toMatchObject({ purges: 1 });
     expect(await counts(userId)).toEqual(PURGED);
+    // The worker rebuilds what it rebuilds (here: a load series), and then a restore drill replays again.
+    await admin.execute(
+      sql`insert into app.daily_training_load (user_id, date, load, ctl, atl, tsb)
+          values (${userId}, '2026-12-01', 10, 1, 2, -1)`,
+    );
+    const first = await bookkeeping(userId);
+    await replay();
+    expect(await bookkeeping(userId)).toEqual(first);
   });
 
-  it('removes data a restore brought back but keeps what a later grant added', async () => {
-    const userId = await withdrawnUser(45);
-    // Restored from before the purge: the old health data and objects.
+  it('applies a logged purge after a re-grant from a backup taken while the original grant was active', async () => {
+    // The backup: the original grant still active, the height and health data from before the withdrawal.
+    const userId = await withdrawnUser(null);
     await seedHealthData(userId);
-    // The purge ran after the backup (its event is all that's left of it)...
-    const { rows } = await admin.execute<{ at: string }>(
-      sql`select to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at`,
-    );
-    await log.append({ type: 'health_data_purge', userId, before: rows[0]!.at });
-    // ...and later the user granted again and recorded new data (here: also in the restored database, as a newer
-    // backup or PITR would hold it).
+    // After the backup, only in the log: the withdrawal, the purge 30 days later, and a re-grant of the same version.
+    await log.append({
+      type: 'consent_change',
+      userId,
+      purpose: 'health_data',
+      granted: false,
+      consentVersion: null,
+      source: 'web',
+    });
+    await log.append({ type: 'health_data_purge', userId, before: await now() });
+    await log.append({
+      type: 'consent_change',
+      userId,
+      purpose: 'health_data',
+      granted: true,
+      consentVersion: consentVersions.health_data,
+      source: 'ios',
+    });
+
+    expect(await replay()).toMatchObject({ purges: 1, consents: 1 });
+    expect(await counts(userId)).toEqual({ ...PURGED, consents: 2 });
+    // The consent record shows the withdrawn period: the original grant ended at the logged withdrawal, the re-grant
+    // is active.
+    expect(await consentHistory(userId)).toEqual([
+      { source: 'web', active: false, revoked_source: 'web' },
+      { source: 'ios', active: true, revoked_source: null },
+    ]);
+    const first = await bookkeeping(userId);
+    await replay();
+    expect(await bookkeeping(userId)).toEqual(first);
+  });
+
+  it('keeps what a later grant added, the height entered after the purge included', async () => {
+    const userId = await withdrawnUser(45);
+    // Restored from a backup taken after the re-grant (or PITR): the old health data and objects...
+    await seedHealthData(userId);
+    // ...the purge, which ran in between (its event is all that's left of it)...
+    await log.append({ type: 'health_data_purge', userId, before: await now() });
+    await log.append({
+      type: 'consent_change',
+      userId,
+      purpose: 'health_data',
+      granted: true,
+      consentVersion: consentVersions.health_data,
+      source: 'ios',
+    });
+    // ...and what the user recorded after the re-grant.
     await new Promise((resolve) => setTimeout(resolve, 20));
-    await admin.execute(
-      sql`insert into app.consents (user_id, purpose, consent_version, granted_source)
-          values (${userId}, 'health_data', ${consentVersions.health_data}, 'ios')`,
-    );
+    await admin.execute(sql`update app.profiles set height_cm = 182 where user_id = ${userId}`);
     await seedActivity(admin, userId);
     await storage.upload(STREAM_BUCKET, `${userId}/new`, new Uint8Array([1]), 'image/jpeg');
 
-    expect(await purgeHealthData(deps(), userId, rows[0]!.at)).toBe(true);
+    expect(await replay()).toMatchObject({ purges: 1 });
     expect(await counts(userId)).toMatchObject({
       activities: 1,
       streams: 1,
@@ -292,8 +353,7 @@ describe.skipIf(auth === undefined)('health-data purge (e2e, local Supabase)', (
       workouts: 0,
       diary: 0,
       thresholds: 0,
-      // A grant after the cutoff exists: the height may have been entered again.
-      height: 181,
+      height: 182,
       objects: { 'activity-streams': 1, 'activity-files': 0, 'meal-photos': 0, exports: 1 },
     });
     expect(await storage.listObjects(STREAM_BUCKET, userId)).toEqual([`${userId}/new`]);

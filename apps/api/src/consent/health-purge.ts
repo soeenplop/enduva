@@ -10,8 +10,9 @@
 // 3. After the commit it removes the user's objects last written before the cutoff in every health-data bucket and
 //    marks them removed. If that fails, the next run retries it.
 //
-// The privacy-log replay runs steps 2 and 3 with the logged cutoff (`purgeHealthData`), so a restore of the database
-// or of Storage doesn't bring purged health data back. The same cutoff deletes nothing created after it, so data from
+// The privacy-log replay applies each logged purge with its cutoff (`replayHealthDataPurge`): the event is the proof
+// that the purge was due, so it doesn't depend on the restored consent rows. A restore of the database or of Storage
+// therefore doesn't bring purged health data back, and the same cutoff deletes nothing created after it, so data from
 // a later grant stays.
 import { type Database, withWorkerScanTx, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
@@ -58,17 +59,18 @@ async function removeObjects(deps: HealthPurgeDeps, userId: string, before: stri
 }
 
 /**
- * Deletes the user's health data created before `before` (exact timestamp text) in the database and Storage. The
- * database refuses unless the user's `health_data` consent was withdrawn for at least 30 days at `before`; resolves to
- * whether it purged. Idempotent. Used by the privacy-log replay; the worker's own purge is `runHealthDataPurges`.
+ * Applies a logged purge to a restored system: deletes the user's health data created before `before` (exact
+ * timestamp text, from the event) in the database (`app.replay_health_data_purge`, which needs no consent proof
+ * beyond the event) and in Storage, whose backup can differ from the database's, so it is always checked. Resolves to
+ * whether any database row changed. Running it again changes nothing. The worker's own purge is
+ * `runHealthDataPurges`.
  */
-export async function purgeHealthData(deps: HealthPurgeDeps, userId: string, before: string): Promise<boolean> {
+export async function replayHealthDataPurge(deps: HealthPurgeDeps, userId: string, before: string): Promise<boolean> {
   const { rows } = await withWorkerTx(deps.db, userId, (tx) =>
-    tx.execute<{ purged: boolean }>(sql`select app.purge_health_data(${before}::timestamptz) as purged`),
+    tx.execute<{ changed: boolean }>(sql`select app.replay_health_data_purge(${before}::timestamptz) as changed`),
   );
-  if (rows[0]?.purged !== true) return false;
   await removeObjects(deps, userId, before);
-  return true;
+  return rows[0]?.changed === true;
 }
 
 export interface HealthPurgeRunDeps extends HealthPurgeDeps {
@@ -85,11 +87,16 @@ async function purgeDue(deps: HealthPurgeRunDeps, userId: string): Promise<strin
     // The lock `PUT /v1/me/consents/health_data` takes before its log write: changes of the purpose and the purge run
     // one at a time, so a grant either commits first (the check below sees it) or waits for the purge's commit.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`consent:${userId}:health_data`}, 0))`);
+    // Due as app.due_health_data_purges() says, re-checked under the lock: also not purged since the withdrawal, so a
+    // second worker that listed the user before the first one committed skips it.
     const { rows } = await tx.execute<{ before: string; due: boolean }>(
       sql`select ${exactTime('now()')} as before,
-                 coalesce(bool_and(revoked_at is not null) and max(revoked_at) <= now() - interval '30 days', false)
+                 coalesce(bool_and(c.revoked_at is not null) and max(c.revoked_at) <= now() - interval '30 days'
+                          and not exists (select from app.health_data_purges h
+                                          where h.user_id = app.current_user_id()
+                                            and h.purged_before >= max(c.revoked_at)), false)
                    as due
-          from app.consents where user_id = app.current_user_id() and purpose = 'health_data'`,
+          from app.consents c where c.user_id = app.current_user_id() and c.purpose = 'health_data'`,
     );
     const { before, due } = rows[0]!;
     if (!due) return undefined;

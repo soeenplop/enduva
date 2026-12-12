@@ -14,7 +14,7 @@ import { safeError } from './logging/safe-error.js';
 import { PrivacyLogMismatchError, PrivacyLogUnboundError } from './privacy-log/binding.js';
 import { PrivacyLogUnprovisionedError, postgresPrivacyLog } from './privacy-log/log.js';
 import { replayExitCode, replayPrivacyLog } from './privacy-log/replay.js';
-import { purgeHealthData } from './consent/health-purge.js';
+import { replayHealthDataPurge } from './consent/health-purge.js';
 import { deleteUserObjects, supabaseStorage } from './storage/storage.js';
 
 function envOrExit(): ReplayEnv {
@@ -62,7 +62,7 @@ try {
       deleteObjects: (userId) => deleteUserObjects(storage, userId),
       revokeAppleToken: appleTokenRevoker(appleConfig(env)),
     },
-    purgeHealthData: (userId, before) => purgeHealthData({ db: worker, storage }, userId, before),
+    purgeHealthData: (userId, before) => replayHealthDataPurge({ db: worker, storage }, userId, before),
     // The restore procedure runs this with the API and the worker stopped.
     workersStopped: true,
     ...(env.PRIVACY_LOG_EXPECTED_INSTANCE === undefined ? {} : { expectedInstance: env.PRIVACY_LOG_EXPECTED_INSTANCE }),
