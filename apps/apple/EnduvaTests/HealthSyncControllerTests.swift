@@ -170,7 +170,8 @@ import Testing
     }
 
     private let profileA = Profile(
-        id: UUID().uuidString.lowercased(), goals: [], locale: .en, timeZone: "Europe/Berlin", role: .user, version: 1)
+        id: UUID().uuidString.lowercased(), goals: [], locale: .en, localeChosen: true, timeZone: "Europe/Berlin",
+        role: .user, version: 1)
 
     /// Account A is signed in; Auth answers any sign-in with account B's session.
     private func signedInAsA() -> AuthModel {

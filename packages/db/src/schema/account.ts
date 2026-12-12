@@ -54,6 +54,11 @@ export const profiles = app.table(
     locale: text('locale', { enum: ['de', 'en'] })
       .notNull()
       .default('de'),
+    /**
+     * When the user last chose `locale` (#517): null while it is still the column default, which nobody chose, so a
+     * client applies the profile's language only once this is set.
+     */
+    localeSetAt: timestamptz('locale_set_at'),
     timeZone: text('time_zone').notNull().default('Europe/Berlin'),
     role: text('role', { enum: ['user', 'admin'] })
       .notNull()
