@@ -90,7 +90,7 @@ async function mailCount(to: string): Promise<number> {
 }
 
 describe('server-side Turnstile captcha rejection (always-fail secret)', () => {
-  it('rejects valid credentials with a non-empty invalid token at GoTrue', async () => {
+  it('rejects valid credentials with the dummy token at GoTrue', async () => {
     const { email, password } = await createConfirmedUser();
     const res = await fetch(`${stack.authUrl}/auth/v1/token?grant_type=password`, {
       method: 'POST',
@@ -98,7 +98,8 @@ describe('server-side Turnstile captcha rejection (always-fail secret)', () => {
       body: JSON.stringify({
         email,
         password,
-        gotrue_meta_security: { captcha_token: 'non-empty-invalid-turnstile-token' },
+        // Cloudflare's dummy token: the always-pass test secret would accept it, the always-fail one must not.
+        gotrue_meta_security: { captcha_token: 'XXXX.DUMMY.TOKEN.XXXX' },
       }),
     });
     expect(res.status).toBe(400);

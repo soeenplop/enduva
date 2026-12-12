@@ -15,7 +15,7 @@ import { sessionMiddleware } from '../auth/middleware';
 import { dropSession } from '../auth/session.server';
 import { callApi } from './api.server';
 import {
-  folderIdConflict,
+  folderFailure,
   programMutations,
   replaceFolderIdentity,
   retryIdentity,
@@ -94,7 +94,8 @@ const SaveInput = z
 /**
  * Confirms the new folder before saving the routines in order. Safe to repeat with the same identity: what
  * an earlier attempt saved is not saved again. A program the API wouldn't take is not sent (`invalid`); when part of
- * it is rejected anyway, `incomplete` carries the identity for the next attempt, which saves only the rest.
+ * it is rejected anyway, `incomplete` carries the identity for the next attempt, which saves only the rest. When the
+ * folder itself doesn't take effect nothing is saved: `folder_conflict` or `not_saved` carries new folder ids.
  */
 export const saveProgram = createServerFn({ method: 'POST' })
   .middleware([sessionMiddleware])
@@ -119,7 +120,7 @@ export const saveProgram = createServerFn({ method: 'POST' })
     if (createdFolder.status !== 'applied') {
       return {
         ok: false as const,
-        error: folderIdConflict(createdFolder) ? ('folder_conflict' as const) : ('incomplete' as const),
+        error: folderFailure(createdFolder),
         identity: replaceFolderIdentity(identity),
       };
     }
