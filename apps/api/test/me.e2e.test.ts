@@ -86,6 +86,8 @@ describe.skipIf(auth === undefined)(`/v1/me (e2e, local Supabase${auth ? '' : ':
       heightCm: 181,
       goals: ['strength', 'endurance'],
       locale: 'de',
+      // Not sent, so still the default nobody chose (#517).
+      localeChosen: false,
       role: 'user',
       version: 2,
     });
@@ -95,6 +97,17 @@ describe.skipIf(auth === undefined)(`/v1/me (e2e, local Supabase${auth ? '' : ':
     expect(after.headers.etag).toBe(res.headers.etag);
     // Both bodies are exactly what the OpenAPI contract describes, no field more.
     for (const body of [before.body, res.body]) expect(Me.strict().parse(body)).toEqual(body);
+  });
+
+  it('records a sent locale as chosen, also when it equals the default (#517)', async () => {
+    const user = await newUser();
+    const before = await get(user);
+    expect(before.body).toMatchObject({ locale: 'de', localeChosen: false });
+    const chosen = await patch(user, { locale: 'de' }, before.headers.etag);
+    expect(chosen.body).toMatchObject({ locale: 'de', localeChosen: true });
+    const other = await patch(user, { displayName: 'Still chosen' }, chosen.headers.etag);
+    expect(other.body).toMatchObject({ locale: 'de', localeChosen: true });
+    expect((await get(user)).body).toMatchObject({ localeChosen: true });
   });
 
   it('keeps the first onboarding time and clears fields with null', async () => {

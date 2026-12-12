@@ -7,8 +7,8 @@ import { profileQuery } from '../src/profile/queries';
 
 const USER = '5f0c4c1e-2a7b-4d3e-9f10-6b8a7c9d0e1f';
 const OTHER = '00000000-0000-4000-8000-000000000001';
-const profile = (locale: 'de' | 'en', etag: string, id = USER) =>
-  ({ me: { id, locale }, etag, email: 'a@example.com' }) as unknown as Profile;
+const profile = (locale: 'de' | 'en', etag: string, id = USER, localeChosen = true) =>
+  ({ me: { id, locale, localeChosen }, etag, email: 'a@example.com' }) as unknown as Profile;
 
 function setup(cached: Profile | null, answers: ProfileSave[], viewer: { id: string; email: string } | null = null) {
   const client = new QueryClient();
@@ -48,6 +48,14 @@ describe('saveProfileLocale', () => {
     const other = setup(profile('de', '"1"', OTHER), []);
     expect(await saveProfileLocale(other.client, USER, 'en', other.save)).toBe(false);
     expect(other.calls).toEqual([]);
+  });
+
+  it('saves a locale equal to the unchosen default, so the profile records it as chosen (#517)', async () => {
+    const { client, save, calls } = setup(profile('de', '"1"', USER, false), [
+      { ok: true, profile: profile('de', '"2"') },
+    ]);
+    expect(await saveProfileLocale(client, USER, 'de', save)).toBe(true);
+    expect(calls).toEqual([[{ data: { userId: USER, etag: '"1"', patch: { locale: 'de' } } }]]);
   });
 
   it('writes nothing when the locale is already stored or the user is signed out', async () => {

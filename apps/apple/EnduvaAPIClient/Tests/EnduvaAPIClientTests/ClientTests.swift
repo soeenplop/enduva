@@ -35,7 +35,7 @@ let problemJSON: HTTPFields = [.contentType: "application/problem+json; charset=
 /// A profile with a field this client doesn't know: response objects are open in the spec, so it must still decode.
 let meBody = """
     {"id":"0b5f8f6e-6c1e-4b7a-9d6a-3d1f1f3b2c4a","displayName":"Synthetic Sam","birthDate":null,"sex":null,
-    "heightCm":181,"goals":[],"locale":"de","timeZone":"Europe/Berlin","role":"user","onboardingCompletedAt":"2026-11-27T08:00:00.123Z",
+    "heightCm":181,"goals":[],"locale":"de","localeChosen":false,"timeZone":"Europe/Berlin","role":"user","onboardingCompletedAt":"2026-11-27T08:00:00.123Z",
     "version":2,
     "addedLater":true}
     """
