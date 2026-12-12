@@ -57,8 +57,14 @@ import {
 
 /** How long a client may take to send a meal photo. */
 const MEAL_PHOTO_UPLOAD_TIMEOUT_MS = 60_000;
-/** Longest a photo upload transaction may hold locks while writing to Storage (Storage's own timeout is 30 s). */
+/** Longest a photo upload transaction may run, lock waits and the Storage write included. */
 const MEAL_PHOTO_UPLOAD_TX_TIMEOUT_MS = 60_000;
+/** Kept free at the end of the transaction budget, so the Storage request is aborted before the locks are released. */
+const MEAL_PHOTO_UPLOAD_TX_MARGIN_MS = 5_000;
+/** The shortest Storage write worth starting; with less budget left the upload answers `503` and the client retries. */
+const MEAL_PHOTO_UPLOAD_MIN_WRITE_MS = 10_000;
+/** Storage's usual request timeout, the longest write budget. */
+const MEAL_PHOTO_UPLOAD_MAX_WRITE_MS = 30_000;
 
 /**
  * AI food recognition (task 3.8a, 02-architecture → AI architecture → Nutrition recognition flow). Create one from a
@@ -195,12 +201,14 @@ export class AiRecognitionsController {
    * `?token=…` (no bearer header or cookies). Reads the body before touching the database, then verifies the session,
    * account status, both consents and that the recognition is still `awaiting_upload` within its submit deadline
    * before storing the photo once (`x-upsert: false`). Holds `lockAccountStatus('shared')`, consent row locks and
-   * `for update` on the recognition row through the write so deletion, withdrawal and submit serialize cleanly.
+   * `for update` on the recognition row through the write so deletion, withdrawal and submit serialize cleanly. The
+   * token expiry and the submit deadline are checked again with the current time once the locks are held, and the
+   * Storage request gets only what is left of the transaction budget, so it ends before the locks are released.
    */
   @Public()
   @Put(':id/photo')
   @OwnTransactions()
-  @HttpCode(200)
+  @HttpCode(204)
   @Header('Cache-Control', 'no-store')
   async uploadPhoto(
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -223,25 +231,31 @@ export class AiRecognitionsController {
 
     const claims = { sub: verified.userId, role: 'authenticated' as const, session_id: verified.sessionId };
     await withUserTx(this.db, claims, async (tx) => {
+      const startedMs = Date.now();
       await tx.execute(sql`select set_config('transaction_timeout', ${`${MEAL_PHOTO_UPLOAD_TX_TIMEOUT_MS}ms`}, true)`);
       // Match the egress lock order: account status (shared), then consents (`for share`), then the recognition row.
       await lockAccountStatus(tx, 'shared');
       await assertActiveAccount(tx, claims);
       await this.assertConsented(tx);
-      const { rows } = await tx.execute<{ status: string; photo: boolean; expired: boolean }>(
-        sql`select status, photo,
-                   created_at <= now() - make_interval(mins => ${RECOGNITION_SUBMIT_DEADLINE_MINUTES}) as expired
-            from app.ai_recognitions
-            where id = ${id}
-            for update`,
+      const { rows } = await tx.execute<{ status: string; photo: boolean; created_at: string }>(
+        sql`select status, photo, created_at from app.ai_recognitions where id = ${id} for update`,
       );
       const row = rows[0];
       if (row === undefined) throw new ProblemException('not_found');
       if (!row.photo || row.status !== 'awaiting_upload') throw new ProblemException('already_exists');
-      if (row.expired) throw new ProblemException('unauthorized');
+      // Waiting for the body or the locks may have crossed the token's expiry or the submit deadline.
+      const nowMs = Date.now();
+      const deadlineMs = new Date(row.created_at).getTime() + RECOGNITION_SUBMIT_DEADLINE_MINUTES * 60_000;
+      if (nowMs >= verified.expiresAt * 1000 || nowMs >= deadlineMs) throw new ProblemException('unauthorized');
+      const writeMs = Math.min(
+        MEAL_PHOTO_UPLOAD_MAX_WRITE_MS,
+        MEAL_PHOTO_UPLOAD_TX_TIMEOUT_MS - MEAL_PHOTO_UPLOAD_TX_MARGIN_MS - (nowMs - startedMs),
+      );
+      if (writeMs < MEAL_PHOTO_UPLOAD_MIN_WRITE_MS) throw new ProblemException('storage_unavailable');
       try {
         await storage.upload(MEAL_PHOTO_BUCKET, mealPhotoPath(verified.userId, id), body, contentType, {
           upsert: false,
+          timeoutMs: writeMs,
         });
       } catch (error) {
         if (error instanceof StorageError && error.status === 409) throw new ProblemException('already_exists');
@@ -267,9 +281,11 @@ export class AiRecognitionsController {
   @Header('Cache-Control', 'no-store')
   async submit(@RequestTx() tx: Transaction, @Param('id', new ParseUUIDPipe()) id: string): Promise<AiRecognition> {
     await this.assertConsented(tx);
-    const row = await this.find(tx, id);
+    // Decide on the deadline only with the row locked and the current time: an upload or the photo sweep holding it
+    // finishes first, and a submit that waited for the lock can't pass a deadline that went by meanwhile.
+    const row = await this.find(tx, id, true);
     if (row.status !== 'awaiting_upload') return recognitionView(row);
-    const late = sql`created_at <= now() - make_interval(mins => ${RECOGNITION_SUBMIT_DEADLINE_MINUTES})`;
+    const late = sql`created_at <= clock_timestamp() - make_interval(mins => ${RECOGNITION_SUBMIT_DEADLINE_MINUTES})`;
     await tx.execute(
       sql`update app.ai_recognitions set status = 'failed', error = 'upload_missing', completed_at = now()
           where id = ${id} and status = 'awaiting_upload' and ${late}`,

@@ -12,7 +12,7 @@ import {
 } from '@enduva/contracts';
 import { createDatabase, type Database } from '@enduva/db';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { sql } from 'drizzle-orm';
+import { type SQL, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { labelPhotoPath } from '../src/ai/nutrition/label.js';
@@ -125,6 +125,41 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     const outcome = await recognize({ db: worker, models: fixtureModels(model), storage }, user.userId, id);
     return { outcome, model };
   };
+  /**
+   * Runs `during` while an admin transaction holds the recognition row after applying `change`; commits once
+   * `during`'s statement waits for that lock and `beforeCommit` has resolved, and returns what `during` returned.
+   */
+  async function whileRowLocked<T>(
+    id: string,
+    change: SQL,
+    during: () => PromiseLike<T>,
+    beforeCommit: () => Promise<void> = async () => undefined,
+  ): Promise<T> {
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let holderPid!: (pid: number) => void;
+    const pid = new Promise<number>((resolve) => (holderPid = resolve));
+    const holder = admin.transaction(async (tx) => {
+      const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+      await tx.execute(sql`update app.ai_recognitions set ${change} where id = ${id}`);
+      holderPid(rows[0]!.pid);
+      await released;
+    });
+    const blocker = await pid;
+    const result = Promise.resolve(during());
+    for (let waited = 0; ; waited += 20) {
+      const { rows } = await admin.execute<{ blocked: number }>(
+        sql`select count(*)::int as blocked from pg_stat_activity where ${blocker} = any(pg_blocking_pids(pid))`,
+      );
+      if (rows[0]!.blocked > 0) break;
+      if (waited > 10_000) throw new Error('nothing waited for the row lock');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    await beforeCommit();
+    release();
+    await holder;
+    return result;
+  }
   const createText = async (user: Session, text = 'Auflauf mit Salat') => {
     const res = await create(user, { text });
     expect(res.status).toBe(201);
@@ -259,7 +294,7 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     expect(Problem.parse(wrongType.body).code).toBe('unsupported_media_type');
 
     const put = await putPhoto(upload!.url, TEST_PHOTO);
-    expect(put.status).toBe(200);
+    expect(put.status).toBe(204);
     expect(put.headers['access-control-allow-origin']).toBe('*');
     const path = `${user.userId}/${recognition.id}`;
     expect(await storage.download(MEAL_PHOTO_BUCKET, path)).toEqual(TEST_PHOTO);
@@ -297,7 +332,7 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
   async function submittedPhoto(user: Session): Promise<{ id: string; path: string }> {
     const { recognition, upload } = AiRecognitionUpload.parse((await create(user, { photo: true })).body);
     const put = await putPhoto(upload!.url, TEST_PHOTO);
-    expect(put.status).toBe(200);
+    expect(put.status).toBe(204);
     expect((await submit(user, recognition.id)).status).toBe(202);
     return { id: recognition.id, path: `${user.userId}/${recognition.id}` };
   }
@@ -322,7 +357,7 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     // A JPEG whose scan runs to the end of the file, without EOI.
     const truncated = TEST_PHOTO.subarray(0, TEST_PHOTO.length - 2);
     const put = await putPhoto(upload!.url, truncated);
-    expect(put.status).toBe(200);
+    expect(put.status).toBe(204);
     await submit(user, recognition.id);
     const model = photoModel();
     expect(await recognize({ db: worker, models: fixtureModels(model), storage }, user.userId, recognition.id)).toBe(
@@ -463,7 +498,7 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     expect(Problem.parse(outage.body).code).toBe('storage_unavailable');
 
     const put = await putPhoto(first.upload!.url, TEST_PHOTO);
-    expect(put.status).toBe(200);
+    expect(put.status).toBe(204);
     // Single-use without overwriting: a duplicate PUT gets 409 (what iOS treats as already uploaded).
     const again = await putPhoto(first.upload!.url, TEST_PHOTO.subarray(0, 10));
     expect(again.status).toBe(409);
@@ -543,6 +578,45 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     ).toBeUndefined();
   });
 
+  it('rechecks the token expiry after waiting for the recognition row', async () => {
+    const user = await newUser('health_data', 'ai_nutrition');
+    const { recognition } = AiRecognitionUpload.parse((await create(user, { photo: true })).body);
+    const expiresAt = Math.floor(Date.now() / 1000) + 2;
+    const token = signMealPhotoUploadToken(mealPhotoUploadKey(auth!.secretKey), {
+      userId: user.userId,
+      sessionId: user.sessionId,
+      recognitionId: recognition.id,
+      expiresAt,
+    });
+    // Valid when the body arrives; expired by the time the row lock is free.
+    const put = await whileRowLocked(
+      recognition.id,
+      sql`status = status`,
+      () => putPhoto(mealPhotoUploadUrl(API_PUBLIC_URL, recognition.id, token), TEST_PHOTO),
+      () => new Promise((resolve) => setTimeout(resolve, Math.max(0, expiresAt * 1000 - Date.now()) + 100)),
+    );
+    expect(put.status).toBe(401);
+    expect(await storage.download(MEAL_PHOTO_BUCKET, `${user.userId}/${recognition.id}`)).toBeUndefined();
+  });
+
+  it('keeps the photo of a submit still in flight when the sweep runs past the deadline', async () => {
+    const user = await newUser('health_data', 'ai_nutrition');
+    const { recognition, upload } = AiRecognitionUpload.parse((await create(user, { photo: true })).body);
+    const path = `${user.userId}/${recognition.id}`;
+    expect((await putPhoto(upload!.url, TEST_PHOTO)).status).toBe(204);
+    // Committed: still awaiting its photo, past the deadline. In flight: the submit that began before it.
+    await admin.execute(
+      sql`update app.ai_recognitions
+          set created_at = now() - make_interval(mins => ${RECOGNITION_SUBMIT_DEADLINE_MINUTES + 1})
+          where id = ${recognition.id}`,
+    );
+    await whileRowLocked(recognition.id, sql`status = 'pending', requested_at = clock_timestamp()`, () =>
+      sweepMealPhotos(worker, storage),
+    );
+    expect(await storage.download(MEAL_PHOTO_BUCKET, path)).toEqual(TEST_PHOTO);
+    expect((await view(user, recognition.id)).status).toBe('pending');
+  });
+
   it('sweeps photos of finished, refining, expired recognitions and deleted accounts immediately, keeping active ones', async () => {
     const user = await newUser('health_data', 'ai_nutrition');
     // 1. Active awaiting_upload within deadline: kept.
@@ -604,6 +678,8 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     expect(await storage.download(MEAL_PHOTO_BUCKET, finished.path)).toBeUndefined();
     expect(await storage.download(MEAL_PHOTO_BUCKET, refining.path)).toBeUndefined();
     expect(await storage.download(MEAL_PHOTO_BUCKET, expiredPath)).toBeUndefined();
+    // Failed under its row lock, so a late submit can't queue it without its photo.
+    expect(await view(secondUser, expired.id)).toMatchObject({ status: 'failed', error: 'upload_missing' });
     expect(await storage.download(MEAL_PHOTO_BUCKET, deletedPath)).toBeUndefined();
     expect(await storage.download(MEAL_PHOTO_BUCKET, deletedLabelPath)).toBeUndefined();
   });

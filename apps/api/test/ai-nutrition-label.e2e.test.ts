@@ -146,7 +146,7 @@ describe.skipIf(auth === undefined)('nutrition label scans (e2e, local Supabase)
       .put(`${uploadUrl.pathname}${uploadUrl.search}`)
       .set('content-type', 'image/jpeg')
       .send(Buffer.from(LABEL_PHOTO_DE));
-    expect(put.status).toBe(200);
+    expect(put.status).toBe(204);
 
     // The recognition's id as a scan id names a path under `labels/`: nothing there.
     expect((await read(user, recognition.id)).body).toMatchObject({ code: 'not_found' });

@@ -174,7 +174,7 @@ describe('meal photos', () => {
     expect(sniffImage(Uint8Array.from(bytes))).toBe(type);
   });
 
-  it('sweeps old photos, inactive accounts and recognitions no longer awaiting a photo', async () => {
+  it('sweeps old photos, inactive accounts and recognitions no longer awaiting a photo, keeping queued ones', async () => {
     const now = new Date('2026-12-08T12:00:00Z');
     const activeUser = '00000000-0000-4000-8000-000000000001';
     const deletedUser = '00000000-0000-4000-8000-000000000002';
@@ -191,6 +191,8 @@ describe('meal photos', () => {
         execute: async () => {
           step++;
           if (step === 1) return { rows: [{ active: userId === activeUser }] };
+          // Step 2 fails expired `awaiting_upload` rows under their locks; step 3 lists the photos still needed.
+          if (step === 2) return { rows: [] };
           return { rows: userId === activeUser ? [{ id: keptId }] : [] };
         },
       });
@@ -199,10 +201,11 @@ describe('meal photos', () => {
     const removed: string[] = [];
     const storage = {
       listAll: async () => [
-        // Past 3-hour retention ceiling: always removed without querying the DB.
+        // A label photo past the 3-hour retention ceiling: removed without querying the DB.
         { path: oldLabel, updatedAt: new Date('2026-12-08T08:59:00Z') },
-        // Active user: fresh awaiting/pending recognition kept, finished/expired recognition removed, fresh label kept.
-        { path: `${activeUser}/${keptId}`, updatedAt: new Date('2026-12-08T11:55:00Z') },
+        // Active user: a queued first call keeps its photo past 3 hours (worker outage), a finished/expired
+        // recognition's photo is removed, a fresh label is kept.
+        { path: `${activeUser}/${keptId}`, updatedAt: new Date('2026-12-08T08:00:00Z') },
         { path: `${activeUser}/${finishedId}`, updatedAt: new Date('2026-12-08T11:55:00Z') },
         { path: freshLabel, updatedAt: new Date('2026-12-08T11:30:00Z') },
         // Deleted account: both fresh recognition and fresh label photos removed immediately.

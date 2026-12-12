@@ -587,7 +587,7 @@ public protocol APIProtocol: Sendable {
     func getOverallAnalysis(_ input: Operations.getOverallAnalysis.Input) async throws -> Operations.getOverallAnalysis.Output
     /// Recognise a meal with AI
     ///
-    /// From a description, a photo, or both. Without a photo the recognition is queued at once; with one, `PUT` the JPEG, PNG or WebP photo (at most 8 MiB) to the short-lived `upload.url` (valid for 5 minutes), then submit within 20 minutes. The worker estimates items with grams and nutrients and asks clarifying questions, in the user’s language; poll until `ready` or `failed`. The photo is deleted right after the recognition, and swept once no longer awaiting recognition or after 3 hours at most. Nothing is logged to the diary. Counts towards the daily AI quota (released at the 20-minute submission deadline if abandoned). Needs the `health_data` and the AI nutrition consent.
+    /// From a description, a photo, or both. Without a photo the recognition is queued at once; with one, `PUT` the JPEG, PNG or WebP photo (at most 8 MiB) to the short-lived `upload.url` (valid for 5 minutes), then submit within 20 minutes. The worker estimates items with grams and nutrients and asks clarifying questions, in the user’s language; poll until `ready` or `failed`. The photo is deleted right after the recognition, and swept once it is no longer awaiting its upload or first call. Nothing is logged to the diary. Counts towards the daily AI quota (released at the 20-minute submission deadline if abandoned). Needs the `health_data` and the AI nutrition consent.
     ///
     /// - Remark: HTTP `POST /v1/ai/nutrition/recognitions`.
     /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/post(createAiRecognition)`.
@@ -2021,7 +2021,7 @@ extension APIProtocol {
     }
     /// Recognise a meal with AI
     ///
-    /// From a description, a photo, or both. Without a photo the recognition is queued at once; with one, `PUT` the JPEG, PNG or WebP photo (at most 8 MiB) to the short-lived `upload.url` (valid for 5 minutes), then submit within 20 minutes. The worker estimates items with grams and nutrients and asks clarifying questions, in the user’s language; poll until `ready` or `failed`. The photo is deleted right after the recognition, and swept once no longer awaiting recognition or after 3 hours at most. Nothing is logged to the diary. Counts towards the daily AI quota (released at the 20-minute submission deadline if abandoned). Needs the `health_data` and the AI nutrition consent.
+    /// From a description, a photo, or both. Without a photo the recognition is queued at once; with one, `PUT` the JPEG, PNG or WebP photo (at most 8 MiB) to the short-lived `upload.url` (valid for 5 minutes), then submit within 20 minutes. The worker estimates items with grams and nutrients and asks clarifying questions, in the user’s language; poll until `ready` or `failed`. The photo is deleted right after the recognition, and swept once it is no longer awaiting its upload or first call. Nothing is logged to the diary. Counts towards the daily AI quota (released at the 20-minute submission deadline if abandoned). Needs the `health_data` and the AI nutrition consent.
     ///
     /// - Remark: HTTP `POST /v1/ai/nutrition/recognitions`.
     /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/post(createAiRecognition)`.

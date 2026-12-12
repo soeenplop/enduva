@@ -47007,7 +47007,7 @@ public enum Operations {
     }
     /// Recognise a meal with AI
     ///
-    /// From a description, a photo, or both. Without a photo the recognition is queued at once; with one, `PUT` the JPEG, PNG or WebP photo (at most 8 MiB) to the short-lived `upload.url` (valid for 5 minutes), then submit within 20 minutes. The worker estimates items with grams and nutrients and asks clarifying questions, in the user’s language; poll until `ready` or `failed`. The photo is deleted right after the recognition, and swept once no longer awaiting recognition or after 3 hours at most. Nothing is logged to the diary. Counts towards the daily AI quota (released at the 20-minute submission deadline if abandoned). Needs the `health_data` and the AI nutrition consent.
+    /// From a description, a photo, or both. Without a photo the recognition is queued at once; with one, `PUT` the JPEG, PNG or WebP photo (at most 8 MiB) to the short-lived `upload.url` (valid for 5 minutes), then submit within 20 minutes. The worker estimates items with grams and nutrients and asks clarifying questions, in the user’s language; poll until `ready` or `failed`. The photo is deleted right after the recognition, and swept once it is no longer awaiting its upload or first call. Nothing is logged to the diary. Counts towards the daily AI quota (released at the 20-minute submission deadline if abandoned). Needs the `health_data` and the AI nutrition consent.
     ///
     /// - Remark: HTTP `POST /v1/ai/nutrition/recognitions`.
     /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/post(createAiRecognition)`.
@@ -48111,12 +48111,12 @@ public enum Operations {
             }
         }
         @frozen public enum Output: Sendable, Hashable {
-            public struct Ok: Sendable, Hashable {
-                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/photo/PUT/responses/200/headers`.
+            public struct NoContent: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/photo/PUT/responses/204/headers`.
                 public struct Headers: Sendable, Hashable {
                     /// Always `no-store`
                     ///
-                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/photo/PUT/responses/200/headers/Cache-Control`.
+                    /// - Remark: Generated from `#/paths/v1/ai/nutrition/recognitions/{id}/photo/PUT/responses/204/headers/Cache-Control`.
                     public var Cache_hyphen_Control: Swift.String?
                     /// Creates a new `Headers`.
                     ///
@@ -48127,33 +48127,33 @@ public enum Operations {
                     }
                 }
                 /// Received HTTP response headers
-                public var headers: Operations.uploadAiRecognitionPhoto.Output.Ok.Headers
-                /// Creates a new `Ok`.
+                public var headers: Operations.uploadAiRecognitionPhoto.Output.NoContent.Headers
+                /// Creates a new `NoContent`.
                 ///
                 /// - Parameters:
                 ///   - headers: Received HTTP response headers
-                public init(headers: Operations.uploadAiRecognitionPhoto.Output.Ok.Headers = .init()) {
+                public init(headers: Operations.uploadAiRecognitionPhoto.Output.NoContent.Headers = .init()) {
                     self.headers = headers
                 }
             }
-            /// Photo stored. No body
+            /// Photo stored
             ///
-            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/photo/put(uploadAiRecognitionPhoto)/responses/200`.
+            /// - Remark: Generated from `#/paths//v1/ai/nutrition/recognitions/{id}/photo/put(uploadAiRecognitionPhoto)/responses/204`.
             ///
-            /// HTTP response code: `200 ok`.
-            case ok(Operations.uploadAiRecognitionPhoto.Output.Ok)
-            /// The associated value of the enum case if `self` is `.ok`.
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.uploadAiRecognitionPhoto.Output.NoContent)
+            /// The associated value of the enum case if `self` is `.noContent`.
             ///
-            /// - Throws: An error if `self` is not `.ok`.
-            /// - SeeAlso: `.ok`.
-            public var ok: Operations.uploadAiRecognitionPhoto.Output.Ok {
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            public var noContent: Operations.uploadAiRecognitionPhoto.Output.NoContent {
                 get throws {
                     switch self {
-                    case let .ok(response):
+                    case let .noContent(response):
                         return response
                     default:
                         try throwUnexpectedResponseStatus(
-                            expectedStatus: "ok",
+                            expectedStatus: "noContent",
                             response: self
                         )
                     }

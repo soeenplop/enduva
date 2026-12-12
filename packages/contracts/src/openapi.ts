@@ -1306,7 +1306,7 @@ export const openApiDocument = createDocument(
           operationId: 'createAiRecognition',
           summary: 'Recognise a meal with AI',
           description:
-            'From a description, a photo, or both. Without a photo the recognition is queued at once; with one, `PUT` the JPEG, PNG or WebP photo (at most 8 MiB) to the short-lived `upload.url` (valid for 5 minutes), then submit within 20 minutes. The worker estimates items with grams and nutrients and asks clarifying questions, in the user’s language; poll until `ready` or `failed`. The photo is deleted right after the recognition, and swept once no longer awaiting recognition or after 3 hours at most. Nothing is logged to the diary. Counts towards the daily AI quota (released at the 20-minute submission deadline if abandoned). Needs the `health_data` and the AI nutrition consent.',
+            'From a description, a photo, or both. Without a photo the recognition is queued at once; with one, `PUT` the JPEG, PNG or WebP photo (at most 8 MiB) to the short-lived `upload.url` (valid for 5 minutes), then submit within 20 minutes. The worker estimates items with grams and nutrients and asks clarifying questions, in the user’s language; poll until `ready` or `failed`. The photo is deleted right after the recognition, and swept once it is no longer awaiting its upload or first call. Nothing is logged to the diary. Counts towards the daily AI quota (released at the 20-minute submission deadline if abandoned). Needs the `health_data` and the AI nutrition consent.',
           requestBody: { required: true, content: { 'application/json': { schema: AiRecognitionCreate } } },
           responses: {
             '201': json(
@@ -1360,7 +1360,7 @@ export const openApiDocument = createDocument(
             },
           },
           responses: {
-            '200': { description: 'Photo stored. No body', headers: z.object({ 'Cache-Control': noStore }) },
+            '204': { description: 'Photo stored', headers: z.object({ 'Cache-Control': noStore }) },
             '400': problem('`bad_request`: the id is not a UUID, or an empty body'),
             '401': problem(
               '`unauthorized` or `device_revoked`: invalid, expired or mismatched upload token, or inactive session/account',

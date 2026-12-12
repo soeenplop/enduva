@@ -22,13 +22,16 @@ export interface Storage {
   download(bucket: string, path: string, timeoutMs?: number): Promise<Uint8Array | undefined>;
   /** Streams the object, or undefined if it doesn't exist. */
   open(bucket: string, path: string): Promise<ReadableStream<Uint8Array> | undefined>;
-  /** Creates or replaces the object (with `upsert: false`, fails with `StorageError(409)` if it already exists). */
+  /**
+   * Creates or replaces the object (with `upsert: false`, fails with `StorageError(409)` if it already exists).
+   * `timeoutMs` bounds the request (30 s by default).
+   */
   upload(
     bucket: string,
     path: string,
     body: Uint8Array,
     contentType: string,
-    options?: { readonly upsert?: boolean },
+    options?: { readonly upsert?: boolean; readonly timeoutMs?: number },
   ): Promise<void>;
   /** Deletes the objects; missing ones are ignored. */
   remove(bucket: string, paths: readonly string[]): Promise<void>;
@@ -158,11 +161,11 @@ export function supabaseStorage(supabaseUrl: string, secretKey: string): Storage
     },
     async upload(bucket, path, body, contentType, options) {
       const upsert = options?.upsert !== false;
-      const response = await request(`/object/${objectUrl(bucket, path)}`, {
-        method: 'POST',
-        headers: { 'content-type': contentType, 'x-upsert': upsert ? 'true' : 'false' },
-        body,
-      });
+      const response = await request(
+        `/object/${objectUrl(bucket, path)}`,
+        { method: 'POST', headers: { 'content-type': contentType, 'x-upsert': upsert ? 'true' : 'false' }, body },
+        options?.timeoutMs,
+      );
       if (!upsert && (await duplicate(response))) throw new StorageError(409);
       await (await ok(response)).body?.cancel();
     },
