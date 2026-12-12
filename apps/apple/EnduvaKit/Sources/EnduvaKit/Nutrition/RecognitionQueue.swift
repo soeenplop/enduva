@@ -12,6 +12,9 @@ public struct RecognitionRequest: Codable, Sendable, Hashable, Identifiable {
     /// `YYYY-MM-DD`.
     public let date: String
     public let createdAt: Date
+    /// The server id of the current attempt when it isn't `id`: a new one after an attempt expired before its photo
+    /// arrived (`RecognitionProblem.expired`), so a retry creates a new recognition with the photo still on the device.
+    public internal(set) var attemptId: UUID?
     /// The server's recognition, once sent; the photo is deleted then.
     public internal(set) var recognitionId: String?
     /// Why the last send failed for good (consent, quota); nil while it only waits for a connection. A queued request
@@ -162,7 +165,7 @@ public actor RecognitionQueue {
             return
         }
         do {
-            let recognition = try await remote.start(id: id, text: request.text, photo: photo)
+            let recognition = try await remote.start(id: request.attemptId ?? id, text: request.text, photo: photo)
             guard !Task.isCancelled else { return }
             // The photo goes only once the entry says it was sent; otherwise a relaunch retries with the same id.
             let recorded = update(id) {
@@ -172,6 +175,12 @@ public actor RecognitionQueue {
             if recorded { deletePhoto(id) }
         } catch .unavailable {
             update(id) { $0.problem = nil }
+        } catch .expired {
+            // That attempt is over on the server; keep the photo and retry under a new id.
+            update(id) {
+                $0.attemptId = UUID()
+                $0.problem = .expired
+            }
         } catch {
             update(id) { $0.problem = error }
         }

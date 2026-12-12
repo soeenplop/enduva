@@ -120,6 +120,7 @@ struct RecognitionFlowView: View {
         case .quotaExceeded: "recognition.problem.quota"
         case .notConfigured: "recognition.problem.notConfigured"
         case .notFound: "recognition.problem.notFound"
+        case .expired: "recognition.problem.expired"
         }
     }
 }

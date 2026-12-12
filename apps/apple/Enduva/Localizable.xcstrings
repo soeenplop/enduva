@@ -5420,6 +5420,23 @@
         }
       }
     },
+    "recognition.problem.expired" : {
+      "comment" : "Recognition: the photo didn't reach the server in time; retrying starts a new recognition with the same photo.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Foto kam nicht rechtzeitig an. Versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photo didn't arrive in time. Try again."
+          }
+        }
+      }
+    },
     "recognition.problem.notConfigured" : {
       "localizations" : {
         "de" : {
