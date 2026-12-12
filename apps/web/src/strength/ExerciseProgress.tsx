@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { LoadError, useAccountGuard } from '../activities/ui';
 import { card } from '../components/form';
+import { ConsentRequired } from '../consent/ConsentRequired';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { type Box, type ProgressMetric, progressChart } from './progress';
@@ -28,6 +29,7 @@ export function ExerciseProgressSection({ userId, exerciseId }: Readonly<{ userI
   const query = useQuery(exerciseProgressQuery(userId, exerciseId));
   useAccountGuard([query.data], `/strength/exercises/${exerciseId}`);
   if (query.isError) return <LoadError onRetry={() => void query.refetch()} />;
+  if (query.data === 'consent_required') return <ConsentRequired text={m.progress_consent()} />;
   const progress = typeof query.data === 'object' && query.data !== null ? query.data : undefined;
   return (
     <section

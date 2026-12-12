@@ -486,13 +486,20 @@ describe.skipIf(stack === undefined)(`activity detail (local Supabase${stack ? '
     await page.goto(`${origin}/endurance/${activityId}`);
     await page.getByRole('heading', { level: 1, name: 'Activity not found' }).waitFor();
 
-    // Without the health-data consent the detail is not read at all (#351): the error page, no activity data.
-    // #516 replaces it with a consent hint.
+    // Without the health-data consent the detail is not read at all (#351): a consent hint, no activity data, and
+    // still the deletion (#516).
     const other = await seedFixtureActivity(user, { withStream: false, title: 'Hidden after withdrawal' });
+    await call(user, 'PUT', `/activities/${other}/share`, {});
     await call(user, 'PUT', '/me/consents/health_data', { granted: false, source: 'web' });
     await page.goto(`${origin}/endurance/${other}`);
-    await page.getByRole('heading', { level: 1, name: 'Something went wrong' }).waitFor();
+    await page.getByText('this activity is hidden', { exact: false }).waitFor();
     expect(await page.getByText('Hidden after withdrawal').count()).toBe(0);
+    await page.getByRole('button', { name: 'Revoke link' }).click();
+    await page.getByRole('status').filter({ hasText: 'Share link revoked.' }).waitFor();
+    await page.getByRole('button', { name: 'Delete activity…' }).click();
+    await page.getByRole('button', { name: 'Delete activity', exact: true }).click();
+    await page.waitForURL(`${origin}/endurance`);
+    await page.getByRole('region', { name: 'Your activities' }).getByText('No activities stored.').waitFor();
 
     expect(errors).toEqual([]);
     await close();

@@ -4,7 +4,7 @@ import type { Outcome, StrengthError } from './outcome';
 import { getExerciseDetail, searchExercises } from './exercises.functions';
 import { getProgress } from './progress.functions';
 import { getRoutineDetail, getRoutineOverview } from './routines.functions';
-import { getWorkoutDetail, getWorkoutPage } from './workouts.functions';
+import { getWorkoutDetail, getWorkoutIndexPage, getWorkoutPage } from './workouts.functions';
 
 /**
  * A read's answer for a page: the data, `not_found`, or what `useAccountGuard` follows (null when signed out,
@@ -18,6 +18,16 @@ export async function read<T>(call: Promise<Outcome<T>>): Promise<Read<T>> {
   if (outcome.error === 'signed_out') return null;
   if (outcome.error === 'account_changed' || outcome.error === 'not_found') return outcome.error;
   throw new Error(`Strength API ${outcome.error}`);
+}
+
+/**
+ * A health-data read's answer: like `read`, plus `consent_required` when the user hasn't agreed to the processing of
+ * health data, so the page can say so instead of failing.
+ */
+export async function readHealth<T>(call: Promise<Outcome<T>>): Promise<Read<T> | 'consent_required'> {
+  const outcome = await call;
+  if (!outcome.ok && outcome.error === 'consent_required') return 'consent_required';
+  return read(Promise.resolve(outcome));
 }
 
 /** A failed server function call (network, refused input) counts as `unavailable`. */
@@ -80,7 +90,7 @@ export const workoutPagesQuery = (userId: string) =>
   infiniteQueryOptions({
     queryKey: ['workouts', userId, 'pages'],
     queryFn: ({ pageParam }) =>
-      read(getWorkoutPage({ data: { userId, ...(pageParam !== undefined && { offset: pageParam }) } })),
+      readHealth(getWorkoutPage({ data: { userId, ...(pageParam !== undefined && { offset: pageParam }) } })),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (last) =>
       typeof last === 'object' && last !== null ? (last.nextOffset ?? undefined) : undefined,
@@ -89,12 +99,23 @@ export const workoutPagesQuery = (userId: string) =>
 export const workoutQuery = (userId: string, id: string) =>
   queryOptions({
     queryKey: ['workouts', userId, 'detail', id],
-    queryFn: () => read(getWorkoutDetail({ data: { userId, id } })),
+    queryFn: () => readHealth(getWorkoutDetail({ data: { userId, id } })),
+  });
+
+/** The index (ids and start times), page by page: what the history lists without the health-data consent. */
+export const workoutIndexQuery = (userId: string) =>
+  infiniteQueryOptions({
+    queryKey: ['workouts', userId, 'index'],
+    queryFn: ({ pageParam }) =>
+      read(getWorkoutIndexPage({ data: { userId, ...(pageParam !== undefined && { offset: pageParam }) } })),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (last) =>
+      typeof last === 'object' && last !== null ? (last.nextOffset ?? undefined) : undefined,
   });
 
 /** An exercise's per-workout bests and records; under `workouts`, so logging or deleting a workout refreshes it. */
 export const exerciseProgressQuery = (userId: string, exerciseId: string) =>
   queryOptions({
     queryKey: ['workouts', userId, 'progress', exerciseId],
-    queryFn: () => read(getProgress({ data: { userId, id: exerciseId } })),
+    queryFn: () => readHealth(getProgress({ data: { userId, id: exerciseId } })),
   });

@@ -792,7 +792,8 @@ describe.skipIf(stack === undefined)('onboarding and consent', () => {
     await page.reload();
     expect(await states('Processing of your health data')).toBe('Not given');
     expect(await states('AI training analysis and coach')).toBe('Given');
-    expect(await page.getByLabel('Height (cm)').inputValue()).toBe('171.5');
+    // Without the consent the API hides the stored height (#516); leaving the field empty doesn't clear it.
+    expect(await page.getByLabel('Height (cm)').inputValue()).toBe('');
     // Done once: onboarding now sends the user on to the profile.
     await page.goto(`${origin}/onboarding`);
     await page.waitForURL(`${origin}/profile`);

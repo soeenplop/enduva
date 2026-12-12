@@ -11,7 +11,7 @@ import { LoadError, useAccountGuard } from '../activities/ui';
 import { card, Field, primaryButton, secondaryButton, selectControl, useHydrated } from '../components/form';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { formatDay, writeErrorText } from './DiaryUi';
+import { ConsentRequired, formatDay, writeErrorText } from './DiaryUi';
 import { addMedication, removeMedication, saveMedication } from './medication.functions';
 import { EFFECT_RANGES, endedOn, type MedicationForm, medicationForm, medicationPayload } from './medication';
 import { loaded, medicationsQuery } from './queries';
@@ -82,6 +82,7 @@ export function MedicationSection({ userId, today }: Readonly<{ userId: string; 
 
   let list;
   if (query.isError) list = <LoadError message={m.medication_error()} onRetry={() => void query.refetch()} />;
+  else if (query.data === 'consent_required') list = <ConsentRequired text={m.medication_consent()} />;
   else if (periods === undefined) list = <p className="text-muted">{m.foods_loading()}</p>;
   else if (periods.length === 0) list = <p className="text-muted">{m.medication_empty()}</p>;
   else
