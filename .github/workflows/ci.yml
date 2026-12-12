@@ -172,6 +172,12 @@ jobs:
           if [ "$E2E_WEB" = true ]; then filters+=(--filter=@enduva/web --filter=@enduva/api); fi
           if [ "$E2E_LANDING" = true ]; then filters+=(--filter=@enduva/landing); fi
           pnpm turbo run test:e2e "${filters[@]}"
+      # The default local stack uses Cloudflare's always-pass Turnstile secret, which accepts every token (#145).
+      # Restarting it sequentially with the always-fail secret verifies server-side token rejection without running two
+      # Supabase stacks on the same ports.
+      - name: Captcha rejection E2E (Turnstile always-fail secret)
+        if: env.E2E_WEB == 'true'
+        run: pnpm --filter @enduva/web test:e2e:captcha-fail --replace-running
 
   # Isolated bootstrap check (0.12b): a fresh local Supabase stack applies every migration from scratch (plus the
   # synthetic seed), then the cross-tenant suite and the rest of the database integration tests run against it.

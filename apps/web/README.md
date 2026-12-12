@@ -14,6 +14,7 @@ In this directory:
 | `pnpm build` | [`scripts/build.mjs`](scripts/build.mjs): `vite build`, then the same route-tree and Paraglide identity check as the landing page ([`apps/landing/README.md`](../landing/README.md#identity-check)) |
 | `pnpm dev` | Vite dev server (talks to the local API at `http://127.0.0.1:3000` unless `ENDUVA_API_URL` is set) |
 | `pnpm test:e2e` | Browser tests in `e2e/` against `vite preview` of the build (see E2E) |
+| `pnpm test:e2e:captcha-fail` | Server-side captcha rejection E2E against a local Auth stack with Turnstile's always-fail test secret |
 | `pnpm test` | Vitest. Turbo builds first: `test/ssr*.test.ts` render through the production SSR bundle |
 
 `dist/server/server.js` exports the SSR fetch handler. The production build bundles its dependencies into it
@@ -198,8 +199,9 @@ tests can never reach another server. The landing page's reflow check lives in [
 - the local-only sign-out notice shows on home even with an active login;
 - a sign-out request that gets no answer is reported, and a retry signs out;
 - captcha: the stack refuses valid credentials without a token (`captcha_failed`), and the web server forwards the
-  widget's token (the answer is the credentials error, not a captcha rejection). Cloudflare's
-  test secret accepts any token, so a *rejected* token can't be produced locally;
+  widget's token (the answer is the credentials error, not a captcha rejection). [`e2e/captcha-rejection.test.ts`](e2e/captcha-rejection.test.ts)
+  (`pnpm test:e2e:captcha-fail`) runs a separate pass with Cloudflare's always-fail test secret and asserts that valid
+  credentials with a non-empty token are rejected server-side and issue no session cookie;
 - **SSR isolation with real sessions:** two users request `/profile` at once and each page shows only that user's
   email and name from `GET /v1/me` (fails with a module-level `QueryClient`); the server-rendered form posts and its
   Save button is disabled until hydration.
