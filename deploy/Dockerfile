@@ -36,8 +36,10 @@ FROM deps AS web-build
 # package.json in the image, so an image scan can't see them: sbom/web.cdx.json lists the web app's production
 # dependency closure from the lockfile plus the build-time packages whose generated or injected code ships
 # (Paraglide, Tailwind CSS, …; apps/web/scripts/sbom.mjs), and the SBOM scanner of the image attestation reads
-# it from the image as well.
-RUN pnpm turbo run build --filter=@enduva/web \
+# it from the image as well. ENDUVA_COMMIT (the commit being built, from .github/workflows/images.yml) is the
+# version the in-app "About" shows; without it, the page says "development build".
+ARG ENDUVA_COMMIT=""
+RUN VITE_ENDUVA_COMMIT="$ENDUVA_COMMIT" pnpm turbo run build --filter=@enduva/web \
  && mkdir -p /out/node_modules /out/sbom \
  && pnpm --filter=@enduva/web sbom --prod --lockfile-only --sbom-format cyclonedx --sbom-type application \
       > /tmp/web-prod.cdx.json \
