@@ -27,6 +27,7 @@ import { sql } from 'drizzle-orm';
 
 import { RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
+import { reopenOrphanedSessions } from './completion.js';
 import { PlannedSessionsController } from './planned-sessions.controller.js';
 import { insertSessions, readPlans, readSession, readSessions } from './read.js';
 
@@ -135,6 +136,7 @@ export class PlansController {
 
   private async detail(tx: Transaction, id: string): Promise<TrainingPlanDetail> {
     const plan = await this.plan(tx, id);
+    await reopenOrphanedSessions(tx);
     return { ...plan, sessions: await readSessions(tx, sql`s.plan_id = ${id}`) };
   }
 }

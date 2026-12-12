@@ -56,15 +56,20 @@ are pure (`packages/domain/src/plan/matching.ts`):
 - **Ranking:** same day first, then the exact sport, then the session's routine (workouts), then the smallest relative
   deviation from the planned duration and distance, then the day's order.
 - **Manual links** (`PUT /v1/planned-sessions/{id}/completion`) win: any sport and day, they move the activity's link
-  from another session, and edits keep them. `DELETE …/completion` reopens the session.
-- **Concurrency:** all writers of a user's activities and workouts hold the sync lock (`app.sync_begin()`), and matching
-  locks the candidate sessions (`for update`). The manual link locks the activity or workout first, then the session, the
-  same order.
+  from another session, and edits keep them. Confirming an automatic link makes it manual. `DELETE …/completion`
+  reopens the session.
+- **Isolation:** matching runs in its own savepoint. A failure (e.g. a stored session it can't read) is reported with
+  safe fields only and rolled back alone; the sync mutation, import or Hevy batch that called it still commits. Reads of
+  sessions first reopen any session whose activity or workout is deleted or gone, so a failed unlink heals.
+- **Concurrency:** all writers of a user's activities and workouts hold the user's feed lock (`app.sync_begin()`) before
+  any row lock, and matching locks the candidate sessions (`for update`). Manual link and unlink take the feed lock
+  first too, then the activity or workout, then the session, so they never wait on a batched push in the other order.
 
 ### Access
 
 Owner-only RLS on both tables for `enduva_api` and `enduva_worker`. The worker reads them for the data export and may
-only update the completion columns and status (its jobs write activities and workouts). Both tables are exported and
+only update the completion columns and status, and a restrictive policy keeps it to linking and unlinking (a row it
+writes is linked, or open without a link). Both tables are exported and
 go with the account through the profile cascade. Plans need no consent: they hold no health data themselves.
 
 ## Consequences

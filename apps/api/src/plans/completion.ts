@@ -2,11 +2,16 @@ import type { Transaction } from '@enduva/db';
 import { type Completion, fitsSession, type MatchableSession, matchSession, matchWindow } from '@enduva/domain';
 import { sql } from 'drizzle-orm';
 
+import { captureError } from '../error-tracking.js';
+import { safeError } from '../logging/safe-error.js';
+
 // Completion matching (task 4.1, ADR-0009): runs in the transaction that writes an activity or strength workout,
 // wherever it is written (sync push, which file imports use too, the REST edit and delete, the Hevy sync), as the user
 // (API) or for the user (worker). A new one completes the best open session of an active plan on its local day or one
 // day before (`matchSession`); a deleted one reopens the session it completed; an edited one that no longer fits its
 // automatically linked session moves to a better one. Manual links stay until the user or a delete removes them.
+// Matching runs in its own savepoint and never fails the write: a session it left linked to a deleted activity or
+// workout is reopened on the next read (`reopenOrphanedSessions`).
 
 /** An activity or strength workout of the transaction's user. */
 export type CompletionRef = { readonly kind: 'activity' | 'workout'; readonly id: string };
@@ -22,6 +27,10 @@ export const REOPEN = sql`status = case when original_date is null then 'planned
 export async function unlinkCompletion(tx: Transaction, ref: CompletionRef): Promise<void> {
   await tx.execute(sql`update app.planned_sessions set ${REOPEN} where ${linkColumn(ref.kind)} = ${ref.id}`);
 }
+
+/** A number in the session's `targets`, or null: the database accepts any JSON object there. */
+const numberAt = (key: string) =>
+  sql`case when jsonb_typeof(s.targets -> ${key}) = 'number' then (s.targets ->> ${key})::float8 end`;
 
 type Loaded = Completion & { readonly deleted: boolean };
 
@@ -73,11 +82,43 @@ async function load(tx: Transaction, ref: CompletionRef): Promise<Loaded | undef
       };
 }
 
+/** Reported instead of a failed matching's own error, whose message may carry values: its fields only (`safeError`). */
+export class CompletionMatchingError extends Error {
+  constructor(readonly details: ReturnType<typeof safeError>) {
+    super(`completion matching failed: ${JSON.stringify(details)}`);
+    this.name = 'CompletionMatchingError';
+  }
+}
+
 /**
  * Brings the plan in line with a just written activity or workout: `created` is true for a new one (a first version),
- * the only time an unlinked one is matched, so a session the user unlinked isn't taken again by a later edit.
+ * the only time an unlinked one is matched, so a session the user unlinked isn't taken again by a later edit. Runs in a
+ * savepoint: a failure is reported and rolled back alone, so the write that called it still commits.
  */
 export async function refreshCompletion(tx: Transaction, ref: CompletionRef, created: boolean): Promise<void> {
+  try {
+    await tx.transaction((sp) => reconcile(sp, ref, created));
+  } catch (error) {
+    captureError(new CompletionMatchingError(safeError(error)));
+  }
+}
+
+/**
+ * Reopens the user's sessions whose completing activity or workout is deleted or gone: the recovery for an unlink that
+ * failed in `refreshCompletion`. Run before sessions are read.
+ */
+export async function reopenOrphanedSessions(tx: Transaction): Promise<void> {
+  await tx.execute(
+    sql`update app.planned_sessions s set ${REOPEN}
+        where s.user_id = app.current_user_id()
+          and (s.completed_activity_id is not null and not exists (
+                 select 1 from app.activities a where a.id = s.completed_activity_id and a.deleted_at is null)
+            or s.completed_workout_id is not null and not exists (
+                 select 1 from app.workouts w where w.id = s.completed_workout_id and w.deleted_at is null))`,
+  );
+}
+
+async function reconcile(tx: Transaction, ref: CompletionRef, created: boolean): Promise<void> {
   const item = await load(tx, ref);
   if (item === undefined) return;
   const { rows: linked } = await tx.execute<{ date: string; kind: string; sport: string | null; source: string }>(
@@ -97,8 +138,8 @@ export async function refreshCompletion(tx: Transaction, ref: CompletionRef, cre
   const window = matchWindow(item.localDate);
   const { rows: sessions } = await tx.execute<MatchableSession & Record<string, unknown>>(
     sql`select s.id, s.date::text as date, s.sort_order as "sortOrder", s.kind, s.sport, s.status,
-               false as linked, (s.targets ->> 'durationS')::float8 as "targetDurationS",
-               (s.targets ->> 'distanceM')::float8 as "targetDistanceM", s.routine_id as "routineId"
+               false as linked, ${numberAt('durationS')} as "targetDurationS",
+               ${numberAt('distanceM')} as "targetDistanceM", s.routine_id as "routineId"
         from app.planned_sessions s join app.training_plans p on p.id = s.plan_id
         where p.status = 'active' and s.date between ${window.from}::date and ${window.to}::date
           and s.status in ('planned', 'moved') and s.completed_activity_id is null and s.completed_workout_id is null

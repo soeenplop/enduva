@@ -16,7 +16,9 @@ import {
   TrainingPlanList,
   type WorkoutData,
 } from '@enduva/contracts';
+import { createDatabase, type Database } from '@enduva/db';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { activityData } from './activity-fixtures.js';
@@ -28,6 +30,7 @@ const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: plans e2e tests need `db:start` + `db:reset`');
 
+const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const NO_TARGETS = { durationS: null, distanceM: null, zone: null, workout: null };
 const session = (overrides: Partial<PlannedSessionData> = {}): PlannedSessionData => ({
   date: '2026-11-20',
@@ -70,10 +73,12 @@ const workoutData = (overrides: Partial<WorkoutData> = {}): WorkoutData => ({
 
 describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
   let app: NestExpressApplication;
+  let admin: Database;
   const created: string[] = [];
 
   beforeAll(async () => {
     if (auth === undefined) return;
+    admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
     app = await createTestApp(
       testEnv({
         DATABASE_URL: LOCAL_POOLER_URL,
@@ -87,6 +92,7 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
 
   afterAll(async () => {
     await app?.close();
+    await admin?.$client.end();
     await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
   });
 
@@ -444,5 +450,106 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
     expect(PlannedSession.parse(linked.body)).toMatchObject({ completedWorkoutId: second, completionSource: 'manual' });
     expect((await send(user, 'delete', `/v1/workouts/${second}`)).status).toBe(204);
     expect((await sessionOf(user, other!.id)).status).toBe('planned');
+  });
+  it('makes a confirmed automatic link manual, so a later edit keeps it', async () => {
+    const user = await newUser();
+    const detail = await createPlan(user, plan({ sessions: [session(), session({ sport: 'ride', sortOrder: 1 })] }));
+    const runSession = detail.sessions.find((s) => s.sport === 'run')!;
+    const rideSession = detail.sessions.find((s) => s.sport === 'ride')!;
+    const activityId = await pushActivity(user);
+    expect((await sessionOf(user, runSession.id)).completionSource).toBe('auto');
+
+    const confirmed = await send(user, 'put', `/v1/planned-sessions/${runSession.id}/completion`, {
+      activityId,
+      workoutId: null,
+    });
+    expect(PlannedSession.parse(confirmed.body)).toMatchObject({
+      completedActivityId: activityId,
+      completionSource: 'manual',
+    });
+
+    const etag = (await get(user, `/v1/activities/${activityId}`)).headers.etag as string;
+    const edit = await http(app)
+      .patch(`/v1/activities/${activityId}`)
+      .set('authorization', bearer(user))
+      .set('if-match', etag)
+      .send({ sport: 'ride' });
+    expect(edit.status).toBe(200);
+    expect(await sessionOf(user, runSession.id)).toMatchObject({ status: 'done', completedActivityId: activityId });
+    expect((await sessionOf(user, rideSession.id)).status).toBe('planned');
+  });
+
+  it('takes the user’s feed lock before a manual link locks any row', async () => {
+    const user = await newUser();
+    const detail = await createPlan(user, plan({ sessions: [session({ sport: 'ride' })] }));
+    const activityId = await pushActivity(user);
+    // Another writer of the user holds the feed lock, as a sync push does for its whole batch, and writes the activity
+    // after the link started: that must not wait for the link (a deadlock if the link had locked the activity first).
+    let started!: () => void;
+    const linkStarted = new Promise<void>((resolve) => (started = resolve));
+    let locked!: () => void;
+    const holding = new Promise<void>((resolve) => (locked = resolve));
+    let done = false;
+    const holder = admin.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: user.userId })}, true)`);
+      await tx.execute(sql`select app.sync_begin()`);
+      locked();
+      await linkStarted;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(done).toBe(false);
+      await tx.execute(sql`set local lock_timeout = '2s'`);
+      await tx.execute(sql`update app.activities set rpe = 5 where id = ${activityId}`);
+    });
+    await holding;
+    const linking = send(user, 'put', `/v1/planned-sessions/${detail.sessions[0]!.id}/completion`, {
+      activityId,
+      workoutId: null,
+    }).then((res) => {
+      done = true;
+      return res;
+    });
+    started();
+    await holder;
+    expect((await linking).status).toBe(200);
+  });
+
+  it('never fails a sync on a stored session matching can’t read, and reopens sessions a failed unlink left done', async () => {
+    const user = await newUser();
+    const detail = await createPlan(user, plan({ sessions: [session()] }));
+    // The database accepts any JSON object as targets: a nonnumeric duration in a stored session.
+    await admin.execute(
+      sql`insert into app.planned_sessions (user_id, plan_id, date, kind, sport, targets)
+          values (${user.userId}, ${detail.id}, '2026-11-20', 'endurance', 'run', '{"durationS": "long"}')`,
+    );
+    const activityId = await pushActivity(user);
+    const completed = await admin.execute<{ n: number }>(
+      sql`select count(*)::int as n from app.planned_sessions where completed_activity_id = ${activityId}`,
+    );
+    expect(completed.rows[0]!.n).toBe(1);
+
+    // An activity deleted while its session stayed linked (as if the unlink had failed): the next read reopens it.
+    const linkedId = (
+      await admin.execute<{ id: string }>(
+        sql`select id from app.planned_sessions where completed_activity_id = ${activityId}`,
+      )
+    ).rows[0]!.id;
+    await admin.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: user.userId })}, true)`);
+      await tx.execute(sql`update app.activities set deleted_at = now() where id = ${activityId}`);
+    });
+    expect(
+      (await admin.execute<{ status: string }>(sql`select status from app.planned_sessions where id = ${linkedId}`))
+        .rows[0]!.status,
+    ).toBe('done');
+    const calendar = await get(user, '/v1/planned-sessions').query({
+      from: '2026-11-20',
+      to: '2026-11-20',
+      planId: detail.id,
+    });
+    expect(calendar.status).toBe(200);
+    const after = await admin.execute<{ status: string; completed_activity_id: string | null }>(
+      sql`select status, completed_activity_id from app.planned_sessions where id = ${linkedId}`,
+    );
+    expect(after.rows[0]).toEqual({ status: 'planned', completed_activity_id: null });
   });
 });

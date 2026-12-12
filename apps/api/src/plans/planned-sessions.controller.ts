@@ -24,7 +24,7 @@ import { sql } from 'drizzle-orm';
 
 import { RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
-import { type CompletionRef, REOPEN, unlinkCompletion } from './completion.js';
+import { type CompletionRef, REOPEN, reopenOrphanedSessions, unlinkCompletion } from './completion.js';
 import { readSession, readSessions } from './read.js';
 
 const linked = (s: PlannedSession) => s.completedActivityId !== null || s.completedWorkoutId !== null;
@@ -41,6 +41,7 @@ export class PlannedSessionsController {
     const parsed = PlannedSessionListQuery.safeParse(query);
     if (!parsed.success) throw new ProblemException('bad_request');
     const { from, to, planId } = parsed.data;
+    await reopenOrphanedSessions(tx);
     const plan = planId === undefined ? sql`p.status = 'active'` : sql`s.plan_id = ${planId}`;
     return { items: await readSessions(tx, sql`${plan} and s.date between ${from}::date and ${to}::date`) };
   }
@@ -129,7 +130,10 @@ export class PlannedSessionsController {
     const { activityId, workoutId } = parsed.data;
     const ref: CompletionRef =
       activityId !== null ? { kind: 'activity', id: activityId } : { kind: 'workout', id: workoutId! };
-    // The activity or workout first, then the session: the order its own writes lock them in (refreshCompletion).
+    // The user's feed lock first, as sync push, the stream upload and the worker take it before any row (#583): a
+    // batched push holds the sessions it matched while it writes the next activity, so locking that activity here
+    // first could deadlock. It also serializes manual links that move completions between the same sessions.
+    await tx.execute(sql`select app.sync_begin()`);
     const table = sql.raw(ref.kind === 'activity' ? 'app.activities' : 'app.workouts');
     const { rows } = await tx.execute(
       sql`select 1 from ${table} where id = ${ref.id} and deleted_at is null for update`,
@@ -138,7 +142,12 @@ export class PlannedSessionsController {
     if (rows.length === 0) throw new ProblemException('not_found');
     if (session.kind !== (ref.kind === 'activity' ? 'endurance' : 'strength'))
       throw new ProblemException('bad_request');
-    if ((ref.kind === 'activity' ? session.completedActivityId : session.completedWorkoutId) === ref.id) return session;
+    if ((ref.kind === 'activity' ? session.completedActivityId : session.completedWorkoutId) === ref.id) {
+      // Confirming an automatic link makes it the user's, so a later edit of the activity no longer moves it.
+      if (session.completionSource !== 'manual')
+        await tx.execute(sql`update app.planned_sessions set completion_source = 'manual' where id = ${id}`);
+      return this.session(tx, id);
+    }
     await unlinkCompletion(tx, ref);
     await tx.execute(
       sql`update app.planned_sessions
@@ -153,6 +162,7 @@ export class PlannedSessionsController {
   @Delete(':id/completion')
   @Header('Cache-Control', 'no-store')
   async unlink(@RequestTx() tx: Transaction, @Param('id', new ParseUUIDPipe()) id: string): Promise<PlannedSession> {
+    await tx.execute(sql`select app.sync_begin()`);
     const session = await this.session(tx, id, true);
     if (!linked(session)) return session;
     await tx.execute(sql`update app.planned_sessions set ${REOPEN} where id = ${id}`);
@@ -161,6 +171,7 @@ export class PlannedSessionsController {
 
   /** The user's session, locked for the transaction with `lock`; `not_found` without one. */
   private async session(tx: Transaction, id: string, lock = false): Promise<PlannedSession> {
+    await reopenOrphanedSessions(tx);
     if (lock) await tx.execute(sql`select 1 from app.planned_sessions where id = ${id} for update`);
     const session = await readSession(tx, id);
     if (session === undefined) throw new ProblemException('not_found');
