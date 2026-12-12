@@ -87,6 +87,31 @@ describe('web app shell', () => {
     await close();
   });
 
+  it('shows the in-app About with the legal pages and the attributions (G1.2)', async () => {
+    const { page, errors, close } = await open({ locale: 'de-DE' });
+    await page.goto(`${origin}/about`);
+    expect(await heading(page)).toBe('Über Enduva');
+    // A local build has no commit to show.
+    expect(await page.locator('#about-build').textContent()).toBe('Entwicklungsversion');
+    for (const [name, path] of [
+      ['Datenschutzerklärung', 'privacy'],
+      ['Impressum', 'imprint'],
+      ['Nutzungsbedingungen', 'terms'],
+      ['KI- und Medizin-Hinweis', 'disclaimer'],
+      ['Datenquellen und Lizenzen', 'data-sources'],
+    ] as const) {
+      expect(await page.getByRole('link', { name, exact: true }).getAttribute('href')).toBe(
+        `https://enduva.de/de/${path}/`,
+      );
+    }
+    const text = (await page.locator('main').textContent()) ?? '';
+    expect(text).toContain('Bundeslebensmittelschlüssel (BLS) 4.0');
+    expect(text).toContain('© Open Food Facts contributors');
+    expect(text).toContain('© OpenMapTiles © OpenStreetMap contributors');
+    expect(errors).toEqual([]);
+    await close();
+  });
+
   it('hydrates in the locale the server chose, whatever the browser prefers', async () => {
     // The request says German (Accept-Language from the context locale), the browser's own preference is English.
     const { page, errors, close } = await open({ locale: 'de-DE' });
@@ -126,10 +151,8 @@ describe('web app shell', () => {
     await page.getByRole('dialog', { name: 'Menu' }).waitFor();
     expect(await menu.getAttribute('aria-expanded')).toBe('true');
     expect(await focusedInSheet()).toBe(true);
-    // The in-app "About" (G1.2): the data-sources page of the public site, in the page's language.
-    expect(await sheet.getByRole('link', { name: 'About & data sources' }).getAttribute('href')).toBe(
-      'https://enduva.de/en/data-sources/',
-    );
+    // The in-app "About" (G1.2), also signed out.
+    expect(await sheet.getByRole('link', { name: 'About & data sources' }).getAttribute('href')).toBe('/about');
     await page.keyboard.press('Escape');
     await sheet.waitFor({ state: 'hidden' });
     await expect.poll(() => menu.getAttribute('aria-expanded')).toBe('false');

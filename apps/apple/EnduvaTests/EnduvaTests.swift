@@ -71,13 +71,25 @@ struct EnduvaTests {
         #expect(HomeView.week(of: newYear) == 1 && HomeView.week(of: monday) == 49)
     }
 
-    /// G1.2: Settings → About links the website's data sources in the app's language, English otherwise.
+    /// G1.2: About links the website's data sources and legal pages in the app's language, English otherwise.
     @Test(arguments: [
-        ("de", "https://enduva.de/de/data-sources/"), ("en", "https://enduva.de/en/data-sources/"),
-        (nil, "https://enduva.de/en/data-sources/"),
+        (AboutLinks.SitePage.dataSources, "de" as String?, "https://enduva.de/de/data-sources/"),
+        (.dataSources, "en", "https://enduva.de/en/data-sources/"),
+        (.dataSources, nil, "https://enduva.de/en/data-sources/"),
+        (.privacy, "de", "https://enduva.de/de/privacy/"), (.imprint, "fr", "https://enduva.de/en/imprint/"),
+        (.terms, "en", "https://enduva.de/en/terms/"), (.disclaimer, "de", "https://enduva.de/de/disclaimer/"),
     ])
-    func theAboutLinkOpensTheDataSourcesInTheAppLanguage(language: String?, expected: String) {
-        #expect(ProfileView.dataSourcesURL(language: language).absoluteString == expected)
+    func theAboutLinksOpenTheSiteInTheAppLanguage(page: AboutLinks.SitePage, language: String?, expected: String) {
+        #expect(AboutLinks.site(page, language: language).absoluteString == expected)
+    }
+
+    /// G1.2: About shows the marketing version and the build number.
+    @Test(arguments: [
+        (["CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "12"] as [String: String]?, "0.1.0 (12)"),
+        (["CFBundleShortVersionString": "0.1.0"], "0.1.0"), (nil, "?"),
+    ])
+    func theAboutVersionShowsVersionAndBuild(info: [String: String]?, expected: String) {
+        #expect(AboutLinks.version(info: info) == expected)
     }
 
     /// #497: the height is shown in cm as entered, not converted to the locale's metres and rounded ("1,8 m").

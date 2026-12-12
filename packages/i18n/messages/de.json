@@ -1113,5 +1113,22 @@
   "overall_analysis_ai_consent": "Für eine neue Analyse brauchen wir deine Einwilligung zu „KI-Trainingsanalyse und Coach“.",
   "overall_analysis_health_consent": "Die Verarbeitung von Gesundheitsdaten ist aus, daher gibt es keine KI-Analyse.",
   "overall_analysis_quota": "Du hast das heutige Limit für KI-Analysen erreicht. Versuch es morgen wieder.",
-  "overall_analysis_request_error": "Die Analyse konnte nicht angefordert werden. Versuch es später noch einmal."
+  "overall_analysis_request_error": "Die Analyse konnte nicht angefordert werden. Versuch es später noch einmal.",
+  "about_title": "Über Enduva",
+  "about_lead": "Die Version der App, die rechtlichen Seiten und die Datenquellen, die Enduva nutzt.",
+  "about_version": "Version",
+  "about_version_dev": "Entwicklungsversion",
+  "about_legal_title": "Rechtliches",
+  "about_privacy": "Datenschutzerklärung",
+  "about_terms": "Nutzungsbedingungen",
+  "about_disclaimer": "KI- und Medizin-Hinweis",
+  "about_imprint": "Impressum",
+  "about_sources_title": "Datenquellen",
+  "about_sources_text": "Lebensmitteldaten und Karten stammen aus offenen Datensätzen, genannt so, wie ihre Lizenzen es verlangen:",
+  "about_maps": "Karten:",
+  "about_integrations": "Apple Health und Hevy bringen nur deine eigenen Daten mit, und erst, nachdem du sie verbindest.",
+  "about_software_title": "Software",
+  "about_software_text": "Der Quellcode von Enduva ist öffentlich unter der Elastic License 2.0.",
+  "about_notices": "Lizenzen und Hinweise zu Fremdmaterial",
+  "about_source_code": "Quellcode auf GitHub"
 }

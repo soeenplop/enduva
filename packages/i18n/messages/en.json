@@ -1113,5 +1113,22 @@
   "overall_analysis_ai_consent": "A new analysis needs your consent to “AI training analysis and coach”.",
   "overall_analysis_health_consent": "Health data processing is off, so there is no AI analysis.",
   "overall_analysis_quota": "You've reached today's limit for AI analyses. Try again tomorrow.",
-  "overall_analysis_request_error": "The analysis couldn't be requested. Try again later."
+  "overall_analysis_request_error": "The analysis couldn't be requested. Try again later.",
+  "about_title": "About Enduva",
+  "about_lead": "The version of the app, the legal pages and the data sources Enduva uses.",
+  "about_version": "Version",
+  "about_version_dev": "Development build",
+  "about_legal_title": "Legal",
+  "about_privacy": "Privacy policy",
+  "about_terms": "Terms of use",
+  "about_disclaimer": "AI and medical disclaimer",
+  "about_imprint": "Imprint",
+  "about_sources_title": "Data sources",
+  "about_sources_text": "Food data and maps come from open datasets, credited as their licences ask:",
+  "about_maps": "Maps:",
+  "about_integrations": "Apple Health and Hevy bring in only your own data, and only after you connect them.",
+  "about_software_title": "Software",
+  "about_software_text": "Enduva's source code is public under the Elastic License 2.0.",
+  "about_notices": "Third-party licences and notices",
+  "about_source_code": "Source code on GitHub"
 }

@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Profile and settings after the web settings screen ("Web · Konto · Einstellungen, Export & Löschung"), as cards:
 /// the profile (read-only here, edited in onboarding and on the web), devices, consents, data export (on the web),
-/// about and licences, sign-out and account deletion. `MainView` loads the profile and handles onboarding.
+/// about (legal pages, data sources and licences), sign-out and account deletion. `MainView` loads the profile and handles onboarding.
 struct ProfileView: View {
     @Environment(\.watchLink) private var watchLink
     let auth: AuthModel
@@ -42,14 +42,10 @@ struct ProfileView: View {
                 }
                 FjordCard(spacing: 12) {
                     CardTitle(text: "settings.about.title")
-                    Link(destination: Self.dataSourcesURL(language: Bundle.main.preferredLocalizations.first)) {
-                        SettingsRow(title: "settings.dataSources", systemImage: "arrow.up.right")
-                    }
-                    Divider().overlay(Palette.border)
                     NavigationLink {
-                        LicensesView()
+                        AboutView()
                     } label: {
-                        SettingsRow(title: "licenses.title", systemImage: "chevron.right")
+                        SettingsRow(title: "settings.about.open", systemImage: "chevron.right")
                     }
                 }
                 if let watchLink, watchLink.isSupported {
@@ -119,11 +115,6 @@ struct ProfileView: View {
             Text("settings.devices.text").font(.footnote).foregroundStyle(Palette.muted)
         }
         .font(.subheadline)
-    }
-
-    /// The landing page's data sources and attributions (G1.2) in the app's language: German or else English.
-    static func dataSourcesURL(language: String?) -> URL {
-        URL(string: "https://enduva.de/\(language == "de" ? "de" : "en")/data-sources/")!
     }
 
     @ViewBuilder

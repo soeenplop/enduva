@@ -1,6 +1,6 @@
 import type { MeUpdate } from '@enduva/api-client';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute, redirect } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { card, Field, formText, primaryButton, secondaryButton, selectControl, useHydrated } from '../components/form';
@@ -22,7 +22,6 @@ import { viewerQuery } from '../auth/queries';
 import { ConsentCards } from '../consent/ConsentCard';
 import { consentsQuery } from '../consent/queries';
 import { formGoals, GoalsField } from '../profile/GoalsField';
-import { dataSourcesUrl } from '../components/AppNav';
 import { PageHeader } from '../components/PageHeader';
 import { HevySection } from '../integrations/HevySection';
 import { PrivacyZonesSection } from '../shares/PrivacyZonesSection';
@@ -316,9 +315,9 @@ function DisplayAndPlan() {
           <dd className="text-body-md text-primary">{m.profile_plan_value()}</dd>
         </div>
       </dl>
-      <a href={dataSourcesUrl()} className="self-start text-label font-semibold text-primary underline">
+      <Link to="/about" className="self-start text-label font-semibold text-primary underline">
         {m.nav_about()}
-      </a>
+      </Link>
     </section>
   );
 }

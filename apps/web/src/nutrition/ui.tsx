@@ -1,5 +1,5 @@
 import type { FoodAttribution, FoodBasis, FoodNutrients, ServingUnit } from '@enduva/api-client';
-import { dataSourcesUrl } from '../components/AppNav';
+import { dataSourcesUrl } from '../about/links';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 

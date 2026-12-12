@@ -38,6 +38,7 @@
     },
     "@enduva/web#build": {
       "dependsOn": ["^build", "generate"],
+      "env": ["VITE_ENDUVA_COMMIT"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/i18n/messages/**", "$TURBO_ROOT$/assets/brand/final/web/**"],
       "outputs": ["dist/**"]
     },

@@ -148,6 +148,8 @@ jobs:
           target: ${{ matrix.image }}
           platforms: linux/amd64
           push: true
+          # The web app's in-app "About" shows the commit (deploy/Dockerfile); the other targets ignore it.
+          build-args: ENDUVA_COMMIT=${{ github.sha }}
           tags: ${{ env.IMAGE }}:sha-${{ github.sha }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
