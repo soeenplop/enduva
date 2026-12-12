@@ -174,7 +174,8 @@ async function refreshStale(
  * Rewrites the daily series up to the latest of `today`, the last session and the last stored day (a future-dated
  * session that moved or went away leaves its day behind, which goes back to its decayed values): from the day after
  * the latest stored day before `from`, seeded with its CTL and ATL; without one, at 0 from the first session
- * (ADR-0006), or from an earlier stored day that has to go back to zero (a deleted first session).
+ * (ADR-0006), or from an earlier stored day that has to go back to zero (a deleted first session). Unchanged days
+ * are not rewritten, so a request kept queued for a missing stream doesn't churn the series on every scan.
  */
 async function writeSeries(tx: Transaction, from: string, today: string): Promise<void> {
   const seed = (
@@ -217,12 +218,13 @@ async function writeSeries(tx: Transaction, from: string, today: string): Promis
     ...(seed === undefined ? {} : { seed: { ctl: seed.ctl, atl: seed.atl } }),
   });
   await tx.execute(
-    sql`insert into app.daily_training_load (user_id, date, load, ctl, atl, tsb)
+    sql`insert into app.daily_training_load as d (user_id, date, load, ctl, atl, tsb)
         select app.current_user_id(), r.date, r.load, r.ctl, r.atl, r.tsb
         from jsonb_to_recordset(${JSON.stringify(days)}::jsonb)
           as r(date date, load double precision, ctl double precision, atl double precision, tsb double precision)
         on conflict (user_id, date) do update
-          set load = excluded.load, ctl = excluded.ctl, atl = excluded.atl, tsb = excluded.tsb`,
+          set load = excluded.load, ctl = excluded.ctl, atl = excluded.atl, tsb = excluded.tsb
+          where (d.load, d.ctl, d.atl, d.tsb) is distinct from (excluded.load, excluded.ctl, excluded.atl, excluded.tsb)`,
   );
 }
 

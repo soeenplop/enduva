@@ -162,7 +162,8 @@ earlier revision's calculation as a newer revision, and the worker then re-check
 When a live activity's `activity_streams` row points to a missing Storage object (confirmed against the database after
 the miss), the worker emits a diagnostic warning (counts only in logs), leaves the stale load row untouched, refreshes
 the remaining sessions and series, and keeps the user's recompute request queued from the earliest affected day at the
-back of the queue so restoring or replacing the stream repairs the series on a later run.
+back of the queue so restoring or replacing the stream repairs the series on a later run. Unchanged days of the series
+are not rewritten, so such a request causes no write churn while it waits.
 
 ### Threshold auto-estimation (`user_thresholds.source = auto`)
 
