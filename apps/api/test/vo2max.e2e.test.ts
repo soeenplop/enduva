@@ -350,24 +350,21 @@ describe.skipIf(auth === undefined)('VO2max (e2e, local Supabase)', () => {
         pullReq = Promise.resolve(pullReqFn());
         void pullReq.catch(() => undefined);
 
-        // Both push and pull wait on the consent row lock; push already holds the sync_state lock first (ADR-0006).
+        // Both push and pull wait on the consent row lock.
         await expect
           .poll(async () => {
-            const { rows: waiting } = await admin.execute<{ waiting: number; holds_feed: boolean }>(
-              sql`with blocked as (
-                    select pid from pg_stat_activity
-                    where query like '%from app.consents%for share%'
-                      and ${withdrawPid} = any(pg_blocking_pids(pid))
-                  )
-                  select (select count(*)::int from blocked) as waiting,
-                         exists (select from pg_locks
-                                 where pid in (select pid from blocked)
-                                   and relation = 'app.sync_state'::regclass
-                                   and mode = 'RowExclusiveLock') as holds_feed`,
+            const { rows: waiting } = await admin.execute<{ waiting: number }>(
+              sql`select count(*)::int as waiting from pg_stat_activity
+                  where query like '%from app.consents%for share%'
+                    and ${withdrawPid} = any(pg_blocking_pids(pid))`,
             );
-            return waiting[0];
+            return waiting[0]!.waiting;
           })
-          .toEqual({ waiting: 2, holds_feed: true });
+          .toBe(2);
+        // Push took the user's feed row lock first and holds it while it waits (ADR-0004).
+        await expect(
+          admin.$client.query('select 1 from app.sync_state where user_id = $1 for update nowait', [user.userId]),
+        ).rejects.toMatchObject({ code: '55P03' });
       });
     } finally {
       await Promise.allSettled([pushReq, pullReq]);

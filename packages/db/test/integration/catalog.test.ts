@@ -723,12 +723,13 @@ describe('runtime role grants', () => {
     expect(rows).toEqual([]);
   });
 
-  it('leave no RLS policy for enduva_worker on a table it has no grant on', async () => {
+  it('leave no RLS policy for enduva_worker, by name or through PUBLIC, on a table it has no grant on', async () => {
     const rows = await query<{ table: string; policy: string }>(
       sql`select c.relname::text as table, p.polname::text as policy
           from pg_policy p join pg_class c on c.oid = p.polrelid
           where c.relnamespace = 'app'::regnamespace
-            and 'enduva_worker'::regrole::oid = any(p.polroles)
+            -- A policy for PUBLIC (role oid 0) applies to enduva_worker too.
+            and ('enduva_worker'::regrole::oid = any(p.polroles) or 0::oid = any(p.polroles))
             and not has_table_privilege('enduva_worker', c.oid, 'select, insert, update, delete')
             and not has_any_column_privilege('enduva_worker', c.oid, 'select, insert, update')
           order by 1, 2`,
