@@ -23,7 +23,8 @@ export async function saveProfileLocale(
   for (let attempt = 0; attempt < 2; attempt++) {
     if (profile === null) return true;
     if (profile.me.id !== userId) return false;
-    if (profile.me.locale === locale) return true;
+    // The same locale as the column default still has to be saved once, so the profile records it as chosen.
+    if (profile.me.locale === locale && profile.me.localeChosen) return true;
     const saved = await save({ data: { userId, etag: profile.etag, patch: { locale } } });
     if ('profile' in saved && saved.profile !== undefined)
       queryClient.setQueryData(profileQuery.queryKey, saved.profile);
