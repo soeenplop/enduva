@@ -145,12 +145,25 @@ about 1 % higher for CTL and 7 % higher for ATL. TSB uses the previous day's val
 from the next day. A day without sessions has load 0. Series start at 0 on the day of the first session unless seeded.
 Breakdowns by method and sport, plus the share that is estimated, are plain sums over a date range.
 
-Sync push and the recompute worker, including the workout backfill, lock the user's `sync_state` row before taking
-consent locks or locking any activity, workout, derived load or recompute queue row. Sync push uses `app.sync_begin()`
-([ADR-0004](0004-sync-protocol.md)). The worker locks the existing row without advancing the sequence and uses
-`app.sync_begin()` to initialize the feed if a threshold change queued work before the first synced write. The
-lock lasts through commit, so a sync edit cannot hold a session row while the worker holds its derived load or
-the user's queue row.
+Sync push, stream uploads (`PUT /v1/activities/:id/streams`) and the recompute worker, including the workout
+backfill, lock the user's `sync_state` row before taking consent locks or locking any activity, workout, derived load
+or recompute queue row. Sync push and uploads use `app.sync_begin()` ([ADR-0004](0004-sync-protocol.md)). The worker
+locks the existing row without advancing the sequence and uses `app.sync_begin()` to initialize the feed if a
+threshold change queued work before the first synced write. The lock lasts through commit, so a sync edit cannot hold
+a session row while the worker holds its derived load or the user's queue row, a push editing several activities
+cannot hold the queue row while waiting for an activity an upload holds `for share`, and concurrent recompute workers
+for the same user serialize on it (including workout backfills, which re-check their marker under the lock) so an
+older worker cannot overwrite `daily_training_load` with a calculation from before a newer worker's commit. An upload
+therefore waits for a running recompute of the same user, including its Storage reads, and vice versa.
+
+`refreshActivityLoad` still binds stream bytes to the `activity_streams.revision` read before fetching from Storage
+and checks that expected revision at write time, as a guard for any writer outside that order: it never stamps an
+earlier revision's calculation as a newer revision, and the worker then re-checks whether the row is still stale.
+When a live activity's `activity_streams` row points to a missing Storage object (confirmed against the database after
+the miss), the worker emits a diagnostic warning (counts only in logs), leaves the stale load row untouched, refreshes
+the remaining sessions and series, and keeps the user's recompute request queued from the earliest affected day at the
+back of the queue so restoring or replacing the stream repairs the series on a later run. Unchanged days of the series
+are not rewritten, so such a request causes no write churn while it waits.
 
 ### Threshold auto-estimation (`user_thresholds.source = auto`)
 

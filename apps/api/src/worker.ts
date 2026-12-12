@@ -257,10 +257,26 @@ if (streamStorage !== undefined) {
     if (running) return;
     running = true;
     try {
-      const users = await recomputePendingLoads(db, storage, (error) => {
-        logger.error({ err: safeError(error) }, "a user's training load recompute failed, retrying on the next run");
-        captureError(error);
-      });
+      // No user, activity or revision id in the log: counts only.
+      let missingStreams = 0;
+      const users = await recomputePendingLoads(
+        db,
+        storage,
+        (error) => {
+          logger.error({ err: safeError(error) }, "a user's training load recompute failed, retrying on the next run");
+          captureError(error);
+        },
+        {
+          onMissingStream: () => {
+            missingStreams++;
+          },
+        },
+      );
+      if (missingStreams > 0)
+        logger.warn(
+          { missingStreams },
+          'activity stream objects missing during training load recompute; keeping requests pending for recovery',
+        );
       if (users > 0) logger.info({ users }, 'training loads recomputed');
     } catch (error) {
       logger.error({ err: safeError(error) }, 'training load recompute failed, retrying on the next run');

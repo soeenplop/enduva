@@ -265,6 +265,9 @@ export class ActivitiesController {
     return withRequestUser(this.db, claims, async (tx) => {
       // Bounded, so the stream sweep's grace period always outlasts an upload that hasn't committed yet.
       await tx.execute(sql`select set_config('transaction_timeout', ${`${STREAM_UPLOAD_TX_TIMEOUT_MS}ms`}, true)`);
+      // The user's feed first, before the consent, the activity and the recompute queue, as sync push and the training
+      // load worker take it (ADR-0006): a push editing this activity and another one can't deadlock with the upload.
+      await tx.execute(sql`select app.sync_begin()`);
       await assertHealthDataConsent(tx);
       // Locked, so a delete waits until the stream row is written. The id is the stored one: canonical lower case,
       // whatever spelling the route had, so every key of the activity lives under one folder.
