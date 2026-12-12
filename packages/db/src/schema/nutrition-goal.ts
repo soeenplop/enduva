@@ -36,11 +36,10 @@ export const nutritionGoals = app.table(
     /** Days of the measured active energy's averaging window (today and the n − 1 before); used only for `measure`. */
     activeEnergyWindowDays: smallint('active_energy_window_days').notNull().default(7),
     /**
-     * Deprecated (#496): the pre-#496 mode, kept until the old API is gone and written by the new one from the
-     * activity source (estimate → off, measure → partial or full at share 1). Dropped in the contract step.
+     * Deprecated (#496): the pre-#496 mode. No longer written (#515); dropped once no API version writing it runs.
      */
-    dynamicMode: text('dynamic_mode', { enum: nutritionDynamicModes }).notNull(),
-    /** Deprecated (#496): the pre-#496 share, written as `active_energy_share`. Dropped in the contract step. */
+    dynamicMode: text('dynamic_mode', { enum: nutritionDynamicModes }),
+    /** Deprecated (#496): the pre-#496 share. No longer written (#515); dropped with `dynamic_mode`. */
     trainingEnergyFactor: doublePrecision('training_energy_factor'),
     /** Custom protein in g per kg body weight; null uses the default. */
     proteinGPerKg: doublePrecision('protein_g_per_kg'),

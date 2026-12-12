@@ -673,6 +673,20 @@
       "when": 1796919896949,
       "tag": "20261210162456_tighten_worker_read_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1797094558083,
+      "tag": "20261212165558_nutrition_goals_legacy_reconcile",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1797094568204,
+      "tag": "20261212165608_nutrition_goals_dynamic_mode_nullable",
+      "breakpoints": true
     }
   ]
 }
