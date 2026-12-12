@@ -834,6 +834,23 @@
         }
       }
     },
+    "activity.preview.consentRequired" : {
+      "comment" : "Activity detail: the route, charts and splits are hidden without the health-data consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Verarbeitung von Gesundheitsdaten ist aus, daher werden Route, Diagramme und Splits nicht angezeigt. Löschen kannst du die Aktivität weiterhin."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health data processing is off, so the route, charts and splits aren't shown. You can still delete the activity."
+          }
+        }
+      }
+    },
     "activity.preview.failed" : {
       "comment" : "Activity detail: the route, charts and splits couldn't be loaded from the server.",
       "localizations" : {
@@ -7014,6 +7031,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "On %1$@: fitness %2$lld, fatigue %3$lld, form %4$lld TSS points"
+          }
+        }
+      }
+    },
+    "trainingLoad.consentRequired" : {
+      "comment" : "Training load: hidden without the health-data consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Verarbeitung von Gesundheitsdaten ist aus, daher wird deine Trainingsbelastung nicht angezeigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health data processing is off, so your training load isn't shown."
           }
         }
       }

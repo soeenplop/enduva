@@ -10,6 +10,8 @@ struct ActivitySummaryView: View {
         case loading
         case loaded(ActivityStreamPreview?)
         case failed
+        /// No active `health_data` consent: the server hides the activity's streams.
+        case consentRequired
     }
 
     let activity: ActivityData
@@ -114,6 +116,8 @@ struct ActivitySummaryView: View {
             ProgressView().frame(maxWidth: .infinity)
         case .failed:
             Text("activity.preview.failed").font(.subheadline).foregroundStyle(Palette.muted)
+        case .consentRequired:
+            Text("activity.preview.consentRequired").font(.subheadline).foregroundStyle(Palette.muted)
         case .loaded(let streams):
             if let streams {
                 if streams.route.count >= 2 { RouteMapCard(route: streams.route) }
@@ -130,6 +134,8 @@ struct ActivitySummaryView: View {
         guard preview == .loading else { return }
         do {
             preview = .loaded(try await loadPreview())
+        } catch let error as ActivityDetailUnavailable where error.consentRequired {
+            preview = .consentRequired
         } catch {
             preview = .failed
         }
