@@ -1,13 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
 import { Icon, type IconName } from './icons';
-
-/** The public site (apps/landing/site.mjs → `siteOrigin`), which hosts the legal and data-sources pages. */
-const siteOrigin = 'https://enduva.de';
-
-/** The landing site's data-sources page (task G1.2) in the current language: the in-app "About". */
-export const dataSourcesUrl = () => `${siteOrigin}/${getLocale()}/data-sources/`;
 
 /** A navigation row of the Stitch web shell (sidebar and phone menu): `label-lg`, icon, 8 px radius. */
 export const navItem =
@@ -107,7 +100,19 @@ export function AccountSummary({ email }: Readonly<{ email: string }>) {
   );
 }
 
-/** The service status and the in-app "About" (the data sources and their licences, on the public site). */
+/** The in-app "About" (task G1.2): version, legal pages, attributions and licences. Signed in or not. */
+export function AboutLink() {
+  return (
+    <li>
+      <Link to="/about" className={footerItem} activeProps={navActive}>
+        <Icon name="info" size={18} />
+        {m.nav_about()}
+      </Link>
+    </li>
+  );
+}
+
+/** The service status and the in-app "About". */
 export function InfoLinks() {
   return (
     <>
@@ -117,12 +122,7 @@ export function InfoLinks() {
           {m.nav_status()}
         </Link>
       </li>
-      <li>
-        <a href={dataSourcesUrl()} className={footerItem}>
-          <Icon name="info" size={18} />
-          {m.nav_about()}
-        </a>
-      </li>
+      <AboutLink />
     </>
   );
 }

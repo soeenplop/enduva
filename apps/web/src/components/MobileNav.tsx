@@ -2,7 +2,7 @@ import { Link, useRouterState } from '@tanstack/react-router';
 import { type MouseEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { SignOut } from '../auth/useSignOut';
-import { AccountSummary, AppNavItems, dataSourcesUrl, footerItem, InfoLinks, navActive, navItem } from './AppNav';
+import { AboutLink, AccountSummary, AppNavItems, footerItem, InfoLinks, navActive, navItem } from './AppNav';
 import { BrandMark } from './BrandMark';
 import { Icon } from './icons';
 import { LanguageSwitch } from './LanguageSwitch';
@@ -133,18 +133,7 @@ export function MobileNav({ viewer, signOut }: Props) {
             <div className="flex flex-col gap-3 border-t border-border pt-4">
               {viewer && <AccountSummary email={viewer.email} />}
               <div>
-                <ul className="flex flex-col">
-                  {viewer ? (
-                    <InfoLinks />
-                  ) : (
-                    <li>
-                      <a href={dataSourcesUrl()} className={footerItem}>
-                        <Icon name="info" size={18} />
-                        {m.nav_about()}
-                      </a>
-                    </li>
-                  )}
-                </ul>
+                <ul className="flex flex-col">{viewer ? <InfoLinks /> : <AboutLink />}</ul>
                 <nav aria-label={m.account_label()}>
                   {viewer ? (
                     <button type="button" className={footerItem} disabled={signOut.pending} onClick={signOut.start}>
