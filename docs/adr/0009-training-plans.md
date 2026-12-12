@@ -1,0 +1,75 @@
+# ADR-0009: Training plans and completion matching
+
+- **Status:** Proposed (task 4.1, issue [#81](https://github.com/soeenplop/enduva/issues/81)). Becomes Accepted when
+  the PR merges under the normal merge rules ([`AGENTS.md` → Merging](../../AGENTS.md#merging), W12).
+- **Date:** 2026-12-12
+- **Decisions affected:** P18 ([`00-decisions.md`](../plan/00-decisions.md));
+  [`03-domain-model.md` → Plans & coach](../plan/03-domain-model.md#plans--coach) (`training_plans`, `planned_sessions`)
+
+## Context
+
+Phase 4 builds on one plans model: plan generation (4.2) writes plans, the calendar (4.3) moves and skips sessions,
+WorkoutKit (4.4) schedules structured endurance sessions on the Watch, and the weekly adaptation (4.5) compares planned
+with completed sessions. Task 4.1 needs a session to become done when the user records it, whichever way the
+activity or workout arrives: sync push (HealthKit, Watch, iPhone), FIT/GPX/TCX import (the worker, through the push
+path), the REST edit and delete, and the Hevy sync (the worker).
+
+## Decision
+
+### Model
+
+- `app.training_plans`: name, goal (free text), focus (`endurance`/`strength`/`hybrid`), status
+  (`active`/`completed`/`archived`), source (`manual`/`ai`), start and end date (inclusive, at most 366 days).
+- `app.planned_sessions`: plan, local day, order within the day, kind (`endurance`/`strength`/`rest`), sport (the
+  activity sport, endurance only), title, notes, `targets` (jsonb: duration, distance, heart-rate zone and an optional
+  structured workout of warm-up, interval blocks and cool-down that maps 1:1 to WorkoutKit's `CustomWorkout`), routine
+  id (strength; Hevy routines are imported as Enduva routines), status (`planned`/`done`/`skipped`/`moved`),
+  `original_date` (the day before the first move), the completing activity or workout and `completion_source`
+  (`auto`/`manual`).
+- At most one completion per session and one session per activity or workout (unique partial indexes). Activities and
+  workouts are referenced without a foreign key: they are soft-deleted and purged 90 days later, and the API unlinks the
+  session on the delete already.
+- `moved` means "moved and still to do". Moving an open session sets `original_date` once; moving it back to that day
+  makes it `planned` again. `planned` and `moved` are the open statuses.
+
+### Not synced
+
+Plans are REST resources (`/v1/plans`, `/v1/planned-sessions`), last write wins, like `/v1/nutrition/*`. They are
+written by the user and the server (generation, adaptation), rarely offline, and the calendar is a range query. If the
+Watch needs today's plan offline, WorkoutKit (4.4) puts the scheduled workout there. Making them synced entities later
+is possible: ids are UUIDs and every write already goes through few code paths.
+
+### Completion matching
+
+Matching runs in the transaction that writes the activity or workout, next to the training-load refresh
+(`refreshCompletion` in `apps/api/src/plans/completion.ts`), so every writer gets it and no job is needed. The rules
+are pure (`packages/domain/src/plan/matching.ts`):
+
+- **When:** a **new** activity or workout (its first version, or a new Hevy workout) is matched. A deleted one
+  reopens its session. An edit only re-checks an automatic link: if the activity no longer fits (other sport or day), the
+  session reopens and the activity is matched again. Edits never link an unlinked activity, so a session the user
+  unlinked isn't taken back by the next RPE change.
+- **Candidates:** open, unlinked sessions of `active` plans; an activity matches endurance sessions of the same sport
+  (pool and open-water swims count as one), a workout matches strength sessions; rest days never match. The session's
+  day is the activity's local start day (its own time zone) or **one day before** it: a missed session done the next
+  day still counts. Never a later day, so an extra session doesn't take the place of tomorrow's.
+- **Ranking:** same day first, then the exact sport, then the session's routine (workouts), then the smallest relative
+  deviation from the planned duration and distance, then the day's order.
+- **Manual links** (`PUT /v1/planned-sessions/{id}/completion`) win: any sport and day, they move the activity's link
+  from another session, and edits keep them. `DELETE …/completion` reopens the session.
+- **Concurrency:** all writers of a user's activities and workouts hold the sync lock (`app.sync_begin()`), and matching
+  locks the candidate sessions (`for update`). The manual link locks the activity or workout first, then the session, the
+  same order.
+
+### Access
+
+Owner-only RLS on both tables for `enduva_api` and `enduva_worker`. The worker reads them for the data export and may
+only update the completion columns and status (its jobs write activities and workouts). Both tables are exported and
+go with the account through the profile cascade. Plans need no consent: they hold no health data themselves.
+
+## Consequences
+
+- 4.2 writes `source = 'ai'` plans through the same tables; generation metadata (model, prompt version) is its own
+  addition. 4.4 adds the WorkoutKit schedule id. 4.5 reads planned vs. done sessions and `targets`.
+- A restored activity (sync `restore`) isn't matched again; the user links it by hand. Accepted as rare.
+- A workout matches when it is created, also while still in progress (the Watch creates it at the start).
