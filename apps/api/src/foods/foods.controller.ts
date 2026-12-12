@@ -9,11 +9,11 @@ import {
   FoodSource,
   normaliseBarcode,
 } from '@enduva/contracts';
-import type { Database, Transaction } from '@enduva/db';
+import type { Database, Transaction, VerifiedClaims } from '@enduva/db';
 import { type SQL, sql } from 'drizzle-orm';
 
 import { DATABASE } from '../db/database.js';
-import { type IdentifiedRequest, OwnTransactions, RequestTx, withRequestUser } from '../db/request-transaction.js';
+import { type IdentifiedRequest, OwnTransactions, withRequestUser } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
 import { FOOD_CATALOG_DATABASE } from './catalog-database.js';
 import { FOOD_DATASETS, findOffProduct, searchFoods, searchTermOf } from './datasets.js';
@@ -27,9 +27,8 @@ const OFF_MAX_AGE_MS = 30 * 24 * 60 * 60_000;
 const localeOf = (requested: string | undefined) =>
   sql`coalesce(${requested ?? null}::text, (select p.locale from app.profiles p where p.user_id = app.current_user_id()), 'en')`;
 
-/** Resolve the profile locale on the user database before sending a query to the dedicated catalog. */
-async function resolveLocale(tx: Transaction, requested: string | undefined): Promise<SQL> {
-  if (requested !== undefined) return sql`${requested}::text`;
+/** The profile's locale, else English, read on the user database before a query goes to the dedicated catalog. */
+async function profileLocale(tx: Transaction): Promise<SQL> {
   const { rows } = await tx.execute<{ locale: string }>(sql`select ${localeOf(undefined)} as locale`);
   return sql`${rows[0]!.locale}::text`;
 }
@@ -46,18 +45,17 @@ export class FoodsController {
     @Inject(OFF_PRODUCTS) private readonly off: OffProducts,
   ) {}
 
+  /** Own short transactions: with a dedicated catalog, no user database connection is held across its query. */
   @Get()
+  @OwnTransactions()
   @Header('Cache-Control', 'no-store')
-  async search(@RequestTx() tx: Transaction, @Query() query: unknown): Promise<FoodSearchResult> {
+  async search(@Req() request: IdentifiedRequest, @Query() query: unknown): Promise<FoodSearchResult> {
+    const { claims } = request;
+    if (claims === undefined) throw new ProblemException('unauthorized');
     const parsed = FoodSearchQuery.safeParse(query);
     if (!parsed.success) throw new ProblemException('bad_request');
     const { q, locale, limit = DEFAULT_LIMIT } = parsed.data;
-    const items = await searchFoods(
-      this.catalog ?? tx,
-      searchTermOf(q),
-      this.catalog === undefined ? localeOf(locale) : await resolveLocale(tx, locale),
-      limit,
-    );
+    const items = await this.read(claims, locale, (tx, names) => searchFoods(tx, searchTermOf(q), names, limit));
     const sources = [...new Set(items.map((item) => item.source))];
     return { items, attributions: sources.map((source) => FOOD_ATTRIBUTIONS[source]) };
   }
@@ -77,18 +75,28 @@ export class FoodsController {
     const parsedSource = FoodSource.safeParse(source);
     const parsed = FoodQuery.safeParse(query);
     if (!parsedSource.success || !parsed.success || ref.length > 64) throw new ProblemException('bad_request');
-    const requested = parsed.data.locale;
-    const userRead = <T>(fn: (tx: Transaction) => Promise<T>) => withRequestUser(this.db, claims, fn);
-    const read = async <T>(fn: (tx: Transaction, locale: SQL) => Promise<T>): Promise<T> => {
-      const catalog = this.catalog;
-      if (catalog === undefined) return userRead((tx) => fn(tx, localeOf(requested)));
-      const locale = await userRead((tx) => resolveLocale(tx, requested));
-      return catalog.transaction((tx) => fn(tx, locale));
-    };
+    const read = <T>(fn: (tx: Transaction, locale: SQL) => Promise<T>) => this.read(claims, parsed.data.locale, fn);
     if (parsedSource.data === 'off') return this.lookUpBarcode(ref, claims.sub, read);
     const food = await read((tx, locale) => FOOD_DATASETS[parsedSource.data].find(tx, ref, locale));
     if (food === undefined) throw new ProblemException('not_found');
     return food;
+  }
+
+  /**
+   * Runs `fn` in a short transaction on the catalog: the dedicated catalog database if configured, else the user
+   * database. The names' locale is `requested`, else the profile's; the dedicated catalog reads the profile only when
+   * no locale was requested.
+   */
+  private async read<T>(
+    claims: VerifiedClaims,
+    requested: string | undefined,
+    fn: (tx: Transaction, locale: SQL) => Promise<T>,
+  ): Promise<T> {
+    const catalog = this.catalog;
+    if (catalog === undefined) return withRequestUser(this.db, claims, (tx) => fn(tx, localeOf(requested)));
+    const locale =
+      requested === undefined ? await withRequestUser(this.db, claims, profileLocale) : sql`${requested}::text`;
+    return catalog.transaction((tx) => fn(tx, locale));
   }
 
   /**
