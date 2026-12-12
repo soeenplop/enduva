@@ -11,7 +11,8 @@ import { safeError } from '../logging/safe-error.js';
 // day before (`matchSession`); a deleted one reopens the session it completed; an edited one that no longer fits its
 // automatically linked session moves to a better one. Manual links stay until the user or a delete removes them.
 // Matching runs in its own savepoint and never fails the write: a session it left linked to a deleted activity or
-// workout is reopened on the next read (`reopenOrphanedSessions`).
+// workout reads as reopened (`sessionColumns`) and is reopened for good by the next session edit
+// (`reopenOrphanedSessions`).
 
 /** An activity or strength workout of the transaction's user. */
 export type CompletionRef = { readonly kind: 'activity' | 'workout'; readonly id: string };
@@ -105,9 +106,12 @@ export async function refreshCompletion(tx: Transaction, ref: CompletionRef, cre
 
 /**
  * Reopens the user's sessions whose completing activity or workout is deleted or gone: the recovery for an unlink that
- * failed in `refreshCompletion`. Run before sessions are read.
+ * failed in `refreshCompletion`. Takes the user's feed lock first, before any session row, like every writer of
+ * activities, workouts and their links (ADR-0009 → Concurrency); call it before the edit locks a session. Reads don't
+ * write: they show such a session reopened.
  */
 export async function reopenOrphanedSessions(tx: Transaction): Promise<void> {
+  await tx.execute(sql`select app.sync_begin()`);
   await tx.execute(
     sql`update app.planned_sessions s set ${REOPEN}
         where s.user_id = app.current_user_id()

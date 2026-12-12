@@ -27,7 +27,6 @@ import { sql } from 'drizzle-orm';
 
 import { RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
-import { reopenOrphanedSessions } from './completion.js';
 import { PlannedSessionsController } from './planned-sessions.controller.js';
 import { insertSessions, readPlans, readSession, readSessions } from './read.js';
 
@@ -100,6 +99,8 @@ export class PlansController {
   @HttpCode(204)
   @Header('Cache-Control', 'no-store')
   async remove(@RequestTx() tx: Transaction, @Param('id', new ParseUUIDPipe()) id: string): Promise<void> {
+    // Deleting the plan locks all its sessions: the feed lock first, as matching in a sync batch holds sessions too.
+    await tx.execute(sql`select app.sync_begin()`);
     const { rowCount } = await tx.execute(
       sql`delete from app.training_plans where id = ${id} and user_id = app.current_user_id()`,
     );
@@ -136,7 +137,6 @@ export class PlansController {
 
   private async detail(tx: Transaction, id: string): Promise<TrainingPlanDetail> {
     const plan = await this.plan(tx, id);
-    await reopenOrphanedSessions(tx);
     return { ...plan, sessions: await readSessions(tx, sql`s.plan_id = ${id}`) };
   }
 }

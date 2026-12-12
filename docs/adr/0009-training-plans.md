@@ -59,11 +59,13 @@ are pure (`packages/domain/src/plan/matching.ts`):
   from another session, and edits keep them. Confirming an automatic link makes it manual. `DELETE …/completion`
   reopens the session.
 - **Isolation:** matching runs in its own savepoint. A failure (e.g. a stored session it can't read) is reported with
-  safe fields only and rolled back alone; the sync mutation, import or Hevy batch that called it still commits. Reads of
-  sessions first reopen any session whose activity or workout is deleted or gone, so a failed unlink heals.
+  safe fields only and rolled back alone; the sync mutation, import or Hevy batch that called it still commits. A session
+  left linked to a deleted or gone activity or workout (a failed unlink) reads as reopened; reads take no locks and write
+  nothing. The next session edit (PATCH, link, unlink) stores the reopening, under the feed lock.
 - **Concurrency:** all writers of a user's activities and workouts hold the user's feed lock (`app.sync_begin()`) before
   any row lock, and matching locks the candidate sessions (`for update`). Manual link and unlink take the feed lock
   first too, then the activity or workout, then the session, so they never wait on a batched push in the other order.
+  So do the session edit (before its orphan recovery) and the plan delete (its cascade locks all the plan's sessions).
 
 ### Access
 

@@ -9,11 +9,23 @@ const iso = (column: string) => sql.raw(`to_char(${column} at time zone 'UTC', '
 const planColumns = sql`p.id, p.name, p.goal, p.focus, p.status, p.source, p.start_date::text as "startDate",
   p.end_date::text as "endDate", ${iso('p.created_at')} as "createdAt", ${iso('p.updated_at')} as "updatedAt"`;
 
+/**
+ * A session's columns over `s` and `o` (`orphanOf`). A session whose completing activity or workout is deleted or gone
+ * (an unlink that failed, ADR-0009 → Isolation) reads as reopened; the next session edit stores that.
+ */
 const sessionColumns = sql`s.id, s.plan_id as "planId", s.date::text as date, s.original_date::text as "originalDate",
-  s.sort_order as "sortOrder", s.kind, s.sport, s.title, s.notes, s.targets, s.routine_id as "routineId", s.status,
-  s.completed_activity_id as "completedActivityId", s.completed_workout_id as "completedWorkoutId",
-  s.completion_source as "completionSource", ${iso('s.created_at')} as "createdAt",
-  ${iso('s.updated_at')} as "updatedAt"`;
+  s.sort_order as "sortOrder", s.kind, s.sport, s.title, s.notes, s.targets, s.routine_id as "routineId",
+  case when o.orphan then case when s.original_date is null then 'planned' else 'moved' end else s.status end as status,
+  case when o.orphan then null else s.completed_activity_id end as "completedActivityId",
+  case when o.orphan then null else s.completed_workout_id end as "completedWorkoutId",
+  case when o.orphan then null else s.completion_source end as "completionSource",
+  ${iso('s.created_at')} as "createdAt", ${iso('s.updated_at')} as "updatedAt"`;
+
+const orphanOf = sql`cross join lateral (select
+  s.completed_activity_id is not null and not exists (
+    select 1 from app.activities a where a.id = s.completed_activity_id and a.deleted_at is null)
+  or s.completed_workout_id is not null and not exists (
+    select 1 from app.workouts w where w.id = s.completed_workout_id and w.deleted_at is null) as orphan) o`;
 
 /** The user's plans matching `where` (over `p`), newest start first. */
 export async function readPlans(tx: Transaction, where: SQL = sql`true`): Promise<TrainingPlan[]> {
@@ -28,7 +40,7 @@ export async function readPlans(tx: Transaction, where: SQL = sql`true`): Promis
 /** The user's sessions matching `where` (over `s` and its plan `p`), by day, then order. */
 export async function readSessions(tx: Transaction, where: SQL): Promise<PlannedSession[]> {
   const { rows } = await tx.execute<PlannedSession>(
-    sql`select ${sessionColumns} from app.planned_sessions s join app.training_plans p on p.id = s.plan_id
+    sql`select ${sessionColumns} from app.planned_sessions s join app.training_plans p on p.id = s.plan_id ${orphanOf}
         where s.user_id = app.current_user_id() and ${where}
         order by s.date, s.sort_order, s.created_at, s.id`,
   );

@@ -41,7 +41,6 @@ export class PlannedSessionsController {
     const parsed = PlannedSessionListQuery.safeParse(query);
     if (!parsed.success) throw new ProblemException('bad_request');
     const { from, to, planId } = parsed.data;
-    await reopenOrphanedSessions(tx);
     const plan = planId === undefined ? sql`p.status = 'active'` : sql`s.plan_id = ${planId}`;
     return { items: await readSessions(tx, sql`${plan} and s.date between ${from}::date and ${to}::date`) };
   }
@@ -65,6 +64,7 @@ export class PlannedSessionsController {
   ): Promise<PlannedSession> {
     const parsed = PlannedSessionUpdate.safeParse(body);
     if (!parsed.success) throw new ProblemException('bad_request');
+    await reopenOrphanedSessions(tx);
     const current = await this.session(tx, id, true);
     const u = parsed.data;
     const date = u.date ?? current.date;
@@ -133,7 +133,7 @@ export class PlannedSessionsController {
     // The user's feed lock first, as sync push, the stream upload and the worker take it before any row (#583): a
     // batched push holds the sessions it matched while it writes the next activity, so locking that activity here
     // first could deadlock. It also serializes manual links that move completions between the same sessions.
-    await tx.execute(sql`select app.sync_begin()`);
+    await reopenOrphanedSessions(tx);
     const table = sql.raw(ref.kind === 'activity' ? 'app.activities' : 'app.workouts');
     const { rows } = await tx.execute(
       sql`select 1 from ${table} where id = ${ref.id} and deleted_at is null for update`,
@@ -162,7 +162,7 @@ export class PlannedSessionsController {
   @Delete(':id/completion')
   @Header('Cache-Control', 'no-store')
   async unlink(@RequestTx() tx: Transaction, @Param('id', new ParseUUIDPipe()) id: string): Promise<PlannedSession> {
-    await tx.execute(sql`select app.sync_begin()`);
+    await reopenOrphanedSessions(tx);
     const session = await this.session(tx, id, true);
     if (!linked(session)) return session;
     await tx.execute(sql`update app.planned_sessions set ${REOPEN} where id = ${id}`);
@@ -171,7 +171,6 @@ export class PlannedSessionsController {
 
   /** The user's session, locked for the transaction with `lock`; `not_found` without one. */
   private async session(tx: Transaction, id: string, lock = false): Promise<PlannedSession> {
-    await reopenOrphanedSessions(tx);
     if (lock) await tx.execute(sql`select 1 from app.planned_sessions where id = ${id} for update`);
     const session = await readSession(tx, id);
     if (session === undefined) throw new ProblemException('not_found');

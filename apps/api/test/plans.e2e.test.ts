@@ -527,7 +527,8 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
     );
     expect(completed.rows[0]!.n).toBe(1);
 
-    // An activity deleted while its session stayed linked (as if the unlink had failed): the next read reopens it.
+    // An activity deleted while its session stayed linked (as if the unlink had failed): reads show it reopened
+    // without writing or locking anything, and the next edit stores that under the feed lock.
     const linkedId = (
       await admin.execute<{ id: string }>(
         sql`select id from app.planned_sessions where completed_activity_id = ${activityId}`,
@@ -537,19 +538,53 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
       await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: user.userId })}, true)`);
       await tx.execute(sql`update app.activities set deleted_at = now() where id = ${activityId}`);
     });
-    expect(
-      (await admin.execute<{ status: string }>(sql`select status from app.planned_sessions where id = ${linkedId}`))
-        .rows[0]!.status,
-    ).toBe('done');
-    const calendar = await get(user, '/v1/planned-sessions').query({
-      from: '2026-11-20',
-      to: '2026-11-20',
-      planId: detail.id,
+    const stored = async () =>
+      (
+        await admin.execute<{ status: string; completed_activity_id: string | null }>(
+          sql`select status, completed_activity_id from app.planned_sessions where id = ${linkedId}`,
+        )
+      ).rows[0];
+    expect(await stored()).toEqual({ status: 'done', completed_activity_id: activityId });
+
+    // A sync batch of the user holds the feed lock and the orphaned session's row: reads still answer at once.
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let locked!: () => void;
+    const holding = new Promise<void>((resolve) => (locked = resolve));
+    const holder = admin.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: user.userId })}, true)`);
+      await tx.execute(sql`select app.sync_begin()`);
+      await tx.execute(sql`select 1 from app.planned_sessions where id = ${linkedId} for update`);
+      locked();
+      await released;
     });
-    expect(calendar.status).toBe(200);
-    const after = await admin.execute<{ status: string; completed_activity_id: string | null }>(
-      sql`select status, completed_activity_id from app.planned_sessions where id = ${linkedId}`,
-    );
-    expect(after.rows[0]).toEqual({ status: 'planned', completed_activity_id: null });
+    await holding;
+    let edited = false;
+    const edit = send(user, 'patch', `/v1/planned-sessions/${linkedId}`, { title: 'Easy' }).then((res) => {
+      edited = true;
+      return res;
+    });
+    try {
+      const calendar = await get(user, '/v1/planned-sessions').query({
+        from: '2026-11-20',
+        to: '2026-11-20',
+        planId: detail.id,
+      });
+      expect(calendar.status).toBe(200);
+      const shown = (
+        calendar.body as { items: { id: string; status: string; completedActivityId: string | null }[] }
+      ).items.find((s) => s.id === linkedId);
+      expect(shown).toMatchObject({ status: 'planned', completedActivityId: null, completionSource: null });
+      expect((await get(user, `/v1/planned-sessions/${linkedId}`)).body).toMatchObject({ status: 'planned' });
+      expect((await get(user, `/v1/plans/${detail.id}`)).status).toBe(200);
+      // The edit waits for the feed lock.
+      expect(edited).toBe(false);
+      expect(await stored()).toEqual({ status: 'done', completed_activity_id: activityId });
+    } finally {
+      release();
+      await holder;
+    }
+    expect((await edit).status).toBe(200);
+    expect(await stored()).toEqual({ status: 'planned', completed_activity_id: null });
   });
 });
