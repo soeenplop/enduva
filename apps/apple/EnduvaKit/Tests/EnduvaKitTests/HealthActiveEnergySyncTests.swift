@@ -121,8 +121,8 @@ private final class Gate: @unchecked Sendable {
         while await !uploader.isWaiting { await Task.yield() }
         await store.set([midnight("2027-01-15"): 410])
         let second = Task { await sync.run() }
-        // The second pass hasn't read yet: it waits for the first.
-        for _ in 0..<50 { await Task.yield() }
+        while await sync.pendingRuns < 2 { await Task.yield() }
+        // The second run is queued but hasn't read yet: it waits for the first.
         #expect(await store.asked.count == 7)
         await uploader.release()
         _ = await first.value

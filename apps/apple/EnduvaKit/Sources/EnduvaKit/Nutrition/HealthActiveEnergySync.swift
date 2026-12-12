@@ -67,6 +67,8 @@ public actor HealthActiveEnergySync {
     private var sent: [String: Double] = [:]
     /// The last pass queued or running; the next one starts after it.
     private var tail: Task<Int?, Never>?
+    /// Runs called and not yet finished, so tests can tell when a run is queued.
+    private(set) var pendingRuns = 0
 
     public init(
         store: any HealthActiveEnergyStoring, uploader: any ActiveEnergyUploading,
@@ -99,6 +101,8 @@ public actor HealthActiveEnergySync {
     /// sent; nil when it isn't allowed.
     @discardableResult
     public func run() async -> Int? {
+        pendingRuns += 1
+        defer { pendingRuns -= 1 }
         let previous = tail
         let next = Task {
             _ = await previous?.value
