@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 
 import { queueAnalysisOnIngest } from '../ai/training/analysis.js';
 import { hasActiveConsent } from '../consent/consent.js';
+import { refreshCompletion } from '../plans/completion.js';
 import type { SyncEntity } from '../sync/entity.js';
 import { refreshActivityLoad } from '../training-load/activity-load.js';
 
@@ -35,7 +36,8 @@ export const ACTIVITY_COLUMNS = {
 /**
  * The synced entity `activity` (ADR-0003, ADR-0004). Activity data is health data: creating, editing or restoring
  * one needs an active `health_data` consent (task 0.13a); a delete doesn't, so a user who withdrew it can still
- * remove their data. A written activity gets its training load (task 1.12b).
+ * remove their data. A written activity gets its training load (task 1.12b) and completes or reopens a planned session
+ * (task 4.1).
  */
 export const activityEntity: SyncEntity = {
   name: 'activity',
@@ -54,6 +56,7 @@ export const activityEntity: SyncEntity = {
       await tx.execute(sql`delete from app.activity_analyses where activity_id = ${row.id}`);
     }
     await refreshActivityLoad(tx, row.id);
+    await refreshCompletion(tx, { kind: 'activity', id: row.id }, row.version === 1);
   },
 };
 

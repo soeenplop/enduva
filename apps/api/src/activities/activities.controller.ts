@@ -45,6 +45,7 @@ import { type IdentifiedRequest, OwnTransactions, RequestTx, withRequestUser } f
 import { resourceEtag } from '../me/etag.js';
 import { ProblemException } from '../problem/problem.js';
 import type { Storage } from '../storage/storage.js';
+import { refreshCompletion } from '../plans/completion.js';
 import { refreshActivityLoad } from '../training-load/activity-load.js';
 import { ACTIVITY_COLUMNS } from './activity-entity.js';
 import { listPersonalRecords, loadHeartRateZones } from './records.js';
@@ -334,7 +335,10 @@ export class ActivitiesController {
                   returning to_jsonb(a) as row`,
             )
           ).rows[0]!.row;
-    if (changes.length > 0) await refreshActivityLoad(tx, row.id);
+    if (changes.length > 0) {
+      await refreshActivityLoad(tx, row.id);
+      await refreshCompletion(tx, { kind: 'activity', id: row.id }, false);
+    }
     const heartRateZones = await loadHeartRateZones(
       tx,
       this.storage,
@@ -361,5 +365,6 @@ export class ActivitiesController {
     await tx.execute(sql`delete from app.activity_shares where activity_id = ${id}`);
     await tx.execute(sql`delete from app.activity_analyses where activity_id = ${id}`);
     await refreshActivityLoad(tx, id);
+    await refreshCompletion(tx, { kind: 'activity', id }, false);
   }
 }

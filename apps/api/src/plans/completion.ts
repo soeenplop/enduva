@@ -1,0 +1,114 @@
+import type { Transaction } from '@enduva/db';
+import { type Completion, fitsSession, type MatchableSession, matchSession, matchWindow } from '@enduva/domain';
+import { sql } from 'drizzle-orm';
+
+// Completion matching (task 4.1, ADR-0009): runs in the transaction that writes an activity or strength workout,
+// wherever it is written (sync push, which file imports use too, the REST edit and delete, the Hevy sync), as the user
+// (API) or for the user (worker). A new one completes the best open session of an active plan on its local day or one
+// day before (`matchSession`); a deleted one reopens the session it completed; an edited one that no longer fits its
+// automatically linked session moves to a better one. Manual links stay until the user or a delete removes them.
+
+/** An activity or strength workout of the transaction's user. */
+export type CompletionRef = { readonly kind: 'activity' | 'workout'; readonly id: string };
+
+const linkColumn = (kind: CompletionRef['kind']) =>
+  sql.identifier(kind === 'activity' ? 'completed_activity_id' : 'completed_workout_id');
+
+/** A session without its link: open again, `moved` if it was moved. */
+export const REOPEN = sql`status = case when original_date is null then 'planned' else 'moved' end,
+  completed_activity_id = null, completed_workout_id = null, completion_source = null`;
+
+/** Reopens the session `ref` completed, if any. */
+export async function unlinkCompletion(tx: Transaction, ref: CompletionRef): Promise<void> {
+  await tx.execute(sql`update app.planned_sessions set ${REOPEN} where ${linkColumn(ref.kind)} = ${ref.id}`);
+}
+
+type Loaded = Completion & { readonly deleted: boolean };
+
+async function load(tx: Transaction, ref: CompletionRef): Promise<Loaded | undefined> {
+  if (ref.kind === 'activity') {
+    const { rows } = await tx.execute<{
+      sport: string;
+      local_date: string;
+      duration_s: number;
+      distance_m: number | null;
+      deleted: boolean;
+    }>(
+      sql`select sport, app.local_date(started_at, time_zone)::text as local_date, duration_s, distance_m,
+                 deleted_at is not null as deleted
+          from app.activities where id = ${ref.id}`,
+    );
+    const a = rows[0];
+    return a === undefined
+      ? undefined
+      : {
+          kind: 'activity',
+          sport: a.sport,
+          localDate: a.local_date,
+          durationS: a.duration_s,
+          distanceM: a.distance_m,
+          deleted: a.deleted,
+        };
+  }
+  const { rows } = await tx.execute<{
+    local_date: string;
+    duration_s: number | null;
+    routine_id: string | null;
+    deleted: boolean;
+  }>(
+    sql`select app.local_date(started_at, time_zone)::text as local_date,
+               extract(epoch from ended_at - started_at)::float8 as duration_s, routine_id,
+               deleted_at is not null as deleted
+        from app.workouts where id = ${ref.id}`,
+  );
+  const w = rows[0];
+  return w === undefined
+    ? undefined
+    : {
+        kind: 'workout',
+        localDate: w.local_date,
+        durationS: w.duration_s,
+        routineId: w.routine_id,
+        deleted: w.deleted,
+      };
+}
+
+/**
+ * Brings the plan in line with a just written activity or workout: `created` is true for a new one (a first version),
+ * the only time an unlinked one is matched, so a session the user unlinked isn't taken again by a later edit.
+ */
+export async function refreshCompletion(tx: Transaction, ref: CompletionRef, created: boolean): Promise<void> {
+  const item = await load(tx, ref);
+  if (item === undefined) return;
+  const { rows: linked } = await tx.execute<{ date: string; kind: string; sport: string | null; source: string }>(
+    sql`select date::text as date, kind, sport, completion_source as source from app.planned_sessions
+        where ${linkColumn(ref.kind)} = ${ref.id}`,
+  );
+  const link = linked[0];
+  if (item.deleted) {
+    if (link !== undefined) await unlinkCompletion(tx, ref);
+    return;
+  }
+  if (link !== undefined) {
+    if (link.source === 'manual' || fitsSession(item, link)) return;
+    await unlinkCompletion(tx, ref);
+  } else if (!created) return;
+
+  const window = matchWindow(item.localDate);
+  const { rows: sessions } = await tx.execute<MatchableSession & Record<string, unknown>>(
+    sql`select s.id, s.date::text as date, s.sort_order as "sortOrder", s.kind, s.sport, s.status,
+               false as linked, (s.targets ->> 'durationS')::float8 as "targetDurationS",
+               (s.targets ->> 'distanceM')::float8 as "targetDistanceM", s.routine_id as "routineId"
+        from app.planned_sessions s join app.training_plans p on p.id = s.plan_id
+        where p.status = 'active' and s.date between ${window.from}::date and ${window.to}::date
+          and s.status in ('planned', 'moved') and s.completed_activity_id is null and s.completed_workout_id is null
+        for update of s`,
+  );
+  const sessionId = matchSession(item, sessions);
+  if (sessionId === undefined) return;
+  await tx.execute(
+    sql`update app.planned_sessions
+        set status = 'done', ${linkColumn(ref.kind)} = ${ref.id}, completion_source = 'auto'
+        where id = ${sessionId}`,
+  );
+}
