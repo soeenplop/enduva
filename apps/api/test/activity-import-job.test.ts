@@ -59,7 +59,8 @@ describe('handleImportJob', () => {
   });
 });
 
-it('deducts consent and import row lock waits and the download from the phase budgets', async () => {
+/** A run whose consent lock wait takes `consentWaitMs` and import row lock wait `rowWaitMs`; the download takes 12 s. */
+function slowLocks(consentWaitMs: number, rowWaitMs: number) {
   let now = 0;
   const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
   const execute = vi
@@ -70,11 +71,11 @@ it('deducts consent and import row lock waits and the download from the phase bu
     .mockResolvedValueOnce({})
     .mockResolvedValueOnce({ rows: [{ active: true }] })
     .mockImplementationOnce(async () => {
-      now += 270_000;
+      now += consentWaitMs;
       return { rows: [{}] };
     })
     .mockImplementationOnce(async () => {
-      now += 10_000;
+      now += rowWaitMs;
       return { rows: [{ status: 'parsing', time_zone: 'UTC' }] };
     });
   const workerTx = vi
@@ -84,22 +85,46 @@ it('deducts consent and import row lock waits and the download from the phase bu
     now += 12_000;
     return Uint8Array.of(1);
   });
+  const parse = vi.fn();
+  const run = () =>
+    runImport(
+      { db: {} as Database, storage: { download } as unknown as Storage, registry: new SyncRegistry([]), parse },
+      job(0).data,
+    );
+  const restore = () => {
+    workerTx.mockRestore();
+    clock.mockRestore();
+  };
+  return { execute, download, parse, run, restore };
+}
+
+it('deducts consent and import row lock waits and the download from the phase budgets', async () => {
+  const { execute, download, parse, run, restore } = slowLocks(270_000, 10_000);
   const parseTimeout = new ImportError('timeout');
-  const parse = vi.fn().mockRejectedValue(parseTimeout);
+  parse.mockRejectedValue(parseTimeout);
   const data = job(0).data;
 
   try {
-    await expect(
-      runImport(
-        { db: {} as Database, storage: { download } as unknown as Storage, registry: new SyncRegistry([]), parse },
-        data,
-      ),
-    ).rejects.toBe(parseTimeout);
+    await expect(run()).rejects.toBe(parseTimeout);
     expect(download).toHaveBeenCalledWith('activity-files', `${data.userId}/${data.importId}`, 19_000);
     expect(parse).toHaveBeenCalledWith(Uint8Array.of(1), { timeZone: 'UTC' }, { timeoutMs: 7_000 });
     expect(execute).toHaveBeenCalledTimes(7);
   } finally {
-    workerTx.mockRestore();
-    clock.mockRestore();
+    restore();
+  }
+});
+
+it('retries without downloading when the lock waits used up the budget', async () => {
+  // 300 s budget − 299.5 s of waits leaves less than the 1 s kept for cleanup.
+  const { execute, download, parse, run, restore } = slowLocks(280_000, 19_500);
+
+  try {
+    await expect(run()).rejects.toMatchObject({ code: 'internal_error' });
+    expect(download).not.toHaveBeenCalled();
+    expect(parse).not.toHaveBeenCalled();
+    // Nothing is recorded: the job boundary retries it.
+    expect(execute).toHaveBeenCalledTimes(7);
+  } finally {
+    restore();
   }
 });
