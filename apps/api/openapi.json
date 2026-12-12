@@ -16699,6 +16699,10 @@
               "en"
             ]
           },
+          "localeChosen": {
+            "type": "boolean",
+            "description": "Whether the user chose `locale` (a `PATCH` that set it). False while it is the default every profile starts with, so a client should not apply it as the user’s language"
+          },
           "timeZone": {
             "type": "string",
             "description": "IANA time zone, as ICU's canonical ID"
@@ -16732,6 +16736,7 @@
           "heightCm",
           "goals",
           "locale",
+          "localeChosen",
           "timeZone",
           "role",
           "onboardingCompletedAt",

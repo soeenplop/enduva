@@ -673,6 +673,20 @@
       "when": 1796919896949,
       "tag": "20261210162456_tighten_worker_read_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1797093925962,
+      "tag": "20261212164525_profile_locale_set_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1797093933757,
+      "tag": "20261212164533_profile_locale_set_at_backfill",
+      "breakpoints": true
     }
   ]
 }

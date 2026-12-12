@@ -3126,6 +3126,10 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/Me/locale`.
             public var locale: Components.Schemas.Me.localePayload
+            /// Whether the user chose `locale` (a `PATCH` that set it). False while it is the default every profile starts with, so a client should not apply it as the user’s language
+            ///
+            /// - Remark: Generated from `#/components/schemas/Me/localeChosen`.
+            public var localeChosen: Swift.Bool
             /// IANA time zone, as ICU's canonical ID
             ///
             /// - Remark: Generated from `#/components/schemas/Me/timeZone`.
@@ -3151,6 +3155,7 @@ extension Components {
             ///   - heightCm:
             ///   - goals:
             ///   - locale:
+            ///   - localeChosen: Whether the user chose `locale` (a `PATCH` that set it). False while it is the default every profile starts with, so a client should not apply it as the user’s language
             ///   - timeZone: IANA time zone, as ICU's canonical ID
             ///   - role:
             ///   - onboardingCompletedAt:
@@ -3163,6 +3168,7 @@ extension Components {
                 heightCm: Swift.Double? = nil,
                 goals: [Components.Schemas.ProfileGoal],
                 locale: Components.Schemas.Me.localePayload,
+                localeChosen: Swift.Bool,
                 timeZone: Swift.String,
                 role: Components.Schemas.Me.rolePayload,
                 onboardingCompletedAt: Foundation.Date? = nil,
@@ -3175,6 +3181,7 @@ extension Components {
                 self.heightCm = heightCm
                 self.goals = goals
                 self.locale = locale
+                self.localeChosen = localeChosen
                 self.timeZone = timeZone
                 self.role = role
                 self.onboardingCompletedAt = onboardingCompletedAt
@@ -3188,6 +3195,7 @@ extension Components {
                 case heightCm
                 case goals
                 case locale
+                case localeChosen
                 case timeZone
                 case role
                 case onboardingCompletedAt

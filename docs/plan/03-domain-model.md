@@ -42,7 +42,7 @@ erDiagram
 
 | Entity | Key fields |
 | --- | --- |
-| `profiles` | `user_id` (PK), display_name, avatar_path, birth_date, sex, height_cm, locale (`de`/`en`), time_zone, role (`user`/`admin`), onboarding_completed_at |
+| `profiles` | `user_id` (PK), display_name, avatar_path, birth_date, sex, height_cm, locale (`de`/`en`), locale_set_at (null until the user chose the locale), time_zone, role (`user`/`admin`), onboarding_completed_at |
 | `user_settings` | theme, week_start, notification prefs, health_sync settings |
 | `consents` | user_id, purpose (`health_data`/`ai_nutrition`/`ai_coach`), consent_version, granted_at, revoked_at. One active row per purpose (ADR-0002) |
 | `entitlements` | user_id, tier (`free`/`premium`), source (`manual`/`app_store`/`web`), valid_until |
