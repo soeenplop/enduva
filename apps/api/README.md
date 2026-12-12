@@ -102,8 +102,9 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   account jobs) writes a `health_data_purge` event with the cutoff to the privacy log under the consent endpoint's
   lock, then calls `app.purge_health_data(cutoff)` in the same transaction, which deletes the user's health data
   created before the cutoff (activities, imports, VO2max, body metrics, diary and water entries, workouts, active
-  energy, medication, the nutrition goal, thresholds, food recognitions, overall analyses, Hevy workout links, the
-  height, and the derived load series) and expires every sync cursor of the user, and after the commit removes their
+  energy, medication, the nutrition goal, thresholds, food recognitions, overall analyses, Hevy workout links, a height
+  written before the cutoff, and the derived load series) and expires every sync cursor of the user (feed lock first;
+  nothing changes on a repeat), and after the commit removes their
   objects last written before the cutoff in `activity-streams`, `activity-files` and `meal-photos`. A failed object
   removal stays pending in `app.health_data_purges` and is retried. Account, settings, consents, devices, custom
   foods, routines and exercises stay. With the log enabled but not configured no purge runs; with the log disabled
@@ -114,9 +115,10 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   account gets its marker and is purged again (also if the restored marker says complete, since Storage may be
   older); with no worker running, restored `active` jobs of those users are stale and are deleted too. Each user's
   consent per purpose is set to its latest event, a withdrawal at its logged time (an Auth user without a profile gets
-  one; users the restored Auth doesn't have are skipped), and each user's latest health-data purge is re-run with its
-  logged cutoff (`refusedPurges` counts purges the restored consents don't allow, only possible with changes from
-  while logging was off). Needs `API_DATABASE_URL` (API
+  one; users the restored Auth doesn't have are skipped; a restored grant from before a logged withdrawal that a later
+  grant ended is withdrawn at that time), and each user's latest health-data purge is applied with its logged cutoff
+  (`app.replay_health_data_purge`: the event is the proof, the restored consents aren't consulted), Storage checked
+  separately. Needs `API_DATABASE_URL` (API
   login), `WORKER_DATABASE_URL` (worker login, session pooler), `PRIVACY_LOG_DATABASE_URL` (runtime role),
   `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and the Apple variables (revocation). It logs counts only. Exit code 0: all
   applied, the API and the worker may start. 1: it failed (an unprovisioned or replaced log, a restored database not bound to a log: name the verified log's identity in `PRIVACY_LOG_EXPECTED_INSTANCE`, Auth or Storage down, …); fix the
@@ -349,4 +351,6 @@ handlers use the same schemas: request bodies are parsed with them, and response
   untouched, that a 404 other than `user_not_found` keeps the purge pending, and that a first request still open
   across the deletion leaves no profile behind. `test/health-purge.e2e.test.ts` covers the health-data purge: only
   after 30 days withdrawn, logged first, nothing after a new grant or without the log, and a restore whose purge event
-  predates the backup replayed back to the purged state twice, keeping what a later grant added.
+  predates the backup replayed back to the purged state (a second replay leaves the feed, the purge record, a rebuilt
+  load series and the consents unchanged), a logged purge after a re-grant from a backup taken while the original
+  grant was active, and what a later grant added (a height entered after the cutoff included) kept.
