@@ -8,6 +8,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { HealthConsentNotice } from '../strength/HealthConsentNotice';
 import { workoutPagesQuery } from '../strength/queries';
 import { StrengthTabs } from '../strength/StrengthTabs';
+import { WorkoutIndexList } from '../strength/WorkoutIndexList';
 import { formatWorkoutStart, workoutDuration } from '../strength/workout-summary';
 
 export const Route = createFileRoute('/strength/workouts/')({
@@ -22,6 +23,8 @@ function WorkoutsPage() {
   const pages = query.data?.pages ?? [];
   useAccountGuard(pages, '/strength/workouts');
   const items = pages.flatMap((page) => (typeof page === 'object' && page !== null ? page.items : []));
+  // Without the health-data consent the history is hidden; the index still lists each workout to delete.
+  const withdrawn = pages[0] === 'consent_required';
   return (
     <>
       <PageHeader
@@ -37,9 +40,10 @@ function WorkoutsPage() {
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
         <StrengthTabs />
         <HealthConsentNotice userId={userId} />
+        {withdrawn && <WorkoutIndexList userId={userId} />}
         {query.isError && <LoadError onRetry={() => void query.refetch()} />}
         {query.isPending && <p className="text-muted">{m.strength_loading()}</p>}
-        {query.isSuccess && (
+        {query.isSuccess && !withdrawn && (
           <section aria-label={m.workouts_list_label()} className="flex flex-col gap-2">
             {items.length === 0 ? (
               <p className={`${box} p-4 text-muted`}>{m.workouts_empty()}</p>

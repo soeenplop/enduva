@@ -150,6 +150,35 @@ describe.skipIf(auth === undefined)(`/v1/me (e2e, local Supabase${auth ? '' : ':
     expect((await get(second)).body).toEqual(secondRes.body);
   });
 
+  it('leaves out the height without the health-data consent and changes the tag when the consent does', async () => {
+    const user = await newUser();
+    await grantHealthData(user);
+    const set = await patch(user, { heightCm: 182 }, (await get(user)).headers.etag);
+    expect(set.body).toMatchObject({ heightCm: 182 });
+    const consentPath = '/v1/me/consents/health_data';
+    const withdraw = await http(app)
+      .put(consentPath)
+      .set('authorization', `Bearer ${user.accessToken}`)
+      .send({ granted: false, source: 'web' });
+    expect(withdraw.status).toBe(200);
+
+    const hidden = await get(user);
+    expect(hidden.body).toMatchObject({ version: set.body.version, heightCm: null });
+    expect(hidden.headers.etag).not.toBe(set.headers.etag);
+    // The tag of the full profile no longer matches, so the client reloads it.
+    expect((await get(user).set('if-none-match', set.headers.etag as string)).status).toBe(200);
+    expect((await get(user).set('if-none-match', hidden.headers.etag as string)).status).toBe(304);
+    // Other fields stay editable with the tag of the profile without its height, which stays stored.
+    const renamed = await patch(user, { displayName: 'Withdrawn' }, hidden.headers.etag);
+    expect(renamed.status).toBe(200);
+    expect(renamed.body).toMatchObject({ displayName: 'Withdrawn', heightCm: null });
+
+    await grantHealthData(user);
+    const shown = await get(user).set('if-none-match', renamed.headers.etag as string);
+    expect(shown.status).toBe(200);
+    expect(shown.body).toMatchObject({ displayName: 'Withdrawn', heightCm: 182 });
+  });
+
   it('refuses an invalid body with a bare 400 that echoes nothing, and never writes', async () => {
     const user = await newUser();
     const { body: current, headers } = await get(user);

@@ -4,6 +4,8 @@ import { createDocument, type ZodOpenApiPathItemObject, type ZodOpenApiResponseO
 import {
   Activity,
   ActivityData,
+  ActivityIndex,
+  ActivityIndexQuery,
   ActivityList,
   ActivityListQuery,
   ActivityStreams,
@@ -105,6 +107,7 @@ import {
   Workout,
   WorkoutData,
   WorkoutExerciseData,
+  WorkoutIndex,
   WorkoutList,
   WorkoutListQuery,
   WorkoutSetData,
@@ -387,6 +390,7 @@ export const openApiDocument = createDocument(
         get: {
           operationId: 'getMe',
           summary: "The signed-in user's profile",
+          description: '`heightCm` is health data: `null` while the user has no active `health_data` consent.',
           requestParams: conditional,
           responses: {
             '200': json('The profile', Me, cacheHeaders(strongEtag)),
@@ -702,9 +706,11 @@ export const openApiDocument = createDocument(
         get: {
           operationId: 'getNutritionGoal',
           summary: 'The user’s nutrition goal',
+          description: 'Health data: needs the `health_data` consent. Removing the goal works without it.',
           responses: {
             '200': json('The goal', NutritionGoal, z.object({ 'Cache-Control': noStore })),
             '404': problem('`not_found`: no goal set yet'),
+            ...noConsent,
             ...authenticatedErrors,
           },
         },
@@ -735,9 +741,11 @@ export const openApiDocument = createDocument(
         get: {
           operationId: 'listMedicationPeriods',
           summary: 'The user’s medication periods (GLP-1 and similar)',
-          description: 'Works without consent, like reading the goal.',
+          description:
+            'Special-category health data: needs the `health_data` consent. Removing a period works without it.',
           responses: {
             '200': json('The periods', MedicationPeriodList, z.object({ 'Cache-Control': noStore })),
+            ...noConsent,
             ...authenticatedErrors,
           },
         },
@@ -822,6 +830,20 @@ export const openApiDocument = createDocument(
             '200': json('A page of activities', ActivityList, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid filter, cursor or limit'),
             '403': problem('`consent_required`: no active `health_data` consent'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/activities/index': {
+        get: {
+          operationId: 'listActivityIndex',
+          summary: 'The user’s activities as ids and start times, newest first',
+          description:
+            'Only what is needed to delete an activity or revoke its share link, which stay possible after the `health_data` consent is withdrawn. Works without the consent.',
+          requestParams: { query: ActivityIndexQuery },
+          responses: {
+            '200': json('A page of the index', ActivityIndex, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid offset or limit'),
             ...authenticatedErrors,
           },
         },
@@ -1199,7 +1221,7 @@ export const openApiDocument = createDocument(
         get: {
           operationId: 'getExerciseProgress',
           summary: 'The user’s progress on an exercise: per-workout bests and all-time records',
-          description: 'Works without the health-data consent, like the other workout reads.',
+          description: 'Derived from workouts, which are health data: needs the `health_data` consent.',
           requestParams: { path: exerciseId },
           responses: {
             '200': json(
@@ -1208,6 +1230,7 @@ export const openApiDocument = createDocument(
               z.object({ 'Cache-Control': noStore }),
             ),
             '400': problem('`bad_request`: invalid id'),
+            ...noConsent,
             ...authenticatedErrors,
           },
         },
@@ -1221,7 +1244,7 @@ export const openApiDocument = createDocument(
           operationId: 'getRoutineProgression',
           summary: 'Progression suggestions for a routine’s exercises',
           description:
-            'Deterministic double progression (no AI) from each exercise’s last finished workout. Works without the health-data consent, like the other workout reads.',
+            'Deterministic double progression (no AI) from each exercise’s last finished workout. Derived from workouts, which are health data: needs the `health_data` consent.',
           requestParams: { path: routineId },
           responses: {
             '200': json(
@@ -1230,6 +1253,7 @@ export const openApiDocument = createDocument(
               z.object({ 'Cache-Control': noStore }),
             ),
             '400': problem('`bad_request`: invalid id'),
+            ...noConsent,
             '404': problem('`not_found`: no such live routine of the user'),
             ...authenticatedErrors,
           },
@@ -1423,10 +1447,26 @@ export const openApiDocument = createDocument(
         get: {
           operationId: 'listWorkouts',
           summary: 'The user’s strength workouts, newest first',
+          description: 'Needs an active `health_data` consent.',
           requestParams: { query: WorkoutListQuery },
           responses: {
             '200': json('A page of workouts', WorkoutList, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid query'),
+            ...noConsent,
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/workouts/index': {
+        get: {
+          operationId: 'listWorkoutIndex',
+          summary: 'The user’s workouts as ids and start times, newest first',
+          description:
+            'Only what is needed to delete a workout, which stays possible after the `health_data` consent is withdrawn. Works without the consent.',
+          requestParams: { query: WorkoutListQuery },
+          responses: {
+            '200': json('A page of the index', WorkoutIndex, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid offset or limit'),
             ...authenticatedErrors,
           },
         },
@@ -1435,10 +1475,12 @@ export const openApiDocument = createDocument(
         get: {
           operationId: 'getWorkout',
           summary: 'A workout with its exercises and sets',
+          description: 'Needs an active `health_data` consent.',
           requestParams: { path: workoutId },
           responses: {
             '200': json('The workout', Workout, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid id'),
+            ...noConsent,
             '404': problem('`not_found`: no such live workout of the user'),
             ...authenticatedErrors,
           },
@@ -1446,6 +1488,7 @@ export const openApiDocument = createDocument(
         delete: {
           operationId: 'deleteWorkout',
           summary: 'Delete a workout with its exercises and sets (tombstones that devices pull)',
+          description: 'Works without the `health_data` consent.',
           requestParams: { path: workoutId },
           responses: {
             '204': { description: 'Deleted', headers: z.object({ 'Cache-Control': noStore }) },

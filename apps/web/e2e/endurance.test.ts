@@ -380,29 +380,27 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     const user = await newUser({ consent: false });
     const { page, errors, close } = await open(user, { width: 320, height: 640 });
     await page.goto(`${origin}/endurance`);
-    // The activity reads answer 403 consent_required (#351): the sections show their load error, the page stays up.
-    // #516 replaces the generic error with a consent hint.
+    // The activity reads answer 403 consent_required (#351): the page reads only the index (#516), no load errors.
     await page.getByRole('status').filter({ hasText: 'Health data processing is off' }).waitFor();
-    await page.getByRole('alert').filter({ hasText: "Your activities couldn't be loaded." }).first().waitFor();
+    await page.getByRole('region', { name: 'Your activities' }).getByText('No activities stored.').waitFor();
+    expect(await page.getByRole('alert').count()).toBe(0);
     expect(await page.getByText('No personal records yet.').count()).toBe(0);
-    expect(await page.getByRole('heading', { name: 'No endurance activities yet' }).count()).toBe(0);
-    await page
-      .getByRole('region', { name: 'VO2max' })
-      .getByText("Health data processing is off, so your VO2max isn't shown.")
-      .waitFor();
+    expect(await page.getByRole('region', { name: 'VO2max' }).count()).toBe(0);
     expect(await page.getByRole('link', { name: 'Manage consent' }).first().getAttribute('href')).toBe(
       '/profile#consent-title',
     );
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    // The calendar view shows the same.
     await page.goto(`${origin}/endurance?view=calendar`);
-    await page.getByRole('table').waitFor();
+    await page.getByRole('region', { name: 'Your activities' }).waitFor();
+    expect(await page.getByRole('table').count()).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     await page.waitForLoadState('networkidle');
     expect(errors).toEqual([]);
     await close();
   });
 
-  it('stops listing activities once the consent is withdrawn, also at 320 px', async () => {
+  it('lists only start times once the consent is withdrawn, to revoke a share link and delete, also at 320 px', async () => {
     const user = await newUser();
     const title = 'Long Sunday run along the whole northern shore of the fjord and back over the ridge';
     await seed(user, [
@@ -412,13 +410,20 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     await page.goto(`${origin}/endurance`);
     await items(page).getByRole('heading', { name: title }).waitFor();
     expect(await items(page).first().textContent()).toContain('32.4 km');
-    // Withdrawn after the activity was stored: only export and deletion stay available (#351), so the list is gone.
+    const [activity] = (await call(user, 'GET', '/activities')).items as { id: string }[];
+    await call(user, 'PUT', `/activities/${activity!.id}/share`, {});
+    // Withdrawn after the activity was stored: only export and deletion stay available (#351), so the list is gone,
+    // but the index lists when it started and that it has a share link (#516).
     await call(user, 'PUT', '/me/consents/health_data', { granted: false, source: 'web' });
     await page.reload();
     await page.getByRole('status').filter({ hasText: 'Health data processing is off' }).waitFor();
-    await page.getByRole('alert').filter({ hasText: "Your activities couldn't be loaded." }).first().waitFor();
+    const index = page.getByRole('region', { name: 'Your activities' });
+    await index.getByText('Share link').waitFor();
     expect(await page.getByText(title).count()).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+    // Each links to its page, which revokes the link and deletes the activity (activity-detail.test.ts).
+    expect(await index.getByRole('link').first().getAttribute('href')).toBe(`/endurance/${activity!.id}`);
     expect(errors).toEqual([]);
     await close();
   });

@@ -316,6 +316,7 @@
       "get": {
         "operationId": "getMe",
         "summary": "The signed-in user's profile",
+        "description": "`heightCm` is health data: `null` while the user has no active `health_data` consent.",
         "parameters": [
           {
             "in": "header",
@@ -3333,6 +3334,7 @@
       "get": {
         "operationId": "getNutritionGoal",
         "summary": "The user’s nutrition goal",
+        "description": "Health data: needs the `health_data` consent. Removing the goal works without it.",
         "responses": {
           "200": {
             "description": "The goal",
@@ -3365,6 +3367,16 @@
                 }
               }
             },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3635,7 +3647,7 @@
       "get": {
         "operationId": "listMedicationPeriods",
         "summary": "The user’s medication periods (GLP-1 and similar)",
-        "description": "Works without consent, like reading the goal.",
+        "description": "Special-category health data: needs the `health_data` consent. Removing a period works without it.",
         "responses": {
           "200": {
             "description": "The periods",
@@ -3668,6 +3680,16 @@
                 }
               }
             },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4416,6 +4438,124 @@
           },
           "403": {
             "description": "`consent_required`: no active `health_data` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/activities/index": {
+      "get": {
+        "operationId": "listActivityIndex",
+        "summary": "The user’s activities as ids and start times, newest first",
+        "description": "Only what is needed to delete an activity or revoke its share link, which stay possible after the `health_data` consent is withdrawn. Works without the consent.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the index",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityIndex"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid offset or limit",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9739,7 +9879,7 @@
       "get": {
         "operationId": "getExerciseProgress",
         "summary": "The user’s progress on an exercise: per-workout bests and all-time records",
-        "description": "Works without the health-data consent, like the other workout reads.",
+        "description": "Derived from workouts, which are health data: needs the `health_data` consent.",
         "parameters": [
           {
             "in": "path",
@@ -9794,6 +9934,16 @@
                 }
               }
             },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11083,7 +11233,7 @@
       "get": {
         "operationId": "getRoutineProgression",
         "summary": "Progression suggestions for a routine’s exercises",
-        "description": "Deterministic double progression (no AI) from each exercise’s last finished workout. Works without the health-data consent, like the other workout reads.",
+        "description": "Deterministic double progression (no AI) from each exercise’s last finished workout. Derived from workouts, which are health data: needs the `health_data` consent.",
         "parameters": [
           {
             "in": "path",
@@ -11138,6 +11288,16 @@
                 }
               }
             },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12309,6 +12469,7 @@
       "get": {
         "operationId": "listWorkouts",
         "summary": "The user’s strength workouts, newest first",
+        "description": "Needs an active `health_data` consent.",
         "parameters": [
           {
             "in": "query",
@@ -12352,6 +12513,134 @@
           },
           "400": {
             "description": "`bad_request`: invalid query",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workouts/index": {
+      "get": {
+        "operationId": "listWorkoutIndex",
+        "summary": "The user’s workouts as ids and start times, newest first",
+        "description": "Only what is needed to delete a workout, which stays possible after the `health_data` consent is withdrawn. Works without the consent.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the index",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutIndex"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid offset or limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12426,6 +12715,7 @@
       "get": {
         "operationId": "getWorkout",
         "summary": "A workout with its exercises and sets",
+        "description": "Needs an active `health_data` consent.",
         "parameters": [
           {
             "in": "path",
@@ -12480,6 +12770,16 @@
                 }
               }
             },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12543,6 +12843,7 @@
       "delete": {
         "operationId": "deleteWorkout",
         "summary": "Delete a workout with its exercises and sets (tombstones that devices pull)",
+        "description": "Works without the `health_data` consent.",
         "parameters": [
           {
             "in": "path",
@@ -18034,6 +18335,54 @@
           "updatedAt"
         ]
       },
+      "ActivityIndex": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityIndexItem"
+            },
+            "description": "Newest first"
+          },
+          "nextOffset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "items",
+          "nextOffset"
+        ]
+      },
+      "ActivityIndexItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Whether the activity has a public share link"
+          }
+        },
+        "required": [
+          "id",
+          "startedAt",
+          "shared"
+        ]
+      },
       "PersonalRecordList": {
         "type": "object",
         "properties": {
@@ -21244,6 +21593,49 @@
           "rpe",
           "exerciseCount",
           "setCount"
+        ]
+      },
+      "WorkoutIndex": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkoutIndexItem"
+            },
+            "description": "Newest first"
+          },
+          "nextOffset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "items",
+          "nextOffset"
+        ]
+      },
+      "WorkoutIndexItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "id",
+          "startedAt"
         ]
       },
       "Workout": {

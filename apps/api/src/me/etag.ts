@@ -5,8 +5,8 @@ import { createHash } from 'node:crypto';
  * version. Two accounts at the same version get different tags, so a tag left over from an account switch can't
  * match: not in a conditional GET (Express answers 304 only for this exact tag) and not in `If-Match`.
  */
-export function etag(userId: string, version: number): string {
-  return resourceEtag('me', userId, version);
+export function etag(userId: string, version: number, variant?: string): string {
+  return resourceEtag('me', userId, version, variant);
 }
 
 /**
@@ -24,13 +24,20 @@ export function resourceEtag(kind: string, id: string, version: number, variant?
 }
 
 /**
- * The version a single strong `If-Match` names, if it is this user's tag. Anything else names none: another user's
- * tag, a weak tag, `*` or a list, although HTTP allows the last two (the endpoint takes exactly one current tag).
+ * The version a single strong `If-Match` names, if it is this user's tag, plain or of one of `variants`. Anything else
+ * names none: another user's tag, a weak tag, `*` or a list, although HTTP allows the last two (the endpoint takes
+ * exactly one current tag).
  */
-export function ifMatchVersion(header: string, id: string, kind = 'me'): number | undefined {
+export function ifMatchVersion(
+  header: string,
+  id: string,
+  kind = 'me',
+  variants: readonly string[] = [],
+): number | undefined {
   const value = header.trim();
   const match = /^"([1-9]\d{0,15})-[\w-]{22}"$/.exec(value);
   if (match?.[1] === undefined) return undefined;
   const version = Number(match[1]);
-  return value === resourceEtag(kind, id, version) ? version : undefined;
+  const tags = [resourceEtag(kind, id, version), ...variants.map((v) => resourceEtag(kind, id, version, v))];
+  return tags.includes(value) ? version : undefined;
 }

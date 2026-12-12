@@ -17,6 +17,7 @@ import {
   SyncPushResponse,
   Workout,
   type WorkoutData,
+  WorkoutIndex,
   WorkoutList,
   type WorkoutSetData,
 } from '@enduva/contracts';
@@ -312,6 +313,50 @@ describe.skipIf(auth === undefined)('strength sync (e2e, local Supabase)', () =>
     expect(tombstones).toEqual(expect.arrayContaining([w, e, s]));
   });
 
+  async function withdraw(user: Session) {
+    const res = await http(app)
+      .put('/v1/me/consents/health_data')
+      .set('authorization', bearer(user))
+      .send({ granted: false, source: 'ios' });
+    expect(res.status).toBe(200);
+  }
+
+  it('reads workouts only with the consent, while the index and deleting work without it', async () => {
+    const [user, other] = [await newUser(), await newUser()];
+    const { w } = await loggedWorkout(user);
+    const older = randomUUID();
+    await push(user, {
+      entity: 'workout',
+      entityId: older,
+      payload: workout({ title: 'Older', startedAt: '2026-11-01T17:00:00.000Z', endedAt: '2026-11-01T18:00:00.000Z' }),
+    });
+    await loggedWorkout(other);
+    await withdraw(user);
+    const get = (path: string) => http(app).get(path).set('authorization', bearer(user));
+
+    for (const path of ['/v1/workouts', `/v1/workouts/${w}`]) {
+      const res = await get(path);
+      expect([path, res.status, res.body.code]).toEqual([path, 403, 'consent_required']);
+    }
+    expect((await get('/v1/workouts?limit=0')).status).toBe(400);
+
+    const first = await get('/v1/workouts/index?limit=1');
+    expect(first.status).toBe(200);
+    expect(first.headers['cache-control']).toBe('no-store');
+    expect(WorkoutIndex.parse(first.body)).toEqual({
+      items: [{ id: w, startedAt: '2026-11-20T17:00:00.000Z' }],
+      nextOffset: 1,
+    });
+    // Nothing but the id and the start time.
+    expect(Object.keys((first.body as { items: object[] }).items[0]!).sort()).toEqual(['id', 'startedAt']);
+    const rest = WorkoutIndex.parse((await get('/v1/workouts/index?offset=1')).body);
+    expect(rest).toEqual({ items: [{ id: older, startedAt: '2026-11-01T17:00:00.000Z' }], nextOffset: null });
+    expect((await get('/v1/workouts/index?limit=0')).status).toBe(400);
+
+    expect((await http(app).delete(`/v1/workouts/${w}`).set('authorization', bearer(user))).status).toBe(204);
+    expect(WorkoutIndex.parse((await get('/v1/workouts/index')).body).items.map((i) => i.id)).toEqual([older]);
+  });
+
   async function logCustomExercise(user: Session) {
     const created = await http(app)
       .post('/v1/exercises')
@@ -362,8 +407,7 @@ describe.skipIf(auth === undefined)('strength sync (e2e, local Supabase)', () =>
   });
 
   it('returns empty progress for another user’s custom exercise with logged history', async () => {
-    const owner = await newUser();
-    const caller = await newUser(false);
+    const [owner, caller] = [await newUser(), await newUser()];
     const { exerciseId, workoutId } = await logCustomExercise(owner);
     const getProgress = (user: Session) =>
       http(app).get(`/v1/exercises/${exerciseId}/progress`).set('authorization', bearer(user));
@@ -379,7 +423,7 @@ describe.skipIf(auth === undefined)('strength sync (e2e, local Supabase)', () =>
     expect(foreign.body).toEqual({ exerciseId, sessions: [], records: [] });
   });
 
-  it('gives an exercise’s progress over the completed working sets of finished workouts, without consent and without another user’s', async () => {
+  it('gives an exercise’s progress over the completed working sets of finished workouts, only with consent and without another user’s', async () => {
     const [user, other] = [await newUser(), await newUser()];
     const done = (minute: number) => `2026-11-20T17:${String(minute).padStart(2, '0')}:00.000Z`;
     const [w1, e1, w2, e2, active, eActive] = [
@@ -417,10 +461,6 @@ describe.skipIf(auth === undefined)('strength sync (e2e, local Supabase)', () =>
       },
     );
     await loggedWorkout(other);
-    await http(app)
-      .put('/v1/me/consents/health_data')
-      .set('authorization', bearer(user))
-      .send({ granted: false, source: 'ios' });
     const get = (who: Session) =>
       http(app).get(`/v1/exercises/${BENCH_PRESS}/progress`).set('authorization', bearer(who));
 
@@ -457,6 +497,10 @@ describe.skipIf(auth === undefined)('strength sync (e2e, local Supabase)', () =>
     const unknown = await http(app).get(`/v1/exercises/${randomUUID()}/progress`).set('authorization', bearer(user));
     expect(unknown.body).toMatchObject({ sessions: [], records: [] });
     expect((await http(app).get('/v1/exercises/nope/progress').set('authorization', bearer(user))).status).toBe(400);
+
+    await withdraw(user);
+    const refused = await get(user);
+    expect([refused.status, refused.body.code]).toEqual([403, 'consent_required']);
   });
 
   it('creates, reads, replaces and deletes folders and routines over REST, seen by the sync pull', async () => {

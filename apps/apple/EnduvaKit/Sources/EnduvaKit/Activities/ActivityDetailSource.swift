@@ -1,8 +1,15 @@
 import EnduvaAPIClient
 import Foundation
 
-/// Reading an activity's stream preview failed: offline, signed out or an unexpected answer.
-public struct ActivityDetailUnavailable: Error, Equatable, Sendable {}
+/// Reading an activity's stream preview failed: offline, signed out or an unexpected answer, or (`consentRequired`) the
+/// server hides the activity because the user has no active `health_data` consent (`403`).
+public struct ActivityDetailUnavailable: Error, Equatable, Sendable {
+    public let consentRequired: Bool
+
+    public init(consentRequired: Bool = false) {
+        self.consentRequired = consentRequired
+    }
+}
 
 /// Reads the activity detail's stream preview from `GET /v1/activities/{id}`.
 public struct APIActivityDetailSource: Sendable {
@@ -26,6 +33,8 @@ public struct APIActivityDetailSource: Sendable {
             return activity.streams.map(ActivityStreamPreview.init)
         case .notFound:
             return nil
+        case .forbidden:
+            throw ActivityDetailUnavailable(consentRequired: true)
         default:
             throw ActivityDetailUnavailable()
         }

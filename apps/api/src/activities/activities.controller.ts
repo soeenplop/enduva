@@ -22,6 +22,8 @@ import {
   type Activity,
   ACTIVITY_LIST_DEFAULT_LIMIT,
   type ActivityList,
+  type ActivityIndex,
+  ActivityIndexQuery,
   ActivityListQuery,
   type ActivitySport,
   type ActivityStreams,
@@ -199,6 +201,32 @@ export class ActivitiesController {
     const page = rows.slice(0, limit).map((r) => r.row);
     const last = page.at(-1);
     return { items: page.map(summary), nextCursor: rows.length > limit && last ? encodeCursor(last) : null };
+  }
+
+  /**
+   * Ids, start times and whether a share link exists, newest first: what deleting an activity or revoking its link
+   * needs, both of which work without the consent (02-architecture: deletion stays available). Before `:id`.
+   */
+  @Get('index')
+  @Header('Cache-Control', 'no-store')
+  async index(@RequestTx() tx: Transaction, @Query() query: unknown): Promise<ActivityIndex> {
+    const parsed = ActivityIndexQuery.safeParse(query);
+    if (!parsed.success) throw new ProblemException('bad_request');
+    const { offset = 0, limit = ACTIVITY_LIST_DEFAULT_LIMIT } = parsed.data;
+    const { rows } = await tx.execute<{ id: string; started_at: string; shared: boolean }>(
+      sql`select a.id, a.started_at,
+                 exists (select from app.activity_shares s where s.activity_id = a.id) as shared
+          from app.activities a where a.user_id = app.current_user_id() and a.deleted_at is null
+          order by a.started_at desc, a.id desc offset ${offset} limit ${limit + 1}`,
+    );
+    return {
+      items: rows.slice(0, limit).map((row) => ({
+        id: row.id,
+        startedAt: new Date(row.started_at).toISOString(),
+        shared: row.shared,
+      })),
+      nextOffset: rows.length > limit ? offset + limit : null,
+    };
   }
 
   /**

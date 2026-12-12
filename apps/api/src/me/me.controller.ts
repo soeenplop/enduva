@@ -10,6 +10,7 @@ import { type IdentifiedRequest, RequestTx } from '../db/request-transaction.js'
 import { accountDeletionEventId } from '../privacy-log/log.js';
 import { PRIVACY_LOG, type PrivacyLogProvider, recordPrivacyEvent } from '../privacy-log/privacy-log.module.js';
 import { ProblemException } from '../problem/problem.js';
+import { healthDataVisible } from '../sync/entity.js';
 import { etag, ifMatchVersion } from './etag.js';
 
 const meColumns = {
@@ -27,6 +28,21 @@ const meColumns = {
 };
 
 const ownProfile = eq(profiles.userId, sql`app.current_user_id()`);
+
+/**
+ * The ETag variant of a profile shown without its health data. Its tag differs from the full one at the same version,
+ * so a conditional GET after the consent changes gets the profile again, not `304`; `If-Match` takes either.
+ */
+const WITHOUT_HEALTH_DATA = 'without-health-data';
+
+/**
+ * The profile as the user may see it now, with its ETag: the height is health data (task 0.13a), so it is `null`
+ * while the user has no active `health_data` consent, like the other health-data reads.
+ */
+async function shown(tx: Transaction, me: Me): Promise<{ readonly me: Me; readonly etag: string }> {
+  if (await healthDataVisible(tx)) return { me, etag: etag(me.id, me.version) };
+  return { me: { ...me, heightCm: null }, etag: etag(me.id, me.version, WITHOUT_HEALTH_DATA) };
+}
 
 /**
  * The response body, as the contract's `Me` schema describes it. `role` is changed only by an operator (ADR-0002).
@@ -49,8 +65,9 @@ export class MeController {
     const [me] = await tx.select(meColumns).from(profiles).where(ownProfile);
     // RLS shows only the user's own row, which the account check created: missing means it was deleted meanwhile.
     if (me === undefined) throw new ProblemException('unauthorized');
-    response.setHeader('ETag', etag(me.id, me.version));
-    return toMe(me);
+    const view = await shown(tx, toMe(me));
+    response.setHeader('ETag', view.etag);
+    return view.me;
   }
 
   /**
@@ -72,7 +89,7 @@ export class MeController {
     const parsed = MeUpdate.safeParse(body);
     if (!parsed.success) throw new ProblemException('bad_request');
     const userId = request.claims?.sub;
-    const version = userId === undefined ? undefined : ifMatchVersion(ifMatch, userId);
+    const version = userId === undefined ? undefined : ifMatchVersion(ifMatch, userId, 'me', [WITHOUT_HEALTH_DATA]);
     if (version === undefined) throw new ProblemException('precondition_failed');
     const { onboardingCompleted, ...fields } = parsed.data;
     // Body data is health data (task 0.13a): setting it needs the consent; clearing it doesn't.
@@ -88,8 +105,9 @@ export class MeController {
       .where(and(ownProfile, eq(profiles.version, version)))
       .returning(meColumns);
     if (me === undefined) throw new ProblemException('precondition_failed');
-    response.setHeader('ETag', etag(me.id, me.version));
-    return toMe(me);
+    const view = await shown(tx, toMe(me));
+    response.setHeader('ETag', view.etag);
+    return view.me;
   }
 
   /**

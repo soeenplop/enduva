@@ -1,7 +1,6 @@
 import type { DiaryFoodSource, FoodLocale, FoodSource } from '@enduva/api-client';
 import { queryOptions } from '@tanstack/react-query';
-import type { Outcome } from '../strength/outcome';
-import { type Read, read } from '../strength/queries';
+import { read, readHealth } from '../strength/queries';
 import { getWeights, getWeightTrend } from './body.functions';
 import { getCustomFoods, getDay, getEntry, getFavourites, getLastLoggedFood, getRecents } from './diary.functions';
 import { getGoal, getTargets } from './goal.functions';
@@ -22,16 +21,6 @@ export const foodQuery = (userId: string, locale: FoodLocale, source: FoodSource
     queryFn: ({ signal }) => read(getFoodDetail({ data: { userId, locale, source, ref }, signal })),
     staleTime: 5 * 60_000,
   });
-
-/**
- * A health-data read's answer: like `read`, plus `consent_required` when the user hasn't agreed to the processing of
- * health data, so the page can say so instead of failing.
- */
-export async function readHealth<T>(call: Promise<Outcome<T>>): Promise<Read<T> | 'consent_required'> {
-  const outcome = await call;
-  if (!outcome.ok && outcome.error === 'consent_required') return 'consent_required';
-  return read(Promise.resolve(outcome));
-}
 
 /** The loaded value, or undefined while loading or for any other answer. */
 export const loaded = <T extends object>(data: T | string | null | undefined): T | undefined =>
@@ -93,7 +82,7 @@ export const weightTrendQuery = (userId: string, from: string, to: string) =>
 export const goalQuery = (userId: string) =>
   queryOptions({
     queryKey: ['targets', userId, 'goal'],
-    queryFn: ({ signal }) => read(getGoal({ data: { userId }, signal })),
+    queryFn: ({ signal }) => readHealth(getGoal({ data: { userId }, signal })),
   });
 
 /** A day's targets. Under ['targets', userId], which every diary, body and goal write refreshes (see `useWrite`). */
@@ -107,5 +96,5 @@ export const targetsQuery = (userId: string, date: string) =>
 export const medicationsQuery = (userId: string) =>
   queryOptions({
     queryKey: ['targets', userId, 'medications'],
-    queryFn: ({ signal }) => read(getMedications({ data: { userId }, signal })),
+    queryFn: ({ signal }) => readHealth(getMedications({ data: { userId }, signal })),
   });
