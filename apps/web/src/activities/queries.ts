@@ -2,7 +2,8 @@ import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { analysisPollInterval } from './analysis';
 import { getActivityAnalysisState } from './analysis.functions';
 import { getActivityDetail, getMapConfig } from './detail.functions';
-import { getActivityPage, getActivityRange, getPersonalRecords } from './functions';
+import { read } from '../strength/queries';
+import { getActivityIndexPage, getActivityPage, getActivityRange, getPersonalRecords } from './functions';
 import type { ActivitySport } from './model';
 
 export interface ActivityFilters {
@@ -35,6 +36,17 @@ export const activityRangeQuery = (
     queryKey: ['activities', userId, 'range', defined(range)],
     queryFn: () =>
       getActivityRange({ data: { userId, ...defined({ sport: range.sport }), from: range.from, to: range.to } }),
+  });
+
+/** The index (ids, start times, share links) page by page: what the page lists without the health-data consent. */
+export const activityIndexQuery = (userId: string) =>
+  infiniteQueryOptions({
+    queryKey: ['activities', userId, 'index'],
+    queryFn: ({ pageParam }) =>
+      read(getActivityIndexPage({ data: { userId, ...(pageParam !== undefined && { offset: pageParam }) } })),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (last) =>
+      typeof last === 'object' && last !== null ? (last.nextOffset ?? undefined) : undefined,
   });
 
 /** Personal records across the user's activities, keyed by account. */

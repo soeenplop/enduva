@@ -4,6 +4,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { card, secondaryButton } from '../components/form';
+import { ConsentRequired } from '../consent/ConsentRequired';
 import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { m } from '../paraglide/messages.js';
@@ -41,6 +42,17 @@ function WorkoutPage() {
   if (query.isError) return <LoadError onRetry={() => void query.refetch()} />;
   if (query.isPending) return <p className="text-muted">{m.strength_loading()}</p>;
   const workout = query.data;
+  // Hidden without the health-data consent, but deleting it still works (02-architecture: deletion stays available).
+  if (workout === 'consent_required')
+    return (
+      <>
+        <PageHeader id="workout-title" title={m.workout_title()} actions={back} />
+        <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+          <ConsentRequired text={m.workout_consent_hidden()} />
+          <DeleteWorkout userId={userId} workoutId={workoutId} />
+        </div>
+      </>
+    );
   if (typeof workout !== 'object' || workout === null)
     return (
       <>

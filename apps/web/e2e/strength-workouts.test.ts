@@ -140,19 +140,28 @@ describe.skipIf(stack === undefined)(`workout history (local Supabase${stack ? '
     await close();
   });
 
-  it('keeps the history readable and deletable without the consent', async () => {
+  it('hides the history without the consent, but lists each workout by start time to delete it', async () => {
     const user = await app.newUser();
     await consent(user, true);
-    const workoutId = await logWorkout(user, 'Push B', new Date(Date.now() - 3_600_000));
+    await logWorkout(user, 'Push B', new Date(Date.now() - 3_600_000));
     await consent(user, false);
     const { page, errors, close } = await app.open(user);
-    await page.goto(`${app.origin()}/strength/workouts/${workoutId}`);
-    await page.getByRole('heading', { level: 1, name: 'Push B' }).waitFor();
+    await page.goto(`${app.origin()}/strength/workouts`);
     await page.getByText('Workouts are health data.', { exact: false }).waitFor();
+    const index = page.getByRole('region', { name: 'Workouts by start time' });
+    await index.getByRole('link').first().click();
+    await page.getByText('this workout is hidden', { exact: false }).waitFor();
+    expect(await page.getByText('Push B').count()).toBe(0);
+    expect(await page.getByRole('link', { name: 'Manage consent' }).first().getAttribute('href')).toBe(
+      '/profile#consent-title',
+    );
     await page.getByRole('button', { name: 'Delete' }).click();
     await page.getByRole('button', { name: 'Delete for good' }).click();
     await page.waitForURL('**/strength/workouts');
-    await page.getByText('No workouts yet.', { exact: false }).waitFor();
+    await page
+      .getByRole('region', { name: 'Workouts by start time' })
+      .getByText('No workouts yet.', { exact: false })
+      .waitFor();
     expect(errors).toEqual([]);
     await close();
   });

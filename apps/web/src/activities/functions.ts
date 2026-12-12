@@ -1,6 +1,8 @@
 import {
+  type ActivityIndex,
   listActivities,
   type ListActivitiesParams,
+  listActivityIndex,
   listPersonalRecords,
   type PersonalRecord,
 } from '@enduva/api-client';
@@ -11,12 +13,13 @@ import { api } from '../api/client.server';
 import { readClaims } from '../auth/claims';
 import { sessionMiddleware } from '../auth/middleware';
 import { dropSession } from '../auth/session.server';
+import { callApi } from '../strength/api.server';
 import { type ActivityRow, toRow } from './model';
 
-// The activity list (`GET /v1/activities`, task 1.1) for the account the page was rendered for. Reading works
-// without the health-data consent (Art. 9 GDPR: access, export and erasure always stay possible); only new data
-// needs it. Like the consents, an answer is null when signed out and `account_changed` when this browser is signed in
-// as another account now.
+// The activity list (`GET /v1/activities`, task 1.1) for the account the page was rendered for. Reading needs the
+// health-data consent (Art. 9 GDPR); without it the page lists only the index (`GET /v1/activities/index`), so
+// deleting an activity or revoking its share link stays possible. Like the consents, an answer is null when signed
+// out and `account_changed` when this browser is signed in as another account now.
 
 export interface ActivityPage {
   readonly items: ActivityRow[];
@@ -87,6 +90,23 @@ export const getActivityRange = createServerFn({ method: 'GET' })
     // Totals from a partial range would look complete: a range this large fails instead (the page shows an error).
     throw new Error('Activity range too large');
   });
+
+const IndexInput = z.object({ userId: z.uuid(), offset: z.int().min(0).max(100_000).optional() });
+
+/** One page of the index (ids, start times, share links), newest first. Works without the health-data consent. */
+export const getActivityIndexPage = createServerFn({ method: 'GET' })
+  .middleware([sessionMiddleware])
+  .validator((input: z.input<typeof IndexInput>) => IndexInput.parse(input))
+  .handler(({ context, data: { userId, offset } }) =>
+    callApi(
+      context.session,
+      userId,
+      'GET /v1/activities/index',
+      (options) => listActivityIndex({ limit: PAGE_SIZE, ...(offset !== undefined && { offset }) }, options),
+      200,
+      (res) => res.data as ActivityIndex,
+    ),
+  );
 
 const RecordsInput = z.object({ userId: z.uuid(), sport: ActivitySport.optional() });
 

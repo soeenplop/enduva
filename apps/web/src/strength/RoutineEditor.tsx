@@ -47,6 +47,7 @@ type Status =
   | 'invalid'
   | 'conflict'
   | 'progression_failed'
+  | 'progression_consent'
   | { readonly progressed: number };
 
 /**
@@ -134,7 +135,7 @@ export function RoutineEditor({
     const result = await settle(getProgression({ data: { userId, id: routine.id } }));
     if (!result.ok) {
       if (leaveOnSessionError(result.error, `/strength/routines/${routine.id}`)) return;
-      return setStatus('progression_failed');
+      return setStatus(result.error === 'consent_required' ? 'progression_consent' : 'progression_failed');
     }
     const byKey = matchProgression(saved, result.data.items);
     setDraft((current) => applyProgression(current, byKey).draft);
@@ -330,6 +331,11 @@ export function RoutineEditor({
         {status === 'progression_failed' && (
           <p role="alert" className="text-danger">
             {m.routine_progression_error()}
+          </p>
+        )}
+        {status === 'progression_consent' && (
+          <p role="alert" className="text-danger">
+            {m.routine_progression_consent()}
           </p>
         )}
         {status === 'failed' && (

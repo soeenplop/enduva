@@ -5,7 +5,9 @@ import {
   syncPush,
   type SyncPushResponse,
   type Workout,
+  type WorkoutIndex,
   type WorkoutList,
+  listWorkoutIndex,
 } from '@enduva/api-client';
 import { SYNC_PUSH_MAX, SyncUpsert } from '@enduva/contracts';
 import { createServerFn } from '@tanstack/react-start';
@@ -13,9 +15,9 @@ import * as z from 'zod';
 import { sessionMiddleware } from '../auth/middleware';
 import { callApi } from './api.server';
 
-// Strength workouts over REST (task 2.2c) for the workout history (task 2.4e). Workouts are health data (Art. 9 GDPR),
-// but reading and deleting them works without the consent; only new ones need it. Devices, and the web logger (task
-// 2.5), write through the sync push.
+// Strength workouts over REST (task 2.2c) for the workout history (task 2.4e). Workouts are health data (Art. 9 GDPR):
+// reading them needs the consent (`consent_required`), deleting doesn't, and the index (ids and start times) lists
+// what there is to delete without it. Devices, and the web logger (task 2.5), write through the sync push.
 
 const PAGE_SIZE = 30;
 
@@ -35,6 +37,21 @@ export const getWorkoutPage = createServerFn({ method: 'GET' })
       (options) => listWorkouts({ limit: PAGE_SIZE, ...(offset !== undefined && { offset }) }, options),
       200,
       (res) => res.data as WorkoutList,
+    ),
+  );
+
+/** One page of the index (ids and start times), newest first. Works without the health-data consent. */
+export const getWorkoutIndexPage = createServerFn({ method: 'GET' })
+  .middleware([sessionMiddleware])
+  .validator((input: z.input<typeof PageInput>) => PageInput.parse(input))
+  .handler(({ context, data: { userId, offset } }) =>
+    callApi(
+      context.session,
+      userId,
+      'GET /v1/workouts/index',
+      (options) => listWorkoutIndex({ limit: PAGE_SIZE, ...(offset !== undefined && { offset }) }, options),
+      200,
+      (res) => res.data as WorkoutIndex,
     ),
   );
 
