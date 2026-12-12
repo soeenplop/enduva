@@ -235,6 +235,80 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/nutrition/medications/{id}`.
     /// - Remark: Generated from `#/paths//v1/nutrition/medications/{id}/delete(deleteMedicationPeriod)`.
     func deleteMedicationPeriod(_ input: Operations.deleteMedicationPeriod.Input) async throws -> Operations.deleteMedicationPeriod.Output
+    /// The user’s training plans, newest start first
+    ///
+    /// - Remark: HTTP `GET /v1/plans`.
+    /// - Remark: Generated from `#/paths//v1/plans/get(listPlans)`.
+    func listPlans(_ input: Operations.listPlans.Input) async throws -> Operations.listPlans.Output
+    /// Create a training plan, optionally with its sessions
+    ///
+    /// The plan starts `active` with source `manual`. At most 1,000 sessions, on any day (moves may leave the plan’s range).
+    ///
+    /// - Remark: HTTP `POST /v1/plans`.
+    /// - Remark: Generated from `#/paths//v1/plans/post(createPlan)`.
+    func createPlan(_ input: Operations.createPlan.Input) async throws -> Operations.createPlan.Output
+    /// A training plan with all its sessions
+    ///
+    /// - Remark: HTTP `GET /v1/plans/{id}`.
+    /// - Remark: Generated from `#/paths//v1/plans/{id}/get(getPlan)`.
+    func getPlan(_ input: Operations.getPlan.Input) async throws -> Operations.getPlan.Output
+    /// Change a training plan, e.g. archive it
+    ///
+    /// Changes the fields sent; the last write wins. Completion matching uses `active` plans only.
+    ///
+    /// - Remark: HTTP `PATCH /v1/plans/{id}`.
+    /// - Remark: Generated from `#/paths//v1/plans/{id}/patch(updatePlan)`.
+    func updatePlan(_ input: Operations.updatePlan.Input) async throws -> Operations.updatePlan.Output
+    /// Delete a training plan with its sessions
+    ///
+    /// The activities and workouts that completed its sessions stay.
+    ///
+    /// - Remark: HTTP `DELETE /v1/plans/{id}`.
+    /// - Remark: Generated from `#/paths//v1/plans/{id}/delete(deletePlan)`.
+    func deletePlan(_ input: Operations.deletePlan.Input) async throws -> Operations.deletePlan.Output
+    /// Add a session to a training plan
+    ///
+    /// - Remark: HTTP `POST /v1/plans/{id}/sessions`.
+    /// - Remark: Generated from `#/paths//v1/plans/{id}/sessions/post(createPlannedSession)`.
+    func createPlannedSession(_ input: Operations.createPlannedSession.Input) async throws -> Operations.createPlannedSession.Output
+    /// Planned sessions in a date range (the calendar)
+    ///
+    /// Sessions of the user’s `active` plans by day, then order; with `planId`, that plan’s sessions whatever its status.
+    ///
+    /// - Remark: HTTP `GET /v1/planned-sessions`.
+    /// - Remark: Generated from `#/paths//v1/planned-sessions/get(listPlannedSessions)`.
+    func listPlannedSessions(_ input: Operations.listPlannedSessions.Input) async throws -> Operations.listPlannedSessions.Output
+    /// A planned session
+    ///
+    /// - Remark: HTTP `GET /v1/planned-sessions/{id}`.
+    /// - Remark: Generated from `#/paths//v1/planned-sessions/{id}/get(getPlannedSession)`.
+    func getPlannedSession(_ input: Operations.getPlannedSession.Input) async throws -> Operations.getPlannedSession.Output
+    /// Change, move, skip or reopen a planned session
+    ///
+    /// Changes the fields sent; the last write wins. Moving an open session to another day makes it `moved` and keeps its first planned day in `originalDate`; moving it back makes it `planned` again. While an activity or workout is linked, its day, sport and status can’t change.
+    ///
+    /// - Remark: HTTP `PATCH /v1/planned-sessions/{id}`.
+    /// - Remark: Generated from `#/paths//v1/planned-sessions/{id}/patch(updatePlannedSession)`.
+    func updatePlannedSession(_ input: Operations.updatePlannedSession.Input) async throws -> Operations.updatePlannedSession.Output
+    /// Delete a planned session
+    ///
+    /// - Remark: HTTP `DELETE /v1/planned-sessions/{id}`.
+    /// - Remark: Generated from `#/paths//v1/planned-sessions/{id}/delete(deletePlannedSession)`.
+    func deletePlannedSession(_ input: Operations.deletePlannedSession.Input) async throws -> Operations.deletePlannedSession.Output
+    /// Link the activity or workout that completed a planned session
+    ///
+    /// An activity completes an endurance session, a strength workout a strength session; the sport may differ. The session becomes `done`. A link the activity or workout had to another session moves here, and that session reopens.
+    ///
+    /// - Remark: HTTP `PUT /v1/planned-sessions/{id}/completion`.
+    /// - Remark: Generated from `#/paths//v1/planned-sessions/{id}/completion/put(linkPlannedSessionCompletion)`.
+    func linkPlannedSessionCompletion(_ input: Operations.linkPlannedSessionCompletion.Input) async throws -> Operations.linkPlannedSessionCompletion.Output
+    /// Remove the link to the activity or workout of a planned session
+    ///
+    /// The session reopens: `planned`, or `moved` if it was moved. Without a link, nothing changes.
+    ///
+    /// - Remark: HTTP `DELETE /v1/planned-sessions/{id}/completion`.
+    /// - Remark: Generated from `#/paths//v1/planned-sessions/{id}/completion/delete(unlinkPlannedSessionCompletion)`.
+    func unlinkPlannedSessionCompletion(_ input: Operations.unlinkPlannedSessionCompletion.Input) async throws -> Operations.unlinkPlannedSessionCompletion.Output
     /// Store Apple Health’s daily active energy
     ///
     /// The all-day active energy per local day (steps, everyday movement and workouts; not Enduva’s own samples), today’s as the running total. Replaces the stored days it lists and keeps the others. Health data: needs the `health_data` consent.
@@ -1201,6 +1275,178 @@ extension APIProtocol {
         headers: Operations.deleteMedicationPeriod.Input.Headers = .init()
     ) async throws -> Operations.deleteMedicationPeriod.Output {
         try await deleteMedicationPeriod(Operations.deleteMedicationPeriod.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// The user’s training plans, newest start first
+    ///
+    /// - Remark: HTTP `GET /v1/plans`.
+    /// - Remark: Generated from `#/paths//v1/plans/get(listPlans)`.
+    public func listPlans(headers: Operations.listPlans.Input.Headers = .init()) async throws -> Operations.listPlans.Output {
+        try await listPlans(Operations.listPlans.Input(headers: headers))
+    }
+    /// Create a training plan, optionally with its sessions
+    ///
+    /// The plan starts `active` with source `manual`. At most 1,000 sessions, on any day (moves may leave the plan’s range).
+    ///
+    /// - Remark: HTTP `POST /v1/plans`.
+    /// - Remark: Generated from `#/paths//v1/plans/post(createPlan)`.
+    public func createPlan(
+        headers: Operations.createPlan.Input.Headers = .init(),
+        body: Operations.createPlan.Input.Body
+    ) async throws -> Operations.createPlan.Output {
+        try await createPlan(Operations.createPlan.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// A training plan with all its sessions
+    ///
+    /// - Remark: HTTP `GET /v1/plans/{id}`.
+    /// - Remark: Generated from `#/paths//v1/plans/{id}/get(getPlan)`.
+    public func getPlan(
+        path: Operations.getPlan.Input.Path,
+        headers: Operations.getPlan.Input.Headers = .init()
+    ) async throws -> Operations.getPlan.Output {
+        try await getPlan(Operations.getPlan.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Change a training plan, e.g. archive it
+    ///
+    /// Changes the fields sent; the last write wins. Completion matching uses `active` plans only.
+    ///
+    /// - Remark: HTTP `PATCH /v1/plans/{id}`.
+    /// - Remark: Generated from `#/paths//v1/plans/{id}/patch(updatePlan)`.
+    public func updatePlan(
+        path: Operations.updatePlan.Input.Path,
+        headers: Operations.updatePlan.Input.Headers = .init(),
+        body: Operations.updatePlan.Input.Body
+    ) async throws -> Operations.updatePlan.Output {
+        try await updatePlan(Operations.updatePlan.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete a training plan with its sessions
+    ///
+    /// The activities and workouts that completed its sessions stay.
+    ///
+    /// - Remark: HTTP `DELETE /v1/plans/{id}`.
+    /// - Remark: Generated from `#/paths//v1/plans/{id}/delete(deletePlan)`.
+    public func deletePlan(
+        path: Operations.deletePlan.Input.Path,
+        headers: Operations.deletePlan.Input.Headers = .init()
+    ) async throws -> Operations.deletePlan.Output {
+        try await deletePlan(Operations.deletePlan.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Add a session to a training plan
+    ///
+    /// - Remark: HTTP `POST /v1/plans/{id}/sessions`.
+    /// - Remark: Generated from `#/paths//v1/plans/{id}/sessions/post(createPlannedSession)`.
+    public func createPlannedSession(
+        path: Operations.createPlannedSession.Input.Path,
+        headers: Operations.createPlannedSession.Input.Headers = .init(),
+        body: Operations.createPlannedSession.Input.Body
+    ) async throws -> Operations.createPlannedSession.Output {
+        try await createPlannedSession(Operations.createPlannedSession.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Planned sessions in a date range (the calendar)
+    ///
+    /// Sessions of the user’s `active` plans by day, then order; with `planId`, that plan’s sessions whatever its status.
+    ///
+    /// - Remark: HTTP `GET /v1/planned-sessions`.
+    /// - Remark: Generated from `#/paths//v1/planned-sessions/get(listPlannedSessions)`.
+    public func listPlannedSessions(
+        query: Operations.listPlannedSessions.Input.Query,
+        headers: Operations.listPlannedSessions.Input.Headers = .init()
+    ) async throws -> Operations.listPlannedSessions.Output {
+        try await listPlannedSessions(Operations.listPlannedSessions.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// A planned session
+    ///
+    /// - Remark: HTTP `GET /v1/planned-sessions/{id}`.
+    /// - Remark: Generated from `#/paths//v1/planned-sessions/{id}/get(getPlannedSession)`.
+    public func getPlannedSession(
+        path: Operations.getPlannedSession.Input.Path,
+        headers: Operations.getPlannedSession.Input.Headers = .init()
+    ) async throws -> Operations.getPlannedSession.Output {
+        try await getPlannedSession(Operations.getPlannedSession.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Change, move, skip or reopen a planned session
+    ///
+    /// Changes the fields sent; the last write wins. Moving an open session to another day makes it `moved` and keeps its first planned day in `originalDate`; moving it back makes it `planned` again. While an activity or workout is linked, its day, sport and status can’t change.
+    ///
+    /// - Remark: HTTP `PATCH /v1/planned-sessions/{id}`.
+    /// - Remark: Generated from `#/paths//v1/planned-sessions/{id}/patch(updatePlannedSession)`.
+    public func updatePlannedSession(
+        path: Operations.updatePlannedSession.Input.Path,
+        headers: Operations.updatePlannedSession.Input.Headers = .init(),
+        body: Operations.updatePlannedSession.Input.Body
+    ) async throws -> Operations.updatePlannedSession.Output {
+        try await updatePlannedSession(Operations.updatePlannedSession.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete a planned session
+    ///
+    /// - Remark: HTTP `DELETE /v1/planned-sessions/{id}`.
+    /// - Remark: Generated from `#/paths//v1/planned-sessions/{id}/delete(deletePlannedSession)`.
+    public func deletePlannedSession(
+        path: Operations.deletePlannedSession.Input.Path,
+        headers: Operations.deletePlannedSession.Input.Headers = .init()
+    ) async throws -> Operations.deletePlannedSession.Output {
+        try await deletePlannedSession(Operations.deletePlannedSession.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Link the activity or workout that completed a planned session
+    ///
+    /// An activity completes an endurance session, a strength workout a strength session; the sport may differ. The session becomes `done`. A link the activity or workout had to another session moves here, and that session reopens.
+    ///
+    /// - Remark: HTTP `PUT /v1/planned-sessions/{id}/completion`.
+    /// - Remark: Generated from `#/paths//v1/planned-sessions/{id}/completion/put(linkPlannedSessionCompletion)`.
+    public func linkPlannedSessionCompletion(
+        path: Operations.linkPlannedSessionCompletion.Input.Path,
+        headers: Operations.linkPlannedSessionCompletion.Input.Headers = .init(),
+        body: Operations.linkPlannedSessionCompletion.Input.Body
+    ) async throws -> Operations.linkPlannedSessionCompletion.Output {
+        try await linkPlannedSessionCompletion(Operations.linkPlannedSessionCompletion.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Remove the link to the activity or workout of a planned session
+    ///
+    /// The session reopens: `planned`, or `moved` if it was moved. Without a link, nothing changes.
+    ///
+    /// - Remark: HTTP `DELETE /v1/planned-sessions/{id}/completion`.
+    /// - Remark: Generated from `#/paths//v1/planned-sessions/{id}/completion/delete(unlinkPlannedSessionCompletion)`.
+    public func unlinkPlannedSessionCompletion(
+        path: Operations.unlinkPlannedSessionCompletion.Input.Path,
+        headers: Operations.unlinkPlannedSessionCompletion.Input.Headers = .init()
+    ) async throws -> Operations.unlinkPlannedSessionCompletion.Output {
+        try await unlinkPlannedSessionCompletion(Operations.unlinkPlannedSessionCompletion.Input(
             path: path,
             headers: headers
         ))
