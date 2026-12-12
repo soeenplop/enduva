@@ -59637,7 +59637,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `sync_cursor_expired`: deletes after the cursor were purged. Fetch a snapshot
+            /// `sync_cursor_expired`: deletes after the cursor were purged, or health-data consent was granted again after this cursor skipped hidden rows. Fetch a snapshot
             ///
             /// - Remark: Generated from `#/paths//v1/sync/pull/get(syncPull)/responses/410`.
             ///

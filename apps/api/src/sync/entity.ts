@@ -23,7 +23,8 @@ export interface SyncEntity {
   readonly columns: Readonly<Record<string, string>>;
   /**
    * Health data: while the user has no active `health_data` consent, pull, snapshot and push results return none of
-   * its live rows, only its tombstones (task 0.13a, see `healthDataVisible`).
+   * its live rows; tombstones still flow through pull (and delete push results), while snapshots omit tombstones
+   * altogether (task 0.13a, see `hasActiveConsent` and `healthDataVisible`).
    */
   readonly healthData?: boolean;
   /** Refuses a mutation before it is applied, e.g. without a needed consent: the `rejected` reason, or undefined. */
@@ -56,9 +57,10 @@ export function toRecord(entity: SyncEntity, row: SyncRow): SyncRecord {
 }
 
 /**
- * Whether sync responses may carry live health-data rows: only with an active `health_data` consent. Without it,
- * deletes still flow, and a cursor issued meanwhile expires once consent is granted again, so the client's full
- * resync returns the rows it missed. A plain read, not `hasActiveConsent`'s lock: the snapshot runs read-only.
+ * Plain read of whether the user has an active `health_data` consent, without taking a row lock. Used by the
+ * `REPEATABLE READ` snapshot (which may run read-only); `push` and `pull` use `hasActiveConsent` instead so the
+ * consent row stays locked through result construction. Without consent, deletes still flow through pull, and a cursor
+ * issued meanwhile expires once consent is granted again, so the client's full resync returns the rows it missed.
  */
 export async function healthDataVisible(tx: Transaction): Promise<boolean> {
   const { rows } = await tx.execute(

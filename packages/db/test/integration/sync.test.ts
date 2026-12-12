@@ -16,7 +16,18 @@ import {
   type Database,
   type Transaction,
 } from '../../src/index.js';
-import { adminUrl, apiUrl, claimsFor, openDatabase, pgCode, rolledBack, USER_A, USER_B, workerUrl } from './support.js';
+import {
+  adminUrl,
+  apiUrl,
+  attempt,
+  claimsFor,
+  openDatabase,
+  pgCode,
+  rolledBack,
+  USER_A,
+  USER_B,
+  workerUrl,
+} from './support.js';
 
 const fixture = readFileSync(new URL('../fixtures/sync-test-entity.sql', import.meta.url), 'utf8');
 
@@ -318,6 +329,40 @@ describe('purge', () => {
     expect(await insert('note', 'invalid_payload')).toBe('ok');
     expect(await insert('not_registered', 'invalid_payload')).toBe('23503');
     expect(await insert('note', 'some free text')).toBe('23514');
+  });
+
+  it('denies enduva_worker reads on sync_entities while still enforcing its FK on sync_mutations inserts', async () => {
+    expect(
+      await attempt(() =>
+        withWorkerTx(
+          worker,
+          USER_A,
+          async (tx) => (await tx.execute(sql`select 1 from app.sync_entities`)).rowCount ?? 0,
+        ),
+      ),
+    ).toEqual({ denied: true });
+    expect(
+      await attempt(() =>
+        withWorkerScanTx(worker, async (tx) => (await tx.execute(sql`select 1 from app.sync_entities`)).rowCount ?? 0),
+      ),
+    ).toEqual({ denied: true });
+
+    const insertAsWorker = (entity: string) =>
+      rolledBack(
+        (fn) => withWorkerTx(worker, USER_A, fn),
+        (tx) =>
+          tx
+            .execute(
+              sql`insert into app.sync_mutations (user_id, mutation_id, entity, entity_id, op, status, reason)
+                  values (${USER_A}, gen_random_uuid(), ${entity}, gen_random_uuid(), 'delete', 'rejected', 'invalid_payload')`,
+            )
+            .then(
+              () => 'ok',
+              (error: unknown) => pgCode(error),
+            ),
+      );
+    expect(await insertAsWorker('activity')).toBe('ok');
+    expect(await insertAsWorker('not_registered')).toBe('23503');
   });
 });
 

@@ -629,9 +629,7 @@ describe('runtime role grants', () => {
       'enduva_worker SELECT ai_recognitions(*)',
       'enduva_worker SELECT ai_usage(*)',
       'enduva_worker SELECT apple_tokens(*)',
-      'enduva_worker SELECT bls_foods(*)',
       'enduva_worker SELECT bls_nutrients(*)',
-      'enduva_worker SELECT bls_servings(*)',
       'enduva_worker SELECT bls_translations(*)',
       'enduva_worker SELECT body_metrics(*)',
       'enduva_worker SELECT consents(*)',
@@ -639,7 +637,6 @@ describe('runtime role grants', () => {
       'enduva_worker SELECT daily_active_energy(*)',
       'enduva_worker SELECT daily_training_load(*)',
       'enduva_worker SELECT data_exports(*)',
-      'enduva_worker SELECT device_links(*)',
       'enduva_worker SELECT devices(*)',
       'enduva_worker SELECT diary_entries(*)',
       'enduva_worker SELECT entitlements(*)',
@@ -654,7 +651,6 @@ describe('runtime role grants', () => {
       'enduva_worker SELECT nutrition_goals(*)',
       'enduva_worker SELECT off_nutrients(*)',
       'enduva_worker SELECT off_products(*)',
-      'enduva_worker SELECT off_servings(*)',
       'enduva_worker SELECT off_translations(*)',
       'enduva_worker SELECT overall_analyses(*)',
       'enduva_worker SELECT privacy_log_binding(*)',
@@ -662,7 +658,6 @@ describe('runtime role grants', () => {
       'enduva_worker SELECT profiles(*)',
       'enduva_worker SELECT routine_folders(*)',
       'enduva_worker SELECT routines(*)',
-      'enduva_worker SELECT sync_entities(*)',
       'enduva_worker SELECT sync_mutations(*)',
       'enduva_worker SELECT sync_state(*)',
       'enduva_worker SELECT training_load_recompute(*)',
@@ -724,6 +719,19 @@ describe('runtime role grants', () => {
                  or (p.privilege = 'INSERT' and att.attname = 'revoked_at')
                  or (c.relname = 'entitlements' and r.role = 'enduva_api'))
           order by 1, 2, 3, 4`,
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it('leave no RLS policy for enduva_worker on a table it has no grant on', async () => {
+    const rows = await query<{ table: string; policy: string }>(
+      sql`select c.relname::text as table, p.polname::text as policy
+          from pg_policy p join pg_class c on c.oid = p.polrelid
+          where c.relnamespace = 'app'::regnamespace
+            and 'enduva_worker'::regrole::oid = any(p.polroles)
+            and not has_table_privilege('enduva_worker', c.oid, 'select, insert, update, delete')
+            and not has_any_column_privilege('enduva_worker', c.oid, 'select, insert, update')
+          order by 1, 2`,
     );
     expect(rows).toEqual([]);
   });
