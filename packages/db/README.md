@@ -59,11 +59,12 @@ All migrations live in [`supabase/migrations`](../../supabase/migrations) and ar
 4. Commit the SQL **and** `supabase/migrations/meta`. Never edit a migration that has been merged; add a new one.
 
 Every new table in `app` needs, in a hand-written migration: `owner to enduva_owner`, `enable` + `force row level
-security`, an `own_rows` policy on `user_id = (select app.current_user_id())` for `enduva_api, enduva_worker`, and
-explicit, column-level grants. INSERT grants list only the columns a caller supplies, so `id`, `version` and
-timestamps always start at their defaults. Nothing in `app` is ever granted to `anon`, `authenticated` or
-`service_role`. Create functions between `set role enduva_owner;` and `reset role;`, so they get enduva_owner's
-default privileges (no EXECUTE for PUBLIC), and still `revoke all … from public` on each.
+security`, an `own_rows` policy on `user_id = (select app.current_user_id())` for the runtime roles that access it
+(include `enduva_worker` only when a background job or data export reads or writes the table), and explicit,
+column-level grants. INSERT grants list only the columns a caller supplies, so `id`, `version` and timestamps always
+start at their defaults. Nothing in `app` is ever granted to `anon`, `authenticated` or `service_role`. Create
+functions between `set role enduva_owner;` and `reset role;`, so they get enduva_owner's default privileges (no EXECUTE
+for PUBLIC), and still `revoke all … from public` on each.
 
 ### Synced tables
 

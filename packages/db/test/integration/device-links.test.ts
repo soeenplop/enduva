@@ -8,8 +8,27 @@ import { createHash, randomBytes } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { type Database, type Transaction, withPublicApiTx, withUserTx } from '../../src/index.js';
-import { adminUrl, apiUrl, attempt, claimsFor, EMAILS, openDatabase, rolledBack, USER_A, USER_B } from './support.js';
+import {
+  type Database,
+  type Transaction,
+  withPublicApiTx,
+  withUserTx,
+  withWorkerScanTx,
+  withWorkerTx,
+} from '../../src/index.js';
+import {
+  adminUrl,
+  apiUrl,
+  attempt,
+  claimsFor,
+  EMAILS,
+  openDatabase,
+  rolledBack,
+  USER_A,
+  USER_B,
+  USER_C,
+  workerUrl,
+} from './support.js';
 
 const newHash = () => createHash('sha256').update(randomBytes(32)).digest('hex');
 
@@ -238,6 +257,55 @@ describe('app.lock_device_link_issuer() and app.end_current_session()', () => {
       expect(await left()).toEqual([other]);
     } finally {
       await admin.execute(sql`delete from auth.sessions where id in (${own}, ${other})`);
+    }
+  });
+});
+
+describe('worker isolation on app.device_links', () => {
+  let api: Database;
+  let worker: Database;
+  let admin: Database;
+  beforeAll(() => {
+    api = openDatabase(apiUrl('direct'));
+    worker = openDatabase(workerUrl('direct'));
+    admin = openDatabase(adminUrl());
+  });
+  afterAll(async () => {
+    await Promise.all([api.$client.end(), worker.$client.end(), admin.$client.end()]);
+  });
+
+  it('denies enduva_worker reads while still cascading on profile deletion', async () => {
+    expect(
+      await attempt(() =>
+        withWorkerTx(
+          worker,
+          USER_A,
+          async (tx) => (await tx.execute(sql`select 1 from app.device_links`)).rowCount ?? 0,
+        ),
+      ),
+    ).toEqual({ denied: true });
+    expect(
+      await attempt(() =>
+        withWorkerScanTx(worker, async (tx) => (await tx.execute(sql`select 1 from app.device_links`)).rowCount ?? 0),
+      ),
+    ).toEqual({ denied: true });
+
+    const hash = newHash();
+    try {
+      await withUserTx(api, claimsFor(USER_C), async (tx) => {
+        await tx.execute(sql`insert into app.profiles (user_id) values (${USER_C})`);
+        await tx.execute(
+          sql`insert into app.device_links (user_id, auth_session_id, code_hash)
+              values (${USER_C}, gen_random_uuid(), ${hash})`,
+        );
+      });
+      await withWorkerTx(worker, USER_C, (tx) => tx.execute(sql`delete from app.profiles`));
+      const { rows } = await admin.execute<{ n: number }>(
+        sql`select count(*)::int as n from app.device_links where code_hash = ${hash}`,
+      );
+      expect(rows[0]?.n).toBe(0);
+    } finally {
+      await admin.execute(sql`delete from app.profiles where user_id = ${USER_C}`);
     }
   });
 });

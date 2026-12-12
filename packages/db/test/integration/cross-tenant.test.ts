@@ -54,6 +54,13 @@ describe.each(ACTORS)('$role', (actor) => {
         const access = table.access[actor.role];
 
         it('reads only its own rows', async () => {
+          if (access.select === false) {
+            expect(await attempt(() => inTx((tx) => rowCount(tx, sql`select 1 from ${t}`)))).toEqual({ denied: true });
+            expect(
+              await attempt(() => inTx((tx) => rowCount(tx, sql`select 1 from ${t} where user_id = ${victim}`))),
+            ).toEqual({ denied: true });
+            return;
+          }
           const owners = await inTx(async (tx) => {
             const result = await tx.execute<{ user_id: string }>(sql`select distinct user_id::text from ${t}`);
             return result.rows.map((row) => row.user_id);

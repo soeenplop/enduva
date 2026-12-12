@@ -747,10 +747,37 @@ describe.each(ROUTES)('OFF dataset via %s', (route) => {
       await db.$client.end();
     });
 
-    it('is readable in full', async () => {
-      const row = await actor.open(db, USER_A)(async (tx) => stored(tx, BARCODE));
-      expect(row).toMatchObject({ brand: 'Testmarke', names: { de: 'Alpenmilch Schokolade' } });
-    });
+    if (actor.role === 'enduva_api') {
+      it('is readable in full', async () => {
+        const row = await actor.open(db, USER_A)(async (tx) => stored(tx, BARCODE));
+        expect(row).toMatchObject({ brand: 'Testmarke', names: { de: 'Alpenmilch Schokolade' } });
+      });
+    } else {
+      it('reads search tables (products, nutrients, translations) and is denied off_servings', async () => {
+        const row = await actor.open(
+          db,
+          USER_A,
+        )(async (tx) => {
+          const { rows } = await tx.execute<{ brand: string | null; names: Record<string, string> | null }>(
+            sql`select p.brand,
+                       (select jsonb_object_agg(t.locale, t.name) from app.off_translations t where t.barcode = p.barcode) as names
+                from app.off_products p join app.off_nutrients n using (barcode) where p.barcode = ${BARCODE}`,
+          );
+          return rows[0];
+        });
+        expect(row).toMatchObject({ brand: 'Testmarke', names: { de: 'Alpenmilch Schokolade' } });
+
+        expect(
+          await attempt(() =>
+            rolledBack(
+              (fn) => actor.open(db, USER_A)(fn),
+              async (tx) =>
+                (await tx.execute(sql`select 1 from app.off_servings where barcode = ${BARCODE}`)).rowCount ?? 0,
+            ),
+          ),
+        ).toEqual({ denied: true });
+      });
+    }
 
     const tryAsA = (statement: SQL) =>
       rolledBack(
