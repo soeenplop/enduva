@@ -196,7 +196,7 @@ export function summarizeStream(stream: ActivityStreamFile, sport: ActivitySport
 /**
  * Stores a validated stream of a live activity, as a new revision (ADR-0003 → Revisions): derives the preview, route
  * and splits, takes the per-activity upload lock, uploads the object and points the stream row at it. Runs in the
- * caller's transaction, which has checked the consent and locked the activity row (`for share`) and bounds itself
+ * caller's transaction, which has locked the user's feed, checked the consent and locked the activity row (`for share`) and bounds itself
  * with `STREAM_UPLOAD_TX_TIMEOUT_MS`. Recomputes the activity's training load from the stream (ADR-0006). Returns the
  * row as `to_jsonb` renders it. `503 storage_unavailable` if the upload fails.
  */

@@ -133,7 +133,7 @@ export async function refreshActivityLoad(
           computed_at = excluded.computed_at
         ${request ? sql`` : sql`where l.stream_revision is not distinct from ${activity.loaded_revision}::uuid`}`,
   );
-  // Queue after writing `activity_load`, matching the worker's `activity_load` -> `training_load_recompute` lock order.
+  // Queue after writing `activity_load`. Every caller holds the user's feed lock first (ADR-0006), so this order is safe.
   await queueRecompute();
   return (rowCount ?? 0) === 0 ? 'stale_revision' : 'updated';
 }
