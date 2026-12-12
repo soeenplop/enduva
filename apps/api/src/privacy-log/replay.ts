@@ -18,10 +18,11 @@ export interface ReplayDeps {
   /** The account purge (src/account-deletion), as the worker login. */
   readonly purge: PurgeDeps;
   /**
-   * Deletes the user's health data recorded up to `before` (issue #212, not built yet). Replay refuses a log with
-   * purge events while it is missing.
+   * Deletes the user's health data created before `before` (exact timestamp text) in the database and Storage, and
+   * resolves to whether the database purged (`purgeHealthData` in src/consent/health-purge.ts). Replay refuses a log
+   * with purge events while it is missing.
    */
-  readonly purgeHealthData?: (userId: string, before: Date) => Promise<void>;
+  readonly purgeHealthData?: (userId: string, before: string) => Promise<boolean>;
   /**
    * No worker runs (the restore procedure): a restored `active` job is stale, not running, and is deleted with the
    * user's other jobs instead of keeping the deletion pending until a worker finishes it.
@@ -43,6 +44,11 @@ export interface ReplaySummary {
   readonly consents: number;
   /** Users whose health-data purge was re-run. */
   readonly purges: number;
+  /**
+   * Users whose logged purge the restored database refused: their restored consents don't show a withdrawal of at
+   * least 30 days at the cutoff (only possible with changes made while logging was off, ADR-0007 → Modes).
+   */
+  readonly refusedPurges: number;
 }
 
 type ConsentEvent = Extract<LoggedEvent, { type: 'consent_change' }>;
@@ -66,8 +72,8 @@ interface Folded {
   readonly deleted: Set<string>;
   /** The latest consent event per user and purpose. */
   readonly consents: Map<string, Map<ConsentPurpose, ConsentState>>;
-  /** The latest purge per user: purging everything up to it covers every earlier purge. */
-  readonly purges: Map<string, Date>;
+  /** The latest purge per user (its cutoff, as logged): purging everything up to it covers every earlier purge. */
+  readonly purges: Map<string, { readonly at: Date; readonly before: string }>;
 }
 
 async function fold(log: PrivacyLog, instance: string): Promise<Folded> {
@@ -94,9 +100,9 @@ async function fold(log: PrivacyLog, instance: string): Promise<Folded> {
       });
       folded.consents.set(event.userId, purposes);
     } else {
-      const before = new Date(event.before);
+      const at = new Date(event.before);
       const known = folded.purges.get(event.userId);
-      if (known === undefined || before > known) folded.purges.set(event.userId, before);
+      if (known === undefined || at >= known.at) folded.purges.set(event.userId, { at, before: event.before });
     }
   }
   return folded;
@@ -279,14 +285,16 @@ export async function replayPrivacyLog(log: PrivacyLog, deps: ReplayDeps): Promi
   for (const [userId, purposes] of consents)
     if (!deleted.has(userId)) consentCount += await replayConsents(deps, userId, purposes.values());
 
+  // After the consents: the database checks the purge against the user's restored (and replayed) withdrawal.
   let purgeCount = 0;
-  for (const [userId, before] of purges)
+  let refused = 0;
+  for (const [userId, { before }] of purges)
     if (!deleted.has(userId)) {
-      await purgeHealthData!(userId, before);
-      purgeCount += 1;
+      if (await purgeHealthData!(userId, before)) purgeCount += 1;
+      else refused += 1;
     }
 
-  return { accounts: deleted.size, pending, consents: consentCount, purges: purgeCount };
+  return { accounts: deleted.size, pending, consents: consentCount, purges: purgeCount, refusedPurges: refused };
 }
 
 /**

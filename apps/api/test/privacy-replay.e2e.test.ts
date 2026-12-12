@@ -138,7 +138,13 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
     expect(logged.get(marked)!.getTime()).toBeLessThan(backupAt);
     expect(logged.get(after)!.getTime()).toBeGreaterThan(backupAt);
 
-    expect(await replayPrivacyLog(log, deps())).toEqual({ accounts: 2, pending: 0, consents: 0, purges: 0 });
+    expect(await replayPrivacyLog(log, deps())).toEqual({
+      accounts: 2,
+      pending: 0,
+      consents: 0,
+      purges: 0,
+      refusedPurges: 0,
+    });
     for (const userId of [after, marked])
       expect(await stateOf(userId)).toEqual({ profiles: 0, auth_users: 0, completed: true, objects: 0, consents: [] });
     expect(await stateOf(bystander)).toMatchObject({ profiles: 1, auth_users: 1, completed: null, objects: 1 });
@@ -474,9 +480,9 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
     expect(await stateOf(deleted)).toMatchObject({ profiles: 1, completed: null });
 
     const purged: [string, string][] = [];
-    const purgeHealthData = (userId: string, before: Date) => {
-      purged.push([userId, before.toISOString()]);
-      return Promise.resolve();
+    const purgeHealthData = (userId: string, before: string) => {
+      purged.push([userId, before]);
+      return Promise.resolve(true);
     };
     expect(await replayPrivacyLog(log, deps({ purgeHealthData }))).toMatchObject({ accounts: 1, purges: 1 });
     // Up to the latest purge, which covers the earlier ones; the deleted account is purged as a whole instead.
@@ -553,7 +559,13 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
       consentVersion: null,
       source: 'web',
     });
-    expect(await replayPrivacyLog(log, deps())).toEqual({ accounts: 1, pending: 0, consents: 0, purges: 0 });
+    expect(await replayPrivacyLog(log, deps())).toEqual({
+      accounts: 1,
+      pending: 0,
+      consents: 0,
+      purges: 0,
+      refusedPurges: 0,
+    });
     expect(await stateOf(userId)).toMatchObject({ profiles: 0, auth_users: 0, completed: true });
   });
 });

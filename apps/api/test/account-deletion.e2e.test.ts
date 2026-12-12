@@ -148,6 +148,10 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     await admin.execute(
       sql`insert into app.training_load_recompute (user_id, from_date) values (${session.userId}, '2026-01-01')`,
     );
+    // An earlier health-data purge's marker (issue #212).
+    await admin.execute(
+      sql`insert into app.health_data_purges (user_id, purged_before) values (${session.userId}, now() - interval '1 day')`,
+    );
     const data = JSON.stringify({ userId: session.userId });
     const { rows } = await admin.execute<{ id: string }>(
       sql`insert into pgboss.job (name, data, state, start_after, output)
