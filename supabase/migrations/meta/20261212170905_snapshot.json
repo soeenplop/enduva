@@ -1,5 +1,5 @@
 {
-  "id": "f2ee227b-6a36-4a2a-a8c5-195a08500f3d",
+  "id": "f3660cf6-da6f-4198-abd8-13e7341abff0",
   "prevId": "a0245072-2784-4584-9e55-9367d60d0089",
   "version": "7",
   "dialect": "postgresql",
@@ -4892,6 +4892,12 @@
         "height_cm": {
           "name": "height_cm",
           "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "height_updated_at": {
+          "name": "height_updated_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

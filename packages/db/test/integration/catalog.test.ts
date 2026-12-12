@@ -169,6 +169,8 @@ describe('schema app', () => {
                             'app.end_revoked_device_session()'::regprocedure,
                             'app.due_health_data_purges(integer)'::regprocedure,
                             'app.purge_health_data(timestamptz)'::regprocedure,
+                            'app.replay_health_data_purge(timestamptz)'::regprocedure,
+                            'app.health_data_purge_rows(uuid,timestamptz)'::regprocedure,
                                                         'app.lock_device_link_issuer(uuid)'::regprocedure,
                             'app.public_activity_share(text)'::regprocedure,
                             'app.queue_due_hevy_syncs(integer,integer)'::regprocedure,
@@ -198,11 +200,12 @@ describe('schema app', () => {
   // by enduva_owner, the only role with a write policy on `off_*`: the API's barcode cache goes through the eleventh,
   // the DACH importer (migration role) through the twelfth, which no runtime role may execute. The thirteenth and
   // fourteenth serve Hevy's sync (#293): the webhook, which has no session, queues the sync of the connection with that
-  // webhook id and token hash, and the worker's poll queues the syncs that are due. The fifteenth and sixteenth are the
-  // health-data purge after a withdrawn consent (issue #212): the worker finds the users who are due across users, and
+  // webhook id and token hash, and the worker's poll queues the syncs that are due. The fifteenth to seventeenth are the
+  // health-data purge after a withdrawn consent (issue #212): the worker finds the users who are due across users,
   // purges one user's health data, which it may not delete otherwise (its delete policies allow expired tombstones
-  // only).
-  it('has exactly sixteen SECURITY DEFINER functions with a safe search path', async () => {
+  // only), and the replay applies a logged purge. Their shared deletion (app.health_data_purge_rows) is owned by the
+  // migration role too but isn't SECURITY DEFINER and has no EXECUTE grant.
+  it('has exactly seventeen SECURITY DEFINER functions with a safe search path', async () => {
     const rows = await query(
       sql`select p.oid::regprocedure::text as function, pg_get_userbyid(p.proowner)::text as owner, p.proconfig as config,
                  p.provolatile as volatility,
@@ -308,6 +311,13 @@ describe('schema app', () => {
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 'v',
         execute: ['enduva_api'],
+      },
+      {
+        function: 'app.replay_health_data_purge(timestamp with time zone)',
+        owner: 'postgres',
+        config: ['search_path=pg_catalog, pg_temp'],
+        volatility: 'v',
+        execute: ['enduva_worker'],
       },
       {
         function: 'app.submit_activity_import(uuid)',

@@ -196,6 +196,7 @@ describe('health-data purge', () => {
       sql`select from app.health_data_purges`,
       sql`select app.purge_health_data(now())`,
       sql`select app.due_health_data_purges(1)`,
+      sql`select app.replay_health_data_purge(now())`,
     ])
       expect(
         await attempt(() =>
@@ -205,5 +206,60 @@ describe('health-data purge', () => {
           ),
         ),
       ).toEqual({ denied: true });
+  });
+
+  it('lets the replay apply a logged purge without consent proof, once, never with a future cutoff', async () => {
+    // The seeded consent is still granted: the logged event alone is the proof.
+    const result = await asWorker(USER_A, async (tx) => {
+      const replay = async () =>
+        (await tx.execute<{ changed: boolean }>(sql`select app.replay_health_data_purge(now()) as changed`)).rows[0]!
+          .changed;
+      const first = await replay();
+      const feed = (await tx.execute(sql`select last_seq, purged_seq from app.sync_state`)).rows;
+      const second = await replay();
+      return {
+        first,
+        second,
+        rows: await healthRows(tx, USER_A),
+        feedUnchanged:
+          JSON.stringify(feed) ===
+          JSON.stringify((await tx.execute(sql`select last_seq, purged_seq from app.sync_state`)).rows),
+      };
+    });
+    expect(result).toEqual({
+      first: true,
+      second: false,
+      rows: { goals: 0, medication: 0, energy: 0 },
+      feedUnchanged: true,
+    });
+    const failure = await asWorker(USER_A, (tx) =>
+      tx.execute(sql`select app.replay_health_data_purge(now() + interval '1 day')`),
+    ).then(
+      () => 'none',
+      (error: unknown) => pgCode(error),
+    );
+    expect(failure).toBe('22023');
+  });
+
+  it('stamps when the height was written, and only the database may', async () => {
+    const result = await asWorker(USER_A, async (tx) => {
+      const stamp = async () =>
+        (await tx.execute<{ at: string | null }>(sql`select height_updated_at::text as at from app.profiles`)).rows[0]!
+          .at;
+      await tx.execute(sql`update app.profiles set height_cm = 177`);
+      const written = await stamp();
+      await tx.execute(sql`update app.profiles set display_name = 'Renamed'`);
+      return { written, kept: (await stamp()) === written };
+    });
+    expect(result.written).not.toBeNull();
+    expect(result.kept).toBe(true);
+    expect(
+      await attempt(() =>
+        asWorker(
+          USER_A,
+          async (tx) => (await tx.execute(sql`update app.profiles set height_updated_at = now()`)).rowCount ?? 0,
+        ),
+      ),
+    ).toEqual({ denied: true });
   });
 });

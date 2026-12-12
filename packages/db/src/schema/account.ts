@@ -51,6 +51,8 @@ export const profiles = app.table(
     birthDate: date('birth_date', { mode: 'string' }),
     sex: text('sex', { enum: ['female', 'male'] }),
     heightCm: real('height_cm'),
+    /** When the height was last written, stamped by the database (the health-data purge decides by it, issue #212). */
+    heightUpdatedAt: timestamptz('height_updated_at'),
     locale: text('locale', { enum: ['de', 'en'] })
       .notNull()
       .default('de'),
