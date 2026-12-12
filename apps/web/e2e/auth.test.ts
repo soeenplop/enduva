@@ -261,8 +261,9 @@ const cookieHeader = (user: User, loginId: string) =>
     .join('; ');
 
 describe.skipIf(stack === undefined)('captcha', () => {
-  // Cloudflare's test secret accepts any token, so a rejected token can't be produced locally. What can be shown: the
-  // stack refuses sign-in without one (this fails if captcha is off), and the web server forwards the widget's token.
+  // Cloudflare's default test secret accepts any token; e2e/captcha-rejection.test.ts runs a separate pass with the
+  // always-fail secret. Against the default stack: Auth refuses sign-in without a token (fails if captcha is off), and
+  // the web server forwards the widget's token.
   it('is enforced by Auth: valid credentials without a token get captcha_failed', async () => {
     const { email, password } = await newSession(stack!);
     const res = await fetch(`${stack!.authUrl}/auth/v1/token?grant_type=password`, {

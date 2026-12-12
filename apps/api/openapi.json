@@ -14446,7 +14446,7 @@
             }
           },
           "410": {
-            "description": "`sync_cursor_expired`: deletes after the cursor were purged. Fetch a snapshot",
+            "description": "`sync_cursor_expired`: deletes after the cursor were purged, or health-data consent was granted again after this cursor skipped hidden rows. Fetch a snapshot",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -2,6 +2,7 @@ import type { SyncPullResponse, SyncSnapshotResponse } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
 import { sql, type SQL } from 'drizzle-orm';
 
+import { hasActiveConsent } from '../consent/consent.js';
 import { ProblemException } from '../problem/problem.js';
 import { healthDataVisible, type SyncRegistry, type SyncRow, tableOf, toRecord } from './entity.js';
 import { type Cursor, decodeCursor, decodePage, encodeCursor, encodePage } from './tokens.js';
@@ -44,8 +45,10 @@ export async function pull(
   limit: number,
 ): Promise<SyncPullResponse> {
   const cursor: Cursor = token === undefined ? { seq: 0 } : decodeCursor(token);
-  // A cursor that went past hidden health data can't continue once it is visible: the client resyncs.
-  const health = await healthDataVisible(tx);
+  // Lock the active consent row (`for share`) through result construction so a concurrent withdrawal waits for this
+  // pull instead of committing before the fetched rows are returned. A cursor that went past hidden health data can't
+  // continue once it is visible: the client resyncs.
+  const health = await hasActiveConsent(tx, 'health_data');
   if (cursor.hidden === true && health) throw new ProblemException('sync_cursor_expired');
   const after =
     cursor.entity === undefined || cursor.id === undefined

@@ -2,15 +2,8 @@ import type { SyncMutation, SyncMutationResult, SyncRecord, SyncStatus } from '@
 import { DatabaseError, type syncRejectReasons, type Transaction } from '@enduva/db';
 import { DrizzleQueryError, sql } from 'drizzle-orm';
 
-import {
-  healthDataVisible,
-  type SyncEntity,
-  type SyncRegistry,
-  type SyncRow,
-  tableOf,
-  toRecord,
-  visible,
-} from './entity.js';
+import { hasActiveConsent } from '../consent/consent.js';
+import { type SyncEntity, type SyncRegistry, type SyncRow, tableOf, toRecord, visible } from './entity.js';
 
 // Push (ADR-0004 → Push): mutations applied in order in the request transaction, each in a savepoint, and logged in
 // app.sync_mutations so a mutation id takes effect at most once.
@@ -34,10 +27,12 @@ export async function push(
   registry: SyncRegistry,
   mutations: readonly SyncMutation[],
 ): Promise<SyncMutationResult[]> {
-  // Lock the user's feed before any entity, derived-load or recompute queue row (ADR-0006).
+  // Lock the user's feed before any consent, entity, derived-load or recompute queue row (ADR-0006).
   await tx.execute(sql`select app.sync_begin()`);
-  // Without consent, results echo no live health-data row (a conflict or duplicate could carry one).
-  const health = await healthDataVisible(tx);
+  // Without consent, results echo no live health-data row (a conflict or duplicate could carry one). Hold the active
+  // consent row locked (`for share`) through result construction so a concurrent withdrawal waits for this push
+  // instead of committing before a conflict or duplicate echoes a live row.
+  const health = await hasActiveConsent(tx, 'health_data');
   const results: SyncMutationResult[] = [];
   for (const mutation of mutations) results.push(await pushOne(tx, registry, mutation, health));
   return results;
