@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { primaryButton, secondaryButton, useHydrated } from '../components/form';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { profileQuery } from '../profile/queries';
 import { type ConsentResult, setConsent } from './functions';
 import { consentsQuery } from './queries';
 
@@ -65,6 +66,15 @@ export function ConsentCard({ consent, userId }: Readonly<{ consent: Consent; us
     queryClient.setQueryData(queryKey, (list) =>
       Array.isArray(list) ? list.map((item) => (item.purpose === purpose ? result.consent : item)) : list,
     );
+    // Without this consent the API hides body data such as the height (#516): a withdrawal hides it at once, and the
+    // profile of this account is read again (with the ETag that goes with what it shows).
+    if (purpose === 'health_data') {
+      if (!granted)
+        queryClient.setQueryData(profileQuery.queryKey, (profile) =>
+          profile?.me.id === userId ? { ...profile, me: { ...profile.me, heightCm: null } } : profile,
+        );
+      void queryClient.invalidateQueries({ queryKey: profileQuery.queryKey });
+    }
   }
 
   return (

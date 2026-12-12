@@ -71,8 +71,11 @@ function timeZones(current: string, hydrated: boolean): string[] {
   return zones.includes(current) ? zones : [current, ...zones];
 }
 
-/** Only the fields the form changed; an emptied optional field becomes null (cleared). */
-function changes(form: FormData, me: Profile['me']): MeUpdate {
+/**
+ * Only the fields the form changed; an emptied optional field becomes null (cleared). Without the health-data consent
+ * the API hides the height (#516), so an empty height field is left out rather than sent as a clearing null.
+ */
+function changes(form: FormData, me: Profile['me'], healthData: boolean): MeUpdate {
   const text = (name: string) => formText(form, name).trim();
   const optional = (name: string) => text(name) || null;
   const height = text('heightCm');
@@ -80,7 +83,7 @@ function changes(form: FormData, me: Profile['me']): MeUpdate {
     displayName: optional('displayName'),
     birthDate: optional('birthDate'),
     sex: optional('sex') as MeUpdate['sex'],
-    heightCm: height === '' ? null : Number(height),
+    ...(height === '' && !healthData ? {} : { heightCm: height === '' ? null : Number(height) }),
     locale: text('locale') as MeUpdate['locale'],
     timeZone: text('timeZone'),
   };
@@ -132,10 +135,11 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
   // another account's session (another tab signed in) and empty the cards of the account this page still shows.
   const consentList = useQuery({ ...consentsQuery(profile.me.id), staleTime: 30_000 }).data;
   const consents = Array.isArray(consentList) ? consentList : [];
+  const healthData = consents.some((consent) => consent.purpose === 'health_data' && consent.granted);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const patch = changes(new FormData(event.currentTarget), profile.me);
+    const patch = changes(new FormData(event.currentTarget), profile.me, healthData);
     if (Object.keys(patch).length === 0) return setStatus('saved');
     setPending(true);
     const saved = await updateProfile({ data: { userId: profile.me.id, etag: profile.etag, patch } }).catch(
@@ -192,10 +196,10 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
             <h2 id="details-title" className="text-lead">
               {m.profile_details_title()}
             </h2>
-            {/* Keyed by version: after a conflict the form shows the latest profile. */}
+            {/* Keyed by version and the health-data consent: after a conflict or a consent change the form shows the latest profile. */}
             {/* POST, and Save stays disabled until the page runs: personal fields never end up in a URL. */}
             <form
-              key={profile.etag}
+              key={`${profile.etag}-${healthData}`}
               method="post"
               className="flex flex-col gap-4"
               onSubmit={(event) => void save(event)}

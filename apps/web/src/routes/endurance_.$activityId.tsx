@@ -247,9 +247,11 @@ function ActivityDetailPage() {
     ...consentsQuery(userId),
     enabled: profile !== null,
   }).data;
+  // The full share (link and settings) only for an activity that is shown: without the health-data consent the
+  // revoke-only card asks just whether a link exists (#516).
   const shareState = useQuery({
     ...activityShareQuery(userId, activityId),
-    enabled: profile !== null,
+    enabled: profile !== null && typeof detailQuery.data === 'object' && detailQuery.data !== null,
   }).data;
   const [editing, setEditing] = useState(false);
   const [sharing, setSharing] = useState(false);

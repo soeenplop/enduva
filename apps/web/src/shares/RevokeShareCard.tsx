@@ -4,21 +4,21 @@ import { box } from '../activities/ui';
 import { secondaryButton, useHydrated } from '../components/form';
 import { m } from '../paraglide/messages.js';
 import {
-  type ActivityShareOutcome,
+  type ActivitySharedOutcome,
   type ActivityShareRevokeResult,
   revokeActivityShare,
 } from './activity-share.functions';
-import { activityShareQuery } from './queries';
+import { activitySharedQuery } from './queries';
 
 /**
  * Revoking an activity's public share link where the share panel isn't offered: without the health-data consent,
- * when the activity itself stays hidden. Both reading the link's state and revoking it work without the consent.
- * Renders nothing unless the activity has a link.
+ * when the activity itself stays hidden. Both reading the link's state and revoking it work without the consent. It
+ * reads only whether a link exists, not the link or its settings. Renders nothing unless the activity has a link.
  */
 export function RevokeShareCard({ userId, activityId }: Readonly<{ userId: string; activityId: string }>) {
   const queryClient = useQueryClient();
   const hydrated = useHydrated();
-  const shareQuery = activityShareQuery(userId, activityId);
+  const shareQuery = activitySharedQuery(userId, activityId);
   const state = useQuery(shareQuery).data;
   const [step, setStep] = useState<'idle' | 'pending' | 'revoked' | 'failed'>('idle');
 
@@ -32,8 +32,9 @@ export function RevokeShareCard({ userId, activityId }: Readonly<{ userId: strin
       return window.location.assign(`/sign-in?redirect=${encodeURIComponent(`/endurance/${activityId}`)}`);
     if (!result.ok && result.error === 'account_changed') return window.location.reload();
     if (!result.ok && result.error !== 'not_found') return setStep('failed');
-    queryClient.setQueryData(shareQuery.queryKey, (): ActivityShareOutcome => ({ status: 'not_shared' }));
+    queryClient.setQueryData(shareQuery.queryKey, (): ActivitySharedOutcome => ({ shared: false }));
     void queryClient.invalidateQueries({ queryKey: ['activities', userId, 'index'] });
+    void queryClient.invalidateQueries({ queryKey: ['activities', userId, 'share', activityId] });
     setStep('revoked');
   }
 
@@ -43,7 +44,7 @@ export function RevokeShareCard({ userId, activityId }: Readonly<{ userId: strin
         {m.activity_share_revoked()}
       </p>
     );
-  if (typeof state !== 'object' || state === null || state.status !== 'shared') return null;
+  if (typeof state !== 'object' || state === null || !state.shared) return null;
   return (
     <section
       aria-labelledby="activity-revoke-title"

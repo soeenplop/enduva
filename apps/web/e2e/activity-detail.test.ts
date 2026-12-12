@@ -489,11 +489,14 @@ describe.skipIf(stack === undefined)(`activity detail (local Supabase${stack ? '
     // Without the health-data consent the detail is not read at all (#351): a consent hint, no activity data, and
     // still the deletion (#516).
     const other = await seedFixtureActivity(user, { withStream: false, title: 'Hidden after withdrawal' });
-    await call(user, 'PUT', `/activities/${other}/share`, {});
+    const share = (await call(user, 'PUT', `/activities/${other}/share`, {})) as { token: string };
     await call(user, 'PUT', '/me/consents/health_data', { granted: false, source: 'web' });
     await page.goto(`${origin}/endurance/${other}`);
     await page.getByText('this activity is hidden', { exact: false }).waitFor();
     expect(await page.getByText('Hidden after withdrawal').count()).toBe(0);
+    await page.getByRole('button', { name: 'Revoke link' }).waitFor();
+    // The revoke-only card knows only that a link exists: the token never reaches the browser.
+    expect(await page.content()).not.toContain(share.token);
     await page.getByRole('button', { name: 'Revoke link' }).click();
     await page.getByRole('status').filter({ hasText: 'Share link revoked.' }).waitFor();
     await page.getByRole('button', { name: 'Delete activity…' }).click();
