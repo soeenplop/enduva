@@ -12,6 +12,7 @@ const row = {
   heightCm: null,
   goals: [] as Me['goals'],
   locale: 'de',
+  localeChosen: false,
   timeZone: 'Europe/Berlin',
   role: 'user',
   version: 1,

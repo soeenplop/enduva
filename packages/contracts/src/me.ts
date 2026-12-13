@@ -76,6 +76,10 @@ export const Me = z
     heightCm: heightCm.nullable(),
     goals,
     locale,
+    localeChosen: z.boolean().meta({
+      description:
+        'Whether the user chose `locale` (a `PATCH` that set it). False while it is the default every profile starts with, so a client should not apply it as the user’s language',
+    }),
     timeZone: z.string().meta({ description: "IANA time zone, as ICU's canonical ID" }),
     role: z.enum(['user', 'admin']),
     onboardingCompletedAt: z.iso.datetime().nullable(),

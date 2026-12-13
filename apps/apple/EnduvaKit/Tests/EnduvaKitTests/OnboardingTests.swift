@@ -26,7 +26,7 @@ import Testing
     @Test func startsFromTheProfile() throws {
         let json =
             #"{"id":"0b5f8f6e-6c1e-4b7a-9d6a-3d1f1f3b2c4a","displayName":null,"birthDate":"1990-04-01","sex":"male","#
-            + #""heightCm":180,"goals":["weight_loss"],"locale":"de","timeZone":"Europe/Berlin","role":"user","#
+            + #""heightCm":180,"goals":["weight_loss"],"locale":"de","localeChosen":false,"timeZone":"Europe/Berlin","role":"user","#
             + #""onboardingCompletedAt":null,"version":1}"#
         let profile = try JSONDecoder().decode(Profile.self, from: Data(json.utf8))
         let model = OnboardingModel(profile: profile)
