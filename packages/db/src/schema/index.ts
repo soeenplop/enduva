@@ -115,3 +115,13 @@ export {
   medicationPeriods,
   medicationSubstances,
 } from './medication.js';
+export {
+  plannedSessionCompletionSources,
+  plannedSessionKinds,
+  plannedSessions,
+  plannedSessionStatuses,
+  trainingPlanFocuses,
+  trainingPlans,
+  trainingPlanSources,
+  trainingPlanStatuses,
+} from './plan.js';

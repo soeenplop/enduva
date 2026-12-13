@@ -677,15 +677,29 @@
     {
       "idx": 96,
       "version": "7",
-      "when": 1797095345649,
-      "tag": "20261212170905_health_data_purges",
+      "when": 1797077462358,
+      "tag": "20261212121102_training_plans",
       "breakpoints": true
     },
     {
       "idx": 97,
       "version": "7",
-      "when": 1797095346560,
-      "tag": "20261212170906_health_data_purge_security",
+      "when": 1797077465716,
+      "tag": "20261212121105_training_plans_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1797097270057,
+      "tag": "20261212174110_health_data_purges",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1797097271985,
+      "tag": "20261212174111_health_data_purge_security",
       "breakpoints": true
     }
   ]

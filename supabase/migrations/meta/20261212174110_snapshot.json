@@ -1,6 +1,6 @@
 {
-  "id": "f3660cf6-da6f-4198-abd8-13e7341abff0",
-  "prevId": "a0245072-2784-4584-9e55-9367d60d0089",
+  "id": "f0d95c86-672f-4b55-8acb-f834eee96436",
+  "prevId": "de878f2e-cefa-488b-923a-7aa4c67ea9ab",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4699,6 +4699,276 @@
       },
       "isRLSEnabled": false
     },
+    "app.planned_sessions": {
+      "name": "planned_sessions",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "plan_id": {
+          "name": "plan_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "original_date": {
+          "name": "original_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sport": {
+          "name": "sport",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "targets": {
+          "name": "targets",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "routine_id": {
+          "name": "routine_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'planned'"
+        },
+        "completed_activity_id": {
+          "name": "completed_activity_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "completed_workout_id": {
+          "name": "completed_workout_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "completion_source": {
+          "name": "completion_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "planned_sessions_user_date_idx": {
+          "name": "planned_sessions_user_date_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "planned_sessions_plan_id_idx": {
+          "name": "planned_sessions_plan_id_idx",
+          "columns": [
+            {
+              "expression": "plan_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "planned_sessions_completed_activity_key": {
+          "name": "planned_sessions_completed_activity_key",
+          "columns": [
+            {
+              "expression": "completed_activity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"app\".\"planned_sessions\".\"completed_activity_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "planned_sessions_completed_workout_key": {
+          "name": "planned_sessions_completed_workout_key",
+          "columns": [
+            {
+              "expression": "completed_workout_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"app\".\"planned_sessions\".\"completed_workout_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "planned_sessions_user_id_profiles_user_id_fk": {
+          "name": "planned_sessions_user_id_profiles_user_id_fk",
+          "tableFrom": "planned_sessions",
+          "tableTo": "profiles",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "planned_sessions_plan_id_user_id_training_plans_id_user_id_fk": {
+          "name": "planned_sessions_plan_id_user_id_training_plans_id_user_id_fk",
+          "tableFrom": "planned_sessions",
+          "tableTo": "training_plans",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "plan_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "planned_sessions_kind_check": {
+          "name": "planned_sessions_kind_check",
+          "value": "\"app\".\"planned_sessions\".\"kind\" in ('endurance', 'strength', 'rest')"
+        },
+        "planned_sessions_sport_check": {
+          "name": "planned_sessions_sport_check",
+          "value": "\"app\".\"planned_sessions\".\"sport\" in ('run', 'ride', 'hike', 'swim_pool', 'swim_open_water')"
+        },
+        "planned_sessions_kind_fields_check": {
+          "name": "planned_sessions_kind_fields_check",
+          "value": "case \"app\".\"planned_sessions\".\"kind\"\n        when 'endurance' then \"app\".\"planned_sessions\".\"sport\" is not null and \"app\".\"planned_sessions\".\"routine_id\" is null\n        when 'strength' then \"app\".\"planned_sessions\".\"sport\" is null\n        else \"app\".\"planned_sessions\".\"sport\" is null and \"app\".\"planned_sessions\".\"routine_id\" is null end"
+        },
+        "planned_sessions_sort_order_check": {
+          "name": "planned_sessions_sort_order_check",
+          "value": "\"app\".\"planned_sessions\".\"sort_order\" between 0 and 100"
+        },
+        "planned_sessions_text_check": {
+          "name": "planned_sessions_text_check",
+          "value": "length(btrim(\"app\".\"planned_sessions\".\"title\")) between 1 and 200 and length(\"app\".\"planned_sessions\".\"title\") <= 200 and length(\"app\".\"planned_sessions\".\"notes\") between 1 and 4000"
+        },
+        "planned_sessions_targets_check": {
+          "name": "planned_sessions_targets_check",
+          "value": "jsonb_typeof(\"app\".\"planned_sessions\".\"targets\") = 'object'"
+        },
+        "planned_sessions_status_check": {
+          "name": "planned_sessions_status_check",
+          "value": "\"app\".\"planned_sessions\".\"status\" in ('planned', 'done', 'skipped', 'moved')"
+        },
+        "planned_sessions_moved_check": {
+          "name": "planned_sessions_moved_check",
+          "value": "(\"app\".\"planned_sessions\".\"status\" = 'moved') <= (\"app\".\"planned_sessions\".\"original_date\" is not null)"
+        },
+        "planned_sessions_completion_check": {
+          "name": "planned_sessions_completion_check",
+          "value": "(\"app\".\"planned_sessions\".\"completed_activity_id\" is null or \"app\".\"planned_sessions\".\"completed_workout_id\" is null)\n        and (\"app\".\"planned_sessions\".\"completed_activity_id\" is null or \"app\".\"planned_sessions\".\"kind\" = 'endurance')\n        and (\"app\".\"planned_sessions\".\"completed_workout_id\" is null or \"app\".\"planned_sessions\".\"kind\" = 'strength')\n        and ((\"app\".\"planned_sessions\".\"completed_activity_id\" is not null or \"app\".\"planned_sessions\".\"completed_workout_id\" is not null) = (\"app\".\"planned_sessions\".\"completion_source\" is not null))\n        and (\"app\".\"planned_sessions\".\"completion_source\" is null or \"app\".\"planned_sessions\".\"status\" = 'done')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "app.privacy_log_binding": {
       "name": "privacy_log_binding",
       "schema": "app",
@@ -5574,6 +5844,160 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "app.training_plans": {
+      "name": "training_plans",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "goal": {
+          "name": "goal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "focus": {
+          "name": "focus",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_date": {
+          "name": "start_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_date": {
+          "name": "end_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "training_plans_user_id_idx": {
+          "name": "training_plans_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "start_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "training_plans_user_id_profiles_user_id_fk": {
+          "name": "training_plans_user_id_profiles_user_id_fk",
+          "tableFrom": "training_plans",
+          "tableTo": "profiles",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "training_plans_id_user_id_key": {
+          "name": "training_plans_id_user_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "user_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "training_plans_name_check": {
+          "name": "training_plans_name_check",
+          "value": "length(btrim(\"app\".\"training_plans\".\"name\")) between 1 and 200 and length(\"app\".\"training_plans\".\"name\") <= 200"
+        },
+        "training_plans_goal_check": {
+          "name": "training_plans_goal_check",
+          "value": "length(\"app\".\"training_plans\".\"goal\") between 1 and 2000"
+        },
+        "training_plans_focus_check": {
+          "name": "training_plans_focus_check",
+          "value": "\"app\".\"training_plans\".\"focus\" in ('endurance', 'strength', 'hybrid')"
+        },
+        "training_plans_status_check": {
+          "name": "training_plans_status_check",
+          "value": "\"app\".\"training_plans\".\"status\" in ('active', 'completed', 'archived')"
+        },
+        "training_plans_source_check": {
+          "name": "training_plans_source_check",
+          "value": "\"app\".\"training_plans\".\"source\" in ('manual', 'ai')"
+        },
+        "training_plans_dates_check": {
+          "name": "training_plans_dates_check",
+          "value": "\"app\".\"training_plans\".\"end_date\" >= \"app\".\"training_plans\".\"start_date\" and \"app\".\"training_plans\".\"end_date\" - \"app\".\"training_plans\".\"start_date\" < 366"
+        }
+      },
       "isRLSEnabled": false
     },
     "app.user_settings": {
