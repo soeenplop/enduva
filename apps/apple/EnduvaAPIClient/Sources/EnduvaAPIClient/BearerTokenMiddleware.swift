@@ -39,6 +39,21 @@ extension Client {
     /// The generated client for the API at `serverURL` (e.g. `https://api.example.com`), authenticated with the
     /// user's access token, with entity tags sent unencoded (`EntityTagHeaderMiddleware`). Timestamps come with or
     /// without a fraction, which neither of the runtime's ISO 8601 transcoders reads both of (`EnduvaDateTranscoder`).
+    /// `timeout` raises how long a request may wait for data (default 60 s), for slow endpoints such as the coach chat.
+    public static func enduva(
+        serverURL: URL,
+        timeout: TimeInterval,
+        accessToken: @escaping @Sendable () async throws -> String?,
+        admit: (@Sendable (_ operationID: String) async throws -> Void)? = nil
+    ) -> Client {
+        let configuration = URLSessionConfiguration.default
+        configuration.timeoutIntervalForRequest = timeout
+        let session = URLSession(configuration: configuration)
+        return enduva(
+            serverURL: serverURL, transport: URLSessionTransport(configuration: .init(session: session)),
+            accessToken: accessToken, admit: admit)
+    }
+
     public static func enduva(
         serverURL: URL,
         transport: any ClientTransport = URLSessionTransport(),
