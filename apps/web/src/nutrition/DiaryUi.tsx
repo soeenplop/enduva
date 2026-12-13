@@ -29,6 +29,7 @@ export function NutritionTabs() {
           ['/nutrition', m.diary_title()],
           ['/nutrition/foods', m.foods_title()],
           ['/nutrition/custom-foods', m.custom_foods_title()],
+          ['/nutrition/recipes', m.recipes_title()],
           ['/nutrition/weight', m.weight_title()],
           ['/nutrition/goal', m.goal_title()],
         ] as const
@@ -184,4 +185,6 @@ export const writeErrorText = (error: string) =>
       ? m.diary_conflict()
       : error === 'invalid'
         ? m.diary_invalid()
-        : m.diary_save_error();
+        : error === 'exceeds_remainder'
+          ? m.dish_exceeds_remainder()
+          : m.diary_save_error();

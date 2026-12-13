@@ -3,6 +3,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { read, readHealth } from '../strength/queries';
 import { getWeights, getWeightTrend } from './body.functions';
 import { getCustomFoods, getDay, getEntry, getFavourites, getLastLoggedFood, getRecents } from './diary.functions';
+import { getDishDetail, getLeftovers, getRecipeDetail, getRecipes } from './dishes.functions';
 import { getGoal, getTargets } from './goal.functions';
 import { getFoodDetail, searchFoodCatalog } from './foods.functions';
 import { getMedications } from './medication.functions';
@@ -64,6 +65,33 @@ export const customFoodsQuery = (userId: string) =>
   queryOptions({
     queryKey: ['diary', userId, 'custom-foods'],
     queryFn: ({ signal }) => read(getCustomFoods({ data: { userId }, signal })),
+  });
+
+/** The user's recipes (task 3.9), by name. Under ['diary', userId], so dish and diary writes refresh it. */
+export const recipesQuery = (userId: string) =>
+  queryOptions({
+    queryKey: ['diary', userId, 'recipes'],
+    queryFn: ({ signal }) => read(getRecipes({ data: { userId }, signal })),
+  });
+
+export const recipeQuery = (userId: string, id: string) =>
+  queryOptions({
+    queryKey: ['diary', userId, 'recipe', id],
+    queryFn: ({ signal }) => read(getRecipeDetail({ data: { userId, id }, signal })),
+  });
+
+/** A dish with what it has left; health data. */
+export const dishQuery = (userId: string, id: string) =>
+  queryOptions({
+    queryKey: ['diary', userId, 'dish', id],
+    queryFn: ({ signal }) => readHealth(getDishDetail({ data: { userId, id }, signal })),
+  });
+
+/** Dishes with something left; health data. */
+export const leftoversQuery = (userId: string) =>
+  queryOptions({
+    queryKey: ['diary', userId, 'leftovers'],
+    queryFn: ({ signal }) => readHealth(getLeftovers({ data: { userId }, signal })),
   });
 
 export const weightsQuery = (userId: string, from: string, to: string) =>

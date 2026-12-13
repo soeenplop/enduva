@@ -20,8 +20,9 @@ import {
   useToday,
   writeErrorText,
 } from '../nutrition/DiaryUi';
+import { Leftovers } from '../nutrition/Dishes';
 import { isGtin } from '../nutrition/gtin';
-import { customFoodsQuery, diaryRecentsQuery, favouritesQuery, loaded } from '../nutrition/queries';
+import { customFoodsQuery, diaryRecentsQuery, favouritesQuery, loaded, recipesQuery } from '../nutrition/queries';
 import { formatAmount } from '../nutrition/ui';
 import { type Status, useWrite } from '../nutrition/write';
 import { m } from '../paraglide/messages.js';
@@ -105,6 +106,8 @@ function AddPage() {
               </span>
               <span className="text-small text-muted">{m.recognition_entry_text()}</span>
             </Link>
+            <Leftovers userId={userId} target={target} redirectTo={redirectTo} />
+            <Recipes userId={userId} target={target} redirectTo={redirectTo} />
             <Recents userId={userId} date={date} meal={meal} redirectTo={redirectTo} />
             <Favourites userId={userId} target={target} redirectTo={redirectTo} />
             <CustomFoods userId={userId} target={target} redirectTo={redirectTo} />
@@ -294,6 +297,46 @@ function Favourites({
             </Link>
           </li>
         ))}
+      </ul>
+    </ListSection>
+  );
+}
+
+/** The user's recipes (task 3.9): cooking one makes a dish to log a portion of; or a dish without a recipe. */
+function Recipes({
+  userId,
+  target,
+  redirectTo,
+}: Readonly<{ userId: string; target: { date: string; meal: DiaryMeal }; redirectTo: string }>) {
+  const query = useQuery(recipesQuery(userId));
+  useAccountGuard([query.data], redirectTo);
+  if (query.isError) return <LoadError message={m.recipes_error()} onRetry={() => void query.refetch()} />;
+  const items = loaded(query.data)?.items;
+  if (items === undefined) return null;
+  return (
+    <ListSection id="add-recipes" title={m.recipes_title()}>
+      <ul className={`${box} divide-y divide-border`}>
+        {items.map((recipe) => (
+          <li key={recipe.id}>
+            <Link
+              to="/nutrition/recipes/$recipeId"
+              params={{ recipeId: recipe.id }}
+              search={target}
+              className={rowLink}
+            >
+              <span className="truncate font-semibold">{recipe.name}</span>
+              <span className="shrink-0 text-small text-muted">{m.recipe_cook()}</span>
+            </Link>
+          </li>
+        ))}
+        <li>
+          <Link to="/nutrition/dishes/new" search={target} className={rowLink}>
+            <span className="flex items-center gap-2 font-semibold text-primary">
+              <Icon name="add" size={18} />
+              {m.dish_new()}
+            </span>
+          </Link>
+        </li>
       </ul>
     </ListSection>
   );
