@@ -35,6 +35,51 @@ export interface StrengthScope {
   readonly days?: number | undefined;
 }
 
+/** Working sets, volume and muscle groups of each workout in `workoutIds` (at least one). */
+export async function workoutVolumes(
+  tx: Transaction,
+  workoutIds: readonly string[],
+): Promise<Map<string, Pick<StrengthSession, 'workingSets' | 'volumeKg' | 'muscles'>>> {
+  const ids = sql.join(
+    workoutIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
+  const working = sql`s.deleted_at is null and s.completed_at is not null and s.kind <> 'warmup'`;
+  const { rows: totals } = await tx.execute<{ workout_id: string; sets: number; volume: number }>(
+    sql`select we.workout_id, count(*)::int as sets,
+               coalesce(sum(s.weight_kg * s.reps), 0)::float8 as volume
+        from app.workout_exercises we join app.workout_sets s on s.workout_exercise_id = we.id and ${working}
+        where we.deleted_at is null and we.workout_id in (${ids})
+        group by we.workout_id`,
+  );
+  const { rows: muscles } = await tx.execute<{ workout_id: string; muscle: string; sets: number }>(
+    sql`select we.workout_id, m.muscle, count(*)::int as sets
+        from app.workout_exercises we join app.workout_sets s on s.workout_exercise_id = we.id and ${working}
+          join app.exercises e on e.id = we.exercise_id cross join lateral unnest(e.primary_muscles) as m(muscle)
+        where we.deleted_at is null and we.workout_id in (${ids})
+        group by we.workout_id, m.muscle
+        order by we.workout_id, sets desc, m.muscle`,
+  );
+  return new Map(
+    workoutIds.map((id) => {
+      const total = totals.find((t) => t.workout_id === id);
+      return [
+        id,
+        {
+          workingSets: total?.sets ?? 0,
+          volumeKg: round(total?.volume ?? 0, 0)!,
+          muscles: Object.fromEntries(
+            muscles
+              .filter((m) => m.workout_id === id)
+              .slice(0, STRENGTH_MAX_MUSCLES)
+              .map((m) => [m.muscle, m.sets]),
+          ),
+        },
+      ];
+    }),
+  );
+}
+
 /** The finished workouts of the last `days` (default `STRENGTH_DAYS`) before `before`, newest first; undefined if none. */
 export async function recentStrength(tx: Transaction, scope: StrengthScope): Promise<StrengthSession[] | undefined> {
   const before = sql`${scope.before}::timestamptz`;
@@ -54,41 +99,15 @@ export async function recentStrength(tx: Transaction, scope: StrengthScope): Pro
         order by w.started_at desc, w.id limit ${STRENGTH_MAX_WORKOUTS}`,
   );
   if (workouts.length === 0) return undefined;
-  const ids = sql.join(
-    workouts.map((w) => sql`${w.id}::uuid`),
-    sql`, `,
+  const volumes = await workoutVolumes(
+    tx,
+    workouts.map((w) => w.id),
   );
-  const working = sql`s.deleted_at is null and s.completed_at is not null and s.kind <> 'warmup'`;
-  const { rows: totals } = await tx.execute<{ workout_id: string; sets: number; volume: number }>(
-    sql`select we.workout_id, count(*)::int as sets,
-               coalesce(sum(s.weight_kg * s.reps), 0)::float8 as volume
-        from app.workout_exercises we join app.workout_sets s on s.workout_exercise_id = we.id and ${working}
-        where we.deleted_at is null and we.workout_id in (${ids})
-        group by we.workout_id`,
-  );
-  const { rows: muscles } = await tx.execute<{ workout_id: string; muscle: string; sets: number }>(
-    sql`select we.workout_id, m.muscle, count(*)::int as sets
-        from app.workout_exercises we join app.workout_sets s on s.workout_exercise_id = we.id and ${working}
-          join app.exercises e on e.id = we.exercise_id cross join lateral unnest(e.primary_muscles) as m(muscle)
-        where we.deleted_at is null and we.workout_id in (${ids})
-        group by we.workout_id, m.muscle
-        order by we.workout_id, sets desc, m.muscle`,
-  );
-  return workouts.map((w) => {
-    const total = totals.find((t) => t.workout_id === w.id);
-    return {
-      hoursBefore: Math.round(w.hours_before),
-      durationMin: round(w.duration_min, 0),
-      workingSets: total?.sets ?? 0,
-      volumeKg: round(total?.volume ?? 0, 0)!,
-      muscles: Object.fromEntries(
-        muscles
-          .filter((m) => m.workout_id === w.id)
-          .slice(0, STRENGTH_MAX_MUSCLES)
-          .map((m) => [m.muscle, m.sets]),
-      ),
-      rpe: w.rpe,
-      load: round(w.load, 1),
-    };
-  });
+  return workouts.map((w) => ({
+    hoursBefore: Math.round(w.hours_before),
+    durationMin: round(w.duration_min, 0),
+    ...volumes.get(w.id)!,
+    rpe: w.rpe,
+    load: round(w.load, 1),
+  }));
 }

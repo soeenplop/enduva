@@ -24,40 +24,15 @@ import { type SQL, sql } from 'drizzle-orm';
 
 import { RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
+import { localeOf, nameContains, selectExercises } from './read.js';
 
 const DEFAULT_LIMIT = 50;
-
-/** The locale of the names: the requested one, else the profile's, else English. */
-const localeOf = (requested: string | undefined) =>
-  sql`coalesce(${requested ?? null}::text, (select p.locale from app.profiles p where p.user_id = app.current_user_id()), 'en')`;
-
-/**
- * Selects one JSON object per exercise as `row`, in the shape of `Exercise`: the translation in `locale`, else
- * English, else any. Callers append `where`/`order by`. Row-level security limits `app.exercises` to the library and
- * the user's own custom exercises.
- */
-const selectExercises = (locale: SQL) => sql`select jsonb_build_object(
-    'id', e.id, 'custom', e.owner_user_id is not null, 'locale', t.locale, 'name', t.name,
-    'type', e.type, 'equipment', e.equipment, 'primaryMuscles', to_jsonb(e.primary_muscles),
-    'secondaryMuscles', to_jsonb(e.secondary_muscles), 'mechanic', e.mechanic, 'force', e.force,
-    'aliases', to_jsonb(t.aliases),
-    'instructions', to_jsonb(case when cardinality(t.instructions) > 0 then t.instructions else
-      coalesce((select en.instructions from app.exercise_translations en
-                where en.exercise_id = e.id and en.locale = 'en'), '{}') end)) as row
-  from app.exercises e
-  cross join lateral (
-    select * from app.exercise_translations t where t.exercise_id = e.id
-    order by t.locale = ${locale} desc, t.locale = 'en' desc, t.locale limit 1
-  ) t`;
 
 /** A `text[]` bound as one parameter: Drizzle would expand a JS array into a parameter list. */
 const textArray = (values: readonly string[]) =>
   sql`array(select jsonb_array_elements_text(${JSON.stringify(values)}::jsonb))`;
 
 const summary = ({ aliases: _aliases, instructions: _instructions, ...rest }: Exercise): ExerciseSummary => rest;
-
-/** `%`, `_` and `\` match themselves in the ILIKE pattern. */
-const containsPattern = (text: string) => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
 /** The exercise library (task 2.1): the seeded global library (read-only) and the user's private custom exercises. */
 @Controller('exercises')
@@ -69,11 +44,7 @@ export class ExercisesController {
     if (!parsed.success) throw new ProblemException('bad_request');
     const { q, locale, muscle, equipment, offset = 0, limit = DEFAULT_LIMIT } = parsed.data;
     const filters: SQL[] = [sql`true`];
-    if (q !== undefined) {
-      const pattern = containsPattern(q);
-      filters.push(sql`exists (select from app.exercise_translations s where s.exercise_id = e.id
-        and (s.name ilike ${pattern} or exists (select from unnest(s.aliases) a where a ilike ${pattern})))`);
-    }
+    if (q !== undefined) filters.push(nameContains(q));
     if (muscle !== undefined) filters.push(sql`${muscle} = any(e.primary_muscles)`);
     if (equipment !== undefined) filters.push(sql`e.equipment = ${equipment}`);
     const { rows } = await tx.execute<{ row: Exercise }>(

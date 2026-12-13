@@ -43,6 +43,38 @@ export interface NutritionContext {
   readonly kcalTargetAdjustedForMedication?: true;
 }
 
+/** A day's logged totals as queried: kcal and grams. */
+export type LoggedDay = {
+  date: string;
+  days_before: number;
+  meals: number;
+  entries: number;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+};
+
+/** The days with an entry among the `days` up to `day`, newest first. Checks no consent: the caller does. */
+export async function loggedDays(
+  tx: Transaction,
+  scope: { readonly day: string; readonly days: number },
+): Promise<LoggedDay[]> {
+  const { rows } = await tx.execute<LoggedDay>(
+    sql`select date::text, (${scope.day}::date - date) as days_before, count(distinct meal)::int as meals,
+               count(*)::int as entries,
+               coalesce(sum((nutrients->>'energyKcal')::float8), 0)::float8 as kcal,
+               coalesce(sum((nutrients->>'protein')::float8), 0)::float8 as protein,
+               coalesce(sum((nutrients->>'carbohydrate')::float8), 0)::float8 as carbs,
+               coalesce(sum((nutrients->>'fat')::float8), 0)::float8 as fat
+        from app.diary_entries
+        where deleted_at is null and date <= ${scope.day}::date
+          and date > ${scope.day}::date - ${scope.days}::int
+        group by date order by date desc`,
+  );
+  return rows;
+}
+
 /**
  * The logged days among the `days` (default `NUTRITION_DAYS`) up to `day` (`YYYY-MM-DD`). Undefined without the
  * `ai_nutrition` consent or without a logged day.
@@ -52,25 +84,7 @@ export async function nutritionContext(
   scope: { readonly day: string; readonly days?: number | undefined },
 ): Promise<NutritionContext | undefined> {
   if (!(await hasActiveConsent(tx, 'ai_nutrition'))) return undefined;
-  const { rows } = await tx.execute<{
-    date: string;
-    days_before: number;
-    meals: number;
-    entries: number;
-    kcal: number;
-    protein: number;
-    carbs: number;
-  }>(
-    sql`select date::text, (${scope.day}::date - date) as days_before, count(distinct meal)::int as meals,
-               count(*)::int as entries,
-               coalesce(sum((nutrients->>'energyKcal')::float8), 0)::float8 as kcal,
-               coalesce(sum((nutrients->>'protein')::float8), 0)::float8 as protein,
-               coalesce(sum((nutrients->>'carbohydrate')::float8), 0)::float8 as carbs
-        from app.diary_entries
-        where deleted_at is null and date <= ${scope.day}::date
-          and date > ${scope.day}::date - ${scope.days ?? NUTRITION_DAYS}::int
-        group by date order by date desc`,
-  );
+  const rows = await loggedDays(tx, { day: scope.day, days: scope.days ?? NUTRITION_DAYS });
   if (rows.length === 0) return undefined;
   let medication = false;
   const days: NutritionDay[] = [];

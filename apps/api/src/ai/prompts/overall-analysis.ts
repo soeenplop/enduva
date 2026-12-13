@@ -120,8 +120,8 @@ oder Diagnosen. Fehlt ein Block, erwähne ihn nicht und rate seinen Inhalt nicht
 und halte die Empfehlungen allgemein.`,
 } as const;
 
-/** What the blocks and units mean; the same for both languages, like the data. */
-const LEGEND = `Data (JSON). Units: seconds, metres, m/s, bpm, kg, kcal, grams; load on the TSS scale. Days and weeks count back from today.
+/** What the blocks and units mean; the same for both languages, like the data. The coach's overview sends it too. */
+export const OVERALL_LEGEND = `Data (JSON). Units: seconds, metres, m/s, bpm, kg, kcal, grams; load on the TSS scale. Days and weeks count back from today.
 - trainingLoad: ctl (fitness), atl (fatigue), tsb (form) by daysBefore today; vo2max now and 8 weeks earlier;
   thresholds (hrMax, hrRest, lthr, thresholdSpeedMps, cssMps).
 - loadBalance: rampRate (CTL change over 7 days), monotony and strain of the last 7 days, weekLoad; split of the load
@@ -159,6 +159,6 @@ export const overallAnalysisPrompt = definePrompt({
   output: OverallAnalysisOutput,
   render: (input: OverallInput, locale) => ({
     system: SYSTEM[locale],
-    prompt: `${LEGEND}\n${JSON.stringify(input.context)}`,
+    prompt: `${OVERALL_LEGEND}\n${JSON.stringify(input.context)}`,
   }),
 });
