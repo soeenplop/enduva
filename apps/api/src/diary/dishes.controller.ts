@@ -50,18 +50,18 @@ async function requireHealthData(tx: Transaction): Promise<void> {
  * For writes that read or write a dish: the user's sync lock, then the health-data consent held (`for share`) until
  * the transaction ends, the order every synced writer takes (ADR-0006). A withdrawal waits for the write.
  */
-async function beginHealthWrite(tx: Transaction): Promise<void> {
+export async function beginHealthWrite(tx: Transaction): Promise<void> {
   await tx.execute(sql`select app.sync_begin()`);
   await assertHealthDataConsent(tx);
 }
 
-const presentRecipe = (_tx: Transaction, row: SyncRow): Promise<Recipe> => {
+export const presentRecipe = (_tx: Transaction, row: SyncRow): Promise<Recipe> => {
   const recipe = resource<Omit<Recipe, 'nutrients'>>(recipeEntity, row);
   return Promise.resolve({ ...recipe, nutrients: dishNutrients(recipe) });
 };
 
 /** The shares of the dish its live diary entries ate. */
-async function eatenShares(tx: Transaction, dishId: string): Promise<number> {
+export async function eatenShares(tx: Transaction, dishId: string): Promise<number> {
   const { rows } = await tx.execute<{ eaten: number | null }>(
     sql`select sum(e.dish_fraction)::float8 as eaten from app.diary_entries e
         where e.dish_id = ${dishId} and e.deleted_at is null`,
@@ -69,16 +69,16 @@ async function eatenShares(tx: Transaction, dishId: string): Promise<number> {
   return rows[0]?.eaten ?? 0;
 }
 
-function dishView(row: SyncRow, eaten: number): Dish {
+export function dishView(row: SyncRow, eaten: number): Dish {
   const dish = resource<Omit<Dish, 'nutrients' | 'remainingFraction'>>(dishEntity, row);
   return { ...dish, nutrients: dishNutrients(dish), remainingFraction: remainingFraction([eaten]) };
 }
 
-const presentDish = async (tx: Transaction, row: SyncRow): Promise<Dish> =>
+export const presentDish = async (tx: Transaction, row: SyncRow): Promise<Dish> =>
   dishView(row, await eatenShares(tx, row.id));
 
 /** Live dishes with what they have left, in one query; `where` is over the alias `t`. */
-async function listDishes(tx: Transaction, where: ReturnType<typeof sql>): Promise<Dish[]> {
+export async function listDishes(tx: Transaction, where: ReturnType<typeof sql>): Promise<Dish[]> {
   await requireHealthData(tx);
   const { rows } = await tx.execute<{ row: SyncRow; eaten: number | null }>(
     sql`select to_jsonb(t) as row,
@@ -91,7 +91,7 @@ async function listDishes(tx: Transaction, where: ReturnType<typeof sql>): Promi
 }
 
 /** A live row locked for the operation, after the user's sync lock (the order every synced writer takes). */
-async function lockLive(tx: Transaction, table: 'recipes' | 'dishes', id: string): Promise<SyncRow> {
+export async function lockLive(tx: Transaction, table: 'recipes' | 'dishes', id: string): Promise<SyncRow> {
   await tx.execute(sql`select app.sync_begin()`);
   const { rows } = await tx.execute<{ row: SyncRow }>(
     sql`select to_jsonb(t) as row from ${sql.identifier('app')}.${sql.identifier(table)} t
@@ -176,7 +176,7 @@ export class DishesController extends itemController<Dish>(dishEntity, presentDi
         : input.servings !== undefined
           ? { kind: 'servings', value: input.servings }
           : { kind: 'grams', value: input.grams! };
-    return this.eat(tx, id, input, (dish) => portionFraction(dish, portion));
+    return eatFromDish(tx, id, input, (dish) => portionFraction(dish, portion));
   }
 
   /** Eat what is left of the dish, e.g. leftovers on another day. */
@@ -189,7 +189,7 @@ export class DishesController extends itemController<Dish>(dishEntity, presentDi
     @Body() body: unknown,
   ): Promise<DishPortionResult> {
     const input = parse(DishRestRequest, body);
-    return this.eat(tx, id, input, (_dish, remaining) => remaining);
+    return eatFromDish(tx, id, input, (_dish, remaining) => remaining);
   }
 
   /**
@@ -234,46 +234,50 @@ export class DishesController extends itemController<Dish>(dishEntity, presentDi
     }
     return { recipe: await presentRecipe(tx, recipeRow), dish: await presentDish(tx, dishRow) };
   }
+}
 
-  /** Logs the share `choose` picks (undefined: an impossible portion, `400`) from the locked dish. */
-  private async eat(
-    tx: Transaction,
-    id: string,
-    target: { date: string; meal: DiaryEntryData['meal'] },
-    choose: (dish: DishData, remaining: number) => number | undefined,
-  ): Promise<DishPortionResult> {
-    await beginHealthWrite(tx);
-    const row = await lockLive(tx, 'dishes', id);
-    const dish = resource<DishData>(dishEntity, row);
-    const remaining = remainingFraction([await eatenShares(tx, id)]);
-    if (dish.finished || !hasLeftover(remaining)) throw new ProblemException('dish_portion_exceeds_remainder');
-    const chosen = choose(dish, remaining);
-    if (chosen === undefined) throw new ProblemException('bad_request');
-    // More than is left is refused; within rounding of the remainder, exactly the remainder is logged.
-    const fraction = shareToLog(chosen, remaining);
-    if (fraction === undefined) throw new ProblemException('dish_portion_exceeds_remainder');
-    const amount = portionAmount(dish, fraction);
-    const grams = amount.grams !== null && amount.grams > 0 && amount.grams <= 10_000 ? amount.grams : null;
-    const servings = amount.servings !== null && amount.servings > 0 && amount.servings <= 100 ? amount.servings : null;
-    const entry: DiaryEntryData = {
-      date: target.date,
-      meal: target.meal,
-      foodSource: null,
-      foodRef: null,
-      name: dish.name,
-      amount: grams,
-      amountUnit: grams === null ? null : 'g',
-      servingUnit: servings === null ? null : 'portion',
-      servingCount: servings,
-      nutrients: amount.nutrients,
-      source: 'manual',
-      dishId: id,
-      dishFraction: fraction,
-    };
-    const entryRow = await create(tx, diaryEntryEntity, entry);
-    return {
-      entry: resource<DiaryEntry>(diaryEntryEntity, entryRow),
-      dish: dishView(row, await eatenShares(tx, id)),
-    };
-  }
+/**
+ * Logs the share `choose` picks (undefined: an impossible portion, `400`) from the locked dish. `409
+ * dish_portion_exceeds_remainder` when the dish is finished or has less left than the portion. The chat logs as `ai_text`.
+ */
+export async function eatFromDish(
+  tx: Transaction,
+  id: string,
+  target: { date: string; meal: DiaryEntryData['meal'] },
+  choose: (dish: DishData, remaining: number) => number | undefined,
+  source: DiaryEntryData['source'] = 'manual',
+): Promise<DishPortionResult> {
+  await beginHealthWrite(tx);
+  const row = await lockLive(tx, 'dishes', id);
+  const dish = resource<DishData>(dishEntity, row);
+  const remaining = remainingFraction([await eatenShares(tx, id)]);
+  if (dish.finished || !hasLeftover(remaining)) throw new ProblemException('dish_portion_exceeds_remainder');
+  const chosen = choose(dish, remaining);
+  if (chosen === undefined) throw new ProblemException('bad_request');
+  // More than is left is refused; within rounding of the remainder, exactly the remainder is logged.
+  const fraction = shareToLog(chosen, remaining);
+  if (fraction === undefined) throw new ProblemException('dish_portion_exceeds_remainder');
+  const amount = portionAmount(dish, fraction);
+  const grams = amount.grams !== null && amount.grams > 0 && amount.grams <= 10_000 ? amount.grams : null;
+  const servings = amount.servings !== null && amount.servings > 0 && amount.servings <= 100 ? amount.servings : null;
+  const entry: DiaryEntryData = {
+    date: target.date,
+    meal: target.meal,
+    foodSource: null,
+    foodRef: null,
+    name: dish.name,
+    amount: grams,
+    amountUnit: grams === null ? null : 'g',
+    servingUnit: servings === null ? null : 'portion',
+    servingCount: servings,
+    nutrients: amount.nutrients,
+    source,
+    dishId: id,
+    dishFraction: fraction,
+  };
+  const entryRow = await create(tx, diaryEntryEntity, entry);
+  return {
+    entry: resource<DiaryEntry>(diaryEntryEntity, entryRow),
+    dish: dishView(row, await eatenShares(tx, id)),
+  };
 }

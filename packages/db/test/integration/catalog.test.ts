@@ -98,6 +98,8 @@ describe('schema app', () => {
       'bls_servings',
       'bls_translations',
       'body_metrics',
+      'coach_changes',
+      'coach_messages',
       'consents',
       'custom_foods',
       'daily_active_energy',
@@ -485,6 +487,8 @@ describe('runtime role grants', () => {
     expect(rows.map((row) => row.grant)).toEqual([
       'enduva_api DELETE activity_analyses(*)',
       'enduva_api DELETE activity_shares(*)',
+      'enduva_api DELETE coach_changes(*)',
+      'enduva_api DELETE coach_messages(*)',
       'enduva_api DELETE device_links(*)',
       'enduva_api DELETE exercise_translations(*)',
       'enduva_api DELETE exercises(*)',
@@ -509,6 +513,8 @@ describe('runtime role grants', () => {
       'enduva_api INSERT ai_usage(feature, input_tokens, model_id, output_tokens, prompt, user_id)',
       'enduva_api INSERT apple_tokens(client_id, refresh_token_ciphertext, user_id)',
       'enduva_api INSERT body_metrics(external_id, id, kind, measured_at, source, time_zone, user_id, value)',
+      'enduva_api INSERT coach_changes(card, message_id, rows, tool, user_id)',
+      'enduva_api INSERT coach_messages(model_id, nutrition, prompt, sender, text, tools, user_id)',
       'enduva_api INSERT consents(consent_version, granted_source, purpose, user_id)',
       'enduva_api INSERT custom_foods(basis, brand, id, name, nutrients, origin, servings, user_id)',
       'enduva_api INSERT daily_active_energy(day, kcal, user_id)',
@@ -564,6 +570,8 @@ describe('runtime role grants', () => {
       'enduva_api SELECT bls_servings(*)',
       'enduva_api SELECT bls_translations(*)',
       'enduva_api SELECT body_metrics(*)',
+      'enduva_api SELECT coach_changes(*)',
+      'enduva_api SELECT coach_messages(*)',
       'enduva_api SELECT consents(*)',
       'enduva_api SELECT custom_foods(*)',
       'enduva_api SELECT daily_active_energy(*)',
@@ -620,6 +628,7 @@ describe('runtime role grants', () => {
       'enduva_api UPDATE ai_recognitions(answers, claimed_at, completed_at, error, requested_at, status)',
       'enduva_api UPDATE apple_tokens(refresh_token_ciphertext)',
       'enduva_api UPDATE body_metrics(deleted_at, external_id, kind, measured_at, source, time_zone, value)',
+      'enduva_api UPDATE coach_changes(rows, undone_at)',
       'enduva_api UPDATE consents(revoked_at, revoked_source)',
       'enduva_api UPDATE custom_foods(basis, brand, deleted_at, name, nutrients, origin, servings)',
       'enduva_api UPDATE daily_active_energy(kcal)',
@@ -715,6 +724,8 @@ describe('runtime role grants', () => {
       'enduva_worker SELECT bls_nutrients(*)',
       'enduva_worker SELECT bls_translations(*)',
       'enduva_worker SELECT body_metrics(*)',
+      'enduva_worker SELECT coach_changes(*)',
+      'enduva_worker SELECT coach_messages(*)',
       'enduva_worker SELECT consents(*)',
       'enduva_worker SELECT custom_foods(*)',
       'enduva_worker SELECT daily_active_energy(*)',
@@ -830,7 +841,7 @@ describe('runtime role grants', () => {
     expect(rows).toEqual([]);
   });
 
-  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports, expired sync log rows, threshold overrides, privacy zones, revoked shares, custom exercises, Hevy connections, nutrition goals, medication periods, training plans and planned sessions, Watch link codes and ended Watch session secrets, done load recomputes and workout-load backfills, stale VO2max estimates, activity and workout analyses, and failed or dropped overall analyses', async () => {
+  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports, expired sync log rows, threshold overrides, privacy zones, revoked shares, custom exercises, Hevy connections, nutrition goals, medication periods, training plans and planned sessions, Watch link codes and ended Watch session secrets, done load recomputes and workout-load backfills, stale VO2max estimates, activity and workout analyses, failed or dropped overall analyses, and the coach chat history', async () => {
     const rows = await query(
       sql`select c.relname::text as table, r.role from pg_class c, unnest(array['enduva_api', 'enduva_worker']) r(role)
           where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p')
@@ -848,6 +859,9 @@ describe('runtime role grants', () => {
       { table: 'activity_shares', role: 'enduva_api' },
       // The sync purge of expired tombstones, limited by a restrictive policy (body_metrics_security migration).
       { table: 'body_metrics', role: 'enduva_worker' },
+      // The user deleting the coach chat history; the changes cascade (coach_chat_security migration).
+      { table: 'coach_changes', role: 'enduva_api' },
+      { table: 'coach_messages', role: 'enduva_api' },
       // The sync purge of expired tombstones, limited by a restrictive policy (diary_security migration).
       { table: 'custom_foods', role: 'enduva_worker' },
       // A Watch registration using up its link code, a new code replacing old ones, and the sign-out removing pending

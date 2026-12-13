@@ -40,6 +40,9 @@ export const EXPORTED_TABLES = [
   'ai_recognitions',
   // Every version of the overall analysis (#520).
   'overall_analyses',
+  // The coach chat (#86): the thread and the changes the coach made, with their cards.
+  'coach_messages',
+  'coach_changes',
   // Tombstones included, like activities.
   'routine_folders',
   'routines',

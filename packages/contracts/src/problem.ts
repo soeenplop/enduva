@@ -50,6 +50,8 @@ export const problemStatus = {
   recognition_not_answerable: 409,
   /** The portion is more than is left of the dish, or the dish is finished (task 3.9). */
   dish_portion_exceeds_remainder: 409,
+  /** The object changed after the coach's change, so undoing it would overwrite that: undo the later change first. */
+  coach_change_conflict: 409,
   /** The sync cursor may have missed purged deletes or hidden health data after a consent re-grant: fetch a snapshot (full resync), then pull from its cursor. */
   sync_cursor_expired: 410,
   /** `If-Match` names an outdated version: reload, then retry. */

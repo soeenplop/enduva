@@ -130,3 +130,4 @@ export {
   trainingPlanSources,
   trainingPlanStatuses,
 } from './plan.js';
+export { coachChanges, coachMessageSenders, coachMessages } from './coach.js';

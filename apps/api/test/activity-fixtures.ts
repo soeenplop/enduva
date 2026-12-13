@@ -61,6 +61,13 @@ export async function seedActivity(admin: Database, userId: string): Promise<str
                   '{"from": "2026-10-15", "to": "2026-12-09", "blocks": [], "dropped": []}', 'overall-analysis@1',
                   'fixture-model', 'en', now())`,
     );
+    // The coach chat (#86): a turn with one change.
+    await tx.execute(
+      sql`with m as (insert into app.coach_messages (user_id, sender, text) values (${userId}, 'user', 'Hi'), (${userId}, 'assistant', 'Hello')
+                     returning id, sender)
+          insert into app.coach_changes (user_id, message_id, tool, card, rows)
+          select ${userId}, id, 'log_estimate', '{"kind": "meal", "action": "created"}', '[]' from m where sender = 'assistant'`,
+    );
     return id;
   });
 }

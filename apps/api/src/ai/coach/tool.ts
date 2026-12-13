@@ -1,0 +1,66 @@
+// The coach chat's tool registry (#86, ADR-0011). A tool is a typed function the model may call in a turn: it runs in
+// the turn's transaction as the request's user, so row-level security scopes everything it reads or writes to them.
+// Reads return data to the model. Writes apply at once and report a change: the card the chat shows for it and the
+// rows it touched, with their state before, so it can be undone. Each phase (nutrition, strength, endurance) adds its
+// tools to `COACH_TOOLS` and its card kinds to the contract; nothing else changes.
+import type { CoachCard } from '@enduva/contracts';
+import type { Database, Transaction } from '@enduva/db';
+import type * as z from 'zod';
+
+import type { AiConsentPurpose } from '../features.js';
+import type { AiLocale } from '../prompts/prompt.js';
+
+/** The entities a change can touch, by their sync name (`changes.ts` knows how to restore each). */
+export type ChangedEntity = 'diary_entry' | 'recipe' | 'dish';
+
+/**
+ * A row a write touched: its payload before (null: the write created it), its version before (`from`, null: created)
+ * and after. Undoing a later change of the row moves `version` on to the restored row's (ADR-0011).
+ */
+export interface ChangedRow {
+  readonly entity: ChangedEntity;
+  readonly id: string;
+  readonly before: { readonly data: Record<string, unknown>; readonly deleted: boolean } | null;
+  readonly from: number | null;
+  readonly version: number;
+}
+
+/** A card as a tool makes it; the change's id is added when it is stored. */
+export type CardBody = Omit<CoachCard, 'id' | 'undoneAt'>;
+
+export interface CoachChange {
+  readonly card: CardBody;
+  readonly rows: readonly ChangedRow[];
+}
+
+export interface ToolContext {
+  readonly tx: Transaction;
+  /** The user's local today, `YYYY-MM-DD`. */
+  readonly today: string;
+  readonly locale: AiLocale;
+  /** The dedicated food catalog, if configured; else the catalog is in the user database. */
+  readonly catalog: Database | undefined;
+  /** Records a write's change. */
+  readonly change: (change: CoachChange) => void;
+}
+
+export interface CoachTool<Input = unknown> {
+  /** snake_case, as the model sees it. */
+  readonly name: string;
+  readonly description: string;
+  readonly input: z.ZodType<Input>;
+  /** The AI consent the tool's data needs besides the chat's own (`ai_coach`); without it the tool isn't offered. */
+  readonly consent?: AiConsentPurpose;
+  /**
+   * What the model gets back. A `ToolInputError` becomes `{ error: <message> }` for the model, a `ProblemException`
+   * `{ error: <code> }`; either leaves no trace (the call's savepoint is rolled back). Any other error fails the turn.
+   */
+  readonly run: (ctx: ToolContext, input: Input) => Promise<unknown>;
+}
+
+/** A mistake in the model's call, told back to it in words so it can correct itself. */
+export class ToolInputError extends Error {
+  override readonly name = 'ToolInputError';
+}
+
+export const defineTool = <Input>(tool: CoachTool<Input>): CoachTool => tool as CoachTool;

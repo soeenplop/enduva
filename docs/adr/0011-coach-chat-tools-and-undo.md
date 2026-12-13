@@ -1,0 +1,89 @@
+# ADR-0011: Coach chat tools, cards and undo
+
+- **Status:** Proposed (task 4.6, issue [#86](https://github.com/soeenplop/enduva/issues/86)). Becomes Accepted when
+  the PR merges under the normal merge rules ([`AGENTS.md` → Merging](../../AGENTS.md#merging), W12).
+- **Date:** 2026-12-13
+- **Decisions affected:** P18 ([`00-decisions.md`](../plan/00-decisions.md));
+  [`02-architecture.md` → AI architecture](../plan/02-architecture.md) (coach: read-only tools);
+  [`03-domain-model.md` → Plans & coach](../plan/03-domain-model.md#plans--coach) (`coach_conversations`,
+  `coach_messages`)
+
+## Context
+
+The plan gave the chat coach read-only tools. The owner decided on 2026-12-13 (relayed in #86) that the coach also
+**changes** data through tools, starting with nutrition (diary entries, recipes, dishes, dish portions), then strength
+and endurance. Changes apply at once, with no confirm step; each shows up in the chat as a card with an overview, an
+undo action and a link to the object. Undo must revert exactly the coach's change and stay safe when the object was
+edited since. There is one chat for everything.
+
+## Decision
+
+### One thread, synchronous turns
+
+- One thread per user (`app.coach_messages`), as the design shows ("Verlauf löschen"), not a list of conversations.
+  `DELETE /v1/ai/coach/messages` deletes it; what the coach wrote to the diary stays. It needs no consent and waits for
+  a running turn (it takes the quota lock the turn holds), so no reply built from the deleted history follows.
+- `POST /v1/ai/coach/messages` runs a **turn** synchronously, like the routine generation: the model's tool loop (at
+  most 6 calls, the last one may only answer) in one egress transaction of the request's user. It takes the quota lock,
+  re-checks quota, account and consents, holds the consents until the turn ends and reads the last 20 messages under
+  them. No streaming: the AI layer has none, and the turn returns in seconds.
+- Each message records whether its turn ran with `ai_nutrition` (`nutrition`). Without that consent, the history sent
+  to the model leaves those turns out: their text and cards may quote diary data.
+- Every model call of the turn is one `app.ai_usage` row; a turn uses at most the calls the user has left.
+- A **savepoint** holds everything the turn saves: both messages, the tools' writes and their changes. A turn that
+  fails rolls all of it back and keeps only the usage. Each tool call runs in a nested savepoint, so a refused call
+  (bad input, not found, more than is left of a dish) leaves no trace and the model gets the error to correct itself.
+  Any other tool error stays on the server: the model gets only `tool_failed`, the loop stops before the next model
+  call and the turn fails. At most 12 tool calls per turn; later ones are refused.
+- Tool results (food, brand, recipe and dish names) are data: the prompt tells the model to change something only
+  because the user asked for it.
+- Tools run in the turn's transaction as the request's user, so row-level security scopes every read and write to them
+  (cross-tenant test in `apps/api/test/coach-chat.e2e.test.ts`). A tool that names another account's id finds nothing.
+- Writes take the user's sync lock (`app.sync_begin()`) like every synced writer and hold it until the turn ends.
+  A device's sync push waits for the rest of the turn (seconds); accepted for simplicity.
+
+### Tool registry
+
+A tool (`apps/api/src/ai/coach/tool.ts`) has a name, a description, a Zod input, the AI consent its data needs besides
+`ai_coach` (nutrition tools: `ai_nutrition`; without it they aren't offered) and a `run` function. Reads return data
+to the model. Writes go through the same helpers and checks as the REST endpoints and report a **change**: a card and
+the rows they touched. A later phase adds its tools to `COACH_TOOLS` and its card kind; nothing else changes.
+
+### Cards
+
+A card is built when the change is made and stored with it (`app.coach_changes.card`), so the thread shows the object
+as the change left it. `CoachCard` has open-string `kind` and `action` (ADR-0008) and one optional payload per kind
+(`meal`, `recipe`, `dish`; later e.g. `workout`, `planWeek`). Response objects are open, so a shipped app ignores a new
+payload key and skips a card whose kind it doesn't know. Links are built by the client from the payload (the diary day
+of a meal, the recipe or dish id).
+
+### Undo
+
+Each change stores, per touched row, its payload and `version` before (null if the change created it) and its
+`version` after.
+`POST /v1/ai/coach/changes/{id}/undo`:
+
+1. takes the sync lock and the health-data consent, the order every synced writer takes (ADR-0006);
+2. locks every row and refuses with `409 coach_change_conflict` if any is no longer at the recorded version (edited
+   by the user, a device or a later coach change; purged) — **all or nothing**;
+3. restores each row (a created one is tombstoned, a changed or deleted one gets its payload back), last write first;
+   the restore is a normal synced write, so devices pull it;
+4. refuses with `409 coach_change_conflict` if a restored portion would eat more of its dish than there is (the rest
+   was logged since);
+5. moves on the recorded version of the older open changes that ended at the state this undo restored, so they can be
+   undone next;
+6. marks the change undone. Undoing again returns the card unchanged.
+
+**Rule: changes undo in reverse order.** A change undoes while its rows are as it left them. After a newer coach change
+to the same row, undo the newer one first; then the older one undoes too. Any other edit in between (by the user, a
+device, or a newer change that wasn't undone) refuses the older undo, and the chat says it was changed since. Logged
+portions keep their snapshots when their dish is undone, like when the user deletes a dish.
+
+## Consequences
+
+- New tables `app.coach_messages` and `app.coach_changes` (RLS, column grants, data export, account cascade); a change's
+  `created_at` is the statement clock, so the cards of one turn keep their order; the
+  health-data purge deletes the thread written before a withdrawal, since it quotes diary data.
+- New endpoints only; no existing response changes. Clients decode cards leniently by kind.
+- The strength and endurance phases add tools (workouts, routines, plans) and card kinds under the same rules; their
+  undo needs their entities in `changes.ts`.
