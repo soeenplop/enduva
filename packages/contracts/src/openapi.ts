@@ -24,6 +24,7 @@ import {
   RoutineGenerationRequest,
   WorkoutAnalysis,
 } from './ai.js';
+import { CoachCard, CoachMessageRequest, CoachReply, CoachThread } from './coach.js';
 import { NutritionLabel, NutritionLabelScanUpload } from './nutrition-label.js';
 import { OverallAnalysis, OverallAnalysisList } from './overall-analysis.js';
 import { ActivityImport, ActivityImportCreate, ActivityImportList, ActivityImportUpload } from './activity-import.js';
@@ -1648,6 +1649,65 @@ export const openApiDocument = createDocument(
             '400': problem('`bad_request`: the id is not a UUID'),
             '403': problem('`consent_required`: no active `health_data` consent'),
             '404': problem('`not_found`: no such version'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/ai/coach/messages': {
+        get: {
+          operationId: 'getCoachThread',
+          summary: 'The coach chat thread',
+          description:
+            'The newest 200 messages, oldest first, with the cards of the changes the coach made, and whether a message can be sent. Kept until the history or the account is deleted. Needs an active `health_data` consent.',
+          responses: {
+            '200': json('The thread', CoachThread, z.object({ 'Cache-Control': noStore })),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            ...authenticatedErrors,
+          },
+        },
+        post: {
+          operationId: 'sendCoachMessage',
+          summary: 'Send a message to the coach',
+          description:
+            'The coach answers in the user’s language. With the AI nutrition consent it can read the diary, foods, recipes and dishes and change them: a change is saved at once and comes back as a card with an undo action. Synchronous: can take up to about a minute. Each model call of the turn counts towards the daily AI quota, also when the turn fails after reaching the model; a failed turn saves nothing else. One message per user at a time. Needs the `health_data` and the AI training/coach consent.',
+          requestBody: { required: true, content: { 'application/json': { schema: CoachMessageRequest } } },
+          responses: {
+            '200': json('The message and the reply', CoachReply, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: empty or too long'),
+            '403': problem(
+              '`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_coach` consent',
+            ),
+            ...authenticatedErrors,
+            '429': problem(
+              '`rate_limited` (too many requests, a message of the user still being answered, or the server busy with others), or `ai_quota_exceeded`: today’s AI quota is used up',
+            ),
+            '503': problem('`database_unavailable`, `auth_unavailable`, or `ai_unavailable`: AI is switched off'),
+          },
+        },
+        delete: {
+          operationId: 'deleteCoachThread',
+          summary: 'Delete the coach chat history',
+          description:
+            'Deletes every message and card. The changes the coach made stay; they can no longer be undone from the chat.',
+          responses: {
+            '204': { description: 'Deleted', headers: z.object({ 'Cache-Control': noStore }) },
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/ai/coach/changes/{id}/undo': {
+        post: {
+          operationId: 'undoCoachChange',
+          summary: 'Undo a change the coach made',
+          description:
+            'Restores every object the change touched to its state before it: a created one is deleted, a changed or deleted one restored. Refused if any of them was changed since (`coach_change_conflict`). Idempotent: undoing an undone change returns its card. Needs an active `health_data` consent.',
+          requestParams: { path: z.object({ id: z.uuid() }) },
+          responses: {
+            '200': json('The card, with `undoneAt`', CoachCard, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: the id is not a UUID'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            '404': problem('`not_found`: no such change'),
+            '409': problem('`coach_change_conflict`: an object was changed after the coach’s change'),
             ...authenticatedErrors,
           },
         },

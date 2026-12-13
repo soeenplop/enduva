@@ -3,6 +3,7 @@ export * from './activity-import.js';
 export * from './ai.js';
 export * from './apple.js';
 export * from './body.js';
+export * from './coach.js';
 export * from './consent.js';
 export * from './contact.js';
 export * from './data-export.js';
