@@ -206,6 +206,12 @@ final class NutritionModel {
         return await change { [food] in try await $0.edit(entry.id, meal: meal, portion: portion, food: food) }
     }
 
+    func correctIngredients(
+        _ ingredients: [DishIngredient], dish: DishState, entry: SyncItem<DiaryEntryData>, meal: DiaryMeal
+    ) async -> Bool {
+        await change { try await $0.correctIngredients(ingredients, dish: dish, entry: entry, meal: meal) }
+    }
+
     func editQuickAdd(_ entry: SyncItem<DiaryEntryData>, name: String?, nutrients: DiaryNutrients, meal: DiaryMeal)
         async -> Bool
     {

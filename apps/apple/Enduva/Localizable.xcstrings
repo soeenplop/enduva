@@ -2535,18 +2535,18 @@
       }
     },
     "dish.entry.footer" : {
-      "comment" : "Entry edit: a dish portion; only its meal can change.",
+      "comment" : "Entry edit: clarify batch amounts and which portion is recalculated.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine Portion eines Gerichts. Zum Ändern lösche sie und trage sie neu ein."
+            "value" : "Die Mengen gelten für das ganze Gericht. Änderungen aktualisieren diese Portion und den Rest. Früher eingetragene andere Portionen bleiben unverändert."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A portion of a dish. To change it, delete it and log it again."
+            "value" : "Amounts are for the whole dish. Changes update this portion and the leftovers. Other logged portions stay unchanged."
           }
         }
       }
