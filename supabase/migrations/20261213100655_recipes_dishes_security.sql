@@ -99,3 +99,91 @@ create trigger own_recipe before insert or update of recipe_id on app.dishes
 
 insert into app.sync_entities (name)
 values ('recipe'), ('dish');
+
+-- The health-data purge after a consent withdrawal (G1.3) -------------------------------------------------------------
+--
+-- Dishes are health data, so app.health_data_purge_rows deletes them with the diary entries that eat them: the same
+-- function as in 20261213033757_health_data_purge_security.sql, plus app.dishes. Recipes describe food, not the user,
+-- and stay. Owner and grants are kept by `create or replace`.
+create or replace function app.health_data_purge_rows(p_user pg_catalog.uuid, p_before pg_catalog.timestamptz)
+  returns pg_catalog.bool
+  language plpgsql
+  volatile
+  set search_path = pg_catalog, pg_temp
+  as $$
+declare
+  n pg_catalog.int8;
+  synced pg_catalog.int8 := 0;
+  sources pg_catalog.int8 := 0;
+  other pg_catalog.int8 := 0;
+  load_from pg_catalog.date;
+begin
+  perform from app.sync_state where user_id = p_user for update;
+
+  delete from app.activities where user_id = p_user and created_at < p_before;
+  get diagnostics n = row_count; synced := synced + n; sources := sources + n;
+  delete from app.workouts where user_id = p_user and created_at < p_before;
+  get diagnostics n = row_count; synced := synced + n; sources := sources + n;
+  -- Exercises and sets of a workout created before the cutoff cascade; these are ones added to a later workout
+  -- before the cutoff, which can't happen, but the cutoff rule holds for every row.
+  delete from app.workout_exercises where user_id = p_user and created_at < p_before;
+  get diagnostics n = row_count; synced := synced + n;
+  delete from app.workout_sets where user_id = p_user and created_at < p_before;
+  get diagnostics n = row_count; synced := synced + n;
+  delete from app.vo2max_readings where user_id = p_user and created_at < p_before;
+  get diagnostics n = row_count; synced := synced + n;
+  delete from app.body_metrics where user_id = p_user and created_at < p_before;
+  get diagnostics n = row_count; synced := synced + n;
+  delete from app.diary_entries where user_id = p_user and created_at < p_before;
+  get diagnostics n = row_count; synced := synced + n;
+  delete from app.water_entries where user_id = p_user and created_at < p_before;
+  get diagnostics n = row_count; synced := synced + n;
+  delete from app.dishes where user_id = p_user and created_at < p_before;
+  get diagnostics n = row_count; synced := synced + n;
+
+  delete from app.activity_imports where user_id = p_user and created_at < p_before;
+  get diagnostics n = row_count; other := other + n;
+  delete from app.daily_active_energy where user_id = p_user and created_at < p_before;
+  get diagnostics n = row_count; other := other + n;
+  delete from app.medication_periods where user_id = p_user and created_at < p_before;
+  get diagnostics n = row_count; other := other + n;
+  delete from app.nutrition_goals where user_id = p_user and created_at < p_before;
+  get diagnostics n = row_count; other := other + n;
+  delete from app.user_thresholds where user_id = p_user and created_at < p_before;
+  get diagnostics n = row_count; other := other + n;
+  delete from app.ai_recognitions where user_id = p_user and created_at < p_before;
+  get diagnostics n = row_count; other := other + n;
+  delete from app.overall_analyses where user_id = p_user and requested_at < p_before;
+  get diagnostics n = row_count; other := other + n;
+  delete from app.hevy_workouts where user_id = p_user and created_at < p_before;
+  get diagnostics n = row_count; other := other + n;
+  update app.profiles set height_cm = null
+    where user_id = p_user and height_cm is not null
+      and (height_updated_at is null or height_updated_at < p_before);
+  get diagnostics n = row_count; other := other + n;
+
+  if sources > 0 then
+    select min(date) into load_from from app.daily_training_load where user_id = p_user;
+    delete from app.daily_training_load where user_id = p_user;
+    if load_from is not null
+       and (exists (select from app.activities where user_id = p_user)
+            or exists (select from app.workouts where user_id = p_user)) then
+      insert into app.training_load_recompute as r (user_id, from_date) values (p_user, load_from)
+        on conflict (user_id) do update set from_date = least(r.from_date, excluded.from_date);
+    end if;
+  end if;
+
+  if synced > 0 then
+    update app.sync_state
+      set last_seq = last_seq + 1, purged_seq = last_seq + 1, seq_xact = null
+      where user_id = p_user;
+  end if;
+
+  insert into app.health_data_purges as h (user_id, purged_before, objects_removed_at) values (p_user, p_before, null)
+    on conflict (user_id) do update
+      set purged_before = excluded.purged_before, objects_removed_at = null
+      where h.purged_before < excluded.purged_before;
+
+  return synced + other > 0;
+end
+$$;
