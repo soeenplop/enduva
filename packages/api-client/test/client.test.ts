@@ -25,6 +25,7 @@ const me: Me = {
   heightCm: 181,
   goals: [],
   locale: 'de',
+  localeChosen: false,
   timeZone: 'Europe/Berlin',
   role: 'user',
   onboardingCompletedAt: null,
