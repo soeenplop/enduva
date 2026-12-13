@@ -37,6 +37,15 @@ struct MainView: View {
                                 ).id(session))
                         },
                         consents: consents,
+                        plan: {
+                            let session = auth.sessionId
+                            return AnyView(
+                                PlanCalendarView(
+                                    model: PlanCalendarModel(
+                                        today: PlanDays.localDay(.now, calendar: .current),
+                                        requests: planRequests(forSession: session))
+                                ).id(session))
+                        },
                         strength: healthSync.strength.map { model in
                             { AnyView(StrengthView(model: model, analysis: workoutAnalysisRequests)) }
                         },
@@ -160,6 +169,14 @@ struct MainView: View {
             history: { try await source.history() },
             version: { id in try await source.version(id: id) },
             generate: { try await source.generate() }
+        ).bound(to: session, isActive: { auth.isSessionActive($0) })
+    }
+
+    private func planRequests(forSession session: UUID) -> PlanCalendarModel.Requests {
+        let source = APIPlanSource(client: auth.sessionClient(forSession: session))
+        return PlanCalendarModel.Requests(
+            week: { from, to in try await source.week(from: from, to: to) },
+            update: { id, change in try await source.update(id: id, change) }
         ).bound(to: session, isActive: { auth.isSessionActive($0) })
     }
 

@@ -25,6 +25,8 @@ struct ActivityListView<HealthImport: View>: View {
     var overallAnalysis: (() -> AnyView)?
     /// The consent settings the health-data consent hints link to; without them the hints have no link.
     var consents: ConsentsModel?
+    /// The plan calendar; without it the list has no card for it.
+    var plan: (() -> AnyView)?
     /// The strength screens; without them the header has no workout button.
     var strength: (() -> AnyView)?
     @ViewBuilder let healthImport: () -> HealthImport
@@ -38,6 +40,7 @@ struct ActivityListView<HealthImport: View>: View {
             header
             TrainingLoadCard(model: trainingLoad, fetch: loadTrainingLoad, consents: consents)
             Vo2maxCard(fetch: loadVo2max, activitySyncs: activitySyncs, consents: consents)
+            if let plan { PlanLinkCard(destination: plan) }
             if let overallAnalysis { OverallAnalysisLinkCard(destination: overallAnalysis) }
             SportChips(selection: $sport)
             if visible.isEmpty {
