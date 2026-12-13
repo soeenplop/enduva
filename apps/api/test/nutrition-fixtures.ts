@@ -87,7 +87,7 @@ export const DISH_INPUTS = {
   'nutrition-recognition-plain-en': { locale: 'en', input: { text: 'Two apples and a natural yoghurt', photo: null } },
 } as const satisfies Record<string, { locale: 'de' | 'en'; input: RecognitionInput }>;
 
-/** The two dishes' first estimate as the refinement sees it, and the answer given (a large bowl of curry). */
+/** The two dishes' first estimate as the refinement sees it, and the answer given (a large batch of curry). */
 export const TWO_DISHES_REFINEMENT: RefinementInput = {
   text: 'Tomato soup as a starter, then chicken curry with rice',
   dishes: [
@@ -112,5 +112,5 @@ export const TWO_DISHES_REFINEMENT: RefinementInput = {
     },
   ],
   items: [],
-  answers: [{ question: 'How big was the bowl of curry?', answer: 'Large' }],
+  answers: [{ question: 'How large was the entire batch of curry?', answer: 'Large' }],
 };

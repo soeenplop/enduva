@@ -73,10 +73,10 @@ describe('food recognition prompts', () => {
     });
     expect(outcome.status).toBe('done');
     if (outcome.status !== 'done') return;
-    expect(outcome.prompt).toBe('nutrition-recognition@2');
+    expect(outcome.prompt).toBe('nutrition-recognition@3');
     expect(model.doGenerateCalls).toHaveLength(1);
     const items = recognitionItems(outcome.output.items);
-    const questions = recognitionQuestions(outcome.output.questions);
+    const questions = recognitionQuestions(outcome.output.questions, false);
     expect(items.length).toBeGreaterThan(0);
     for (const item of items) expect(item.nutrients.energyKcal).toBeGreaterThan(0);
     expect(questions.some((question) => CHEESE[locale].test(question.text))).toBe(true);
@@ -133,17 +133,41 @@ describe('food recognition prompts', () => {
 });
 
 describe('dishes (#612)', () => {
+  it.each(['de', 'en'] as const)('reserves the share for clients with a portion picker in %s', (locale) => {
+    const input = { text: 'Soup', photo: null };
+    const grouped = nutritionRecognitionPrompt.render({ ...input, withDishes: true }, locale).system;
+    const legacy = nutritionRecognitionPrompt.render({ ...input, withDishes: false }, locale).system;
+    expect(grouped).toContain(locale === 'de' ? 'Frage nie nach' : 'Never ask about');
+    expect(legacy).toContain(locale === 'de' ? 'frage danach' : 'ask about it');
+  });
+
+  it.each(['Wie viel Prozent der Käse-Lauch-Suppe hast du gegessen?', 'How many bowls did you eat?'])(
+    'leaves the eaten share to the portion picker: %s',
+    (text) => {
+      const questions = [
+        { scope: 'eaten_share', text, options: ['25%', '50%'] },
+        { scope: 'recipe', text: 'How much cheese went into the pot?', options: ['100 g', '200 g'] },
+        { scope: 'item', text: 'What was the drink?', options: ['Water', 'Juice'] },
+        { scope: 'recipe', text: 'Did you use cream?', options: ['Yes', 'No'] },
+      ] as const;
+      const input = questions.map((question) => ({ ...question, options: [...question.options] }));
+      expect(recognitionQuestions(input, true).map((q) => [q.id, q.text])).toEqual(
+        input.slice(1).map((q, i) => [`q${i + 1}`, q.text]),
+      );
+      expect(recognitionQuestions(input, false)[0]?.text).toBe(text);
+    },
+  );
   /** The recording's output through the prompt, repaired for a client that reads dishes or one that doesn't. */
   const recognize = async (name: keyof typeof DISH_INPUTS, withDishes: boolean) => {
     const { locale, input } = DISH_INPUTS[name];
     const model = replay(loadRecording(name, nutritionRecognitionPrompt));
     const outcome = await runPrompt({ db: {} as Database, models: fixtureModels(model) }, nutritionRecognitionPrompt, {
       userId: USER,
-      input,
+      input: { ...input, withDishes: name === 'nutrition-recognition-two-dishes-en' },
       locale,
     });
     if (outcome.status !== 'done') throw new Error('not done');
-    expect(outcome.prompt).toBe('nutrition-recognition@2');
+    expect(outcome.prompt).toBe('nutrition-recognition@3');
     return recognitionResult(outcome.output, withDishes);
   };
   const names = (result: { items: readonly { id: string; name: string }[] }, ids?: readonly string[]) =>
@@ -322,7 +346,12 @@ describe("repairing the model's output", () => {
 
   it('keeps at most 3 questions with 4 suggestions each', () => {
     const questions = recognitionQuestions(
-      Array.from({ length: 5 }, (_, i) => ({ text: `Q${i}`, options: ['a', 'b', 'c', 'd', 'e', ' '] })),
+      Array.from({ length: 5 }, (_, i) => ({
+        scope: 'item' as const,
+        text: `Q${i}`,
+        options: ['a', 'b', 'c', 'd', 'e', ' '],
+      })),
+      false,
     );
     expect(questions).toHaveLength(3);
     expect(questions[2]).toEqual({ id: 'q3', text: 'Q2', options: ['a', 'b', 'c', 'd'] });
