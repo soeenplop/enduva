@@ -78,7 +78,8 @@ the worker and the replay command (run with the API image, `node dist/privacy-re
   completes it. A consent change in that window takes effect at the next replay (see below).
 - **Event types:** `account_deletion` (written before `DELETE /v1/me` records the deletion), `consent_change` (per
   purpose, grant with its text version or withdrawal, written before the consent row changes) and
-  `health_data_purge` (written by the purge job before it deletes; the job itself is issue #212).
+  `health_data_purge` (with its cutoff, written by the worker's health-data purge before it deletes; see
+  [Health-data purge](#health-data-purge)).
 - **Replay** replays only the log the restored database is bound to; a database restored from before its first
   binding is bound only to a log the operator names (`PRIVACY_LOG_EXPECTED_INSTANCE`, its identity). It reads the entire log in `seq` order and applies it idempotently: every deleted account is marked and
   purged again (resumable, the 0.13b purge), every user's consent per purpose is set to its latest event, and every
@@ -128,6 +129,50 @@ Owner decision (2026-12-01): the system must also run without the `privacy-log` 
   already shows the logged state. A log that was never provisioned is bound by its first provisioning run, as on a
   first deploy.
 
+## Health-data purge
+
+Added with issue #212 (2026-12-12). Once a user's `health_data` consent has been withdrawn for 30 days without a new
+grant (02-architecture → health-data consent), the worker
+([`apps/api/src/consent/health-purge.ts`](../../apps/api/src/consent/health-purge.ts)) purges their health data:
+
+- **Logged first, under the consent lock.** In one transaction it takes the advisory lock that
+  `PUT /v1/me/consents/health_data` takes, re-checks that the purge is due, writes `health_data_purge` with the cutoff
+  (the transaction's time, exact to the microsecond) to the log, and only then deletes. A grant either commits before
+  (the purge isn't due any more) or waits for the purge's commit. With the log enabled but unreachable nothing is
+  deleted; in disabled mode the purge runs unlogged.
+- **The cutoff decides what goes.** `app.health_data_purge_rows` deletes the user's health-data rows **created
+  before the cutoff** (activities, imports, VO2max, body metrics, diary and water entries, workouts, active energy,
+  medication, nutrition goal, thresholds, food recognitions, overall analyses, Hevy workout links; children cascade)
+  and clears a height **written before the cutoff** (`profiles.height_updated_at`, stamped by a trigger). Both times
+  are set by the database, never by a client, so the same cutoff applied to any restore deletes exactly what existed
+  when the purge ran and nothing entered after it. If activities or workouts went, the derived load series is
+  rebuilt; if synced rows went, every pull cursor of the user expires (the purge mark moves past every issued
+  sequence number, so clients resync and drop their copies). Storage objects are removed after the commit, every
+  object under `<user_id>/` in `activity-streams`, `activity-files` and `meal-photos` last written before the cutoff;
+  `app.health_data_purges` keeps a failed removal pending for the next run.
+- **Idempotent and in the writers' lock order.** It takes the user's change-feed row (`for update`, the lock
+  `app.sync_begin()` takes) before it touches any row, like every sync writer and the tombstone purge, and changes
+  the feed, the load series and the purge record only when rows actually change or the cutoff moves forward, so
+  running it again with the same cutoff changes nothing.
+- **Least privilege.** The worker has no `DELETE` on live health data (its delete policies on synced tables still
+  allow expired tombstones only). It deletes only through two `SECURITY DEFINER` functions (owned by the migration
+  role, worker-only `EXECUTE`, acting for the transaction's user only), which share the deletion above
+  (no `EXECUTE` grant of its own):
+  - `app.purge_health_data` (the worker's purge) refuses unless the consent was withdrawn throughout the 30 days
+    before the cutoff (no grant active at the cutoff, latest withdrawal at least 30 days older) and the cutoff isn't
+    in the future. Due users come from `app.due_health_data_purges`, which returns user IDs only; the worker re-checks
+    under the consent lock, the purge record included, so two workers never log the same purge twice.
+  - `app.replay_health_data_purge` (the replay's) applies a logged cutoff without consulting the consent rows: the
+    event is the proof, written only after the check above under the consent lock, and a restored database can
+    predate the withdrawal (a backup taken while the original grant was active, then a re-grant after the purge). It
+    only refuses a cutoff in the future. It adds no power the worker lacks: the worker can already remove a whole
+    account.
+- **Replay** applies each user's latest logged cutoff after the consents, then checks Storage (its backup can differ
+  from the database's) independently. A failure rejects the replay (exit 1, run it again). The consent replay also
+  restores a withdrawn period the backup doesn't have: a restored grant from before the logged withdrawal that a
+  later grant ended is withdrawn at that withdrawal's time, so a re-grant of the same version isn't a no-op that hides
+  it. A purge event whose transaction never committed is still applied: the user's data was due anyway.
+
 ## Consequences
 
 - **Owner setup before the PR that wires it into production merges:** set `PRIVACY_LOG_DB_PASSWORD` (owner) and
@@ -149,6 +194,9 @@ Owner decision (2026-12-01): the system must also run without the `privacy-log` 
   guarantees, option B can be added as a second sink without changing the event format.
 - **An event can exist without its effect** (the request failed after the log write). Replay then applies it, which
   matches what the user asked for: a deletion request is honoured, the latest consent choice wins.
-- **Log entries are personal data** (user IDs and consent choices). They are kept as long as a backup that could
-  bring the user back exists, plus the legal retention for consent records; the exact period is settled in the legal
-  review (G1.5).
+- **Log entries are personal data** (user IDs, consent choices, purge times; no profile or health data). They are
+  kept as long as a backup that could bring the user back exists, plus the legal retention for consent records; the
+  exact period is settled in the legal review (G1.5). The log's `consent_change` events (purpose, version, source,
+  time) are already a pseudonymous consent record outside the purged tables, which is what issue #282 asks to keep
+  for 3 years after a deletion; deleting expired entries needs the log's owner role (the runtime role can't), so that
+  retention job belongs to #282.

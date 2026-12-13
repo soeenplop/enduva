@@ -385,6 +385,7 @@ function memoryStorage(objects: Map<string, Buffer>, onOpen?: (path: string) => 
     listBuckets: () => Promise.resolve([STREAM_BUCKET]),
     listObjects: () => Promise.resolve([...objects.keys()]),
     listAll: () => Promise.resolve([]),
+    listUnder: () => Promise.resolve([]),
     download: (bucket, path) => Promise.resolve(bucket === STREAM_BUCKET ? objects.get(path) : undefined),
     open: async (bucket, path) => {
       await onOpen?.(path);
