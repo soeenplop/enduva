@@ -104,7 +104,6 @@ export {
   dailyActiveEnergy,
   nutritionActivityLevels,
   nutritionActivitySources,
-  nutritionDynamicModes,
   nutritionGoals,
   nutritionGoalTypes,
 } from './nutrition-goal.js';

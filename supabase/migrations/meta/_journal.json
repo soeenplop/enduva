@@ -729,6 +729,13 @@
       "when": 1797133077521,
       "tag": "20261213033757_health_data_purge_security",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1797156422945,
+      "tag": "20261213100702_nutrition_goals_drop_legacy_columns",
+      "breakpoints": true
     }
   ]
 }
