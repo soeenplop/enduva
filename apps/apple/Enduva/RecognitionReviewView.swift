@@ -2,7 +2,8 @@ import EnduvaKit
 import SwiftUI
 
 /// The recognised items to confirm: per item one of its top-3 catalog matches or the AI estimate, the amount, and
-/// whether to keep it. Confirming logs the kept items to the chosen meal.
+/// whether to keep it. A recognised dish (#612) shows its ingredients under it, with the share eaten and whether to
+/// keep it as a recipe. Confirming logs the kept items, and each dish with the share eaten, to the chosen meal.
 struct RecognitionReviewView: View {
     let center: RecognitionCenter
     let request: RecognitionRequest
@@ -10,6 +11,7 @@ struct RecognitionReviewView: View {
     let done: () -> Void
 
     @State private var choices: [String: RecognitionChoice]
+    @State private var dishChoices: [String: RecognitionDishChoice]
     @State private var meal: DiaryMeal
     @State private var busy = false
     @State private var failed = false
@@ -22,7 +24,12 @@ struct RecognitionReviewView: View {
         self.done = done
         _choices = State(
             initialValue: Dictionary(
-                uniqueKeysWithValues: recognition.items.map { ($0.id, RecognitionDraft.defaultChoice($0)) }))
+                recognition.items.map { ($0.id, RecognitionDraft.defaultChoice($0)) },
+                uniquingKeysWith: { first, _ in first }))
+        _dishChoices = State(
+            initialValue: Dictionary(
+                (recognition.dishes ?? []).map { ($0.id, RecognitionDraft.defaultChoice($0)) },
+                uniquingKeysWith: { first, _ in first }))
         _meal = State(initialValue: request.meal)
     }
 
@@ -31,9 +38,11 @@ struct RecognitionReviewView: View {
             if recognition.items.isEmpty {
                 Text("recognition.empty").foregroundStyle(Palette.muted).accessibilityIdentifier("recognition.empty")
             }
-            ForEach(Array(recognition.items.enumerated()), id: \.element.id) { index, item in
-                itemSection(item, index: index)
+            ForEach(Array(groups.dishes.enumerated()), id: \.element.dish.id) { dishIndex, group in
+                dishSection(group.dish, index: dishIndex)
+                ForEach(group.items, id: \.id) { item in itemSection(item, index: index(of: item)) }
             }
+            ForEach(groups.loose, id: \.id) { item in itemSection(item, index: index(of: item)) }
             Section {
                 Picker("nutrition.meal", selection: $meal) {
                     ForEach(NutritionFormat.meals, id: \.self) { Text(NutritionFormat.meal($0)).tag($0) }
@@ -86,6 +95,37 @@ struct RecognitionReviewView: View {
         .fjordCard()
     }
 
+    private var groups:
+        (
+            dishes: [(dish: AiRecognitionDish, items: [AiRecognitionItem])], loose: [AiRecognitionItem]
+        )
+    { RecognitionDraft.groups(recognition) }
+
+    /// The item's place in the recognition, for its accessibility identifiers.
+    private func index(of item: AiRecognitionItem) -> Int {
+        recognition.items.firstIndex { $0.id == item.id } ?? 0
+    }
+
+    private func dishSection(_ dish: AiRecognitionDish, index: Int) -> some View {
+        let choice = Binding(
+            get: { dishChoices[dish.id] ?? RecognitionDraft.defaultChoice(dish) },
+            set: { dishChoices[dish.id] = $0 })
+        return Section {
+            NumberField(
+                title: "recognition.dish.share",
+                value: Binding(
+                    get: { choice.wrappedValue.share * 100 }, set: { choice.wrappedValue.share = ($0 ?? 0) / 100 }),
+                unit: "%", identifier: "recognition.dish.\(index).share")
+            Toggle("recognition.dish.recipe", isOn: choice.recipe)
+                .accessibilityIdentifier("recognition.dish.\(index).recipe")
+        } header: {
+            Text(verbatim: dish.name).accessibilityIdentifier("recognition.dish.\(index)")
+        } footer: {
+            Text("recognition.dish.footer")
+        }
+        .fjordCard()
+    }
+
     private func binding(_ item: AiRecognitionItem) -> Binding<RecognitionChoice> {
         Binding(
             get: { choices[item.id] ?? RecognitionDraft.defaultChoice(item) },
@@ -102,24 +142,36 @@ struct RecognitionReviewView: View {
         return "\(name) · \(NutritionFormat.kcal(kcal)) kcal / 100 \(match.basis == .ml ? "ml" : "g")"
     }
 
-    private var kept: [(AiRecognitionItem, RecognitionChoice)] {
-        recognition.items.compactMap { item in
-            choices[item.id].flatMap { $0.included ? (item, $0) : nil }
-        }
+    private func kept(_ items: [AiRecognitionItem]) -> [(AiRecognitionItem, RecognitionChoice)] {
+        items.compactMap { item in choices[item.id].flatMap { $0.included ? (item, $0) : nil } }
+    }
+
+    private func kcal(_ items: [AiRecognitionItem]) -> Double {
+        kept(items).reduce(0) { $0 + (RecognitionDraft.kcal($1.0, $1.1) ?? 0) }
+    }
+
+    private func dishChoice(_ dish: AiRecognitionDish) -> RecognitionDishChoice {
+        dishChoices[dish.id] ?? RecognitionDraft.defaultChoice(dish)
     }
 
     private var canConfirm: Bool {
-        !kept.isEmpty && kept.allSatisfy { DiaryLimits.isAmount($0.1.grams) }
+        let groups = groups
+        let keptDishes = groups.dishes.filter { !kept($0.items).isEmpty }
+        let keptItems = kept(groups.loose) + keptDishes.flatMap { kept($0.items) }
+        return !keptItems.isEmpty && keptItems.allSatisfy { DiaryLimits.isAmount($0.1.grams) }
+            && keptDishes.allSatisfy { dishChoice($0.dish).isValid }
     }
 
+    /// The loose items, and each dish times the share eaten.
     private var totalKcal: Double {
-        kept.reduce(0) { $0 + (RecognitionDraft.kcal($1.0, $1.1) ?? 0) }
+        let groups = groups
+        return kcal(groups.loose) + groups.dishes.reduce(0) { $0 + kcal($1.items) * dishChoice($1.dish).share }
     }
 
     private func confirm() async {
         busy = true
         defer { busy = false }
-        if await center.confirm(request, recognition, choices: choices, meal: meal) {
+        if await center.confirm(request, recognition, choices: choices, dishChoices: dishChoices, meal: meal) {
             done()
         } else {
             failed = true

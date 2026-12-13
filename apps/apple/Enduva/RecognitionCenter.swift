@@ -101,26 +101,50 @@ final class RecognitionCenter {
     }
 
     /// Logs the kept items to `meal` of the request's day, with the full catalog food where it can be read, and
-    /// forgets the request. False when nothing could be logged.
+    /// forgets the request. A recognised dish with kept ingredients is logged as a dish with the share eaten (#612).
+    /// False when nothing could be logged.
     func confirm(
         _ request: RecognitionRequest, _ recognition: AiRecognition, choices: [String: RecognitionChoice],
-        meal: DiaryMeal
+        dishChoices: [String: RecognitionDishChoice], meal: DiaryMeal
     ) async -> Bool {
         let target = RecognitionTarget(meal: meal, date: request.date, source: recognition.source)
+        let groups = RecognitionDraft.groups(recognition)
         var entries: [RecognizedEntry] = []
-        for item in recognition.items {
+        for item in groups.loose {
             guard let choice = choices[item.id], choice.included else { continue }
-            var food: LoggableFood?
-            if let match = RecognitionDraft.match(item, choice), let ref = match.ref,
-                let source = DiaryFoodSource(rawValue: match.source.rawValue)
-            {
-                food = await nutrition.food(source: source, ref: ref)
+            guard let entry = RecognitionDraft.entry(item, choice, food: await food(item, choice), to: target) else {
+                return false
             }
-            guard let entry = RecognitionDraft.entry(item, choice, food: food, to: target) else { return false }
             entries.append(RecognizedEntry(itemId: item.id, entry: entry))
         }
-        guard await nutrition.logRecognized(recognition, entries) else { return false }
+        var dishes: [RecognizedDish] = []
+        for (dish, items) in groups.dishes {
+            let dishChoice = dishChoices[dish.id] ?? RecognitionDraft.defaultChoice(dish)
+            var ingredients: [DishIngredient] = []
+            for item in items {
+                guard let choice = choices[item.id], choice.included else { continue }
+                guard let ingredient = RecognitionDraft.ingredient(item, choice, food: await food(item, choice)) else {
+                    return false
+                }
+                ingredients.append(ingredient)
+            }
+            guard !ingredients.isEmpty else { continue }
+            guard dishChoice.isValid else { return false }
+            dishes.append(
+                RecognizedDish(
+                    dishId: dish.id, name: dish.name, fraction: dishChoice.share, recipe: dishChoice.recipe,
+                    ingredients: ingredients))
+        }
+        guard await nutrition.logRecognized(recognition, entries, dishes: dishes, target: target) else { return false }
         await discard(request.id)
         return true
+    }
+
+    /// The picked catalog match's full food, when it can be read.
+    private func food(_ item: AiRecognitionItem, _ choice: RecognitionChoice) async -> LoggableFood? {
+        guard let match = RecognitionDraft.match(item, choice), let ref = match.ref,
+            let source = DiaryFoodSource(rawValue: match.source.rawValue)
+        else { return nil }
+        return await nutrition.food(source: source, ref: ref)
     }
 }

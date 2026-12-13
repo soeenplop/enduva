@@ -48,6 +48,39 @@ public struct RecognizedEntry: Sendable, Hashable {
     }
 }
 
+/// What the user keeps of a recognised dish (#612): the share eaten, and whether to keep it as a recipe.
+public struct RecognitionDishChoice: Sendable, Hashable {
+    /// In (0, 1].
+    public var share: Double
+    public var recipe = false
+
+    public init(share: Double, recipe: Bool = false) {
+        self.share = share
+        self.recipe = recipe
+    }
+
+    public var isValid: Bool { share > 0 && share <= 1 }
+}
+
+/// A confirmed recognised dish (#612): the dish's ingredients at the whole dish's amounts, the share eaten, and whether
+/// to keep it as a recipe. Keyed by the recognition's dish, so logging it again finds what was written before.
+public struct RecognizedDish: Sendable, Hashable {
+    public let dishId: String
+    public let name: String
+    /// In (0, 1].
+    public let fraction: Double
+    public let recipe: Bool
+    public let ingredients: [DishIngredient]
+
+    public init(dishId: String, name: String, fraction: Double, recipe: Bool, ingredients: [DishIngredient]) {
+        self.dishId = dishId
+        self.name = name
+        self.fraction = fraction
+        self.recipe = recipe
+        self.ingredients = ingredients
+    }
+}
+
 /// Turns recognised items into diary entries (tasks 3.8b and 3.8d): a catalog match is logged like a food from the
 /// catalog, the AI estimate like a quick-add with a name and amount. Either way the entry's source is the
 /// recognition's (`ai_photo` or `ai_text`).
@@ -100,6 +133,35 @@ public enum RecognitionDraft {
         return DiaryLimits.isValid(entry) ? entry : nil
     }
 
+    /// The dishes of a recognition, each with its items in order, and the items in no dish.
+    public static func groups(_ recognition: AiRecognition) -> (
+        dishes: [(dish: AiRecognitionDish, items: [AiRecognitionItem])], loose: [AiRecognitionItem]
+    ) {
+        let byId = Dictionary(recognition.items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let dishes = (recognition.dishes ?? []).map { dish in (dish: dish, items: dish.itemIds.compactMap { byId[$0] })
+        }
+        let inDish = Set(dishes.flatMap { $0.items.map(\.id) })
+        return (dishes, recognition.items.filter { !inDish.contains($0.id) })
+    }
+
+    /// The dish's choice the review starts with: the share the input named, else the whole dish; no recipe.
+    public static func defaultChoice(_ dish: AiRecognitionDish) -> RecognitionDishChoice {
+        RecognitionDishChoice(share: dish.eatenFraction ?? 1)
+    }
+
+    /// An included item as a dish's ingredient, at the whole dish's amount; nil when left out or out of bounds.
+    public static func ingredient(_ item: AiRecognitionItem, _ choice: RecognitionChoice, food: LoggableFood?)
+        -> DishIngredient?
+    {
+        let target = RecognitionTarget(meal: .snack, date: "2000-01-01", source: .ai_text)
+        guard let entry = entry(item, choice, food: food, to: target), let amount = entry.amount else { return nil }
+        let ingredient = DishIngredient(
+            foodSource: entry.foodSource.flatMap { .init(rawValue: $0.rawValue) }, foodRef: entry.foodRef,
+            name: entry.name ?? item.name, amount: amount,
+            amountUnit: entry.amountUnit == .ml ? .ml : .g, nutrients: entry.nutrients)
+        return DiaryLimits.isValid(ingredient) ? ingredient : nil
+    }
+
     /// The item's own estimate, scaled from its grams to `grams`.
     public static func estimate(_ item: AiRecognitionItem, grams: Double) -> DiaryNutrients {
         let own = item.nutrients
@@ -123,16 +185,61 @@ extension Diary {
     /// id derived from the account, the recognition and the item (`recognizedEntryId`, as on the web), so confirming
     /// again after a partial write or a crash skips the entries already in the diary instead of adding them twice.
     /// Each write is one outbox mutation that keeps its id until the server answers it for good.
-    public func logRecognized(recognitionId: String, refined: Bool, _ entries: [RecognizedEntry]) async throws {
-        guard !entries.isEmpty, entries.allSatisfy({ DiaryLimits.isValid($0.entry) }) else {
+    ///
+    /// A recognised dish (#612) becomes a dish cooked on the day, a recipe it links to if asked, and a diary entry of
+    /// the share eaten, the rest left as leftovers. Their ids come from the dish (`dish:<id>`, `…:recipe`, `…:entry`),
+    /// the web's too, so neither client writes them twice. The three are written together in one local write (and so
+    /// one push), and a dish found written already is left as it is: a recipe never exists without its dish.
+    public func logRecognized(
+        recognitionId: String, refined: Bool, _ entries: [RecognizedEntry], dishes: [RecognizedDish] = [],
+        target: RecognitionTarget? = nil
+    ) async throws {
+        let dishesValid = dishes.allSatisfy { dish in
+            dish.fraction > 0 && dish.fraction <= 1
+                && DiaryLimits.isValid(Self.recognizedDish(dish, recipeId: nil, on: "2000-01-01"))
+        }
+        guard !entries.isEmpty || !dishes.isEmpty, entries.allSatisfy({ DiaryLimits.isValid($0.entry) }), dishesValid,
+            dishes.isEmpty || target != nil
+        else {
             throw DiaryError.invalidAmount
         }
-        for recognized in entries {
-            let id = Self.recognizedEntryId(
-                account: engine.account, recognitionId: recognitionId, refined: refined, itemId: recognized.itemId)
-            if try await engine.item(DiaryEntryEntity.self, id: id) != nil { continue }
-            try await engine.create(DiaryEntryEntity.self, id: id, recognized.entry)
+        let id = { (key: String) in
+            Self.recognizedEntryId(
+                account: self.engine.account, recognitionId: recognitionId, refined: refined, itemId: key)
         }
+        for recognized in entries {
+            let entryId = id(recognized.itemId)
+            if try await engine.item(DiaryEntryEntity.self, id: entryId) != nil { continue }
+            try await engine.create(DiaryEntryEntity.self, id: entryId, recognized.entry)
+        }
+        guard let target else { return }
+        for dish in dishes {
+            let dishId = id("dish:\(dish.dishId)")
+            // Written by an earlier confirm (this device's, an interrupted one or the web's): kept as it is.
+            if try await engine.item(DishEntity.self, id: dishId) != nil { continue }
+            let recipeId = dish.recipe ? id("dish:\(dish.dishId):recipe") : nil
+            let data = Self.recognizedDish(dish, recipeId: recipeId, on: target.date)
+            var entry = Self.dishEntry(data, id: dishId, fraction: dish.fraction, meal: target.meal, date: target.date)
+            entry.source = target.source == .ai_photo ? .ai_photo : .ai_text
+            var creations: [SyncCreation] = []
+            if let recipeId {
+                creations.append(
+                    try SyncCreation(
+                        RecipeEntity.self, id: recipeId,
+                        RecipeData(name: data.name, ingredients: data.ingredients, servings: nil, totalGrams: nil)))
+            }
+            creations.append(try SyncCreation(DishEntity.self, id: dishId, data))
+            creations.append(try SyncCreation(DiaryEntryEntity.self, id: id("dish:\(dish.dishId):entry"), entry))
+            try await engine.create(creations)
+        }
+    }
+
+    /// A recognised dish as cooked on `date`, from scratch or linked to its new recipe.
+    static func recognizedDish(_ dish: RecognizedDish, recipeId: UUID?, on date: String) -> DishData {
+        DishData(
+            recipeId: recipeId?.wire, name: String(dish.name.prefix(DiaryLimits.nameLength)),
+            ingredients: dish.ingredients,
+            servings: nil, totalGrams: nil, cookedOn: date, finished: false)
     }
 
     /// Namespace of the recognised entries' ids, the web's (`apps/web/src/nutrition/entry-ids.server.ts`).
