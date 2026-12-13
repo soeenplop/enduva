@@ -3,7 +3,8 @@
 // and only while every row is still at the recorded version: an edit since (by the user, a device or a later coach
 // change) bumps it, and the undo is refused with `coach_change_conflict` instead of overwriting that edit. Changes
 // undo in reverse order: undoing a change moves the recorded version of the older changes that ended where it began on
-// to the restored row's, so they can be undone next. A restore that would eat more of a dish than there is is refused.
+// to the restored row's, so they can be undone next. A restore that would eat more of a dish than there is,
+// or leave sets without their workout, is refused.
 import type { CoachCard } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
@@ -11,7 +12,15 @@ import { sql } from 'drizzle-orm';
 import { assertHealthDataConsent } from '../../consent/consent.js';
 import { eatenShares } from '../../diary/dishes.controller.js';
 import { diaryEntryEntity, dishEntity, recipeEntity } from '../../diary/entities.js';
+import { refreshCompletion } from '../../plans/completion.js';
 import { ProblemException } from '../../problem/problem.js';
+import {
+  afterWorkoutWrite,
+  routineEntity,
+  workoutEntity,
+  workoutExerciseEntity,
+  workoutSetEntity,
+} from '../../strength/entities.js';
 import { write } from '../../strength/synced-resource.js';
 import { type SyncEntity, type SyncRow, tableOf } from '../../sync/entity.js';
 import type { ChangedEntity, ChangedRow, CoachChange } from './tool.js';
@@ -20,6 +29,10 @@ const ENTITIES: Readonly<Record<ChangedEntity, SyncEntity>> = {
   diary_entry: diaryEntryEntity,
   recipe: recipeEntity,
   dish: dishEntity,
+  routine: routineEntity,
+  workout: workoutEntity,
+  workout_exercise: workoutExerciseEntity,
+  workout_set: workoutSetEntity,
 };
 
 /** A row's payload (API field names) and whether it is a tombstone: what an undo puts back. */
@@ -85,9 +98,10 @@ const cardOf = (row: { id: string; card: CoachCard; undone_at: string | null }):
 /**
  * Undoes a change: `404` if it isn't the user's, its card unchanged if it was undone already, `409
  * coach_change_conflict` if any of its rows changed since. Takes the user's sync lock first and holds the health-data
- * consent, the order every synced writer takes (ADR-0006).
+ * consent, the order every synced writer takes (ADR-0006). `quota`: the daily AI quota, with AI configured; a workout
+ * that is back then queues its analysis again.
  */
-export async function undoChange(tx: Transaction, id: string): Promise<CoachCard> {
+export async function undoChange(tx: Transaction, id: string, quota?: number): Promise<CoachCard> {
   await tx.execute(sql`select app.sync_begin()`);
   await assertHealthDataConsent(tx);
   const { rows } = await tx.execute<{ id: string; card: CoachCard; rows: ChangedRow[]; undone_at: string | null }>(
@@ -99,21 +113,24 @@ export async function undoChange(tx: Transaction, id: string): Promise<CoachCard
   if (change.undone_at !== null) return cardOf(change);
 
   // Check every row before touching any: all or nothing. A purged row can't be restored either.
+  const workouts: SyncRow[] = [];
   for (const row of change.rows) {
-    const entity = ENTITIES[row.entity];
-    const { rows: current } = await tx.execute<{ version: number }>(
-      sql`select version from ${tableOf(entity)} t where t.id = ${row.id} for update`,
+    const { rows: found } = await tx.execute<{ row: SyncRow }>(
+      sql`select to_jsonb(t) as row from ${tableOf(ENTITIES[row.entity])} t where t.id = ${row.id} for update`,
     );
-    if (current[0] === undefined || Number(current[0].version) !== row.version)
-      throw new ProblemException('coach_change_conflict');
+    const current = found[0]?.row;
+    if (current === undefined || current.version !== row.version) throw new ProblemException('coach_change_conflict');
+    if (row.entity === 'workout') workouts.push(current);
   }
   // Last write first, so a row a change touched twice ends at its first `before`.
-  const restored = new Map<string, { row: ChangedRow; version: number }>();
+  const restored = new Map<string, { row: ChangedRow; after: SyncRow }>();
   for (const row of [...change.rows].reverse()) {
-    restored.set(`${row.entity}:${row.id}`, { row, version: await restore(tx, ENTITIES[row.entity], row) });
+    restored.set(`${row.entity}:${row.id}`, { row, after: await restore(tx, ENTITIES[row.entity], row) });
   }
   await checkDishes(tx, change.rows);
-  for (const { row, version } of restored.values()) await moveOn(tx, id, row, version);
+  await checkWorkouts(tx, change.rows);
+  for (const { row, after } of restored.values()) await moveOn(tx, id, row, after.version);
+  for (const undone of workouts) await refreshWorkout(tx, undone, restored.get(`workout:${undone.id}`)!.after, quota);
 
   const { rows: done } = await tx.execute<{ undone_at: string }>(
     sql`update app.coach_changes set undone_at = now() where id = ${id}
@@ -132,6 +149,34 @@ async function checkDishes(tx: Transaction, rows: readonly ChangedRow[]): Promis
   for (const dishId of dishes) {
     if ((await eatenShares(tx, dishId)) > 1.0001) throw new ProblemException('coach_change_conflict');
   }
+}
+
+/**
+ * Refuses the undo if it would leave a live exercise or set under a deleted workout or exercise: the user added one to
+ * what the coach created, or deleted the workout or exercise the coach had removed something from.
+ */
+async function checkWorkouts(tx: Transaction, rows: readonly ChangedRow[]): Promise<void> {
+  const ids = rows.filter((row) => row.entity.startsWith('workout')).map((row) => row.id);
+  if (ids.length === 0) return;
+  const touched = sql`any(${`{${ids.join(',')}}`}::uuid[])`;
+  const { rows: orphans } = await tx.execute(
+    sql`select from app.workout_exercises e join app.workouts w on w.id = e.workout_id
+        where e.deleted_at is null and w.deleted_at is not null and (e.id = ${touched} or w.id = ${touched})
+        union all
+        select from app.workout_sets s join app.workout_exercises e on e.id = s.workout_exercise_id
+        where s.deleted_at is null and e.deleted_at is not null and (s.id = ${touched} or e.id = ${touched})`,
+  );
+  if (orphans.length > 0) throw new ProblemException('coach_change_conflict');
+}
+
+/**
+ * Brings what is derived from a restored workout in line: load, analysis and plan completion. One that is back, or on
+ * its old day again, may complete a session of the plan anew, since the change took it off the one it completed.
+ */
+async function refreshWorkout(tx: Transaction, undone: SyncRow, row: SyncRow, quota?: number): Promise<void> {
+  await afterWorkoutWrite(tx, row, quota);
+  if (row.deleted_at === null && (undone.deleted_at !== null || undone['started_at'] !== row['started_at']))
+    await refreshCompletion(tx, { kind: 'workout', id: row.id }, true);
 }
 
 /**
@@ -154,8 +199,8 @@ async function moveOn(tx: Transaction, undone: string, row: ChangedRow, version:
   }
 }
 
-/** Restores a row's state before the change; returns its version now. */
-async function restore(tx: Transaction, entity: SyncEntity, row: ChangedRow): Promise<number> {
+/** Restores a row's state before the change; returns the row as it is now. */
+async function restore(tx: Transaction, entity: SyncEntity, row: ChangedRow): Promise<SyncRow> {
   const deletedAt = row.before === null || row.before.deleted ? sql`coalesce(t.deleted_at, now())` : sql`null`;
   const set =
     row.before === null
@@ -164,10 +209,9 @@ async function restore(tx: Transaction, entity: SyncEntity, row: ChangedRow): Pr
           const values = entity.payload.parse(row.before!.data);
           return sql`${sql.identifier(column)} = ${values[field] ?? null}`;
         });
-  const written = await write(
+  return (await write(
     tx,
     sql`update ${tableOf(entity)} t set ${sql.join([...set, sql`deleted_at = ${deletedAt}`], sql`, `)}
         where t.id = ${row.id} returning to_jsonb(t) as row`,
-  );
-  return Number(written!.version);
+  ))!;
 }

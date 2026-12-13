@@ -2,7 +2,7 @@ import * as z from 'zod';
 
 // The coach chat (#86, ADR-0011): one thread per user. The coach answers with text and, for every change its tools
 // made, a card with an overview of the changed object and an undo action. Card kinds grow phase by phase (nutrition
-// now, strength and endurance later): `kind` and `action` are open strings (ADR-0008), and each kind carries its own
+// and strength now, endurance later): `kind` and `action` are open strings (ADR-0008), and each kind carries its own
 // optional payload, so a client skips a card whose kind it doesn't know and keeps reading the rest.
 
 /** Longest message a user can send. */
@@ -86,23 +86,78 @@ export const CoachDishCard = z
   })
   .meta({ id: 'CoachDishCard' });
 
+/** `count` equal sets in a row, e.g. 3 × 8 · 80 kg; null where a value isn’t set. */
+const setGroup = {
+  count: z.int().min(1).meta({ description: 'How many equal sets in a row' }),
+  kind: z.string().meta({ description: '`normal`, `warmup`, `drop` or `failure`' }),
+  reps: z.number().nullable(),
+  weightKg: z.number().nullable(),
+  durationS: z.number().nullable(),
+  distanceM: z.number().nullable(),
+};
+const cardExerciseName = z.string().nullable().meta({ description: 'In the user’s language; null: it was deleted' });
+
+export const CoachWorkoutCard = z
+  .object({
+    workoutId: z.uuid(),
+    title: z.string(),
+    date: z.iso.date().meta({ description: 'The local day it started' }),
+    durationMin: z.number(),
+    volumeKg: z.number().meta({ description: 'Weight × reps of the completed working sets' }),
+    rpe: z.number().nullable().meta({ description: 'Session RPE' }),
+    exercises: z.array(
+      z
+        .object({
+          name: cardExerciseName,
+          sets: z.array(z.object(setGroup).meta({ id: 'CoachWorkoutSets' })),
+        })
+        .meta({ id: 'CoachWorkoutCardExercise' }),
+    ),
+  })
+  .meta({ id: 'CoachWorkoutCard', description: 'A finished strength workout' });
+
+export const CoachRoutineCard = z
+  .object({
+    routineId: z.uuid(),
+    name: z.string(),
+    exercises: z.array(
+      z
+        .object({
+          name: cardExerciseName,
+          restS: z.number().nullable().meta({ description: 'Rest after each set' }),
+          sets: z.array(
+            z
+              .object({
+                ...setGroup,
+                repsMax: z.number().nullable().meta({ description: 'Upper end of a rep range from `reps`' }),
+              })
+              .meta({ id: 'CoachRoutineSets' }),
+          ),
+        })
+        .meta({ id: 'CoachRoutineCardExercise' }),
+    ),
+  })
+  .meta({ id: 'CoachRoutineCard', description: 'A strength routine with its target sets' });
+
 export const CoachCard = z
   .object({
     id: z.uuid().meta({ description: 'The change’s id: undo it with `POST /v1/ai/coach/changes/{id}/undo`' }),
     kind: z.string().meta({
       description:
-        'Which payload is set: `meal`, `recipe` or `dish` for now; more kinds follow. Skip a card of a kind you don’t know',
+        'Which payload is set: `meal`, `recipe`, `dish`, `workout` or `routine` for now; more kinds follow. Skip a card of a kind you don’t know',
     }),
     action: z.string().meta({ description: '`created`, `updated` or `deleted`' }),
     undoneAt: z.iso.datetime({ offset: true }).optional().meta({ description: 'Set once the change was undone' }),
     meal: CoachMealCard.optional(),
     recipe: CoachRecipeCard.optional(),
     dish: CoachDishCard.optional(),
+    workout: CoachWorkoutCard.optional(),
+    routine: CoachRoutineCard.optional(),
   })
   .meta({
     id: 'CoachCard',
     description:
-      'An overview of an object the coach created, changed or removed, as the change left it. Links: `meal` to the diary day, `recipe` and `dish` to the object',
+      'An overview of an object the coach created, changed or removed, as the change left it. Links: `meal` to the diary day, the others to the object',
   });
 export type CoachCard = z.output<typeof CoachCard>;
 

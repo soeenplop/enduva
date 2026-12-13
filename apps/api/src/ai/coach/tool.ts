@@ -12,7 +12,14 @@ import type { AiLocale } from '../prompts/prompt.js';
 import type { Storage } from '../../storage/storage.js';
 
 /** The entities a change can touch, by their sync name (`changes.ts` knows how to restore each). */
-export type ChangedEntity = 'diary_entry' | 'recipe' | 'dish';
+export type ChangedEntity =
+  | 'diary_entry'
+  | 'recipe'
+  | 'dish'
+  | 'routine'
+  | 'workout'
+  | 'workout_exercise'
+  | 'workout_set';
 
 /**
  * A row a write touched: its payload before (null: the write created it), its version before (`from`, null: created)
@@ -38,6 +45,8 @@ export interface ToolContext {
   readonly tx: Transaction;
   /** The user's local today, `YYYY-MM-DD`. */
   readonly today: string;
+  /** The user's time zone (IANA). */
+  readonly timeZone: string;
   readonly locale: AiLocale;
   /** The dedicated food catalog, if configured; else the catalog is in the user database. */
   readonly catalog: Database | undefined;
@@ -45,6 +54,8 @@ export interface ToolContext {
   readonly storage: Storage | undefined;
   /** Whether the turn runs with the AI nutrition consent; without it, no nutrition data may reach the model. */
   readonly nutrition: boolean;
+  /** The user's daily AI quota, for the analysis a finished workout queues. */
+  readonly quota: number;
   /** Records a write's change. */
   readonly change: (change: CoachChange) => void;
 }

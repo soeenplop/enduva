@@ -116,6 +116,6 @@ export class CoachController {
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
   async undo(@RequestTx() tx: Transaction, @Param('id', new ParseUUIDPipe()) id: string): Promise<CoachCard> {
-    return undoChange(tx, id);
+    return undoChange(tx, id, this.models === undefined ? undefined : this.quota);
   }
 }

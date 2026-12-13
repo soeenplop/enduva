@@ -27,15 +27,19 @@ import { ENDURANCE_TOOLS } from './endurance-tools.js';
 import { NUTRITION_TOOLS } from './nutrition-tools.js';
 import { OVERVIEW_TOOLS } from './overview-tools.js';
 import { PLAN_TOOLS } from './plan-tools.js';
+import { ROUTINE_TOOLS } from './routine-tools.js';
 import { STRENGTH_TOOLS } from './strength-tools.js';
 import { describeCard, insertMessage, messageOf, threadMessages } from './thread.js';
 import { type CoachChange, type CoachTool, ToolInputError } from './tool.js';
+import { WORKOUT_TOOLS } from './workout-tools.js';
 
 /** Every tool, of every phase. A phase adds its tools here. */
 export const COACH_TOOLS: readonly CoachTool[] = [
   ...OVERVIEW_TOOLS,
   ...ENDURANCE_TOOLS,
   ...STRENGTH_TOOLS,
+  ...WORKOUT_TOOLS,
+  ...ROUTINE_TOOLS,
   ...PLAN_TOOLS,
   ...NUTRITION_TOOLS,
 ];
@@ -79,12 +83,14 @@ export async function runCoachTurn(deps: CoachDeps, claims: VerifiedClaims, text
     if (!(await hasActiveConsent(tx, AI_FEATURES.coach_chat.purpose)))
       throw new ProblemException('ai_consent_required');
     if (!(await withinQuota(tx, deps.quota))) throw new ProblemException('ai_quota_exceeded');
-    const { rows } = await tx.execute<{ locale: AiLocale; today: string; weekday: string }>(
-      sql`select p.locale, d.today::text as today, trim(to_char(d.today, 'Day')) as weekday
+    const { rows } = await tx.execute<{ locale: AiLocale; today: string; weekday: string; timeZone: string }>(
+      sql`select p.locale, p.time_zone as "timeZone", d.today::text as today, trim(to_char(d.today, 'Day')) as weekday
           from app.profiles p cross join lateral (select (now() at time zone p.time_zone)::date as today) d
           where p.user_id = app.current_user_id()`,
     );
-    return rows[0] ?? { locale: 'en' as const, today: new Date().toISOString().slice(0, 10), weekday: '' };
+    return (
+      rows[0] ?? { locale: 'en' as const, today: new Date().toISOString().slice(0, 10), weekday: '', timeZone: 'UTC' }
+    );
   });
 
   const calls: Call[] = [];
@@ -145,6 +151,7 @@ async function converse(
     locale: AiLocale;
     today: string;
     weekday: string;
+    timeZone: string;
     history: ModelMessage[];
     text: string;
     tools: readonly CoachTool[];
@@ -160,6 +167,8 @@ async function converse(
   let failure: { error: unknown } | undefined;
   const context = {
     today: turn.today,
+    timeZone: turn.timeZone,
+    quota: deps.quota,
     locale: turn.locale,
     catalog: deps.catalog,
     storage: deps.storage,

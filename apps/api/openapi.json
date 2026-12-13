@@ -27038,7 +27038,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "Which payload is set: `meal`, `recipe` or `dish` for now; more kinds follow. Skip a card of a kind you don’t know"
+            "description": "Which payload is set: `meal`, `recipe`, `dish`, `workout` or `routine` for now; more kinds follow. Skip a card of a kind you don’t know"
           },
           "action": {
             "type": "string",
@@ -27058,6 +27058,12 @@
           },
           "dish": {
             "$ref": "#/components/schemas/CoachDishCard"
+          },
+          "workout": {
+            "$ref": "#/components/schemas/CoachWorkoutCard"
+          },
+          "routine": {
+            "$ref": "#/components/schemas/CoachRoutineCard"
           }
         },
         "required": [
@@ -27065,7 +27071,7 @@
           "kind",
           "action"
         ],
-        "description": "An overview of an object the coach created, changed or removed, as the change left it. Links: `meal` to the diary day, `recipe` and `dish` to the object"
+        "description": "An overview of an object the coach created, changed or removed, as the change left it. Links: `meal` to the diary day, the others to the object"
       },
       "CoachMealCard": {
         "type": "object",
@@ -27366,6 +27372,234 @@
           "meal",
           "fraction",
           "energyKcal"
+        ]
+      },
+      "CoachWorkoutCard": {
+        "type": "object",
+        "properties": {
+          "workoutId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "The local day it started"
+          },
+          "durationMin": {
+            "type": "number"
+          },
+          "volumeKg": {
+            "type": "number",
+            "description": "Weight × reps of the completed working sets"
+          },
+          "rpe": {
+            "description": "Session RPE",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "exercises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoachWorkoutCardExercise"
+            }
+          }
+        },
+        "required": [
+          "workoutId",
+          "title",
+          "date",
+          "durationMin",
+          "volumeKg",
+          "rpe",
+          "exercises"
+        ],
+        "description": "A finished strength workout"
+      },
+      "CoachWorkoutCardExercise": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "In the user’s language; null: it was deleted",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoachWorkoutSets"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "sets"
+        ]
+      },
+      "CoachWorkoutSets": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "How many equal sets in a row"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`normal`, `warmup`, `drop` or `failure`"
+          },
+          "reps": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "weightKg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "durationS": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "distanceM": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "count",
+          "kind",
+          "reps",
+          "weightKg",
+          "durationS",
+          "distanceM"
+        ]
+      },
+      "CoachRoutineCard": {
+        "type": "object",
+        "properties": {
+          "routineId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "exercises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoachRoutineCardExercise"
+            }
+          }
+        },
+        "required": [
+          "routineId",
+          "name",
+          "exercises"
+        ],
+        "description": "A strength routine with its target sets"
+      },
+      "CoachRoutineCardExercise": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "In the user’s language; null: it was deleted",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "restS": {
+            "description": "Rest after each set",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoachRoutineSets"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "restS",
+          "sets"
+        ]
+      },
+      "CoachRoutineSets": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "How many equal sets in a row"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`normal`, `warmup`, `drop` or `failure`"
+          },
+          "reps": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "weightKg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "durationS": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "distanceM": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "repsMax": {
+            "description": "Upper end of a rep range from `reps`",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "count",
+          "kind",
+          "reps",
+          "weightKg",
+          "durationS",
+          "distanceM",
+          "repsMax"
         ]
       },
       "CoachReply": {

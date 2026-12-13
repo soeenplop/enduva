@@ -514,6 +514,7 @@ describe.skipIf(auth === undefined)('coach read tools (e2e, local Supabase)', ()
       ['get_planned_sessions'],
       ['get_nutrition_days', { from: yesterday, to: today }],
       ['get_dish', { id: ids.dish }],
+      ['find_exercises', { names: ['Omas Kettlebell-Zug'] }],
     );
     const [overview, activities, activity, workouts, workout, bench, custom, customName] = before;
     expect(Object.keys(overview!).toSorted()).toEqual(['legend', 'truncated']);
@@ -524,7 +525,7 @@ describe.skipIf(auth === undefined)('coach read tools (e2e, local Supabase)', ()
     expect(bench).toMatchObject({ workoutsTotal: 0, workouts: [], records: [] });
     expect(custom).toEqual({ error: 'No such exercise' });
     expect(customName!['error']).toMatch(/No exercise matches/);
-    const [routines, routine, plan, nutrition, dish] = before.slice(8);
+    const [routines, routine, plan, nutrition, dish, found] = before.slice(8);
     expect(routines!['routines']).toEqual([]);
     expect(routine).toEqual({ error: 'No such routine' });
     expect(plan).toMatchObject({ plans: [], sessions: [] });
@@ -536,9 +537,11 @@ describe.skipIf(auth === undefined)('coach read tools (e2e, local Supabase)', ()
       averageOfLoggedDays: null,
     });
     expect(dish).toEqual({ error: 'No such dish' });
-    // Every read tool without its own nutrition consent was asked.
+    expect(JSON.stringify(found!['results'][0].matches)).not.toContain(ids.customExercise);
+    // Every read tool without its own nutrition consent was asked (the writes: coach-strength-tools.e2e.test.ts).
     const asked = coach.seen.at(-1)!.prompt;
-    for (const tool of COACH_TOOLS.filter((t) => t.consent === undefined)) expect(asked).toContain(`"${tool.name}"`);
+    const reads = COACH_TOOLS.filter((t) => t.consent === undefined && /^(get|list|find)_/.test(t.name));
+    for (const tool of reads) expect(asked).toContain(`"${tool.name}"`);
   });
 
   it('bounds lists and returns a short summary of a write, while the card stays complete', async () => {
