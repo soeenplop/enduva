@@ -736,6 +736,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/ai/routine-generations`.
     /// - Remark: Generated from `#/paths//v1/ai/routine-generations/post(generateRoutines)`.
     func generateRoutines(_ input: Operations.generateRoutines.Input) async throws -> Operations.generateRoutines.Output
+    /// Generate and save a training plan with AI
+    ///
+    /// A plan of `weeks` whole weeks from `startDate` for the goal and focus, saved as an `active` plan with source `ai`. The server validates the model’s plan before saving: sessions within the range, a rest day and at most `daysPerWeek` training days in every week, the weekly time within `hoursPerWeek` (plus 10 %), and no week more than 10 % plus 30 minutes above the highest earlier week. An invalid plan is generated once more, then refused; nothing invalid is saved. Synchronous: can take up to about two minutes. Counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/plan-generations`.
+    /// - Remark: Generated from `#/paths//v1/ai/plan-generations/post(generatePlan)`.
+    func generatePlan(_ input: Operations.generatePlan.Input) async throws -> Operations.generatePlan.Output
     /// The versions of the overall AI analysis
     ///
     /// The newest 100 versions first, without their output (get one by id), and whether a new one can be generated. Kept until the account is deleted. Needs an active `health_data` consent.
@@ -2559,6 +2566,21 @@ extension APIProtocol {
         body: Operations.generateRoutines.Input.Body
     ) async throws -> Operations.generateRoutines.Output {
         try await generateRoutines(Operations.generateRoutines.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Generate and save a training plan with AI
+    ///
+    /// A plan of `weeks` whole weeks from `startDate` for the goal and focus, saved as an `active` plan with source `ai`. The server validates the model’s plan before saving: sessions within the range, a rest day and at most `daysPerWeek` training days in every week, the weekly time within `hoursPerWeek` (plus 10 %), and no week more than 10 % plus 30 minutes above the highest earlier week. An invalid plan is generated once more, then refused; nothing invalid is saved. Synchronous: can take up to about two minutes. Counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/plan-generations`.
+    /// - Remark: Generated from `#/paths//v1/ai/plan-generations/post(generatePlan)`.
+    public func generatePlan(
+        headers: Operations.generatePlan.Input.Headers = .init(),
+        body: Operations.generatePlan.Input.Body
+    ) async throws -> Operations.generatePlan.Output {
+        try await generatePlan(Operations.generatePlan.Input(
             headers: headers,
             body: body
         ))

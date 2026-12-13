@@ -14840,6 +14840,114 @@
         }
       }
     },
+    "/v1/ai/plan-generations": {
+      "post": {
+        "operationId": "generatePlan",
+        "summary": "Generate and save a training plan with AI",
+        "description": "A plan of `weeks` whole weeks from `startDate` for the goal and focus, saved as an `active` plan with source `ai`. The server validates the model’s plan before saving: sessions within the range, a rest day and at most `daysPerWeek` training days in every week, the weekly time within `hoursPerWeek` (plus 10 %), and no week more than 10 % plus 30 minutes above the highest earlier week. An invalid plan is generated once more, then refused; nothing invalid is saved. Synchronous: can take up to about two minutes. Counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanGenerationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The saved plan with its sessions",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingPlanDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid choices",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_coach` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited` (too many requests, a generation of the user still running, or the server busy with others), or `ai_quota_exceeded`: today’s AI quota is used up",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable`, `auth_unavailable`, `ai_unavailable` (AI is switched off), or `ai_output_invalid` (the model gave no valid plan twice; try again)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/ai/overall-analyses": {
       "get": {
         "operationId": "listOverallAnalyses",
@@ -20356,6 +20464,81 @@
         ],
         "additionalProperties": false
       },
+      "PlanGenerationRequest": {
+        "type": "object",
+        "properties": {
+          "focus": {
+            "$ref": "#/components/schemas/PlanFocus"
+          },
+          "goal": {
+            "default": null,
+            "description": "The goal in the user’s own words; sent to the AI provider and saved as the plan’s goal",
+            "example": "First half marathon in April",
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "sports": {
+            "default": [],
+            "description": "The endurance sports to plan: at least one for `endurance` and `hybrid`, none for `strength`",
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "run",
+                "ride",
+                "hike",
+                "swim_pool",
+                "swim_open_water"
+              ]
+            }
+          },
+          "experience": {
+            "type": "string",
+            "enum": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ]
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "The plan’s first day (the user’s local day)"
+          },
+          "weeks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "daysPerWeek": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6,
+            "description": "Most training days in a week; every week keeps a rest day"
+          },
+          "hoursPerWeek": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "The training time available in a week, in hours"
+          }
+        },
+        "required": [
+          "focus",
+          "experience",
+          "startDate",
+          "weeks",
+          "daysPerWeek",
+          "hoursPerWeek"
+        ],
+        "additionalProperties": false
+      },
       "AiRecognitionCreate": {
         "type": "object",
         "properties": {
@@ -22234,6 +22417,20 @@
             "format": "date",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
           },
+          "aiPrompt": {
+            "description": "The prompt that generated an `ai` plan, `<id>@<version>`",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "aiModel": {
+            "description": "The model that generated an `ai` plan",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -22254,6 +22451,8 @@
           "source",
           "startDate",
           "endDate",
+          "aiPrompt",
+          "aiModel",
           "createdAt",
           "updatedAt"
         ]
@@ -22297,6 +22496,20 @@
             "format": "date",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
           },
+          "aiPrompt": {
+            "description": "The prompt that generated an `ai` plan, `<id>@<version>`",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "aiModel": {
+            "description": "The model that generated an `ai` plan",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -22324,6 +22537,8 @@
           "source",
           "startDate",
           "endDate",
+          "aiPrompt",
+          "aiModel",
           "createdAt",
           "updatedAt",
           "sessions"

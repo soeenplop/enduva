@@ -1,9 +1,10 @@
 // Runs a versioned prompt for a user through the egress gate (task 1.8): resolves the feature's model from the
-// registry, sends the rendered prompt and validates the structured output. Invalid output is retried once, then
-// `AiOutputInvalid` is thrown (02-architecture → AI architecture → Structured outputs). A prompt with an image (a meal
-// photo) is sent once only: its invalid output is not retried, so the image never goes out twice. A run that sent anything is
-// recorded in `app.ai_usage` in the same transaction, with the known usage of every attempt, also when it fails (invalid
-// output twice, a transport error or a timeout after the request may have reached the provider).
+// registry, sends the rendered prompt and validates the structured output. Invalid output (also output the call's own
+// check rejects, `accept`) is retried once, then `AiOutputInvalid` is thrown (02-architecture → AI architecture →
+// Structured outputs). A prompt with an image (a meal photo) is sent once only: its invalid output is not retried, so
+// the image never goes out twice. A run that sent anything is recorded in `app.ai_usage` in the same transaction, with
+// the known usage of every attempt, also when it fails (invalid output twice, a transport error or a timeout after the
+// request may have reached the provider).
 import type { Database, Transaction } from '@enduva/db';
 import { generateText, type LanguageModel, type LanguageModelUsage, NoObjectGeneratedError, Output } from 'ai';
 import { sql } from 'drizzle-orm';
@@ -41,9 +42,14 @@ export interface AiDeps {
  * egress.ts) in the same transaction as the call, so a withdrawal can't slip in between the check and the call.
  * A loader may return undefined to skip the call if its source is no longer available.
  */
-export type AiCall<Input> = {
+export type AiCall<Input, Output = unknown> = {
   readonly userId: string;
   readonly locale: AiLocale;
+  /**
+   * A check beyond the output schema (e.g. a generated plan's validation): an output it rejects counts as invalid, so
+   * it is retried once like malformed output and then fails with `AiOutputInvalid`.
+   */
+  readonly accept?: ((output: Output) => boolean) | undefined;
 } & ({ readonly input: Input } | { readonly loadInput: (tx: Transaction) => Promise<Input | undefined> });
 
 export type AiOutcome<Output> =
@@ -73,7 +79,7 @@ export class AiOutputInvalid extends Error {
 export async function runPrompt<Input, Output>(
   deps: AiDeps,
   prompt: Prompt<Input, Output>,
-  call: AiCall<Input>,
+  call: AiCall<Input, Output>,
 ): Promise<AiOutcome<Output>> {
   if (deps.models === undefined) return { status: 'unavailable' };
   const model = deps.models[AI_FEATURES[prompt.feature].model];
@@ -93,7 +99,7 @@ export async function runPrompt<Input, Output>(
         outputTokens: attempts.outputTokens,
       });
     try {
-      const generated = await generate(model, messages, prompt.output, attempts);
+      const generated = await generate(model, messages, prompt.output, attempts, call.accept);
       await record(generated.modelId);
       return { ok: true as const, generated };
     } catch (error) {
@@ -121,6 +127,7 @@ async function generate<Output>(
   messages: RenderedPrompt,
   schema: z.ZodType<Output>,
   attempts: Attempts,
+  accept: ((output: Output) => boolean) | undefined,
 ) {
   const add = (used: LanguageModelUsage | undefined) => {
     attempts.inputTokens += used?.inputTokens ?? 0;
@@ -153,6 +160,10 @@ async function generate<Output>(
         providerOptions: { openai: { store: false } },
       });
       add(result.usage);
+      if (accept !== undefined && !accept(result.output)) {
+        if (attempt === 2 || messages.image !== undefined) throw new AiOutputInvalid();
+        continue;
+      }
       return {
         output: result.output,
         modelId: result.response.modelId,

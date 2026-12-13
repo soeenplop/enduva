@@ -13,6 +13,7 @@ import { OverallAnalysisController } from './overall/analysis.controller.js';
 import { GENERATION_SLOTS, GenerationSlots } from './request-egress.js';
 import { AI_API_PUBLIC_URL, AI_DAILY_QUOTA, AI_MODELS, MEAL_PHOTO_UPLOAD_KEY } from './tokens.js';
 import { ActivityAnalysisController } from './training/analysis.controller.js';
+import { PlanGenerationController } from './training/plan-generation.controller.js';
 import { RoutineGenerationController } from './training/routine-generation.controller.js';
 import { WorkoutAnalysisController } from './training/workout-analysis.controller.js';
 
@@ -30,6 +31,7 @@ export class AiModule {
         WorkoutAnalysisController,
         OverallAnalysisController,
         RoutineGenerationController,
+        PlanGenerationController,
         AiRecognitionsController,
         NutritionLabelScansController,
       ],
