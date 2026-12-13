@@ -512,7 +512,7 @@ describe('runtime role grants', () => {
       'enduva_api INSERT routines(exercises, folder_id, id, name, notes, sort_order, user_id)',
       'enduva_api INSERT sync_mutations(base_version, entity, entity_id, mutation_id, op, reason, result_version, status, user_id)',
       'enduva_api INSERT training_load_recompute(from_date, requested_at, user_id)',
-      'enduva_api INSERT training_plans(end_date, focus, goal, name, source, start_date, user_id)',
+      'enduva_api INSERT training_plans(ai_model, ai_prompt, end_date, focus, goal, name, source, start_date, user_id)',
       'enduva_api INSERT user_settings(health_sync, notification_prefs, theme, user_id, week_start)',
       'enduva_api INSERT user_thresholds(css_mps, hr_max, hr_rest, lthr, source, threshold_speed_mps, user_id, valid_from)',
       'enduva_api INSERT vo2max_estimates(activity_id, activity_version, computed_at, method, user_id, value)',

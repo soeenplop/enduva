@@ -52,6 +52,10 @@ export const trainingPlans = app.table(
     startDate: date('start_date', { mode: 'string' }).notNull(),
     /** Inclusive. */
     endDate: date('end_date', { mode: 'string' }).notNull(),
+    /** The prompt (`<id>@<version>`) that generated an `ai` plan (task 4.2); null for `manual` plans. */
+    aiPrompt: text('ai_prompt'),
+    /** The model that generated an `ai` plan; null for `manual` plans. */
+    aiModel: text('ai_model'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },
@@ -64,6 +68,14 @@ export const trainingPlans = app.table(
     check('training_plans_focus_check', sql`${t.focus} in (${inList(trainingPlanFocuses)})`),
     check('training_plans_status_check', sql`${t.status} in (${inList(trainingPlanStatuses)})`),
     check('training_plans_source_check', sql`${t.source} in (${inList(trainingPlanSources)})`),
+    check(
+      'training_plans_ai_check',
+      // Both on `ai` plans, neither on `manual` ones; each branch is true or false, never null.
+      sql`case when ${t.source} = 'ai'
+        then ${t.aiPrompt} is not null and ${t.aiModel} is not null
+          and length(${t.aiPrompt}) <= 200 and length(${t.aiModel}) <= 200
+        else ${t.aiPrompt} is null and ${t.aiModel} is null end`,
+    ),
     check('training_plans_dates_check', sql`${t.endDate} >= ${t.startDate} and ${t.endDate} - ${t.startDate} < 366`),
   ],
 );
