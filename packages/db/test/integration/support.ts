@@ -139,6 +139,8 @@ export interface TableCase {
     | 'nutrition_goals'
     | 'medication_periods'
     | 'daily_active_energy'
+    | 'training_plans'
+    | 'planned_sessions'
     | 'entitlements'
     | 'consents'
     | 'device_links'
@@ -172,6 +174,12 @@ const STREAMLESS_ACTIVITY: Readonly<Record<string, string>> = {
 const SEEDED_WORKOUT: Readonly<Record<string, readonly [workout: string, exercise: string]>> = {
   [USER_A]: ['0000000a-0000-4000-8000-0000000000aa', '0000000a-0000-4000-8000-0000000000ab'],
   [USER_B]: ['0000000b-0000-4000-8000-0000000000ba', '0000000b-0000-4000-8000-0000000000bb'],
+};
+
+/** The seeded training plan of each full user (supabase/seed.sql). */
+const SEEDED_PLAN: Readonly<Record<string, string>> = {
+  [USER_A]: '0000000a-0000-4000-8000-0000000000d1',
+  [USER_B]: '0000000b-0000-4000-8000-0000000000d1',
 };
 
 /** A synced table (ADR-0004), written by the sync push; the worker only purges expired tombstones. */
@@ -236,6 +244,29 @@ export const TABLE_CASES: readonly TableCase[] = [
     access: {
       enduva_api: { insert: true, set: 'dose_amount = dose_amount', delete: true },
       enduva_worker: { insert: false, ...NO_UPDATE_OR_DELETE },
+    },
+  },
+  {
+    // Training plans (task 4.1): written by the API; the worker reads them for the export.
+    name: 'training_plans',
+    newRow: (userId) =>
+      sql`(user_id, name, focus, source, start_date, end_date) values (${userId}, 'New plan', 'endurance', 'manual', '2026-12-01', '2026-12-28')`,
+    freshUser: undefined,
+    access: {
+      enduva_api: { insert: true, set: 'name = name', delete: true },
+      enduva_worker: { insert: false, ...NO_UPDATE_OR_DELETE },
+    },
+  },
+  {
+    // Planned sessions (task 4.1): written by the API; the worker reads them for the export and links or unlinks
+    // completions in its jobs (file import, Hevy sync).
+    name: 'planned_sessions',
+    newRow: (userId) =>
+      sql`(user_id, plan_id, date, kind, sport) values (${userId}, ${SEEDED_PLAN[userId] ?? null}, '2026-11-04', 'endurance', 'ride')`,
+    freshUser: undefined,
+    access: {
+      enduva_api: { insert: true, set: 'title = title', delete: true },
+      enduva_worker: { insert: false, set: 'status = status', delete: false },
     },
   },
   {

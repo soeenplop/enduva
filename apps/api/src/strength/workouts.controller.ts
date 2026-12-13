@@ -15,6 +15,7 @@ import { assertHealthDataConsent } from '../consent/consent.js';
 import { RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
 import type { SyncRow } from '../sync/entity.js';
+import { refreshCompletion } from '../plans/completion.js';
 import { refreshWorkoutLoad } from '../training-load/workout-load.js';
 import { tombstoneChildren, WORKOUT_COLUMNS, WORKOUT_EXERCISE_COLUMNS, WORKOUT_SET_COLUMNS } from './entities.js';
 
@@ -125,5 +126,6 @@ export class WorkoutsController {
     await tombstoneChildren(tx, { workoutId: id });
     await removeWorkoutAnalysis(tx, id);
     await refreshWorkoutLoad(tx, id);
+    await refreshCompletion(tx, { kind: 'workout', id }, false);
   }
 }

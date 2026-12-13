@@ -1,5 +1,5 @@
 // The workout history (task 2.4e) end to end: workouts logged by a device (sync push) in the list and in detail with
-// sets, volume and estimated 1RM, the consent hint, and deleting a workout.
+// sets, volume and estimated 1RM, the AI analysis section (#520), the consent hint, and deleting a workout.
 import { randomUUID } from 'node:crypto';
 import { consentVersions } from '@enduva/contracts';
 import { describe, expect, it } from 'vitest';
@@ -112,6 +112,9 @@ describe.skipIf(stack === undefined)(`workout history (local Supabase${stack ? '
     await bench.getByText('Warm-up').waitFor();
     // Epley on 100 kg × 5: 116.7 kg.
     await bench.getByText('Volume 1,220 kg · est. 1RM 117 kg').waitFor();
+    // No AI provider here: the analysis section (#520) says so quietly.
+    const analysis = page.getByRole('region', { name: 'AI analysis' });
+    await analysis.getByText("AI analysis isn't available right now.").waitFor();
     expect(errors).toEqual([]);
     await close();
   });
