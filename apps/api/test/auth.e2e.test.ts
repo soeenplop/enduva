@@ -139,8 +139,8 @@ describe.skipIf(auth === undefined)(`auth (e2e, local Supabase${auth ? '' : ': S
     }
   });
 
-  // A request that passed the check before its account was disabled (and purged) reaches the profile insert after it.
-  it('creates no profile once the account is disabled, even after the check passed', async () => {
+  // A request that passed the check before the account's deletion was requested reaches the profile insert after it.
+  it('creates no profile once the deletion is requested, even after the check passed', async () => {
     const db = app.get<Database>(DATABASE);
     const claimsOf = (session: Session) =>
       ({ sub: session.userId, role: 'authenticated', session_id: session.sessionId }) as const;
@@ -151,10 +151,12 @@ describe.skipIf(auth === undefined)(`auth (e2e, local Supabase${auth ? '' : ': S
     await withUserTx(db, claimsOf(active), createFirstProfile);
     expect(await profiles(active)).toBe(1);
 
-    const banned = await newUser();
-    await banUser(auth!, banned.userId);
-    await expect(withUserTx(db, claimsOf(banned), createFirstProfile)).rejects.toMatchObject({ code: 'unauthorized' });
-    expect(await profiles(banned)).toBe(0);
+    const deleted = await newUser();
+    await withUserTx(db, claimsOf(deleted), (tx) =>
+      tx.execute(sql`insert into app.account_deletions (user_id) values (app.current_user_id())`),
+    );
+    await expect(withUserTx(db, claimsOf(deleted), createFirstProfile)).rejects.toMatchObject({ code: 'unauthorized' });
+    expect(await profiles(deleted)).toBe(0);
   });
 
   it('logs neither tokens nor user data', () => {

@@ -104,6 +104,9 @@ export const NOT_EXPORTED: Readonly<Record<string, string>> = {
   workout_load_backfill: 'A one-off job marker: the user id alone, no data about the user.',
   sync_state: 'Change-feed counters of the sync protocol: two numbers, no data about the user.',
   device_links: 'Hashes of two-minute Watch link codes (ADR-0005): credentials, no data about the user.',
+  ended_sessions: 'IDs of signed-out Auth sessions (ADR-0010): credentials bookkeeping, no data about the user.',
+  account_suspensions: 'Operator suspension marker (ADR-0010): an account that can still export has no row in it.',
+  device_session_secrets: 'Encrypted refresh tokens of Watch sessions (ADR-0010): credentials, never exported.',
 };
 
 /** Private bucket of the export ZIPs: `<user_id>/<export_id>.zip`. Its objects aren't exported again. */

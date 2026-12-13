@@ -12,7 +12,12 @@ import { sql } from 'drizzle-orm';
 import { decodeJwt } from 'jose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { reconcileFromAuth } from '../src/account-deletion/auth-reconcile.js';
+import { supabaseAuth } from '../src/account-deletion/auth-admin.js';
+import { markDeletionAtAuth, mirroredSessions, mirrorEndedSessions } from '../src/auth/revocation-mirror.js';
+import type { SupabaseAuth } from '../src/auth/supabase-auth.js';
 import { DEVICE_EXCHANGE_LIMIT, SESSION_MINTER } from '../src/devices/devices.controller.js';
+import { runSessionEnds } from '../src/devices/session-end.js';
 import type { MintedSession, SessionMinter } from '../src/devices/session-minter.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
 import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
@@ -23,10 +28,14 @@ if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: devices e2e tests need `db:start` + `db:reset`');
 
 const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
+const SECRET_KEY = Buffer.alloc(32, 7);
 
 describe.skipIf(auth === undefined)('Watch device session (e2e, local Supabase)', () => {
   let app: NestExpressApplication;
   let admin: Database;
+  let worker: Database;
+  let supabase: SupabaseAuth;
   const created: string[] = [];
   let ip = 0;
   const INTERNAL_SECRET = 'internal-client-ip-secret-for-tests-0123456789';
@@ -34,6 +43,8 @@ describe.skipIf(auth === undefined)('Watch device session (e2e, local Supabase)'
   beforeAll(async () => {
     if (auth === undefined) return;
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
+    worker = createDatabase({ connectionString: WORKER_URL, max: 2 });
+    supabase = supabaseAuth(auth.issuer.replace(/\/auth\/v1$/, ''), auth.secretKey);
     app = await createTestApp(
       testEnv({
         DATABASE_URL: LOCAL_POOLER_URL,
@@ -43,12 +54,14 @@ describe.skipIf(auth === undefined)('Watch device session (e2e, local Supabase)'
         PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
         INTERNAL_CLIENT_IP_SECRET: INTERNAL_SECRET,
       }),
+      { sessionSecretKey: SECRET_KEY },
     );
   });
 
   afterAll(async () => {
     await app?.close();
     await admin?.$client.end();
+    await worker?.$client.end();
     await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
   });
 
@@ -237,10 +250,14 @@ describe.skipIf(auth === undefined)('Watch device session (e2e, local Supabase)'
     await expectAuthRefuses(phone.accessToken);
   });
 
+  // A sign-out only at Auth (no revoke-all) isn't seen here (ADR-0010 → Watch link consume and registration).
   it("doesn't register a Watch whose iPhone signed out while its session was minted", async () => {
     const phone = await user();
     const pending = await link(phone);
-    const minted = afterNextMint(() => signOutAtAuth(phone));
+    const minted = afterNextMint(async () => {
+      const res = await http(app).post('/v1/devices/revoke-all').set('authorization', bearer(phone.accessToken));
+      expect(res.status).toBe(204);
+    });
     const res = await exchange(pending);
     expect(res.status).toBe(400);
     expect(code(res)).toBe('link_code_invalid');
@@ -395,5 +412,107 @@ describe.skipIf(auth === undefined)('Watch device session (e2e, local Supabase)'
     }
     expect(statuses.slice(0, DEVICE_EXCHANGE_LIMIT).every((status) => status === 400)).toBe(true);
     expect(statuses.at(-1)).toBe(429);
+  });
+  // ADR-0010 → Ending sessions at Auth: the revocation is mirrored at Auth before it commits, and the worker ends the
+  // Watch's session with its stored refresh token, then drops the mirror entry.
+  it('mirrors a Watch revocation at Auth, and the worker ends its session and cleans up', async () => {
+    const phone = await user();
+    const watch = await linkWatch(phone);
+    const sessionId = decodeJwt(watch.accessToken)['session_id'] as string;
+    const secret = async () =>
+      (
+        await admin.execute<{ pending: boolean }>(
+          sql`select end_requested_at is not null as pending from app.device_session_secrets
+              where device_id = ${watch.deviceId}`,
+        )
+      ).rows[0];
+    expect(await secret()).toEqual({ pending: false });
+
+    const res = await http(app).delete(`/v1/devices/${watch.deviceId}`).set('authorization', bearer(phone.accessToken));
+    expect(res.status).toBe(204);
+    expect(await secret()).toEqual({ pending: true });
+    const mirrored = async () => {
+      const found = await supabase.getUser(phone.userId);
+      return found === 'not_found' ? [] : mirroredSessions(found);
+    };
+    expect(await mirrored()).toContain(sessionId);
+
+    const errors: unknown[] = [];
+    const { ended } = await runSessionEnds({ db: worker, auth: supabase, key: SECRET_KEY }, (e) => errors.push(e));
+    expect(errors).toEqual([]);
+    expect(ended).toBeGreaterThanOrEqual(1);
+    expect(await secret()).toBeUndefined();
+    expect(await mirrored()).not.toContain(sessionId);
+    await expectRefreshRefused(watch.refreshToken);
+  });
+
+  // The same against a live Auth session: the end is stamped directly, so the old SQL trigger (which deletes the Auth
+  // session on revocation until the cutover) doesn't run first.
+  it('ends a live Watch session at Auth, keeping the rotated token when the logout fails', async () => {
+    const phone = await user();
+    const watch = await linkWatch(phone);
+    const ciphertext = async () =>
+      (
+        await admin.execute<{ c: string }>(
+          sql`select refresh_token_ciphertext as c from app.device_session_secrets where device_id = ${watch.deviceId}`,
+        )
+      ).rows[0]?.c;
+    const stored = await ciphertext();
+    await admin.execute(
+      sql`update app.device_session_secrets set end_requested_at = now() where device_id = ${watch.deviceId}`,
+    );
+    const errors: unknown[] = [];
+    // Auth's logout fails once: the refreshed (rotated) token is kept for the retry.
+    const flaky = Object.assign(Object.create(supabase) as SupabaseAuth, { logout: () => Promise.resolve(false) });
+    const first = await runSessionEnds({ db: worker, auth: flaky, key: SECRET_KEY }, (e) => errors.push(e));
+    expect(first.waiting).toBeGreaterThanOrEqual(1);
+    const rotated = await ciphertext();
+    expect(rotated).toBeDefined();
+    expect(rotated).not.toBe(stored);
+    // The retry ends the session with the kept token.
+    await runSessionEnds({ db: worker, auth: supabase, key: SECRET_KEY }, (e) => errors.push(e));
+    expect(errors).toEqual([]);
+    expect(await ciphertext()).toBeUndefined();
+    await expectRefreshRefused(watch.refreshToken);
+    await expectAuthRefuses(watch.accessToken);
+  });
+
+  it('ends a live Watch session whose Watch refreshed after the token was stored', async () => {
+    const phone = await user();
+    const watch = await linkWatch(phone);
+    // The Watch refreshes on its own: the stored token is now an older one of the same session.
+    const response = await refreshAt(watch.refreshToken);
+    expect(response.status).toBe(200);
+    const current = ((await response.json()) as { refresh_token: string }).refresh_token;
+    await admin.execute(
+      sql`update app.device_session_secrets set end_requested_at = now() where device_id = ${watch.deviceId}`,
+    );
+    const errors: unknown[] = [];
+    await runSessionEnds({ db: worker, auth: supabase, key: SECRET_KEY }, (e) => errors.push(e));
+    expect(errors).toEqual([]);
+    await expectRefreshRefused(current);
+  });
+
+  // ADR-0010 → Restores: what Auth recorded comes back into the database.
+  it('reconciles deletions marked and sessions revoked at Auth into the database', async () => {
+    const marked = await user();
+    expect((await me(marked.accessToken)).status).toBe(200);
+    await markDeletionAtAuth(supabase, marked.userId, new Date());
+    const phone = await user();
+    const watch = await linkWatch(phone);
+    const watchSession = decodeJwt(watch.accessToken)['session_id'] as string;
+    // A revocation the restored database no longer has.
+    await mirrorEndedSessions(supabase, phone.userId, [watchSession]);
+
+    const result = await reconcileFromAuth(worker, supabase);
+    expect(result.marked).toBeGreaterThanOrEqual(1);
+    expect(result.sessions).toBeGreaterThanOrEqual(1);
+    const { rows } = await admin.execute(sql`select from app.account_deletions where user_id = ${marked.userId}`);
+    expect(rows).toHaveLength(1);
+    expect(code(await me(watch.accessToken))).toBe('device_revoked');
+    const ended = await admin.execute(sql`select from app.ended_sessions where session_id = ${watchSession}`);
+    expect(ended.rows).toHaveLength(1);
+    // The phone itself is untouched.
+    expect((await me(phone.accessToken)).status).toBe(200);
   });
 });

@@ -23,7 +23,14 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { activityData } from './activity-fixtures.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import {
+  banUser,
+  deleteUser,
+  LOCAL_POOLER_URL,
+  localAuth,
+  newUser as createUser,
+  type Session,
+} from './local-supabase.js';
 import { PUBLIC_SHARE_LIMIT } from '../src/shares/public-shares.controller.js';
 import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
 import { createTestApp, http, testEnv } from './support.js';
@@ -460,6 +467,30 @@ describe.skipIf(auth === undefined)('public share links & privacy zones (e2e, lo
     const afterAccountDelete = await http(app).get(`/v1/shares/${fourth.token}`);
     expect(afterAccountDelete.status).toBe(404);
     expect(afterAccountDelete.headers['cache-control']).toBe('no-store');
+  });
+
+  // ADR-0010 → Public shares: an owner banned or deleted at Auth (e.g. in the dashboard) no longer serves shares.
+  it('returns 404 for the share of an owner banned or deleted at Auth', async () => {
+    const share = async (owner: Session) =>
+      ActivityShare.parse(
+        (
+          await http(app)
+            .put(`/v1/activities/${await seedActivityWithStream(owner)}/share`)
+            .set('authorization', bearer(owner))
+            .send({ includeRoute: false, includeHeartRate: false })
+        ).body,
+      ).token;
+    const banned = await newUser();
+    const bannedToken = await share(banned);
+    const gone = await newUser();
+    const goneToken = await share(gone);
+    await banUser(auth!, banned.userId);
+    await deleteUser(auth!, gone.userId);
+    for (const token of [bannedToken, goneToken]) {
+      const res = await http(app).get(`/v1/shares/${token}`);
+      expect(res.status).toBe(404);
+      expect(res.headers['cache-control']).toBe('no-store');
+    }
   });
 
   it('splits polylines when consecutive outside fixes cross a 100 m privacy zone (including after stream thinning)', async () => {

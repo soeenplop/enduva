@@ -235,7 +235,8 @@ export class AiRecognitionsController {
       await tx.execute(sql`select set_config('transaction_timeout', ${`${MEAL_PHOTO_UPLOAD_TX_TIMEOUT_MS}ms`}, true)`);
       // Match the egress lock order: account status (shared), then consents (`for share`), then the recognition row.
       await lockAccountStatus(tx, 'shared');
-      await assertActiveAccount(tx, claims);
+      // No access token on this route, so no Auth verdict: the local checks only (see assertActiveAccount).
+      await assertActiveAccount(tx, claims, 'local');
       await this.assertConsented(tx);
       const { rows } = await tx.execute<{ status: string; photo: boolean; created_at: string }>(
         sql`select status, photo, created_at from app.ai_recognitions where id = ${id} for update`,
