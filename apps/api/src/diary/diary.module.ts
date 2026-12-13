@@ -7,6 +7,7 @@ import {
   FavouriteFoodsController,
   WaterEntriesController,
 } from './diary.controller.js';
+import { DishesController, LeftoversController, RecipesController } from './dishes.controller.js';
 
 @Module({
   controllers: [
@@ -15,6 +16,9 @@ import {
     DiaryController,
     DiaryEntriesController,
     WaterEntriesController,
+    LeftoversController,
+    RecipesController,
+    DishesController,
   ],
 })
 export class DiaryModule {}

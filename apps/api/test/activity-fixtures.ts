@@ -197,8 +197,8 @@ export async function seedStrength(admin: Database, userId: string): Promise<voi
 }
 
 /**
- * Inserts a custom food, a diary entry logging it, a water entry and a favourite for `userId` as the migration role
- * (task 3.3). Synced rows, so written as their own user like `seedStrength`.
+ * Inserts a custom food, a diary entry logging it, a water entry, a favourite, and a recipe with a dish cooked from it
+ * for `userId` as the migration role (tasks 3.3, 3.9). Synced rows, so written as their own user like `seedStrength`.
  */
 export async function seedDiary(admin: Database, userId: string): Promise<void> {
   await admin.transaction(async (tx) => {
@@ -220,6 +220,25 @@ export async function seedDiary(admin: Database, userId: string): Promise<void> 
     await tx.execute(
       sql`insert into app.favourite_foods (id, user_id, food_source, food_ref, name)
           values (gen_random_uuid(), ${userId}, 'custom', ${food}, 'Granola')`,
+    );
+    const recipe = randomUUID();
+    const ingredients = JSON.stringify([
+      {
+        foodSource: 'custom',
+        foodRef: food,
+        name: 'Granola',
+        amount: 60,
+        amountUnit: 'g',
+        nutrients: { energyKcal: 270 },
+      },
+    ]);
+    await tx.execute(
+      sql`insert into app.recipes (id, user_id, name, ingredients, servings)
+          values (${recipe}, ${userId}, 'Müsli', ${ingredients}, 1)`,
+    );
+    await tx.execute(
+      sql`insert into app.dishes (id, user_id, recipe_id, name, ingredients, servings, cooked_on)
+          values (gen_random_uuid(), ${userId}, ${recipe}, 'Müsli', ${ingredients}, 1, '2026-11-02')`,
     );
   });
 }

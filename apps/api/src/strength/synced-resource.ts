@@ -35,7 +35,7 @@ const FIXED_FIELD_CHECKS: ReadonlySet<string> = new Set(['body_metrics_provenanc
  * favourite per food) is `409 already_exists`, a change to a field fixed at create (a body metric's source) `400
  * bad_request`.
  */
-async function write(tx: Transaction, query: ReturnType<typeof sql>): Promise<SyncRow | undefined> {
+export async function write(tx: Transaction, query: ReturnType<typeof sql>): Promise<SyncRow | undefined> {
   await tx.execute(sql`select app.sync_begin()`);
   try {
     const { rows } = await tx.execute<{ row: SyncRow }>(query);
@@ -68,7 +68,8 @@ export async function readLive(tx: Transaction, entity: SyncEntity, id: string, 
   return row;
 }
 
-export async function create(tx: Transaction, entity: SyncEntity, body: unknown, res: Response): Promise<SyncRow> {
+/** Inserts a new row with a server-made id; `res` gets its ETag. */
+export async function create(tx: Transaction, entity: SyncEntity, body: unknown, res?: Response): Promise<SyncRow> {
   const values = await payload(tx, entity, body);
   const columns = Object.entries(entity.columns);
   const row = await write(
@@ -84,7 +85,7 @@ export async function create(tx: Transaction, entity: SyncEntity, body: unknown,
         )})
         returning to_jsonb(t) as row`,
   );
-  res.setHeader('ETag', etag(row!));
+  res?.setHeader('ETag', etag(row!));
   return row!;
 }
 

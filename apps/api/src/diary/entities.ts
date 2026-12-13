@@ -1,4 +1,11 @@
-import { CustomFoodData, DiaryEntryData, FavouriteFoodData, WaterEntryData } from '@enduva/contracts';
+import {
+  CustomFoodData,
+  DiaryEntryData,
+  DishData,
+  FavouriteFoodData,
+  RecipeData,
+  WaterEntryData,
+} from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
 
 import { hasActiveConsent } from '../consent/consent.js';
@@ -6,7 +13,8 @@ import type { SyncEntity } from '../sync/entity.js';
 
 // The synced diary entities (task 3.3, 03-domain-model → Nutrition). Diary and water entries are health data:
 // creating, editing or restoring one needs an active `health_data` consent (task 0.13a), a delete doesn't. Custom
-// foods and favourites describe foods, not the user, like routines. Nutrients and servings go to jsonb columns as
+// foods, favourites and recipes describe foods, not the user, like routines; a dish (a cooked batch, task 3.9) is part
+// of the diary and health data like the entries that eat it. Nutrients and servings go to jsonb columns as
 // JSON text: a JavaScript array would be sent as a Postgres array.
 
 const healthData = {
@@ -39,6 +47,23 @@ export const DIARY_ENTRY_COLUMNS = {
   dishId: 'dish_id',
   dishFraction: 'dish_fraction',
 } as const satisfies Record<keyof DiaryEntryData, string>;
+
+export const RECIPE_COLUMNS = {
+  name: 'name',
+  ingredients: 'ingredients',
+  servings: 'servings',
+  totalGrams: 'total_grams',
+} as const satisfies Record<keyof RecipeData, string>;
+
+export const DISH_COLUMNS = {
+  recipeId: 'recipe_id',
+  name: 'name',
+  ingredients: 'ingredients',
+  servings: 'servings',
+  totalGrams: 'total_grams',
+  cookedOn: 'cooked_on',
+  finished: 'finished',
+} as const satisfies Record<keyof DishData, string>;
 
 export const WATER_ENTRY_COLUMNS = { date: 'date', amountMl: 'amount_ml' } as const satisfies Record<
   keyof WaterEntryData,
@@ -85,9 +110,26 @@ export const favouriteFoodEntity: SyncEntity = {
   columns: FAVOURITE_FOOD_COLUMNS,
 };
 
+export const recipeEntity: SyncEntity = {
+  name: 'recipe',
+  table: { schema: 'app', name: 'recipes' },
+  payload: RecipeData.transform((data) => ({ ...data, ingredients: JSON.stringify(data.ingredients) })),
+  columns: RECIPE_COLUMNS,
+};
+
+export const dishEntity: SyncEntity = {
+  name: 'dish',
+  table: { schema: 'app', name: 'dishes' },
+  payload: DishData.transform((data) => ({ ...data, ingredients: JSON.stringify(data.ingredients) })),
+  columns: DISH_COLUMNS,
+  ...healthData,
+};
+
 export const DIARY_ENTITIES: readonly SyncEntity[] = [
   customFoodEntity,
   diaryEntryEntity,
   waterEntryEntity,
   favouriteFoodEntity,
+  recipeEntity,
+  dishEntity,
 ];
