@@ -275,6 +275,8 @@ export const TrainingPlan = z
     source: z.string().meta({ description: 'Known values: `manual` (made by the user), `ai` (generated)' }),
     startDate: day,
     endDate: day,
+    aiPrompt: z.string().nullable().meta({ description: 'The prompt that generated an `ai` plan, `<id>@<version>`' }),
+    aiModel: z.string().nullable().meta({ description: 'The model that generated an `ai` plan' }),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
   })
