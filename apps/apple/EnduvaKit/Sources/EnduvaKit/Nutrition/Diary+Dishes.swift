@@ -169,3 +169,35 @@ extension Diary {
         return shares
     }
 }
+
+extension Diary {
+    /// Correct the batch and just this logged share. Other meals keep their snapshots.
+    public func correctIngredients(
+        _ ingredients: [DishIngredient], dish: DishState, entry: SyncItem<DiaryEntryData>, meal: DiaryMeal
+    ) async throws {
+        try await engine.correctIngredients(ingredients, dish: dish, entry: entry, meal: meal)
+    }
+}
+
+extension SyncEngine {
+    fileprivate func correctIngredients(
+        _ ingredients: [DishIngredient], dish: DishState, entry: SyncItem<DiaryEntryData>, meal: DiaryMeal
+    ) throws {
+        try write {
+            guard var batch = try item(DishEntity.self, id: dish.id)?.payload, batch == dish.item.payload,
+                var portion = try item(DiaryEntryEntity.self, id: entry.id)?.payload, portion == entry.payload,
+                portion.dishId.flatMap(UUID.init(uuidString:)) == dish.id, let fraction = portion.dishFraction
+            else { throw DiaryError.notFound }
+            batch.ingredients = ingredients
+            guard DiaryLimits.isValid(batch) else { throw DiaryError.invalidAmount }
+            let updated = Diary.dishEntry(batch, id: dish.id, fraction: fraction, meal: meal, date: portion.date)
+            portion.meal = meal
+            portion.nutrients = updated.nutrients
+            portion.amount = updated.amount
+            portion.amountUnit = updated.amountUnit
+            guard DiaryLimits.isValid(portion) else { throw DiaryError.invalidAmount }
+            try stageUpdate(DishEntity.key, id: dish.id, DishEntity.encode(batch))
+            try stageUpdate(DiaryEntryEntity.key, id: entry.id, DiaryEntryEntity.encode(portion))
+        }
+    }
+}
