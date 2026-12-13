@@ -36,7 +36,33 @@ public enum DiaryLimits {
         isText(entry.name, max: nameLength) && isValid(entry.nutrients)
             && (entry.amount.map(isAmount) ?? true) && (entry.servingCount.map(isServingCount) ?? true)
             && (entry.foodSource == nil || (entry.name != nil && entry.amount != nil))
+            && (entry.dishId == nil) == (entry.dishFraction == nil)
+            && (entry.dishFraction.map { $0 > 0 && $0 <= 1 } ?? true)
+            && (entry.dishId == nil || entry.foodSource == nil)
     }
+
+    /// Ingredients per recipe or dish (`RECIPE_MAX_INGREDIENTS`).
+    public static let recipeIngredients = 50
+
+    public static func isYieldServings(_ value: Double) -> Bool { value > 0 && value <= 100 }
+    public static func isYieldGrams(_ value: Double) -> Bool { value > 0 && value <= 50_000 }
+
+    public static func isValid(_ ingredient: DishIngredient) -> Bool {
+        isText(ingredient.name, max: nameLength) && isAmount(ingredient.amount) && isValid(ingredient.nutrients)
+            && (ingredient.foodSource == nil) == (ingredient.foodRef == nil)
+    }
+
+    /// A recipe or dish: a name, 1 to 50 valid ingredients whose summed nutrients one diary entry can hold (so the whole
+    /// batch can be logged), and servings and cooked weight within bounds.
+    public static func isValid(name: String, _ yield: some DishYield) -> Bool {
+        isText(name, max: nameLength) && !yield.ingredients.isEmpty
+            && yield.ingredients.count <= recipeIngredients && yield.ingredients.allSatisfy(isValid)
+            && isValid(DiaryMath.total(yield.ingredients.map(\.nutrients)))
+            && (yield.servings.map(isYieldServings) ?? true) && (yield.totalGrams.map(isYieldGrams) ?? true)
+    }
+
+    public static func isValid(_ recipe: RecipeData) -> Bool { isValid(name: recipe.name, recipe) }
+    public static func isValid(_ dish: DishData) -> Bool { isValid(name: dish.name, dish) }
 
     public static func isValid(_ food: CustomFoodData) -> Bool {
         isText(food.name, max: nameLength) && isText(food.brand, max: brandLength) && isValid(food.nutrients)

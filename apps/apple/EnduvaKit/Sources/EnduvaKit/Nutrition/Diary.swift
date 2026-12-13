@@ -49,7 +49,7 @@ public struct Diary: Sendable {
     /// The entities whose sync notices the diary shows.
     static let entityKeys: Set<String> = [
         DiaryEntryEntity.key, WaterEntryEntity.key, CustomFoodEntity.key, FavouriteFoodEntity.key,
-        BodyMetricEntity.key,
+        BodyMetricEntity.key, RecipeEntity.key, DishEntity.key,
     ]
 
     /// Changes of the diary the server didn't take (a conflict, a rejected or expired write), oldest first.
@@ -274,6 +274,10 @@ public struct Diary: Sendable {
 public enum DiaryError: Error, Equatable {
     /// No amount, a serving the food doesn't have, or a value outside the API's bounds (`DiaryLimits`).
     case invalidAmount
+    /// The dish has less left than the portion, or is marked as finished (task 3.9).
+    case exceedsRemainder
+    /// The recipe or dish isn't on this device (deleted, or not synced yet).
+    case notFound
 }
 
 extension Diary {

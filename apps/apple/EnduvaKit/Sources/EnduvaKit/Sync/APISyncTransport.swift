@@ -13,10 +13,17 @@ public struct APISyncTransport: SyncTransport {
         self.client = client
     }
 
+    /// The optional record fields this build reads and writes (`X-Enduva-Sync-Features`, ADR-0004): `dishes`, a diary
+    /// entry's dish link (task 3.9). Without it the server leaves them out of records and keeps them on pushes.
+    public let features = "dishes"
+
     public func push(_ mutations: [SyncMutation]) async throws(SyncTransportError) -> [SyncResult] {
         let body = Schemas.SyncPushRequest(mutations: try mutations.map(Self.wire))
         let response: Operations.syncPush.Output
-        do { response = try await client.syncPush(body: .json(body)) } catch {
+        do {
+            response = try await client.syncPush(
+                headers: .init(X_hyphen_Enduva_hyphen_Sync_hyphen_Features: features), body: .json(body))
+        } catch {
             let underlying = unwrapAPIClientError(error)
             if underlying is AuthSessionError { throw .signedOut }
             if underlying is HealthDataSendGate.Refused { throw .consentRequired }
@@ -34,7 +41,11 @@ public struct APISyncTransport: SyncTransport {
 
     public func pull(cursor: String?, limit: Int) async throws(SyncTransportError) -> SyncChanges {
         let response: Operations.syncPull.Output
-        do { response = try await client.syncPull(query: .init(cursor: cursor, limit: limit)) } catch {
+        do {
+            response = try await client.syncPull(
+                query: .init(cursor: cursor, limit: limit),
+                headers: .init(X_hyphen_Enduva_hyphen_Sync_hyphen_Features: features))
+        } catch {
             if unwrapAPIClientError(error) is AuthSessionError { throw .signedOut }
             throw .unavailable
         }
@@ -53,7 +64,10 @@ public struct APISyncTransport: SyncTransport {
 
     public func snapshot(page: String?) async throws(SyncTransportError) -> SyncSnapshotPage {
         let response: Operations.syncSnapshot.Output
-        do { response = try await client.syncSnapshot(query: .init(page: page)) } catch {
+        do {
+            response = try await client.syncSnapshot(
+                query: .init(page: page), headers: .init(X_hyphen_Enduva_hyphen_Sync_hyphen_Features: features))
+        } catch {
             if unwrapAPIClientError(error) is AuthSessionError { throw .signedOut }
             throw .unavailable
         }

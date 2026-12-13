@@ -127,6 +127,13 @@ public protocol SyncTransport: Sendable {
     func push(_ mutations: [SyncMutation]) async throws(SyncTransportError) -> [SyncResult]
     func pull(cursor: String?, limit: Int) async throws(SyncTransportError) -> SyncChanges
     func snapshot(page: String?) async throws(SyncTransportError) -> SyncSnapshotPage
+    /// The optional record fields this client reads and writes (`X-Enduva-Sync-Features`, ADR-0004), comma-separated.
+    /// When it gains one, the engine refreshes its store once: rows pulled before carry no such fields.
+    var features: String { get }
+}
+
+extension SyncTransport {
+    public var features: String { "" }
 }
 
 public enum SyncTransportLimits {
