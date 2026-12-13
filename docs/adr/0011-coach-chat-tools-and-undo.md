@@ -2,7 +2,7 @@
 
 - **Status:** Proposed (task 4.6, issue [#86](https://github.com/soeenplop/enduva/issues/86)). Becomes Accepted when
   the PR merges under the normal merge rules ([`AGENTS.md` → Merging](../../AGENTS.md#merging), W12).
-- **Date:** 2026-12-13
+- **Date:** 2026-12-13; read tools of every area added 2026-12-14 (issue [#629](https://github.com/soeenplop/enduva/issues/629))
 - **Decisions affected:** P18 ([`00-decisions.md`](../plan/00-decisions.md));
   [`02-architecture.md` → AI architecture](../plan/02-architecture.md) (coach: read-only tools);
   [`03-domain-model.md` → Plans & coach](../plan/03-domain-model.md#plans--coach) (`coach_conversations`,
@@ -34,8 +34,10 @@ edited since. There is one chat for everything.
   fails rolls all of it back and keeps only the usage. Each tool call runs in a nested savepoint, so a refused call
   (bad input, not found, more than is left of a dish) leaves no trace and the model gets the error to correct itself.
   Any other tool error stays on the server: the model gets only `tool_failed`, the loop stops before the next model
-  call and the turn fails. At most 12 tool calls per turn; later ones are refused.
-- Tool results (food, brand, recipe and dish names) are data: the prompt tells the model to change something only
+  call and the turn fails. At most 16 tool calls per turn; later ones are refused.
+- The history holds texts and a line per change, not tool results. The prompt tells the model to look numbers and ids up
+  again when a follow-up needs them, which also keeps them current.
+- Tool results (titles and the names of foods, recipes, exercises and plans) are data: the prompt tells the model to change something only
   because the user asked for it.
 - Tools run in the turn's transaction as the request's user, so row-level security scopes every read and write to them
   (cross-tenant test in `apps/api/test/coach-chat.e2e.test.ts`). A tool that names another account's id finds nothing.
@@ -46,8 +48,28 @@ edited since. There is one chat for everything.
 
 A tool (`apps/api/src/ai/coach/tool.ts`) has a name, a description, a Zod input, the AI consent its data needs besides
 `ai_coach` (nutrition tools: `ai_nutrition`; without it they aren't offered) and a `run` function. Reads return data
-to the model. Writes go through the same helpers and checks as the REST endpoints and report a **change**: a card and
+to the model, writes a short summary of what they changed. Writes go through the same helpers and checks as the REST endpoints and report a **change**: a card and
 the rows they touched. A later phase adds its tools to `COACH_TOOLS` and its card kind; nothing else changes.
+
+### Read access (#629)
+
+The owner wanted the coach to know the user before it gives advice, so the read tools of all areas come before the write
+tools of the strength and endurance phases.
+
+- Few tools with a list and a detail per area: overview (the overall analysis's context with its legend), activities,
+  workouts, exercise progress (found by name in German or English, the user's own training decides between matches),
+  routines, planned sessions, nutrition days (target, logged, left). They reuse the context builders and the REST reads.
+- Training and body data need only the chat's own consents. The overview is offered to everyone; its nutrition, active
+  energy, medication and weight-goal parts are left out of a turn that runs without `ai_nutrition`.
+- Titles, plan goals and the names of routines and custom exercises are sent, unlike in the analyses: the user refers to
+  things by them. Notes, places, routes, start times, devices and sources are not
+  ([`ai-data-flows.md`](../privacy/ai-data-flows.md#coach-chat-task-46-86)).
+- Days are the local day of the activity or workout, as in the training load and plan completion.
+- Every list is bounded by number and size and carries `truncated` (`results.ts`, #622), so one large day or plan can't
+  inflate the next request. A write returns a summary to the model; the user's card stays complete. The ingredients of a
+  recipe or dish aren't cut further (the contract allows 50): the model edits them by index and would lose the rest.
+- The prompt (`coach-chat@2`) asks for independent lookups in one step, so the 6 model calls of a turn still fit looking
+  up, looking closer, writing and answering: more calls would cost daily quota and the 120 seconds they share.
 
 ### Cards
 

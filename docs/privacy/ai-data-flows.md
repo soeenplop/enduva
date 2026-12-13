@@ -170,17 +170,43 @@ room, end as `failed` without the retry.
 
 ## Coach chat (task 4.6, #86)
 
-- **Consent:** `health_data` + `ai_coach`; the nutrition tools additionally need `ai_nutrition` (without it they are
-  not offered, and the model is told so).
+- **Consent:** `health_data` + `ai_coach` for training and body data. Nutrition data additionally needs `ai_nutrition`:
+  the diary, foods, recipes, dishes and nutrition targets (their tools are not offered without it, and the model is told
+  so) and, in the overview, the nutrition, active-energy and medication blocks and the weight goal (left out without it).
 - **When:** only when the user sends a message (`POST /v1/ai/coach/messages`), within the daily AI quota (each model
   call of a turn counts) and at most 10 messages per minute per client IP. Synchronous, through the same gate, which
   holds the consents until the turn ends.
 - **Sent:** the user's language and local date, the message (at most 2,000 characters), the last 20 messages of the
   thread (with a one-line note per change the coach made; without `ai_nutrition`, the messages of turns that ran with
-  it are left out, as they may hold diary data), and what the tools return for the user's requests: diary
-  entries of a day (food names, amounts, macros), catalog and custom food matches, recipes and dishes with their
-  ingredients. Only what the model asks for in that turn.
-- **Not sent:** body data, training data, medication, account or profile data (phase 1: nutrition only).
+  it are left out, as they may hold diary data), and what the tools return. The model is told to look up what is
+  relevant before it advises, so a question about the user's training, recovery or nutrition usually sends data from
+  several of these areas, also ones the message doesn't name (#629). The data, by tool
+  (`apps/api/src/ai/coach`), with days as dates and the database ids of the objects:
+  - **Overview:** the blocks of the overall analysis above, with the same size cap and the same parts under
+    `ai_nutrition`, also medication periods (a custom substance only as `other`).
+  - **Endurance activities:** at most 30 per list: date, **title**, sport and known sub-type, duration, moving time,
+    distance, pace or speed, elevation gain, average heart rate, energy, RPE, load. One activity: the session block of
+    the post-activity analysis (laps, splits, swim sets, zones, drift, best efforts) with its title and date, and up to
+    5 comparable sessions.
+  - **Strength workouts (finished ones):** at most 30 per list: date, **title**, duration, working sets, volume, muscle
+    groups, RPE, load, routine id. One workout: the workout and progression blocks of the strength workout analysis with
+    its title and date, and the **names of custom exercises** too. One exercise: its name, up to 20 workouts (date, best
+    estimated 1RM, top weight, volume, most reps), the all-time records, and up to 8 other exercises that match the name.
+  - **Routines:** at most 50: **name**, number of exercises and sets. One routine: its exercises' names, rest and target
+    sets.
+  - **Training plans:** at most 10 plans (**name, the goal in the user's own words**, focus, status, first and last day)
+    and 50 planned sessions of a range of days (date, kind, sport, **title**, targets, status, the routine and what
+    completed it).
+  - **Nutrition (only with `ai_nutrition`):** per day, for at most 31 days: energy, protein, carbohydrate and fat logged,
+    the target and what is left, number of meals and entries, and which data the target lacks; up to 50 diary entries of
+    a day (food names, amounts, macros); catalog and custom food matches; recipes and dishes with their ingredients, and
+    up to 50 portions of a dish.
+- **Size:** every list is capped by number and at about 12,000 characters (the overview at 24,000) and says when it was
+  cut. A change the coach made returns a short summary to the model, not the card (#622). At most 16 tool calls per turn.
+- **Not sent:** notes and descriptions of activities, workouts, exercises, routines and planned sessions; routes,
+  locations and start coordinates; start times and time zones; devices, sources and external IDs; a custom
+  medication's name; routine folders; sharing state; and any account or profile data. Titles and names are the user's own
+  words: they are sent so the coach can name what the user means, whatever the user wrote in them.
 - **Stored:** `app.coach_messages` (the thread, with the prompt version, model and the names of the tools called) and
   `app.coach_changes` (each change's card and the rows' state before it, for undo). Deleted with the history, the
   account, or for messages before a health-data consent withdrawal; included in the data export.
