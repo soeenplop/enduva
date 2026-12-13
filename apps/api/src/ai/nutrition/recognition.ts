@@ -218,9 +218,12 @@ export function refinementEstimate(grouped: RecognitionResult): Pick<RefinementI
 }
 
 /** The questions of a model's answer, repaired: at most 3, each with at most 4 suggested answers, ids `q1`… */
-export function recognitionQuestions(questions: readonly ModelQuestion[]): AiRecognitionQuestion[] {
+export function recognitionQuestions(
+  questions: readonly ModelQuestion[],
+  hasPortionPicker: boolean,
+): AiRecognitionQuestion[] {
   return questions
-    .filter((question) => question.text.trim() !== '')
+    .filter((question) => question.text.trim() !== '' && !(hasPortionPicker && question.scope === 'eaten_share'))
     .slice(0, MAX_QUESTIONS)
     .map((question, index) => ({
       id: `q${index + 1}`,
@@ -438,7 +441,7 @@ export async function recognize(deps: RecognitionDeps, userId: string, id: strin
               set status = 'ready', error = null, items = ${JSON.stringify(matched)}::jsonb,
                   dishes = ${dishes === null ? null : JSON.stringify(dishes)}::jsonb,
                   estimate = ${JSON.stringify(refinementEstimate(grouped))}::jsonb,
-                  questions = ${JSON.stringify(recognitionQuestions(outcome.output.questions))}::jsonb,
+                  questions = ${JSON.stringify(recognitionQuestions(outcome.output.questions, !!dishes?.length))}::jsonb,
                   locale = ${locale}, prompt = ${outcome.prompt}, model_id = ${outcome.modelId}, completed_at = now()
               where ${same}`);
         });

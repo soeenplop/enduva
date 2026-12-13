@@ -207,7 +207,7 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
 
     expect((await work(user, created.id, 'nutrition-recognition-de')).outcome).toBe('ready');
     const first = await view(user, created.id);
-    expect(first).toMatchObject({ status: 'ready', locale: 'de', prompt: 'nutrition-recognition@2', refined: false });
+    expect(first).toMatchObject({ status: 'ready', locale: 'de', prompt: 'nutrition-recognition@3', refined: false });
     expect(first.answerable).toBe(true);
     const cheese = first.questions.find((question) => /Käse/.test(question.text))!;
     expect(cheese.options).toContain('Viel Käse');
@@ -248,7 +248,7 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
       sql`select feature, prompt from app.ai_usage where user_id = ${user.userId} order by created_at`,
     );
     expect(usage.rows).toEqual([
-      { feature: 'nutrition_recognition', prompt: 'nutrition-recognition@2' },
+      { feature: 'nutrition_recognition', prompt: 'nutrition-recognition@3' },
       { feature: 'nutrition_recognition', prompt: 'nutrition-refinement@2' },
     ]);
   });
@@ -271,6 +271,9 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     expect(first.dishes!.flatMap((dish) => dish.itemIds).every((id) => ids.has(id))).toBe(true);
     for (const item of first.items) expect(item.matches.length).toBeGreaterThan(0);
 
+    expect(first.questions).toEqual([
+      { id: 'q1', text: 'How large was the entire batch of curry?', options: ['Small', 'Medium', 'Large'] },
+    ]);
     const [question] = first.questions;
     expect((await answer(user, created.id, [{ questionId: question!.id, answer: 'Large' }])).status).toBe(202);
     expect((await work(user, created.id, 'nutrition-refinement-two-dishes-en')).outcome).toBe('ready');
@@ -292,7 +295,7 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
       ['Tomato soup', 430],
       ['Chicken curry with rice', 470],
     ]);
-    const [question] = AiRecognition.parse(first.body).questions;
+    const question = AiRecognition.parse(first.body).questions.find((q) => q.text.includes('entire batch'));
     expect((await answer(user, created.id, [{ questionId: question!.id, answer: 'Large' }])).status).toBe(202);
     // The recording holds the grouped first estimate as the refinement's input: a request without it is refused.
     expect((await work(user, created.id, 'nutrition-refinement-two-dishes-en')).outcome).toBe('ready');
