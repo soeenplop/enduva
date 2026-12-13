@@ -98,7 +98,7 @@ export const pushWorkout = createServerFn({ method: 'POST' })
       userId,
       'POST /v1/sync/push',
       // The contract's optional fields are `?: T | undefined`; the generated client's are `?: T`.
-      (o) => syncPush({ mutations: mutations as Parameters<typeof syncPush>[0]['mutations'] }, o),
+      (o) => syncPush({ mutations: mutations as Parameters<typeof syncPush>[0]['mutations'] }, {}, o),
       200,
       (res) =>
         (res.data as SyncPushResponse).results.map((r) =>

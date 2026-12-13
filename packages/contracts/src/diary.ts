@@ -92,6 +92,10 @@ export const DiaryEntryData = z
     servingCount: orNull(z.number().gt(0).max(100)),
     nutrients: DiaryNutrients.meta({ description: 'Snapshot of the logged amount’s totals' }),
     source: z.enum(['manual', 'barcode', 'ai_photo', 'ai_text']),
+    dishId: orNull(z.uuid()).meta({ description: 'The dish this entry is a portion of (task 3.9); no food then' }),
+    dishFraction: orNull(z.number().gt(0).max(1)).meta({
+      description: 'The share of the dish eaten, with `dishId`. The dish’s remainder is 1 minus its entries’ shares',
+    }),
   })
   .refine((e) => (e.foodSource === null) === (e.foodRef === null), { message: 'foodSource needs foodRef' })
   .refine((e) => e.foodSource === null || (e.name !== null && e.amount !== null), {
@@ -99,6 +103,8 @@ export const DiaryEntryData = z
   })
   .refine((e) => (e.amount === null) === (e.amountUnit === null), { message: 'amount needs amountUnit' })
   .refine((e) => (e.servingUnit === null) === (e.servingCount === null), { message: 'servingUnit needs servingCount' })
+  .refine((e) => (e.dishId === null) === (e.dishFraction === null), { message: 'dishId needs dishFraction' })
+  .refine((e) => e.dishId === null || e.foodSource === null, { message: 'A dish portion has no food' })
   .meta({ id: 'DiaryEntryData' });
 export type DiaryEntryData = z.output<typeof DiaryEntryData>;
 
@@ -106,6 +112,78 @@ export const WaterEntryData = z
   .strictObject({ date: localDate, amountMl: z.number().gt(0).max(5000) })
   .meta({ id: 'WaterEntryData' });
 export type WaterEntryData = z.output<typeof WaterEntryData>;
+
+// Recipes and dishes (task 3.9): a dish layer between the meals and the foods. A recipe is reusable and private; a
+// dish is one cooked batch with its own snapshot of the ingredients, from a recipe or ad hoc. A diary entry eats a
+// share of a dish (`dishId`, `dishFraction`), and the dish's remainder is 1 minus its live entries' shares. Totals
+// are the sums of the ingredients' snapshots (packages/domain → dish.ts), computed by the client like an entry's.
+
+export const RECIPE_MAX_INGREDIENTS = 50;
+
+export const DishIngredient = z
+  .strictObject({
+    foodSource: orNull(z.enum(diaryFoodSources)).meta({ description: 'Null with `foodRef` for a free ingredient' }),
+    foodRef: orNull(foodRef),
+    name: text(200).meta({ description: 'The food’s name when added' }),
+    amount: z.number().gt(0).max(10_000),
+    amountUnit: AmountUnit,
+    nutrients: DiaryNutrients.meta({ description: 'Snapshot of this amount’s totals' }),
+  })
+  .refine((i) => (i.foodSource === null) === (i.foodRef === null), { message: 'foodSource needs foodRef' })
+  .meta({ id: 'DishIngredient', description: 'An ingredient of a recipe or dish, with its nutrient snapshot' });
+export type DishIngredient = z.output<typeof DishIngredient>;
+
+/** The caps of a diary snapshot (`DiaryNutrients`): a batch stays within them, so any share of it can be logged. */
+export const DIARY_NUTRIENT_CAPS = {
+  energyKcal: 100_000,
+  energyKj: 500_000,
+  protein: 100_000,
+  fat: 100_000,
+  saturatedFat: 100_000,
+  carbohydrate: 100_000,
+  sugar: 100_000,
+  fibre: 100_000,
+  salt: 100_000,
+  water: 100_000,
+  alcohol: 100_000,
+} as const satisfies Record<keyof DiaryNutrients, number>;
+
+const withinDiaryCaps = (items: readonly { nutrients: DiaryNutrients }[]) =>
+  (Object.keys(DIARY_NUTRIENT_CAPS) as (keyof DiaryNutrients)[]).every(
+    (key) => items.reduce((sum, item) => sum + (item.nutrients[key] ?? 0), 0) <= DIARY_NUTRIENT_CAPS[key],
+  );
+
+const ingredients = z
+  .array(DishIngredient)
+  .min(1)
+  .max(RECIPE_MAX_INGREDIENTS)
+  .refine(withinDiaryCaps, { message: 'The batch’s nutrients exceed what one diary entry can hold' })
+  .meta({ description: 'Their summed nutrients stay within a diary entry’s caps, so the whole batch can be logged' });
+const yieldServings = orNull(z.number().gt(0).max(100)).meta({ description: 'How many servings it makes' });
+const yieldGrams = orNull(z.number().gt(0).max(50_000)).meta({
+  description: 'The total weight it makes, cooked, in g',
+});
+
+export const RecipeData = z
+  .strictObject({ name: text(200), ingredients, servings: yieldServings, totalGrams: yieldGrams })
+  .meta({ id: 'RecipeData' });
+export type RecipeData = z.output<typeof RecipeData>;
+
+export const DishData = z
+  .strictObject({
+    recipeId: orNull(z.uuid()).meta({ description: 'The recipe it was cooked from; null for an ad hoc dish' }),
+    name: text(200),
+    ingredients,
+    servings: yieldServings,
+    totalGrams: yieldGrams,
+    cookedOn: localDate.meta({ description: 'The day it was cooked, in the user’s time zone' }),
+    finished: z
+      .boolean()
+      .default(false)
+      .meta({ description: 'Off the leftovers without logging the rest (thrown or given away)' }),
+  })
+  .meta({ id: 'DishData' });
+export type DishData = z.output<typeof DishData>;
 
 export const FavouriteFoodData = z
   .strictObject({
@@ -199,3 +277,78 @@ export const DiaryRecentsQuery = z
   .refine((query) => (query.foodSource === undefined) === (query.foodRef === undefined), {
     message: 'foodSource and foodRef must be given together',
   });
+
+// Recipes and dishes over REST (task 3.9). Operations a client (the web, later the AI chat's tools) calls: create and
+// adjust recipes and dishes, cook a recipe, log a portion, add the rest, save a dish's ingredients as a recipe.
+
+export const Recipe = z
+  .object({ ...synced, ...RecipeData.shape, nutrients: DiaryTotals.meta({ description: 'The whole recipe’s totals' }) })
+  .meta({ id: 'Recipe' });
+export type Recipe = z.output<typeof Recipe>;
+export const RecipeList = z
+  .object({ items: z.array(Recipe).meta({ description: 'By name' }) })
+  .meta({ id: 'RecipeList' });
+export type RecipeList = z.output<typeof RecipeList>;
+
+export const Dish = z
+  .object({
+    ...synced,
+    ...DishData.shape,
+    nutrients: DiaryTotals.meta({ description: 'The whole batch’s totals' }),
+    remainingFraction: z
+      .number()
+      .min(0)
+      .max(1)
+      .meta({ description: 'The share not eaten yet: 1 minus the shares of the live diary entries of this dish' }),
+  })
+  .meta({ id: 'Dish' });
+export type Dish = z.output<typeof Dish>;
+export const DishList = z
+  .object({ items: z.array(Dish).meta({ description: 'Most recently cooked first' }) })
+  .meta({ id: 'DishList' });
+export type DishList = z.output<typeof DishList>;
+
+export const CookRecipe = z
+  .strictObject({
+    cookedOn: localDate,
+    servings: z.number().gt(0).max(100).optional().meta({ description: 'Left out: the recipe’s' }),
+    totalGrams: z.number().gt(0).max(50_000).optional().meta({ description: 'Cooked weight. Left out: the recipe’s' }),
+  })
+  .meta({ id: 'CookRecipe', description: 'A dish from the recipe, with a snapshot of its ingredients' });
+export type CookRecipe = z.output<typeof CookRecipe>;
+
+const portionTarget = { date: localDate, meal: DiaryMeal };
+
+export const DishPortionRequest = z
+  .strictObject({
+    ...portionTarget,
+    fraction: z.number().gt(0).max(1).optional().meta({ description: 'A share of the dish, e.g. 0.75' }),
+    servings: z.number().gt(0).max(100).optional().meta({ description: 'Servings, for a dish with `servings`' }),
+    grams: z.number().gt(0).max(50_000).optional().meta({ description: 'Grams, for a dish with a known weight' }),
+  })
+  .refine((p) => [p.fraction, p.servings, p.grams].filter((v) => v !== undefined).length === 1, {
+    message: 'Exactly one of fraction, servings and grams',
+  })
+  .meta({ id: 'DishPortionRequest', description: 'Exactly one of `fraction`, `servings` and `grams`' });
+export type DishPortionRequest = z.output<typeof DishPortionRequest>;
+
+export const DishRestRequest = z.strictObject(portionTarget).meta({ id: 'DishRestRequest' });
+export type DishRestRequest = z.output<typeof DishRestRequest>;
+
+export const DishPortionResult = z
+  .object({ entry: DiaryEntry, dish: Dish.meta({ description: 'The dish with its new remainder' }) })
+  .meta({ id: 'DishPortionResult' });
+export type DishPortionResult = z.output<typeof DishPortionResult>;
+
+export const DishToRecipeRequest = z
+  .strictObject({
+    target: z.enum(['new', 'linked']).meta({
+      description: '`new`: a new recipe, which the dish then links to. `linked`: overwrite the dish’s recipe',
+    }),
+    name: text(200).optional().meta({ description: 'For `new`; left out: the dish’s name' }),
+  })
+  .meta({ id: 'DishToRecipeRequest', description: 'Save a dish’s (adjusted) ingredients and yield as a recipe' });
+export type DishToRecipeRequest = z.output<typeof DishToRecipeRequest>;
+
+export const DishToRecipeResult = z.object({ recipe: Recipe, dish: Dish }).meta({ id: 'DishToRecipeResult' });
+export type DishToRecipeResult = z.output<typeof DishToRecipeResult>;

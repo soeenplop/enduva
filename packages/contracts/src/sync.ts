@@ -112,6 +112,30 @@ export type SyncPushResponse = z.output<typeof SyncPushResponse>;
 
 const token = z.string().min(1).max(512);
 
+/**
+ * Optional record fields a client reads only when it says so, so builds installed before the fields existed keep
+ * decoding the records (their generated decoders refuse unknown keys). Without the feature, records leave the fields
+ * out and a push leaves the stored values as they are. `dishes` (task 3.9): a diary entry's `dishId` and
+ * `dishFraction`.
+ */
+export const SYNC_FEATURES = ['dishes'] as const;
+export type SyncFeature = (typeof SYNC_FEATURES)[number];
+export const SYNC_FEATURES_HEADER = 'X-Enduva-Sync-Features';
+
+/** The features a request names in `X-Enduva-Sync-Features`, a comma-separated list; unknown names are ignored. */
+export function parseSyncFeatures(header: string | undefined): ReadonlySet<SyncFeature> {
+  const named = new Set((header ?? '').split(',').map((name) => name.trim().toLowerCase()));
+  return new Set(SYNC_FEATURES.filter((feature) => named.has(feature)));
+}
+
+export const SyncFeaturesHeader = z.object({
+  [SYNC_FEATURES_HEADER]: z.string().max(200).optional().meta({
+    description:
+      'Comma-separated optional record fields this client reads and writes: `dishes` (a diary entry’s `dishId` and `dishFraction`). Without it, records leave them out and pushes keep their stored values',
+    example: 'dishes',
+  }),
+});
+
 export const SyncPullQuery = z.strictObject({
   cursor: token.optional().meta({ description: 'Opaque. Absent: from the start of the feed' }),
   limit: z.coerce.number().int().min(1).max(SYNC_PULL_MAX_LIMIT).optional(),

@@ -47,7 +47,9 @@ const customFood = (overrides: Partial<CustomFoodData> = {}): CustomFoodData => 
   origin: 'manual',
   ...overrides,
 });
-const entry = (overrides: Partial<DiaryEntryData> = {}): DiaryEntryData => ({
+/** An entry as these devices send and read it: without the dish link, a sync feature they don't name (task 3.9). */
+type DeviceEntry = Omit<DiaryEntryData, 'dishId' | 'dishFraction'>;
+const entry = (overrides: Partial<DeviceEntry> = {}): DeviceEntry => ({
   date: '2026-12-07',
   meal: 'breakfast',
   foodSource: null,

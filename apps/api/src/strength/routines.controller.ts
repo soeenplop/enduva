@@ -19,15 +19,21 @@ import type { Response } from 'express';
 
 import { RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
-import { healthDataVisible, type SyncEntity } from '../sync/entity.js';
+import { healthDataVisible, type SyncEntity, type SyncRow } from '../sync/entity.js';
 import { routineEntity, routineFolderEntity } from './entities.js';
 import { create, listLive, readLive, remove, replace, resource } from './synced-resource.js';
+
+/** Turns a row into its API shape; the default is `resource`, a view may add computed fields (task 3.9). */
+export type Present<T> = (tx: Transaction, row: SyncRow) => Promise<T>;
 
 /**
  * REST read, create, replace and delete of one synced entity (tasks 2.2, 3.3) for the web; devices use the sync push.
  * Writes take the whole payload and run the entity's admission check, like a sync upsert.
  */
-export function itemController<T>(entity: SyncEntity) {
+export function itemController<T>(
+  entity: SyncEntity,
+  present: Present<T> = (_tx, row) => Promise.resolve(resource<T>(entity, row)),
+) {
   class SyncedItem {
     @Get(':id')
     @Header('Cache-Control', 'no-store')
@@ -38,7 +44,7 @@ export function itemController<T>(entity: SyncEntity) {
     ): Promise<T> {
       // Health data stays hidden after the consent is withdrawn, like in sync (task 0.13a).
       if (entity.healthData === true && !(await healthDataVisible(tx))) throw new ProblemException('consent_required');
-      return resource<T>(entity, await readLive(tx, entity, id, res));
+      return present(tx, await readLive(tx, entity, id, res));
     }
 
     @Post()
@@ -49,7 +55,7 @@ export function itemController<T>(entity: SyncEntity) {
       @Body() body: unknown,
       @Res({ passthrough: true }) res: Response,
     ): Promise<T> {
-      return resource<T>(entity, await create(tx, entity, body, res));
+      return present(tx, await create(tx, entity, body, res));
     }
 
     @Put(':id')
@@ -61,7 +67,7 @@ export function itemController<T>(entity: SyncEntity) {
       @Headers('if-match') ifMatch: string | undefined,
       @Res({ passthrough: true }) res: Response,
     ): Promise<T> {
-      return resource<T>(entity, await replace(tx, entity, id, body, ifMatch, res));
+      return present(tx, await replace(tx, entity, id, body, ifMatch, res));
     }
 
     @Delete(':id')
@@ -79,12 +85,19 @@ export function itemController<T>(entity: SyncEntity) {
 }
 
 /** `itemController` plus a list of all live rows in `order` (over the alias `t`). */
-export function crudController<T, L>(entity: SyncEntity, order: SQL) {
-  class SyncedCrud extends itemController<T>(entity) {
+export function crudController<T, L>(
+  entity: SyncEntity,
+  order: SQL,
+  present: Present<T> = (_tx, row) => Promise.resolve(resource<T>(entity, row)),
+) {
+  class SyncedCrud extends itemController<T>(entity, present) {
     @Get()
     @Header('Cache-Control', 'no-store')
     async list(@RequestTx() tx: Transaction): Promise<L> {
-      return { items: (await listLive(tx, entity, order)).map((row) => resource<T>(entity, row)) } as L;
+      const rows = await listLive(tx, entity, order);
+      const items: T[] = [];
+      for (const row of rows) items.push(await present(tx, row));
+      return { items } as L;
     }
   }
   return SyncedCrud;

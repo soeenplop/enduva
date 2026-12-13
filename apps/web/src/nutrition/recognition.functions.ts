@@ -123,6 +123,8 @@ export const saveRecognitionEntries = createServerFn({ method: 'POST' })
               payload: entry,
             })),
           },
+          // No sync features: the web reads and writes the dish link through REST, and these are new entries.
+          {},
           options,
         ),
       200,

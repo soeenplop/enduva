@@ -48,6 +48,8 @@ export const problemStatus = {
   planned_session_completed: 409,
   /** The AI food recognition has no open questions to answer: not `ready`, answered already, or none asked. */
   recognition_not_answerable: 409,
+  /** The portion is more than is left of the dish, or the dish is finished (task 3.9). */
+  dish_portion_exceeds_remainder: 409,
   /** The sync cursor may have missed purged deletes or hidden health data after a consent re-grant: fetch a snapshot (full resync), then pull from its cursor. */
   sync_cursor_expired: 410,
   /** `If-Match` names an outdated version: reload, then retry. */

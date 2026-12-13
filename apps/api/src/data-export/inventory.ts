@@ -55,6 +55,9 @@ export const EXPORTED_TABLES = [
   'diary_entries',
   'water_entries',
   'favourite_foods',
+  // Recipes and dishes (task 3.9), tombstones included like activities.
+  'recipes',
+  'dishes',
   // The nutrition goal (task 3.5); the daily targets are computed per request, not stored.
   'nutrition_goals',
   // Daily active energy from Apple Health (#496): health data, exported in full.

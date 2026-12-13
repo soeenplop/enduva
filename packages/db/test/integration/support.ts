@@ -134,6 +134,8 @@ export interface TableCase {
     | 'diary_entries'
     | 'water_entries'
     | 'favourite_foods'
+    | 'recipes'
+    | 'dishes'
     | 'profiles'
     | 'user_settings'
     | 'nutrition_goals'
@@ -514,6 +516,20 @@ export const TABLE_CASES: readonly TableCase[] = [
     name: 'favourite_foods',
     newRow: (userId) =>
       sql`(id, user_id, food_source, food_ref, name) values (gen_random_uuid(), ${userId}, 'bls', 'B100000', 'Food')`,
+    freshUser: undefined,
+    access: { ...SYNCED_ACCESS, enduva_api: { ...SYNCED_ACCESS.enduva_api, set: 'name = name' } },
+  },
+  // Recipes and dishes (task 3.9): synced tables, private like the rest.
+  {
+    name: 'recipes',
+    newRow: (userId) => sql`(id, user_id, name, ingredients) values (gen_random_uuid(), ${userId}, 'Recipe', '[]')`,
+    freshUser: undefined,
+    access: { ...SYNCED_ACCESS, enduva_api: { ...SYNCED_ACCESS.enduva_api, set: 'name = name' } },
+  },
+  {
+    name: 'dishes',
+    newRow: (userId) =>
+      sql`(id, user_id, name, ingredients, cooked_on) values (gen_random_uuid(), ${userId}, 'Dish', '[]', '2026-11-03')`,
     freshUser: undefined,
     access: { ...SYNCED_ACCESS, enduva_api: { ...SYNCED_ACCESS.enduva_api, set: 'name = name' } },
   },

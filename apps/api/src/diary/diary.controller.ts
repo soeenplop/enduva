@@ -1,4 +1,4 @@
-import { Controller, Get, Header, Param, Query } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
 import {
   type CustomFood,
   type CustomFoodList,
@@ -14,13 +14,14 @@ import {
 } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
+import type { Response } from 'express';
 import * as z from 'zod';
 
 import { RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
 import { crudController, itemController } from '../strength/routines.controller.js';
 import { resource } from '../strength/synced-resource.js';
-import { healthDataVisible, type SyncRow } from '../sync/entity.js';
+import { healthDataVisible, type SyncEntity, type SyncRow } from '../sync/entity.js';
 import { customFoodEntity, diaryEntryEntity, favouriteFoodEntity, waterEntryEntity } from './entities.js';
 
 // REST view of the nutrition diary (task 3.3) for the web. Devices write through the sync push (ADR-0004); writes
@@ -69,8 +70,38 @@ export class FavouriteFoodsController extends crudController<FavouriteFood, Favo
   sql`lower(t.name)`,
 ) {}
 
+/**
+ * Diary entries as these endpoints write them: without the dish link (task 3.9), which only the dish operations
+ * (`/v1/dishes/{id}/portions` and `/rest`, under the dish's lock and remainder check) and the sync push set. A replace
+ * keeps an entry's link as stored, so a dish portion can still move to another meal; reads return it.
+ */
+const diaryEntryWrites: SyncEntity = {
+  ...diaryEntryEntity,
+  columns: Object.fromEntries(
+    Object.entries(diaryEntryEntity.columns).filter(([field]) => field !== 'dishId' && field !== 'dishFraction'),
+  ),
+};
+
+const presentEntry = (_tx: Transaction, row: SyncRow): Promise<DiaryEntry> =>
+  Promise.resolve(resource<DiaryEntry>(diaryEntryEntity, row));
+
 @Controller('diary/entries')
-export class DiaryEntriesController extends itemController<DiaryEntry>(diaryEntryEntity) {}
+export class DiaryEntriesController extends itemController<DiaryEntry>(diaryEntryWrites, presentEntry) {
+  /** `400 bad_request` for a dish link: a portion of a dish is logged through the dish. */
+  @Post()
+  @HttpCode(201)
+  @Header('Cache-Control', 'no-store')
+  override async create(
+    @RequestTx() tx: Transaction,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<DiaryEntry> {
+    const fields = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+    if ((fields.dishId ?? null) !== null || (fields.dishFraction ?? null) !== null)
+      throw new ProblemException('bad_request');
+    return super.create(tx, body, res);
+  }
+}
 
 @Controller('diary/water')
 export class WaterEntriesController extends itemController<WaterEntry>(waterEntryEntity) {}

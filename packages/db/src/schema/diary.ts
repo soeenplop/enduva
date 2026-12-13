@@ -5,6 +5,7 @@ import {
   check,
   date,
   doublePrecision,
+  boolean,
   index,
   jsonb,
   text,
@@ -109,10 +110,19 @@ export const diaryEntries = app.table(
     /** Nutrient snapshot of the logged amount (packages/contracts → DiaryNutrients), validated by the API. */
     nutrients: jsonb('nutrients').notNull(),
     source: text('source', { enum: diaryEntrySources }).notNull(),
+    /**
+     * A portion of a dish (task 3.9): the dish and the share of it eaten. No foreign key: the snapshot outlives the
+     * dish. A dish's remainder is 1 minus the shares of its live entries.
+     */
+    dishId: uuid('dish_id'),
+    dishFraction: doublePrecision('dish_fraction'),
   },
   (t) => [
     ...feedIndexes('diary_entries', t),
     index('diary_entries_date_idx').on(t.userId, t.date),
+    index('diary_entries_dish_idx')
+      .on(t.userId, t.dishId)
+      .where(sql`${t.dishId} is not null`),
     check('diary_entries_meal_check', sql`${t.meal} in (${inList(diaryMeals)})`),
     check(
       'diary_entries_food_check',
@@ -133,6 +143,11 @@ export const diaryEntries = app.table(
     ),
     check('diary_entries_nutrients_check', sql`jsonb_typeof(${t.nutrients}) = 'object'`),
     check('diary_entries_source_check', sql`${t.source} in (${inList(diaryEntrySources)})`),
+    check(
+      'diary_entries_dish_check',
+      sql`(${t.dishId} is null) = (${t.dishFraction} is null) and ${t.dishFraction} > 0 and ${t.dishFraction} <= 1
+        and (${t.dishId} is null or ${t.foodSource} is null)`,
+    ),
   ],
 );
 
@@ -169,5 +184,63 @@ export const favouriteFoods = app.table(
     check('favourite_foods_food_source_check', sql`${t.foodSource} in (${inList(diaryFoodSources)})`),
     check('favourite_foods_food_ref_check', sql`length(${t.foodRef}) between 1 and 64`),
     check('favourite_foods_name_check', sql`length(btrim(${t.name})) between 1 and 200 and length(${t.name}) <= 200`),
+  ],
+);
+
+// Recipes and dishes (task 3.9): a dish layer between the diary's meals and its foods. A recipe is reusable; a dish is
+// one cooked batch with its own snapshot of the ingredients, so a later recipe edit never changes a logged dish.
+// Ingredients are a jsonb array (packages/contracts → DishIngredient), each with the nutrient snapshot of its amount,
+// so the totals are sums and a device computes them offline. Yield: servings and/or the total (cooked) weight.
+
+const recipeChecks = (
+  name: string,
+  t: { name: AnyPgColumn; ingredients: AnyPgColumn; servings: AnyPgColumn; totalGrams: AnyPgColumn },
+) => [
+  check(`${name}_name_check`, sql`length(btrim(${t.name})) between 1 and 200 and length(${t.name}) <= 200`),
+  check(
+    `${name}_ingredients_check`,
+    sql`jsonb_typeof(${t.ingredients}) = 'array' and jsonb_array_length(${t.ingredients}) <= 50`,
+  ),
+  check(`${name}_servings_check`, sql`${t.servings} > 0 and ${t.servings} <= 100`),
+  check(`${name}_total_grams_check`, sql`${t.totalGrams} > 0 and ${t.totalGrams} <= 50000`),
+];
+
+/** A reusable, private recipe. Describes food, not the user, like a custom food. */
+export const recipes = app.table(
+  'recipes',
+  {
+    ...synced(),
+    name: text('name').notNull(),
+    ingredients: jsonb('ingredients').notNull(),
+    /** How many servings the recipe makes. */
+    servings: doublePrecision('servings'),
+    /** The total weight it makes, cooked, in grams. */
+    totalGrams: doublePrecision('total_grams'),
+  },
+  (t) => [...feedIndexes('recipes', t), ...recipeChecks('recipes', t)],
+);
+
+/**
+ * A cooked batch, from a recipe or ad hoc: health data, like the diary entries that eat it. `recipe_id` has no foreign
+ * key: the dish keeps its snapshot when the recipe is gone. `finished` takes a dish off the leftovers without logging
+ * the rest (thrown away, given away).
+ */
+export const dishes = app.table(
+  'dishes',
+  {
+    ...synced(),
+    recipeId: uuid('recipe_id'),
+    name: text('name').notNull(),
+    ingredients: jsonb('ingredients').notNull(),
+    servings: doublePrecision('servings'),
+    totalGrams: doublePrecision('total_grams'),
+    /** The day it was cooked, in the user's time zone. */
+    cookedOn: date('cooked_on', { mode: 'string' }).notNull(),
+    finished: boolean('finished').notNull().default(false),
+  },
+  (t) => [
+    ...feedIndexes('dishes', t),
+    index('dishes_cooked_on_idx').on(t.userId, t.cookedOn),
+    ...recipeChecks('dishes', t),
   ],
 );
