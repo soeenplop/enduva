@@ -43,8 +43,13 @@ export type DishPortion =
   | { readonly kind: 'servings'; readonly value: number }
   | { readonly kind: 'grams'; readonly value: number };
 
-/** A remainder at or below this share counts as eaten up (rounding of thirds, a spoon left in the pot). */
-export const DISH_REMAINDER_EPSILON = 0.005;
+/**
+ * How far a portion's share may be from the remainder and still count as "the rest": shares are rounded to four
+ * decimals, so three thirds leave 0.0001 and a third of a 0.3333 remainder asks for 0.3334. Within this slack the
+ * portion takes exactly the remainder (`shareToLog`), so rounding leaves no crumb behind and never logs more food than
+ * is left. Not a tolerance for real over-allocation: anything further above the remainder is refused.
+ */
+export const DISH_SHARE_SLACK = 0.0005;
 
 /** Two decimals, like the diary's snapshots: no float noise in payloads. */
 const round2 = (value: number) => Math.round(value * 100) / 100;
@@ -116,8 +121,18 @@ export function remainingFraction(eaten: readonly number[]): number {
   return Math.min(1, Math.max(0, left));
 }
 
-/** The dish still has something left to eat. */
-export const hasLeftover = (remaining: number): boolean => remaining > DISH_REMAINDER_EPSILON;
+/** The dish still has something left to eat: any positive remainder, however small, can be logged as the rest. */
+export const hasLeftover = (remaining: number): boolean => remaining > 0;
+
+/**
+ * The share to log for a portion of a dish with `remaining` left: the portion's share, or exactly the remainder when
+ * the two are within rounding (`DISH_SHARE_SLACK`); undefined when the portion is more than what is left.
+ */
+export function shareToLog(fraction: number, remaining: number): number | undefined {
+  if (!hasLeftover(remaining)) return undefined;
+  if (Math.abs(fraction - remaining) <= DISH_SHARE_SLACK) return remaining;
+  return fraction < remaining ? fraction : undefined;
+}
 
 /** What a share of a dish amounts to: its nutrient snapshot, grams and servings where the dish knows them. */
 export interface DishPortionAmount {

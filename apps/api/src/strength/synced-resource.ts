@@ -18,22 +18,34 @@ export function resource<T>(entity: SyncEntity, row: SyncRow): T {
 
 const etag = (row: SyncRow) => `"${row.version}"`;
 
-/** The parsed body, after the entity's admission check (e.g. the health-data consent: `403 consent_required`). */
+/**
+ * The parsed body, after the entity's admission check (e.g. the health-data consent: `403 consent_required`). The
+ * user's sync lock comes first, the order every synced writer takes (ADR-0006), so a consent the check holds stays
+ * locked through the write.
+ */
 async function payload(tx: Transaction, entity: SyncEntity, body: unknown): Promise<Record<string, unknown>> {
   const parsed = entity.payload.safeParse(body);
   if (!parsed.success) throw new ProblemException('bad_request');
+  await tx.execute(sql`select app.sync_begin()`);
   const refused = await entity.admit?.(tx, 'upsert');
   if (refused !== undefined) throw new ProblemException(refused);
   return parsed.data;
 }
 
-/** Checks a write fails when it changes a field fixed at create; any other check is an internal error (500). */
-const FIXED_FIELD_CHECKS: ReadonlySet<string> = new Set(['body_metrics_provenance_check']);
+/**
+ * Checks a write fails on a client's mistake, `400 bad_request`: a change to a field fixed at create, or a link to a
+ * row of another account. Any other check is an internal error (500).
+ */
+const BAD_REQUEST_CHECKS: ReadonlySet<string> = new Set([
+  'body_metrics_provenance_check',
+  'diary_entries_dish_owner_check',
+  'dishes_recipe_owner_check',
+]);
 
 /**
  * Takes the sync sequence first, like every synced writer, then runs the write. A unique key other than the id (one
- * favourite per food) is `409 already_exists`, a change to a field fixed at create (a body metric's source) `400
- * bad_request`.
+ * favourite per food) is `409 already_exists`, a change to a field fixed at create (a body metric's source) or a link
+ * to another account's row `400 bad_request`.
  */
 export async function write(tx: Transaction, query: ReturnType<typeof sql>): Promise<SyncRow | undefined> {
   await tx.execute(sql`select app.sync_begin()`);
@@ -44,7 +56,7 @@ export async function write(tx: Transaction, query: ReturnType<typeof sql>): Pro
     const cause = error instanceof DrizzleQueryError ? error.cause : error;
     if (cause instanceof DatabaseError && cause.code === '23505' && cause.constraint?.endsWith('_pkey') !== true)
       throw new ProblemException('already_exists');
-    if (cause instanceof DatabaseError && cause.code === '23514' && FIXED_FIELD_CHECKS.has(cause.constraint ?? ''))
+    if (cause instanceof DatabaseError && cause.code === '23514' && BAD_REQUEST_CHECKS.has(cause.constraint ?? ''))
       throw new ProblemException('bad_request');
     throw error;
   }

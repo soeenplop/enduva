@@ -93,6 +93,8 @@ export const diaryEntryEntity: SyncEntity = {
   payload: DiaryEntryData.transform((data) => ({ ...data, nutrients: JSON.stringify(data.nutrients) })),
   columns: DIARY_ENTRY_COLUMNS,
   ...healthData,
+  // Builds from before task 3.9 refuse unknown keys; they get and keep entries without the dish link.
+  gated: { feature: 'dishes', fields: ['dishId', 'dishFraction'] },
 };
 
 export const waterEntryEntity: SyncEntity = {

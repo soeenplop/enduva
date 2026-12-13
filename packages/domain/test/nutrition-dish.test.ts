@@ -10,6 +10,7 @@ import {
   portionFraction,
   remainingFraction,
   scaleDishNutrients,
+  shareToLog,
   sumNutrients,
 } from '../src/index.js';
 
@@ -87,10 +88,21 @@ describe('remainder', () => {
     expect(remainingFraction([0.75, 0.75])).toBe(0);
   });
 
-  it('treats a rounding crumb as eaten up', () => {
-    const left = remainingFraction([0.3333, 0.3333, 0.3333]);
-    expect(left).toBe(0.0001);
-    expect(hasLeftover(left)).toBe(false);
+  it('keeps any positive remainder loggable', () => {
+    expect(hasLeftover(remainingFraction([0.3333, 0.3333, 0.3333]))).toBe(true);
     expect(hasLeftover(0.25)).toBe(true);
+    expect(hasLeftover(remainingFraction([0.5, 0.5]))).toBe(false);
+  });
+
+  it('logs a portion within rounding of the remainder as exactly the rest, and refuses more', () => {
+    // The third of three thirds takes the crumb with it; a slightly larger rounding takes only what is left.
+    expect(shareToLog(0.3333, 0.3334)).toBe(0.3334);
+    expect(shareToLog(0.3334, 0.3333)).toBe(0.3333);
+    expect(shareToLog(0.25, 0.5)).toBe(0.25);
+    // 12,700 g of a 50,000 g dish with 12,500 g left is more than the rest.
+    expect(shareToLog(0.254, 0.25)).toBeUndefined();
+    // 250 g of 50,000 g left is a real remainder, logged as such.
+    expect(shareToLog(0.005, 0.005)).toBe(0.005);
+    expect(shareToLog(0.1, 0)).toBeUndefined();
   });
 });

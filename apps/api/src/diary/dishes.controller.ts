@@ -17,17 +17,18 @@ import {
 } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
 import {
-  DISH_REMAINDER_EPSILON,
   dishNutrients,
   type DishPortion,
   hasLeftover,
   portionAmount,
   portionFraction,
   remainingFraction,
+  shareToLog,
 } from '@enduva/domain';
 import { sql } from 'drizzle-orm';
 import type * as z from 'zod';
 
+import { assertHealthDataConsent } from '../consent/consent.js';
 import { RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
 import { crudController, itemController } from '../strength/routines.controller.js';
@@ -40,8 +41,18 @@ import { diaryEntryEntity, dishEntity, recipeEntity } from './entities.js';
 // dish, add its rest, and save a dish's adjusted ingredients as a recipe. Devices do the same offline through the sync
 // push with the arithmetic of packages/domain → dish.ts; these endpoints compute it on the server.
 
+/** For reads: `403 consent_required` without an active health-data consent. */
 async function requireHealthData(tx: Transaction): Promise<void> {
   if (!(await healthDataVisible(tx))) throw new ProblemException('consent_required');
+}
+
+/**
+ * For writes that read or write a dish: the user's sync lock, then the health-data consent held (`for share`) until
+ * the transaction ends, the order every synced writer takes (ADR-0006). A withdrawal waits for the write.
+ */
+async function beginHealthWrite(tx: Transaction): Promise<void> {
+  await tx.execute(sql`select app.sync_begin()`);
+  await assertHealthDataConsent(tx);
 }
 
 const presentRecipe = (_tx: Transaction, row: SyncRow): Promise<Recipe> => {
@@ -194,7 +205,7 @@ export class DishesController extends itemController<Dish>(dishEntity, presentDi
     @Body() body: unknown,
   ): Promise<DishToRecipeResult> {
     const input = parse(DishToRecipeRequest, body);
-    await requireHealthData(tx);
+    await beginHealthWrite(tx);
     let dishRow = await lockLive(tx, 'dishes', id);
     const dish = resource<DishData>(dishEntity, dishRow);
     let recipeRow: SyncRow;
@@ -231,14 +242,16 @@ export class DishesController extends itemController<Dish>(dishEntity, presentDi
     target: { date: string; meal: DiaryEntryData['meal'] },
     choose: (dish: DishData, remaining: number) => number | undefined,
   ): Promise<DishPortionResult> {
-    await requireHealthData(tx);
+    await beginHealthWrite(tx);
     const row = await lockLive(tx, 'dishes', id);
     const dish = resource<DishData>(dishEntity, row);
     const remaining = remainingFraction([await eatenShares(tx, id)]);
     if (dish.finished || !hasLeftover(remaining)) throw new ProblemException('dish_portion_exceeds_remainder');
-    const fraction = choose(dish, remaining);
-    if (fraction === undefined) throw new ProblemException('bad_request');
-    if (fraction > remaining + DISH_REMAINDER_EPSILON) throw new ProblemException('dish_portion_exceeds_remainder');
+    const chosen = choose(dish, remaining);
+    if (chosen === undefined) throw new ProblemException('bad_request');
+    // More than is left is refused; within rounding of the remainder, exactly the remainder is logged.
+    const fraction = shareToLog(chosen, remaining);
+    if (fraction === undefined) throw new ProblemException('dish_portion_exceeds_remainder');
     const amount = portionAmount(dish, fraction);
     const grams = amount.grams !== null && amount.grams > 0 && amount.grams <= 10_000 ? amount.grams : null;
     const servings = amount.servings !== null && amount.servings > 0 && amount.servings <= 100 ? amount.servings : null;

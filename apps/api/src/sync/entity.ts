@@ -1,4 +1,4 @@
-import type { SyncOp, SyncRecord } from '@enduva/contracts';
+import type { SyncFeature, SyncOp, SyncRecord } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
 import { sql, type SQL } from 'drizzle-orm';
 import type * as z from 'zod';
@@ -31,6 +31,12 @@ export interface SyncEntity {
   readonly admit?: (tx: Transaction, op: SyncOp) => Promise<'consent_required' | undefined>;
   /** Runs in the mutation's savepoint after it was applied, with the written row (a tombstone after a delete). */
   readonly afterApply?: (tx: Transaction, row: SyncRow) => Promise<void>;
+  /**
+   * Payload fields only clients that name `feature` in `X-Enduva-Sync-Features` read and write (`SYNC_FEATURES`):
+   * for the others, records leave them out and pushes leave their stored values unchanged, so builds installed
+   * before the fields existed keep decoding and editing the rows (`SyncRegistry.forFeatures`).
+   */
+  readonly gated?: { readonly feature: SyncFeature; readonly fields: readonly string[] };
 }
 
 /** A synced row as `to_jsonb(t)` returns it: column names as keys. */
@@ -96,6 +102,22 @@ export class SyncRegistry {
 
   all(): readonly SyncEntity[] {
     return [...this.byName.values()];
+  }
+
+  /** The registry as a client naming `features` sees it: gated fields of the features it lacks are not synced. */
+  forFeatures(features: ReadonlySet<SyncFeature>): SyncRegistry {
+    return new SyncRegistry(
+      this.all().map((entity) =>
+        entity.gated === undefined || features.has(entity.gated.feature)
+          ? entity
+          : {
+              ...entity,
+              columns: Object.fromEntries(
+                Object.entries(entity.columns).filter(([field]) => !entity.gated!.fields.includes(field)),
+              ),
+            },
+      ),
+    );
   }
 }
 

@@ -16,6 +16,7 @@ import {
   RecipeList,
   SyncPullResponse,
   SyncPushResponse,
+  SyncSnapshotResponse,
 } from '@enduva/contracts';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -96,6 +97,23 @@ describe.skipIf(auth === undefined)('recipes and dishes API (e2e, local Supabase
   }
   const eat = (user: Session, dish: { id: string }, body: object) =>
     http(app).post(`/v1/dishes/${dish.id}/portions`).set(as(user)).send(body);
+  const rest = (user: Session, dish: { id: string }, body: object = { date: '2026-12-13', meal: 'lunch' }) =>
+    http(app).post(`/v1/dishes/${dish.id}/rest`).set(as(user)).send(body);
+  /** A device of task 3.9 or later: it reads and writes the dish link (`X-Enduva-Sync-Features`). */
+  const dishes = { 'x-enduva-sync-features': 'dishes' };
+  const upsert = (entity: string, entityId: string, payload: object, baseVersion?: number) => ({
+    mutationId: randomUUID(),
+    entity,
+    entityId,
+    op: 'upsert',
+    payload,
+    ...(baseVersion !== undefined && { baseVersion }),
+  });
+  const without = (record: object, keys: readonly string[]) =>
+    Object.fromEntries(Object.entries(record).filter(([key]) => !keys.includes(key)));
+  const push = async (user: Session, mutations: object[], headers: Record<string, string> = dishes) =>
+    SyncPushResponse.parse((await http(app).post('/v1/sync/push').set(as(user)).set(headers).send({ mutations })).body)
+      .results;
 
   it('keeps recipes with computed totals, without needing the health-data consent', async () => {
     const user = await newUser(false);
@@ -292,6 +310,7 @@ describe.skipIf(auth === undefined)('recipes and dishes API (e2e, local Supabase
     const pushed = await http(app)
       .post('/v1/sync/push')
       .set(as(user))
+      .set(dishes)
       .send({
         mutations: [
           mutation('recipe', recipeId, chili),
@@ -322,9 +341,124 @@ describe.skipIf(auth === undefined)('recipes and dishes API (e2e, local Supabase
 
     const leftovers = DishList.parse((await http(app).get('/v1/diary/leftovers').set(as(user))).body);
     expect(leftovers.items).toEqual([expect.objectContaining({ id: dishId, remainingFraction: 0.25 })]);
-    const pulled = SyncPullResponse.parse((await http(app).get('/v1/sync/pull').set(as(user))).body).changes;
+    const pulled = SyncPullResponse.parse(
+      (await http(app).get('/v1/sync/pull').set(as(user)).set(dishes)).body,
+    ).changes;
     expect(pulled.map((c) => c.entity).sort()).toEqual(['diary_entry', 'dish', 'recipe']);
     expect(pulled.find((c) => c.entity === 'diary_entry')?.data).toMatchObject({ dishId, dishFraction: 0.75 });
+  });
+
+  it('keeps diary records readable and editable for builds that predate dishes', async () => {
+    const user = await newUser();
+    const dish = await cook(user, await newRecipe(user));
+    const portion = DishPortionResult.parse(
+      (await eat(user, dish, { date: '2026-12-13', meal: 'lunch', fraction: 0.5 })).body,
+    ).entry;
+    const plainId = randomUUID();
+    const plain = { date: '2026-12-13', meal: 'snack', name: 'Apfel', nutrients: { energyKcal: 52 }, source: 'manual' };
+    // An installed build pushes entries without the dish keys, which it doesn't know.
+    expect((await push(user, [upsert('diary_entry', plainId, plain)], {})).map((r) => r.status)).toEqual(['applied']);
+
+    // Its decoder refuses unknown keys: records leave them out, on plain entries and on dish portions alike.
+    const entryKeys = (records: readonly { entity: string; data: unknown }[]) =>
+      records.filter((r) => r.entity === 'diary_entry').map((r) => Object.keys(r.data as object));
+    const legacyPull = SyncPullResponse.parse((await http(app).get('/v1/sync/pull').set(as(user))).body).changes;
+    const legacySnapshot = SyncSnapshotResponse.parse(
+      (await http(app).get('/v1/sync/snapshot').set(as(user))).body,
+    ).records;
+    for (const keys of [...entryKeys(legacyPull), ...entryKeys(legacySnapshot)]) {
+      expect(keys).toContain('nutrients');
+      expect(keys).not.toContain('dishId');
+      expect(keys).not.toContain('dishFraction');
+    }
+    expect(entryKeys(legacyPull)).toHaveLength(2);
+
+    // An edit from such a build (another meal) keeps the portion's link and share.
+    const { id, version } = portion;
+    const legacyPayload = without(portion, ['id', 'version', 'dishId', 'dishFraction']);
+    const edited = await push(user, [upsert('diary_entry', id, { ...legacyPayload, meal: 'dinner' }, version)], {});
+    expect(edited[0]).toMatchObject({ status: 'applied' });
+    expect(Object.keys(edited[0]?.record?.data ?? {})).not.toContain('dishId');
+    const current = SyncPullResponse.parse(
+      (await http(app).get('/v1/sync/pull').set(as(user)).set(dishes)).body,
+    ).changes.find((c) => c.id === id);
+    expect(current?.data).toMatchObject({ meal: 'dinner', dishId: dish.id, dishFraction: 0.5 });
+    expect(Dish.parse((await http(app).get(`/v1/dishes/${dish.id}`).set(as(user))).body).remainingFraction).toBe(0.5);
+  });
+
+  it('leaves the dish link to the dish operations on the generic diary endpoints', async () => {
+    const user = await newUser();
+    const dish = await cook(user, await newRecipe(user));
+    const linked = await http(app)
+      .post('/v1/diary/entries')
+      .set(as(user))
+      .send({ date: '2026-12-13', meal: 'lunch', nutrients: {}, source: 'manual', dishId: dish.id, dishFraction: 1 });
+    expect(linked.status).toBe(400);
+
+    const portion = DishPortionResult.parse(
+      (await eat(user, dish, { date: '2026-12-13', meal: 'lunch', fraction: 0.5 })).body,
+    ).entry;
+    const { id } = portion;
+    const payload = without(portion, ['id', 'version']);
+    // Another meal is fine; a new share or link is ignored, the remainder stays the dish operations' business.
+    const moved = await http(app)
+      .put(`/v1/diary/entries/${id}`)
+      .set(as(user))
+      .set('if-match', '"1"')
+      .send({ ...payload, meal: 'dinner', dishFraction: 0.01 });
+    expect(moved.status).toBe(200);
+    expect(moved.body).toMatchObject({ meal: 'dinner', dishId: dish.id, dishFraction: 0.5 });
+    expect(Dish.parse((await http(app).get(`/v1/dishes/${dish.id}`).set(as(user))).body).remainingFraction).toBe(0.5);
+  });
+
+  it('logs exactly what is left: rounding takes the rest, more than the rest is refused', async () => {
+    const user = await newUser();
+    const pot = await cook(user, await newRecipe(user), { cookedOn: '2026-12-13', totalGrams: 50_000 });
+    expect((await eat(user, pot, { date: '2026-12-13', meal: 'lunch', fraction: 0.75 })).status).toBe(201);
+    // 12,700 g of the 12,500 g left is refused; 250 g short of the rest is a real remainder.
+    expect((await eat(user, pot, { date: '2026-12-13', meal: 'lunch', grams: 12_700 })).status).toBe(409);
+    const most = DishPortionResult.parse(
+      (await eat(user, pot, { date: '2026-12-13', meal: 'lunch', grams: 12_250 })).body,
+    );
+    expect(most.dish.remainingFraction).toBe(0.005);
+    expect(DishList.parse((await http(app).get('/v1/diary/leftovers').set(as(user))).body).items).toHaveLength(1);
+    const last = DishPortionResult.parse((await rest(user, pot)).body);
+    expect(last.entry).toMatchObject({ dishFraction: 0.005, amount: 250 });
+
+    // Three thirds: the last takes the rounding crumb with it.
+    const thirds = await cook(user, await newRecipe(user));
+    for (let i = 0; i < 3; i += 1)
+      expect((await eat(user, thirds, { date: '2026-12-13', meal: 'lunch', servings: 4 / 3 })).status).toBe(201);
+    expect(Dish.parse((await http(app).get(`/v1/dishes/${thirds.id}`).set(as(user))).body).remainingFraction).toBe(0);
+
+    // A portion and the rest at once: the dish's lock orders them, and together they never log more than the dish.
+    const raced = await cook(user, await newRecipe(user));
+    const results = await Promise.all([
+      eat(user, raced, { date: '2026-12-13', meal: 'lunch', fraction: 0.5 }),
+      rest(user, raced),
+    ]);
+    const logged = results.filter((r) => r.status === 201).map((r) => DishPortionResult.parse(r.body).entry);
+    expect(results.every((r) => r.status === 201 || r.status === 409)).toBe(true);
+    expect(logged.reduce((sum, e) => sum + (e.dishFraction ?? 0), 0)).toBe(1);
+    expect(Dish.parse((await http(app).get(`/v1/dishes/${raced.id}`).set(as(user))).body).remainingFraction).toBe(0);
+  });
+
+  it('admits only batches a diary entry can hold in full', async () => {
+    const user = await newUser();
+    const ingredient = (energyKcal: number) => ({ ...chili.ingredients[1], nutrients: { energyKcal } });
+    const atCap = await newRecipe(user, { ...chili, ingredients: [ingredient(50_000), ingredient(50_000)] });
+    const whole = DishPortionResult.parse((await rest(user, await cook(user, atCap))).body);
+    expect(whole.entry.nutrients.energyKcal).toBe(100_000);
+    const over = { ...chili, ingredients: [ingredient(70_000), ingredient(70_000)] };
+    expect((await http(app).post('/v1/recipes').set(as(user)).send(over)).status).toBe(400);
+    expect(
+      (
+        await http(app)
+          .post('/v1/dishes')
+          .set(as(user))
+          .send({ ...over, cookedOn: '2026-12-13' })
+      ).status,
+    ).toBe(400);
   });
 
   it("keeps recipes and dishes private: another user can't read, cook, eat, change or delete them", async () => {
@@ -355,30 +489,45 @@ describe.skipIf(auth === undefined)('recipes and dishes API (e2e, local Supabase
     expect(put.status).toBe(404);
     expect((await http(app).delete(`/v1/dishes/${dish.id}`).set(as(other)).set('if-match', '"1"')).status).toBe(404);
 
-    // A portion pushed by another user against the owner's dish never changes its remainder.
-    const pushed = await http(app)
-      .post('/v1/sync/push')
+    // Links into another account are refused, through the sync push and REST alike.
+    const foreignPortion = { date: '2026-12-13', meal: 'lunch', nutrients: {}, source: 'manual', dishId: dish.id };
+    const foreignDish = { ...chili, recipeId: recipe.id, cookedOn: '2026-12-13' };
+    const pushed = await push(other, [
+      upsert('diary_entry', randomUUID(), { ...foreignPortion, dishFraction: 1 }),
+      upsert('dish', randomUUID(), foreignDish),
+    ]);
+    expect(pushed.map((r) => [r.status, r.reason])).toEqual([
+      ['rejected', 'constraint_violation'],
+      ['rejected', 'constraint_violation'],
+    ]);
+    expect((await http(app).post('/v1/dishes').set(as(other)).send(foreignDish)).status).toBe(400);
+    const own = Dish.parse(
+      (
+        await http(app)
+          .post('/v1/dishes')
+          .set(as(other))
+          .send({ ...foreignDish, recipeId: null })
+      ).body,
+    );
+    const relinked = await http(app)
+      .put(`/v1/dishes/${own.id}`)
       .set(as(other))
-      .send({
-        mutations: [
-          {
-            mutationId: randomUUID(),
-            entity: 'diary_entry',
-            entityId: randomUUID(),
-            op: 'upsert',
-            payload: {
-              date: '2026-12-13',
-              meal: 'lunch',
-              nutrients: {},
-              source: 'manual',
-              dishId: dish.id,
-              dishFraction: 1,
-            },
-          },
-        ],
-      });
-    expect(SyncPushResponse.parse(pushed.body).results[0]?.status).toBe('applied');
+      .set('if-match', '"1"')
+      .send(foreignDish);
+    expect(relinked.status).toBe(400);
     const mine = Dish.parse((await http(app).get(`/v1/dishes/${dish.id}`).set(as(owner))).body);
     expect(mine.remainingFraction).toBe(1);
+
+    // A link of one's own survives the deletion of its target: the dish keeps naming its deleted recipe.
+    expect(
+      (await http(app).delete(`/v1/recipes/${recipe.id}`).set(as(owner)).set('if-match', `"${recipe.version}"`)).status,
+    ).toBe(204);
+    const kept = await http(app)
+      .put(`/v1/dishes/${dish.id}`)
+      .set(as(owner))
+      .set('if-match', '"1"')
+      .send({ ...foreignDish, name: 'Chili, scharf' });
+    expect(kept.status).toBe(200);
+    expect(kept.body).toMatchObject({ recipeId: recipe.id, name: 'Chili, scharf' });
   });
 });
