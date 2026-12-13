@@ -2185,6 +2185,8 @@ extension Components {
         public struct RecipeData: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/RecipeData/name`.
             public var name: Swift.String
+            /// Their summed nutrients stay within a diary entry’s caps, so the whole batch can be logged
+            ///
             /// - Remark: Generated from `#/components/schemas/RecipeData/ingredients`.
             public var ingredients: [Components.Schemas.DishIngredient]
             /// How many servings it makes
@@ -2199,7 +2201,7 @@ extension Components {
             ///
             /// - Parameters:
             ///   - name:
-            ///   - ingredients:
+            ///   - ingredients: Their summed nutrients stay within a diary entry’s caps, so the whole batch can be logged
             ///   - servings: How many servings it makes
             ///   - totalGrams: The total weight it makes, cooked, in g
             public init(
@@ -2411,6 +2413,8 @@ extension Components {
             public var recipeId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/DishData/name`.
             public var name: Swift.String
+            /// Their summed nutrients stay within a diary entry’s caps, so the whole batch can be logged
+            ///
             /// - Remark: Generated from `#/components/schemas/DishData/ingredients`.
             public var ingredients: [Components.Schemas.DishIngredient]
             /// How many servings it makes
@@ -2434,7 +2438,7 @@ extension Components {
             /// - Parameters:
             ///   - recipeId: The recipe it was cooked from; null for an ad hoc dish
             ///   - name:
-            ///   - ingredients:
+            ///   - ingredients: Their summed nutrients stay within a diary entry’s caps, so the whole batch can be logged
             ///   - servings: How many servings it makes
             ///   - totalGrams: The total weight it makes, cooked, in g
             ///   - cookedOn: The day it was cooked, in the user’s time zone
@@ -8750,6 +8754,8 @@ extension Components {
             public var recipeId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Dish/name`.
             public var name: Swift.String
+            /// Their summed nutrients stay within a diary entry’s caps, so the whole batch can be logged
+            ///
             /// - Remark: Generated from `#/components/schemas/Dish/ingredients`.
             public var ingredients: [Components.Schemas.DishIngredientOutput]
             /// How many servings it makes
@@ -8783,7 +8789,7 @@ extension Components {
             ///   - version:
             ///   - recipeId: The recipe it was cooked from; null for an ad hoc dish
             ///   - name:
-            ///   - ingredients:
+            ///   - ingredients: Their summed nutrients stay within a diary entry’s caps, so the whole batch can be logged
             ///   - servings: How many servings it makes
             ///   - totalGrams: The total weight it makes, cooked, in g
             ///   - cookedOn: The day it was cooked, in the user’s time zone
@@ -8931,6 +8937,8 @@ extension Components {
             public var version: Swift.Int
             /// - Remark: Generated from `#/components/schemas/Recipe/name`.
             public var name: Swift.String
+            /// Their summed nutrients stay within a diary entry’s caps, so the whole batch can be logged
+            ///
             /// - Remark: Generated from `#/components/schemas/Recipe/ingredients`.
             public var ingredients: [Components.Schemas.DishIngredientOutput]
             /// How many servings it makes
@@ -8951,7 +8959,7 @@ extension Components {
             ///   - id:
             ///   - version:
             ///   - name:
-            ///   - ingredients:
+            ///   - ingredients: Their summed nutrients stay within a diary entry’s caps, so the whole batch can be logged
             ///   - servings: How many servings it makes
             ///   - totalGrams: The total weight it makes, cooked, in g
             ///   - nutrients: The whole recipe’s totals

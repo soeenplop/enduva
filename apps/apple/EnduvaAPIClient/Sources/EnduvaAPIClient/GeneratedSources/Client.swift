@@ -31516,6 +31516,11 @@ public struct Client: APIProtocol {
                     method: .post
                 )
                 suppressMutabilityWarning(&request)
+                try converter.setHeaderFieldAsURI(
+                    in: &request.headerFields,
+                    name: "X-Enduva-Sync-Features",
+                    value: input.headers.X_hyphen_Enduva_hyphen_Sync_hyphen_Features
+                )
                 converter.setAcceptHeader(
                     in: &request.headerFields,
                     contentTypes: input.headers.accept
@@ -31752,6 +31757,11 @@ public struct Client: APIProtocol {
                     name: "limit",
                     value: input.query.limit
                 )
+                try converter.setHeaderFieldAsURI(
+                    in: &request.headerFields,
+                    name: "X-Enduva-Sync-Features",
+                    value: input.headers.X_hyphen_Enduva_hyphen_Sync_hyphen_Features
+                )
                 converter.setAcceptHeader(
                     in: &request.headerFields,
                     contentTypes: input.headers.accept
@@ -31978,6 +31988,11 @@ public struct Client: APIProtocol {
                     explode: true,
                     name: "limit",
                     value: input.query.limit
+                )
+                try converter.setHeaderFieldAsURI(
+                    in: &request.headerFields,
+                    name: "X-Enduva-Sync-Features",
+                    value: input.headers.X_hyphen_Enduva_hyphen_Sync_hyphen_Features
                 )
                 converter.setAcceptHeader(
                     in: &request.headerFields,

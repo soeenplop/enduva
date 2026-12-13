@@ -17814,6 +17814,19 @@
         "operationId": "syncPush",
         "summary": "Apply a batch of outbox mutations",
         "description": "Applied in order, in one transaction. Each mutation gets a result; a mutation id applied before returns its stored result with `duplicate: true` and is never applied twice. See ADR-0004.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Enduva-Sync-Features",
+            "schema": {
+              "description": "Comma-separated optional record fields this client reads and writes: `dishes` (a diary entry’s `dishId` and `dishFraction`). Without it, records leave them out and pushes keep their stored values",
+              "example": "dishes",
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "Comma-separated optional record fields this client reads and writes: `dishes` (a diary entry’s `dishId` and `dishFraction`). Without it, records leave them out and pushes keep their stored values"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -17952,6 +17965,17 @@
               "minimum": 1,
               "maximum": 1000
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Enduva-Sync-Features",
+            "schema": {
+              "description": "Comma-separated optional record fields this client reads and writes: `dishes` (a diary entry’s `dishId` and `dishFraction`). Without it, records leave them out and pushes keep their stored values",
+              "example": "dishes",
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "Comma-separated optional record fields this client reads and writes: `dishes` (a diary entry’s `dishId` and `dishFraction`). Without it, records leave them out and pushes keep their stored values"
           }
         ],
         "responses": {
@@ -18082,6 +18106,17 @@
               "minimum": 1,
               "maximum": 1000
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Enduva-Sync-Features",
+            "schema": {
+              "description": "Comma-separated optional record fields this client reads and writes: `dishes` (a diary entry’s `dishId` and `dishFraction`). Without it, records leave them out and pushes keep their stored values",
+              "example": "dishes",
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "Comma-separated optional record fields this client reads and writes: `dishes` (a diary entry’s `dishId` and `dishFraction`). Without it, records leave them out and pushes keep their stored values"
           }
         ],
         "responses": {
@@ -19526,7 +19561,8 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DishIngredient"
-            }
+            },
+            "description": "Their summed nutrients stay within a diary entry’s caps, so the whole batch can be logged"
           },
           "servings": {
             "default": null,
@@ -19663,7 +19699,8 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DishIngredient"
-            }
+            },
+            "description": "Their summed nutrients stay within a diary entry’s caps, so the whole batch can be logged"
           },
           "servings": {
             "default": null,
@@ -24621,7 +24658,8 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DishIngredientOutput"
-            }
+            },
+            "description": "Their summed nutrients stay within a diary entry’s caps, so the whole batch can be logged"
           },
           "servings": {
             "default": null,
@@ -24815,7 +24853,8 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DishIngredientOutput"
-            }
+            },
+            "description": "Their summed nutrients stay within a diary entry’s caps, so the whole batch can be logged"
           },
           "servings": {
             "default": null,

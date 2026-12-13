@@ -72561,12 +72561,21 @@ public enum Operations {
         public struct Input: Sendable, Hashable {
             /// - Remark: Generated from `#/paths/v1/sync/push/POST/header`.
             public struct Headers: Sendable, Hashable {
+                /// Comma-separated optional record fields this client reads and writes: `dishes` (a diary entry’s `dishId` and `dishFraction`). Without it, records leave them out and pushes keep their stored values
+                ///
+                /// - Remark: Generated from `#/paths/v1/sync/push/POST/header/X-Enduva-Sync-Features`.
+                public var X_hyphen_Enduva_hyphen_Sync_hyphen_Features: Swift.String?
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.syncPush.AcceptableContentType>]
                 /// Creates a new `Headers`.
                 ///
                 /// - Parameters:
+                ///   - X_hyphen_Enduva_hyphen_Sync_hyphen_Features: Comma-separated optional record fields this client reads and writes: `dishes` (a diary entry’s `dishId` and `dishFraction`). Without it, records leave them out and pushes keep their stored values
                 ///   - accept:
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.syncPush.AcceptableContentType>] = .defaultValues()) {
+                public init(
+                    X_hyphen_Enduva_hyphen_Sync_hyphen_Features: Swift.String? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.syncPush.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.X_hyphen_Enduva_hyphen_Sync_hyphen_Features = X_hyphen_Enduva_hyphen_Sync_hyphen_Features
                     self.accept = accept
                 }
             }
@@ -73079,12 +73088,21 @@ public enum Operations {
             public var query: Operations.syncPull.Input.Query
             /// - Remark: Generated from `#/paths/v1/sync/pull/GET/header`.
             public struct Headers: Sendable, Hashable {
+                /// Comma-separated optional record fields this client reads and writes: `dishes` (a diary entry’s `dishId` and `dishFraction`). Without it, records leave them out and pushes keep their stored values
+                ///
+                /// - Remark: Generated from `#/paths/v1/sync/pull/GET/header/X-Enduva-Sync-Features`.
+                public var X_hyphen_Enduva_hyphen_Sync_hyphen_Features: Swift.String?
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.syncPull.AcceptableContentType>]
                 /// Creates a new `Headers`.
                 ///
                 /// - Parameters:
+                ///   - X_hyphen_Enduva_hyphen_Sync_hyphen_Features: Comma-separated optional record fields this client reads and writes: `dishes` (a diary entry’s `dishId` and `dishFraction`). Without it, records leave them out and pushes keep their stored values
                 ///   - accept:
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.syncPull.AcceptableContentType>] = .defaultValues()) {
+                public init(
+                    X_hyphen_Enduva_hyphen_Sync_hyphen_Features: Swift.String? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.syncPull.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.X_hyphen_Enduva_hyphen_Sync_hyphen_Features = X_hyphen_Enduva_hyphen_Sync_hyphen_Features
                     self.accept = accept
                 }
             }
@@ -73591,12 +73609,21 @@ public enum Operations {
             public var query: Operations.syncSnapshot.Input.Query
             /// - Remark: Generated from `#/paths/v1/sync/snapshot/GET/header`.
             public struct Headers: Sendable, Hashable {
+                /// Comma-separated optional record fields this client reads and writes: `dishes` (a diary entry’s `dishId` and `dishFraction`). Without it, records leave them out and pushes keep their stored values
+                ///
+                /// - Remark: Generated from `#/paths/v1/sync/snapshot/GET/header/X-Enduva-Sync-Features`.
+                public var X_hyphen_Enduva_hyphen_Sync_hyphen_Features: Swift.String?
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.syncSnapshot.AcceptableContentType>]
                 /// Creates a new `Headers`.
                 ///
                 /// - Parameters:
+                ///   - X_hyphen_Enduva_hyphen_Sync_hyphen_Features: Comma-separated optional record fields this client reads and writes: `dishes` (a diary entry’s `dishId` and `dishFraction`). Without it, records leave them out and pushes keep their stored values
                 ///   - accept:
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.syncSnapshot.AcceptableContentType>] = .defaultValues()) {
+                public init(
+                    X_hyphen_Enduva_hyphen_Sync_hyphen_Features: Swift.String? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.syncSnapshot.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.X_hyphen_Enduva_hyphen_Sync_hyphen_Features = X_hyphen_Enduva_hyphen_Sync_hyphen_Features
                     self.accept = accept
                 }
             }
