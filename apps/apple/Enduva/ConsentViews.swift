@@ -75,6 +75,22 @@ struct ConsentFailure: View {
     }
 }
 
+/// What a screen shows when the server hides health data for want of the `health_data` consent: the hint and, with the
+/// consents model, a link to the consent settings.
+struct HealthDataConsentHint: View {
+    let text: LocalizedStringKey
+    let consents: ConsentsModel?
+
+    var body: some View {
+        Text(text).font(.subheadline).foregroundStyle(Palette.muted)
+        if let consents {
+            NavigationLink("healthData.consentLink") { ConsentsView(model: consents) }
+                .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                .accessibilityIdentifier("healthData.consentLink")
+        }
+    }
+}
+
 /// Settings: every consent, each given or withdrawn with one tap.
 struct ConsentsView: View {
     let model: ConsentsModel

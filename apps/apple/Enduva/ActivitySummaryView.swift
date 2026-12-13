@@ -117,7 +117,7 @@ struct ActivitySummaryView: View {
         case .failed:
             Text("activity.preview.failed").font(.subheadline).foregroundStyle(Palette.muted)
         case .consentRequired:
-            Text("activity.preview.consentRequired").font(.subheadline).foregroundStyle(Palette.muted)
+            HealthDataConsentHint(text: "activity.preview.consentRequired", consents: consents)
         case .loaded(let streams):
             if let streams {
                 if streams.route.count >= 2 { RouteMapCard(route: streams.route) }

@@ -31,4 +31,12 @@ import Testing
             try await source.snapshot(today: .now, calendar: .current)
         }
     }
+
+    @Test func vo2maxReportsTheMissingConsent() async {
+        server.answers["GET"] = consentRequired
+        let source = APIVo2maxSource(client: server.config.api.client { "access" })
+        await #expect(throws: Vo2maxUnavailable(consentRequired: true)) {
+            try await source.trend(today: .now, calendar: .current)
+        }
+    }
 }

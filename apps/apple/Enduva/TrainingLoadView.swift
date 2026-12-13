@@ -7,11 +7,13 @@ import SwiftUI
 struct TrainingLoadCard: View {
     let model: TrainingLoadModel
     let fetch: TrainingLoadModel.Fetch
+    /// For the consent hint's link to the consent settings.
+    var consents: ConsentsModel?
 
     var body: some View {
         if case .loaded(let snapshot) = model.state, let today = snapshot.days.last, !snapshot.isEmpty {
             NavigationLink {
-                TrainingLoadView(model: model, fetch: fetch)
+                TrainingLoadView(model: model, fetch: fetch, consents: consents)
             } label: {
                 FjordCard(spacing: 8) {
                     HStack {
@@ -29,7 +31,7 @@ struct TrainingLoadCard: View {
         } else {
             FjordCard(spacing: 8) {
                 Eyebrow(text: "trainingLoad.title")
-                TrainingLoadStatus(state: model.state) { await model.load(fetch) }
+                TrainingLoadStatus(state: model.state, consents: consents) { await model.load(fetch) }
             }
             .accessibilityIdentifier("trainingLoad.card")
         }
@@ -40,6 +42,7 @@ struct TrainingLoadCard: View {
 struct TrainingLoadView: View {
     let model: TrainingLoadModel
     let fetch: TrainingLoadModel.Fetch
+    var consents: ConsentsModel?
 
     @State private var range = TrainingLoadRange.sixWeeks
 
@@ -60,7 +63,7 @@ struct TrainingLoadView: View {
                 WeeklyLoadCard(weeks: TrainingLoadShaping.weekly(days, calendar: .current))
                 MethodsCard(methods: snapshot.methods)
             } else {
-                FjordCard { TrainingLoadStatus(state: model.state) { await model.load(fetch) } }
+                FjordCard { TrainingLoadStatus(state: model.state, consents: consents) { await model.load(fetch) } }
             }
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -72,6 +75,7 @@ struct TrainingLoadView: View {
 /// Loading, failed with a retry, or loaded without any load yet.
 private struct TrainingLoadStatus: View {
     let state: TrainingLoadModel.State
+    let consents: ConsentsModel?
     let reload: () async -> Void
 
     var body: some View {
@@ -84,7 +88,7 @@ private struct TrainingLoadStatus: View {
                 .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
                 .accessibilityIdentifier("trainingLoad.retry")
         case .consentRequired:
-            Text("trainingLoad.consentRequired").font(.subheadline).foregroundStyle(Palette.muted)
+            HealthDataConsentHint(text: "trainingLoad.consentRequired", consents: consents)
         case .loaded(let snapshot):
             Text(snapshot.pending ? "trainingLoad.pending" : "trainingLoad.empty")
                 .font(.subheadline).foregroundStyle(Palette.muted)

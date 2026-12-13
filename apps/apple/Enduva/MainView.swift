@@ -36,6 +36,7 @@ struct MainView: View {
                                     consents: consents
                                 ).id(session))
                         },
+                        consents: consents,
                         strength: healthSync.strength.map { model in { AnyView(StrengthView(model: model)) } },
                         healthImport: { HealthImportView(auth: auth, consents: consents, healthSync: healthSync) })
                 }
@@ -63,6 +64,15 @@ struct MainView: View {
         // confirmed, the ones waiting are sent.
         .onChange(of: consents.recognitionAccess(sessionActive: true)) { _, _ in
             Task { await healthSync.recognition?.sendQueued() }
+        }
+        // Without the health-data consent the server hides body data such as the height (#516): a withdrawal hides it
+        // at once, and the profile is read again whenever the consent changes.
+        .onChange(of: consents.isGranted(.health_data)) { _, granted in
+            if !granted, case .loaded(var shown, let etag) = result {
+                shown.heightCm = nil
+                result = .loaded(shown, etag: etag)
+            }
+            Task { await reloadProfile() }
         }
         .onChange(of: auth.sessionId) { _, _ in
             Task { await healthSync.invalidate() }
@@ -151,6 +161,14 @@ struct MainView: View {
     private func refreshActivities() async {
         await consents.load()
         await healthSync.loadActivities(auth: auth, consents: consents)
+    }
+
+    /// Reads the profile again on the session current at the start; a stale or failed read keeps what is shown.
+    private func reloadProfile() async {
+        let session = auth.sessionId
+        let loaded = await auth.loadProfile(forSession: session)
+        guard auth.isSessionActive(session), case .loaded = loaded else { return }
+        result = loaded
     }
 
     /// Loads the profile and consents bound to the session current at the start; a stale result is dropped.
