@@ -76,7 +76,10 @@ export function CoachChatPage({ userId }: Readonly<{ userId: string }>) {
   const end = useRef<HTMLDivElement>(null);
 
   const messages = view.kind === 'thread' ? view.messages : [];
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [messages.length, sending]);
+  useEffect(() => {
+    // A block, not an expression: newer browsers return a promise, which React would call as the effect's cleanup.
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [messages.length, sending]);
 
   const update = (fn: (thread: CoachThread) => CoachThread) =>
     queryClient.setQueryData(query.queryKey, (old) =>
