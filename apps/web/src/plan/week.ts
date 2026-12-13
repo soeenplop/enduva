@@ -5,9 +5,14 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const parse = (day: string) => new Date(`${day}T00:00:00Z`);
 const format = (date: Date) => date.toISOString().slice(0, 10);
 
-/** True for a real calendar day in `YYYY-MM-DD` form. */
+/**
+ * True for a real calendar day in `YYYY-MM-DD` form in the years 1000–9998, so its week and the weeks around it stay
+ * four-digit days (year 0 would start in year -1, 9999 end in 10000).
+ */
 export function isDay(value: unknown): value is string {
   if (typeof value !== 'string' || !DAY.test(value)) return false;
+  const year = Number(value.slice(0, 4));
+  if (year < 1000 || year > 9998) return false;
   const date = parse(value);
   return !Number.isNaN(date.getTime()) && format(date) === value;
 }

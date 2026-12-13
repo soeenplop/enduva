@@ -9,6 +9,12 @@ describe('plan calendar weeks', () => {
     expect(isDay('2026-13-01')).toBe(false);
     expect(isDay('7.12.2026')).toBe(false);
     expect(isDay(undefined)).toBe(false);
+    // Days whose week or neighbouring weeks leave the four-digit years.
+    expect(isDay('0000-01-01')).toBe(false);
+    expect(isDay('9999-12-31')).toBe(false);
+    expect(isDay('1000-01-01')).toBe(true);
+    expect(mondayOf('1000-01-01')).toBe('0999-12-30');
+    expect(addDays('9998-12-31', 7)).toBe('9999-01-07');
   });
 
   it('adds days across months, years and DST changes', () => {
