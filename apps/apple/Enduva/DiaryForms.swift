@@ -15,7 +15,9 @@ struct EntryEditView: View {
     @State private var food: LoggableFood?
     @State private var started = false
 
-    private var isQuickAdd: Bool { entry.payload.amount == nil }
+    /// A portion of a dish (task 3.9): only its meal changes here; its share is changed by deleting and logging again.
+    private var isDish: Bool { entry.payload.dishId != nil }
+    private var isQuickAdd: Bool { entry.payload.amount == nil && !isDish }
 
     var body: some View {
         NavigationStack {
@@ -25,6 +27,15 @@ struct EntryEditView: View {
                         TextField("nutrition.quickAdd.name", text: $name).accessibilityIdentifier(
                             "nutrition.quickAdd.name")
                         MacroFieldsView(fields: $macros)
+                    }
+                    .fjordCard()
+                } else if isDish {
+                    Section {
+                        LabeledContent("nutrition.energy") {
+                            Text("nutrition.kcal \(NutritionFormat.kcal(entry.payload.nutrients.energyKcal))")
+                        }
+                    } footer: {
+                        Text("dish.entry.footer")
                     }
                     .fjordCard()
                 } else if let food {
@@ -63,10 +74,13 @@ struct EntryEditView: View {
         .fjordDefaults()
     }
 
-    private var hasInput: Bool { isQuickAdd ? macros.energyKcal != nil || !name.isEmpty : amount != nil }
+    private var hasInput: Bool {
+        isDish ? false : isQuickAdd ? macros.energyKcal != nil || !name.isEmpty : amount != nil
+    }
 
     /// Within the API's bounds, so the change syncs (`DiaryLimits`).
     private var isValid: Bool {
+        if isDish { return true }
         if isQuickAdd { return macros.isValid(label: name) }
         guard let food, let amount else { return false }
         return DiaryLimits.isValid(unit.map { .serving($0, count: amount) } ?? .base(amount), of: food)
@@ -98,7 +112,9 @@ struct EntryEditView: View {
 
     private func save() async {
         let saved: Bool
-        if isQuickAdd {
+        if isDish {
+            saved = await model.edit(entry, meal: meal, portion: nil)
+        } else if isQuickAdd {
             let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
             saved = await model.editQuickAdd(
                 entry, name: label.isEmpty ? nil : label, nutrients: macros.nutrients(keeping: entry.payload.nutrients),

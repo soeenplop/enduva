@@ -16,11 +16,17 @@ struct FoodPickerView: View {
     @State private var scanning = false
     /// The barcode just scanned; its lookup is pushed.
     @State private var scanned: String?
+    @State private var creatingRecipe = false
+    @State private var editingRecipe: SyncItem<RecipeData>?
+    @State private var creatingDish = false
+    /// A dish just created without a recipe; it is pushed to log from.
+    @State private var createdDish: UUID?
 
     var body: some View {
         NavigationStack {
             List {
                 if !trimmed.isEmpty { searchSection }
+                leftoversSection
                 if !favourites.isEmpty {
                     Section("nutrition.favourites") {
                         ForEach(favourites) { favourite in
@@ -40,6 +46,7 @@ struct FoodPickerView: View {
                     .fjordCard()
                 }
                 customSection
+                recipesSection
                 Section {
                     Button {
                         scanning = true
@@ -59,6 +66,18 @@ struct FoodPickerView: View {
                         Label("nutrition.custom.new", systemImage: "square.and.pencil")
                     }
                     .accessibilityIdentifier("nutrition.custom.new")
+                    Button {
+                        creatingRecipe = true
+                    } label: {
+                        Label("recipe.new", systemImage: "book")
+                    }
+                    .accessibilityIdentifier("recipe.new")
+                    Button {
+                        creatingDish = true
+                    } label: {
+                        Label("dish.new", systemImage: "frying.pan")
+                    }
+                    .accessibilityIdentifier("dish.new")
                 }
                 .fjordCard()
             }
@@ -81,6 +100,14 @@ struct FoodPickerView: View {
             .navigationDestination(item: $scanned) { code in
                 BarcodeFoodView(model: model, meal: meal, barcode: code, done: { dismiss() })
             }
+            .sheet(isPresented: $creatingRecipe) { RecipeForm(model: model, target: .recipe(nil)) }
+            .sheet(item: $editingRecipe) { recipe in RecipeForm(model: model, target: .recipe(recipe)) }
+            .sheet(isPresented: $creatingDish) {
+                RecipeForm(model: model, target: .dish(created: { createdDish = $0 }))
+            }
+            .navigationDestination(item: $createdDish) { id in
+                DishView(model: model, dishId: id, meal: meal, done: { dismiss() })
+            }
         }
         .fjordDefaults()
     }
@@ -92,6 +119,59 @@ struct FoodPickerView: View {
     private var favourites: [SyncItem<FavouriteFoodData>] { model.favourites.filter { matches($0.payload.name) } }
     private var recents: [LoggableFood] { model.recents.filter { matches($0.name) } }
     private var customFoods: [SyncItem<CustomFoodData>] { model.customFoods.filter { matches($0.payload.name) } }
+    private var recipes: [SyncItem<RecipeData>] { model.recipes.filter { matches($0.payload.name) } }
+    private var leftovers: [DishState] { model.leftovers.filter { matches($0.item.payload.name) } }
+
+    /// Dishes with something left, e.g. yesterday's chili: logged from here on another day.
+    @ViewBuilder private var leftoversSection: some View {
+        if !leftovers.isEmpty {
+            Section("dish.leftovers") {
+                ForEach(leftovers) { dish in
+                    NavigationLink {
+                        DishView(model: model, dishId: dish.id, meal: meal, done: { dismiss() })
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: dish.item.payload.name).foregroundStyle(Palette.text)
+                            Text(
+                                "dish.leftover.detail \(NutritionFormat.share(dish.remaining)) \(NutritionFormat.day(dish.item.payload.cookedOn))"
+                            )
+                            .font(.caption).foregroundStyle(Palette.muted)
+                        }
+                    }
+                    .accessibilityIdentifier("dish.leftover")
+                }
+            }
+            .fjordCard()
+        }
+    }
+
+    @ViewBuilder private var recipesSection: some View {
+        if !recipes.isEmpty {
+            Section("recipe.list") {
+                ForEach(recipes) { recipe in
+                    NavigationLink {
+                        RecipeDetailView(model: model, recipeId: recipe.id, meal: meal, done: { dismiss() })
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: recipe.payload.name).foregroundStyle(Palette.text)
+                            Text(
+                                "nutrition.kcal \(NutritionFormat.kcal(DishMath.nutrients(recipe.payload).energyKcal))"
+                            )
+                            .font(.caption).foregroundStyle(Palette.muted)
+                        }
+                    }
+                    .accessibilityIdentifier("recipe.row")
+                    .swipeActions {
+                        Button("nutrition.delete", role: .destructive) {
+                            Task { await model.deleteRecipe(recipe.id) }
+                        }
+                        Button("nutrition.edit") { editingRecipe = recipe }
+                    }
+                }
+            }
+            .fjordCard()
+        }
+    }
 
     @ViewBuilder private var searchSection: some View {
         Section("nutrition.search.results") {
@@ -258,85 +338,5 @@ struct AmountView: View {
         saving = true
         if await model.log(food, portion, meal: meal, via: via) { done() }
         saving = false
-    }
-}
-
-/// The amount and its unit: the food's base unit (g or ml) or one of its servings.
-struct PortionPicker: View {
-    let food: LoggableFood
-    @Binding var unit: ServingUnit?
-    @Binding var amount: Double?
-
-    var body: some View {
-        NumberField(
-            title: "nutrition.amount", value: $amount, identifier: "nutrition.amount",
-            keyboard: unit == nil ? .decimalPad : .numbersAndPunctuation)
-        if let unit {
-            HStack(spacing: 8) {
-                ForEach(Portion.quickCounts) { preset in
-                    quickPickButton(preset, unit: unit)
-                }
-            }
-            .frame(maxWidth: .infinity)
-        }
-        if !food.servings.isEmpty {
-            Picker("nutrition.unit", selection: $unit) {
-                Text(verbatim: NutritionFormat.unit(food.basis)).tag(ServingUnit?.none)
-                ForEach(food.servings, id: \.unit) { serving in
-                    Text(
-                        verbatim:
-                            "\(String(localized: NutritionFormat.servingResource(serving.unit))) (\(NutritionFormat.amount(serving.grams)) \(NutritionFormat.unit(food.basis)))"
-                    )
-                    .tag(ServingUnit?.some(serving.unit))
-                }
-            }
-            .accessibilityIdentifier("nutrition.unit")
-            .onChange(of: unit) { old, new in
-                if (old == nil) != (new == nil) {
-                    amount = new == nil ? 100 : 1
-                }
-            }
-        } else {
-            LabeledContent("nutrition.unit") { Text(verbatim: NutritionFormat.unit(food.basis)) }
-        }
-    }
-
-    @ViewBuilder
-    private func quickPickButton(_ preset: Portion.QuickCount, unit: ServingUnit) -> some View {
-        let selected = amount.map { abs($0 - preset.value) < 0.001 } ?? false
-        let unitName = String(localized: NutritionFormat.servingResource(unit))
-        let button = Button {
-            amount = preset.value
-        } label: {
-            Text(verbatim: preset.label)
-                .font(.subheadline.weight(.medium))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, minHeight: 30)
-        }
-        .accessibilityLabel(Text("nutrition.quickPick.label \(preset.label) \(unitName)"))
-        .accessibilityIdentifier("nutrition.quickPick.\(preset.id)")
-        .accessibilityAddTraits(selected ? .isSelected : [])
-
-        if selected {
-            button.buttonStyle(.borderedProminent)
-        } else {
-            button.buttonStyle(.bordered)
-        }
-    }
-}
-
-/// Energy and macros of what is about to be logged.
-struct NutrientPreview: View {
-    let nutrients: DiaryNutrients?
-
-    var body: some View {
-        LabeledContent("nutrition.energy") {
-            Text("nutrition.kcal \(NutritionFormat.kcal(nutrients?.energyKcal))")
-                .accessibilityIdentifier("nutrition.preview.kcal")
-        }
-        LabeledContent("nutrition.protein") { Text(verbatim: "\(NutritionFormat.amount(nutrients?.protein)) g") }
-        LabeledContent("nutrition.carbs") { Text(verbatim: "\(NutritionFormat.amount(nutrients?.carbohydrate)) g") }
-        LabeledContent("nutrition.fat") { Text(verbatim: "\(NutritionFormat.amount(nutrients?.fat)) g") }
     }
 }

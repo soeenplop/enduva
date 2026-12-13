@@ -1939,6 +1939,363 @@
         }
       }
     },
+    "dish.adjust" : {
+      "comment" : "Dish: section header for adjusting the dish.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gericht anpassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adjust the dish"
+          }
+        }
+      }
+    },
+    "dish.adjust.footer" : {
+      "comment" : "Dish: explains adjusting.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Änderungen gelten für dieses Gericht. Speichere sie unten im Rezept oder als neues Rezept."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes apply to this dish. Save them to its recipe or as a new recipe below."
+          }
+        }
+      }
+    },
+    "dish.entry.footer" : {
+      "comment" : "Entry edit: a dish portion; only its meal can change.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Portion eines Gerichts. Zum Ändern lösche sie und trage sie neu ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A portion of a dish. To change it, delete it and log it again."
+          }
+        }
+      }
+    },
+    "dish.exceeds" : {
+      "comment" : "Dish: the portion is more than what is left.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist mehr, als vom Gericht übrig ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That’s more than what’s left of the dish."
+          }
+        }
+      }
+    },
+    "dish.finish" : {
+      "comment" : "Dish: take it off the leftovers without logging the rest.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als aufgebraucht markieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark as finished"
+          }
+        }
+      }
+    },
+    "dish.leftover.detail %@ %@" : {
+      "comment" : "Food picker: a leftover's share left and the day it was cooked, e.g. '50 % left · Mon, 14 Dec'.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ übrig · gekocht %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ left · cooked %2$@"
+          }
+        }
+      }
+    },
+    "dish.leftovers" : {
+      "comment" : "Food picker: dishes with something left.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reste"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leftovers"
+          }
+        }
+      }
+    },
+    "dish.log" : {
+      "comment" : "Dish: log the portion to the meal.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portion eintragen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log portion"
+          }
+        }
+      }
+    },
+    "dish.logRest %@" : {
+      "comment" : "Dish: log everything that is left, e.g. 'Log the rest (50 %)'.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rest eintragen (%@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log the rest (%@)"
+          }
+        }
+      }
+    },
+    "dish.mode" : {
+      "comment" : "Dish: how the portion is given.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portion als"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portion as"
+          }
+        }
+      }
+    },
+    "dish.mode.grams" : {
+      "comment" : "Dish: give the portion in grams.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gramm"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grams"
+          }
+        }
+      }
+    },
+    "dish.mode.servings" : {
+      "comment" : "Dish: give the portion in servings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portionen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servings"
+          }
+        }
+      }
+    },
+    "dish.mode.share" : {
+      "comment" : "Dish: give the portion as a share of the dish.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anteil"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share"
+          }
+        }
+      }
+    },
+    "dish.new" : {
+      "comment" : "Button and title: create a dish cooked without a recipe.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues Gericht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New dish"
+          }
+        }
+      }
+    },
+    "dish.remaining" : {
+      "comment" : "Dish: the share of the dish still left.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übrig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left"
+          }
+        }
+      }
+    },
+    "dish.save" : {
+      "comment" : "Dish: save the adjusted ingredients and yield.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Änderungen speichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save changes"
+          }
+        }
+      }
+    },
+    "dish.saveAsRecipe" : {
+      "comment" : "Dish: save the dish as a new recipe; also the name prompt's title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als neues Rezept speichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save as new recipe"
+          }
+        }
+      }
+    },
+    "dish.unavailable" : {
+      "comment" : "Dish: shown when it was deleted.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Gericht gibt es nicht mehr."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This dish no longer exists."
+          }
+        }
+      }
+    },
+    "dish.updateRecipe" : {
+      "comment" : "Dish: write the adjustment back to the recipe.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rezept aktualisieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update recipe"
+          }
+        }
+      }
+    },
+    "dish.value.grams" : {
+      "comment" : "Dish: the portion's weight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gewicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weight"
+          }
+        }
+      }
+    },
+    "dish.value.share" : {
+      "comment" : "Dish: the share of the whole dish, in percent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anteil"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share"
+          }
+        }
+      }
+    },
     "exercisePicker.cancel" : {
       "comment" : "Exercise picker: closes it without adding.",
       "localizations" : {
@@ -5777,6 +6134,278 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Volume per workout"
+          }
+        }
+      }
+    },
+    "recipe.cook" : {
+      "comment" : "Recipe: cook it into a dish to log portions from.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kochen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cook"
+          }
+        }
+      }
+    },
+    "recipe.cook.footer" : {
+      "comment" : "Recipe: explains cooking.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kochen speichert eine Kopie der Zutaten als Gericht. Trage das Gewicht des Topfes ein, um Portionen in Gramm zu erfassen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cooking saves a copy of the ingredients as a dish. Enter the weighed pot to log portions in grams."
+          }
+        }
+      }
+    },
+    "recipe.cook.header" : {
+      "comment" : "Recipe: section header for cooking a batch.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Portion kochen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cook a batch"
+          }
+        }
+      }
+    },
+    "recipe.edit" : {
+      "comment" : "Title: edit a recipe.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rezept bearbeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit recipe"
+          }
+        }
+      }
+    },
+    "recipe.ingredient.add" : {
+      "comment" : "Button and title: add an ingredient to a recipe or dish.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zutat hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add ingredient"
+          }
+        }
+      }
+    },
+    "recipe.ingredient.confirm" : {
+      "comment" : "Ingredient amount: add the food with this amount to the recipe.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Rezept hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to recipe"
+          }
+        }
+      }
+    },
+    "recipe.ingredient.search" : {
+      "comment" : "Ingredient picker: the search field's prompt.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zutaten suchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search ingredients"
+          }
+        }
+      }
+    },
+    "recipe.ingredients" : {
+      "comment" : "Recipe or dish: the ingredients section.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zutaten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingredients"
+          }
+        }
+      }
+    },
+    "recipe.list" : {
+      "comment" : "Food picker: the user's recipes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rezepte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recipes"
+          }
+        }
+      }
+    },
+    "recipe.name" : {
+      "comment" : "Recipe form: the recipe's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        }
+      }
+    },
+    "recipe.new" : {
+      "comment" : "Button and title: create a recipe.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues Rezept"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New recipe"
+          }
+        }
+      }
+    },
+    "recipe.nutrients.serving" : {
+      "comment" : "Recipe or dish: energy of one serving.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro Portion"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per serving"
+          }
+        }
+      }
+    },
+    "recipe.nutrients.total" : {
+      "comment" : "Recipe or dish: energy of the whole batch.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ganze Menge"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whole batch"
+          }
+        }
+      }
+    },
+    "recipe.servings" : {
+      "comment" : "Recipe or dish: how many servings it makes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portionen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servings"
+          }
+        }
+      }
+    },
+    "recipe.totalGrams" : {
+      "comment" : "Recipe or dish: the total weight it makes, cooked.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gewicht gekocht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cooked weight"
+          }
+        }
+      }
+    },
+    "recipe.unavailable" : {
+      "comment" : "Recipe: shown when it was deleted.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Rezept gibt es nicht mehr."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This recipe no longer exists."
           }
         }
       }

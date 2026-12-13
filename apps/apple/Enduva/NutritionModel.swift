@@ -28,6 +28,9 @@ final class NutritionModel {
     private(set) var recents: [LoggableFood] = []
     private(set) var favourites: [SyncItem<FavouriteFoodData>] = []
     private(set) var customFoods: [SyncItem<CustomFoodData>] = []
+    private(set) var recipes: [SyncItem<RecipeData>] = []
+    /// Dishes with something left, newest cooked first (task 3.9).
+    private(set) var leftovers: [DishState] = []
     /// No health-data consent: the server refused a read (`consent_required`) or the sync stopped before sending
     /// diary rows. The diary shows a hint to the consent screen.
     private(set) var consentRequired = false
@@ -74,6 +77,8 @@ final class NutritionModel {
         recents = (try? await diary.recents()) ?? []
         favourites = (try? await diary.favourites()) ?? []
         customFoods = (try? await diary.customFoods()) ?? []
+        recipes = (try? await diary.recipes()) ?? []
+        leftovers = (try? await diary.leftovers()) ?? []
         pending = (try? await diary.pendingCount()) ?? 0
         notices = (try? await diary.notices()) ?? []
         await loadWeight()
@@ -231,16 +236,62 @@ final class NutritionModel {
     /// Logs a weight; the sync after it reads the targets again, as a missing weight may have been all they lacked.
     func logWeight(kg: Double) async -> Bool { await change { try await $0.logWeight(kg: kg) } }
 
+    // MARK: Recipes and dishes
+
+    func dish(_ id: UUID) async -> DishState? { try? await diary.dish(id) }
+
+    func saveRecipe(_ id: UUID?, _ recipe: RecipeData) async -> Bool {
+        await change { try await $0.saveRecipe(id, recipe) }
+    }
+
+    func deleteRecipe(_ id: UUID) async -> Bool { await change { try await $0.deleteRecipe(id) } }
+
+    /// Cooks the recipe on the day shown; returns the new dish.
+    func cook(_ recipeId: UUID, servings: Double?, totalGrams: Double?) async -> UUID? {
+        await produce { [date] in
+            try await $0.cook(recipeId, cookedOn: date, servings: servings, totalGrams: totalGrams)
+        }
+    }
+
+    /// Creates a dish cooked without a recipe; returns it.
+    func createDish(_ dish: DishData) async -> UUID? { await produce { try await $0.saveDish(nil, dish) } }
+
+    func saveDish(_ id: UUID, _ dish: DishData) async -> Bool { await change { try await $0.saveDish(id, dish) } }
+
+    func logPortion(_ dishId: UUID, _ portion: DishPortion, meal: DiaryMeal) async -> Bool {
+        await change { [date] in try await $0.logPortion(dishId, portion, meal: meal, date: date) }
+    }
+
+    func logRest(_ dishId: UUID, meal: DiaryMeal) async -> Bool {
+        await change { [date] in try await $0.logRest(dishId, meal: meal, date: date) }
+    }
+
+    func finishDish(_ id: UUID) async -> Bool { await change { try await $0.finishDish(id) } }
+
+    func saveDishAsNewRecipe(_ dishId: UUID, name: String) async -> Bool {
+        await change { try await $0.saveDishAsNewRecipe(dishId, name: name) }
+    }
+
+    func updateRecipe(fromDish dishId: UUID) async -> Bool {
+        await change { try await $0.updateRecipe(fromDish: dishId) }
+    }
+
     /// Writes one change and shows it; the sync runs after, so the UI never waits for the network.
     private func change(_ write: @escaping (Diary) async throws -> some Any) async -> Bool {
+        await produce(write) != nil
+    }
+
+    /// `change` that returns what the write returned; nil when the store refused it.
+    private func produce<T>(_ write: @escaping (Diary) async throws -> T) async -> T? {
+        var result: T?
         do {
-            _ = try await write(diary)
+            result = try await write(diary)
             failed = false
         } catch {
             failed = true
         }
         await load()
         Task { await refresh() }
-        return !failed
+        return result
     }
 }
