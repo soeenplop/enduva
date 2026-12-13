@@ -6,5 +6,7 @@ export type StrengthError =
   | 'conflict'
   | 'invalid'
   | 'consent_required'
+  /** The portion is more than is left of the dish, or the dish is finished (task 3.9). */
+  | 'exceeds_remainder'
   | 'unavailable';
 export type Outcome<T> = { ok: true; data: T } | { ok: false; error: StrengthError };
