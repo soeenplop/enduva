@@ -4,6 +4,7 @@ import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useState } from 'react';
 import { ActivityEditPanel } from '../activities/ActivityEditPanel';
 import { AnalysisCard } from '../activities/AnalysisCard';
+import { requestActivityAnalysis } from '../activities/analysis.functions';
 import { DeleteActivityCard } from '../activities/DeleteActivityCard';
 import {
   formatCadence,
@@ -16,7 +17,7 @@ import {
   formatSpeed,
   paceUnitM,
 } from '../activities/format';
-import { activityDetailQuery, mapConfigQuery } from '../activities/queries';
+import { activityAnalysisQuery, activityDetailQuery, mapConfigQuery } from '../activities/queries';
 import { HeartRateZonesCard } from '../activities/HeartRateZonesCard';
 import { RouteMap } from '../activities/RouteMap';
 import { SplitsTable } from '../activities/SplitsTable';
@@ -342,7 +343,11 @@ function ActivityDetailPage() {
 
         <KeyMetrics activity={activity} />
 
-        <AnalysisCard userId={profile.me.id} activityId={activity.id} />
+        <AnalysisCard
+          query={activityAnalysisQuery(profile.me.id, activity.id)}
+          request={() => requestActivityAnalysis({ data: { userId: profile.me.id, activityId: activity.id } })}
+          path={`/endurance/${activity.id}`}
+        />
 
         <RouteMap routePolyline={activity.streams?.routePolyline} styleUrl={styleUrl} />
 
