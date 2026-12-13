@@ -782,12 +782,26 @@
     {
       "idx": 111,
       "version": "7",
+      "when": 1797184218600,
+      "tag": "20261213175018_ai_recognitions_dishes",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1797184219132,
+      "tag": "20261213175019_ai_recognitions_dishes_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
       "when": 1797185866924,
       "tag": "20261213181746_coach_chat",
       "breakpoints": true
     },
     {
-      "idx": 112,
+      "idx": 114,
       "version": "7",
       "when": 1797185870488,
       "tag": "20261213181750_coach_chat_security",

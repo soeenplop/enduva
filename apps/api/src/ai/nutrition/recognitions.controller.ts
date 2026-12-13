@@ -69,10 +69,10 @@ const MEAL_PHOTO_UPLOAD_MAX_WRITE_MS = 30_000;
 /**
  * AI food recognition (task 3.8a, 02-architecture → AI architecture → Nutrition recognition flow). Create one from a
  * description and/or a photo (uploaded through a short-lived signed API upload link, then submitted); the worker
- * writes the items and the clarifying questions, and after the answers the refined items; the client polls. Everything
- * here processes health data and needs the `health_data` consent; queuing a call also needs the AI nutrition consent
- * and quota. The quota is checked under the user's quota lock: while a routine generation holds it, a request is
- * refused with `rate_limited` instead of waiting.
+ * writes the items (grouped into dishes for a client that asks for them) and the clarifying questions, and after the
+ * answers the refined items; the client polls. Everything here processes health data and needs the `health_data`
+ * consent; queuing a call also needs the AI nutrition consent and quota. The quota is checked under the user's quota
+ * lock: while a routine generation holds it, a request is refused with `rate_limited` instead of waiting.
  */
 @Controller('ai/nutrition/recognitions')
 export class AiRecognitionsController {
@@ -95,7 +95,7 @@ export class AiRecognitionsController {
   ): Promise<AiRecognitionUpload> {
     const parsed = AiRecognitionCreate.safeParse(body);
     if (!parsed.success) throw new ProblemException('bad_request');
-    const { text, photo, id } = parsed.data;
+    const { text, photo, id, dishes } = parsed.data;
     if (photo && this.storage === undefined) throw new ProblemException('storage_unavailable');
     const sessionId = typeof request.claims?.['session_id'] === 'string' ? request.claims['session_id'] : undefined;
     if (photo && sessionId === undefined) throw new ProblemException('unauthorized');
@@ -109,14 +109,15 @@ export class AiRecognitionsController {
             )`,
       );
       const existing = await loadRecognition(tx, id);
-      if (existing !== undefined) return this.replay(tx, existing, text, photo, sessionId);
+      if (existing !== undefined) return this.replay(tx, existing, { text, photo, dishes }, sessionId);
     }
     await this.assertQuota(tx);
     const row = (
       await tx.execute<{ row: RecognitionRow }>(
-        sql`insert into app.ai_recognitions as r (id, user_id, status, photo, input_text)
+        sql`insert into app.ai_recognitions as r (id, user_id, status, photo, input_text, dishes)
             values (coalesce(${id ?? null}::uuid, gen_random_uuid()), app.current_user_id(),
-                    ${photo ? 'awaiting_upload' : 'pending'}, ${photo}, ${text ?? null})
+                    ${photo ? 'awaiting_upload' : 'pending'}, ${photo}, ${text ?? null},
+                    ${dishes ? '[]' : null}::jsonb)
             on conflict (id) do nothing
             returning to_jsonb(r) as row`,
       )
@@ -125,7 +126,7 @@ export class AiRecognitionsController {
     if (row === undefined) {
       const existing = await loadRecognition(tx, id!);
       if (existing === undefined) throw new ProblemException('already_exists');
-      return this.replay(tx, existing, text, photo, sessionId);
+      return this.replay(tx, existing, { text, photo, dishes }, sessionId);
     }
     return this.withUpload(row, sessionId);
   }
@@ -134,11 +135,11 @@ export class AiRecognitionsController {
   private async replay(
     tx: Transaction,
     row: RecognitionRow,
-    text: string | undefined,
-    photo: boolean,
+    body: { text: string | undefined; photo: boolean; dishes: boolean },
     sessionId: string | undefined,
   ): Promise<AiRecognitionUpload> {
-    if (row.photo !== photo || row.input_text !== (text ?? null)) throw new ProblemException('already_exists');
+    if (row.photo !== body.photo || row.input_text !== (body.text ?? null) || (row.dishes !== null) !== body.dishes)
+      throw new ProblemException('already_exists');
     if (row.status === 'awaiting_upload') {
       const { rows } = await tx.execute<{ row: RecognitionRow }>(
         sql`update app.ai_recognitions as r set status = 'failed', error = 'upload_missing', completed_at = now()

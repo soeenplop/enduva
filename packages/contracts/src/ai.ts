@@ -143,6 +143,10 @@ export const AiRecognitionCreate = z
       description:
         'Chosen by the client, so a retry after a lost response gets the same recognition back (with a new upload URL while it awaits the photo) instead of creating another. A replay costs no quota; the same id with another body is `already_exists`',
     }),
+    dishes: z.boolean().default(false).meta({
+      description:
+        'The client reads dishes: the recognition then carries `dishes`, and a dish’s ingredients are separate `items`. Without it a dish is one item (its eaten share), as before, so older builds keep decoding the recognition',
+    }),
   })
   .refine((body) => body.photo || body.text !== undefined, { message: 'text or photo' })
   .meta({ id: 'AiRecognitionCreate', description: 'A description, a photo, or both' });
@@ -237,6 +241,24 @@ export const AiRecognitionQuestion = z
   .meta({ id: 'AiRecognitionQuestion' });
 export type AiRecognitionQuestion = z.output<typeof AiRecognitionQuestion>;
 
+/** Most dishes in one recognition. */
+export const AI_RECOGNITION_MAX_DISHES = 5;
+
+export const AiRecognitionDish = z
+  .object({
+    id: z.string().meta({ description: 'Stable within the recognition’s current dishes' }),
+    name: z.string().meta({ description: 'In the user’s language', example: 'Spaghetti bolognese' }),
+    eatenFraction: z.number().gt(0).max(1).nullable().meta({
+      description:
+        'The share of the dish the user ate, if the input says so (e.g. 0.5 for "half"); `null`: not said, the whole dish',
+    }),
+    itemIds: z.array(z.string()).min(1).meta({
+      description: 'Its ingredients, ids of `items`, in order. Their `grams` and `nutrients` are the whole dish’s',
+    }),
+  })
+  .meta({ id: 'AiRecognitionDish', description: 'A dish of the meal: a name and its ingredients' });
+export type AiRecognitionDish = z.output<typeof AiRecognitionDish>;
+
 export const AiRecognitionAnswer = z
   .strictObject({ questionId: z.string().min(1).max(16), answer: z.string().trim().min(1).max(200) })
   .meta({ id: 'AiRecognitionAnswer' });
@@ -259,6 +281,10 @@ export const AiRecognition = z
     text: z.string().nullable().meta({ description: 'The description it was made from' }),
     items: z.array(AiRecognitionItem).meta({
       description: 'The current estimate: the refined items once the answers are worked in, otherwise the first ones',
+    }),
+    dishes: z.array(AiRecognitionDish).max(AI_RECOGNITION_MAX_DISHES).optional().meta({
+      description:
+        'Only for a recognition created with `dishes: true`: the dishes of the current estimate, each grouping some of `items`. Items in no dish are plain foods. Empty while pending or when the meal is no dish',
     }),
     questions: z.array(AiRecognitionQuestion).meta({ description: 'Clarifying questions of the first estimate' }),
     answers: z.array(AiRecognitionAnswer).meta({ description: 'The user’s answers, once given; empty before' }),

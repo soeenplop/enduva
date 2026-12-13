@@ -200,8 +200,10 @@ room, end as `failed` without the retry.
   or device is sent. A container the stripper can't walk from start to end, or without image data (no JPEG scan with
   entropy-coded data, no non-empty PNG `IDAT`), is refused (`invalid_photo`) and deleted, never sent. The EXIF orientation goes with it: a sideways photo reaches the model sideways. The image data itself is not
   re-encoded. The photo is sent once: invalid output of a call with a photo is not retried, it fails `output_invalid`.
-- **Sent, refinement:** the user's language, the description, the first estimate's item names and grams, and the
-  clarifying questions with the user's answers (at most 200 characters each). Not the photo.
+- **Sent, refinement:** the user's language, the description, the first estimate's dishes (names, shares eaten, the
+  ingredients' names and grams, also for a client that gets each dish as one item) and the other items' names and
+  grams, and the clarifying questions with the user's answers (at most 200 characters each). Not the
+  photo.
 - **Not sent:** the diary, the day or time of the meal, body data and any account or profile data.
 - **Order of checks:** the worker claims the call (each is sent at most once), then checks the account and both
   consents **before reading the photo**; without them the photo is deleted unread. The gate checks again right before
@@ -214,8 +216,9 @@ room, end as `failed` without the retry.
   completion, after the submission deadline or after account deletion), any label photo of a deleted/deleting account,
   and any other meal photo older than 3 hours (a label photo never read). A photo a queued first call still needs is
   kept until that call, even past 3 hours (e.g. a worker outage). Photos are not backed up.
-- **Stored:** `app.ai_recognitions`: the description, the estimated items and questions, the answers, the refined items,
-  the prompt version, model and language. Each item also holds its catalog candidates (task 3.8b), found on the server
+- **Stored:** `app.ai_recognitions`: the description, the estimated items, dishes (#612) and questions, the first
+  estimate's dishes and items as the refinement gets them, the answers, the refined items and dishes, the prompt
+  version, model and language. Each item also holds its catalog candidates (task 3.8b), found on the server
   in the catalog and the user's own custom foods; matching sends nothing to the model. Removed with the account and included in the data export (a photo still in
   the bucket, too).
 
