@@ -58,6 +58,17 @@ extension SyncEngine {
     }
 
     func pull() async throws {
+        let features = transport.features
+        if try checkpoint().features != features {
+            if try checkpoint().cursor == nil {
+                try checkpoint().features = features
+            } else {
+                // Rows pulled without a feature lack its fields, and an unchanged row never comes again by pull: a
+                // diary entry pulled before `dishes` would stay without its dish link. One full resync brings them.
+                log.notice("sync features changed, full resync")
+                try await resync()
+            }
+        }
         do {
             try await pullPages()
         } catch SyncTransportError.cursorExpired {
@@ -138,6 +149,7 @@ extension SyncEngine {
             context.insert(row)
         }
         try checkpoint().cursor = cursor
+        try checkpoint().features = transport.features
         try save()
         log.info("resync replaced the store with \(records.count) rows")
     }

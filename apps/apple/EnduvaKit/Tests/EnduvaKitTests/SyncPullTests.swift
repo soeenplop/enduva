@@ -172,4 +172,57 @@ import Testing
         #expect(await [first, second] == [.synced, .synced])
         #expect(await server.pushes.count == 1)
     }
+
+    @Test func gainingASyncFeatureRefreshesTheStoreOnceAndKeepsPendingEdits() async throws {
+        let container = try SyncEngine.inMemoryContainer()
+        let old = try SyncEngine(container: container, account: account, transport: server)
+        let linked = try await old.create(Note.self, note("a"))
+        let edited = try await old.create(Note.self, note("b"))
+        #expect(await old.sync() == .synced)
+        // The old build pulled the row without the feature's fields: here, a payload older than the server's.
+        try await old.overwriteServerState(Note.self, id: linked, note("a without the feature"))
+        try await old.update(Note.self, id: edited, note("b offline"))
+        let queued = try await old.queuedMutations()
+
+        let upgraded = try SyncEngine(
+            container: container, account: account, transport: FeaturedTransport(server: server))
+        try await upgraded.pull()
+        #expect(try await upgraded.queuedMutations() == queued)
+        #expect(try await texts(upgraded) == [linked: "a", edited: "b offline"])
+        #expect(try await upgraded.storedFeatures() == "dishes")
+
+        // Once refreshed, later pulls are incremental again: a stale row stays as it is.
+        try await upgraded.overwriteServerState(Note.self, id: linked, note("stale"))
+        #expect(await upgraded.sync() == .synced)
+        #expect(try await texts(upgraded) == [linked: "stale", edited: "b offline"])
+        #expect(await server.texts() == [linked: "a", edited: "b offline"])
+    }
+}
+
+/// The fake server behind a client that advertises the `dishes` feature.
+private struct FeaturedTransport: SyncTransport {
+    let server: FakeSyncServer
+    let features = "dishes"
+    func push(_ mutations: [SyncMutation]) async throws(SyncTransportError) -> [SyncResult] {
+        try await server.push(mutations)
+    }
+    func pull(cursor: String?, limit: Int) async throws(SyncTransportError) -> SyncChanges {
+        try await server.pull(cursor: cursor, limit: limit)
+    }
+    func snapshot(page: String?) async throws(SyncTransportError) -> SyncSnapshotPage {
+        try await server.snapshot(page: page)
+    }
+}
+
+extension SyncEngine {
+    /// Replaces a row's local and server state without a change, like a row pulled by an older build.
+    fileprivate func overwriteServerState<E: SyncEntity>(_: E.Type, id: UUID, _ payload: E.Payload) throws {
+        let data = try E.encode(payload)
+        let row = try #require(try row(E.key, id))
+        row.serverData = data
+        row.data = data
+        try save()
+    }
+
+    fileprivate func storedFeatures() throws -> String? { try checkpoint().features }
 }

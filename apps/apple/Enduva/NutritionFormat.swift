@@ -125,6 +125,8 @@ struct NumberField: View {
     var unit: String?
     var identifier: String?
     var keyboard: UIKeyboardType = .decimalPad
+    /// A label shown as is instead of `title`, e.g. a food's name.
+    var verbatim: String?
 
     @State private var field = NumberFieldSync()
 
@@ -139,14 +141,20 @@ struct NumberField: View {
     var body: some View {
         LabeledContent {
             HStack(spacing: 4) {
-                TextField(title, text: textBinding)
-                    .keyboardType(keyboard)
-                    .multilineTextAlignment(.trailing)
-                    .accessibilityIdentifier(identifier ?? "")
+                Group {
+                    if let verbatim {
+                        TextField(verbatim, text: textBinding)
+                    } else {
+                        TextField(title, text: textBinding)
+                    }
+                }
+                .keyboardType(keyboard)
+                .multilineTextAlignment(.trailing)
+                .accessibilityIdentifier(identifier ?? "")
                 if let unit { Text(verbatim: unit).foregroundStyle(Palette.muted) }
             }
         } label: {
-            Text(title)
+            if let verbatim { Text(verbatim: verbatim) } else { Text(title) }
         }
         .onAppear { field.sync(from: value) }
         .onChange(of: value) { _, new in field.syncIfNeeded(from: new) }

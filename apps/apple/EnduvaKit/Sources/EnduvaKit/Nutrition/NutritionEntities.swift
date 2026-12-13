@@ -8,6 +8,9 @@ public typealias WaterEntryData = Components.Schemas.WaterEntryData
 public typealias CustomFoodData = Components.Schemas.CustomFoodData
 public typealias CustomFoodServing = Components.Schemas.CustomFoodData.servingsPayloadPayload
 public typealias FavouriteFoodData = Components.Schemas.FavouriteFoodData
+public typealias RecipeData = Components.Schemas.RecipeData
+public typealias DishData = Components.Schemas.DishData
+public typealias DishIngredient = Components.Schemas.DishIngredient
 public typealias DiaryFoodSource = Components.Schemas.DiaryFoodSource
 public typealias DiaryNutrients = Components.Schemas.DiaryNutrients
 public typealias DiaryMeal = Components.Schemas.DiaryMeal
@@ -24,7 +27,7 @@ public typealias MeasuredActiveEnergy = Components.Schemas.MeasuredActiveEnergy
 
 // The synced nutrition entities (task 3.3, ADR-0004). Diary entries, water and body metrics are health data: the
 // server refuses their writes without the `health_data` consent and hides their rows from pull and snapshot. Custom
-// foods and favourites are not.
+// foods, favourites and recipes are not; a dish (a cooked batch, task 3.9) is.
 
 /// One logged food or quick-add, with the nutrient snapshot the client computed. Health data.
 public enum DiaryEntryEntity: SyncEntity {
@@ -54,4 +57,16 @@ public enum FavouriteFoodEntity: SyncEntity {
 public enum BodyMetricEntity: SyncEntity {
     public typealias Payload = BodyMetricData
     public static let key = "body_metric"
+}
+
+/// A reusable recipe: ingredients with their snapshots, and what it yields (task 3.9). Not health data.
+public enum RecipeEntity: SyncEntity {
+    public typealias Payload = RecipeData
+    public static let key = "recipe"
+}
+
+/// A cooked batch with its ingredient snapshot; diary entries eat shares of it (task 3.9). Health data.
+public enum DishEntity: SyncEntity {
+    public typealias Payload = DishData
+    public static let key = "dish"
 }

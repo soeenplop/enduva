@@ -89,6 +89,8 @@ import SwiftData
     /// Where the next pull continues. Nil: from the start of the feed.
     var cursor: String?
     var nextSequence: Int
+    /// The transport's features the store was last pulled with. Nil: a store from before features, or a fresh one.
+    var features: String?
 
     init(account: UUID) {
         self.account = account

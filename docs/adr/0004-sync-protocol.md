@@ -201,7 +201,9 @@ pull and snapshot. Without the feature, records leave the fields out and a push 
 insert leaves the column default, an update keeps the stored value), so an older build can still read and edit the
 row. The first feature is `dishes`: a diary entry's `dishId` and `dishFraction`. The web reads and writes through REST,
 which always includes them. New entities need no gate: older builds keep rows of unknown entities without decoding
-them.
+them. A client that gains a feature refreshes its store once with a full snapshot (keeping its outbox, as after a
+`410`): rows it pulled before lack the fields, and an unchanged row never comes again by pull. The engine stores the
+features it last pulled with in its checkpoint.
 
 ### Not synced
 
