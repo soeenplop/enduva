@@ -288,13 +288,14 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     const user = await newUser('health_data', 'ai_nutrition');
     await admin.execute(sql`update app.profiles set locale = 'en' where user_id = ${user.userId}`);
     const created = await createText(user, 'Tomato soup as a starter, then chicken curry with rice');
-    expect((await work(user, created.id, 'nutrition-recognition-two-dishes-en')).outcome).toBe('ready');
+    expect((await work(user, created.id, 'nutrition-recognition-legacy-two-dishes-en')).outcome).toBe('ready');
     const first = await get(user, created.id);
     expect(first.body).not.toHaveProperty('dishes');
     expect(AiRecognition.parse(first.body).items.map((item) => [item.name, item.grams])).toEqual([
       ['Tomato soup', 430],
       ['Chicken curry with rice', 470],
     ]);
+    expect(AiRecognition.parse(first.body).questions[0]?.text).toContain('percentage');
     const question = AiRecognition.parse(first.body).questions.find((q) => q.text.includes('entire batch'));
     expect((await answer(user, created.id, [{ questionId: question!.id, answer: 'Large' }])).status).toBe(202);
     // The recording holds the grouped first estimate as the refinement's input: a request without it is refused.

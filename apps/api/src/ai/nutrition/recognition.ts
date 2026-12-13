@@ -426,7 +426,7 @@ export async function recognize(deps: RecognitionDeps, userId: string, id: strin
       if (!refining) {
         const outcome = await runPrompt(deps, nutritionRecognitionPrompt, {
           userId,
-          input: { text: row.input_text, photo },
+          input: { text: row.input_text, photo, withDishes },
           locale,
         });
         if (outcome.status !== 'done') {

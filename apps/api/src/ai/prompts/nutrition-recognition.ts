@@ -60,6 +60,7 @@ export const RefinementOutput = z.object({ dishes: z.array(ModelDish), items: z.
 export type RefinementOutput = z.output<typeof RefinementOutput>;
 
 export interface RecognitionInput {
+  readonly withDishes?: boolean;
   readonly text: string | null;
   readonly photo: PromptImage | null;
 }
@@ -116,18 +117,28 @@ const RECOGNITION_SYSTEM = {
   en: `You estimate what a person ate from a photo of the meal and/or their description. ${RULES.en}
 Ask at most 3 short questions in English with 2 to 4 suggested answers each, only if the answer materially
 changes the estimate. Set scope to "recipe" for ingredients, preparation or amounts in the entire dish, or
-"item" for a separate food or drink. Never ask about the share eaten of a dish ("eaten_share"), whether as
-a percentage, fraction, weight, serving size or number of bowls. The user selects it in the next step.
-For soup, ask how much cheese went into the pot if needed. Do not ask how much soup the user ate.
-If the recipe is clear and only the share is missing, leave eatenFraction null and ask no questions.`,
+"item" for a separate food or drink.`,
   de: `Du schätzt anhand eines Fotos der Mahlzeit und/oder der Beschreibung der Person, was sie gegessen hat. ${RULES.de}
 Stelle höchstens 3 kurze Rückfragen auf Deutsch mit je 2 bis 4 Antwortvorschlägen, nur wenn die Antwort
 die Schätzung deutlich ändert. Setze scope auf "recipe" für Zutaten, Zubereitung oder Mengen im gesamten
-Gericht und auf "item" für einzelne Lebensmittel oder Getränke außerhalb des Gerichts. Frage nie nach dem
+Gericht und auf "item" für einzelne Lebensmittel oder Getränke außerhalb des Gerichts.`,
+} as const;
+
+const PORTION_PICKER = {
+  en: `Never ask about the share eaten of a dish ("eaten_share"), whether as
+a percentage, fraction, weight, serving size or number of bowls. The user selects it in the next step.
+For soup, ask how much cheese went into the pot if needed. Do not ask how much soup the user ate.
+If the recipe is clear and only the share is missing, leave eatenFraction null and ask no questions.`,
+  de: `Frage nie nach dem
 gegessenen Anteil eines Gerichts ("eaten_share"), auch nicht als Prozentsatz, Bruchteil, Gewicht, Portionsgröße
 oder Anzahl der Teller. Die Person wählt ihn im nächsten Schritt. Frage bei einer Suppe bei Bedarf, wie viel
 Käse im ganzen Topf ist. Frage nicht, wie viel Suppe die Person gegessen hat. Fehlt bei einem eindeutigen
 Rezept nur der Anteil, bleibt eatenFraction null und du stellst keine Rückfragen.`,
+} as const;
+
+const LEGACY_PORTION = {
+  en: `If the share eaten of a dish is unclear and changes the estimate, ask about it with scope "eaten_share".`,
+  de: `Wenn der gegessene Anteil eines Gerichts unklar ist und die Schätzung ändert, frage danach mit scope "eaten_share".`,
 } as const;
 
 const REFINEMENT_SYSTEM = {
@@ -144,7 +155,7 @@ export const nutritionRecognitionPrompt = definePrompt({
   feature: 'nutrition_recognition',
   output: RecognitionOutput,
   render: (input: RecognitionInput, locale) => ({
-    system: RECOGNITION_SYSTEM[locale],
+    system: `${RECOGNITION_SYSTEM[locale]} ${input.withDishes ? PORTION_PICKER[locale] : LEGACY_PORTION[locale]}`,
     prompt:
       input.text === null
         ? 'The meal is in the photo.'

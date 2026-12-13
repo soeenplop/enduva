@@ -133,6 +133,14 @@ describe('food recognition prompts', () => {
 });
 
 describe('dishes (#612)', () => {
+  it.each(['de', 'en'] as const)('reserves the share for clients with a portion picker in %s', (locale) => {
+    const input = { text: 'Soup', photo: null };
+    const grouped = nutritionRecognitionPrompt.render({ ...input, withDishes: true }, locale).system;
+    const legacy = nutritionRecognitionPrompt.render({ ...input, withDishes: false }, locale).system;
+    expect(grouped).toContain(locale === 'de' ? 'Frage nie nach' : 'Never ask about');
+    expect(legacy).toContain(locale === 'de' ? 'frage danach' : 'ask about it');
+  });
+
   it.each(['Wie viel Prozent der Käse-Lauch-Suppe hast du gegessen?', 'How many bowls did you eat?'])(
     'leaves the eaten share to the portion picker: %s',
     (text) => {
@@ -155,7 +163,7 @@ describe('dishes (#612)', () => {
     const model = replay(loadRecording(name, nutritionRecognitionPrompt));
     const outcome = await runPrompt({ db: {} as Database, models: fixtureModels(model) }, nutritionRecognitionPrompt, {
       userId: USER,
-      input,
+      input: { ...input, withDishes: name === 'nutrition-recognition-two-dishes-en' },
       locale,
     });
     if (outcome.status !== 'done') throw new Error('not done');
