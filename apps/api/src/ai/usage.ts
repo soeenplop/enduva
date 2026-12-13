@@ -66,3 +66,12 @@ export async function tryLockAiQuota(tx: Transaction): Promise<boolean> {
 }
 
 const quotaLockKey = sql`hashtextextended('ai_quota:' || app.current_user_id()::text, 0)`;
+
+/**
+ * A worker job's `beforeRetry` (run.ts): whether its retry still fits the quota. The job's own queued row (pending
+ * while it runs) and its first call's usage row both count in `withinQuota`, so the retry fits while at most `quota`
+ * are counted. Never waits for the quota lock: while a synchronous generation holds it, the retry is skipped.
+ */
+export function workerRetryWithinQuota(quota: number): (tx: Transaction) => Promise<boolean> {
+  return async (tx) => (await tryLockAiQuota(tx)) && (await withinQuota(tx, quota + 1));
+}

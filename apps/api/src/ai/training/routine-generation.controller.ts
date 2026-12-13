@@ -11,7 +11,7 @@ import { ProblemException } from '../../problem/problem.js';
 import { AI_FEATURES } from '../features.js';
 import type { ModelRegistry } from '../models.js';
 import { routineGenerationPrompt } from '../prompts/routine-generation.js';
-import { GENERATION_SLOTS, type GenerationSlots, requestEgress } from '../request-egress.js';
+import { GENERATION_SLOTS, type GenerationSlots, requestAiDeps } from '../request-egress.js';
 import { AiOutputInvalid, runPrompt } from '../run.js';
 import { AI_DAILY_QUOTA, AI_MODELS } from '../tokens.js';
 import { withinQuota } from '../usage.js';
@@ -69,8 +69,7 @@ export class RoutineGenerationController {
     });
     let outcome;
     try {
-      const egress = requestEgress(this.db, claims, this.quota);
-      outcome = await runPrompt({ db: this.db, models, egress }, routineGenerationPrompt, {
+      outcome = await runPrompt(requestAiDeps(this.db, claims, this.quota, models), routineGenerationPrompt, {
         userId: claims.sub,
         input: generationInput(choices, library),
         locale,

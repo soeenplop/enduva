@@ -1,13 +1,15 @@
 // How a synchronous AI request (routine and plan generation) egresses: in a transaction of the request's user (the API
 // login can't act as the worker), which holds a pooled connection for the call's length, bounded by the runner's
 // timeouts and the per-instance generation slots. It takes the user's quota lock, re-checks the quota and then the
-// egress gate right before sending, so concurrent runs can't both take the last quota slot.
+// egress gate right before sending, and once more before a retry (each send is one quota call), so concurrent runs
+// can't both take the last quota slot and a retry never exceeds it.
 import type { Database } from '@enduva/db';
 
 import { type IdentifiedRequest, withRequestUser } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
 import { aiEgressAllowed } from './egress.js';
-import type { AiEgress } from './run.js';
+import type { ModelRegistry } from './models.js';
+import type { AiDeps, AiEgress } from './run.js';
 import { lockAiQuota, withinQuota } from './usage.js';
 
 export function requestEgress(db: Database, claims: NonNullable<IdentifiedRequest['claims']>, quota: number): AiEgress {
@@ -18,6 +20,25 @@ export function requestEgress(db: Database, claims: NonNullable<IdentifiedReques
       if (!(await withinQuota(tx, quota))) throw new ProblemException('ai_quota_exceeded');
       return (await aiEgressAllowed(tx, feature)) ? fn(tx) : undefined;
     });
+}
+
+/** The runner's dependencies for a synchronous request: `requestEgress`, and the quota re-checked before a retry. */
+export function requestAiDeps(
+  db: Database,
+  claims: NonNullable<IdentifiedRequest['claims']>,
+  quota: number,
+  models: ModelRegistry,
+): AiDeps {
+  return {
+    db,
+    models,
+    egress: requestEgress(db, claims, quota),
+    // The egress transaction holds the quota lock and sees the first send's usage row.
+    beforeRetry: async (tx) => {
+      if (!(await withinQuota(tx, quota))) throw new ProblemException('ai_quota_exceeded');
+      return true;
+    },
+  };
 }
 
 /**

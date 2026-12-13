@@ -116,6 +116,35 @@ describe('runPrompt', () => {
     expect(model.doGenerateCalls).toHaveLength(2);
   });
 
+  it('records one usage row per send, and sends a retry only if beforeRetry allows it', async () => {
+    // A transaction that counts its statements: the timeout setting, then one usage row per send.
+    const run = async (recording: string, beforeRetry?: () => Promise<boolean>) => {
+      let statements = 0;
+      const tx = { execute: async () => (statements++, { rows: [] }) };
+      const model = replay(loadRecording(recording, testSummaryPrompt));
+      const outcome = runPrompt(
+        { db, models: fixtureModels(model), egress: async (_u, _f, fn) => fn(tx as never), beforeRetry },
+        testSummaryPrompt,
+        call,
+      );
+      return { outcome, rows: () => statements - 1, sends: () => model.doGenerateCalls.length };
+    };
+    const once = await run('test-summary-invalid-once');
+    await once.outcome;
+    expect([once.sends(), once.rows()]).toEqual([2, 2]);
+
+    // No room: the run ends as invalid output without the retry.
+    const skipped = await run('test-summary-invalid-once', async () => false);
+    await expect(skipped.outcome).rejects.toBeInstanceOf(AiOutputInvalid);
+    expect([skipped.sends(), skipped.rows()]).toEqual([1, 1]);
+
+    const refused = await run('test-summary-invalid-once', async () => {
+      throw new Error('quota used up');
+    });
+    await expect(refused.outcome).rejects.toThrow('quota used up');
+    expect([refused.sends(), refused.rows()]).toEqual([1, 1]);
+  });
+
   it('gives up after a second invalid output', async () => {
     const model = replay(loadRecording('test-summary-invalid', testSummaryPrompt));
     await expect(runPrompt({ db, models: fixtureModels(model) }, testSummaryPrompt, call)).rejects.toBeInstanceOf(

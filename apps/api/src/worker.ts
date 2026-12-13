@@ -52,6 +52,7 @@ import { analysePending } from './ai/training/analysis.js';
 import { analysePendingWorkouts } from './ai/training/workout-analysis.js';
 import { analyseOverallPending } from './ai/overall/analysis.js';
 import { recognizePending, sweepMealPhotos } from './ai/nutrition/recognition.js';
+import { workerRetryWithinQuota } from './ai/usage.js';
 import { allObjects, purgeSync } from './sync/purge.js';
 import { hevyConfig } from './hevy/hevy-config.js';
 import {
@@ -297,7 +298,13 @@ if (streamStorage !== undefined) {
 const ANALYSIS_INTERVAL_MS = 15_000;
 let analysisTimer: NodeJS.Timeout | undefined;
 if (aiModels !== undefined) {
-  const aiDeps = { db, models: aiModels, storage: streamStorage };
+  // A retry of invalid output is a second call: sent only while the quota has room for it.
+  const aiDeps = {
+    db,
+    models: aiModels,
+    storage: streamStorage,
+    beforeRetry: workerRetryWithinQuota(env.AI_DAILY_QUOTA),
+  };
   let running = false;
   const analyse = async (): Promise<void> => {
     if (running) return;
@@ -341,7 +348,13 @@ if (aiModels !== undefined) {
 const RECOGNITION_INTERVAL_MS = 3_000;
 let recognitionTimer: NodeJS.Timeout | undefined;
 if (aiModels !== undefined) {
-  const recognitionDeps = { db, catalog, models: aiModels, storage: streamStorage };
+  const recognitionDeps = {
+    db,
+    catalog,
+    models: aiModels,
+    storage: streamStorage,
+    beforeRetry: workerRetryWithinQuota(env.AI_DAILY_QUOTA),
+  };
   let running = false;
   const recognize = async (): Promise<void> => {
     if (running) return;

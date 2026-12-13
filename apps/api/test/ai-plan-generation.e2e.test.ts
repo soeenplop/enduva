@@ -107,7 +107,7 @@ describe.skipIf(auth === undefined)('AI plan generation (e2e, local Supabase)', 
     expect(stored.body).toEqual(res.body);
   });
 
-  it('saves nothing when the plans break the rules twice, and charges both calls', async () => {
+  it('saves nothing when the plans break the rules twice, and charges every call', async () => {
     const user = await newUser('health_data', 'ai_coach');
     mode = 'jump';
     try {
@@ -115,10 +115,12 @@ describe.skipIf(auth === undefined)('AI plan generation (e2e, local Supabase)', 
       expect((await generate(user)).body).toMatchObject({ code: 'ai_output_invalid' });
       expect(calls - before).toBe(2);
       expect((await plans(user)).items).toEqual([]);
-      // One run charged: two more fit the quota of three.
-      expect((await generate(user)).body).toMatchObject({ code: 'ai_output_invalid' });
-      expect((await generate(user)).body).toMatchObject({ code: 'ai_output_invalid' });
+      // Two of three calls used: the next run gets the last one, and its retry doesn't fit.
       expect((await generate(user)).body).toMatchObject({ code: 'ai_quota_exceeded' });
+      expect(calls - before).toBe(3);
+      expect((await generate(user)).body).toMatchObject({ code: 'ai_quota_exceeded' });
+      expect(calls - before).toBe(3);
+      expect((await plans(user)).items).toEqual([]);
     } finally {
       mode = 'valid';
     }
@@ -139,6 +141,15 @@ describe.skipIf(auth === undefined)('AI plan generation (e2e, local Supabase)', 
     expect((await generate(both, { ...CHOICES, daysPerWeek: 7 }, unconfigured)).body).toMatchObject({
       code: 'bad_request',
     });
+    const lastWeek = { ...CHOICES, startDate: '9999-12-25', weeks: 1 };
+    expect((await generate(both, { ...lastWeek, startDate: '9999-12-26' }, unconfigured)).body).toMatchObject({
+      code: 'bad_request',
+    });
+    expect((await generate(both, { ...CHOICES, goal: 'Half\u0000marathon' }, unconfigured)).body).toMatchObject({
+      code: 'bad_request',
+    });
+    // A plan ending on 9999-12-31 passes the checks (and only then needs the provider).
+    expect((await generate(both, lastWeek, unconfigured)).body).toMatchObject({ code: 'ai_unavailable' });
     expect((await generate(none)).body).toMatchObject({ code: 'consent_required' });
     expect((await generate(health)).body).toMatchObject({ code: 'ai_consent_required' });
     expect((await generate(both, CHOICES, unconfigured)).body).toMatchObject({ code: 'ai_unavailable' });

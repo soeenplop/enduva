@@ -12,7 +12,7 @@ import { ProblemException } from '../../problem/problem.js';
 import { AI_FEATURES } from '../features.js';
 import type { ModelRegistry } from '../models.js';
 import { planGenerationPrompt } from '../prompts/plan-generation.js';
-import { GENERATION_SLOTS, type GenerationSlots, requestEgress } from '../request-egress.js';
+import { GENERATION_SLOTS, type GenerationSlots, requestAiDeps } from '../request-egress.js';
 import { AiOutputInvalid, runPrompt } from '../run.js';
 import { AI_DAILY_QUOTA, AI_MODELS } from '../tokens.js';
 import { withinQuota } from '../usage.js';
@@ -67,16 +67,12 @@ export class PlanGenerationController {
     });
     let outcome;
     try {
-      outcome = await runPrompt(
-        { db: this.db, models, egress: requestEgress(this.db, claims, this.quota) },
-        planGenerationPrompt,
-        {
-          userId: claims.sub,
-          input: planGenerationInput(choices),
-          locale,
-          accept: (output) => validPlanDraft(output, choices) !== undefined,
-        },
-      );
+      outcome = await runPrompt(requestAiDeps(this.db, claims, this.quota, models), planGenerationPrompt, {
+        userId: claims.sub,
+        input: planGenerationInput(choices),
+        locale,
+        accept: (output) => validPlanDraft(output, choices) !== undefined,
+      });
     } catch (error) {
       if (error instanceof AiOutputInvalid) throw new ProblemException('ai_output_invalid');
       throw error;
