@@ -1,8 +1,8 @@
-import type { AiRecognition, AiRecognitionItem, DiaryMeal } from '@enduva/api-client';
+import type { AiRecognition, AiRecognitionDish, AiRecognitionItem, DiaryMeal } from '@enduva/api-client';
 import { AI_RECOGNITION_MAX_PHOTO_BYTES, AI_RECOGNITION_MAX_TEXT } from '@enduva/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { box } from '../activities/ui';
 import {
   card,
@@ -25,16 +25,22 @@ import {
   choiceKcal,
   type Choice,
   type Destination,
+  type DishDraft,
   entryFor,
+  groupItems,
+  ingredientFor,
+  initialDishDrafts,
   initialDrafts,
   type ItemDraft,
   parseAmount,
+  parseShare,
   stepOf,
   storeDestination,
   storedDestination,
 } from '../nutrition/recognition';
 import {
   answerRecognition,
+  getWrittenDishes,
   saveRecognitionEntries,
   getRecognition,
   startRecognition,
@@ -170,7 +176,8 @@ function StartForm({ userId, onStarted }: Readonly<{ userId: string; onStarted: 
     if (photo !== undefined && !PHOTO_TYPES.includes(photo.type)) return setState({ error: 'not_a_photo' });
     if (photo !== undefined && photo.size > AI_RECOGNITION_MAX_PHOTO_BYTES) return setState({ error: 'too_large' });
     setState('sending');
-    const request = { ...(text !== '' && { text }), photo: photo !== undefined };
+    // The review groups dishes (#612), so ask for them.
+    const request = { ...(text !== '' && { text }), photo: photo !== undefined, dishes: true };
     const started = await startRecognition({ data: { userId, request } });
     if (!started.ok) return setState({ error: started.error });
     const { recognition, upload } = started.data;
@@ -399,23 +406,47 @@ function Review({
   const navigate = useNavigate();
   const write = useWrite(['diary', userId], `/nutrition/recognize?id=${recognition.id}`);
   const [drafts, setDrafts] = useState<ItemDraft[]>(() => initialDrafts(recognition.items));
+  const [dishDrafts, setDishDrafts] = useState<DishDraft[]>(() => initialDishDrafts(recognition.dishes ?? []));
   const [meal, setMeal] = useState<DiaryMeal>(target.meal);
   // Fixed before the first write (and kept in this browser), so a retry or a reload can't send items elsewhere.
   const [destination, setDestination] = useState<Destination | undefined>(() => storedDestination(recognition.id));
   // One write attempt's id: reused only while its outcome is unknown, so a definite rejection isn't replayed.
   const attempt = useRef(crypto.randomUUID());
   const [state, setState] = useState<Status>('idle');
-  // Items in the diary after a partly failed save: locked and left out of the retry.
-  const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
+  // Items (and `dish:<id>`) in the diary after a partly failed save: locked and left out of the retry.
+  const [savedNow, setSaved] = useState<ReadonlySet<string>>(new Set());
+  // Dishes an earlier save wrote (its answer may have been lost before a reload): locked as they are.
+  const written = useQuery({
+    queryKey: ['recognition-written-dishes', userId, recognition.id, recognition.refined],
+    queryFn: () => getWrittenDishes({ data: { userId, id: recognition.id } }),
+    enabled: (recognition.dishes ?? []).length > 0,
+    refetchOnWindowFocus: false,
+  });
+  // The save checks again on the server, so a failed lookup doesn't block it.
+  const writtenKnown = (recognition.dishes ?? []).length === 0 || written.data !== undefined || written.isError;
+  const saved: ReadonlySet<string> = new Set([...savedNow, ...(written.data?.ok === true ? written.data.data : [])]);
   const update = (id: string, change: Partial<ItemDraft>) =>
     setDrafts((current) => current.map((draft) => (draft.id === id ? { ...draft, ...change } : draft)));
+  const updateDish = (id: string, change: Partial<DishDraft>) =>
+    setDishDrafts((current) => current.map((draft) => (draft.id === id ? { ...draft, ...change } : draft)));
 
-  const rows = recognition.items.map((item, index) => ({ item, draft: drafts[index]! }));
-  const kept = rows.filter(({ draft }) => draft.kept);
-  const total = kept.reduce((sum, { item, draft }) => {
-    const amount = parseAmount(draft.amount);
-    return sum + (amount === undefined ? 0 : (choiceKcal(item, draft.choice, amount) ?? 0));
-  }, 0);
+  const draftOf = new Map(drafts.map((draft) => [draft.id, draft]));
+  const groups = groupItems(recognition);
+  const dishes = groups.dishes.map(({ dish, items }) => ({
+    dish,
+    draft: dishDrafts.find((draft) => draft.id === dish.id)!,
+    rows: items.map((item) => ({ item, draft: draftOf.get(item.id)! })),
+  }));
+  const loose = groups.loose.map((item) => ({ item, draft: draftOf.get(item.id)! }));
+  const rowsKcal = (rows: readonly { item: AiRecognitionItem; draft: ItemDraft }[]) =>
+    rows
+      .filter(({ draft }) => draft.kept)
+      .reduce((sum, { item, draft }) => {
+        const amount = parseAmount(draft.amount);
+        return sum + (amount === undefined ? 0 : (choiceKcal(item, draft.choice, amount) ?? 0));
+      }, 0);
+  const total =
+    rowsKcal(loose) + dishes.reduce((sum, { draft, rows }) => sum + rowsKcal(rows) * (parseShare(draft.share) ?? 0), 0);
 
   /** The chosen food with all its values, `estimate`, or undefined if it couldn't be loaded. */
   async function foodOf(item: AiRecognitionItem, choice: Choice): Promise<LoggableFood | 'estimate' | undefined> {
@@ -433,23 +464,53 @@ function Review({
   }
 
   async function confirm() {
-    if (kept.length === 0) return setState({ error: m.recognition_nothing() });
-    if (kept.some(({ draft }) => parseAmount(draft.amount) === undefined))
+    const keptLoose = loose.filter(({ draft }) => draft.kept);
+    const keptDishes = dishes
+      .map((dish) => ({ ...dish, rows: dish.rows.filter(({ draft }) => draft.kept) }))
+      .filter(({ rows }) => rows.length > 0);
+    if (keptLoose.length + keptDishes.length === 0) return setState({ error: m.recognition_nothing() });
+    if (
+      [...keptLoose, ...keptDishes.flatMap(({ rows }) => rows)].some(
+        ({ draft }) => parseAmount(draft.amount) === undefined,
+      )
+    )
       return setState({ error: m.recognition_invalid_amount() });
+    if (keptDishes.some(({ dish, draft }) => !saved.has(`dish:${dish.id}`) && parseShare(draft.share) === undefined))
+      return setState({ error: m.recognition_invalid_share() });
     setState('pending');
     const to = destination ?? { date: target.date, meal };
     storeDestination(recognition.id, to);
     setDestination(to);
     const entries = [];
-    for (const { item, draft } of kept.filter(({ item }) => !saved.has(item.id))) {
+    for (const { item, draft } of keptLoose.filter(({ item }) => !saved.has(item.id))) {
       const food = await foodOf(item, draft.choice).catch(() => undefined);
       if (food === undefined) return setState({ error: m.recognition_food_error() });
-      const entry = entryFor(to, recognition, item, parseAmount(draft.amount)!, food);
-      entries.push({ itemId: item.id, entry });
+      entries.push({ itemId: item.id, entry: entryFor(to, recognition, item, parseAmount(draft.amount)!, food) });
     }
-    // One push with an entry id per item: an item written before (a lost answer, a reload) is never logged twice.
+    const toSave = [];
+    for (const { dish, draft, rows } of keptDishes.filter(({ dish }) => !saved.has(`dish:${dish.id}`))) {
+      const ingredients = [];
+      for (const { item, draft: itemDraft } of rows) {
+        const food = await foodOf(item, itemDraft.choice).catch(() => undefined);
+        if (food === undefined) return setState({ error: m.recognition_food_error() });
+        ingredients.push(ingredientFor(recognition, item, parseAmount(itemDraft.amount)!, food));
+      }
+      toSave.push({
+        dishId: dish.id,
+        name: dish.name.slice(0, 200),
+        fraction: parseShare(draft.share)!,
+        recipe: draft.recipe,
+        ingredients,
+      });
+    }
+    // Everything kept is in the diary already (a reload after a save).
+    if (entries.length === 0 && toSave.length === 0)
+      return void navigate({ to: '/nutrition', search: { date: to.date } });
+    // One push with an id per item and dish: nothing written before (a lost answer, a reload) is written twice.
     const result = await write(
-      saveRecognitionEntries({ data: { userId, id: recognition.id, attempt: attempt.current, entries } }),
+      saveRecognitionEntries({
+        data: { userId, id: recognition.id, attempt: attempt.current, target: to, entries, dishes: toSave },
+      }),
     );
     if (result.ok || result.error !== 'unavailable') attempt.current = crypto.randomUUID();
     if (!result.ok) return setState({ error: writeErrorText(result.error) });
@@ -470,17 +531,44 @@ function Review({
         </h2>
         <p className="text-small text-muted">{m.recognition_review_text()}</p>
       </div>
-      <ul className="flex flex-col gap-3">
-        {rows.map(({ item, draft }) => (
-          <ItemRow
-            key={item.id}
-            item={item}
-            draft={draft}
-            saved={saved.has(item.id)}
-            onChange={(change) => update(item.id, change)}
-          />
-        ))}
-      </ul>
+      {dishes.length > 0 && (
+        <ul className="flex flex-col gap-3">
+          {dishes.map(({ dish, draft, rows }) => (
+            <DishGroup
+              key={dish.id}
+              dish={dish}
+              draft={draft}
+              saved={saved.has(`dish:${dish.id}`)}
+              onChange={(change) => updateDish(dish.id, change)}
+            >
+              {rows.map(({ item, draft: itemDraft }) => (
+                <ItemRow
+                  key={item.id}
+                  item={item}
+                  draft={itemDraft}
+                  saved={saved.has(`dish:${dish.id}`)}
+                  nested
+                  onChange={(change) => update(item.id, change)}
+                />
+              ))}
+            </DishGroup>
+          ))}
+        </ul>
+      )}
+      {dishes.length > 0 && loose.length > 0 && <h3 className="font-bold">{m.recognition_other_items()}</h3>}
+      {loose.length > 0 && (
+        <ul className="flex flex-col gap-3">
+          {loose.map(({ item, draft }) => (
+            <ItemRow
+              key={item.id}
+              item={item}
+              draft={draft}
+              saved={saved.has(item.id)}
+              onChange={(change) => update(item.id, change)}
+            />
+          ))}
+        </ul>
+      )}
       <div className={`${card} flex flex-col gap-4`}>
         <div className="max-w-xs">
           <Field
@@ -514,7 +602,7 @@ function Review({
           <button
             type="button"
             className={primaryButton}
-            disabled={!hydrated || state === 'pending'}
+            disabled={!hydrated || state === 'pending' || !writtenKnown}
             onClick={() => void confirm()}
           >
             {m.recognition_confirm()}
@@ -525,15 +613,69 @@ function Review({
   );
 }
 
+/** A recognised dish (#612): the share eaten, whether to keep it as a recipe, and its ingredients below. */
+function DishGroup({
+  dish,
+  draft,
+  saved,
+  onChange,
+  children,
+}: Readonly<{
+  dish: AiRecognitionDish;
+  draft: DishDraft;
+  saved: boolean;
+  onChange: (change: Partial<DishDraft>) => void;
+  children: ReactNode;
+}>) {
+  return (
+    <li className={card}>
+      <fieldset disabled={saved} className="flex flex-col gap-3">
+        <legend className="sr-only">{dish.name}</legend>
+        <div>
+          <p className="text-small font-semibold text-muted">{m.recognition_dish_label()}</p>
+          <p className="text-lead font-bold" aria-hidden="true">
+            {dish.name}
+          </p>
+          <p className="text-small text-muted">{m.recognition_dish_text()}</p>
+        </div>
+        <div className="grid items-end gap-3 sm:grid-cols-2">
+          <Field
+            label={m.recognition_dish_share()}
+            type="number"
+            inputMode="decimal"
+            min={1}
+            max={100}
+            step="any"
+            value={draft.share}
+            onChange={(event) => onChange({ share: event.target.value })}
+          />
+          <label className="flex min-h-11 items-center gap-2 text-small">
+            <input
+              type="checkbox"
+              checked={draft.recipe}
+              onChange={(event) => onChange({ recipe: event.target.checked })}
+            />
+            {m.recognition_dish_recipe()}
+          </label>
+        </div>
+        <ul className="flex flex-col divide-y divide-border">{children}</ul>
+      </fieldset>
+    </li>
+  );
+}
+
 function ItemRow({
   item,
   draft,
   saved,
+  nested = false,
   onChange,
 }: Readonly<{
   item: AiRecognitionItem;
   draft: ItemDraft;
   saved: boolean;
+  /** An ingredient inside a dish's card. */
+  nested?: boolean;
   onChange: (change: Partial<ItemDraft>) => void;
 }>) {
   const matches = catalogMatches(item);
@@ -541,7 +683,7 @@ function ItemRow({
   const unit = draft.choice === 'estimate' ? 'g' : (matches[draft.choice]?.basis ?? 'g');
   const estimateKcal = item.nutrients.energyKcal;
   return (
-    <li className={card}>
+    <li className={nested ? 'py-3' : card}>
       <fieldset disabled={saved} className="flex flex-col gap-3">
         <legend className="sr-only">{item.name}</legend>
         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -1,9 +1,11 @@
 import type {
   AiRecognition,
+  AiRecognitionDish,
   AiRecognitionItem,
   AiRecognitionMatch,
   DiaryEntryData,
   DiaryMeal,
+  DishIngredient,
 } from '@enduva/api-client';
 import { isDay, type LoggableFood, meals, type Nutrients, scaleNutrients, snapshot } from './diary';
 
@@ -79,6 +81,58 @@ export function entryFor(
     amount,
     amountUnit: food.basis,
     nutrients: snapshot(food.nutrients, amount),
+  };
+}
+
+// Dishes (#612): a recognised dish groups some of the items, its ingredients with the whole dish's amounts. Confirming
+// writes the dish (and, if asked, a recipe of it) and a diary entry with the share eaten, the whole dish by default.
+
+/** A recognised dish under review: the share eaten in percent (the field's text), and whether to keep it as a recipe. */
+export interface DishDraft {
+  readonly id: string;
+  readonly share: string;
+  readonly recipe: boolean;
+}
+
+export const initialDishDrafts = (dishes: readonly AiRecognitionDish[]): DishDraft[] =>
+  dishes.map((dish) => ({ id: dish.id, share: String(Math.round((dish.eatenFraction ?? 1) * 100)), recipe: false }));
+
+/** The share eaten as a fraction in (0, 1], from the percent field; undefined if it isn't one. */
+export function parseShare(text: string): number | undefined {
+  const value = Number(text.trim().replace(',', '.'));
+  return text.trim() !== '' && Number.isFinite(value) && value > 0 && value <= 100 ? value / 100 : undefined;
+}
+
+/** The recognition's dishes, each with its items in order, and the items in no dish. */
+export function groupItems(recognition: Pick<AiRecognition, 'items' | 'dishes'>): {
+  readonly dishes: readonly { readonly dish: AiRecognitionDish; readonly items: readonly AiRecognitionItem[] }[];
+  readonly loose: readonly AiRecognitionItem[];
+} {
+  const byId = new Map(recognition.items.map((item) => [item.id, item]));
+  const dishes = (recognition.dishes ?? []).map((dish) => ({
+    dish,
+    items: dish.itemIds.flatMap((id) => byId.get(id) ?? []),
+  }));
+  const inDish = new Set(dishes.flatMap(({ items }) => items.map((item) => item.id)));
+  return { dishes, loose: recognition.items.filter((item) => !inDish.has(item.id)) };
+}
+
+/** A reviewed ingredient as a dish keeps it: the chosen food (or the estimate) at the whole dish's amount. */
+export function ingredientFor(
+  recognition: Pick<AiRecognition, 'source'>,
+  item: AiRecognitionItem,
+  amount: number,
+  food: LoggableFood | 'estimate',
+): DishIngredient {
+  // The entry's date and meal don't matter here: only the food, the amount and its snapshot are kept.
+  const entry = entryFor({ date: '2000-01-01', meal: 'snack' }, recognition, item, amount, food);
+  return {
+    foodSource: entry.foodSource ?? null,
+    foodRef: entry.foodRef ?? null,
+    name: entry.name ?? item.name.slice(0, 200),
+    amount,
+    amountUnit: entry.amountUnit ?? 'g',
+    nutrients: entry.nutrients,
   };
 }
 
