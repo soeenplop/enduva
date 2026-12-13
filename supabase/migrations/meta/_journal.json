@@ -717,10 +717,10 @@
       "breakpoints": true
     },
     {
-      "idx": 100,
+      "idx": 102,
       "version": "7",
-      "when": 1797129024073,
-      "tag": "20261213023024_nutrition_goals_drop_legacy_columns",
+      "when": 1797130044936,
+      "tag": "20261213024724_nutrition_goals_drop_legacy_columns",
       "breakpoints": true
     }
   ]

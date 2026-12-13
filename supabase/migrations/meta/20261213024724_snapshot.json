@@ -1,6 +1,6 @@
 {
-  "id": "2c3b7bc5-f9bc-4622-b668-c5b75b0daada",
-  "prevId": "3b9bf309-ef17-4c4e-be5b-6e8257297b9f",
+  "id": "d51083c5-48ba-4893-8691-0af70108d5d5",
+  "prevId": "4ca9f586-1bd5-413e-84c4-4aec03dd41b9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5088,6 +5088,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'de'"
+        },
+        "locale_set_at": {
+          "name": "locale_set_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "time_zone": {
           "name": "time_zone",
