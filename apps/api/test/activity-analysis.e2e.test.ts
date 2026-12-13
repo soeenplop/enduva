@@ -244,8 +244,8 @@ describe.skipIf(auth === undefined)('AI activity analysis (e2e, local Supabase)'
         );
       });
       await admin.execute(
-        sql`insert into app.nutrition_goals (user_id, goal, pace_kg_per_week, activity_level, dynamic_mode)
-          values (${user.userId}, 'lose', 0.5, 'moderate', 'off')`,
+        sql`insert into app.nutrition_goals (user_id, goal, pace_kg_per_week, activity_level)
+          values (${user.userId}, 'lose', 0.5, 'moderate')`,
       );
       await admin.execute(
         sql`insert into app.medication_periods (user_id, substance, custom_substance, start_date, dose_amount, dose_unit,
