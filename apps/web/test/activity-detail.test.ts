@@ -305,11 +305,15 @@ describe('charts and splits helpers', () => {
       avgHeartRate: null,
       avgSpeedMps: null,
     });
-    const sequence = (unit: number) =>
-      Array.from({ length: Math.ceil(10900 / unit) }, (_, i) => {
-        const distance = Math.min(unit, 10900 - i * unit);
+    const sequence = (unit: number, length = 10900) =>
+      Array.from({ length: Math.ceil(length / unit) }, (_, i) => {
+        const distance = Math.min(unit, length - i * unit);
         return lap((i * unit) / 3, distance / 3, distance);
       });
+    const short = [...sequence(1000, 3000), ...sequence(1609.344, 3000)].sort(
+      (a, b) => a.startOffsetS - b.startOffsetS,
+    );
+    expect(metricRunLaps(short).map((row) => row.distanceM)).toEqual([1000, 1000, 1000]);
     const km = sequence(1000);
     const miles = sequence(1609.344);
     const mixed = [...km, ...miles].sort((a, b) => a.startOffsetS - b.startOffsetS);

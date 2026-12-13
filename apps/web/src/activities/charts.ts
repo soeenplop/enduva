@@ -336,7 +336,7 @@ export function metricRunLaps(laps: readonly Lap[]): readonly Lap[] {
   };
   const km = series(1000);
   const miles = series(1609.344);
-  if (km.length < 2 || miles.length < 2) return laps;
+  if (!km.length || !miles.length) return laps;
   const finish = Math.max(...laps.map(end));
   function complete(chain: Lap[], unit: number) {
     const last = chain.at(-1);
@@ -356,6 +356,7 @@ export function metricRunLaps(laps: readonly Lap[]): readonly Lap[] {
     return true;
   }
   if (!complete(km, 1000) || !complete(miles, 1609.344)) return laps;
+  if (km.length < 2 || miles.length < 2) return laps;
   const total = (chain: Lap[]) => chain.reduce((sum, lap) => sum + (lap.distanceM ?? 0), 0);
   if (Math.abs(total(km) - total(miles)) > 0.02 * total(km)) return laps;
   const redundant = new Set(miles.filter((lap) => !km.includes(lap)));
