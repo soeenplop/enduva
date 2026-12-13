@@ -204,12 +204,12 @@ extension HealthKitImporter {
         _ local: ActivityStreamPayload,
         entry: inout ImportedWorkoutState
     ) async throws(ActivityStreamUploadError) -> ActivityStreamPayload? {
-        guard entry.needsRemoteStreamCheck,
-            let remote = try await streamTransport.existingStream(activityId: entry.activityId)
-        else { return local }
-
-        if remote.lat != nil { entry.hasRoute = true }
-        let merged = local.mergingSamples(onto: remote)
+        let needsCheck = entry.needsRemoteStreamCheck || (entry.hasRoute && !local.hasRouteCoordinates)
+        let remote = needsCheck ? try await streamTransport.existingStream(activityId: entry.activityId) : nil
+        let merged = remote.map { local.mergingSamples(onto: $0) } ?? local
+        // A sensor-only retry cannot confirm a previously observed route, even on an exact server match.
+        guard !entry.hasRoute || merged.hasRouteCoordinates else { throw .unavailable }
+        entry.hasRoute = merged.hasRouteCoordinates
         guard merged.isValid else {
             if merged.time.count > ActivityStreamPayload.maxSamples { throw .payloadTooLarge }
             throw .badRequest
@@ -297,5 +297,12 @@ extension HealthKitImporter {
             importedAt: current,
             lastCheckedAt: current
         )
+    }
+}
+
+private extension ActivityStreamPayload {
+    var hasRouteCoordinates: Bool {
+        guard let lat, let lng else { return false }
+        return zip(lat, lng).filter { $0.0 != nil && $0.1 != nil }.count >= 2
     }
 }

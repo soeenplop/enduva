@@ -182,6 +182,29 @@ private struct ImporterFixture {
         #expect(stopped.value)
     }
 
+    @Test(arguments: [false, true])
+    func sensorOnlyRetryKeepsKnownRoutePending(remoteSensors: Bool) async throws {
+        let fixture = try makeFixture()
+        let run = makeRun(start: baseNow.addingTimeInterval(-3600))
+        await fixture.store.addWorkout(run, samples: HealthKitWorkoutSamples())
+        await attachLateRoute(to: fixture.store, workoutId: run.id, start: run.startedAt, initialHR: [])
+        _ = await fixture.importer.catchUp()
+        let uploads = await fixture.streams.uploads
+        let activityId = try #require(uploads.first?.activityId)
+        let samples = HealthKitWorkoutSamples(heartRateBpm: [
+            HealthKitQuantityPoint(startDate: run.startedAt, value: 140)
+        ])
+        await fixture.store.updateSamples(for: run.id, samples: samples)
+        let sensors = HealthKitStreamBuilder.build(startedAt: run.startedAt, endedAt: run.endedAt, samples: samples)
+        #expect(sensors != nil)
+        await fixture.streams.setRemoteStream(remoteSensors ? sensors : nil, for: activityId)
+        let retry = await fixture.importer.reimport(workoutId: run.id)
+        #expect(retry.status == .offline && retry.streamsUploaded == 0)
+        let entries = try await fixture.importer.importedWorkouts()
+        #expect(entries.first?.streamUploaded == false)
+        #expect(await fixture.streams.uploads.count == 1)
+    }
+
     @Test func manualCheckRepairsMissingRemoteRouteOnce() async throws {
         let fixture = try makeFixture()
         let run = makeRun(start: baseNow.addingTimeInterval(-3600))
