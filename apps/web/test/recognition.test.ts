@@ -4,8 +4,12 @@ import {
   choiceKcal,
   entryFor,
   estimateNutrients,
+  groupItems,
+  ingredientFor,
+  initialDishDrafts,
   initialDrafts,
   parseAmount,
+  parseShare,
   stepOf,
 } from '../src/nutrition/recognition';
 
@@ -130,5 +134,38 @@ describe('recognition review', () => {
     expect(stepOf(recognition({ questions: [], answerable: false }), false)).toBe('review');
     expect(stepOf(recognition({ status: 'failed', error: 'output_invalid' }), false)).toBe('failed');
     expect(stepOf(recognition({ status: 'awaiting_upload' }), false)).toBe('failed');
+  });
+});
+
+describe('recognised dishes (#612)', () => {
+  const item = (id: string): AiRecognitionItem => ({ ...bake, id, name: id });
+  const dish = { id: 'd1', name: 'Chili', eatenFraction: 0.5, itemIds: ['i2', 'i1'] };
+
+  it('groups the dish’s items in its order and leaves the rest loose', () => {
+    const groups = groupItems({ items: [item('i1'), item('i2'), item('i3')], dishes: [dish] });
+    expect(groups.dishes.map(({ items }) => items.map((i) => i.id))).toEqual([['i2', 'i1']]);
+    expect(groups.loose.map((i) => i.id)).toEqual(['i3']);
+    expect(groupItems({ items: [item('i1')] }).loose).toHaveLength(1);
+  });
+
+  it('starts at the share the input named, else the whole dish, and reads the percent field', () => {
+    expect(initialDishDrafts([dish, { ...dish, id: 'd2', eatenFraction: null }])).toEqual([
+      { id: 'd1', share: '50', recipe: false },
+      { id: 'd2', share: '100', recipe: false },
+    ]);
+    expect(parseShare('75')).toBe(0.75);
+    expect(parseShare('33,3')).toBeCloseTo(0.333);
+    for (const bad of ['', '0', '101', 'x']) expect(parseShare(bad)).toBeUndefined();
+  });
+
+  it('keeps an ingredient with the estimate at the dish’s amount', () => {
+    expect(ingredientFor({ source: 'ai_text' }, bake, 700, 'estimate')).toEqual({
+      foodSource: null,
+      foodRef: null,
+      name: 'Pasta bake',
+      amount: 700,
+      amountUnit: 'g',
+      nutrients: expect.objectContaining({ energyKcal: 980 }),
+    });
   });
 });

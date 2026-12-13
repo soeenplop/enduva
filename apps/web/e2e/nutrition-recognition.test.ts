@@ -21,6 +21,8 @@ const fixture = (name: string): string =>
   ).responses[0]!.text;
 const RECOGNITION = fixture('nutrition-recognition-en');
 const REFINEMENT = fixture('nutrition-refinement-en');
+/** A dish with loose items (#612): Chili con Carne, a roll and a cola. */
+const DISH = fixture('nutrition-recognition-dish-items-de');
 /** A description that makes the stand-in answer with something that isn't the schema. */
 const BROKEN = 'broken answer please';
 
@@ -38,9 +40,11 @@ const provider = createServer((req, res) => {
   req.on('end', () => {
     const text = body.includes(BROKEN)
       ? '{"items":"none"}'
-      : body.includes('First estimate:')
-        ? REFINEMENT
-        : RECOGNITION;
+      : body.includes('Chili')
+        ? DISH
+        : body.includes('First estimate:')
+          ? REFINEMENT
+          : RECOGNITION;
     res.writeHead(200, { 'content-type': 'application/json' }).end(
       JSON.stringify({
         id: 'resp_e2e',
@@ -200,6 +204,125 @@ describe.skipIf(stack === undefined)(
       await other.close();
       expect(errors).toEqual([]);
       await close();
+    });
+
+    it('logs a recognised dish as a dish with the share eaten, and its other items on their own (#612)', async () => {
+      const user = await newUser();
+      const { page, errors, close } = await app.open(user);
+      await page.goto(`${app.origin()}/nutrition/recognize?date=${DATE}&meal=lunch`);
+      await page.getByLabel('What did you eat?').fill('Chili con Carne with a roll and a cola');
+      await page.getByRole('button', { name: 'Recognise' }).click();
+      await page.getByRole('heading', { name: 'Check the items' }).waitFor({ timeout: 30_000 });
+
+      const dish = page.getByRole('group', { name: 'Chili con Carne', exact: true });
+      expect(await dish.getByRole('group').count()).toBe(4);
+      await dish.getByLabel('Eaten (%)').fill('50');
+      await dish.getByLabel('Also save as a recipe').check();
+      await page.getByRole('group', { name: 'Cola', exact: true }).getByLabel('Add this item').uncheck();
+      const recognitionUrl = page.url();
+      await page.getByRole('button', { name: 'Add to diary' }).click();
+      await page.waitForURL(/\/nutrition\?date=2026-12-08$/);
+
+      const entries = await diaryEntries(user);
+      expect(entries).toHaveLength(2);
+      const chili = entries.find((entry) => entry.name === 'Chili con Carne')!;
+      expect(chili).toMatchObject({ meal: 'lunch', source: 'ai_text', dishFraction: 0.5 });
+      expect(entries.find((entry) => entry.name !== 'Chili con Carne')).toMatchObject({ amount: 60 });
+      const dishes = (await app.call(user, 'GET', '/dishes')) as { items: Record<string, unknown>[] };
+      expect(dishes.items).toEqual([
+        expect.objectContaining({ id: chili['dishId'], name: 'Chili con Carne', remainingFraction: 0.5 }),
+      ]);
+      expect(((dishes.items[0]!['ingredients'] as unknown[]) ?? []).length).toBe(4);
+      const recipes = (await app.call(user, 'GET', '/recipes')) as { items: Record<string, unknown>[] };
+      expect(recipes.items).toEqual([
+        expect.objectContaining({ id: dishes.items[0]!['recipeId'], name: 'Chili con Carne' }),
+      ]);
+
+      // A reload after the save (as after a lost answer): the dish is locked as written, and confirming again changes
+      // nothing, neither the dish, its entry nor its recipe.
+      await page.goto(recognitionUrl);
+      await page.getByRole('heading', { name: 'Check the items' }).waitFor();
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll('fieldset')].some(
+          (set) => set.querySelector('legend')?.textContent === 'Chili con Carne' && set.disabled,
+        ),
+      );
+      expect(await dish.getByLabel('Also save as a recipe').isDisabled()).toBe(true);
+      await page.getByRole('group', { name: 'Cola', exact: true }).getByLabel('Add this item').uncheck();
+      await page.getByRole('button', { name: 'Add to diary' }).click();
+      await page.waitForURL(/\/nutrition\?date=2026-12-08$/);
+      expect(await diaryEntries(user)).toEqual(entries);
+      expect(((await app.call(user, 'GET', '/dishes')) as { items: unknown[] }).items).toEqual(dishes.items);
+      expect(((await app.call(user, 'GET', '/recipes')) as { items: unknown[] }).items).toEqual(recipes.items);
+      expect(errors).toEqual([]);
+      await close();
+    });
+
+    it('never adds a recipe to a dish saved before, even from a stale review (#612)', async () => {
+      const user = await newUser();
+      const { page, errors, close } = await app.open(user);
+      await page.goto(`${app.origin()}/nutrition/recognize?date=${DATE}&meal=lunch`);
+      await page.getByLabel('What did you eat?').fill('Chili con Carne with a roll and a cola');
+      await page.getByRole('button', { name: 'Recognise' }).click();
+      await page.getByRole('heading', { name: 'Check the items' }).waitFor({ timeout: 30_000 });
+
+      // A second tab opens the review before the first one saves, so it doesn't know the dish is written.
+      const stale = await app.open(user);
+      await stale.page.goto(page.url());
+      await stale.page.getByRole('heading', { name: 'Check the items' }).waitFor();
+      const staleDish = stale.page.getByRole('group', { name: 'Chili con Carne', exact: true });
+      await staleDish.getByLabel('Eaten (%)').waitFor();
+
+      await page.getByRole('button', { name: 'Add to diary' }).click();
+      await page.waitForURL(/\/nutrition\?date=2026-12-08$/);
+      const entries = await diaryEntries(user);
+      const dishes = (await app.call(user, 'GET', '/dishes')) as { items: Record<string, unknown>[] };
+      expect(dishes.items).toEqual([expect.objectContaining({ name: 'Chili con Carne', recipeId: null })]);
+
+      // The stale tab asks for a recipe and another share: the server finds the dish written and leaves it alone.
+      await staleDish.getByLabel('Eaten (%)').fill('50');
+      await staleDish.getByLabel('Also save as a recipe').check();
+      await stale.page.getByRole('button', { name: 'Add to diary' }).click();
+      await stale.page.waitForURL(/\/nutrition\?date=2026-12-08$/);
+      expect(await diaryEntries(user)).toEqual(entries);
+      expect(((await app.call(user, 'GET', '/dishes')) as { items: unknown[] }).items).toEqual(dishes.items);
+      expect(((await app.call(user, 'GET', '/recipes')) as { items: unknown[] }).items).toEqual([]);
+      expect(stale.errors).toEqual([]);
+      await stale.close();
+      expect(errors).toEqual([]);
+      await close();
+    });
+
+    it('leaves no recipe without its dish when two saves overlap (#612)', async () => {
+      const user = await newUser();
+      const first = await app.open(user);
+      await first.page.goto(`${app.origin()}/nutrition/recognize?date=${DATE}&meal=lunch`);
+      await first.page.getByLabel('What did you eat?').fill('Chili con Carne with a roll and a cola');
+      await first.page.getByRole('button', { name: 'Recognise' }).click();
+      await first.page.getByRole('heading', { name: 'Check the items' }).waitFor({ timeout: 30_000 });
+      const second = await app.open(user);
+      await second.page.goto(first.page.url());
+      await second.page.getByRole('heading', { name: 'Check the items' }).waitFor();
+      const dish = (page: typeof first.page) => page.getByRole('group', { name: 'Chili con Carne', exact: true });
+      await dish(second.page).getByLabel('Also save as a recipe').check();
+
+      // Both confirm at once, one with a recipe and one without: whichever dish is written, a recipe exists only if
+      // that dish links it.
+      await Promise.all(
+        [first, second].map(async ({ page }) => {
+          await page.getByRole('button', { name: 'Add to diary' }).click();
+          await page.waitForURL(/\/nutrition\?date=2026-12-08$/);
+        }),
+      );
+      const dishes = (await app.call(user, 'GET', '/dishes')) as { items: Record<string, unknown>[] };
+      expect(dishes.items).toHaveLength(1);
+      const recipes = (await app.call(user, 'GET', '/recipes')) as { items: Record<string, unknown>[] };
+      const linked = dishes.items[0]!['recipeId'];
+      expect(recipes.items.map((recipe) => recipe['id'])).toEqual(linked === null ? [] : [linked]);
+      expect((await diaryEntries(user)).filter((entry) => entry.name === 'Chili con Carne')).toHaveLength(1);
+      expect([...first.errors, ...second.errors]).toEqual([]);
+      await second.close();
+      await first.close();
     });
 
     it('uploads a photo, skips the questions and logs the estimate in German', async () => {
