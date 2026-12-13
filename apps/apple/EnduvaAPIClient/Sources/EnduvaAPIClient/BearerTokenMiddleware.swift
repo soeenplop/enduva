@@ -3,6 +3,11 @@ import HTTPTypes
 import OpenAPIRuntime
 import OpenAPIURLSession
 
+#if canImport(FoundationNetworking)
+    // `URLSession` lives here on Linux, where CI builds and tests the client.
+    import FoundationNetworking
+#endif
+
 /// Sets `Authorization: Bearer <token>` on every request. The generator declares the spec's `bearer` scheme but does
 /// not apply it. The token is asked for per request, so the app can hand out a refreshed one; `nil` sends none
 /// (enough for the public health routes). `admit` runs after the token is in hand, right before the request is sent,
