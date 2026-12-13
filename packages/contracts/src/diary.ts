@@ -133,7 +133,32 @@ export const DishIngredient = z
   .meta({ id: 'DishIngredient', description: 'An ingredient of a recipe or dish, with its nutrient snapshot' });
 export type DishIngredient = z.output<typeof DishIngredient>;
 
-const ingredients = z.array(DishIngredient).min(1).max(RECIPE_MAX_INGREDIENTS);
+/** The caps of a diary snapshot (`DiaryNutrients`): a batch stays within them, so any share of it can be logged. */
+export const DIARY_NUTRIENT_CAPS = {
+  energyKcal: 100_000,
+  energyKj: 500_000,
+  protein: 100_000,
+  fat: 100_000,
+  saturatedFat: 100_000,
+  carbohydrate: 100_000,
+  sugar: 100_000,
+  fibre: 100_000,
+  salt: 100_000,
+  water: 100_000,
+  alcohol: 100_000,
+} as const satisfies Record<keyof DiaryNutrients, number>;
+
+const withinDiaryCaps = (items: readonly { nutrients: DiaryNutrients }[]) =>
+  (Object.keys(DIARY_NUTRIENT_CAPS) as (keyof DiaryNutrients)[]).every(
+    (key) => items.reduce((sum, item) => sum + (item.nutrients[key] ?? 0), 0) <= DIARY_NUTRIENT_CAPS[key],
+  );
+
+const ingredients = z
+  .array(DishIngredient)
+  .min(1)
+  .max(RECIPE_MAX_INGREDIENTS)
+  .refine(withinDiaryCaps, { message: 'The batch’s nutrients exceed what one diary entry can hold' })
+  .meta({ description: 'Their summed nutrients stay within a diary entry’s caps, so the whole batch can be logged' });
 const yieldServings = orNull(z.number().gt(0).max(100)).meta({ description: 'How many servings it makes' });
 const yieldGrams = orNull(z.number().gt(0).max(50_000)).meta({
   description: 'The total weight it makes, cooked, in g',

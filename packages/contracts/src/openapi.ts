@@ -104,6 +104,7 @@ import {
   PublicActivityShare,
 } from './share.js';
 import {
+  SyncFeaturesHeader,
   SyncPullQuery,
   SyncPullResponse,
   SyncPushRequest,
@@ -1986,6 +1987,7 @@ export const openApiDocument = createDocument(
           summary: 'Apply a batch of outbox mutations',
           description:
             'Applied in order, in one transaction. Each mutation gets a result; a mutation id applied before returns its stored result with `duplicate: true` and is never applied twice. See ADR-0004.',
+          requestParams: { header: SyncFeaturesHeader },
           requestBody: { required: true, content: { 'application/json': { schema: SyncPushRequest } } },
           responses: {
             '200': json('One result per mutation', SyncPushResponse, z.object({ 'Cache-Control': noStore })),
@@ -2001,7 +2003,7 @@ export const openApiDocument = createDocument(
           summary: 'Changes after a cursor',
           description:
             'Rows and tombstones after `cursor`, in commit order, each once in its current state. Repeat with the returned cursor while `hasMore`.',
-          requestParams: { query: SyncPullQuery },
+          requestParams: { query: SyncPullQuery, header: SyncFeaturesHeader },
           responses: {
             '200': json('A page of changes', SyncPullResponse, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid cursor or limit'),
@@ -2018,7 +2020,7 @@ export const openApiDocument = createDocument(
           summary: 'Every live row, for a full resync',
           description:
             'Page through with `nextPage`, then pull from the last page’s `cursor`. Rows written meanwhile arrive through that pull.',
-          requestParams: { query: SyncSnapshotQuery },
+          requestParams: { query: SyncSnapshotQuery, header: SyncFeaturesHeader },
           responses: {
             '200': json('A page of the snapshot', SyncSnapshotResponse, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid page token or limit'),

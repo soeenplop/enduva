@@ -108,7 +108,7 @@ export const saveProgram = createServerFn({ method: 'POST' })
         context.session,
         userId,
         'POST /v1/sync/push',
-        (o) => syncPush({ mutations } as SyncPushRequest, o),
+        (o) => syncPush({ mutations } as SyncPushRequest, {}, o),
         200,
         (res) => (res.data as SyncPushResponse).results,
       );
