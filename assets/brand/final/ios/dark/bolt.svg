@@ -1,3 +1,3 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <path fill="#A1CCED" d="M400 792 428 596H288L540 232H596L568 456H736L456 792Z"/>
+  <path fill="#A1CCED" fill-rule="evenodd" d="M400 792 428 596H288L540 232H596L568 456H736L456 792ZM451.1 732.5 646.4 498H520.4L545.6 297.8 368.5 554H476.3Z"/>
 </svg>
