@@ -134,7 +134,10 @@ struct OnboardingView: View {
         }
         VStack(alignment: .leading, spacing: 4) {
             Text("profile.height").font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)
-            TextField("profile.height", value: $answers.heightCm, format: .number)
+            let height = Binding(
+                get: { HealthDataGate.height(answers.heightCm, granted: healthData) },
+                set: { answers.heightCm = $0 })
+            TextField("profile.height", value: height, format: .number)
                 .keyboardType(.decimalPad)
                 .textFieldStyle(.fjord)
                 .disabled(!healthData)

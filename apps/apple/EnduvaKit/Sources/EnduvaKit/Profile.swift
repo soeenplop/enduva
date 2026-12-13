@@ -4,6 +4,14 @@ import Foundation
 /// The signed-in user's profile, as `GET /v1/me` returns it.
 public typealias Profile = Components.Schemas.Me
 
+/// Body data such as the height is health data (#516): it is shown and edited only while the `health_data` consent is
+/// granted, whatever a profile read earlier (or a cache) still holds.
+public enum HealthDataGate {
+    public static func height(_ heightCm: Double?, granted: Bool) -> Double? {
+        granted ? heightCm : nil
+    }
+}
+
 public enum ProfileResult: Sendable {
     /// The profile and its `ETag`, which an update sends back in `If-Match`.
     case loaded(Profile, etag: String)
