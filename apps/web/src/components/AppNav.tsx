@@ -31,7 +31,7 @@ function NavLink({
   icon,
   label,
 }: Readonly<{
-  to: '/' | '/endurance' | '/strength' | '/nutrition' | '/analysis' | '/profile';
+  to: '/' | '/endurance' | '/strength' | '/nutrition' | '/analysis' | '/plan' | '/profile';
   icon: IconName;
   label: string;
 }>) {
@@ -54,19 +54,6 @@ function NavLink({
   );
 }
 
-/** A section of the design whose feature doesn't exist yet: shown, but not a link, and marked as coming. */
-function Soon({ icon, label }: Readonly<{ icon: IconName; label: string }>) {
-  return (
-    <li className={`${navItem} hover:bg-transparent hover:text-muted`}>
-      <Icon name={icon} />
-      {label}
-      <span className="ml-auto rounded-pill bg-surface-strong px-2 text-caption leading-5 font-semibold">
-        {m.nav_soon()}
-      </span>
-    </li>
-  );
-}
-
 /**
  * The signed-in sections after the Stitch web app: Today, the four training pillars (marked as coming until their
  * features ship; Endurance has its activities, Strength its exercises, Nutrition its food search) and the account page.
@@ -79,7 +66,7 @@ export function AppNavItems() {
       <NavLink to="/strength" icon="fitnessCenter" label={m.nav_strength()} />
       <NavLink to="/nutrition" icon="restaurant" label={m.nav_nutrition()} />
       <NavLink to="/analysis" icon="description" label={m.nav_analysis()} />
-      <Soon icon="calendarMonth" label={m.nav_week()} />
+      <NavLink to="/plan" icon="calendarMonth" label={m.nav_week()} />
       <NavLink to="/profile" icon="settings" label={m.nav_account()} />
     </>
   );
