@@ -38,6 +38,7 @@ import { ContactMessage } from './contact.js';
 import { DataExport } from './data-export.js';
 import { DeviceExchange, DeviceLink, DeviceList, DeviceSession } from './device.js';
 import {
+  CookRecipe,
   CustomFood,
   CustomFoodData,
   CustomFoodList,
@@ -46,9 +47,20 @@ import {
   DiaryEntryData,
   DiaryRecentList,
   DiaryRecentsQuery,
+  Dish,
+  DishData,
+  DishList,
+  DishPortionRequest,
+  DishPortionResult,
+  DishRestRequest,
+  DishToRecipeRequest,
+  DishToRecipeResult,
   FavouriteFood,
   FavouriteFoodData,
   FavouriteFoodList,
+  Recipe,
+  RecipeData,
+  RecipeList,
   WaterEntry,
   WaterEntryData,
 } from './diary.js';
@@ -333,6 +345,35 @@ function healthDataItemPaths(name: string, data: z.ZodType, one: z.ZodType) {
 }
 const diaryEntryPaths = healthDataItemPaths('DiaryEntry', DiaryEntryData, DiaryEntry);
 const waterEntryPaths = healthDataItemPaths('WaterEntry', WaterEntryData, WaterEntry);
+/** Recipes (task 3.9) describe food, like custom foods: no consent needed. */
+const recipePaths = syncedCrudPaths('Recipe', RecipeData, Recipe, RecipeList);
+/** Dishes are part of the diary: health data, so everything but a delete needs the consent. */
+const dishPaths = syncedCrudPaths('Dish', DishData, Dish, DishList);
+const dishConsent = { '403': problem('`consent_required`: no active `health_data` consent') };
+for (const operation of [dishPaths.collection.get, dishPaths.collection.post, dishPaths.item.get, dishPaths.item.put])
+  Object.assign(operation.responses, dishConsent);
+Object.assign(dishPaths.collection.get, { summary: 'The user’s dishes, with what each has left' });
+Object.assign(dishPaths.collection.post, {
+  summary: 'Create a dish ad hoc',
+  description: 'A cooked batch without a recipe. To cook a recipe, use `cookRecipe`.',
+});
+Object.assign(dishPaths.item.put, {
+  summary: 'Adjust a dish',
+  description:
+    'Swap, add or remove ingredients, change amounts or the yield. Logged portions keep their snapshots and shares. To keep the changes, save them with `saveDishAsRecipe`.',
+});
+const dishId = z.object({ id: z.uuid() });
+const dishPortionResponses = {
+  '201': json(
+    'The new diary entry and the dish’s remainder',
+    DishPortionResult,
+    z.object({ 'Cache-Control': noStore }),
+  ),
+  '403': problem('`consent_required`: no active `health_data` consent'),
+  '404': problem('`not_found`: no such dish'),
+  '409': problem('`dish_portion_exceeds_remainder`: the dish is finished or has less left than the portion'),
+  ...authenticatedErrors,
+};
 const shareToken = z.object({ token: z.string().min(1).max(128) });
 const hevyWebhookId = z.object({ webhookId: z.uuid() });
 
@@ -1285,6 +1326,80 @@ export const openApiDocument = createDocument(
       '/v1/diary/entries/{id}': diaryEntryPaths.item,
       '/v1/diary/water': waterEntryPaths.collection,
       '/v1/diary/water/{id}': waterEntryPaths.item,
+      '/v1/diary/leftovers': {
+        get: {
+          operationId: 'listLeftovers',
+          summary: 'Dishes with something left, to add to a meal',
+          description: 'Live dishes that aren’t finished and have more than a crumb left, most recently cooked first.',
+          responses: {
+            '200': json('Most recently cooked first', DishList, z.object({ 'Cache-Control': noStore })),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/recipes': recipePaths.collection,
+      '/v1/recipes/{id}': recipePaths.item,
+      '/v1/recipes/{id}/dishes': {
+        post: {
+          operationId: 'cookRecipe',
+          summary: 'Cook a recipe: a dish with a snapshot of its ingredients',
+          description: 'Later edits of the recipe don’t change the dish. Servings and weight default to the recipe’s.',
+          requestParams: { path: dishId },
+          requestBody: { required: true, content: { 'application/json': { schema: CookRecipe } } },
+          responses: {
+            '201': json('The new dish', Dish, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid id or body'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            '404': problem('`not_found`: no such recipe'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/dishes': dishPaths.collection,
+      '/v1/dishes/{id}': dishPaths.item,
+      '/v1/dishes/{id}/portions': {
+        post: {
+          operationId: 'logDishPortion',
+          summary: 'Eat a portion of a dish: a diary entry in a meal',
+          description:
+            'The portion is a fraction, servings or grams; the entry stores its share of the dish and the nutrient snapshot of that share.',
+          requestParams: { path: dishId },
+          requestBody: { required: true, content: { 'application/json': { schema: DishPortionRequest } } },
+          responses: {
+            ...dishPortionResponses,
+            '400': problem(
+              '`bad_request`: invalid id or body, servings of a dish without servings, grams of a dish without a weight, or more than the whole dish',
+            ),
+          },
+        },
+      },
+      '/v1/dishes/{id}/rest': {
+        post: {
+          operationId: 'logDishRest',
+          summary: 'Eat what is left of a dish: a diary entry in a meal',
+          requestParams: { path: dishId },
+          requestBody: { required: true, content: { 'application/json': { schema: DishRestRequest } } },
+          responses: { ...dishPortionResponses, '400': problem('`bad_request`: invalid id or body') },
+        },
+      },
+      '/v1/dishes/{id}/recipe': {
+        post: {
+          operationId: 'saveDishAsRecipe',
+          summary: 'Save a dish’s ingredients and yield as a recipe',
+          description:
+            '`new` creates a recipe and links the dish to it; `linked` overwrites the ingredients and yield of the dish’s recipe and keeps its name.',
+          requestParams: { path: dishId },
+          requestBody: { required: true, content: { 'application/json': { schema: DishToRecipeRequest } } },
+          responses: {
+            '200': json('The recipe and the dish', DishToRecipeResult, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid id or body'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            '404': problem('`not_found`: no such dish, or for `linked` the dish has no live recipe'),
+            ...authenticatedErrors,
+          },
+        },
+      },
       '/v1/diary/days/{date}': {
         get: {
           operationId: 'getDiaryDay',

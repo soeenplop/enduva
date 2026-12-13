@@ -59,6 +59,8 @@ const entry = (overrides: Partial<DiaryEntryData> = {}): DiaryEntryData => ({
   servingCount: null,
   nutrients: nutrients({ energyKcal: 300 }),
   source: 'manual',
+  dishId: null,
+  dishFraction: null,
   ...overrides,
 });
 

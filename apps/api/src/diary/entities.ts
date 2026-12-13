@@ -36,6 +36,8 @@ export const DIARY_ENTRY_COLUMNS = {
   servingCount: 'serving_count',
   nutrients: 'nutrients',
   source: 'source',
+  dishId: 'dish_id',
+  dishFraction: 'dish_fraction',
 } as const satisfies Record<keyof DiaryEntryData, string>;
 
 export const WATER_ENTRY_COLUMNS = { date: 'date', amountMl: 'amount_ml' } as const satisfies Record<
