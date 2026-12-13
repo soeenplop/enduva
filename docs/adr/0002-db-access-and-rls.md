@@ -3,6 +3,9 @@
 - **Status:** Proposed (task 0.7, issue [#9](https://github.com/soeenplop/enduva/issues/9)). Becomes Accepted when the PR
   merges under the normal merge rules ([`AGENTS.md` → Merging](../../AGENTS.md#merging), W12).
 - **Date:** 2026-11-27
+- **Superseded in part** by [ADR-0010](0010-self-hosted-postgres.md) (2026-12-13): the database moves to a self-hosted
+  Postgres. The migration flow, the roles that own and migrate, the session check, the pooler findings, the Data API
+  checks and the CI setup there replace the ones here; RLS, runtime roles, transaction-local identity and grants stay.
 - **Decisions affected:** T13, T25 ([`00-decisions.md`](../plan/00-decisions.md)); [`02-architecture.md` → Tenant isolation](../plan/02-architecture.md#tenant-isolation-adr-0002-task-07), [`06-deployment.md` → Supabase](../plan/06-deployment.md#supabase)
 
 ## Context

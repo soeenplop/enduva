@@ -733,15 +733,22 @@
     {
       "idx": 104,
       "version": "7",
-      "when": 1797156414687,
-      "tag": "20261213100654_recipes_dishes",
+      "when": 1797156422945,
+      "tag": "20261213100702_nutrition_goals_drop_legacy_columns",
       "breakpoints": true
     },
     {
       "idx": 105,
       "version": "7",
-      "when": 1797156415211,
-      "tag": "20261213100655_recipes_dishes_security",
+      "when": 1797158698217,
+      "tag": "20261213104458_recipes_dishes",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1797158700771,
+      "tag": "20261213104500_recipes_dishes_security",
       "breakpoints": true
     }
   ]
