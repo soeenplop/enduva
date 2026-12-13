@@ -1344,6 +1344,567 @@
         }
       }
     },
+    "coach.card.created" : {
+      "comment" : "Coach change card: the object was added.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinzugefügt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added"
+          }
+        }
+      }
+    },
+    "coach.card.deleted" : {
+      "comment" : "Coach change card: the object was removed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed"
+          }
+        }
+      }
+    },
+    "coach.card.dish.finished" : {
+      "comment" : "Coach change card: the dish is finished.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgebraucht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finished"
+          }
+        }
+      }
+    },
+    "coach.card.dish.open" : {
+      "comment" : "Coach change card: opens the dish.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gericht öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open dish"
+          }
+        }
+      }
+    },
+    "coach.card.dish.remaining %@" : {
+      "comment" : "Coach change card: the share of the dish left, e.g. 40 %.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ übrig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ left"
+          }
+        }
+      }
+    },
+    "coach.card.macros %@ %@ %@ %@" : {
+      "comment" : "Coach change card: energy, protein, carbohydrate and fat.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kcal · E %2$@ g · K %3$@ g · F %4$@ g"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kcal · P %2$@ g · C %3$@ g · F %4$@ g"
+          }
+        }
+      }
+    },
+    "coach.card.meal.open" : {
+      "comment" : "Coach change card: opens the meal’s diary day.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open day"
+          }
+        }
+      }
+    },
+    "coach.card.moreIngredients %lld" : {
+      "comment" : "Coach change card: how many more ingredients there are.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+ %lld weitere"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+ %lld more"
+          }
+        }
+      }
+    },
+    "coach.card.recipe.open" : {
+      "comment" : "Coach change card: opens the recipe.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rezept öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open recipe"
+          }
+        }
+      }
+    },
+    "coach.card.undo" : {
+      "comment" : "Coach change card: undoes the change.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rückgängig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo"
+          }
+        }
+      }
+    },
+    "coach.card.undone" : {
+      "comment" : "Coach change card: the change was undone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rückgängig gemacht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undone"
+          }
+        }
+      }
+    },
+    "coach.card.unnamed" : {
+      "comment" : "Coach change card: an entry without a name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Namen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unnamed"
+          }
+        }
+      }
+    },
+    "coach.card.updated" : {
+      "comment" : "Coach change card: the object was changed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geändert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changed"
+          }
+        }
+      }
+    },
+    "coach.consentRequired" : {
+      "comment" : "Coach chat: the AI training/coach consent is missing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Coach braucht deine Einwilligung „KI-Trainingsanalyse und Coach“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The coach needs the “AI training analysis and coach” consent."
+          }
+        }
+      }
+    },
+    "coach.delete" : {
+      "comment" : "Coach chat: menu item that deletes the history.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlauf löschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete history"
+          }
+        }
+      }
+    },
+    "coach.delete.confirm" : {
+      "comment" : "Coach chat: confirms deleting the history.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        }
+      }
+    },
+    "coach.delete.message" : {
+      "comment" : "Coach chat: delete confirmation text.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Änderungen des Coaches bleiben, lassen sich hier aber nicht mehr rückgängig machen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The changes the coach made stay, but can no longer be undone here."
+          }
+        }
+      }
+    },
+    "coach.delete.title" : {
+      "comment" : "Coach chat: title of the delete confirmation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chatverlauf löschen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete the chat history?"
+          }
+        }
+      }
+    },
+    "coach.deleted" : {
+      "comment" : "Coach chat: the history was deleted.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Chatverlauf wurde gelöscht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The chat history was deleted."
+          }
+        }
+      }
+    },
+    "coach.empty" : {
+      "comment" : "Coach chat: shown while the history is empty.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stell eine Frage oder sag dem Coach, was du gegessen hast, z. B. „200 g Skyr mit Beeren zum Frühstück“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask a question, or tell the coach what you ate, e.g. “I had 200 g skyr with berries for breakfast”."
+          }
+        }
+      }
+    },
+    "coach.healthConsentRequired" : {
+      "comment" : "Coach chat: the health data consent is missing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Coach arbeitet mit deinen Gesundheitsdaten und braucht dafür deine Einwilligung zur Verarbeitung von Gesundheitsdaten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The coach works with your health data, so it needs your consent to process health data."
+          }
+        }
+      }
+    },
+    "coach.loadFailed" : {
+      "comment" : "Coach chat: loading failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Chat konnte nicht geladen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The chat couldn’t be loaded."
+          }
+        }
+      }
+    },
+    "coach.more" : {
+      "comment" : "Coach chat: menu with more actions.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More"
+          }
+        }
+      }
+    },
+    "coach.notConfigured" : {
+      "comment" : "Coach chat: AI is switched off on the server.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der KI-Coach ist gerade ausgeschaltet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The AI coach is switched off right now."
+          }
+        }
+      }
+    },
+    "coach.nutritionConsent" : {
+      "comment" : "Coach chat: without the AI nutrition consent the coach cannot use the diary.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Damit der Coach dein Tagebuch, deine Rezepte und Gerichte lesen und ändern kann, gib deine Einwilligung zu KI-Ernährungsfunktionen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To let the coach read and change your diary, recipes and dishes, give your consent to AI nutrition features."
+          }
+        }
+      }
+    },
+    "coach.open" : {
+      "comment" : "Diary toolbar: opens the coach chat.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Coach"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI coach"
+          }
+        }
+      }
+    },
+    "coach.placeholder" : {
+      "comment" : "Coach chat: input placeholder.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachricht an den Coach …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Message the coach…"
+          }
+        }
+      }
+    },
+    "coach.quotaExceeded" : {
+      "comment" : "Coach chat: today’s AI quota is used up.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das KI-Kontingent für heute ist aufgebraucht. Versuch es morgen wieder."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today’s AI quota is used up. Try again tomorrow."
+          }
+        }
+      }
+    },
+    "coach.requestFailed" : {
+      "comment" : "Coach chat: a request failed; nothing was changed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das hat nicht geklappt. Es wurde nichts geändert. Versuch es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That didn’t work. Nothing was changed. Try again."
+          }
+        }
+      }
+    },
+    "coach.send" : {
+      "comment" : "Coach chat: accessibility label of the send button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send"
+          }
+        }
+      }
+    },
+    "coach.thinking" : {
+      "comment" : "Coach chat: shown while the coach answers.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Coach antwortet …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The coach is answering…"
+          }
+        }
+      }
+    },
+    "coach.title" : {
+      "comment" : "Coach chat: screen title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Coach"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI coach"
+          }
+        }
+      }
+    },
+    "coach.undo.conflict" : {
+      "comment" : "Coach chat: an undo failed because the object was changed since.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das wurde inzwischen geändert und lässt sich hier nicht mehr rückgängig machen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This was changed since, so it can’t be undone here."
+          }
+        }
+      }
+    },
     "consent.ai_coach.text.2026-11-draft" : {
       "comment" : "DRAFT pending owner approval: AI coach consent text, version 2026-11-draft.",
       "localizations" : {

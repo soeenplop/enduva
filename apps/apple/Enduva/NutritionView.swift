@@ -15,6 +15,8 @@ struct NutritionView: View {
     var recognition: RecognitionCenter?
     /// The consent screen the hint opens; nil shows the hint without a link (fixtures).
     var consentScreen: (() -> AnyView)?
+    /// The coach chat (#86); nil hides the way to it.
+    var coach: (() -> AnyView)?
 
     @State private var adding: MealPick?
     @State private var editing: SyncItem<DiaryEntryData>?
@@ -47,6 +49,16 @@ struct NutritionView: View {
                     weightLabel
                 }
                 .accessibilityIdentifier("nutrition.weight.open")
+            }
+            if let coach {
+                ToolbarItem(placement: .primaryAction) {
+                    NavigationLink {
+                        coach()
+                    } label: {
+                        Label("coach.open", systemImage: "bubble.left.and.text.bubble.right")
+                    }
+                    .accessibilityIdentifier("coach.open")
+                }
             }
             if recognition != nil {
                 ToolbarItem(placement: .primaryAction) {
