@@ -11,6 +11,9 @@ struct MainView: View {
 
     @State private var tab = Tab.today
     @State private var result: ProfileResult?
+    /// Counts health-data consent changes (#516): a profile read that started before the latest one carries the old
+    /// masking of body data and is dropped.
+    @State private var consentChanges = 0
     let consents: ConsentsModel
     let healthSync: HealthSyncController
     @Environment(\.scenePhase) private var scenePhase
@@ -70,6 +73,7 @@ struct MainView: View {
         // Without the health-data consent the server hides body data such as the height (#516): a withdrawal hides it
         // at once, and the profile is read again whenever the consent changes.
         .onChange(of: consents.isGranted(.health_data)) { _, granted in
+            consentChanges += 1
             if !granted, case .loaded(var shown, let etag) = result {
                 shown.heightCm = nil
                 result = .loaded(shown, etag: etag)
@@ -182,24 +186,28 @@ struct MainView: View {
         await healthSync.loadActivities(auth: auth, consents: consents)
     }
 
-    /// Reads the profile again on the session current at the start; a stale or failed read keeps what is shown.
+    /// Reads the profile again on the session current at the start; a stale or failed read keeps what is shown, and so
+    /// does one that started before the latest health-data consent change (that change reads it again).
     private func reloadProfile() async {
         let session = auth.sessionId
+        let changes = consentChanges
         let loaded = await auth.loadProfile(forSession: session)
-        guard auth.isSessionActive(session), case .loaded = loaded else { return }
+        guard auth.isSessionActive(session), changes == consentChanges, case .loaded = loaded else { return }
         result = loaded
     }
 
     /// Loads the profile and consents bound to the session current at the start; a stale result is dropped.
     private func load() async {
         let session = auth.sessionId
+        let changes = consentChanges
         guard
             let loaded = await healthSync.loadAccount(
                 auth: auth, consents: consents, loadProfile: { await auth.loadProfile(forSession: $0) },
                 loadConsents: { await consents.load() }),
             auth.isSessionActive(session)
         else { return }
-        result = loaded
+        // A profile read before the latest health-data consent change may show body data the consent now hides.
+        if case .loaded = loaded, changes != consentChanges { await reloadProfile() } else { result = loaded }
         if healthSync.accountId != nil {
             await healthSync.loadActivities(auth: auth, consents: consents)
         }
