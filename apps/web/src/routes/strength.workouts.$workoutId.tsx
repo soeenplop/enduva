@@ -2,6 +2,8 @@ import type { Workout, WorkoutExercise } from '@enduva/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
+import { AnalysisCard } from '../activities/AnalysisCard';
+import { requestWorkoutAnalysis } from '../activities/analysis.functions';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { card, secondaryButton } from '../components/form';
 import { Icon } from '../components/icons';
@@ -10,7 +12,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { HealthConsentNotice } from '../strength/HealthConsentNotice';
 import { setKindName } from '../strength/labels';
-import { exerciseQuery, leaveOnSessionError, settle, workoutQuery } from '../strength/queries';
+import { exerciseQuery, leaveOnSessionError, settle, workoutAnalysisQuery, workoutQuery } from '../strength/queries';
 import { dangerButton } from '../strength/ui';
 import {
   formatKg,
@@ -26,7 +28,10 @@ export const Route = createFileRoute('/strength/workouts/$workoutId')({
   component: WorkoutPage,
 });
 
-/** One workout: its exercises with every set, volume and estimated 1RM per exercise, and the total volume. */
+/**
+ * One workout: its exercises with every set, volume and estimated 1RM per exercise, the total volume, and the AI
+ * analysis (#520).
+ */
 function WorkoutPage() {
   const { userId } = Route.useRouteContext();
   const { workoutId } = Route.useParams();
@@ -73,6 +78,11 @@ function WorkoutPage() {
           ))}
         </dl>
         {workout.notes !== null && <p className={`${box} p-4 whitespace-pre-line`}>{workout.notes}</p>}
+        <AnalysisCard
+          query={workoutAnalysisQuery(userId, workout.id)}
+          request={() => requestWorkoutAnalysis({ data: { userId, workoutId: workout.id } })}
+          path={`/strength/workouts/${workout.id}`}
+        />
         {workout.exercises.map((exercise, index) => (
           <ExerciseCard key={exercise.id} userId={userId} exercise={exercise} superset={supersetOf(workout, index)} />
         ))}

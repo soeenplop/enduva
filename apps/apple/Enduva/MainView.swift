@@ -36,7 +36,9 @@ struct MainView: View {
                                     consents: consents
                                 ).id(session))
                         },
-                        strength: healthSync.strength.map { model in { AnyView(StrengthView(model: model)) } },
+                        strength: healthSync.strength.map { model in
+                            { AnyView(StrengthView(model: model, analysis: workoutAnalysisRequests)) }
+                        },
                         healthImport: { HealthImportView(auth: auth, consents: consents, healthSync: healthSync) })
                 }
                 .id(auth.sessionId)
@@ -118,11 +120,28 @@ struct MainView: View {
             consents: consents)
     }
 
+    /// A finished workout's AI analysis (#520), read and requested like the activity's.
+    private var workoutAnalysisRequests: ActivityAnalysisCard.Requests {
+        ActivityAnalysisCard.Requests(
+            fetch: { id in try await onWorkoutAnalysisSession { try await $0.analysis(workoutId: id) } },
+            regenerate: { id in try await onWorkoutAnalysisSession { try await $0.regenerate(workoutId: id) } },
+            consents: consents)
+    }
+
     private func onAnalysisSession(
         _ request: (APIActivityAnalysisSource) async throws -> ActivityAnalysisStatus
     ) async throws -> ActivityAnalysisStatus {
         let session = auth.sessionId
         let result = try await request(APIActivityAnalysisSource(client: auth.sessionClient(forSession: session)))
+        guard auth.isSessionActive(session) else { throw CancellationError() }
+        return result
+    }
+
+    private func onWorkoutAnalysisSession(
+        _ request: (APIWorkoutAnalysisSource) async throws -> ActivityAnalysisStatus
+    ) async throws -> ActivityAnalysisStatus {
+        let session = auth.sessionId
+        let result = try await request(APIWorkoutAnalysisSource(client: auth.sessionClient(forSession: session)))
         guard auth.isSessionActive(session) else { throw CancellationError() }
         return result
     }
