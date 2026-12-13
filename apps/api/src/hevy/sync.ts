@@ -11,6 +11,7 @@ import { sql } from 'drizzle-orm';
 import { removeWorkoutAnalysis } from '../ai/training/workout-analysis.js';
 import { withHealthDataConsent } from '../consent/consent.js';
 import { tombstoneChildren } from '../strength/entities.js';
+import { refreshCompletion } from '../plans/completion.js';
 import { refreshWorkoutLoad } from '../training-load/workout-load.js';
 import {
   HevyApi,
@@ -309,6 +310,7 @@ export async function upsertWorkout(
   }
   await record(workoutId);
   await refreshWorkoutLoad(tx, workoutId);
+  await refreshCompletion(tx, { kind: 'workout', id: workoutId }, known === undefined);
 }
 
 /** Tombstones the Enduva workout of a Hevy workout deleted in Hevy, with its exercises and sets. */
@@ -326,6 +328,7 @@ export async function deleteWorkout(tx: Transaction, hevyWorkoutId: string): Pro
   await tombstoneChildren(tx, { workoutId });
   await removeWorkoutAnalysis(tx, workoutId);
   await refreshWorkoutLoad(tx, workoutId);
+  await refreshCompletion(tx, { kind: 'workout', id: workoutId }, false);
 }
 
 /** A Hevy exercise template by id; undefined when Hevy has none (a deleted custom exercise). */

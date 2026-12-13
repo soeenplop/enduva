@@ -677,15 +677,29 @@
     {
       "idx": 96,
       "version": "7",
-      "when": 1797094558083,
-      "tag": "20261212165558_nutrition_goals_legacy_reconcile",
+      "when": 1797077462358,
+      "tag": "20261212121102_training_plans",
       "breakpoints": true
     },
     {
       "idx": 97,
       "version": "7",
-      "when": 1797094568204,
-      "tag": "20261212165608_nutrition_goals_dynamic_mode_nullable",
+      "when": 1797077465716,
+      "tag": "20261212121105_training_plans_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1797128879442,
+      "tag": "20261213022759_nutrition_goals_legacy_reconcile",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1797128880359,
+      "tag": "20261213022800_nutrition_goals_dynamic_mode_nullable",
       "breakpoints": true
     }
   ]

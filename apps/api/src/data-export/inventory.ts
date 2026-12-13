@@ -61,6 +61,9 @@ export const EXPORTED_TABLES = [
   'daily_active_energy',
   // Medication periods (#488): special-category health data, exported in full.
   'medication_periods',
+  // Training plans (task 4.1) with their sessions and completion links.
+  'training_plans',
+  'planned_sessions',
   // The Hevy connection's state (#293); the key and the webhook token hash are omitted below.
   'hevy_connections',
   // Which Enduva workout, routine and exercise each Hevy workout, routine and exercise template became.

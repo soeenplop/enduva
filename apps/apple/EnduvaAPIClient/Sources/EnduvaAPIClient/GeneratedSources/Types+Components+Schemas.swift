@@ -770,6 +770,1045 @@ extension Components {
             case fixed = "fixed"
             case percent = "percent"
         }
+        /// - Remark: Generated from `#/components/schemas/PlanCreate`.
+        public struct PlanCreate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PlanCreate/name`.
+            public var name: Swift.String
+            /// The goal in the user’s own words
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanCreate/goal`.
+            public var goal: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlanCreate/focus`.
+            public var focus: Components.Schemas.PlanFocus
+            /// - Remark: Generated from `#/components/schemas/PlanCreate/startDate`.
+            public var startDate: Swift.String
+            /// The last day, inclusive; at most 366 days in all
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanCreate/endDate`.
+            public var endDate: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PlanCreate/sessions`.
+            public var sessions: [Components.Schemas.PlannedSessionData]?
+            /// Creates a new `PlanCreate`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - goal: The goal in the user’s own words
+            ///   - focus:
+            ///   - startDate:
+            ///   - endDate: The last day, inclusive; at most 366 days in all
+            ///   - sessions:
+            public init(
+                name: Swift.String,
+                goal: Swift.String? = nil,
+                focus: Components.Schemas.PlanFocus,
+                startDate: Swift.String,
+                endDate: Swift.String,
+                sessions: [Components.Schemas.PlannedSessionData]? = nil
+            ) {
+                self.name = name
+                self.goal = goal
+                self.focus = focus
+                self.startDate = startDate
+                self.endDate = endDate
+                self.sessions = sessions
+            }
+            public enum CodingKeys: String, CodingKey {
+                case name
+                case goal
+                case focus
+                case startDate
+                case endDate
+                case sessions
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.name = try container.decode(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self.goal = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .goal
+                )
+                self.focus = try container.decode(
+                    Components.Schemas.PlanFocus.self,
+                    forKey: .focus
+                )
+                self.startDate = try container.decode(
+                    Swift.String.self,
+                    forKey: .startDate
+                )
+                self.endDate = try container.decode(
+                    Swift.String.self,
+                    forKey: .endDate
+                )
+                self.sessions = try container.decodeIfPresent(
+                    [Components.Schemas.PlannedSessionData].self,
+                    forKey: .sessions
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "name",
+                    "goal",
+                    "focus",
+                    "startDate",
+                    "endDate",
+                    "sessions"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PlanFocus`.
+        @frozen public enum PlanFocus: String, Codable, Hashable, Sendable, CaseIterable {
+            case endurance = "endurance"
+            case strength = "strength"
+            case hybrid = "hybrid"
+        }
+        /// - Remark: Generated from `#/components/schemas/PlannedSessionData`.
+        public struct PlannedSessionData: Codable, Hashable, Sendable {
+            /// The local day it is planned for
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionData/date`.
+            public var date: Swift.String
+            /// Order among the sessions of one day
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionData/sortOrder`.
+            public var sortOrder: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionData/title`.
+            public var title: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionData/notes`.
+            public var notes: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionData/targets`.
+            public var targets: Components.Schemas.SessionTargets?
+            /// The routine of a strength session (an Enduva routine, also one imported from Hevy)
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionData/routineId`.
+            public var routineId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionData/kind`.
+            public var kind: Components.Schemas.PlannedSessionKind
+            /// The sport of an endurance session; null otherwise
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionData/sport`.
+            @frozen public enum sportPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case run = "run"
+                case ride = "ride"
+                case hike = "hike"
+                case swim_pool = "swim_pool"
+                case swim_open_water = "swim_open_water"
+                case _empty = ""
+            }
+            /// The sport of an endurance session; null otherwise
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionData/sport`.
+            public var sport: Components.Schemas.PlannedSessionData.sportPayload?
+            /// Creates a new `PlannedSessionData`.
+            ///
+            /// - Parameters:
+            ///   - date: The local day it is planned for
+            ///   - sortOrder: Order among the sessions of one day
+            ///   - title:
+            ///   - notes:
+            ///   - targets:
+            ///   - routineId: The routine of a strength session (an Enduva routine, also one imported from Hevy)
+            ///   - kind:
+            ///   - sport: The sport of an endurance session; null otherwise
+            public init(
+                date: Swift.String,
+                sortOrder: Swift.Int? = nil,
+                title: Swift.String? = nil,
+                notes: Swift.String? = nil,
+                targets: Components.Schemas.SessionTargets? = nil,
+                routineId: Swift.String? = nil,
+                kind: Components.Schemas.PlannedSessionKind,
+                sport: Components.Schemas.PlannedSessionData.sportPayload? = nil
+            ) {
+                self.date = date
+                self.sortOrder = sortOrder
+                self.title = title
+                self.notes = notes
+                self.targets = targets
+                self.routineId = routineId
+                self.kind = kind
+                self.sport = sport
+            }
+            public enum CodingKeys: String, CodingKey {
+                case date
+                case sortOrder
+                case title
+                case notes
+                case targets
+                case routineId
+                case kind
+                case sport
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.date = try container.decode(
+                    Swift.String.self,
+                    forKey: .date
+                )
+                self.sortOrder = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .sortOrder
+                )
+                self.title = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .title
+                )
+                self.notes = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .notes
+                )
+                self.targets = try container.decodeIfPresent(
+                    Components.Schemas.SessionTargets.self,
+                    forKey: .targets
+                )
+                self.routineId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .routineId
+                )
+                self.kind = try container.decode(
+                    Components.Schemas.PlannedSessionKind.self,
+                    forKey: .kind
+                )
+                self.sport = try container.decodeIfPresent(
+                    Components.Schemas.PlannedSessionData.sportPayload.self,
+                    forKey: .sport
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "date",
+                    "sortOrder",
+                    "title",
+                    "notes",
+                    "targets",
+                    "routineId",
+                    "kind",
+                    "sport"
+                ])
+            }
+        }
+        /// What a session aims for; every field optional
+        ///
+        /// - Remark: Generated from `#/components/schemas/SessionTargets`.
+        public struct SessionTargets: Codable, Hashable, Sendable {
+            /// Planned duration of the whole session
+            ///
+            /// - Remark: Generated from `#/components/schemas/SessionTargets/durationS`.
+            public var durationS: Swift.Double?
+            /// Planned distance of the whole session
+            ///
+            /// - Remark: Generated from `#/components/schemas/SessionTargets/distanceM`.
+            public var distanceM: Swift.Double?
+            /// Planned heart-rate zone (1–5) of the whole session
+            ///
+            /// - Remark: Generated from `#/components/schemas/SessionTargets/zone`.
+            public var zone: Swift.Int?
+            /// A structured endurance workout: warm-up, interval blocks and cool-down, as WorkoutKit schedules it on the Watch (task 4.4)
+            ///
+            /// - Remark: Generated from `#/components/schemas/SessionTargets/workout`.
+            public struct workoutPayload: Codable, Hashable, Sendable {
+                /// A warm-up or cool-down step. Ends after `durationS` or `distanceM` (at most one); neither: open, ended by the athlete
+                ///
+                /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/warmup`.
+                public struct warmupPayload: Codable, Hashable, Sendable {
+                    /// The step ends after this time
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/warmup/durationS`.
+                    public var durationS: Swift.Double?
+                    /// The step ends after this distance
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/warmup/distanceM`.
+                    public var distanceM: Swift.Double?
+                    /// What the athlete aims for in a step: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/warmup/target`.
+                    public struct targetPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/warmup/target/metric`.
+                        @frozen public enum metricPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case heart_rate_zone = "heart_rate_zone"
+                            case heart_rate = "heart_rate"
+                            case speed = "speed"
+                            case cadence = "cadence"
+                            case power = "power"
+                        }
+                        /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/warmup/target/metric`.
+                        public var metric: Components.Schemas.SessionTargets.workoutPayload.warmupPayload.targetPayload.metricPayload
+                        /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/warmup/target/zone`.
+                        public var zone: Swift.Int?
+                        /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/warmup/target/min`.
+                        public var min: Swift.Double?
+                        /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/warmup/target/max`.
+                        public var max: Swift.Double?
+                        /// Creates a new `targetPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - metric:
+                        ///   - zone:
+                        ///   - min:
+                        ///   - max:
+                        public init(
+                            metric: Components.Schemas.SessionTargets.workoutPayload.warmupPayload.targetPayload.metricPayload,
+                            zone: Swift.Int? = nil,
+                            min: Swift.Double? = nil,
+                            max: Swift.Double? = nil
+                        ) {
+                            self.metric = metric
+                            self.zone = zone
+                            self.min = min
+                            self.max = max
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case metric
+                            case zone
+                            case min
+                            case max
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.metric = try container.decode(
+                                Components.Schemas.SessionTargets.workoutPayload.warmupPayload.targetPayload.metricPayload.self,
+                                forKey: .metric
+                            )
+                            self.zone = try container.decodeIfPresent(
+                                Swift.Int.self,
+                                forKey: .zone
+                            )
+                            self.min = try container.decodeIfPresent(
+                                Swift.Double.self,
+                                forKey: .min
+                            )
+                            self.max = try container.decodeIfPresent(
+                                Swift.Double.self,
+                                forKey: .max
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "metric",
+                                "zone",
+                                "min",
+                                "max"
+                            ])
+                        }
+                    }
+                    /// What the athlete aims for in a step: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/warmup/target`.
+                    public var target: Components.Schemas.SessionTargets.workoutPayload.warmupPayload.targetPayload?
+                    /// Creates a new `warmupPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - durationS: The step ends after this time
+                    ///   - distanceM: The step ends after this distance
+                    ///   - target: What the athlete aims for in a step: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                    public init(
+                        durationS: Swift.Double? = nil,
+                        distanceM: Swift.Double? = nil,
+                        target: Components.Schemas.SessionTargets.workoutPayload.warmupPayload.targetPayload? = nil
+                    ) {
+                        self.durationS = durationS
+                        self.distanceM = distanceM
+                        self.target = target
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case durationS
+                        case distanceM
+                        case target
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.durationS = try container.decodeIfPresent(
+                            Swift.Double.self,
+                            forKey: .durationS
+                        )
+                        self.distanceM = try container.decodeIfPresent(
+                            Swift.Double.self,
+                            forKey: .distanceM
+                        )
+                        self.target = try container.decodeIfPresent(
+                            Components.Schemas.SessionTargets.workoutPayload.warmupPayload.targetPayload.self,
+                            forKey: .target
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "durationS",
+                            "distanceM",
+                            "target"
+                        ])
+                    }
+                }
+                /// A warm-up or cool-down step. Ends after `durationS` or `distanceM` (at most one); neither: open, ended by the athlete
+                ///
+                /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/warmup`.
+                public var warmup: Components.Schemas.SessionTargets.workoutPayload.warmupPayload?
+                /// Steps repeated `iterations` times
+                ///
+                /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/blocksPayload`.
+                public struct blocksPayloadPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/blocksPayload/iterations`.
+                    public var iterations: Swift.Int
+                    /// A step of an interval block. Ends after `durationS` or `distanceM` (at most one); neither: open, ended by the athlete
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/blocksPayload/stepsPayload`.
+                    public struct stepsPayloadPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/blocksPayload/stepsPayload/purpose`.
+                        @frozen public enum purposePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case work = "work"
+                            case recovery = "recovery"
+                        }
+                        /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/blocksPayload/stepsPayload/purpose`.
+                        public var purpose: Components.Schemas.SessionTargets.workoutPayload.blocksPayloadPayload.stepsPayloadPayload.purposePayload
+                        /// The step ends after this time
+                        ///
+                        /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/blocksPayload/stepsPayload/durationS`.
+                        public var durationS: Swift.Double?
+                        /// The step ends after this distance
+                        ///
+                        /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/blocksPayload/stepsPayload/distanceM`.
+                        public var distanceM: Swift.Double?
+                        /// What the athlete aims for in a step: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                        ///
+                        /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/blocksPayload/stepsPayload/target`.
+                        public struct targetPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/blocksPayload/stepsPayload/target/metric`.
+                            @frozen public enum metricPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case heart_rate_zone = "heart_rate_zone"
+                                case heart_rate = "heart_rate"
+                                case speed = "speed"
+                                case cadence = "cadence"
+                                case power = "power"
+                            }
+                            /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/blocksPayload/stepsPayload/target/metric`.
+                            public var metric: Components.Schemas.SessionTargets.workoutPayload.blocksPayloadPayload.stepsPayloadPayload.targetPayload.metricPayload
+                            /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/blocksPayload/stepsPayload/target/zone`.
+                            public var zone: Swift.Int?
+                            /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/blocksPayload/stepsPayload/target/min`.
+                            public var min: Swift.Double?
+                            /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/blocksPayload/stepsPayload/target/max`.
+                            public var max: Swift.Double?
+                            /// Creates a new `targetPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - metric:
+                            ///   - zone:
+                            ///   - min:
+                            ///   - max:
+                            public init(
+                                metric: Components.Schemas.SessionTargets.workoutPayload.blocksPayloadPayload.stepsPayloadPayload.targetPayload.metricPayload,
+                                zone: Swift.Int? = nil,
+                                min: Swift.Double? = nil,
+                                max: Swift.Double? = nil
+                            ) {
+                                self.metric = metric
+                                self.zone = zone
+                                self.min = min
+                                self.max = max
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case metric
+                                case zone
+                                case min
+                                case max
+                            }
+                            public init(from decoder: any Swift.Decoder) throws {
+                                let container = try decoder.container(keyedBy: CodingKeys.self)
+                                self.metric = try container.decode(
+                                    Components.Schemas.SessionTargets.workoutPayload.blocksPayloadPayload.stepsPayloadPayload.targetPayload.metricPayload.self,
+                                    forKey: .metric
+                                )
+                                self.zone = try container.decodeIfPresent(
+                                    Swift.Int.self,
+                                    forKey: .zone
+                                )
+                                self.min = try container.decodeIfPresent(
+                                    Swift.Double.self,
+                                    forKey: .min
+                                )
+                                self.max = try container.decodeIfPresent(
+                                    Swift.Double.self,
+                                    forKey: .max
+                                )
+                                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                    "metric",
+                                    "zone",
+                                    "min",
+                                    "max"
+                                ])
+                            }
+                        }
+                        /// What the athlete aims for in a step: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                        ///
+                        /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/blocksPayload/stepsPayload/target`.
+                        public var target: Components.Schemas.SessionTargets.workoutPayload.blocksPayloadPayload.stepsPayloadPayload.targetPayload?
+                        /// Creates a new `stepsPayloadPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - purpose:
+                        ///   - durationS: The step ends after this time
+                        ///   - distanceM: The step ends after this distance
+                        ///   - target: What the athlete aims for in a step: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                        public init(
+                            purpose: Components.Schemas.SessionTargets.workoutPayload.blocksPayloadPayload.stepsPayloadPayload.purposePayload,
+                            durationS: Swift.Double? = nil,
+                            distanceM: Swift.Double? = nil,
+                            target: Components.Schemas.SessionTargets.workoutPayload.blocksPayloadPayload.stepsPayloadPayload.targetPayload? = nil
+                        ) {
+                            self.purpose = purpose
+                            self.durationS = durationS
+                            self.distanceM = distanceM
+                            self.target = target
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case purpose
+                            case durationS
+                            case distanceM
+                            case target
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.purpose = try container.decode(
+                                Components.Schemas.SessionTargets.workoutPayload.blocksPayloadPayload.stepsPayloadPayload.purposePayload.self,
+                                forKey: .purpose
+                            )
+                            self.durationS = try container.decodeIfPresent(
+                                Swift.Double.self,
+                                forKey: .durationS
+                            )
+                            self.distanceM = try container.decodeIfPresent(
+                                Swift.Double.self,
+                                forKey: .distanceM
+                            )
+                            self.target = try container.decodeIfPresent(
+                                Components.Schemas.SessionTargets.workoutPayload.blocksPayloadPayload.stepsPayloadPayload.targetPayload.self,
+                                forKey: .target
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "purpose",
+                                "durationS",
+                                "distanceM",
+                                "target"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/blocksPayload/steps`.
+                    public typealias stepsPayload = [Components.Schemas.SessionTargets.workoutPayload.blocksPayloadPayload.stepsPayloadPayload]
+                    /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/blocksPayload/steps`.
+                    public var steps: Components.Schemas.SessionTargets.workoutPayload.blocksPayloadPayload.stepsPayload
+                    /// Creates a new `blocksPayloadPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - iterations:
+                    ///   - steps:
+                    public init(
+                        iterations: Swift.Int,
+                        steps: Components.Schemas.SessionTargets.workoutPayload.blocksPayloadPayload.stepsPayload
+                    ) {
+                        self.iterations = iterations
+                        self.steps = steps
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case iterations
+                        case steps
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.iterations = try container.decode(
+                            Swift.Int.self,
+                            forKey: .iterations
+                        )
+                        self.steps = try container.decode(
+                            Components.Schemas.SessionTargets.workoutPayload.blocksPayloadPayload.stepsPayload.self,
+                            forKey: .steps
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "iterations",
+                            "steps"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/blocks`.
+                public typealias blocksPayload = [Components.Schemas.SessionTargets.workoutPayload.blocksPayloadPayload]
+                /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/blocks`.
+                public var blocks: Components.Schemas.SessionTargets.workoutPayload.blocksPayload
+                /// A warm-up or cool-down step. Ends after `durationS` or `distanceM` (at most one); neither: open, ended by the athlete
+                ///
+                /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/cooldown`.
+                public struct cooldownPayload: Codable, Hashable, Sendable {
+                    /// The step ends after this time
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/cooldown/durationS`.
+                    public var durationS: Swift.Double?
+                    /// The step ends after this distance
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/cooldown/distanceM`.
+                    public var distanceM: Swift.Double?
+                    /// What the athlete aims for in a step: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/cooldown/target`.
+                    public struct targetPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/cooldown/target/metric`.
+                        @frozen public enum metricPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case heart_rate_zone = "heart_rate_zone"
+                            case heart_rate = "heart_rate"
+                            case speed = "speed"
+                            case cadence = "cadence"
+                            case power = "power"
+                        }
+                        /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/cooldown/target/metric`.
+                        public var metric: Components.Schemas.SessionTargets.workoutPayload.cooldownPayload.targetPayload.metricPayload
+                        /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/cooldown/target/zone`.
+                        public var zone: Swift.Int?
+                        /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/cooldown/target/min`.
+                        public var min: Swift.Double?
+                        /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/cooldown/target/max`.
+                        public var max: Swift.Double?
+                        /// Creates a new `targetPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - metric:
+                        ///   - zone:
+                        ///   - min:
+                        ///   - max:
+                        public init(
+                            metric: Components.Schemas.SessionTargets.workoutPayload.cooldownPayload.targetPayload.metricPayload,
+                            zone: Swift.Int? = nil,
+                            min: Swift.Double? = nil,
+                            max: Swift.Double? = nil
+                        ) {
+                            self.metric = metric
+                            self.zone = zone
+                            self.min = min
+                            self.max = max
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case metric
+                            case zone
+                            case min
+                            case max
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.metric = try container.decode(
+                                Components.Schemas.SessionTargets.workoutPayload.cooldownPayload.targetPayload.metricPayload.self,
+                                forKey: .metric
+                            )
+                            self.zone = try container.decodeIfPresent(
+                                Swift.Int.self,
+                                forKey: .zone
+                            )
+                            self.min = try container.decodeIfPresent(
+                                Swift.Double.self,
+                                forKey: .min
+                            )
+                            self.max = try container.decodeIfPresent(
+                                Swift.Double.self,
+                                forKey: .max
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "metric",
+                                "zone",
+                                "min",
+                                "max"
+                            ])
+                        }
+                    }
+                    /// What the athlete aims for in a step: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/cooldown/target`.
+                    public var target: Components.Schemas.SessionTargets.workoutPayload.cooldownPayload.targetPayload?
+                    /// Creates a new `cooldownPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - durationS: The step ends after this time
+                    ///   - distanceM: The step ends after this distance
+                    ///   - target: What the athlete aims for in a step: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                    public init(
+                        durationS: Swift.Double? = nil,
+                        distanceM: Swift.Double? = nil,
+                        target: Components.Schemas.SessionTargets.workoutPayload.cooldownPayload.targetPayload? = nil
+                    ) {
+                        self.durationS = durationS
+                        self.distanceM = distanceM
+                        self.target = target
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case durationS
+                        case distanceM
+                        case target
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.durationS = try container.decodeIfPresent(
+                            Swift.Double.self,
+                            forKey: .durationS
+                        )
+                        self.distanceM = try container.decodeIfPresent(
+                            Swift.Double.self,
+                            forKey: .distanceM
+                        )
+                        self.target = try container.decodeIfPresent(
+                            Components.Schemas.SessionTargets.workoutPayload.cooldownPayload.targetPayload.self,
+                            forKey: .target
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "durationS",
+                            "distanceM",
+                            "target"
+                        ])
+                    }
+                }
+                /// A warm-up or cool-down step. Ends after `durationS` or `distanceM` (at most one); neither: open, ended by the athlete
+                ///
+                /// - Remark: Generated from `#/components/schemas/SessionTargets/workout/cooldown`.
+                public var cooldown: Components.Schemas.SessionTargets.workoutPayload.cooldownPayload?
+                /// Creates a new `workoutPayload`.
+                ///
+                /// - Parameters:
+                ///   - warmup: A warm-up or cool-down step. Ends after `durationS` or `distanceM` (at most one); neither: open, ended by the athlete
+                ///   - blocks:
+                ///   - cooldown: A warm-up or cool-down step. Ends after `durationS` or `distanceM` (at most one); neither: open, ended by the athlete
+                public init(
+                    warmup: Components.Schemas.SessionTargets.workoutPayload.warmupPayload? = nil,
+                    blocks: Components.Schemas.SessionTargets.workoutPayload.blocksPayload,
+                    cooldown: Components.Schemas.SessionTargets.workoutPayload.cooldownPayload? = nil
+                ) {
+                    self.warmup = warmup
+                    self.blocks = blocks
+                    self.cooldown = cooldown
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case warmup
+                    case blocks
+                    case cooldown
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.warmup = try container.decodeIfPresent(
+                        Components.Schemas.SessionTargets.workoutPayload.warmupPayload.self,
+                        forKey: .warmup
+                    )
+                    self.blocks = try container.decode(
+                        Components.Schemas.SessionTargets.workoutPayload.blocksPayload.self,
+                        forKey: .blocks
+                    )
+                    self.cooldown = try container.decodeIfPresent(
+                        Components.Schemas.SessionTargets.workoutPayload.cooldownPayload.self,
+                        forKey: .cooldown
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "warmup",
+                        "blocks",
+                        "cooldown"
+                    ])
+                }
+            }
+            /// A structured endurance workout: warm-up, interval blocks and cool-down, as WorkoutKit schedules it on the Watch (task 4.4)
+            ///
+            /// - Remark: Generated from `#/components/schemas/SessionTargets/workout`.
+            public var workout: Components.Schemas.SessionTargets.workoutPayload?
+            /// Creates a new `SessionTargets`.
+            ///
+            /// - Parameters:
+            ///   - durationS: Planned duration of the whole session
+            ///   - distanceM: Planned distance of the whole session
+            ///   - zone: Planned heart-rate zone (1–5) of the whole session
+            ///   - workout: A structured endurance workout: warm-up, interval blocks and cool-down, as WorkoutKit schedules it on the Watch (task 4.4)
+            public init(
+                durationS: Swift.Double? = nil,
+                distanceM: Swift.Double? = nil,
+                zone: Swift.Int? = nil,
+                workout: Components.Schemas.SessionTargets.workoutPayload? = nil
+            ) {
+                self.durationS = durationS
+                self.distanceM = distanceM
+                self.zone = zone
+                self.workout = workout
+            }
+            public enum CodingKeys: String, CodingKey {
+                case durationS
+                case distanceM
+                case zone
+                case workout
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.durationS = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .durationS
+                )
+                self.distanceM = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .distanceM
+                )
+                self.zone = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .zone
+                )
+                self.workout = try container.decodeIfPresent(
+                    Components.Schemas.SessionTargets.workoutPayload.self,
+                    forKey: .workout
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "durationS",
+                    "distanceM",
+                    "zone",
+                    "workout"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PlannedSessionKind`.
+        @frozen public enum PlannedSessionKind: String, Codable, Hashable, Sendable, CaseIterable {
+            case endurance = "endurance"
+            case strength = "strength"
+            case rest = "rest"
+        }
+        /// - Remark: Generated from `#/components/schemas/PlanUpdate`.
+        public struct PlanUpdate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PlanUpdate/name`.
+            public var name: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlanUpdate/goal`.
+            public var goal: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlanUpdate/focus`.
+            public var focus: Components.Schemas.PlanFocus?
+            /// - Remark: Generated from `#/components/schemas/PlanUpdate/status`.
+            public var status: Components.Schemas.PlanStatus?
+            /// - Remark: Generated from `#/components/schemas/PlanUpdate/startDate`.
+            public var startDate: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlanUpdate/endDate`.
+            public var endDate: Swift.String?
+            /// Creates a new `PlanUpdate`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - goal:
+            ///   - focus:
+            ///   - status:
+            ///   - startDate:
+            ///   - endDate:
+            public init(
+                name: Swift.String? = nil,
+                goal: Swift.String? = nil,
+                focus: Components.Schemas.PlanFocus? = nil,
+                status: Components.Schemas.PlanStatus? = nil,
+                startDate: Swift.String? = nil,
+                endDate: Swift.String? = nil
+            ) {
+                self.name = name
+                self.goal = goal
+                self.focus = focus
+                self.status = status
+                self.startDate = startDate
+                self.endDate = endDate
+            }
+            public enum CodingKeys: String, CodingKey {
+                case name
+                case goal
+                case focus
+                case status
+                case startDate
+                case endDate
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.name = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self.goal = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .goal
+                )
+                self.focus = try container.decodeIfPresent(
+                    Components.Schemas.PlanFocus.self,
+                    forKey: .focus
+                )
+                self.status = try container.decodeIfPresent(
+                    Components.Schemas.PlanStatus.self,
+                    forKey: .status
+                )
+                self.startDate = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .startDate
+                )
+                self.endDate = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .endDate
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "name",
+                    "goal",
+                    "focus",
+                    "status",
+                    "startDate",
+                    "endDate"
+                ])
+            }
+        }
+        /// Completion matching and the default session list use `active` plans only
+        ///
+        /// - Remark: Generated from `#/components/schemas/PlanStatus`.
+        @frozen public enum PlanStatus: String, Codable, Hashable, Sendable, CaseIterable {
+            case active = "active"
+            case completed = "completed"
+            case archived = "archived"
+        }
+        /// - Remark: Generated from `#/components/schemas/PlannedSessionUpdate`.
+        public struct PlannedSessionUpdate: Codable, Hashable, Sendable {
+            /// The local day it is planned for
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionUpdate/date`.
+            public var date: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionUpdate/sortOrder`.
+            public var sortOrder: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionUpdate/title`.
+            public var title: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionUpdate/notes`.
+            public var notes: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionUpdate/targets`.
+            public var targets: Components.Schemas.SessionTargets?
+            /// Endurance sessions only
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionUpdate/sport`.
+            public var sport: Components.Schemas.ActivitySport?
+            /// Strength sessions only
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionUpdate/routineId`.
+            public var routineId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionUpdate/status`.
+            @frozen public enum statusPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case planned = "planned"
+                case skipped = "skipped"
+                case done = "done"
+            }
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionUpdate/status`.
+            public var status: Components.Schemas.PlannedSessionUpdate.statusPayload?
+            /// Creates a new `PlannedSessionUpdate`.
+            ///
+            /// - Parameters:
+            ///   - date: The local day it is planned for
+            ///   - sortOrder:
+            ///   - title:
+            ///   - notes:
+            ///   - targets:
+            ///   - sport: Endurance sessions only
+            ///   - routineId: Strength sessions only
+            ///   - status:
+            public init(
+                date: Swift.String? = nil,
+                sortOrder: Swift.Int? = nil,
+                title: Swift.String? = nil,
+                notes: Swift.String? = nil,
+                targets: Components.Schemas.SessionTargets? = nil,
+                sport: Components.Schemas.ActivitySport? = nil,
+                routineId: Swift.String? = nil,
+                status: Components.Schemas.PlannedSessionUpdate.statusPayload? = nil
+            ) {
+                self.date = date
+                self.sortOrder = sortOrder
+                self.title = title
+                self.notes = notes
+                self.targets = targets
+                self.sport = sport
+                self.routineId = routineId
+                self.status = status
+            }
+            public enum CodingKeys: String, CodingKey {
+                case date
+                case sortOrder
+                case title
+                case notes
+                case targets
+                case sport
+                case routineId
+                case status
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.date = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .date
+                )
+                self.sortOrder = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .sortOrder
+                )
+                self.title = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .title
+                )
+                self.notes = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .notes
+                )
+                self.targets = try container.decodeIfPresent(
+                    Components.Schemas.SessionTargets.self,
+                    forKey: .targets
+                )
+                self.sport = try container.decodeIfPresent(
+                    Components.Schemas.ActivitySport.self,
+                    forKey: .sport
+                )
+                self.routineId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .routineId
+                )
+                self.status = try container.decodeIfPresent(
+                    Components.Schemas.PlannedSessionUpdate.statusPayload.self,
+                    forKey: .status
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "date",
+                    "sortOrder",
+                    "title",
+                    "notes",
+                    "targets",
+                    "sport",
+                    "routineId",
+                    "status"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivitySport`.
+        @frozen public enum ActivitySport: String, Codable, Hashable, Sendable, CaseIterable {
+            case run = "run"
+            case ride = "ride"
+            case hike = "hike"
+            case swim_pool = "swim_pool"
+            case swim_open_water = "swim_open_water"
+        }
+        /// - Remark: Generated from `#/components/schemas/PlannedSessionCompletion`.
+        public struct PlannedSessionCompletion: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionCompletion/activityId`.
+            public var activityId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionCompletion/workoutId`.
+            public var workoutId: Swift.String?
+            /// Creates a new `PlannedSessionCompletion`.
+            ///
+            /// - Parameters:
+            ///   - activityId:
+            ///   - workoutId:
+            public init(
+                activityId: Swift.String? = nil,
+                workoutId: Swift.String? = nil
+            ) {
+                self.activityId = activityId
+                self.workoutId = workoutId
+            }
+            public enum CodingKeys: String, CodingKey {
+                case activityId
+                case workoutId
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.activityId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .activityId
+                )
+                self.workoutId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .workoutId
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "activityId",
+                    "workoutId"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/DailyActiveEnergyUpload`.
         public struct DailyActiveEnergyUpload: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/DailyActiveEnergyUpload/daysPayload`.
@@ -836,14 +1875,6 @@ extension Components {
                     "days"
                 ])
             }
-        }
-        /// - Remark: Generated from `#/components/schemas/ActivitySport`.
-        @frozen public enum ActivitySport: String, Codable, Hashable, Sendable, CaseIterable {
-            case run = "run"
-            case ride = "ride"
-            case hike = "hike"
-            case swim_pool = "swim_pool"
-            case swim_open_water = "swim_open_water"
         }
         /// - Remark: Generated from `#/components/schemas/ActivityUpdate`.
         public struct ActivityUpdate: Codable, Hashable, Sendable {
@@ -3064,7 +4095,7 @@ extension Components {
             public var title: Swift.String
             /// - Remark: Generated from `#/components/schemas/Problem/status`.
             public var status: Swift.Int
-            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, recognition_not_answerable, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
+            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, planned_session_limit, planned_session_completed, recognition_not_answerable, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
             ///
             /// - Remark: Generated from `#/components/schemas/Problem/code`.
             public var code: Swift.String
@@ -3076,7 +4107,7 @@ extension Components {
             ///   - _type: `about:blank`: `title` is the status phrase and `code` tells errors apart
             ///   - title:
             ///   - status:
-            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, recognition_not_answerable, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
+            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, planned_session_limit, planned_session_completed, recognition_not_answerable, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
             ///   - detail:
             public init(
                 _type: Swift.String,
@@ -4165,6 +5196,670 @@ extension Components {
                 case effectValue
                 case createdAt
                 case updatedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/TrainingPlanList`.
+        public struct TrainingPlanList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TrainingPlanList/items`.
+            public var items: [Components.Schemas.TrainingPlan]
+            /// Creates a new `TrainingPlanList`.
+            ///
+            /// - Parameters:
+            ///   - items:
+            public init(items: [Components.Schemas.TrainingPlan]) {
+                self.items = items
+            }
+            public enum CodingKeys: String, CodingKey {
+                case items
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/TrainingPlan`.
+        public struct TrainingPlan: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TrainingPlan/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrainingPlan/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrainingPlan/goal`.
+            public var goal: Swift.String?
+            /// Known values: `endurance`, `strength`, `hybrid`
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrainingPlan/focus`.
+            public var focus: Swift.String
+            /// Known values: `active`, `completed`, `archived`
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrainingPlan/status`.
+            public var status: Swift.String
+            /// Known values: `manual` (made by the user), `ai` (generated)
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrainingPlan/source`.
+            public var source: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrainingPlan/startDate`.
+            public var startDate: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrainingPlan/endDate`.
+            public var endDate: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrainingPlan/createdAt`.
+            public var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/TrainingPlan/updatedAt`.
+            public var updatedAt: Foundation.Date
+            /// Creates a new `TrainingPlan`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - name:
+            ///   - goal:
+            ///   - focus: Known values: `endurance`, `strength`, `hybrid`
+            ///   - status: Known values: `active`, `completed`, `archived`
+            ///   - source: Known values: `manual` (made by the user), `ai` (generated)
+            ///   - startDate:
+            ///   - endDate:
+            ///   - createdAt:
+            ///   - updatedAt:
+            public init(
+                id: Swift.String,
+                name: Swift.String,
+                goal: Swift.String? = nil,
+                focus: Swift.String,
+                status: Swift.String,
+                source: Swift.String,
+                startDate: Swift.String,
+                endDate: Swift.String,
+                createdAt: Foundation.Date,
+                updatedAt: Foundation.Date
+            ) {
+                self.id = id
+                self.name = name
+                self.goal = goal
+                self.focus = focus
+                self.status = status
+                self.source = source
+                self.startDate = startDate
+                self.endDate = endDate
+                self.createdAt = createdAt
+                self.updatedAt = updatedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case name
+                case goal
+                case focus
+                case status
+                case source
+                case startDate
+                case endDate
+                case createdAt
+                case updatedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail`.
+        public struct TrainingPlanDetail: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/goal`.
+            public var goal: Swift.String?
+            /// Known values: `endurance`, `strength`, `hybrid`
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/focus`.
+            public var focus: Swift.String
+            /// Known values: `active`, `completed`, `archived`
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/status`.
+            public var status: Swift.String
+            /// Known values: `manual` (made by the user), `ai` (generated)
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/source`.
+            public var source: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/startDate`.
+            public var startDate: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/endDate`.
+            public var endDate: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/createdAt`.
+            public var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/updatedAt`.
+            public var updatedAt: Foundation.Date
+            /// By day, then order
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/sessions`.
+            public var sessions: [Components.Schemas.PlannedSession]
+            /// Creates a new `TrainingPlanDetail`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - name:
+            ///   - goal:
+            ///   - focus: Known values: `endurance`, `strength`, `hybrid`
+            ///   - status: Known values: `active`, `completed`, `archived`
+            ///   - source: Known values: `manual` (made by the user), `ai` (generated)
+            ///   - startDate:
+            ///   - endDate:
+            ///   - createdAt:
+            ///   - updatedAt:
+            ///   - sessions: By day, then order
+            public init(
+                id: Swift.String,
+                name: Swift.String,
+                goal: Swift.String? = nil,
+                focus: Swift.String,
+                status: Swift.String,
+                source: Swift.String,
+                startDate: Swift.String,
+                endDate: Swift.String,
+                createdAt: Foundation.Date,
+                updatedAt: Foundation.Date,
+                sessions: [Components.Schemas.PlannedSession]
+            ) {
+                self.id = id
+                self.name = name
+                self.goal = goal
+                self.focus = focus
+                self.status = status
+                self.source = source
+                self.startDate = startDate
+                self.endDate = endDate
+                self.createdAt = createdAt
+                self.updatedAt = updatedAt
+                self.sessions = sessions
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case name
+                case goal
+                case focus
+                case status
+                case source
+                case startDate
+                case endDate
+                case createdAt
+                case updatedAt
+                case sessions
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PlannedSession`.
+        public struct PlannedSession: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PlannedSession/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PlannedSession/planId`.
+            public var planId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PlannedSession/date`.
+            public var date: Swift.String
+            /// The day it was planned for before its first move
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlannedSession/originalDate`.
+            public var originalDate: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlannedSession/sortOrder`.
+            public var sortOrder: Swift.Int
+            /// Known values: `endurance`, `strength`, `rest`
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlannedSession/kind`.
+            public var kind: Swift.String
+            /// An activity sport (`ActivitySport`) for endurance sessions
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlannedSession/sport`.
+            public var sport: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlannedSession/title`.
+            public var title: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlannedSession/notes`.
+            public var notes: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlannedSession/targets`.
+            public var targets: Components.Schemas.SessionTargetsView
+            /// - Remark: Generated from `#/components/schemas/PlannedSession/routineId`.
+            public var routineId: Swift.String?
+            /// Known values: `planned`, `moved` (moved to `date` and still to do), `done`, `skipped`. `planned` and `moved` are open
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlannedSession/status`.
+            public var status: Swift.String
+            /// The activity that completed it
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlannedSession/completedActivityId`.
+            public var completedActivityId: Swift.String?
+            /// The strength workout that completed it
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlannedSession/completedWorkoutId`.
+            public var completedWorkoutId: Swift.String?
+            /// How the activity or workout was linked: `auto` (completion matching when it was recorded) or `manual`; null without a link
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlannedSession/completionSource`.
+            public var completionSource: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlannedSession/createdAt`.
+            public var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/PlannedSession/updatedAt`.
+            public var updatedAt: Foundation.Date
+            /// Creates a new `PlannedSession`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - planId:
+            ///   - date:
+            ///   - originalDate: The day it was planned for before its first move
+            ///   - sortOrder:
+            ///   - kind: Known values: `endurance`, `strength`, `rest`
+            ///   - sport: An activity sport (`ActivitySport`) for endurance sessions
+            ///   - title:
+            ///   - notes:
+            ///   - targets:
+            ///   - routineId:
+            ///   - status: Known values: `planned`, `moved` (moved to `date` and still to do), `done`, `skipped`. `planned` and `moved` are open
+            ///   - completedActivityId: The activity that completed it
+            ///   - completedWorkoutId: The strength workout that completed it
+            ///   - completionSource: How the activity or workout was linked: `auto` (completion matching when it was recorded) or `manual`; null without a link
+            ///   - createdAt:
+            ///   - updatedAt:
+            public init(
+                id: Swift.String,
+                planId: Swift.String,
+                date: Swift.String,
+                originalDate: Swift.String? = nil,
+                sortOrder: Swift.Int,
+                kind: Swift.String,
+                sport: Swift.String? = nil,
+                title: Swift.String? = nil,
+                notes: Swift.String? = nil,
+                targets: Components.Schemas.SessionTargetsView,
+                routineId: Swift.String? = nil,
+                status: Swift.String,
+                completedActivityId: Swift.String? = nil,
+                completedWorkoutId: Swift.String? = nil,
+                completionSource: Swift.String? = nil,
+                createdAt: Foundation.Date,
+                updatedAt: Foundation.Date
+            ) {
+                self.id = id
+                self.planId = planId
+                self.date = date
+                self.originalDate = originalDate
+                self.sortOrder = sortOrder
+                self.kind = kind
+                self.sport = sport
+                self.title = title
+                self.notes = notes
+                self.targets = targets
+                self.routineId = routineId
+                self.status = status
+                self.completedActivityId = completedActivityId
+                self.completedWorkoutId = completedWorkoutId
+                self.completionSource = completionSource
+                self.createdAt = createdAt
+                self.updatedAt = updatedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case planId
+                case date
+                case originalDate
+                case sortOrder
+                case kind
+                case sport
+                case title
+                case notes
+                case targets
+                case routineId
+                case status
+                case completedActivityId
+                case completedWorkoutId
+                case completionSource
+                case createdAt
+                case updatedAt
+            }
+        }
+        /// What a session aims for
+        ///
+        /// - Remark: Generated from `#/components/schemas/SessionTargetsView`.
+        public struct SessionTargetsView: Codable, Hashable, Sendable {
+            /// Planned duration of the whole session
+            ///
+            /// - Remark: Generated from `#/components/schemas/SessionTargetsView/durationS`.
+            public var durationS: Swift.Double?
+            /// Planned distance of the whole session
+            ///
+            /// - Remark: Generated from `#/components/schemas/SessionTargetsView/distanceM`.
+            public var distanceM: Swift.Double?
+            /// Planned heart-rate zone (1–5) of the whole session
+            ///
+            /// - Remark: Generated from `#/components/schemas/SessionTargetsView/zone`.
+            public var zone: Swift.Int?
+            /// A structured endurance workout: warm-up, interval blocks and cool-down, as WorkoutKit schedules it on the Watch (task 4.4)
+            ///
+            /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout`.
+            public struct workoutPayload: Codable, Hashable, Sendable {
+                /// A warm-up or cool-down step. Ends after `durationS` or `distanceM` (at most one); neither: open, ended by the athlete
+                ///
+                /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/warmup`.
+                public struct warmupPayload: Codable, Hashable, Sendable {
+                    /// The step ends after this time
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/warmup/durationS`.
+                    public var durationS: Swift.Double?
+                    /// The step ends after this distance
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/warmup/distanceM`.
+                    public var distanceM: Swift.Double?
+                    /// What the athlete aims for in a step: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/warmup/target`.
+                    public struct targetPayload: Codable, Hashable, Sendable {
+                        /// Known values: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                        ///
+                        /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/warmup/target/metric`.
+                        public var metric: Swift.String
+                        /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/warmup/target/zone`.
+                        public var zone: Swift.Int?
+                        /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/warmup/target/min`.
+                        public var min: Swift.Double?
+                        /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/warmup/target/max`.
+                        public var max: Swift.Double?
+                        /// Creates a new `targetPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - metric: Known values: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                        ///   - zone:
+                        ///   - min:
+                        ///   - max:
+                        public init(
+                            metric: Swift.String,
+                            zone: Swift.Int? = nil,
+                            min: Swift.Double? = nil,
+                            max: Swift.Double? = nil
+                        ) {
+                            self.metric = metric
+                            self.zone = zone
+                            self.min = min
+                            self.max = max
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case metric
+                            case zone
+                            case min
+                            case max
+                        }
+                    }
+                    /// What the athlete aims for in a step: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/warmup/target`.
+                    public var target: Components.Schemas.SessionTargetsView.workoutPayload.warmupPayload.targetPayload?
+                    /// Creates a new `warmupPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - durationS: The step ends after this time
+                    ///   - distanceM: The step ends after this distance
+                    ///   - target: What the athlete aims for in a step: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                    public init(
+                        durationS: Swift.Double? = nil,
+                        distanceM: Swift.Double? = nil,
+                        target: Components.Schemas.SessionTargetsView.workoutPayload.warmupPayload.targetPayload? = nil
+                    ) {
+                        self.durationS = durationS
+                        self.distanceM = distanceM
+                        self.target = target
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case durationS
+                        case distanceM
+                        case target
+                    }
+                }
+                /// A warm-up or cool-down step. Ends after `durationS` or `distanceM` (at most one); neither: open, ended by the athlete
+                ///
+                /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/warmup`.
+                public var warmup: Components.Schemas.SessionTargetsView.workoutPayload.warmupPayload?
+                /// Steps repeated `iterations` times
+                ///
+                /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/blocksPayload`.
+                public struct blocksPayloadPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/blocksPayload/iterations`.
+                    public var iterations: Swift.Int
+                    /// A step of an interval block. Ends after `durationS` or `distanceM` (at most one); neither: open, ended by the athlete
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/blocksPayload/stepsPayload`.
+                    public struct stepsPayloadPayload: Codable, Hashable, Sendable {
+                        /// Known values: `work`, `recovery`
+                        ///
+                        /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/blocksPayload/stepsPayload/purpose`.
+                        public var purpose: Swift.String
+                        /// The step ends after this time
+                        ///
+                        /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/blocksPayload/stepsPayload/durationS`.
+                        public var durationS: Swift.Double?
+                        /// The step ends after this distance
+                        ///
+                        /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/blocksPayload/stepsPayload/distanceM`.
+                        public var distanceM: Swift.Double?
+                        /// What the athlete aims for in a step: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                        ///
+                        /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/blocksPayload/stepsPayload/target`.
+                        public struct targetPayload: Codable, Hashable, Sendable {
+                            /// Known values: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                            ///
+                            /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/blocksPayload/stepsPayload/target/metric`.
+                            public var metric: Swift.String
+                            /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/blocksPayload/stepsPayload/target/zone`.
+                            public var zone: Swift.Int?
+                            /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/blocksPayload/stepsPayload/target/min`.
+                            public var min: Swift.Double?
+                            /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/blocksPayload/stepsPayload/target/max`.
+                            public var max: Swift.Double?
+                            /// Creates a new `targetPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - metric: Known values: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                            ///   - zone:
+                            ///   - min:
+                            ///   - max:
+                            public init(
+                                metric: Swift.String,
+                                zone: Swift.Int? = nil,
+                                min: Swift.Double? = nil,
+                                max: Swift.Double? = nil
+                            ) {
+                                self.metric = metric
+                                self.zone = zone
+                                self.min = min
+                                self.max = max
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case metric
+                                case zone
+                                case min
+                                case max
+                            }
+                        }
+                        /// What the athlete aims for in a step: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                        ///
+                        /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/blocksPayload/stepsPayload/target`.
+                        public var target: Components.Schemas.SessionTargetsView.workoutPayload.blocksPayloadPayload.stepsPayloadPayload.targetPayload?
+                        /// Creates a new `stepsPayloadPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - purpose: Known values: `work`, `recovery`
+                        ///   - durationS: The step ends after this time
+                        ///   - distanceM: The step ends after this distance
+                        ///   - target: What the athlete aims for in a step: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                        public init(
+                            purpose: Swift.String,
+                            durationS: Swift.Double? = nil,
+                            distanceM: Swift.Double? = nil,
+                            target: Components.Schemas.SessionTargetsView.workoutPayload.blocksPayloadPayload.stepsPayloadPayload.targetPayload? = nil
+                        ) {
+                            self.purpose = purpose
+                            self.durationS = durationS
+                            self.distanceM = distanceM
+                            self.target = target
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case purpose
+                            case durationS
+                            case distanceM
+                            case target
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/blocksPayload/steps`.
+                    public typealias stepsPayload = [Components.Schemas.SessionTargetsView.workoutPayload.blocksPayloadPayload.stepsPayloadPayload]
+                    /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/blocksPayload/steps`.
+                    public var steps: Components.Schemas.SessionTargetsView.workoutPayload.blocksPayloadPayload.stepsPayload
+                    /// Creates a new `blocksPayloadPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - iterations:
+                    ///   - steps:
+                    public init(
+                        iterations: Swift.Int,
+                        steps: Components.Schemas.SessionTargetsView.workoutPayload.blocksPayloadPayload.stepsPayload
+                    ) {
+                        self.iterations = iterations
+                        self.steps = steps
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case iterations
+                        case steps
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/blocks`.
+                public typealias blocksPayload = [Components.Schemas.SessionTargetsView.workoutPayload.blocksPayloadPayload]
+                /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/blocks`.
+                public var blocks: Components.Schemas.SessionTargetsView.workoutPayload.blocksPayload
+                /// A warm-up or cool-down step. Ends after `durationS` or `distanceM` (at most one); neither: open, ended by the athlete
+                ///
+                /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/cooldown`.
+                public struct cooldownPayload: Codable, Hashable, Sendable {
+                    /// The step ends after this time
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/cooldown/durationS`.
+                    public var durationS: Swift.Double?
+                    /// The step ends after this distance
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/cooldown/distanceM`.
+                    public var distanceM: Swift.Double?
+                    /// What the athlete aims for in a step: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/cooldown/target`.
+                    public struct targetPayload: Codable, Hashable, Sendable {
+                        /// Known values: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                        ///
+                        /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/cooldown/target/metric`.
+                        public var metric: Swift.String
+                        /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/cooldown/target/zone`.
+                        public var zone: Swift.Int?
+                        /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/cooldown/target/min`.
+                        public var min: Swift.Double?
+                        /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/cooldown/target/max`.
+                        public var max: Swift.Double?
+                        /// Creates a new `targetPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - metric: Known values: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                        ///   - zone:
+                        ///   - min:
+                        ///   - max:
+                        public init(
+                            metric: Swift.String,
+                            zone: Swift.Int? = nil,
+                            min: Swift.Double? = nil,
+                            max: Swift.Double? = nil
+                        ) {
+                            self.metric = metric
+                            self.zone = zone
+                            self.min = min
+                            self.max = max
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case metric
+                            case zone
+                            case min
+                            case max
+                        }
+                    }
+                    /// What the athlete aims for in a step: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/cooldown/target`.
+                    public var target: Components.Schemas.SessionTargetsView.workoutPayload.cooldownPayload.targetPayload?
+                    /// Creates a new `cooldownPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - durationS: The step ends after this time
+                    ///   - distanceM: The step ends after this distance
+                    ///   - target: What the athlete aims for in a step: `heart_rate_zone` (`zone` 1–5), or a range from `min` to `max`: `heart_rate` (bpm), `speed` (m/s, a pace as a speed), `cadence` (steps or revolutions per minute), `power` (W)
+                    public init(
+                        durationS: Swift.Double? = nil,
+                        distanceM: Swift.Double? = nil,
+                        target: Components.Schemas.SessionTargetsView.workoutPayload.cooldownPayload.targetPayload? = nil
+                    ) {
+                        self.durationS = durationS
+                        self.distanceM = distanceM
+                        self.target = target
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case durationS
+                        case distanceM
+                        case target
+                    }
+                }
+                /// A warm-up or cool-down step. Ends after `durationS` or `distanceM` (at most one); neither: open, ended by the athlete
+                ///
+                /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout/cooldown`.
+                public var cooldown: Components.Schemas.SessionTargetsView.workoutPayload.cooldownPayload?
+                /// Creates a new `workoutPayload`.
+                ///
+                /// - Parameters:
+                ///   - warmup: A warm-up or cool-down step. Ends after `durationS` or `distanceM` (at most one); neither: open, ended by the athlete
+                ///   - blocks:
+                ///   - cooldown: A warm-up or cool-down step. Ends after `durationS` or `distanceM` (at most one); neither: open, ended by the athlete
+                public init(
+                    warmup: Components.Schemas.SessionTargetsView.workoutPayload.warmupPayload? = nil,
+                    blocks: Components.Schemas.SessionTargetsView.workoutPayload.blocksPayload,
+                    cooldown: Components.Schemas.SessionTargetsView.workoutPayload.cooldownPayload? = nil
+                ) {
+                    self.warmup = warmup
+                    self.blocks = blocks
+                    self.cooldown = cooldown
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case warmup
+                    case blocks
+                    case cooldown
+                }
+            }
+            /// A structured endurance workout: warm-up, interval blocks and cool-down, as WorkoutKit schedules it on the Watch (task 4.4)
+            ///
+            /// - Remark: Generated from `#/components/schemas/SessionTargetsView/workout`.
+            public var workout: Components.Schemas.SessionTargetsView.workoutPayload?
+            /// Creates a new `SessionTargetsView`.
+            ///
+            /// - Parameters:
+            ///   - durationS: Planned duration of the whole session
+            ///   - distanceM: Planned distance of the whole session
+            ///   - zone: Planned heart-rate zone (1–5) of the whole session
+            ///   - workout: A structured endurance workout: warm-up, interval blocks and cool-down, as WorkoutKit schedules it on the Watch (task 4.4)
+            public init(
+                durationS: Swift.Double? = nil,
+                distanceM: Swift.Double? = nil,
+                zone: Swift.Int? = nil,
+                workout: Components.Schemas.SessionTargetsView.workoutPayload? = nil
+            ) {
+                self.durationS = durationS
+                self.distanceM = distanceM
+                self.zone = zone
+                self.workout = workout
+            }
+            public enum CodingKeys: String, CodingKey {
+                case durationS
+                case distanceM
+                case zone
+                case workout
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PlannedSessionList`.
+        public struct PlannedSessionList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PlannedSessionList/items`.
+            public var items: [Components.Schemas.PlannedSession]
+            /// Creates a new `PlannedSessionList`.
+            ///
+            /// - Parameters:
+            ///   - items:
+            public init(items: [Components.Schemas.PlannedSession]) {
+                self.items = items
+            }
+            public enum CodingKeys: String, CodingKey {
+                case items
             }
         }
         /// - Remark: Generated from `#/components/schemas/NutritionTargets`.

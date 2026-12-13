@@ -1174,6 +1174,23 @@
         }
       }
     },
+    "analysis.none.workout" : {
+      "comment" : "Workout detail AI analysis: none requested yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dieses Workout gibt es noch keine KI-Analyse."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There’s no AI analysis for this workout yet."
+          }
+        }
+      }
+    },
     "analysis.notConfigured" : {
       "comment" : "AI analysis card: AI is switched off on the server.",
       "localizations" : {
@@ -7711,6 +7728,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add set"
+          }
+        }
+      }
+    },
+    "workout.detail.sets %lld" : {
+      "comment" : "Workout detail: sets done of one exercise.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Sätze"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sets"
           }
         }
       }
