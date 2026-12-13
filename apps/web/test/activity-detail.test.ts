@@ -9,6 +9,7 @@ import {
   buildSplitRows,
   clientPointToSvgX,
   nearestPointIndex,
+  metricRunLaps,
 } from '../src/activities/charts';
 import {
   formatCadence,
@@ -292,6 +293,34 @@ describe('charts and splits helpers', () => {
     expect(rows[1]!.isFastest).toBe(true);
     expect(rows[2]!.isFastest).toBe(false);
     expect(rows[2]!.barPercent).toBe(100);
+  });
+
+  it('keeps kilometre splits and manual markers when Watch mileage covers the same run', () => {
+    const lap = (startOffsetS: number, durationS: number, distanceM: number): Activity['laps'][number] => ({
+      index: 0,
+      kind: 'device_lap',
+      startOffsetS,
+      durationS,
+      distanceM,
+      avgHeartRate: null,
+      avgSpeedMps: null,
+    });
+    const sequence = (unit: number) =>
+      Array.from({ length: Math.ceil(10900 / unit) }, (_, i) => {
+        const distance = Math.min(unit, 10900 - i * unit);
+        return lap((i * unit) / 3, distance / 3, distance);
+      });
+    const km = sequence(1000);
+    const miles = sequence(1609.344);
+    const mixed = [...km, ...miles].sort((a, b) => a.startOffsetS - b.startOffsetS);
+    expect(mixed).toHaveLength(18);
+    const rows = buildLapRows(metricRunLaps(mixed));
+    expect(rows.map((row) => row.distanceM)).toEqual([...Array<number>(10).fill(1000), 900]);
+    expect(rows.at(-1)?.index).toBe(11);
+    const marker = lap(40, 20, 60);
+    expect(metricRunLaps([...mixed, marker])).toHaveLength(12);
+    expect(metricRunLaps(miles)).toEqual(miles);
+    expect(metricRunLaps(mixed.filter((item) => item !== miles[1]))).toHaveLength(17);
   });
 
   it('builds lap rows from device laps', () => {

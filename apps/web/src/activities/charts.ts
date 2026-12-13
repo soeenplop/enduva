@@ -317,6 +317,51 @@ export function buildSplitRows(splits: readonly SplitInput[]): SegmentRow[] {
   return attachSpeedBars(base, 800);
 }
 
+type Lap = Activity['laps'][number];
+
+/** Watch workouts can contain two simultaneous sequences, each with its own short final lap.
+ * Only hide the mile series when both cover the same interval and distance. Keep manual markers. */
+export function metricRunLaps(laps: readonly Lap[]): readonly Lap[] {
+  const end = (lap: Lap) => lap.startOffsetS + lap.durationS;
+  const series = (unit: number) => {
+    const chain: Lap[] = [];
+    let cursor = 0;
+    for (const lap of laps) {
+      if (lap.distanceM === null || lap.durationS <= 0 || Math.abs(lap.startOffsetS - cursor) > 2) continue;
+      if (Math.abs(lap.distanceM - unit) > 50) continue;
+      chain.push(lap);
+      cursor = end(lap);
+    }
+    return chain;
+  };
+  const km = series(1000);
+  const miles = series(1609.344);
+  if (km.length < 2 || miles.length < 2) return laps;
+  const finish = Math.max(...laps.map(end));
+  function complete(chain: Lap[], unit: number) {
+    const last = chain.at(-1);
+    if (!last) return false;
+    const cursor = end(last);
+    if (Math.abs(cursor - finish) <= 2) return true;
+    const tail = laps.find(
+      (lap) =>
+        Math.abs(lap.startOffsetS - cursor) <= 2 &&
+        Math.abs(end(lap) - finish) <= 2 &&
+        lap.distanceM !== null &&
+        lap.distanceM > 0 &&
+        lap.distanceM < unit,
+    );
+    if (!tail) return false;
+    chain.push(tail);
+    return true;
+  }
+  if (!complete(km, 1000) || !complete(miles, 1609.344)) return laps;
+  const total = (chain: Lap[]) => chain.reduce((sum, lap) => sum + (lap.distanceM ?? 0), 0);
+  if (Math.abs(total(km) - total(miles)) > 0.02 * total(km)) return laps;
+  const redundant = new Set(miles.filter((lap) => !km.includes(lap)));
+  return laps.filter((lap) => !redundant.has(lap)).map((lap, index) => ({ ...lap, index }));
+}
+
 /** Normalizes device/pool laps into table rows with relative speed bars and fastest highlight. */
 export function buildLapRows(laps: readonly Activity['laps'][number][]): SegmentRow[] {
   const base = laps.map((l) => {

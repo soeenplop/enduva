@@ -325,7 +325,7 @@
   "activity_metric_elevation_extra": "Elevation & cadence",
   "activity_metric_energy": "Energy",
   "activity_map_title": "Route map",
-  "activity_map_empty": "No GPS route was recorded for this activity.",
+  "activity_map_empty": "No GPS route is currently available for this activity.",
   "activity_map_fallback": "Interactive map tiles are unavailable right now. Showing route outline.",
   "activity_map_start": "Start",
   "activity_map_finish": "Finish",
