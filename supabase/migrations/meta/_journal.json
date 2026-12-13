@@ -764,6 +764,20 @@
       "when": 1797167139032,
       "tag": "20261213130539_auth_decoupling_security",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1797168647938,
+      "tag": "20261213133047_training_plan_generation",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1797168651220,
+      "tag": "20261213133051_training_plan_generation_grants",
+      "breakpoints": true
     }
   ]
 }

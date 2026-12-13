@@ -13,6 +13,7 @@ import { MockLanguageModelV4 } from 'ai/test';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { activityAnalysisPrompt } from '../src/ai/prompts/activity-analysis.js';
+import { AiOutputInvalid } from '../src/ai/run.js';
 import { analyse } from '../src/ai/training/analysis.js';
 import * as usage from '../src/ai/usage.js';
 import type { Storage } from '../src/storage/storage.js';
@@ -338,6 +339,47 @@ describe.skipIf(auth === undefined)('AI activity analysis (e2e, local Supabase)'
     expect(res.body).toMatchObject({ code: 'ai_quota_exceeded' });
     // An ingest past the quota queues nothing either.
     expect(await analysisOf(user, await push(user))).toEqual({ status: 'none' });
+  });
+
+  it('retries invalid output in the worker only while the quota has room for the second call', async () => {
+    /** A model that never answers with an analysis, counting its calls. */
+    const invalid = () =>
+      new MockLanguageModelV4({
+        modelId: 'fixture-model',
+        doGenerate: async () => ({
+          content: [{ type: 'text', text: 'no analysis' }],
+          finishReason: { unified: 'stop', raw: 'stop' },
+          usage: {
+            inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+            outputTokens: { total: 1, text: 1, reasoning: 0 },
+          },
+          warnings: [],
+        }),
+      });
+    const usedBefore = async (user: Session, calls: number) =>
+      admin.execute(
+        sql`insert into app.ai_usage (user_id, feature, prompt, model_id, input_tokens, output_tokens)
+            select ${user.userId}, 'activity_analysis', 'activity-analysis@1', 'fixture-model', 1, 1
+            from generate_series(1, ${calls})`,
+      );
+    const run = async (used: number) => {
+      const user = await newUser('health_data', 'ai_coach');
+      await usedBefore(user, used);
+      const id = await push(user);
+      expect(await analysisOf(user, id)).toMatchObject({ status: 'pending' });
+      const model = invalid();
+      const deps = { db: worker, models: fixtureModels(model), beforeRetry: usage.workerRetryWithinQuota(QUOTA) };
+      await expect(analyse(deps, user.userId, id)).rejects.toBeInstanceOf(AiOutputInvalid);
+      expect(await analysisOf(user, id)).toMatchObject({ status: 'failed' });
+      const { rows } = await admin.execute<{ n: number }>(
+        sql`select count(*)::int as n from app.ai_usage where user_id = ${user.userId}`,
+      );
+      return { sends: model.doGenerateCalls.length, calls: rows[0]!.n };
+    };
+    // The job holds the last of three calls: its invalid answer isn't retried.
+    expect(await run(QUOTA - 1)).toEqual({ sends: 1, calls: QUOTA });
+    // With room for both calls it is.
+    expect(await run(QUOTA - 2)).toEqual({ sends: 2, calls: QUOTA });
   });
 
   it('checks quota only after acquiring the user’s quota lock', async () => {

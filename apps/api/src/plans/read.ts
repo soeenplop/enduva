@@ -7,7 +7,8 @@ import { type SQL, sql } from 'drizzle-orm';
 const iso = (column: string) => sql.raw(`to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`);
 
 const planColumns = sql`p.id, p.name, p.goal, p.focus, p.status, p.source, p.start_date::text as "startDate",
-  p.end_date::text as "endDate", ${iso('p.created_at')} as "createdAt", ${iso('p.updated_at')} as "updatedAt"`;
+  p.end_date::text as "endDate", p.ai_prompt as "aiPrompt", p.ai_model as "aiModel",
+  ${iso('p.created_at')} as "createdAt", ${iso('p.updated_at')} as "updatedAt"`;
 
 /**
  * A session's columns over `s` and `o` (`orphanOf`). A session whose completing activity or workout is deleted or gone

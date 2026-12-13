@@ -3,9 +3,11 @@
 What each AI feature sends to the AI provider (OpenAI, T17), and when. Every call passes the egress gate
 (`apps/api/src/ai/egress.ts`): the account is active and the user has an active `health_data` consent **and** the
 feature's AI consent, re-checked right before the call. Calls ask OpenAI not to store them (`store: false`). Each
-successful run of the AI runner is recorded as one row in `app.ai_usage` (feature, prompt version, model, token
-counts; no content); when a retry succeeds, the row holds the tokens of both attempts. A run that fails (invalid
-output twice, or a provider error) may leave no row.
+call the AI runner sends is recorded as one row in `app.ai_usage` (feature, prompt version, model, token counts; no
+content), also when it fails (invalid output, a provider error or a timeout), so a retried run counts as two calls
+towards the daily quota. A retry is sent only while the quota has room for it: synchronous requests (routine and
+plan generation) re-check it and answer `ai_quota_exceeded`; worker jobs count their own queued slot once and, without
+room, end as `failed` without the retry.
 
 ## Post-activity analysis (task 1.9, #518, #520)
 
@@ -150,6 +152,21 @@ output twice, or a provider error) may leave no row.
 - **Not sent:** free text of any kind, custom exercises, existing routines, workout history, body data and any account
   or profile data.
 - **Stored:** nothing. The program is returned as unsaved routine drafts; the user saves the ones they keep.
+
+## Plan generation (task 4.2)
+
+- **Consent:** `health_data` + `ai_coach`.
+- **When:** only when the user asks for it (`POST /v1/ai/plan-generations`), within the daily AI quota and at most
+  10 requests per minute per client IP. The call runs synchronously in the request, through the same gate; an invalid
+  plan is generated once more if the quota still has room (two calls, each counted).
+- **Sent:** the user's language, their choices (focus, endurance sports, experience level, number of weeks, training
+  days per week, weekly hours), the weekday the plan starts on, the validation rules, and their goal in their own
+  words if they gave one (at most 300 characters).
+- **Not sent:** the start date, activity or workout history, existing plans or routines, body data and any account or
+  profile data.
+- **Stored:** a valid plan is saved as a training plan (source `ai`, with the goal, prompt version and model) with its
+  planned sessions; it is the user's to change or delete, removed with the account and included in the data export.
+  An invalid plan is never saved.
 
 ## Food recognition (task 3.8a)
 

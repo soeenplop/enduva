@@ -111,16 +111,15 @@ describe.skipIf(auth === undefined)('AI routine generation (e2e, local Supabase)
     expect((await generate(user)).body).toMatchObject({ code: 'ai_quota_exceeded' });
   });
 
-  it('charges a run whose output is invalid twice', async () => {
+  it('charges both calls of a run whose output is invalid twice', async () => {
     const user = await newUser('health_data', 'ai_coach');
     mode = 'invalid';
     try {
       const before = prompts.length;
-      // On the second instance, to stay within the per-IP throttle of the first.
-      expect((await generate(user, CHOICES, other)).body).toMatchObject({ code: 'ai_output_invalid' });
+      // On the second instance, to stay within the per-IP throttle of the first. Two calls use the quota of two.
       expect((await generate(user, CHOICES, other)).body).toMatchObject({ code: 'ai_output_invalid' });
       expect((await generate(user, CHOICES, other)).body).toMatchObject({ code: 'ai_quota_exceeded' });
-      expect(prompts.length - before).toBe(4);
+      expect(prompts.length - before).toBe(2);
     } finally {
       mode = 'valid';
     }
