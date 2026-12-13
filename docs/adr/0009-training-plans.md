@@ -74,9 +74,28 @@ only update the completion columns and status, and a restrictive policy keeps it
 writes is linked, or open without a link). Both tables are exported and
 go with the account through the profile cascade. Plans need no consent: they hold no health data themselves.
 
+### Generation (task 4.2)
+
+`POST /v1/ai/plan-generations` writes `source = 'ai'` plans with their prompt (`ai_prompt`, `<id>@<version>`) and model
+(`ai_model`); the database requires both exactly on `ai` plans. The model answers in weeks and days 1–7 of each week,
+so the server derives every date from the start date and the plan covers whole weeks. Before saving, the converted
+sessions must pass the session contract and `planViolations` (`packages/domain/src/plan/validation.ts`):
+
+- every session within the plan's range, every training session with a duration of at most 5 hours;
+- at most two training sessions a day, and no rest session next to training;
+- in every full week: at least one rest day, at most the chosen training days, and at most the weekly hours plus 10 %;
+- progression: no full week's planned time more than 10 % plus 30 minutes above the highest earlier week. Comparing
+  with the highest earlier week (not the previous one) lets a plan return to its level after a recovery week but not
+  jump past it.
+
+Load is the planned training time: it is the one measure every generated session has, and the training-load model
+(ADR-0006) needs thresholds the plan doesn't know. A failed check counts as invalid model output, so the runner
+generates once more and then answers `ai_output_invalid`; nothing invalid is saved. Days without training get a
+`rest` session, so the calendar shows rest days explicitly. Structured interval workouts and linking strength sessions
+to the user's routines are left to later tasks (4.4 and follow-ups).
+
 ## Consequences
 
-- 4.2 writes `source = 'ai'` plans through the same tables; generation metadata (model, prompt version) is its own
-  addition. 4.4 adds the WorkoutKit schedule id. 4.5 reads planned vs. done sessions and `targets`.
+- 4.2 writes `source = 'ai'` plans through the same tables, with their prompt and model (see Generation). 4.4 adds the WorkoutKit schedule id. 4.5 reads planned vs. done sessions and `targets`.
 - A restored activity (sync `restore`) isn't matched again; the user links it by hand. Accepted as rare.
 - A workout matches when it is created, also while still in progress (the Watch creates it at the start).

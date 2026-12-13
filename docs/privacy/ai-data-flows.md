@@ -151,6 +151,21 @@ output twice, or a provider error) may leave no row.
   or profile data.
 - **Stored:** nothing. The program is returned as unsaved routine drafts; the user saves the ones they keep.
 
+## Plan generation (task 4.2)
+
+- **Consent:** `health_data` + `ai_coach`.
+- **When:** only when the user asks for it (`POST /v1/ai/plan-generations`), within the daily AI quota and at most
+  10 requests per minute per client IP. The call runs synchronously in the request, through the same gate; an invalid
+  plan is generated once more (two calls, both counted).
+- **Sent:** the user's language, their choices (focus, endurance sports, experience level, number of weeks, training
+  days per week, weekly hours), the weekday the plan starts on, the validation rules, and their goal in their own
+  words if they gave one (at most 300 characters).
+- **Not sent:** the start date, activity or workout history, existing plans or routines, body data and any account or
+  profile data.
+- **Stored:** a valid plan is saved as a training plan (source `ai`, with the goal, prompt version and model) with its
+  planned sessions; it is the user's to change or delete, removed with the account and included in the data export.
+  An invalid plan is never saved.
+
 ## Food recognition (task 3.8a)
 
 - **Consent:** `health_data` + `ai_nutrition`.

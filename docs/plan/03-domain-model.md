@@ -118,7 +118,7 @@ Diary entries store a **nutrient snapshot**, so later changes to food data don't
 
 | Entity | Key fields |
 | --- | --- |
-| `training_plans` | name, goal (text), focus (`endurance`/`strength`/`hybrid`), status (`active`/`completed`/`archived`), source (`manual`/`ai`), start/end date. Generation metadata (model, prompt version) comes with 4.2 ([ADR-0009](../adr/0009-training-plans.md)) |
+| `training_plans` | name, goal (text), focus (`endurance`/`strength`/`hybrid`), status (`active`/`completed`/`archived`), source (`manual`/`ai`), start/end date. `ai_prompt`, `ai_model`: the prompt version and model of an `ai` plan (4.2, [ADR-0009](../adr/0009-training-plans.md)) |
 | `planned_sessions` | plan_id, date, original_date, sort_order, kind (`endurance`/`strength`/`rest`), sport, title, notes, targets (JSON: duration, distance, zone, structured workout of warm-up, interval blocks and cool-down) or routine_id, status (`planned`/`done`/`skipped`/`moved`), completed_activity_id / completed_workout_id, completion_source (`auto`/`manual`); workoutkit_scheduled_id comes with 4.4. Completion matching: ADR-0009 |
 | `coach_conversations`, `coach_messages` | user-deletable chat history, tool calls logged |
 
