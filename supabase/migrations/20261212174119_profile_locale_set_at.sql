@@ -1,0 +1,1 @@
+ALTER TABLE "app"."profiles" ADD COLUMN "locale_set_at" timestamp with time zone;
