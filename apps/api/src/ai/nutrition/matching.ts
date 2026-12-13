@@ -177,7 +177,7 @@ export function aiEstimate(item: UnmatchedItem): AiRecognitionMatch {
   };
 }
 
-async function matchingFoods(tx: Transaction, term: SearchTerm, locale: SQL, catalog: Database | undefined) {
+export async function matchingFoods(tx: Transaction, term: SearchTerm, locale: SQL, catalog: Database | undefined) {
   const custom = customFoodsSearch(term, locale);
   if (catalog === undefined) return searchScoredFoods(tx, term, locale, CANDIDATES, [custom]);
 

@@ -15343,6 +15343,429 @@
         }
       }
     },
+    "/v1/ai/coach/messages": {
+      "get": {
+        "operationId": "getCoachThread",
+        "summary": "The coach chat thread",
+        "description": "The newest 200 messages, oldest first, with the cards of the changes the coach made, and whether a message can be sent. Kept until the history or the account is deleted. Needs an active `health_data` consent.",
+        "responses": {
+          "200": {
+            "description": "The thread",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachThread"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "sendCoachMessage",
+        "summary": "Send a message to the coach",
+        "description": "The coach answers in the user’s language. With the AI nutrition consent it can read the diary, foods, recipes and dishes and change them: a change is saved at once and comes back as a card with an undo action. Synchronous: can take up to about a minute. Each model call of the turn counts towards the daily AI quota, also when the turn fails after reaching the model; a failed turn saves nothing else. One message per user at a time. Needs the `health_data` and the AI training/coach consent.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoachMessageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The message and the reply",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: empty or too long",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_coach` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited` (too many requests, a message of the user still being answered, or the server busy with others), or `ai_quota_exceeded`: today’s AI quota is used up",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable`, `auth_unavailable`, or `ai_unavailable`: AI is switched off",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteCoachThread",
+        "summary": "Delete the coach chat history",
+        "description": "Deletes every message and card. The changes the coach made stay; they can no longer be undone from the chat.",
+        "responses": {
+          "204": {
+            "description": "Deleted",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ai/coach/changes/{id}/undo": {
+      "post": {
+        "operationId": "undoCoachChange",
+        "summary": "Undo a change the coach made",
+        "description": "Restores every object the change touched to its state before it: a created one is deleted, a changed or deleted one restored. Refused if any of them was changed since (`coach_change_conflict`). Idempotent: undoing an undone change returns its card. Needs an active `health_data` consent.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The card, with `undoneAt`",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachCard"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: the id is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such change",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`coach_change_conflict`: an object was changed after the coach’s change",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/ai/nutrition/recognitions": {
       "post": {
         "operationId": "createAiRecognition",
@@ -20620,6 +21043,20 @@
         ],
         "additionalProperties": false
       },
+      "CoachMessageRequest": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
       "AiRecognitionCreate": {
         "type": "object",
         "properties": {
@@ -21498,7 +21935,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, planned_session_limit, planned_session_completed, recognition_not_answerable, dish_portion_exceeds_remainder, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable"
+            "description": "Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, planned_session_limit, planned_session_completed, recognition_not_answerable, dish_portion_exceeds_remainder, coach_change_conflict, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable"
           },
           "detail": {
             "type": "string"
@@ -26521,6 +26958,426 @@
           "to",
           "blocks",
           "dropped"
+        ]
+      },
+      "CoachThread": {
+        "type": "object",
+        "properties": {
+          "availability": {
+            "type": "string",
+            "description": "Whether a message can be sent: `available`, `not_configured` (AI is switched off on the server) or `ai_consent_required` (no active AI training/coach consent)"
+          },
+          "nutrition": {
+            "type": "boolean",
+            "description": "Whether the coach may read and change the diary, recipes and dishes (the AI nutrition consent)"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoachMessage"
+            },
+            "description": "The newest 200, oldest first"
+          }
+        },
+        "required": [
+          "availability",
+          "nutrition",
+          "messages"
+        ]
+      },
+      "CoachMessage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "role": {
+            "type": "string",
+            "description": "`user` or `assistant`"
+          },
+          "text": {
+            "type": "string",
+            "description": "Plain text; may be empty for an assistant message with cards"
+          },
+          "cards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoachCard"
+            },
+            "description": "The changes the coach made in this turn (assistant only)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "text",
+          "cards",
+          "createdAt"
+        ]
+      },
+      "CoachCard": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The change’s id: undo it with `POST /v1/ai/coach/changes/{id}/undo`"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Which payload is set: `meal`, `recipe` or `dish` for now; more kinds follow. Skip a card of a kind you don’t know"
+          },
+          "action": {
+            "type": "string",
+            "description": "`created`, `updated` or `deleted`"
+          },
+          "undoneAt": {
+            "description": "Set once the change was undone",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "meal": {
+            "$ref": "#/components/schemas/CoachMealCard"
+          },
+          "recipe": {
+            "$ref": "#/components/schemas/CoachRecipeCard"
+          },
+          "dish": {
+            "$ref": "#/components/schemas/CoachDishCard"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "action"
+        ],
+        "description": "An overview of an object the coach created, changed or removed, as the change left it. Links: `meal` to the diary day, `recipe` and `dish` to the object"
+      },
+      "CoachMealCard": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "meal": {
+            "type": "string",
+            "description": "`breakfast`, `lunch`, `dinner` or `snack`"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoachMealCardItem"
+            },
+            "description": "The meal’s entries after the change, and removed ones"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/CoachMacros"
+          }
+        },
+        "required": [
+          "date",
+          "meal",
+          "items",
+          "totals"
+        ],
+        "description": "A meal of the diary, as the change left it"
+      },
+      "CoachMealCardItem": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "amountUnit": {
+            "description": "`g` or `ml`",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "servingCount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "servingUnit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nutrients": {
+            "$ref": "#/components/schemas/CoachMacros"
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "Added or changed by this change"
+          },
+          "removed": {
+            "type": "boolean",
+            "description": "Removed by this change; not counted in the totals"
+          }
+        },
+        "required": [
+          "entryId",
+          "name",
+          "amount",
+          "amountUnit",
+          "servingCount",
+          "servingUnit",
+          "nutrients",
+          "changed",
+          "removed"
+        ]
+      },
+      "CoachMacros": {
+        "type": "object",
+        "properties": {
+          "energyKcal": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbohydrate": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "energyKcal",
+          "protein",
+          "carbohydrate",
+          "fat"
+        ],
+        "description": "Energy in kcal, macros in g; null where unknown"
+      },
+      "CoachRecipeCard": {
+        "type": "object",
+        "properties": {
+          "recipeId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "servings": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "totalGrams": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoachCardIngredient"
+            }
+          },
+          "nutrients": {
+            "additionalProperties": false,
+            "description": "The whole recipe’s totals",
+            "$ref": "#/components/schemas/CoachMacros"
+          }
+        },
+        "required": [
+          "recipeId",
+          "name",
+          "servings",
+          "totalGrams",
+          "ingredients",
+          "nutrients"
+        ]
+      },
+      "CoachCardIngredient": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "amountUnit": {
+            "type": "string"
+          },
+          "energyKcal": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "amount",
+          "amountUnit",
+          "energyKcal"
+        ]
+      },
+      "CoachDishCard": {
+        "type": "object",
+        "properties": {
+          "dishId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cookedOn": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "servings": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "totalGrams": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "remainingFraction": {
+            "type": "number",
+            "description": "Share of the batch left, 0–1"
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoachCardIngredient"
+            }
+          },
+          "nutrients": {
+            "additionalProperties": false,
+            "description": "The whole batch’s totals",
+            "$ref": "#/components/schemas/CoachMacros"
+          },
+          "portions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoachDishPortion"
+            },
+            "description": "The diary entries that ate from it"
+          }
+        },
+        "required": [
+          "dishId",
+          "name",
+          "cookedOn",
+          "servings",
+          "totalGrams",
+          "finished",
+          "remainingFraction",
+          "ingredients",
+          "nutrients",
+          "portions"
+        ]
+      },
+      "CoachDishPortion": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "meal": {
+            "type": "string"
+          },
+          "fraction": {
+            "type": "number"
+          },
+          "energyKcal": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "entryId",
+          "date",
+          "meal",
+          "fraction",
+          "energyKcal"
+        ]
+      },
+      "CoachReply": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "additionalProperties": false,
+            "description": "The user’s message",
+            "$ref": "#/components/schemas/CoachMessage"
+          },
+          "reply": {
+            "$ref": "#/components/schemas/CoachMessage"
+          }
+        },
+        "required": [
+          "message",
+          "reply"
         ]
       },
       "AiRecognitionUpload": {

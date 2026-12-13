@@ -28,6 +28,11 @@ export async function recordUsage(tx: Transaction, usage: AiUsageRecord): Promis
  * and overall analyses and food recognitions still queued (or a recent one still awaiting its photo) stay below `quota`.
  */
 export async function withinQuota(tx: Transaction, quota: number): Promise<boolean> {
+  return (await aiCallsLeft(tx, quota)) > 0;
+}
+
+/** How many more calls the transaction's user may make now (`withinQuota`'s count); 0 or less: none. */
+export async function aiCallsLeft(tx: Transaction, quota: number): Promise<number> {
   const { rows } = await tx.execute<{ used: number }>(
     sql`select (select count(*) from app.ai_usage
                 where user_id = app.current_user_id() and created_at > now() - interval '24 hours')
@@ -42,7 +47,7 @@ export async function withinQuota(tx: Transaction, quota: number): Promise<boole
                   or status = 'awaiting_upload'
                     and created_at > now() - make_interval(mins => ${RECOGNITION_SUBMIT_DEADLINE_MINUTES}))) as used`,
   );
-  return Number(rows[0]!.used) < quota;
+  return quota - Number(rows[0]!.used);
 }
 
 /**

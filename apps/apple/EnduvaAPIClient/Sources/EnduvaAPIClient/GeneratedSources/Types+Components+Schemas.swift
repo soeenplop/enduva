@@ -3169,6 +3169,31 @@ extension Components {
                 ])
             }
         }
+        /// - Remark: Generated from `#/components/schemas/CoachMessageRequest`.
+        public struct CoachMessageRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CoachMessageRequest/text`.
+            public var text: Swift.String
+            /// Creates a new `CoachMessageRequest`.
+            ///
+            /// - Parameters:
+            ///   - text:
+            public init(text: Swift.String) {
+                self.text = text
+            }
+            public enum CodingKeys: String, CodingKey {
+                case text
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.text = try container.decode(
+                    Swift.String.self,
+                    forKey: .text
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "text"
+                ])
+            }
+        }
         /// A description, a photo, or both
         ///
         /// - Remark: Generated from `#/components/schemas/AiRecognitionCreate`.
@@ -4754,7 +4779,7 @@ extension Components {
             public var title: Swift.String
             /// - Remark: Generated from `#/components/schemas/Problem/status`.
             public var status: Swift.Int
-            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, planned_session_limit, planned_session_completed, recognition_not_answerable, dish_portion_exceeds_remainder, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
+            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, planned_session_limit, planned_session_completed, recognition_not_answerable, dish_portion_exceeds_remainder, coach_change_conflict, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
             ///
             /// - Remark: Generated from `#/components/schemas/Problem/code`.
             public var code: Swift.String
@@ -4766,7 +4791,7 @@ extension Components {
             ///   - _type: `about:blank`: `title` is the status phrase and `code` tells errors apart
             ///   - title:
             ///   - status:
-            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, planned_session_limit, planned_session_completed, recognition_not_answerable, dish_portion_exceeds_remainder, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
+            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, planned_session_limit, planned_session_completed, recognition_not_answerable, dish_portion_exceeds_remainder, coach_change_conflict, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
             ///   - detail:
             public init(
                 _type: Swift.String,
@@ -10346,6 +10371,527 @@ extension Components {
                 case to
                 case blocks
                 case dropped
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CoachThread`.
+        public struct CoachThread: Codable, Hashable, Sendable {
+            /// Whether a message can be sent: `available`, `not_configured` (AI is switched off on the server) or `ai_consent_required` (no active AI training/coach consent)
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachThread/availability`.
+            public var availability: Swift.String
+            /// Whether the coach may read and change the diary, recipes and dishes (the AI nutrition consent)
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachThread/nutrition`.
+            public var nutrition: Swift.Bool
+            /// The newest 200, oldest first
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachThread/messages`.
+            public var messages: [Components.Schemas.CoachMessage]
+            /// Creates a new `CoachThread`.
+            ///
+            /// - Parameters:
+            ///   - availability: Whether a message can be sent: `available`, `not_configured` (AI is switched off on the server) or `ai_consent_required` (no active AI training/coach consent)
+            ///   - nutrition: Whether the coach may read and change the diary, recipes and dishes (the AI nutrition consent)
+            ///   - messages: The newest 200, oldest first
+            public init(
+                availability: Swift.String,
+                nutrition: Swift.Bool,
+                messages: [Components.Schemas.CoachMessage]
+            ) {
+                self.availability = availability
+                self.nutrition = nutrition
+                self.messages = messages
+            }
+            public enum CodingKeys: String, CodingKey {
+                case availability
+                case nutrition
+                case messages
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CoachMessage`.
+        public struct CoachMessage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CoachMessage/id`.
+            public var id: Swift.String
+            /// `user` or `assistant`
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachMessage/role`.
+            public var role: Swift.String
+            /// Plain text; may be empty for an assistant message with cards
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachMessage/text`.
+            public var text: Swift.String
+            /// The changes the coach made in this turn (assistant only)
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachMessage/cards`.
+            public var cards: [Components.Schemas.CoachCard]
+            /// - Remark: Generated from `#/components/schemas/CoachMessage/createdAt`.
+            public var createdAt: Foundation.Date
+            /// Creates a new `CoachMessage`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - role: `user` or `assistant`
+            ///   - text: Plain text; may be empty for an assistant message with cards
+            ///   - cards: The changes the coach made in this turn (assistant only)
+            ///   - createdAt:
+            public init(
+                id: Swift.String,
+                role: Swift.String,
+                text: Swift.String,
+                cards: [Components.Schemas.CoachCard],
+                createdAt: Foundation.Date
+            ) {
+                self.id = id
+                self.role = role
+                self.text = text
+                self.cards = cards
+                self.createdAt = createdAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case role
+                case text
+                case cards
+                case createdAt
+            }
+        }
+        /// An overview of an object the coach created, changed or removed, as the change left it. Links: `meal` to the diary day, `recipe` and `dish` to the object
+        ///
+        /// - Remark: Generated from `#/components/schemas/CoachCard`.
+        public struct CoachCard: Codable, Hashable, Sendable {
+            /// The change’s id: undo it with `POST /v1/ai/coach/changes/{id}/undo`
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachCard/id`.
+            public var id: Swift.String
+            /// Which payload is set: `meal`, `recipe` or `dish` for now; more kinds follow. Skip a card of a kind you don’t know
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachCard/kind`.
+            public var kind: Swift.String
+            /// `created`, `updated` or `deleted`
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachCard/action`.
+            public var action: Swift.String
+            /// Set once the change was undone
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachCard/undoneAt`.
+            public var undoneAt: Foundation.Date?
+            /// - Remark: Generated from `#/components/schemas/CoachCard/meal`.
+            public var meal: Components.Schemas.CoachMealCard?
+            /// - Remark: Generated from `#/components/schemas/CoachCard/recipe`.
+            public var recipe: Components.Schemas.CoachRecipeCard?
+            /// - Remark: Generated from `#/components/schemas/CoachCard/dish`.
+            public var dish: Components.Schemas.CoachDishCard?
+            /// Creates a new `CoachCard`.
+            ///
+            /// - Parameters:
+            ///   - id: The change’s id: undo it with `POST /v1/ai/coach/changes/{id}/undo`
+            ///   - kind: Which payload is set: `meal`, `recipe` or `dish` for now; more kinds follow. Skip a card of a kind you don’t know
+            ///   - action: `created`, `updated` or `deleted`
+            ///   - undoneAt: Set once the change was undone
+            ///   - meal:
+            ///   - recipe:
+            ///   - dish:
+            public init(
+                id: Swift.String,
+                kind: Swift.String,
+                action: Swift.String,
+                undoneAt: Foundation.Date? = nil,
+                meal: Components.Schemas.CoachMealCard? = nil,
+                recipe: Components.Schemas.CoachRecipeCard? = nil,
+                dish: Components.Schemas.CoachDishCard? = nil
+            ) {
+                self.id = id
+                self.kind = kind
+                self.action = action
+                self.undoneAt = undoneAt
+                self.meal = meal
+                self.recipe = recipe
+                self.dish = dish
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case kind
+                case action
+                case undoneAt
+                case meal
+                case recipe
+                case dish
+            }
+        }
+        /// A meal of the diary, as the change left it
+        ///
+        /// - Remark: Generated from `#/components/schemas/CoachMealCard`.
+        public struct CoachMealCard: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CoachMealCard/date`.
+            public var date: Swift.String
+            /// `breakfast`, `lunch`, `dinner` or `snack`
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachMealCard/meal`.
+            public var meal: Swift.String
+            /// The meal’s entries after the change, and removed ones
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachMealCard/items`.
+            public var items: [Components.Schemas.CoachMealCardItem]
+            /// - Remark: Generated from `#/components/schemas/CoachMealCard/totals`.
+            public var totals: Components.Schemas.CoachMacros
+            /// Creates a new `CoachMealCard`.
+            ///
+            /// - Parameters:
+            ///   - date:
+            ///   - meal: `breakfast`, `lunch`, `dinner` or `snack`
+            ///   - items: The meal’s entries after the change, and removed ones
+            ///   - totals:
+            public init(
+                date: Swift.String,
+                meal: Swift.String,
+                items: [Components.Schemas.CoachMealCardItem],
+                totals: Components.Schemas.CoachMacros
+            ) {
+                self.date = date
+                self.meal = meal
+                self.items = items
+                self.totals = totals
+            }
+            public enum CodingKeys: String, CodingKey {
+                case date
+                case meal
+                case items
+                case totals
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CoachMealCardItem`.
+        public struct CoachMealCardItem: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CoachMealCardItem/entryId`.
+            public var entryId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachMealCardItem/name`.
+            public var name: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/CoachMealCardItem/amount`.
+            public var amount: Swift.Double?
+            /// `g` or `ml`
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachMealCardItem/amountUnit`.
+            public var amountUnit: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/CoachMealCardItem/servingCount`.
+            public var servingCount: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/CoachMealCardItem/servingUnit`.
+            public var servingUnit: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/CoachMealCardItem/nutrients`.
+            public var nutrients: Components.Schemas.CoachMacros
+            /// Added or changed by this change
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachMealCardItem/changed`.
+            public var changed: Swift.Bool
+            /// Removed by this change; not counted in the totals
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachMealCardItem/removed`.
+            public var removed: Swift.Bool
+            /// Creates a new `CoachMealCardItem`.
+            ///
+            /// - Parameters:
+            ///   - entryId:
+            ///   - name:
+            ///   - amount:
+            ///   - amountUnit: `g` or `ml`
+            ///   - servingCount:
+            ///   - servingUnit:
+            ///   - nutrients:
+            ///   - changed: Added or changed by this change
+            ///   - removed: Removed by this change; not counted in the totals
+            public init(
+                entryId: Swift.String,
+                name: Swift.String? = nil,
+                amount: Swift.Double? = nil,
+                amountUnit: Swift.String? = nil,
+                servingCount: Swift.Double? = nil,
+                servingUnit: Swift.String? = nil,
+                nutrients: Components.Schemas.CoachMacros,
+                changed: Swift.Bool,
+                removed: Swift.Bool
+            ) {
+                self.entryId = entryId
+                self.name = name
+                self.amount = amount
+                self.amountUnit = amountUnit
+                self.servingCount = servingCount
+                self.servingUnit = servingUnit
+                self.nutrients = nutrients
+                self.changed = changed
+                self.removed = removed
+            }
+            public enum CodingKeys: String, CodingKey {
+                case entryId
+                case name
+                case amount
+                case amountUnit
+                case servingCount
+                case servingUnit
+                case nutrients
+                case changed
+                case removed
+            }
+        }
+        /// Energy in kcal, macros in g; null where unknown
+        ///
+        /// - Remark: Generated from `#/components/schemas/CoachMacros`.
+        public struct CoachMacros: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CoachMacros/energyKcal`.
+            public var energyKcal: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/CoachMacros/protein`.
+            public var protein: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/CoachMacros/carbohydrate`.
+            public var carbohydrate: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/CoachMacros/fat`.
+            public var fat: Swift.Double?
+            /// Creates a new `CoachMacros`.
+            ///
+            /// - Parameters:
+            ///   - energyKcal:
+            ///   - protein:
+            ///   - carbohydrate:
+            ///   - fat:
+            public init(
+                energyKcal: Swift.Double? = nil,
+                protein: Swift.Double? = nil,
+                carbohydrate: Swift.Double? = nil,
+                fat: Swift.Double? = nil
+            ) {
+                self.energyKcal = energyKcal
+                self.protein = protein
+                self.carbohydrate = carbohydrate
+                self.fat = fat
+            }
+            public enum CodingKeys: String, CodingKey {
+                case energyKcal
+                case protein
+                case carbohydrate
+                case fat
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CoachRecipeCard`.
+        public struct CoachRecipeCard: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CoachRecipeCard/recipeId`.
+            public var recipeId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachRecipeCard/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachRecipeCard/servings`.
+            public var servings: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/CoachRecipeCard/totalGrams`.
+            public var totalGrams: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/CoachRecipeCard/ingredients`.
+            public var ingredients: [Components.Schemas.CoachCardIngredient]
+            /// The whole recipe’s totals
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachRecipeCard/nutrients`.
+            public var nutrients: Components.Schemas.CoachMacros
+            /// Creates a new `CoachRecipeCard`.
+            ///
+            /// - Parameters:
+            ///   - recipeId:
+            ///   - name:
+            ///   - servings:
+            ///   - totalGrams:
+            ///   - ingredients:
+            ///   - nutrients: The whole recipe’s totals
+            public init(
+                recipeId: Swift.String,
+                name: Swift.String,
+                servings: Swift.Double? = nil,
+                totalGrams: Swift.Double? = nil,
+                ingredients: [Components.Schemas.CoachCardIngredient],
+                nutrients: Components.Schemas.CoachMacros
+            ) {
+                self.recipeId = recipeId
+                self.name = name
+                self.servings = servings
+                self.totalGrams = totalGrams
+                self.ingredients = ingredients
+                self.nutrients = nutrients
+            }
+            public enum CodingKeys: String, CodingKey {
+                case recipeId
+                case name
+                case servings
+                case totalGrams
+                case ingredients
+                case nutrients
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CoachCardIngredient`.
+        public struct CoachCardIngredient: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CoachCardIngredient/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachCardIngredient/amount`.
+            public var amount: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/CoachCardIngredient/amountUnit`.
+            public var amountUnit: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachCardIngredient/energyKcal`.
+            public var energyKcal: Swift.Double?
+            /// Creates a new `CoachCardIngredient`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - amount:
+            ///   - amountUnit:
+            ///   - energyKcal:
+            public init(
+                name: Swift.String,
+                amount: Swift.Double,
+                amountUnit: Swift.String,
+                energyKcal: Swift.Double? = nil
+            ) {
+                self.name = name
+                self.amount = amount
+                self.amountUnit = amountUnit
+                self.energyKcal = energyKcal
+            }
+            public enum CodingKeys: String, CodingKey {
+                case name
+                case amount
+                case amountUnit
+                case energyKcal
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CoachDishCard`.
+        public struct CoachDishCard: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CoachDishCard/dishId`.
+            public var dishId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachDishCard/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachDishCard/cookedOn`.
+            public var cookedOn: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachDishCard/servings`.
+            public var servings: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/CoachDishCard/totalGrams`.
+            public var totalGrams: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/CoachDishCard/finished`.
+            public var finished: Swift.Bool
+            /// Share of the batch left, 0–1
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachDishCard/remainingFraction`.
+            public var remainingFraction: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/CoachDishCard/ingredients`.
+            public var ingredients: [Components.Schemas.CoachCardIngredient]
+            /// The whole batch’s totals
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachDishCard/nutrients`.
+            public var nutrients: Components.Schemas.CoachMacros
+            /// The diary entries that ate from it
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachDishCard/portions`.
+            public var portions: [Components.Schemas.CoachDishPortion]
+            /// Creates a new `CoachDishCard`.
+            ///
+            /// - Parameters:
+            ///   - dishId:
+            ///   - name:
+            ///   - cookedOn:
+            ///   - servings:
+            ///   - totalGrams:
+            ///   - finished:
+            ///   - remainingFraction: Share of the batch left, 0–1
+            ///   - ingredients:
+            ///   - nutrients: The whole batch’s totals
+            ///   - portions: The diary entries that ate from it
+            public init(
+                dishId: Swift.String,
+                name: Swift.String,
+                cookedOn: Swift.String,
+                servings: Swift.Double? = nil,
+                totalGrams: Swift.Double? = nil,
+                finished: Swift.Bool,
+                remainingFraction: Swift.Double,
+                ingredients: [Components.Schemas.CoachCardIngredient],
+                nutrients: Components.Schemas.CoachMacros,
+                portions: [Components.Schemas.CoachDishPortion]
+            ) {
+                self.dishId = dishId
+                self.name = name
+                self.cookedOn = cookedOn
+                self.servings = servings
+                self.totalGrams = totalGrams
+                self.finished = finished
+                self.remainingFraction = remainingFraction
+                self.ingredients = ingredients
+                self.nutrients = nutrients
+                self.portions = portions
+            }
+            public enum CodingKeys: String, CodingKey {
+                case dishId
+                case name
+                case cookedOn
+                case servings
+                case totalGrams
+                case finished
+                case remainingFraction
+                case ingredients
+                case nutrients
+                case portions
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CoachDishPortion`.
+        public struct CoachDishPortion: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CoachDishPortion/entryId`.
+            public var entryId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachDishPortion/date`.
+            public var date: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachDishPortion/meal`.
+            public var meal: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachDishPortion/fraction`.
+            public var fraction: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/CoachDishPortion/energyKcal`.
+            public var energyKcal: Swift.Double?
+            /// Creates a new `CoachDishPortion`.
+            ///
+            /// - Parameters:
+            ///   - entryId:
+            ///   - date:
+            ///   - meal:
+            ///   - fraction:
+            ///   - energyKcal:
+            public init(
+                entryId: Swift.String,
+                date: Swift.String,
+                meal: Swift.String,
+                fraction: Swift.Double,
+                energyKcal: Swift.Double? = nil
+            ) {
+                self.entryId = entryId
+                self.date = date
+                self.meal = meal
+                self.fraction = fraction
+                self.energyKcal = energyKcal
+            }
+            public enum CodingKeys: String, CodingKey {
+                case entryId
+                case date
+                case meal
+                case fraction
+                case energyKcal
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CoachReply`.
+        public struct CoachReply: Codable, Hashable, Sendable {
+            /// The user’s message
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachReply/message`.
+            public var message: Components.Schemas.CoachMessage
+            /// - Remark: Generated from `#/components/schemas/CoachReply/reply`.
+            public var reply: Components.Schemas.CoachMessage
+            /// Creates a new `CoachReply`.
+            ///
+            /// - Parameters:
+            ///   - message: The user’s message
+            ///   - reply:
+            public init(
+                message: Components.Schemas.CoachMessage,
+                reply: Components.Schemas.CoachMessage
+            ) {
+                self.message = message
+                self.reply = reply
+            }
+            public enum CodingKeys: String, CodingKey {
+                case message
+                case reply
             }
         }
         /// - Remark: Generated from `#/components/schemas/AiRecognitionUpload`.

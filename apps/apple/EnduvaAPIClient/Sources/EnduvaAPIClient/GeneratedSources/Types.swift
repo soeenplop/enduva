@@ -771,6 +771,34 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/ai/overall-analyses/{id}`.
     /// - Remark: Generated from `#/paths//v1/ai/overall-analyses/{id}/get(getOverallAnalysis)`.
     func getOverallAnalysis(_ input: Operations.getOverallAnalysis.Input) async throws -> Operations.getOverallAnalysis.Output
+    /// The coach chat thread
+    ///
+    /// The newest 200 messages, oldest first, with the cards of the changes the coach made, and whether a message can be sent. Kept until the history or the account is deleted. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `GET /v1/ai/coach/messages`.
+    /// - Remark: Generated from `#/paths//v1/ai/coach/messages/get(getCoachThread)`.
+    func getCoachThread(_ input: Operations.getCoachThread.Input) async throws -> Operations.getCoachThread.Output
+    /// Send a message to the coach
+    ///
+    /// The coach answers in the user’s language. With the AI nutrition consent it can read the diary, foods, recipes and dishes and change them: a change is saved at once and comes back as a card with an undo action. Synchronous: can take up to about a minute. Each model call of the turn counts towards the daily AI quota, also when the turn fails after reaching the model; a failed turn saves nothing else. One message per user at a time. Needs the `health_data` and the AI training/coach consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/coach/messages`.
+    /// - Remark: Generated from `#/paths//v1/ai/coach/messages/post(sendCoachMessage)`.
+    func sendCoachMessage(_ input: Operations.sendCoachMessage.Input) async throws -> Operations.sendCoachMessage.Output
+    /// Delete the coach chat history
+    ///
+    /// Deletes every message and card. The changes the coach made stay; they can no longer be undone from the chat.
+    ///
+    /// - Remark: HTTP `DELETE /v1/ai/coach/messages`.
+    /// - Remark: Generated from `#/paths//v1/ai/coach/messages/delete(deleteCoachThread)`.
+    func deleteCoachThread(_ input: Operations.deleteCoachThread.Input) async throws -> Operations.deleteCoachThread.Output
+    /// Undo a change the coach made
+    ///
+    /// Restores every object the change touched to its state before it: a created one is deleted, a changed or deleted one restored. Refused if any of them was changed since (`coach_change_conflict`). Idempotent: undoing an undone change returns its card. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/coach/changes/{id}/undo`.
+    /// - Remark: Generated from `#/paths//v1/ai/coach/changes/{id}/undo/post(undoCoachChange)`.
+    func undoCoachChange(_ input: Operations.undoCoachChange.Input) async throws -> Operations.undoCoachChange.Output
     /// Recognise a meal with AI
     ///
     /// From a description, a photo, or both. Without a photo the recognition is queued at once; with one, `PUT` the JPEG, PNG or WebP photo (at most 8 MiB) to the short-lived `upload.url` (valid for 5 minutes), then submit within 20 minutes. The worker estimates items with grams and nutrients and asks clarifying questions, in the user’s language; poll until `ready` or `failed`. The photo is deleted right after the recognition, and swept once it is no longer awaiting its upload or first call. Nothing is logged to the diary. Counts towards the daily AI quota (released at the 20-minute submission deadline if abandoned). Needs the `health_data` and the AI nutrition consent.
@@ -2630,6 +2658,54 @@ extension APIProtocol {
         headers: Operations.getOverallAnalysis.Input.Headers = .init()
     ) async throws -> Operations.getOverallAnalysis.Output {
         try await getOverallAnalysis(Operations.getOverallAnalysis.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// The coach chat thread
+    ///
+    /// The newest 200 messages, oldest first, with the cards of the changes the coach made, and whether a message can be sent. Kept until the history or the account is deleted. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `GET /v1/ai/coach/messages`.
+    /// - Remark: Generated from `#/paths//v1/ai/coach/messages/get(getCoachThread)`.
+    public func getCoachThread(headers: Operations.getCoachThread.Input.Headers = .init()) async throws -> Operations.getCoachThread.Output {
+        try await getCoachThread(Operations.getCoachThread.Input(headers: headers))
+    }
+    /// Send a message to the coach
+    ///
+    /// The coach answers in the user’s language. With the AI nutrition consent it can read the diary, foods, recipes and dishes and change them: a change is saved at once and comes back as a card with an undo action. Synchronous: can take up to about a minute. Each model call of the turn counts towards the daily AI quota, also when the turn fails after reaching the model; a failed turn saves nothing else. One message per user at a time. Needs the `health_data` and the AI training/coach consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/coach/messages`.
+    /// - Remark: Generated from `#/paths//v1/ai/coach/messages/post(sendCoachMessage)`.
+    public func sendCoachMessage(
+        headers: Operations.sendCoachMessage.Input.Headers = .init(),
+        body: Operations.sendCoachMessage.Input.Body
+    ) async throws -> Operations.sendCoachMessage.Output {
+        try await sendCoachMessage(Operations.sendCoachMessage.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete the coach chat history
+    ///
+    /// Deletes every message and card. The changes the coach made stay; they can no longer be undone from the chat.
+    ///
+    /// - Remark: HTTP `DELETE /v1/ai/coach/messages`.
+    /// - Remark: Generated from `#/paths//v1/ai/coach/messages/delete(deleteCoachThread)`.
+    public func deleteCoachThread(headers: Operations.deleteCoachThread.Input.Headers = .init()) async throws -> Operations.deleteCoachThread.Output {
+        try await deleteCoachThread(Operations.deleteCoachThread.Input(headers: headers))
+    }
+    /// Undo a change the coach made
+    ///
+    /// Restores every object the change touched to its state before it: a created one is deleted, a changed or deleted one restored. Refused if any of them was changed since (`coach_change_conflict`). Idempotent: undoing an undone change returns its card. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/coach/changes/{id}/undo`.
+    /// - Remark: Generated from `#/paths//v1/ai/coach/changes/{id}/undo/post(undoCoachChange)`.
+    public func undoCoachChange(
+        path: Operations.undoCoachChange.Input.Path,
+        headers: Operations.undoCoachChange.Input.Headers = .init()
+    ) async throws -> Operations.undoCoachChange.Output {
+        try await undoCoachChange(Operations.undoCoachChange.Input(
             path: path,
             headers: headers
         ))

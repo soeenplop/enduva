@@ -5,6 +5,7 @@ import { type DynamicModule, Module } from '@nestjs/common';
 import type { Env } from '../config/env.js';
 import { STORAGE } from '../data-export/data-export.controller.js';
 import { supabaseStorage } from '../storage/storage.js';
+import { CoachController } from './coach/coach.controller.js';
 import { openAiModels } from './models.js';
 import { NutritionLabelScansController } from './nutrition/label-scans.controller.js';
 import { AiRecognitionsController } from './nutrition/recognitions.controller.js';
@@ -34,6 +35,7 @@ export class AiModule {
         PlanGenerationController,
         AiRecognitionsController,
         NutritionLabelScansController,
+        CoachController,
       ],
       providers: [
         // Meal and nutrition label photos (task 3.8a, #472); not exported, so the other modules keep their own.
