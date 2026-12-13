@@ -36,6 +36,16 @@ struct MainView: View {
                                     consents: consents
                                 ).id(session))
                         },
+                        consents: consents,
+                        plan: {
+                            let session = auth.sessionId
+                            return AnyView(
+                                PlanCalendarView(
+                                    model: PlanCalendarModel(
+                                        today: PlanDays.localDay(.now, calendar: .current),
+                                        requests: planRequests(forSession: session))
+                                ).id(session))
+                        },
                         strength: healthSync.strength.map { model in
                             { AnyView(StrengthView(model: model, analysis: workoutAnalysisRequests)) }
                         },
@@ -65,6 +75,11 @@ struct MainView: View {
         // confirmed, the ones waiting are sent.
         .onChange(of: consents.recognitionAccess(sessionActive: true)) { _, _ in
             Task { await healthSync.recognition?.sendQueued() }
+        }
+        // Without the health-data consent the server hides body data such as the height (#516); the views show it only
+        // while the consent is granted (HealthDataGate), and the profile is read again when the consent changes.
+        .onChange(of: consents.isGranted(.health_data)) { _, _ in
+            Task { await reloadProfile() }
         }
         .onChange(of: auth.sessionId) { _, _ in
             Task { await healthSync.invalidate() }
@@ -157,6 +172,14 @@ struct MainView: View {
         ).bound(to: session, isActive: { auth.isSessionActive($0) })
     }
 
+    private func planRequests(forSession session: UUID) -> PlanCalendarModel.Requests {
+        let source = APIPlanSource(client: auth.sessionClient(forSession: session))
+        return PlanCalendarModel.Requests(
+            week: { from, to in try await source.week(from: from, to: to) },
+            update: { id, change in try await source.update(id: id, change) }
+        ).bound(to: session, isActive: { auth.isSessionActive($0) })
+    }
+
     /// The VO2max trend from the server, read on the session current at the start; a stale result is dropped.
     private func loadVo2max() async throws -> [Vo2maxPoint] {
         let session = auth.sessionId
@@ -170,6 +193,14 @@ struct MainView: View {
     private func refreshActivities() async {
         await consents.load()
         await healthSync.loadActivities(auth: auth, consents: consents)
+    }
+
+    /// Reads the profile again on the session current at the start; a stale or failed read keeps what is shown.
+    private func reloadProfile() async {
+        let session = auth.sessionId
+        let loaded = await auth.loadProfile(forSession: session)
+        guard auth.isSessionActive(session), case .loaded = loaded else { return }
+        result = loaded
     }
 
     /// Loads the profile and consents bound to the session current at the start; a stale result is dropped.

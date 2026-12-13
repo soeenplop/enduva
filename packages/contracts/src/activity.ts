@@ -138,6 +138,31 @@ export const ActivityList = z
   .meta({ id: 'ActivityList' });
 export type ActivityList = z.output<typeof ActivityList>;
 
+/**
+ * `GET /v1/activities/index`: the least needed to find an activity to delete or a share link to revoke, which stay
+ * possible after the `health_data` consent is withdrawn (02-architecture: export and deletion stay available).
+ */
+export const ACTIVITY_INDEX_MAX_LIMIT = 200;
+export const ActivityIndexQuery = z.strictObject({
+  offset: z.coerce.number().int().min(0).max(100_000).optional(),
+  limit: z.coerce.number().int().min(1).max(ACTIVITY_INDEX_MAX_LIMIT).optional(),
+});
+export type ActivityIndexQuery = z.output<typeof ActivityIndexQuery>;
+
+export const ActivityIndexItem = z
+  .object({
+    id: z.uuid(),
+    startedAt: z.iso.datetime({ offset: true }),
+    shared: z.boolean().meta({ description: 'Whether the activity has a public share link' }),
+  })
+  .meta({ id: 'ActivityIndexItem' });
+export type ActivityIndexItem = z.output<typeof ActivityIndexItem>;
+
+export const ActivityIndex = z
+  .object({ items: z.array(ActivityIndexItem).meta({ description: 'Newest first' }), nextOffset: z.int().nullable() })
+  .meta({ id: 'ActivityIndex' });
+export type ActivityIndex = z.output<typeof ActivityIndex>;
+
 /** `PATCH /v1/activities/{id}`: the user-editable metadata. A missing field stays, `null` clears it. */
 // Spelled out instead of `ActivityData.pick(…).partial()`: the payload's absent-means-null defaults would turn a
 // missing field into a cleared one, while a PATCH keeps what it leaves out.

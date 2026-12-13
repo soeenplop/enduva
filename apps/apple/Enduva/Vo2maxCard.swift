@@ -11,11 +11,15 @@ struct Vo2maxCard: View {
         case loading
         case loaded([Vo2maxPoint])
         case failed
+        /// No active `health_data` consent: the server hides the trend.
+        case consentRequired
     }
 
     let fetch: Fetch
     /// Counts finished activity syncs; new readings and estimates arrive with them, so the trend reloads.
     let activitySyncs: Int
+    /// For the consent hint's link to the consent settings.
+    var consents: ConsentsModel?
 
     @State private var state = LoadState.loading
     /// Counts retries; with `activitySyncs` it keys the one load task, so a newer load cancels the older one and an
@@ -32,6 +36,8 @@ struct Vo2maxCard: View {
                 Text("vo2max.failed").font(.subheadline).foregroundStyle(Palette.muted)
                 Button("trainingLoad.retry") { retries += 1 }
                     .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+            case .consentRequired:
+                HealthDataConsentHint(text: "vo2max.consentRequired", consents: consents)
             case .loaded(let points):
                 if let latest = points.last {
                     Vo2maxLatest(point: latest)
@@ -50,11 +56,13 @@ struct Vo2maxCard: View {
 
     /// Loads the trend; a cancelled load (the view left, or the session ended) keeps what is shown.
     private func load() async {
-        if state == .failed { state = .loading }
+        if state == .failed || state == .consentRequired { state = .loading }
         do {
             let points = try await fetch()
             guard !Task.isCancelled else { return }
             state = .loaded(points)
+        } catch let error as Vo2maxUnavailable where error.consentRequired {
+            if !Task.isCancelled { state = .consentRequired }
         } catch {
             if !(Task.isCancelled || error is CancellationError) { state = .failed }
         }

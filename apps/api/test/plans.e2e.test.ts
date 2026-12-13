@@ -516,10 +516,12 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
   it('never fails a sync on a stored session matching can’t read, and reopens sessions a failed unlink left done', async () => {
     const user = await newUser();
     const detail = await createPlan(user, plan({ sessions: [session()] }));
-    // The database accepts any JSON object as targets: a nonnumeric duration in a stored session.
+    // The database accepts any JSON object as targets: a nonnumeric duration in a stored session. Matching reads it
+    // as no target, so it ties with the plan's session up to the day's order: placed after it, it loses, and the
+    // session linked below is the readable one an edit can store again.
     await admin.execute(
-      sql`insert into app.planned_sessions (user_id, plan_id, date, kind, sport, targets)
-          values (${user.userId}, ${detail.id}, '2026-11-20', 'endurance', 'run', '{"durationS": "long"}')`,
+      sql`insert into app.planned_sessions (user_id, plan_id, date, sort_order, kind, sport, targets)
+          values (${user.userId}, ${detail.id}, '2026-11-20', 1, 'endurance', 'run', '{"durationS": "long"}')`,
     );
     const activityId = await pushActivity(user);
     const completed = await admin.execute<{ n: number }>(
@@ -534,6 +536,7 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
         sql`select id from app.planned_sessions where completed_activity_id = ${activityId}`,
       )
     ).rows[0]!.id;
+    expect(linkedId).toBe(detail.sessions[0]!.id);
     await admin.transaction(async (tx) => {
       await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: user.userId })}, true)`);
       await tx.execute(sql`update app.activities set deleted_at = now() where id = ${activityId}`);

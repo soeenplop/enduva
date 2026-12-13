@@ -336,16 +336,12 @@ describe.skipIf(stack === undefined)('account boundaries', () => {
       'Endurance',
       'Strength',
       'Nutrition',
+      'Week plan',
       'Account & privacy',
       'Status',
       'About & data sources',
     ])
       expect(await sheet.getByRole('link', { name, exact: true }).count(), name).toBe(1);
-    // The sections without a feature yet are listed, but aren't links.
-    const weekPlan = sheet.getByRole('listitem').filter({ hasText: 'Week plan' });
-    expect(await weekPlan.isVisible()).toBe(true);
-    expect(await weekPlan.getByText('Soon', { exact: true }).isVisible()).toBe(true);
-    expect(await sheet.getByRole('link', { name: 'Week plan' }).count()).toBe(0);
     await sheet.getByRole('link', { name: 'Account & privacy', exact: true }).click();
     await sheet.waitFor({ state: 'hidden' });
     await page.getByRole('heading', { name: 'Account, privacy & export' }).waitFor();
@@ -786,13 +782,22 @@ describe.skipIf(stack === undefined)('onboarding and consent', () => {
     const profileHealth = page.getByRole('region', { name: 'Processing of your health data' });
     await profileHealth.getByRole('button', { name: 'Withdraw consent' }).click();
     await profileHealth.getByRole('button', { name: 'I agree' }).waitFor();
-    await page.getByLabel('Height (cm)').fill('172');
-    await page.getByRole('button', { name: 'Save' }).click();
-    await page.getByRole('alert').filter({ hasText: 'Body data like your height is health data' }).waitFor();
+    // Without the consent the height is neither shown nor editable (#516), at once and without a reload.
+    await expect.poll(() => page.getByLabel('Height (cm)').inputValue()).toBe('');
+    expect(await page.getByLabel('Height (cm)').isDisabled()).toBe(true);
     await page.reload();
     expect(await states('Processing of your health data')).toBe('Not given');
     expect(await states('AI training analysis and coach')).toBe('Given');
-    expect(await page.getByLabel('Height (cm)').inputValue()).toBe('171.5');
+    // Without the consent the API hides the stored height (#516); saving other fields leaves it alone, so a new grant
+    // shows it again.
+    expect(await page.getByLabel('Height (cm)').inputValue()).toBe('');
+    expect(await page.getByLabel('Height (cm)').isDisabled()).toBe(true);
+    await page.getByLabel('Name').fill('Ada Without Consent');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('status').filter({ hasText: 'Saved.' }).waitFor();
+    await profileHealth.getByRole('button', { name: 'I agree' }).click();
+    await profileHealth.getByRole('button', { name: 'Withdraw consent' }).waitFor();
+    await expect.poll(() => page.getByLabel('Height (cm)').inputValue()).toBe('171.5');
     // Done once: onboarding now sends the user on to the profile.
     await page.goto(`${origin}/onboarding`);
     await page.waitForURL(`${origin}/profile`);

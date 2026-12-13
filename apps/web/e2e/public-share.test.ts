@@ -513,11 +513,13 @@ describe.skipIf(stack === undefined)(
       expect(withHrText).toContain('Max 179 bpm');
 
       // 5. Withdraw health_data consent: the share answers 404 at once, and the owner's detail page (with the share
-      // panel) isn't read any more (#351; #516 adds a consent hint there). A new grant brings both back.
+      // panel) isn't read any more (#351); it shows the consent hint instead (#516). A new grant brings both back.
       await call(user, 'PUT', '/me/consents/health_data', { granted: false, source: 'web' });
       expect((await guestPage.goto(shareUrl.href))?.status()).toBe(404);
       await owner.page.reload();
-      await owner.page.getByRole('heading', { level: 1, name: 'Something went wrong' }).waitFor();
+      await owner.page
+        .getByText('Health data processing is off, so this activity is hidden.', { exact: false })
+        .waitFor();
       await call(user, 'PUT', '/me/consents/health_data', {
         granted: true,
         consentVersion: consentVersions.health_data,

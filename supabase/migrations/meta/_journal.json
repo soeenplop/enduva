@@ -719,8 +719,22 @@
     {
       "idx": 102,
       "version": "7",
-      "when": 1797130044936,
-      "tag": "20261213024724_nutrition_goals_drop_legacy_columns",
+      "when": 1797133076313,
+      "tag": "20261213033756_health_data_purges",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1797133077521,
+      "tag": "20261213033757_health_data_purge_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1797156422945,
+      "tag": "20261213100702_nutrition_goals_drop_legacy_columns",
       "breakpoints": true
     }
   ]

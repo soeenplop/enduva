@@ -1,0 +1,27 @@
+import type { MeUpdate } from '@enduva/api-client';
+import { formText } from '../components/form';
+import type { Profile } from './functions';
+import { formGoals } from './GoalsField';
+
+/**
+ * Only the fields the profile form changed; an emptied optional field becomes null (cleared). The height is health
+ * data (#516): without the health-data consent it is never sent, whatever the form or a cached profile holds.
+ */
+export function profileChanges(form: FormData, me: Profile['me'], healthData: boolean): MeUpdate {
+  const text = (name: string) => formText(form, name).trim();
+  const optional = (name: string) => text(name) || null;
+  const height = text('heightCm');
+  const next = {
+    displayName: optional('displayName'),
+    birthDate: optional('birthDate'),
+    sex: optional('sex') as MeUpdate['sex'],
+    ...(healthData ? { heightCm: height === '' ? null : Number(height) } : {}),
+    locale: text('locale') as MeUpdate['locale'],
+    timeZone: text('timeZone'),
+  };
+  const changed: MeUpdate = Object.fromEntries(
+    Object.entries(next).filter(([key, value]) => me[key as keyof typeof next] !== value),
+  );
+  const goals = formGoals(form);
+  return goals.join() === me.goals.join() ? changed : { ...changed, goals };
+}

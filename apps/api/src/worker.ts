@@ -4,7 +4,8 @@
 //
 // It handles one queue, `smoke`: at every start it enqueues one job and consumes it, which proves that enqueue and
 // consume work over the pooler. The deploy smoke test looks for that completed job. It also runs requested account
-// deletions (src/account-deletion) and builds and expires data exports (src/data-export) at start and then every
+// deletions (src/account-deletion), purges the health data of users who withdrew their health-data consent 30 days ago
+// (src/consent/health-purge.ts) and builds and expires data exports (src/data-export) at start and then every
 // `DELETION_INTERVAL_MS`, and purges expired sync tombstones (src/sync/purge.ts) at start and then hourly. With Storage,
 // it works the `activity-import` queue (src/activity-import/job.ts), cleans up imports past retention hourly and
 // recomputes pending training loads (src/training-load/recompute.ts) every `LOAD_RECOMPUTE_INTERVAL_MS`. With
@@ -38,6 +39,7 @@ import { appleConfig } from './apple/apple-config.js';
 import { appleTokenRevoker } from './apple/revoke.js';
 import { InvalidEnvError, loadWorkerEnv, type WorkerEnv } from './config/env.js';
 import { runExports } from './data-export/build.js';
+import { runHealthDataPurges } from './consent/health-purge.js';
 import { captureError, flushErrorTracking, initErrorTracking } from './error-tracking.js';
 import { createFoodCatalogDatabase } from './foods/catalog-database.js';
 import { safeError } from './logging/safe-error.js';
@@ -380,13 +382,21 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
   const backoff = new RetryBackoff();
   // Deletions that reached the privacy event log but not the database (the request stopped in between).
   // Disabled mode (PRIVACY_LOG_ENABLED=false, ADR-0007 → Modes): no connection to the log at all.
-  const reconciler =
+  const privacyLog =
     !env.PRIVACY_LOG_ENABLED || env.PRIVACY_LOG_DATABASE_URL === undefined
       ? undefined
-      : new DeletionReconciler(postgresPrivacyLog(env.PRIVACY_LOG_DATABASE_URL), db);
-  if (!env.PRIVACY_LOG_ENABLED) logger.info('privacy event log disabled: deletions are not logged or reconciled');
+      : postgresPrivacyLog(env.PRIVACY_LOG_DATABASE_URL);
+  const reconciler = privacyLog === undefined ? undefined : new DeletionReconciler(privacyLog, db);
+  if (!env.PRIVACY_LOG_ENABLED)
+    logger.info(
+      'privacy event log disabled: deletions and health-data purges are not logged, deletions not reconciled',
+    );
   else if (reconciler === undefined)
-    logger.warn('privacy event log not configured: deletions are not reconciled from it');
+    logger.warn(
+      'privacy event log not configured: deletions are not reconciled from it, and health-data purges wait for it',
+    );
+  // Health-data purges are logged before they delete, so with an enabled log that isn't configured none runs.
+  const healthPurgeLog = !env.PRIVACY_LOG_ENABLED ? ('disabled' as const) : privacyLog;
   const deletePendingAccounts = async (): Promise<void> => {
     try {
       const recorded = (await reconciler?.run()) ?? 0;
@@ -423,6 +433,28 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
       captureError(error);
     }
   };
+  // No user id in the log or the error event: counts only.
+  const purgeHealthData = async (): Promise<void> => {
+    if (healthPurgeLog === undefined) return;
+    try {
+      const counts = await runHealthDataPurges({ db, storage, log: healthPurgeLog }, (error) => {
+        logger.error(
+          {
+            err: safeError(error),
+            ...statusOf(error),
+            ...(error instanceof PrivacyLogMismatchError ? { mismatch: true } : {}),
+            ...(error instanceof PrivacyLogUnboundError ? { unbound: true } : {}),
+          },
+          'health-data purge failed, retrying on the next run',
+        );
+        captureError(error);
+      });
+      if (counts.purged > 0 || counts.objects > 0) logger.info(counts, 'health data purged');
+    } catch (error) {
+      logger.error({ err: safeError(error) }, 'listing health-data purges failed');
+      captureError(error);
+    }
+  };
   // No user or export id in the log: counts only.
   const exportData = async (): Promise<void> => {
     try {
@@ -443,6 +475,7 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
     running = true;
     try {
       await deletePendingAccounts();
+      await purgeHealthData();
       await exportData();
     } finally {
       running = false;

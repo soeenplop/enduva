@@ -834,6 +834,23 @@
         }
       }
     },
+    "activity.preview.consentRequired" : {
+      "comment" : "Activity detail: the route, charts and splits are hidden without the health-data consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Verarbeitung von Gesundheitsdaten ist aus, daher werden Route, Diagramme und Splits nicht angezeigt. Löschen kannst du die Aktivität weiterhin."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health data processing is off, so the route, charts and splits aren't shown. You can still delete the activity."
+          }
+        }
+      }
+    },
     "activity.preview.failed" : {
       "comment" : "Activity detail: the route, charts and splits couldn't be loaded from the server.",
       "localizations" : {
@@ -2020,6 +2037,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Losing weight"
+          }
+        }
+      }
+    },
+    "healthData.consentLink" : {
+      "comment" : "Health-data consent hints: link to the consent settings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einwilligungen öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open consents"
           }
         }
       }
@@ -4795,6 +4829,448 @@
         }
       }
     },
+    "plan.card.text" : {
+      "comment" : "Training tab: text of the card that opens the plan calendar.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Einheiten dieser Woche: verschieben oder überspringen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This week's sessions: move or skip them."
+          }
+        }
+      }
+    },
+    "plan.changeFailed" : {
+      "comment" : "Plan calendar: moving, skipping or unskipping a session failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Änderung konnte nicht gespeichert werden. Bitte versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t save the change. Please try again."
+          }
+        }
+      }
+    },
+    "plan.day.empty" : {
+      "comment" : "Plan calendar: a day without sessions.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts geplant"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing planned"
+          }
+        }
+      }
+    },
+    "plan.empty.text" : {
+      "comment" : "Plan calendar: empty state text without a plan.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobald du einen Plan hast, erscheinen seine Einheiten hier nach Woche."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once you have a plan, its sessions show up here by week."
+          }
+        }
+      }
+    },
+    "plan.empty.title" : {
+      "comment" : "Plan calendar: empty state title without a plan.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch kein Trainingsplan"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No training plan yet"
+          }
+        }
+      }
+    },
+    "plan.intro" : {
+      "comment" : "Plan calendar: line under the title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine geplanten Einheiten nach Woche. Verschiebe oder überspringe eine Einheit."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your planned sessions by week. Move or skip a session."
+          }
+        }
+      }
+    },
+    "plan.kind.other" : {
+      "comment" : "Plan calendar: name of a session of an unknown kind.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einheit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session"
+          }
+        }
+      }
+    },
+    "plan.kind.rest" : {
+      "comment" : "Plan calendar: name of a rest day.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruhetag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rest day"
+          }
+        }
+      }
+    },
+    "plan.kind.strength" : {
+      "comment" : "Plan calendar: name of a strength session without a title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Krafttraining"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strength training"
+          }
+        }
+      }
+    },
+    "plan.loadFailed" : {
+      "comment" : "Plan calendar: the week couldn't be loaded.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Plan konnte nicht geladen werden. Bitte versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t load the plan. Please try again."
+          }
+        }
+      }
+    },
+    "plan.move" : {
+      "comment" : "Plan calendar: button to move a session to another day.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschieben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move"
+          }
+        }
+      }
+    },
+    "plan.move.cancel" : {
+      "comment" : "Plan calendar: cancel moving a session.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "plan.move.confirm" : {
+      "comment" : "Plan calendar: confirm moving a session to the picked day.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschieben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move"
+          }
+        }
+      }
+    },
+    "plan.move.day" : {
+      "comment" : "Plan calendar: label of the day picker when moving a session.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day"
+          }
+        }
+      }
+    },
+    "plan.move.title" : {
+      "comment" : "Plan calendar: title of the sheet to move a session.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einheit verschieben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move session"
+          }
+        }
+      }
+    },
+    "plan.retry" : {
+      "comment" : "Plan calendar: retry loading the week.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut versuchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        }
+      }
+    },
+    "plan.skip" : {
+      "comment" : "Plan calendar: button to skip a session.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überspringen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip"
+          }
+        }
+      }
+    },
+    "plan.status.done" : {
+      "comment" : "Plan calendar: badge of a completed session.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erledigt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "plan.status.moved %@" : {
+      "comment" : "Plan calendar: badge of a moved session, with the day it was first planned for.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschoben vom %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moved from %@"
+          }
+        }
+      }
+    },
+    "plan.status.skipped" : {
+      "comment" : "Plan calendar: badge of a skipped session.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übersprungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skipped"
+          }
+        }
+      }
+    },
+    "plan.title" : {
+      "comment" : "Plan calendar: page title and the Training tab's card title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingsplan"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training plan"
+          }
+        }
+      }
+    },
+    "plan.today" : {
+      "comment" : "Plan calendar: badge on today's day.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        }
+      }
+    },
+    "plan.unskip" : {
+      "comment" : "Plan calendar: button to plan a skipped session again.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wieder einplanen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo skip"
+          }
+        }
+      }
+    },
+    "plan.week.current" : {
+      "comment" : "Plan calendar: button back to the current week.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Woche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This week"
+          }
+        }
+      }
+    },
+    "plan.week.next" : {
+      "comment" : "Plan calendar: button to show the next week.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Woche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next week"
+          }
+        }
+      }
+    },
+    "plan.week.previous" : {
+      "comment" : "Plan calendar: button to show the previous week.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorherige Woche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous week"
+          }
+        }
+      }
+    },
     "profile.birthDate" : {
       "comment" : "Label of the date of birth on the profile screen.",
       "localizations" : {
@@ -7035,6 +7511,23 @@
         }
       }
     },
+    "trainingLoad.consentRequired" : {
+      "comment" : "Training load: hidden without the health-data consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Verarbeitung von Gesundheitsdaten ist aus, daher wird deine Trainingsbelastung nicht angezeigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health data processing is off, so your training load isn't shown."
+          }
+        }
+      }
+    },
     "trainingLoad.ctl" : {
       "comment" : "Training load: fitness (CTL, 42-day load average).",
       "localizations" : {
@@ -7490,6 +7983,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Latest on %1$@: %2$@ ml/kg/min (%3$@)"
+          }
+        }
+      }
+    },
+    "vo2max.consentRequired" : {
+      "comment" : "VO2max card: hidden without the health-data consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Verarbeitung von Gesundheitsdaten ist aus, daher wird deine VO2max nicht angezeigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health data processing is off, so your VO2max isn't shown."
           }
         }
       }

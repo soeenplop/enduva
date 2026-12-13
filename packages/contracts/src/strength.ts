@@ -155,6 +155,20 @@ export const WorkoutList = z
   .meta({ id: 'WorkoutList' });
 export type WorkoutList = z.output<typeof WorkoutList>;
 
+/**
+ * `GET /v1/workouts/index`: the least needed to find a workout to delete, which stays possible after the
+ * `health_data` consent is withdrawn. Paged like the list (`WorkoutListQuery`).
+ */
+export const WorkoutIndexItem = z
+  .object({ id: z.uuid(), startedAt: z.iso.datetime({ offset: true }) })
+  .meta({ id: 'WorkoutIndexItem' });
+export type WorkoutIndexItem = z.output<typeof WorkoutIndexItem>;
+
+export const WorkoutIndex = z
+  .object({ items: z.array(WorkoutIndexItem).meta({ description: 'Newest first' }), nextOffset: z.int().nullable() })
+  .meta({ id: 'WorkoutIndex' });
+export type WorkoutIndex = z.output<typeof WorkoutIndex>;
+
 // REST view of routines and folders (task 2.2), for the web routine editor. A write replaces the whole state, like a
 // sync upsert, and an edit or delete needs `If-Match: "<version>"`.
 

@@ -18,10 +18,11 @@ export interface ReplayDeps {
   /** The account purge (src/account-deletion), as the worker login. */
   readonly purge: PurgeDeps;
   /**
-   * Deletes the user's health data recorded up to `before` (issue #212, not built yet). Replay refuses a log with
-   * purge events while it is missing.
+   * Applies a logged purge: deletes the user's health data created before `before` (exact timestamp text) in the
+   * database and Storage (`replayHealthDataPurge` in src/consent/health-purge.ts). Replay refuses a log with purge
+   * events while it is missing.
    */
-  readonly purgeHealthData?: (userId: string, before: Date) => Promise<void>;
+  readonly purgeHealthData?: (userId: string, before: string) => Promise<unknown>;
   /**
    * No worker runs (the restore procedure): a restored `active` job is stale, not running, and is deleted with the
    * user's other jobs instead of keeping the deletion pending until a worker finishes it.
@@ -41,7 +42,7 @@ export interface ReplaySummary {
   readonly pending: number;
   /** Users × purposes whose latest consent was applied. */
   readonly consents: number;
-  /** Users whose health-data purge was re-run. */
+  /** Users whose latest logged health-data purge was applied again. */
   readonly purges: number;
 }
 
@@ -59,6 +60,11 @@ interface ConsentState {
   readonly withdrawals: readonly string[];
   /** The latest grant at or before `event`, if the log has one. */
   readonly lastGrant: ConsentEvent | undefined;
+  /**
+   * For a granted state: when the withdrawn state that this grant (or an earlier grant still in effect) ended began,
+   * exact text, if the log has one. A grant the restored database holds from before that time was withdrawn then.
+   */
+  readonly endedWithdrawal: { readonly at: string; readonly source: ConsentEvent['source'] } | undefined;
 }
 
 /** What the log says, folded per user: the outcome doesn't depend on the order users are replayed in. */
@@ -66,8 +72,8 @@ interface Folded {
   readonly deleted: Set<string>;
   /** The latest consent event per user and purpose. */
   readonly consents: Map<string, Map<ConsentPurpose, ConsentState>>;
-  /** The latest purge per user: purging everything up to it covers every earlier purge. */
-  readonly purges: Map<string, Date>;
+  /** The latest purge per user (its cutoff, as logged): purging everything up to it covers every earlier purge. */
+  readonly purges: Map<string, { readonly at: Date; readonly before: string }>;
 }
 
 async function fold(log: PrivacyLog, instance: string): Promise<Folded> {
@@ -91,12 +97,17 @@ async function fold(log: PrivacyLog, instance: string): Promise<Folded> {
             ? [...previous.withdrawals, event.recordedAtText]
             : [event.recordedAtText],
         lastGrant: event.granted ? event : previous?.lastGrant,
+        endedWithdrawal: !event.granted
+          ? undefined
+          : previous !== undefined && !previous.event.granted
+            ? { at: previous.since, source: previous.event.source }
+            : previous?.endedWithdrawal,
       });
       folded.consents.set(event.userId, purposes);
     } else {
-      const before = new Date(event.before);
+      const at = new Date(event.before);
       const known = folded.purges.get(event.userId);
-      if (known === undefined || before > known) folded.purges.set(event.userId, before);
+      if (known === undefined || at >= known.at) folded.purges.set(event.userId, { at, before: event.before });
     }
   }
   return folded;
@@ -159,7 +170,10 @@ async function ensureProfile(tx: Transaction): Promise<boolean> {
  * latest withdrawal on record is always the one that began the current withdrawn state, and the grace period before
  * withdrawn health data is purged runs from it.
  */
-async function replayConsent(tx: Transaction, { event, since, withdrawals, lastGrant }: ConsentState): Promise<void> {
+async function replayConsent(
+  tx: Transaction,
+  { event, since, withdrawals, lastGrant, endedWithdrawal }: ConsentState,
+): Promise<void> {
   // Last writer wins across the log and the restored database. While logging was off (ADR-0007 → Modes) changes
   // reached the database but not the log; one the backup holds that is newer than the purpose's latest logged event
   // stands. On equal times a withdrawal wins. In enabled mode the database is never newer except by the change's own
@@ -173,6 +187,18 @@ async function replayConsent(tx: Transaction, { event, since, withdrawals, lastG
   );
   if (latest[0]?.newer === true) return;
   if (event.granted) {
+    // The backup can hold a grant from before a withdrawal the log has: that grant ended when the withdrawal began
+    // (otherwise a re-grant of the same version would be a no-op and the withdrawn period, and with it the grace period
+    // and any purge after it, would vanish from the consent record). Compared in Postgres for microsecond precision.
+    if (endedWithdrawal !== undefined) {
+      const { rows: stale } = await tx.execute(
+        sql`select from app.consents
+            where user_id = app.current_user_id() and purpose = ${event.purpose} and revoked_at is null
+              and granted_at < ${endedWithdrawal.at}::timestamptz`,
+      );
+      if (stale.length > 0)
+        await setConsent(tx, event.purpose, null, endedWithdrawal.source, { revokedAt: endedWithdrawal.at });
+    }
     await setConsent(tx, event.purpose, event.consentVersion, event.source, { grantedAt: since });
     return;
   }
@@ -279,8 +305,9 @@ export async function replayPrivacyLog(log: PrivacyLog, deps: ReplayDeps): Promi
   for (const [userId, purposes] of consents)
     if (!deleted.has(userId)) consentCount += await replayConsents(deps, userId, purposes.values());
 
+  // Each logged purge is applied on the log's word; a failure rejects the replay, which then exits 1 and is run again.
   let purgeCount = 0;
-  for (const [userId, before] of purges)
+  for (const [userId, { before }] of purges)
     if (!deleted.has(userId)) {
       await purgeHealthData!(userId, before);
       purgeCount += 1;

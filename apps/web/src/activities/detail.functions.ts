@@ -23,7 +23,8 @@ export interface ActivityDetail {
   readonly etag: string;
 }
 
-export type ActivityDetailOutcome = ActivityDetail | 'not_found' | 'account_changed' | null;
+/** `consent_required`: no active `health_data` consent, so the detail is hidden; deleting it still works. */
+export type ActivityDetailOutcome = ActivityDetail | 'not_found' | 'consent_required' | 'account_changed' | null;
 
 export type ActivitySave =
   | { ok: true; detail: ActivityDetail }
@@ -46,10 +47,14 @@ const UpdateInput = z.object({
 });
 const DeleteInput = z.object({ userId: z.uuid(), activityId: z.uuid() });
 
-async function fetchDetail(accessToken: string, activityId: string): Promise<ActivityDetail | 'not_found' | null> {
+async function fetchDetail(
+  accessToken: string,
+  activityId: string,
+): Promise<ActivityDetail | 'not_found' | 'consent_required' | null> {
   const res = await getActivity(activityId, api(accessToken));
   if (res.status === 200) return { activity: res.data, etag: res.headers.get('etag') ?? '' };
   if (res.status === 404) return 'not_found';
+  if (res.status === 403 && res.data.code === 'consent_required') return 'consent_required';
   if (res.status === 401) {
     await dropSession();
     return null;
@@ -100,7 +105,7 @@ export const updateActivityDetail = createServerFn({ method: 'POST' })
       if (res.status === 412) {
         const latest = await fetchDetail(accessToken, input.data.activityId);
         if (latest === null) return { ok: false, error: 'signed_out' };
-        if (latest === 'not_found') return { ok: false, error: 'not_found' };
+        if (latest === 'not_found' || latest === 'consent_required') return { ok: false, error: latest };
         return { ok: false, error: 'conflict', detail: latest };
       }
       if (res.status === 400) return { ok: false, error: 'invalid' };
