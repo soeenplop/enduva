@@ -6,7 +6,8 @@
 // consume work over the pooler. The deploy smoke test looks for that completed job. It also runs requested account
 // deletions (src/account-deletion), purges the health data of users who withdrew their health-data consent 30 days ago
 // (src/consent/health-purge.ts) and builds and expires data exports (src/data-export) at start and then every
-// `DELETION_INTERVAL_MS`, and purges expired sync tombstones (src/sync/purge.ts) at start and then hourly. With Storage,
+// `DELETION_INTERVAL_MS` (ending revoked Watch sessions at Auth too, src/devices/session-end.ts), reconciles deletions
+// and revoked sessions from Supabase Auth at start and then hourly (src/account-deletion/auth-reconcile.ts), and purges expired sync tombstones (src/sync/purge.ts) at start and then hourly. With Storage,
 // it works the `activity-import` queue (src/activity-import/job.ts), cleans up imports past retention hourly and
 // recomputes pending training loads (src/training-load/recompute.ts) every `LOAD_RECOMPUTE_INTERVAL_MS`. With
 // `HEVY_KEY_ENCRYPTION_KEY`, it works the `hevy-sync` queue (src/hevy/sync.ts). With an AI
@@ -19,7 +20,9 @@ import { type JobWithMetadata, PgBoss } from 'pg-boss';
 import type pg from 'pg';
 import { pino } from 'pino';
 
-import { AuthAdminError, authUserDeleter } from './account-deletion/auth-admin.js';
+import { AuthAdminError, authUserDeleter, supabaseAuth } from './account-deletion/auth-admin.js';
+import { MassDeletionError, reconcileFromAuth } from './account-deletion/auth-reconcile.js';
+import { runSessionEnds, SessionSecretUnreadableError } from './devices/session-end.js';
 import { purgedStreamObjects, sweepStreams } from './activities/streams.js';
 import { recomputePendingLoads } from './training-load/recompute.js';
 import {
@@ -367,6 +370,8 @@ if (aiModels !== undefined) {
 // image checks) neither runs; requested deletions and exports stay pending, and deleted accounts stay refused.
 const DELETION_INTERVAL_MS = 15_000;
 let deletionTimer: NodeJS.Timeout | undefined;
+const AUTH_RECONCILE_INTERVAL_MS = 60 * 60 * 1000;
+let authReconcileTimer: NodeJS.Timeout | undefined;
 if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
   logger.warn('account deletion and data export disabled: SUPABASE_URL and SUPABASE_SECRET_KEY are not set');
 } else {
@@ -468,6 +473,30 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
       captureError(error);
     }
   };
+  // Revoked Watch sessions end at Auth (src/devices/session-end.ts). Without the key no secret is stored, so none waits.
+  const auth = supabaseAuth(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY);
+  const sessionKey = env.APPLE_TOKEN_ENCRYPTION_KEY;
+  // No user, device or session ID in the log: counts only.
+  const endSessions = async (): Promise<void> => {
+    if (sessionKey === undefined) return;
+    try {
+      const { ended, waiting } = await runSessionEnds({ db, auth, key: sessionKey }, (error) => {
+        logger.error(
+          {
+            err: safeError(error),
+            ...(error instanceof SessionSecretUnreadableError ? { unreadable: true } : {}),
+          },
+          'ending a revoked device session failed, retrying on the next run',
+        );
+        captureError(error);
+      });
+      // A banned user's sessions wait until the purge deletes the user: logged only when one ended.
+      if (ended > 0) logger.info({ ended, waiting }, 'revoked device sessions processed');
+    } catch (error) {
+      logger.error({ err: safeError(error) }, 'listing revoked device sessions failed');
+      captureError(error);
+    }
+  };
   // One run at a time: a slow run makes the timer skip a tick instead of overlapping.
   let running = false;
   const runAccountJobs = async (): Promise<void> => {
@@ -477,12 +506,38 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
       await deletePendingAccounts();
       await purgeHealthData();
       await exportData();
+      await endSessions();
     } finally {
       running = false;
     }
   };
   await runAccountJobs();
   deletionTimer = setInterval(() => void runAccountJobs(), DELETION_INTERVAL_MS);
+
+  // Deletions and revoked sessions recorded at Auth (src/account-deletion/auth-reconcile.ts): at start, so a restored
+  // database catches up at once, and then hourly. Counts only in the log.
+  let reconciling = false;
+  const reconcileAuth = async (): Promise<void> => {
+    if (reconciling) return;
+    reconciling = true;
+    try {
+      const result = await reconcileFromAuth(db, auth);
+      if (result.marked > 0 || result.gone > 0 || result.sessions > 0)
+        logger.warn(result, 'reconciled deletions and revoked sessions from Auth');
+    } catch (error) {
+      if (error instanceof MassDeletionError)
+        logger.error(
+          { gone: error.count },
+          'accounts without an Auth user exceed the guard: confirm with account-admin reconcile --confirm-count',
+        );
+      else logger.error({ err: safeError(error), ...statusOf(error) }, 'Auth reconciliation failed, retrying later');
+      captureError(error);
+    } finally {
+      reconciling = false;
+    }
+  };
+  await reconcileAuth();
+  authReconcileTimer = setInterval(() => void reconcileAuth(), AUTH_RECONCILE_INTERVAL_MS);
 }
 
 /** The HTTP status (and Apple's or Hevy's error code) of a failed Supabase, Apple or Hevy request, the only details logged about it. */
@@ -497,6 +552,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {
     logger.info({ signal }, 'stopping');
     clearInterval(deletionTimer);
+    clearInterval(authReconcileTimer);
     clearInterval(syncPurgeTimer);
     clearInterval(loadTimer);
     clearInterval(analysisTimer);

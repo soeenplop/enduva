@@ -34,7 +34,15 @@ export function requireIfAsked<T>(found: T | undefined, env: NodeJS.ProcessEnv):
   return found;
 }
 
+let discovered: { readonly auth: LocalAuth | undefined } | undefined;
+
+/** `supabase status`, once per test process. */
 function discoverLocalAuth(): LocalAuth | undefined {
+  discovered ??= { auth: readLocalAuth() };
+  return discovered.auth;
+}
+
+function readLocalAuth(): LocalAuth | undefined {
   try {
     const stdout = execFileSync('supabase', ['status', '--output', 'json', '--workdir', repoRoot], {
       encoding: 'utf8',

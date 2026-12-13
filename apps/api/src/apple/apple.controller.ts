@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm';
 
 import type { Env } from '../config/env.js';
 import { assertActiveAccount } from '../auth/account-status.js';
+import { authOf } from '../auth/session-check.js';
 import { DATABASE } from '../db/database.js';
 import { type IdentifiedRequest, OwnTransactions, RequestTx, withRequestUser } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
@@ -27,9 +28,14 @@ export const appleClients = (env: Env): AppleClients => ({
   webRedirectUri: env.APPLE_WEB_REDIRECT_URI,
 });
 
-async function appleSubject(tx: Transaction): Promise<string | null> {
-  const { rows } = await tx.execute<{ sub: string | null }>(sql`select app.apple_subject() as sub`);
-  return rows[0]?.sub ?? null;
+/**
+ * The `sub` of the account's Apple identity, or null without one, from Supabase Auth's answer to the request's session
+ * check (ADR-0010 → Apple tokens). Only after the account check passed, so the verdict was positive.
+ */
+function appleSubject(request: IdentifiedRequest): string | null {
+  const verdict = request.claims === undefined ? undefined : authOf(request.claims)?.verdict;
+  if (verdict?.kind !== 'ok') throw new ProblemException('unauthorized');
+  return verdict.user.appleSubject;
 }
 
 /**
@@ -46,11 +52,11 @@ export class AppleController {
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  async status(@RequestTx() tx: Transaction): Promise<AppleStatus> {
+  async status(@RequestTx() tx: Transaction, @Req() request: IdentifiedRequest): Promise<AppleStatus> {
     const { rows } = await tx.execute<{ revocable: boolean }>(
       sql`select exists (select from app.apple_tokens where user_id = app.current_user_id()) as revocable`,
     );
-    return { linked: (await appleSubject(tx)) !== null, revocable: rows[0]?.revocable === true };
+    return { linked: appleSubject(request) !== null, revocable: rows[0]?.revocable === true };
   }
 
   /**
@@ -74,7 +80,7 @@ export class AppleController {
     if (!parsed.success) throw new ProblemException('bad_request');
     const apple = this.apple;
     if (apple === undefined) throw new ProblemException('apple_unavailable');
-    const subject = await withRequestUser(this.db, claims, appleSubject);
+    const subject = await withRequestUser(this.db, claims, async () => appleSubject(request));
     if (subject === null) throw new ProblemException('apple_not_linked');
     const { client, authorizationCode, refreshToken } = parsed.data;
     const clientId = this.clients[client];

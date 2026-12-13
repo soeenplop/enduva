@@ -161,6 +161,7 @@ describe('OpenAPI document', () => {
       'POST /v1/integrations/hevy/webhook/{webhookId}',
       'POST /v1/me/apple/tokens',
       'POST /v1/me/export',
+      'POST /v1/me/sign-out',
       'POST /v1/nutrition/medications',
       'POST /v1/plans',
       'POST /v1/plans/{id}/sessions',

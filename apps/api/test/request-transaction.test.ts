@@ -14,14 +14,28 @@ import {
   RequestTx,
   TransactionInterceptor,
 } from '../src/db/request-transaction.js';
+import { type AuthVerdict, rememberAuth } from '../src/auth/session-check.js';
 
-const claims: VerifiedClaims = {
-  sub: '0000000a-0000-4000-8000-00000000000a',
-  role: 'authenticated',
-  session_id: '5e551011-0000-4000-8000-000000000001',
+const USER = '0000000a-0000-4000-8000-00000000000a';
+const okVerdict: AuthVerdict = {
+  kind: 'ok',
+  user: { id: USER, email: null, appMetadata: {}, appleSubject: null, banned: false },
 };
 
-const activeAccount = { active: true, device_revoked: false, has_profile: true };
+/** Verified claims with the Auth verdict the guard would have remembered for them. */
+function verified(verdict: AuthVerdict | null = okVerdict): VerifiedClaims {
+  const claims: VerifiedClaims = {
+    sub: USER,
+    role: 'authenticated',
+    session_id: '5e551011-0000-4000-8000-000000000001',
+    iat: 1_800_000_000,
+  };
+  if (verdict !== null) rememberAuth(claims, { verdict });
+  return claims;
+}
+const claims = verified();
+
+const activeAccount = { device_revoked: false, deleted: false, ended: false, refused: false, has_profile: true };
 
 /**
  * A stand-in Database: a pool whose one client records the statements Drizzle sends (BEGIN, the identity, the account
@@ -31,8 +45,9 @@ function fakeDatabase(status: Readonly<Record<string, boolean>> = activeAccount,
   const events: string[] = [];
   const label = (text: string) => {
     if (text.startsWith('select set_config')) return 'set identity';
-    if (text.startsWith('select app.auth_session_active()')) return 'check account';
+    if (text.startsWith('select exists (select from app.devices')) return 'check account';
     if (text.startsWith('select exists')) return 'find profile';
+    if (text.startsWith('select pg_catalog.pg_advisory_xact_lock')) return 'lock account';
     return /^insert into app\.(\w+)/.exec(text)?.[0] ?? text;
   };
   const client = Object.assign(new EventEmitter(), {
@@ -121,19 +136,30 @@ describe('TransactionInterceptor', () => {
   });
 
   it.each([
-    ['an inactive session or account', { ...activeAccount, active: false }, 'unauthorized'],
-    ['a revoked device', { ...activeAccount, device_revoked: true }, 'device_revoked'],
+    ['a session our API ended', { ...activeAccount, ended: true }, okVerdict, 'unauthorized'],
     [
-      'a revoked device of an inactive session',
-      { active: false, device_revoked: true, has_profile: true },
+      'a suspended account or a token before the cutoff',
+      { ...activeAccount, refused: true },
+      okVerdict,
+      'unauthorized',
+    ],
+    ['a session Auth denies', activeAccount, { kind: 'denied' } as const, 'unauthorized'],
+    ['a session without an Auth verdict', activeAccount, null, 'unauthorized'],
+    ['a session while Auth is unavailable', activeAccount, { kind: 'unavailable' } as const, 'auth_unavailable'],
+    ['a revoked device', { ...activeAccount, device_revoked: true }, okVerdict, 'device_revoked'],
+    ['an account being deleted', { ...activeAccount, deleted: true }, okVerdict, 'device_revoked'],
+    [
+      'a revoked device of a session Auth denies',
+      { ...activeAccount, device_revoked: true },
+      { kind: 'denied' } as const,
       'device_revoked',
     ],
-  ])('refuses %s before the handler runs, and rolls back', async (_case, status, code) => {
+  ])('refuses %s before the handler runs, and rolls back', async (_case, status, verdict, code) => {
     const { db, events } = fakeDatabase(status);
     const next: CallHandler = { handle: () => (events.push('handler'), of('body')) };
 
     await expect(
-      lastValueFrom(new TransactionInterceptor(db).intercept(httpContext({ claims }), next)),
+      lastValueFrom(new TransactionInterceptor(db).intercept(httpContext({ claims: verified(verdict) }), next)),
     ).rejects.toMatchObject({ code });
     expect(events).toEqual(['begin', 'set identity', 'check account', 'rollback', 'release']);
   });
@@ -149,6 +175,7 @@ describe('TransactionInterceptor', () => {
       'begin',
       'set identity',
       'check account',
+      'lock account',
       'insert into app.profiles',
       'find profile',
       'rollback',
@@ -167,6 +194,7 @@ describe('TransactionInterceptor', () => {
       'begin',
       'set identity',
       'check account',
+      'lock account',
       'insert into app.profiles',
       'insert into app.user_settings',
       'handler',

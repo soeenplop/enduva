@@ -327,3 +327,69 @@ export const healthDataPurges = app.table(
       .where(sql`${t.objectsRemovedAt} is null`),
   ],
 );
+
+/**
+ * Sessions our API ended itself (ADR-0010 → Ending sessions at Auth): the calling session of a revoke-all. The session
+ * check refuses a token of a listed session from the commit on, whatever Auth says. Append-only; the rows go with the
+ * account.
+ */
+export const endedSessions = app.table(
+  'ended_sessions',
+  {
+    /** Supabase Auth `session_id` claim. */
+    sessionId: uuid('session_id').primaryKey(),
+    userId: userIdRef(),
+    endedAt: timestamptz('ended_at').notNull().defaultNow(),
+  },
+  (t) => [index('ended_sessions_user_id_idx').on(t.userId)],
+);
+
+/**
+ * Accounts suspended by an operator (ADR-0010 → Account lock, profile creation and account deletion), through the ops
+ * command, never the Supabase dashboard. The session check refuses every token of a suspended account. No foreign key,
+ * like `account_deletions`.
+ */
+export const accountSuspensions = app.table('account_suspensions', {
+  userId: uuid('user_id').primaryKey(),
+  suspendedAt: timestamptz('suspended_at').notNull().defaultNow(),
+});
+
+/**
+ * The Auth refresh token of a Watch session the API minted (ADR-0010 → Ending sessions at Auth), AES-256-GCM encrypted
+ * by the API like Apple tokens. When the device is revoked a trigger stamps `end_requested_at`, and the worker uses
+ * the token to end the session at Auth, then deletes the row. Goes with the device.
+ */
+export const deviceSessionSecrets = app.table(
+  'device_session_secrets',
+  {
+    deviceId: uuid('device_id')
+      .primaryKey()
+      .references(() => devices.id, { onDelete: 'cascade' }),
+    userId: userIdRef(),
+    /** The device's Supabase Auth `session_id`, for the Auth revocation mirror. */
+    authSessionId: uuid('auth_session_id').notNull(),
+    refreshTokenCiphertext: text('refresh_token_ciphertext').notNull(),
+    endRequestedAt: timestamptz('end_requested_at'),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    index('device_session_secrets_user_id_idx').on(t.userId),
+    index('device_session_secrets_end_requested_idx')
+      .on(t.endRequestedAt)
+      .where(sql`${t.endRequestedAt} is not null`),
+  ],
+);
+
+/**
+ * The issued-at cutoff after a restore (ADR-0010 → Restores): the session check refuses access tokens issued before
+ * `issued_after`. One row, written only by an operator as the migration role; no row means no cutoff.
+ */
+export const authCutoff = app.table(
+  'auth_cutoff',
+  {
+    singleton: boolean('singleton').primaryKey().default(true),
+    issuedAfter: timestamptz('issued_after').notNull(),
+  },
+  (t) => [check('auth_cutoff_singleton_check', sql`${t.singleton}`)],
+);

@@ -137,8 +137,9 @@ The web uses `rem`, so 16 px = 1 rem and 17 px = 1.0625 rem. On iOS, map `body-l
 32 px fjord-blue square with an 8 px radius, next to the "Enduva" wordmark in Manrope 700. The owner asked to adopt
 it, so the landing header uses it (`apps/landing/src/components/BrandMark.tsx`, in `primary` / `onPrimary`, also
 in dark mode). The web and Apple apps use the same mark, and the app icon, favicon, touch icon and OG image in
-[`assets/brand/final/`](../../assets/brand/final/README.md) use its filled bolt (the outer outline of the same
-glyph) on `primary`, which stays legible at 16 px. The bolt is a stock glyph (Apache-2.0) that other products use
+[`assets/brand/final/`](../../assets/brand/final/README.md) use the same outlined bolt on `primary` (owner
+decision, 2026-12-13, #613: one icon everywhere). Only the tab icons (16 px) draw it slightly larger with a thicker
+line so it stays legible. The bolt is a stock glyph (Apache-2.0) that other products use
 too; its licence notice ships under `/licenses/` on the web and in both Apple apps (iPhone: Profile → Open-source licences; Watch: below the name).
 A custom drawing can replace it later without changing the layout.
 

@@ -298,13 +298,23 @@ describe('PRIVACY_LOG_DATABASE_URL in enabled mode', () => {
       loadEnv({ ...base, PRIVACY_LOG_DATABASE_URL: 'postgresql://privacy_log_app:@privacy-log:5432/privacy_log' }),
     ).toThrow('PRIVACY_LOG_DATABASE_URL: must be set, with a password');
     const httpsIssuer = 'https://abc.supabase.co/auth/v1';
-    expect(() => loadEnv({ DATABASE_URL: url, AUTH_ISSUER: httpsIssuer, NODE_ENV: 'production' })).toThrow(
+    // The session check's key (ADR-0010), required in production on its own.
+    const authKey = { AUTH_SECRET_KEY: 'sb_secret_s3cret-key' };
+    expect(() =>
+      loadEnv({ DATABASE_URL: url, AUTH_ISSUER: httpsIssuer, NODE_ENV: 'production', PRIVACY_LOG_ENABLED: 'false' }),
+    ).toThrow('is required in production: the session check calls Supabase Auth with it');
+    expect(() => loadEnv({ DATABASE_URL: url, AUTH_ISSUER: httpsIssuer, NODE_ENV: 'production', ...authKey })).toThrow(
       'PRIVACY_LOG_DATABASE_URL: must be set, with a password',
     );
     // Disabled: neither is needed.
     expect(
-      loadEnv({ DATABASE_URL: url, AUTH_ISSUER: httpsIssuer, NODE_ENV: 'production', PRIVACY_LOG_ENABLED: 'false' })
-        .PRIVACY_LOG_ENABLED,
+      loadEnv({
+        DATABASE_URL: url,
+        AUTH_ISSUER: httpsIssuer,
+        NODE_ENV: 'production',
+        PRIVACY_LOG_ENABLED: 'false',
+        ...authKey,
+      }).PRIVACY_LOG_ENABLED,
     ).toBe(false);
     const workerUrl = 'postgresql://enduva_worker_login:s3cret-pw@127.0.0.1:54322/postgres';
     expect(() => loadWorkerEnv({ DATABASE_URL: workerUrl, NODE_ENV: 'production' })).toThrow(

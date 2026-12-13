@@ -82,6 +82,7 @@ describe('schema app', () => {
     );
     expect(rows.map((row) => row.table)).toEqual([
       'account_deletions',
+      'account_suspensions',
       'activities',
       'activity_analyses',
       'activity_imports',
@@ -91,6 +92,7 @@ describe('schema app', () => {
       'ai_recognitions',
       'ai_usage',
       'apple_tokens',
+      'auth_cutoff',
       'bls_foods',
       'bls_nutrients',
       'bls_servings',
@@ -102,9 +104,11 @@ describe('schema app', () => {
       'daily_training_load',
       'data_exports',
       'device_links',
+      'device_session_secrets',
       'devices',
       'diary_entries',
       'dishes',
+      'ended_sessions',
       'entitlements',
       'exercise_translations',
       'exercises',
@@ -177,6 +181,8 @@ describe('schema app', () => {
                             'app.health_data_purge_rows(uuid,timestamptz)'::regprocedure,
                                                         'app.lock_device_link_issuer(uuid)'::regprocedure,
                             'app.public_activity_share(text)'::regprocedure,
+                            'app.activity_share_owner(text)'::regprocedure,
+                            'app.active_account_user_ids()'::regprocedure,
                             'app.queue_due_hevy_syncs(integer,integer)'::regprocedure,
                             'app.queue_hevy_sync()'::regprocedure,
                             'app.queue_hevy_webhook_sync(uuid,text)'::regprocedure,
@@ -208,8 +214,10 @@ describe('schema app', () => {
   // health-data purge after a withdrawn consent (issue #212): the worker finds the users who are due across users,
   // purges one user's health data, which it may not delete otherwise (its delete policies allow expired tombstones
   // only), and the replay applies a logged purge. Their shared deletion (app.health_data_purge_rows) is owned by the
-  // migration role too but isn't SECURITY DEFINER and has no EXECUTE grant.
-  it('has exactly seventeen SECURITY DEFINER functions with a safe search path', async () => {
+  // migration role too but isn't SECURITY DEFINER and has no EXECUTE grant. The eighteenth and nineteenth replace reads
+  // of `auth` (ADR-0010): the public share endpoint looks up a share's owner to check them at Auth, and the worker's
+  // Auth reconciliation lists the user IDs of every account and deletion.
+  it('has exactly nineteen SECURITY DEFINER functions with a safe search path', async () => {
     const rows = await query(
       sql`select p.oid::regprocedure::text as function, pg_get_userbyid(p.proowner)::text as owner, p.proconfig as config,
                  p.provolatile as volatility,
@@ -218,6 +226,20 @@ describe('schema app', () => {
           from pg_proc p where p.pronamespace = 'app'::regnamespace and p.prosecdef order by 1`,
     );
     expect(rows).toEqual([
+      {
+        function: 'app.active_account_user_ids()',
+        owner: 'postgres',
+        config: ['search_path=pg_catalog, pg_temp'],
+        volatility: 's',
+        execute: ['enduva_worker'],
+      },
+      {
+        function: 'app.activity_share_owner(text)',
+        owner: 'postgres',
+        config: ['search_path=pg_catalog, pg_temp'],
+        volatility: 's',
+        execute: ['enduva_api'],
+      },
       {
         function: 'app.apple_subject()',
         owner: 'postgres',
@@ -492,9 +514,11 @@ describe('runtime role grants', () => {
       'enduva_api INSERT daily_active_energy(day, kcal, user_id)',
       'enduva_api INSERT data_exports(user_id)',
       'enduva_api INSERT device_links(auth_session_id, code_hash, user_id)',
+      'enduva_api INSERT device_session_secrets(auth_session_id, device_id, refresh_token_ciphertext, user_id)',
       'enduva_api INSERT devices(auth_session_id, kind, last_seen_at, name, user_id)',
       'enduva_api INSERT diary_entries(amount, amount_unit, date, dish_fraction, dish_id, food_ref, food_source, id, meal, name, nutrients, serving_count, serving_unit, source, user_id)',
       'enduva_api INSERT dishes(cooked_on, finished, id, ingredients, name, recipe_id, servings, total_grams, user_id)',
+      'enduva_api INSERT ended_sessions(session_id, user_id)',
       'enduva_api INSERT exercise_translations(aliases, exercise_id, instructions, locale, name)',
       'enduva_api INSERT exercises(equipment, force, mechanic, owner_user_id, primary_muscles, secondary_muscles, type)',
       'enduva_api INSERT favourite_foods(food_ref, food_source, id, name, user_id)',
@@ -524,6 +548,7 @@ describe('runtime role grants', () => {
       'enduva_api INSERT workout_sets(completed_at, distance_m, duration_s, id, kind, reps, rir, rpe, sort_order, user_id, weight_kg, workout_exercise_id)',
       'enduva_api INSERT workouts(avg_heart_rate, ended_at, energy_kcal, healthkit_save_owner, healthkit_status, healthkit_workout_uuid, id, max_heart_rate, notes, recording_mode, routine_id, rpe, source, started_at, time_zone, title, user_id)',
       'enduva_api SELECT account_deletions(*)',
+      'enduva_api SELECT account_suspensions(*)',
       'enduva_api SELECT activities(*)',
       'enduva_api SELECT activity_analyses(*)',
       'enduva_api SELECT activity_imports(*)',
@@ -533,6 +558,7 @@ describe('runtime role grants', () => {
       'enduva_api SELECT ai_recognitions(*)',
       'enduva_api SELECT ai_usage(*)',
       'enduva_api SELECT apple_tokens(*)',
+      'enduva_api SELECT auth_cutoff(*)',
       'enduva_api SELECT bls_foods(*)',
       'enduva_api SELECT bls_nutrients(*)',
       'enduva_api SELECT bls_servings(*)',
@@ -544,9 +570,11 @@ describe('runtime role grants', () => {
       'enduva_api SELECT daily_training_load(*)',
       'enduva_api SELECT data_exports(*)',
       'enduva_api SELECT device_links(*)',
+      'enduva_api SELECT device_session_secrets(device_id, end_requested_at)',
       'enduva_api SELECT devices(*)',
       'enduva_api SELECT diary_entries(*)',
       'enduva_api SELECT dishes(*)',
+      'enduva_api SELECT ended_sessions(*)',
       'enduva_api SELECT entitlements(*)',
       'enduva_api SELECT exercise_translations(*)',
       'enduva_api SELECT exercises(*)',
@@ -595,6 +623,7 @@ describe('runtime role grants', () => {
       'enduva_api UPDATE consents(revoked_at, revoked_source)',
       'enduva_api UPDATE custom_foods(basis, brand, deleted_at, name, nutrients, origin, servings)',
       'enduva_api UPDATE daily_active_energy(kcal)',
+      'enduva_api UPDATE device_session_secrets(end_requested_at)',
       'enduva_api UPDATE devices(last_seen_at, name, revoked_at)',
       'enduva_api UPDATE diary_entries(amount, amount_unit, date, deleted_at, dish_fraction, dish_id, food_ref, food_source, meal, name, nutrients, serving_count, serving_unit, source)',
       'enduva_api UPDATE dishes(cooked_on, deleted_at, finished, ingredients, name, recipe_id, servings, total_grams)',
@@ -629,6 +658,7 @@ describe('runtime role grants', () => {
       'enduva_worker DELETE activity_imports(*)',
       'enduva_worker DELETE body_metrics(*)',
       'enduva_worker DELETE custom_foods(*)',
+      'enduva_worker DELETE device_session_secrets(*)',
       'enduva_worker DELETE diary_entries(*)',
       'enduva_worker DELETE dishes(*)',
       'enduva_worker DELETE favourite_foods(*)',
@@ -648,12 +678,14 @@ describe('runtime role grants', () => {
       'enduva_worker DELETE workout_sets(*)',
       'enduva_worker DELETE workouts(*)',
       'enduva_worker INSERT account_deletions(user_id)',
+      'enduva_worker INSERT account_suspensions(user_id)',
       'enduva_worker INSERT activities(avg_cadence, avg_heart_rate, avg_speed_mps, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title, user_id)',
       'enduva_worker INSERT activity_analyses(activity_id, requested_at, status, user_id)',
       'enduva_worker INSERT activity_load(activity_id, activity_version, computed_at, intensity_factor, is_estimate, load_value, local_date, method, stream_revision, thresholds_version, user_id)',
       'enduva_worker INSERT activity_streams(activity_id, best_efforts, channels, duration_s, preview, revision, route_polyline, sample_count, splits, user_id)',
       'enduva_worker INSERT ai_usage(feature, input_tokens, model_id, output_tokens, prompt, user_id)',
       'enduva_worker INSERT daily_training_load(atl, ctl, date, load, tsb, user_id)',
+      'enduva_worker INSERT ended_sessions(session_id, user_id)',
       'enduva_worker INSERT entitlements(external_id, source, tier, user_id, valid_from, valid_until)',
       'enduva_worker INSERT exercise_translations(exercise_id, locale, name)',
       'enduva_worker INSERT exercises(equipment, owner_user_id, primary_muscles, secondary_muscles, type)',
@@ -670,6 +702,7 @@ describe('runtime role grants', () => {
       'enduva_worker INSERT workout_sets(completed_at, distance_m, duration_s, id, kind, reps, rpe, sort_order, user_id, weight_kg, workout_exercise_id)',
       'enduva_worker INSERT workouts(ended_at, healthkit_save_owner, id, notes, recording_mode, source, started_at, time_zone, title, user_id)',
       'enduva_worker SELECT account_deletions(*)',
+      'enduva_worker SELECT account_suspensions(*)',
       'enduva_worker SELECT activities(*)',
       'enduva_worker SELECT activity_analyses(*)',
       'enduva_worker SELECT activity_imports(*)',
@@ -687,9 +720,11 @@ describe('runtime role grants', () => {
       'enduva_worker SELECT daily_active_energy(*)',
       'enduva_worker SELECT daily_training_load(*)',
       'enduva_worker SELECT data_exports(*)',
+      'enduva_worker SELECT device_session_secrets(*)',
       'enduva_worker SELECT devices(*)',
       'enduva_worker SELECT diary_entries(*)',
       'enduva_worker SELECT dishes(*)',
+      'enduva_worker SELECT ended_sessions(*)',
       'enduva_worker SELECT entitlements(*)',
       'enduva_worker SELECT exercise_translations(*)',
       'enduva_worker SELECT exercises(*)',
@@ -737,6 +772,7 @@ describe('runtime role grants', () => {
       'enduva_worker UPDATE consents(revoked_at)',
       'enduva_worker UPDATE daily_training_load(atl, ctl, load, tsb)',
       'enduva_worker UPDATE data_exports(completed_at, expires_at, status)',
+      'enduva_worker UPDATE device_session_secrets(end_requested_at, refresh_token_ciphertext)',
       'enduva_worker UPDATE devices(last_seen_at, revoked_at)',
       'enduva_worker UPDATE entitlements(tier, valid_from, valid_until)',
       'enduva_worker UPDATE health_data_purges(objects_removed_at)',
@@ -794,7 +830,7 @@ describe('runtime role grants', () => {
     expect(rows).toEqual([]);
   });
 
-  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports, expired sync log rows, threshold overrides, privacy zones, revoked shares, custom exercises, Hevy connections, nutrition goals, medication periods, training plans and planned sessions, Watch link codes, done load recomputes and workout-load backfills, stale VO2max estimates, activity and workout analyses, and failed or dropped overall analyses', async () => {
+  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports, expired sync log rows, threshold overrides, privacy zones, revoked shares, custom exercises, Hevy connections, nutrition goals, medication periods, training plans and planned sessions, Watch link codes and ended Watch session secrets, done load recomputes and workout-load backfills, stale VO2max estimates, activity and workout analyses, and failed or dropped overall analyses', async () => {
     const rows = await query(
       sql`select c.relname::text as table, r.role from pg_class c, unnest(array['enduva_api', 'enduva_worker']) r(role)
           where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p')
@@ -817,6 +853,9 @@ describe('runtime role grants', () => {
       // A Watch registration using up its link code, a new code replacing old ones, and the sign-out removing pending
       // codes (device_links_security migration, ADR-0005).
       { table: 'device_links', role: 'enduva_api' },
+      // A revoked Watch's refresh token, once the worker has ended its session at Auth (auth_decoupling_security
+      // migration, ADR-0010).
+      { table: 'device_session_secrets', role: 'enduva_worker' },
       // The sync purge of expired tombstones, limited by a restrictive policy (diary_security migration).
       { table: 'diary_entries', role: 'enduva_worker' },
       // The sync purge of expired tombstones, limited by a restrictive policy (recipes_dishes_security migration).

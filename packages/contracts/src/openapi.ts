@@ -503,6 +503,18 @@ export const openApiDocument = createDocument(
           },
         },
       },
+      '/v1/me/sign-out': {
+        post: {
+          operationId: 'signOutSession',
+          summary: 'End this session (sign-out)',
+          description:
+            'Called by a client when it signs out, before its Auth logout: the requesting session is ended at once, so none of its tokens are accepted any more, and then at Auth. The account’s other sessions and devices stay signed in.',
+          responses: {
+            '204': { description: 'Signed out', headers: z.object({ 'Cache-Control': noStore }) },
+            ...authenticatedErrors,
+          },
+        },
+      },
       '/v1/me/apple/tokens': {
         post: {
           operationId: 'storeAppleToken',
