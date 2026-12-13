@@ -128,7 +128,7 @@ export async function nutritionTargetsOn(tx: Transaction, date: string): Promise
     missing,
     weightKg,
     bodyFatPercent,
-    // Deprecated (#496): app versions before it require it.
+    // Deprecated (#496): installed app builds still require it (#515).
     trainingSessions: 0,
     ...(medication === undefined ? {} : { medication }),
   };
@@ -153,7 +153,7 @@ export async function nutritionTargetsOn(tx: Transaction, date: string): Promise
   const medicationKcal = totalKcal - Math.round(target.totalKcal - target.medicationKcal);
   const macros = macroTargets(totalKcal, weightKg, goalInput.macroSplit);
   const active = target.activeEnergy;
-  // Deprecated fields for app versions before #496, which require them: the credited measured energy takes the place
+  // Deprecated fields that installed app builds still require (#515): the credited measured energy takes the place
   // of the training energy added, and the parts still add up to the total.
   const trainingKcalAdded = active === undefined ? 0 : Math.round(active.creditedKcal);
   return {

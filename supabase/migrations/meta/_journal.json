@@ -705,15 +705,29 @@
     {
       "idx": 100,
       "version": "7",
-      "when": 1797129842262,
-      "tag": "20261213024402_health_data_purges",
+      "when": 1797129948654,
+      "tag": "20261213024548_nutrition_goals_legacy_reconcile",
       "breakpoints": true
     },
     {
       "idx": 101,
       "version": "7",
-      "when": 1797129844257,
-      "tag": "20261213024404_health_data_purge_security",
+      "when": 1797129949240,
+      "tag": "20261213024549_nutrition_goals_dynamic_mode_nullable",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1797133076313,
+      "tag": "20261213033756_health_data_purges",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1797133077521,
+      "tag": "20261213033757_health_data_purge_security",
       "breakpoints": true
     }
   ]
