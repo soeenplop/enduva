@@ -89,7 +89,7 @@ extension LiveHealthKitStore {
 
     func rawWorkout(by id: UUID) async throws -> HKWorkout? {
         let predicate = HKQuery.predicateForObject(with: id)
-        return try await withCheckedThrowingContinuation { continuation in
+        return try await boundedQuery { continuation in
             let query = HKSampleQuery(
                 sampleType: HKObjectType.workoutType(),
                 predicate: predicate,
@@ -102,7 +102,7 @@ extension LiveHealthKitStore {
                 }
                 continuation.resume(returning: samples?.first as? HKWorkout)
             }
-            store.execute(query)
+            return query
         }
     }
 
@@ -118,7 +118,7 @@ extension LiveHealthKitStore {
 
     private func routes(of workout: HKWorkout) async throws -> [HKWorkoutRoute] {
         let predicate = HKQuery.predicateForObjects(from: workout)
-        return try await withCheckedThrowingContinuation { continuation in
+        return try await boundedQuery { continuation in
             let query = HKSampleQuery(
                 sampleType: HKSeriesType.workoutRoute(),
                 predicate: predicate,
@@ -131,12 +131,12 @@ extension LiveHealthKitStore {
                 }
                 continuation.resume(returning: samples as? [HKWorkoutRoute] ?? [])
             }
-            store.execute(query)
+            return query
         }
     }
 
     private func locations(in route: HKWorkoutRoute) async throws -> [HealthKitLocationPoint] {
-        try await withCheckedThrowingContinuation { continuation in
+        try await boundedQuery { continuation in
             let collector = RouteBatchCollector()
             let query = HKWorkoutRouteQuery(route: route) { _, batch, done, error in
                 if let error {
@@ -150,7 +150,7 @@ extension LiveHealthKitStore {
                     continuation.resume(returning: result)
                 }
             }
-            store.execute(query)
+            return query
         }
     }
 
@@ -251,7 +251,7 @@ extension LiveHealthKitStore {
         predicate: NSPredicate
     ) async throws -> [HKQuantitySample] {
         let sort = [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]
-        return try await withCheckedThrowingContinuation { continuation in
+        return try await boundedQuery { continuation in
             let query = HKSampleQuery(
                 sampleType: HKQuantityType(identifier),
                 predicate: predicate,
@@ -264,7 +264,7 @@ extension LiveHealthKitStore {
                 }
                 continuation.resume(returning: samples as? [HKQuantitySample] ?? [])
             }
-            store.execute(query)
+            return query
         }
     }
 }

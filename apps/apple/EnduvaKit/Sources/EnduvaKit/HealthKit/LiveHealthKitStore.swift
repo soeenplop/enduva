@@ -59,7 +59,7 @@ public final class LiveHealthKitStore: HealthKitStoreProtocol, @unchecked Sendab
 
     public func anchoredWorkouts(anchor: Data?, limit: Int) async throws -> HealthKitAnchoredWorkoutsPage {
         let queryAnchor = Self.unarchiveAnchor(anchor)
-        return try await withCheckedThrowingContinuation { continuation in
+        return try await boundedQuery { continuation in
             let query = HKAnchoredObjectQuery(
                 type: HKObjectType.workoutType(),
                 predicate: nil,
@@ -81,13 +81,13 @@ public final class LiveHealthKitStore: HealthKitStoreProtocol, @unchecked Sendab
                         rawCount: rawCount
                     ))
             }
-            store.execute(query)
+            return query
         }
     }
 
     public func anchoredRoutes(anchor: Data?, limit: Int) async throws -> HealthKitAnchoredRoutesPage {
         let queryAnchor = Self.unarchiveAnchor(anchor)
-        return try await withCheckedThrowingContinuation { continuation in
+        return try await boundedQuery { continuation in
             let query = HKAnchoredObjectQuery(
                 type: HKSeriesType.workoutRoute(),
                 predicate: nil,
@@ -109,7 +109,7 @@ public final class LiveHealthKitStore: HealthKitStoreProtocol, @unchecked Sendab
                         rawCount: rawCount
                     ))
             }
-            store.execute(query)
+            return query
         }
     }
 
@@ -126,5 +126,47 @@ public final class LiveHealthKitStore: HealthKitStoreProtocol, @unchecked Sendab
     public static func unarchiveAnchor(_ data: Data?) -> HKQueryAnchor? {
         guard let data else { return nil }
         return try? NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: data)
+    }
+}
+
+/// Late HealthKit callbacks after a timeout must be harmless, including a final empty route batch.
+struct HealthQueryReply<Value: Sendable>: Sendable {
+    let sink: AsyncStream<Result<Value, Error>>.Continuation
+
+    func resume(returning value: Value) { sink.yield(.success(value)) }
+    func resume(throwing error: Error) { sink.yield(.failure(error)) }
+}
+
+extension HealthQueryReply {
+    static func wait(
+        timeout: Duration, start: (Self) -> () -> Void
+    ) async throws -> Value {
+        let (answers, sink) = AsyncStream<Result<Value, Error>>.makeStream(bufferingPolicy: .bufferingOldest(1))
+        try Task.checkCancellation()
+        let stop = start(Self(sink: sink))
+        let deadline = Task {
+            try await Task.sleep(for: timeout)
+            sink.finish()
+        }
+        defer {
+            deadline.cancel()
+            sink.finish()
+        }
+        for await answer in answers { return try answer.get() }
+        stop()
+        try Task.checkCancellation()
+        throw URLError(.timedOut)
+    }
+}
+
+extension LiveHealthKitStore {
+    func boundedQuery<Value: Sendable>(
+        _ make: (HealthQueryReply<Value>) -> HKQuery
+    ) async throws -> Value {
+        try await HealthQueryReply<Value>.wait(timeout: .seconds(30)) { reply in
+            let query = make(reply)
+            store.execute(query)
+            return { [store] in store.stop(query) }
+        }
     }
 }

@@ -26,6 +26,7 @@ struct HealthKitImportFlowTests {
     }
 
     @Test(arguments: [
+        "healthImport.longImport", "healthImport.route.pending",
         "healthImport.connect", "healthImport.consentRequired", "healthImport.permissionsHint",
         "healthImport.route.delayed", "healthImport.route.none", "healthImport.status.requested",
         "healthImport.syncNow", "healthImport.confirm.allow", "consent.setup.allowAll",

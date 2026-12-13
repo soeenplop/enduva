@@ -166,6 +166,40 @@ private struct ImporterFixture {
         #expect(revisions.count == 2 && revisions[0].lat == nil && revisions[1].lat?.compactMap(\.self).count == 3)
     }
 
+    @Test func stalledQueryStopsAndIgnoresLateCallbacks() async throws {
+        let stopped = ConsentFlag(false)
+        do {
+            _ = try await HealthQueryReply<Int>.wait(timeout: .milliseconds(5)) { reply in
+                return {
+                    stopped.set(true)
+                    reply.resume(returning: 1)
+                }
+            }
+            Issue.record("Expected timeout")
+        } catch let error as URLError {
+            #expect(error.code == .timedOut)
+        }
+        #expect(stopped.value)
+    }
+
+    @Test func manualCheckRepairsMissingRemoteRouteOnce() async throws {
+        let fixture = try makeFixture()
+        let run = makeRun(start: baseNow.addingTimeInterval(-3600))
+        await fixture.store.addWorkout(run, samples: HealthKitWorkoutSamples())
+        await attachLateRoute(to: fixture.store, workoutId: run.id, start: run.startedAt, initialHR: [])
+        let first = await fixture.importer.catchUp()
+        #expect(first.streamsUploaded == 1)
+        let uploads = await fixture.streams.uploads
+        let activityId = try #require(uploads.first?.activityId)
+        await fixture.streams.setRemoteStream(nil, for: activityId)
+        let repaired = await fixture.importer.reimport(workoutId: run.id)
+        #expect(repaired.streamsUploaded == 1)
+        let again = await fixture.importer.reimport(workoutId: run.id)
+        #expect(again.streamsUploaded == 0)
+        let revisions = try await fixture.streams.decodedPayloads(for: activityId)
+        #expect(revisions.last?.lat?.compactMap(\.self).count == 3)
+    }
+
     private func attachLateRoute(
         to store: MockHealthKitStore,
         workoutId: UUID,

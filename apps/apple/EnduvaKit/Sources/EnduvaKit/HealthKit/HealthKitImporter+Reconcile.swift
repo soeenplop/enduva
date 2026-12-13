@@ -133,9 +133,16 @@ extension HealthKitImporter {
 
     func uploadPendingStreams(_ session: inout CatchUpSession) async throws -> HealthKitCatchUpStatus {
         var finalStatus: HealthKitCatchUpStatus = .completed
-        let pendingIds = session.state.importedWorkouts.values.filter { !$0.streamUploaded }.map(\.workoutId)
+        let requested = session.requestedWorkout
+        let pendingIds = session.state.importedWorkouts.values.filter {
+            !$0.streamUploaded && (requested == nil || $0.workoutId == requested)
+        }
+        .sorted { $0.endedAt > $1.endedAt }.map(\.workoutId)
 
+        // Keep a slow backlog from holding the foreground open. The next pass resumes pending entries.
+        let deadline = ContinuousClock.now + .seconds(45)
         for workoutId in pendingIds {
+            if ContinuousClock.now >= deadline { return .offline }
             guard let failure = try await uploadPendingStream(workoutId: workoutId, session: &session) else { continue }
             if failure == .signedOut || failure == .consentRequired { return failure }
             finalStatus = failure
@@ -159,6 +166,7 @@ extension HealthKitImporter {
         let stream = try await loadStream(workoutId: workoutId, activityId: entry.activityId, session: session)
         try await ensureActiveAndConsented()
         guard let stream else {
+            guard !entry.hasRoute else { return .failed }
             entry.streamUploaded = true
             session.state.importedWorkouts[workoutId] = entry
             return nil
@@ -178,11 +186,7 @@ extension HealthKitImporter {
         }
 
         let gzip = try upload.encodedGzip()
-        guard gzip.count <= ActivityStreamPayload.maxUploadBytes else {
-            entry.streamUploaded = true
-            session.state.importedWorkouts[workoutId] = entry
-            return nil
-        }
+        guard gzip.count <= ActivityStreamPayload.maxUploadBytes else { return .failed }
 
         try await ensureActiveAndConsented()
         if let failure = await uploadOne(

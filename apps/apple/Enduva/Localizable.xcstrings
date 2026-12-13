@@ -2552,18 +2552,18 @@
       }
     },
     "healthImport.error.offline" : {
-      "comment" : "Health import: offline or server unreachable; local changes stay queued.",
+      "comment" : "Health import: offline or upload backlog; local changes stay queued.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du bist offline oder der Server ist nicht erreichbar. Importierte Trainings bleiben vorgemerkt und werden beim nächsten Mal synchronisiert."
+            "value" : "Noch nicht alle Daten sind synchronisiert. Enduva versucht es beim nächsten Abgleich erneut."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You're offline or the server can't be reached. Imported workouts stay queued and sync automatically next time."
+            "value" : "Some data is still pending. Enduva will retry on the next sync."
           }
         }
       }
@@ -2598,6 +2598,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Last checked: %@"
+          }
+        }
+      }
+    },
+    "healthImport.longImport" : {
+      "comment" : "Status shown when an import takes longer than usual.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abgleich läuft. Du kannst diese Ansicht verlassen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync in progress. You can leave this screen."
           }
         }
       }
@@ -2700,6 +2717,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No route data recorded (indoor or pool workout). Imported with duration, distance and heart rate."
+          }
+        }
+      }
+    },
+    "healthImport.route.pending" : {
+      "comment" : "Route available locally while the stream upload is pending.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS-Upload ausstehend"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS upload pending"
           }
         }
       }
