@@ -29,3 +29,4 @@ export * from './strength/routine-limits.js';
 export * from './strength/sets.js';
 export * from './nutrition/energy.js';
 export * from './plan/matching.js';
+export * from './nutrition/dish.js';
