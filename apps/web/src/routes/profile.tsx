@@ -1,9 +1,8 @@
-import type { MeUpdate } from '@enduva/api-client';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { card, Field, formText, primaryButton, secondaryButton, selectControl, useHydrated } from '../components/form';
+import { card, Field, primaryButton, secondaryButton, selectControl, useHydrated } from '../components/form';
 import { m } from '../paraglide/messages.js';
 import { getLocale, setLocale } from '../paraglide/runtime.js';
 import {
@@ -17,12 +16,12 @@ import {
 } from '../profile/functions';
 import { type DataExportResult, getExportStatus, startExport } from '../profile/data-export';
 import { appleDeletionGate } from '../profile/apple-gate';
-import { cacheProfile, profileGeneration } from '../profile/health-data';
+import { profileChanges } from '../profile/changes';
 import { profileQuery } from '../profile/queries';
 import { viewerQuery } from '../auth/queries';
 import { ConsentCards } from '../consent/ConsentCard';
 import { consentsQuery } from '../consent/queries';
-import { formGoals, GoalsField } from '../profile/GoalsField';
+import { GoalsField } from '../profile/GoalsField';
 import { PageHeader } from '../components/PageHeader';
 import { HevySection } from '../integrations/HevySection';
 import { PrivacyZonesSection } from '../shares/PrivacyZonesSection';
@@ -72,29 +71,6 @@ function timeZones(current: string, hydrated: boolean): string[] {
   return zones.includes(current) ? zones : [current, ...zones];
 }
 
-/**
- * Only the fields the form changed; an emptied optional field becomes null (cleared). Without the health-data consent
- * the API hides the height (#516), so an empty height field is left out rather than sent as a clearing null.
- */
-function changes(form: FormData, me: Profile['me'], healthData: boolean): MeUpdate {
-  const text = (name: string) => formText(form, name).trim();
-  const optional = (name: string) => text(name) || null;
-  const height = text('heightCm');
-  const next = {
-    displayName: optional('displayName'),
-    birthDate: optional('birthDate'),
-    sex: optional('sex') as MeUpdate['sex'],
-    ...(height === '' && !healthData ? {} : { heightCm: height === '' ? null : Number(height) }),
-    locale: text('locale') as MeUpdate['locale'],
-    timeZone: text('timeZone'),
-  };
-  const changed: MeUpdate = Object.fromEntries(
-    Object.entries(next).filter(([key, value]) => me[key as keyof typeof next] !== value),
-  );
-  const goals = formGoals(form);
-  return goals.join() === me.goals.join() ? changed : { ...changed, goals };
-}
-
 function ProfilePage() {
   const profile = useSuspenseQuery(profileQuery).data;
   const [deleted, setDeleted] = useState(false);
@@ -140,10 +116,9 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const patch = changes(new FormData(event.currentTarget), profile.me, healthData);
+    const patch = profileChanges(new FormData(event.currentTarget), profile.me, healthData);
     if (Object.keys(patch).length === 0) return setStatus('saved');
     setPending(true);
-    const startedAt = profileGeneration();
     const saved = await updateProfile({ data: { userId: profile.me.id, etag: profile.etag, patch } }).catch(
       (): ProfileSave => ({
         ok: false,
@@ -158,7 +133,7 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
     // This browser is signed in as another account now: nothing was saved; show that account's page.
     if (!saved.ok && saved.error === 'account_changed') return window.location.reload();
     const latest = 'profile' in saved ? saved.profile : undefined;
-    if (latest !== undefined) cacheProfile(queryClient, latest, startedAt);
+    if (latest !== undefined) queryClient.setQueryData(profileQuery.queryKey, latest);
     setStatus(saved.ok ? 'saved' : saved.error);
     // A changed language takes effect at once: the locale cookie is set and the page reloads.
     if (saved.ok && patch.locale !== undefined && patch.locale !== getLocale()) void setLocale(patch.locale);
@@ -232,7 +207,9 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
                   min={50}
                   max={300}
                   step="any"
-                  defaultValue={me.heightCm ?? ''}
+                  defaultValue={healthData ? (me.heightCm ?? '') : ''}
+                  disabled={!healthData}
+                  {...(healthData ? {} : { hint: m.onboarding_height_needs_consent() })}
                 />
               </div>
               <GoalsField defaultGoals={me.goals} />

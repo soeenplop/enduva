@@ -114,7 +114,8 @@ function OnboardingPage() {
           min={50}
           max={300}
           step="any"
-          defaultValue={me.heightCm ?? ''}
+          key={`height-${healthData}`}
+          defaultValue={healthData ? (me.heightCm ?? '') : ''}
           disabled={!healthData}
           {...(healthData ? {} : { hint: m.onboarding_height_needs_consent() })}
         />

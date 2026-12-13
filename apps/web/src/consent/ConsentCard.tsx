@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { primaryButton, secondaryButton, useHydrated } from '../components/form';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { onHealthDataChange } from '../profile/health-data';
+import { profileQuery } from '../profile/queries';
 import { type ConsentResult, setConsent } from './functions';
 import { consentsQuery } from './queries';
 
@@ -66,8 +66,9 @@ export function ConsentCard({ consent, userId }: Readonly<{ consent: Consent; us
     queryClient.setQueryData(queryKey, (list) =>
       Array.isArray(list) ? list.map((item) => (item.purpose === purpose ? result.consent : item)) : list,
     );
-    // Without this consent the API hides body data such as the height (#516).
-    if (purpose === 'health_data') void onHealthDataChange(queryClient, userId, granted);
+    // Without this consent the API hides body data such as the height (#516). The forms show it only while the consent
+    // is granted; the profile is read again for the ETag that goes with what the API shows now.
+    if (purpose === 'health_data') void queryClient.invalidateQueries({ queryKey: profileQuery.queryKey });
   }
 
   return (

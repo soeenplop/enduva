@@ -2,7 +2,6 @@ import type { QueryClient } from '@tanstack/react-query';
 import { viewerQuery } from '../auth/queries';
 import { setLocale } from '../paraglide/runtime.js';
 import { updateProfile } from './functions';
-import { cacheProfile, profileGeneration } from './health-data';
 import { profileQuery } from './queries';
 
 type Locale = 'de' | 'en';
@@ -26,9 +25,9 @@ export async function saveProfileLocale(
     if (profile.me.id !== userId) return false;
     // The same locale as the column default still has to be saved once, so the profile records it as chosen.
     if (profile.me.locale === locale && profile.me.localeChosen) return true;
-    const startedAt = profileGeneration();
     const saved = await save({ data: { userId, etag: profile.etag, patch: { locale } } });
-    if ('profile' in saved && saved.profile !== undefined) cacheProfile(queryClient, saved.profile, startedAt);
+    if ('profile' in saved && saved.profile !== undefined)
+      queryClient.setQueryData(profileQuery.queryKey, saved.profile);
     if (saved.ok || saved.error === 'signed_out') return true;
     if (saved.error !== 'conflict' || saved.profile === undefined) return false;
     profile = saved.profile;
