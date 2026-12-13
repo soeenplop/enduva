@@ -169,7 +169,8 @@ describe.skipIf(auth === undefined)('AI activity analysis (e2e, local Supabase)'
     return { model, prompts };
   }
 
-  /** As the user: yesterday's leg workout (3 working sets, a warm-up) and today's diary entry, with free text. */
+  /** As the user: yesterday's leg workout (3 working sets, a warm-up) and a diary entry on the day of the run an
+   *  hour ago (yesterday just after midnight), with free text. */
   async function seedContext(user: Session) {
     await admin.transaction(async (tx) => {
       await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: user.userId })}, true)`);
@@ -194,7 +195,7 @@ describe.skipIf(auth === undefined)('AI activity analysis (e2e, local Supabase)'
         );
       await tx.execute(
         sql`insert into app.diary_entries (id, user_id, date, meal, name, nutrients, source)
-            values (gen_random_uuid(), ${user.userId}, (now() at time zone 'Europe/Berlin')::date, 'breakfast',
+            values (gen_random_uuid(), ${user.userId}, ((now() - interval '1 hour') at time zone 'Europe/Berlin')::date, 'breakfast',
                     'Grandma''s porridge', '{"energyKcal": 450, "protein": 20, "carbohydrate": 60}', 'manual')`,
       );
     });

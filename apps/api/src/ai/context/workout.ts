@@ -1,6 +1,6 @@
 // The workout blocks of an AI context (#520): one strength workout in detail for its analysis, and what it is compared
-// with. Exercise names come from the global library only (a custom exercise's name is the user's free text and is left
-// out); no titles, notes, times of day or sources.
+// with. For an analysis, exercise names come from the global library only (a custom exercise's name is the user's free
+// text and is left out); the coach chat asks for them too (`identify`, #629). No titles, notes, times of day or sources.
 //
 // - workout: totals, volume per muscle group, and per exercise its working sets, top weight, estimated 1RM, the time
 //   between completed sets, and the records it set against all earlier workouts.
@@ -40,7 +40,9 @@ export interface WorkoutSet {
 }
 
 export interface WorkoutExerciseContext {
-  /** The library name in the user's language; null for a custom exercise. */
+  /** Only with `identify`. */
+  readonly exerciseId?: string;
+  /** The library name in the user's language; null for a custom exercise, unless with `identify`. */
   readonly name: string | null;
   readonly equipment: string;
   readonly primaryMuscles: readonly string[];
@@ -101,6 +103,14 @@ export interface StoredWorkout {
   readonly max_heart_rate: N;
   readonly energy_kcal: N;
 }
+
+/** The columns of a `StoredWorkout`, for a query over `app.workouts w`, with `local_date`, the start's local day. */
+export const STORED_WORKOUT_COLUMNS = sql`to_jsonb(w.started_at) #>> '{}' as started_at,
+  app.local_date(w.started_at, w.time_zone)::text as local_date,
+  extract(epoch from (w.ended_at - w.started_at))::float8 / 60 as duration_min, w.rpe,
+  l.load_value::float8 as load, w.avg_heart_rate, w.max_heart_rate, w.energy_kcal`;
+/** The join `STORED_WORKOUT_COLUMNS` reads from. */
+export const STORED_WORKOUT_JOIN = sql`left join app.workout_load l on l.workout_id = w.id`;
 
 interface SetRow extends Record<string, unknown> {
   workout_exercise_id: string;
@@ -165,7 +175,11 @@ const RECORD_VALUE: Record<StrengthRecordKind, (s: SetRow) => N> = {
 
 const asSet = (s: SetRow) => ({ kind: s.kind, weightKg: s.weight_kg, reps: s.reps, completedAt: s.completed_at });
 
-function exerciseContext(sets: readonly SetRow[], best: BestRow | undefined): WorkoutExerciseContext {
+function exerciseContext(
+  sets: readonly SetRow[],
+  best: BestRow | undefined,
+  identify: boolean,
+): WorkoutExerciseContext {
   const first = sets[0]!;
   const working = sets.filter((s) => isWorkingSet(asSet(s)));
   const max = (f: (s: SetRow) => N) =>
@@ -182,6 +196,7 @@ function exerciseContext(sets: readonly SetRow[], best: BestRow | undefined): Wo
           return value !== null && (previous === null || value > previous + 1e-6);
         });
   return {
+    ...(identify ? { exerciseId: first.exercise_id } : {}),
     name: first.name,
     equipment: first.equipment,
     primaryMuscles: first.primary_muscles,
@@ -214,17 +229,27 @@ export interface WorkoutBlocks {
 
 /**
  * The workout block of a finished workout and its progression. `workout` is its row, `locale` the
- * language of the exercise names. Exercises are in workout order, at most `WORKOUT_MAX_EXERCISES`.
+ * language of the exercise names. Exercises are in workout order, at most `WORKOUT_MAX_EXERCISES`. `identify` adds
+ * their ids and the names of custom exercises.
  */
 export async function workoutBlocks(
   tx: Transaction,
-  scope: { readonly workoutId: string; readonly workout: StoredWorkout; readonly locale: 'de' | 'en' },
+  scope: {
+    readonly workoutId: string;
+    readonly workout: StoredWorkout;
+    readonly locale: 'de' | 'en';
+    readonly identify?: boolean;
+  },
 ): Promise<WorkoutBlocks> {
-  const { workoutId, workout, locale } = scope;
+  const { workoutId, workout, locale, identify = false } = scope;
+  // A custom exercise is named in the one locale it was created with.
+  const customName = identify
+    ? sql`else (select t.name from app.exercise_translations t where t.exercise_id = e.id order by t.locale limit 1)`
+    : sql``;
   const start = sql`${workout.started_at}::timestamptz`;
   const { rows: sets } = await tx.execute<SetRow>(
     sql`select we.id as workout_exercise_id, we.exercise_id,
-               case when e.owner_user_id is null then coalesce(tl.name, te.name) end as name,
+               case when e.owner_user_id is null then coalesce(tl.name, te.name) ${customName} end as name,
                coalesce(e.equipment, 'other') as equipment, coalesce(e.primary_muscles, '{}') as primary_muscles,
                we.superset_group, s.kind, s.weight_kg, s.reps, s.duration_s, s.rpe, s.rir,
                to_jsonb(s.completed_at) #>> '{}' as completed_at
@@ -294,6 +319,7 @@ export async function workoutBlocks(
     exerciseContext(
       g,
       bests.find((b) => b.exercise_id === g[0]!.exercise_id),
+      identify,
     ),
   );
   const muscles = new Map<string, { sets: number; volumeKg: number }>();

@@ -17,10 +17,12 @@ import type { Database, Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
 import { assertHealthDataConsent, hasActiveConsent } from '../../consent/consent.js';
+import { STORAGE } from '../../data-export/data-export.controller.js';
 import { DATABASE } from '../../db/database.js';
 import { type IdentifiedRequest, OwnTransactions, RequestTx } from '../../db/request-transaction.js';
 import { FOOD_CATALOG_DATABASE } from '../../foods/catalog-database.js';
 import { ProblemException } from '../../problem/problem.js';
+import type { Storage } from '../../storage/storage.js';
 import { AI_FEATURES } from '../features.js';
 import type { ModelRegistry } from '../models.js';
 import { AI_DAILY_QUOTA, AI_MODELS } from '../tokens.js';
@@ -50,6 +52,7 @@ export class CoachController {
     @Inject(FOOD_CATALOG_DATABASE) private readonly catalog: Database | undefined,
     @Inject(AI_MODELS) private readonly models: ModelRegistry | undefined,
     @Inject(AI_DAILY_QUOTA) private readonly quota: number,
+    @Inject(STORAGE) private readonly storage: Storage | undefined,
   ) {}
 
   /** The users with a turn in flight on this instance. */
@@ -88,7 +91,7 @@ export class CoachController {
     this.running.add(claims.sub);
     try {
       return await runCoachTurn(
-        { db: this.db, models: this.models, quota: this.quota, catalog: this.catalog },
+        { db: this.db, models: this.models, quota: this.quota, catalog: this.catalog, storage: this.storage },
         claims,
         parsed.data.text,
       );

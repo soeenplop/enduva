@@ -13,7 +13,7 @@ import { recentEndurance } from '../context/recent-endurance.js';
 import { recentStrength } from '../context/strength.js';
 import { strengthOverview } from '../context/strength-overview.js';
 import { trainingLoadContext } from '../context/training-load.js';
-import { type StoredWorkout, workoutBlocks } from '../context/workout.js';
+import { STORED_WORKOUT_COLUMNS, STORED_WORKOUT_JOIN, type StoredWorkout, workoutBlocks } from '../context/workout.js';
 import { type WorkoutAnalysisInput, workoutAnalysisInput, workoutAnalysisPrompt } from '../prompts/workout-analysis.js';
 import { type AiDeps, runPrompt } from '../run.js';
 import { tryLockAiQuota, withinQuota } from '../usage.js';
@@ -85,10 +85,7 @@ async function loadJob(tx: Transaction, workoutId: string): Promise<Job | undefi
 async function loadLiveWorkout(tx: Transaction, workoutId: string, requestedAt: string) {
   const workout = (
     await tx.execute<AnalysedWorkout & Record<string, unknown>>(
-      sql`select to_jsonb(w.started_at) #>> '{}' as started_at, app.local_date(w.started_at, w.time_zone)::text as local_date,
-                 extract(epoch from (w.ended_at - w.started_at))::float8 / 60 as duration_min, w.rpe,
-                 l.load_value::float8 as load, w.avg_heart_rate, w.max_heart_rate, w.energy_kcal
-          from app.workouts w left join app.workout_load l on l.workout_id = w.id
+      sql`select ${STORED_WORKOUT_COLUMNS} from app.workouts w ${STORED_WORKOUT_JOIN}
           where w.id = ${workoutId} and w.deleted_at is null and w.ended_at is not null
           for share of w`,
     )

@@ -14,13 +14,14 @@ import {
 } from '@enduva/contracts';
 import { createDatabase, type Database } from '@enduva/db';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { MockLanguageModelV4 } from 'ai/test';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NUTRITION_TOOLS } from '../src/ai/coach/nutrition-tools.js';
+import { COACH_TOOLS } from '../src/ai/coach/turn.js';
 
 import { fixtureModels } from './ai-fixtures.js';
+import { type CoachStep, scriptedCoachModel } from './coach-model.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
 import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
 import { createTestApp, http, testEnv } from './support.js';
@@ -32,65 +33,8 @@ if (auth === undefined)
 const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const DAY = '2026-12-13';
 
-type CallOptions = Parameters<MockLanguageModelV4['doGenerate']>[0];
-type Step = { tool: string; input: (previous: unknown) => object } | { text: string } | { fail: true };
-
-/** The model's next answers, in order; each turn's script is set by the test. */
-let script: Step[] = [];
-/** The tools offered in each call, the results the model was sent, and the whole prompt as text. */
-const seen: { tools: string[]; results: unknown[]; prompt: string }[] = [];
-
-/** The output of the last tool result in the prompt. */
-function lastResult(options: CallOptions): unknown {
-  const results = options.prompt.flatMap((m) =>
-    m.role === 'tool' ? m.content.flatMap((p) => (p.type === 'tool-result' ? [p.output] : [])) : [],
-  );
-  const output = results.at(-1) as { type: string; value: unknown } | undefined;
-  return output?.value;
-}
-
-const usage = {
-  inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 },
-  outputTokens: { total: 10, text: 10, reasoning: 0 },
-};
-
-const model = new MockLanguageModelV4({
-  modelId: 'fixture-model',
-  doGenerate: async (options) => {
-    seen.push({
-      tools: (options.tools ?? []).map((t) => t.name),
-      results: options.prompt.flatMap((m) =>
-        m.role === 'tool' ? m.content.flatMap((p) => (p.type === 'tool-result' ? [p.output] : [])) : [],
-      ),
-      prompt: JSON.stringify(options.prompt),
-    });
-    const step = script.shift();
-    if (step === undefined) throw new Error('The script has no more steps');
-    if ('fail' in step) throw new Error('Fixture provider failure');
-    if ('text' in step)
-      return {
-        content: [{ type: 'text', text: step.text }],
-        finishReason: { unified: 'stop', raw: 'stop' },
-        usage,
-        response: { modelId: 'fixture-model' },
-        warnings: [],
-      };
-    return {
-      content: [
-        {
-          type: 'tool-call',
-          toolCallId: `call-${seen.length}`,
-          toolName: step.tool,
-          input: JSON.stringify(step.input(lastResult(options))),
-        },
-      ],
-      finishReason: { unified: 'tool-calls', raw: 'tool_calls' },
-      usage,
-      response: { modelId: 'fixture-model' },
-      warnings: [],
-    };
-  },
-});
+const coach = scriptedCoachModel();
+const { model, seen } = coach;
 
 describe.skipIf(auth === undefined)('coach chat (e2e, local Supabase)', () => {
   let app: NestExpressApplication;
@@ -120,7 +64,7 @@ describe.skipIf(auth === undefined)('coach chat (e2e, local Supabase)', () => {
   });
 
   beforeEach(() => {
-    script = [];
+    coach.script = [];
     seen.length = 0;
   });
 
@@ -140,11 +84,11 @@ describe.skipIf(auth === undefined)('coach chat (e2e, local Supabase)', () => {
       .post('/v1/ai/coach/messages')
       .set(as(user))
       .send(body);
-  async function send(user: Session, text: string, steps: Step[]): Promise<CoachReply> {
-    script = steps;
+  async function send(user: Session, text: string, steps: CoachStep[]): Promise<CoachReply> {
+    coach.script = steps;
     const res = await post(user, { text });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
-    expect(script).toEqual([]);
+    expect(coach.script).toEqual([]);
     return CoachReply.parse(res.body);
   }
   const thread = async (user: Session) =>
@@ -156,7 +100,7 @@ describe.skipIf(auth === undefined)('coach chat (e2e, local Supabase)', () => {
     (await admin.execute(sql`select count(*)::int as n from app.ai_usage where user_id = ${user.userId}`)).rows[0]!
       .n as number;
 
-  const logPorridge: Step = {
+  const logPorridge: CoachStep = {
     tool: 'log_estimate',
     input: () => ({
       date: DAY,
@@ -260,7 +204,7 @@ describe.skipIf(auth === undefined)('coach chat (e2e, local Supabase)', () => {
       },
       {
         tool: 'log_dish_portion',
-        input: (dish) => ({ dishId: (dish as CoachCard).dish!.dishId, date: DAY, meal: 'lunch', fraction: 0.5 }),
+        input: (dish) => ({ dishId: (dish as { dishId: string }).dishId, date: DAY, meal: 'lunch', fraction: 0.5 }),
       },
       { text: 'Done.' },
     ]);
@@ -287,7 +231,7 @@ describe.skipIf(auth === undefined)('coach chat (e2e, local Supabase)', () => {
     expect(withdraw.status).toBe(200);
     const start = seen.length;
     await send(user, 'How was my week?', [{ text: 'Fine.' }]);
-    expect(seen[start]!.tools).toEqual([]);
+    expect(seen[start]!.tools).not.toContain('get_diary_day');
     expect(seen[start]!.prompt).not.toMatch(/porridge/i);
     expect(seen[start]!.prompt).toContain('How was my week?');
   });
@@ -297,11 +241,11 @@ describe.skipIf(auth === undefined)('coach chat (e2e, local Supabase)', () => {
     const tool = NUTRITION_TOOLS.find((t) => t.name === 'get_diary_day')!;
     const spy = vi.spyOn(tool, 'run').mockRejectedValueOnce(new Error('select secret from somewhere'));
     try {
-      script = [logPorridge, { tool: 'get_diary_day', input: () => ({ date: DAY }) }, { text: 'Never sent.' }];
+      coach.script = [logPorridge, { tool: 'get_diary_day', input: () => ({ date: DAY }) }, { text: 'Never sent.' }];
       const res = await post(user, { text: 'Log porridge and show my day' });
       expect(res.status).toBe(500);
       // No third model call: the error never reached the model.
-      expect(script).toHaveLength(1);
+      expect(coach.script).toHaveLength(1);
       expect(seen.map((s) => s.prompt).join()).not.toContain('secret');
       expect((await day(user)).entries).toEqual([]);
       expect((await thread(user)).messages).toEqual([]);
@@ -355,7 +299,7 @@ describe.skipIf(auth === undefined)('coach chat (e2e, local Supabase)', () => {
       },
       {
         tool: 'log_dish_portion',
-        input: (dish) => ({ dishId: (dish as CoachCard).dish!.dishId, date: DAY, meal: 'dinner', fraction: 0.75 }),
+        input: (dish) => ({ dishId: (dish as { dishId: string }).dishId, date: DAY, meal: 'dinner', fraction: 0.75 }),
       },
       { text: 'Cooked and logged.' },
     ]);
@@ -399,7 +343,8 @@ describe.skipIf(auth === undefined)('coach chat (e2e, local Supabase)', () => {
   it('offers the nutrition tools only with the AI nutrition consent', async () => {
     const user = await newUser('health_data', 'ai_coach');
     await send(user, 'Hi', [{ text: 'Hello!' }]);
-    expect(seen[0]!.tools).toEqual([]);
+    expect(seen[0]!.tools).toEqual(COACH_TOOLS.filter((t) => t.consent === undefined).map((t) => t.name));
+    expect(seen[0]!.tools).not.toContain('get_diary_day');
     expect((await thread(user)).nutrition).toBe(false);
     const nutrition = await full();
     await send(nutrition, 'Hi', [{ text: 'Hello!' }]);
@@ -408,7 +353,7 @@ describe.skipIf(auth === undefined)('coach chat (e2e, local Supabase)', () => {
 
   it('saves nothing of a failed turn but the usage of its calls', async () => {
     const user = await full();
-    script = [logPorridge, { fail: true }];
+    coach.script = [logPorridge, { fail: true }];
     const res = await post(user, { text: 'Log porridge' });
     expect(res.status).toBe(500);
     expect((await day(user)).entries).toEqual([]);
