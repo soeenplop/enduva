@@ -78,6 +78,20 @@ values
   ('0000000a-0000-4000-8000-00000000000a', 'semaglutide', '2026-11-01', 0.25, 'mg', 'weekly', 'fixed', -200),
   ('0000000b-0000-4000-8000-00000000000b', 'tirzepatide', '2026-11-15', 2.5, 'mg', 'weekly', 'none', null);
 
+-- Training plans (task 4.1): one plan with one planned run each.
+insert into app.training_plans (id, user_id, name, focus, source, start_date, end_date)
+values
+  ('0000000a-0000-4000-8000-0000000000d1', '0000000a-0000-4000-8000-00000000000a', 'Seed plan A', 'endurance', 'manual',
+    '2026-11-01', '2026-11-28'),
+  ('0000000b-0000-4000-8000-0000000000d1', '0000000b-0000-4000-8000-00000000000b', 'Seed plan B', 'hybrid', 'manual',
+    '2026-11-01', '2026-11-28');
+insert into app.planned_sessions (id, user_id, plan_id, date, kind, sport, targets)
+values
+  ('0000000a-0000-4000-8000-0000000000d2', '0000000a-0000-4000-8000-00000000000a', '0000000a-0000-4000-8000-0000000000d1',
+    '2026-11-03', 'endurance', 'run', '{"durationS": 2700}'),
+  ('0000000b-0000-4000-8000-0000000000d2', '0000000b-0000-4000-8000-00000000000b', '0000000b-0000-4000-8000-0000000000d1',
+    '2026-11-03', 'endurance', 'run', '{"durationS": 2700}');
+
 insert into app.entitlements (user_id, tier, source)
 values
   ('0000000a-0000-4000-8000-00000000000a', 'free', 'manual'),

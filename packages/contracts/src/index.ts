@@ -23,3 +23,4 @@ export * from './training-load.js';
 export * from './vo2max.js';
 export * from './strength.js';
 export { openApiDocument } from './openapi.js';
+export * from './plan.js';
