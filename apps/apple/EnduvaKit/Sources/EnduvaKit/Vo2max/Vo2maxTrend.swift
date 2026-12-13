@@ -14,8 +14,15 @@ public struct Vo2maxPoint: Equatable, Sendable {
     }
 }
 
-/// Reading the VO2max trend failed: offline, signed out, no health-data consent or an unexpected answer.
-public struct Vo2maxUnavailable: Error, Equatable, Sendable {}
+/// Reading the VO2max trend failed: offline, signed out or an unexpected answer, or (`consentRequired`) the server hides
+/// it because the user has no active `health_data` consent (`403`).
+public struct Vo2maxUnavailable: Error, Equatable, Sendable {
+    public let consentRequired: Bool
+
+    public init(consentRequired: Bool = false) {
+        self.consentRequired = consentRequired
+    }
+}
 
 /// Reads the VO2max trend (`GET /v1/vo2max`).
 public struct APIVo2maxSource: Sendable {
@@ -35,10 +42,12 @@ public struct APIVo2maxSource: Sendable {
             from: TrainingLoadShaping.apiDay(from, calendar: calendar),
             to: TrainingLoadShaping.apiDay(today, calendar: calendar))
         do {
-            guard case .ok(let response) = try await client.getVo2maxTrend(query: query) else {
-                throw Vo2maxUnavailable()
-            }
+            let output = try await client.getVo2maxTrend(query: query)
+            if case .forbidden = output { throw Vo2maxUnavailable(consentRequired: true) }
+            guard case .ok(let response) = output else { throw Vo2maxUnavailable() }
             return Self.points(try response.body.json, calendar: calendar)
+        } catch let error as Vo2maxUnavailable {
+            throw error
         } catch {
             throw Vo2maxUnavailable()
         }

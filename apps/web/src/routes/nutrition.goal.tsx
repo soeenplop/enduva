@@ -51,6 +51,7 @@ function GoalPage() {
   let body;
   if (query.isError) body = <LoadError message={m.goal_error()} onRetry={() => void query.refetch()} />;
   else if (query.isPending) body = <p className="text-muted">{m.foods_loading()}</p>;
+  else if (query.data === 'consent_required') body = <ConsentRequired text={m.goal_form_consent()} />;
   else body = <GoalForm userId={userId} goal={loaded(query.data)} />;
   return (
     <>

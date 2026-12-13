@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 
 import {
+  ActivityIndex,
   ActivityShare,
   ActivitySharePreview,
   consentVersions,
@@ -413,9 +414,14 @@ describe.skipIf(auth === undefined)('public share links & privacy zones (e2e, lo
     expect(Problem.parse(previewNoConsent.body).code).toBe('consent_required');
     expect(previewNoConsent.headers['cache-control']).toBe('no-store');
 
+    // The index, which works without the consent, says which activity still has a link to revoke.
+    const index = (await http(app).get('/v1/activities/index').set('authorization', bearer(owner))).body;
+    expect(ActivityIndex.parse(index).items).toMatchObject([{ id: activityId, shared: true }]);
     expect(
       (await http(app).delete(`/v1/activities/${activityId}/share`).set('authorization', bearer(owner))).status,
     ).toBe(204);
+    const revoked = (await http(app).get('/v1/activities/index').set('authorization', bearer(owner))).body;
+    expect(ActivityIndex.parse(revoked).items).toMatchObject([{ id: activityId, shared: false }]);
 
     // Re-grant consent, re-share, then delete activity -> 404 immediately.
     await setConsent(owner, true);

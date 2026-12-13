@@ -1,5 +1,6 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
+import { ActivityIndexList } from '../activities/ActivityIndexList';
 import { ActivityList } from '../activities/ActivityList';
 import { Calendar } from '../activities/Calendar';
 import { Filters } from '../activities/Filters';
@@ -12,6 +13,7 @@ import { viewerQuery } from '../auth/queries';
 import { primaryButton } from '../components/form';
 import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
+import type { ConsentList } from '../consent/functions';
 import { consentsQuery } from '../consent/queries';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -33,6 +35,8 @@ export const Route = createFileRoute('/endurance')({
       context.queryClient.removeQueries({ queryKey: profileQuery.queryKey });
       throw redirect({ to: '/sign-in', search: { redirect: location.href } });
     }
+    // Whether the health data can be shown decides what the page loads, so it is known before the first render.
+    await context.queryClient.ensureQueryData(consentsQuery(profile.me.id));
     // Today in the profile's zone, worked out once by the loader: the server's answer is serialized for hydration,
     // and each later visit (the loader runs again) brings a fresh day.
     return { today: dayOf(new Date(), profile.me.timeZone) };
@@ -50,9 +54,11 @@ function EndurancePage() {
   const profile = useSuspenseQuery(profileQuery).data;
   const search = Route.useSearch();
   const { today } = Route.useLoaderData();
+  const consents = useQuery({ ...consentsQuery(profile?.me.id ?? ''), enabled: profile !== null }).data;
   useAccountGuard([profile]);
   if (profile === null) return null;
   const { id: userId, timeZone } = profile.me;
+  const granted = healthDataGranted(consents);
   const date = new Intl.DateTimeFormat(getLocale(), {
     timeZone: 'UTC',
     weekday: 'long',
@@ -73,30 +79,40 @@ function EndurancePage() {
         }
       />
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 lg:gap-6">
-        <ConsentNotice userId={userId} />
-        <WeekTotals userId={userId} timeZone={timeZone} today={today} />
-        <TrainingLoadSection userId={userId} today={today} />
-        <Vo2maxSection userId={userId} today={today} />
-        <PersonalRecordsSection userId={userId} timeZone={timeZone} />
-        <Filters search={search} />
-        {search.view === 'calendar' ? (
-          <Calendar userId={userId} timeZone={timeZone} today={today} search={search} />
+        {granted ? (
+          <>
+            <WeekTotals userId={userId} timeZone={timeZone} today={today} />
+            <TrainingLoadSection userId={userId} today={today} />
+            <Vo2maxSection userId={userId} today={today} />
+            <PersonalRecordsSection userId={userId} timeZone={timeZone} />
+            <Filters search={search} />
+            {search.view === 'calendar' ? (
+              <Calendar userId={userId} timeZone={timeZone} today={today} search={search} />
+            ) : (
+              <ActivityList userId={userId} timeZone={timeZone} search={search} />
+            )}
+          </>
         ) : (
-          <ActivityList userId={userId} timeZone={timeZone} search={search} />
+          <>
+            <ConsentNotice />
+            <ActivityIndexList userId={userId} timeZone={timeZone} />
+          </>
         )}
       </div>
     </>
   );
 }
 
+/** Whether the health data may be shown; while the consents are unknown (e.g. a failed load), the API decides. */
+function healthDataGranted(consents: ConsentList | undefined): boolean {
+  return Array.isArray(consents) ? consents.some((c) => c.purpose === 'health_data' && c.granted) : true;
+}
+
 /**
- * Activities are health data (Art. 9 GDPR). Without the consent nothing new is stored, but what exists can still be
- * read, exported and deleted, so the page still lists it and says why nothing new arrives.
+ * Activities are health data (Art. 9 GDPR). Without the consent nothing new is stored and what exists is hidden, but
+ * it can still be exported and deleted, so the page lists when each activity started and says why.
  */
-function ConsentNotice({ userId }: Readonly<{ userId: string }>) {
-  const consents = useQuery(consentsQuery(userId)).data;
-  const granted = Array.isArray(consents) ? consents.some((c) => c.purpose === 'health_data' && c.granted) : true;
-  if (granted) return null;
+function ConsentNotice() {
   return (
     <p role="status" className={`${box} flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-4`}>
       {m.endurance_consent()}

@@ -37,13 +37,14 @@ export function medicationEffect(period: MedicationPeriod): MedicationEffect {
 /**
  * Medication periods (#488): GLP-1 and similar medication with the effect on the kcal target the user chose for it.
  * REST only, not synced. Special-category health data: adding and changing a period need an active `health_data`
- * consent; reading and removing don't, like the goal. The targets apply the period active on the day.
+ * consent, and so does reading them, like the goal; removing doesn't. The targets apply the period active on the day.
  */
 @Controller('nutrition/medications')
 export class MedicationsController {
   @Get()
   @Header('Cache-Control', 'no-store')
   async list(@RequestTx() tx: Transaction): Promise<MedicationPeriodList> {
+    await assertHealthDataConsent(tx);
     return { items: await readMedicationPeriods(tx) };
   }
 
