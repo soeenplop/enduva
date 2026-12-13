@@ -94,6 +94,18 @@ describe.skipIf(stack === undefined)(
       expect(days[0]!.entries[0]!.nutrients.energyKcal).toBeCloseTo(3 * days[1]!.entries[0]!.nutrients.energyKcal, 0);
       const left = (await app.call(user, 'GET', '/diary/leftovers')) as { items: unknown[] };
       expect(left.items).toEqual([]);
+
+      // Reopen the fully consumed batch from the diary and correct only this portion's snapshot.
+      await page.getByRole('region', { name: 'Lunch' }).getByText('Bread pudding').click();
+      await amount.fill('200');
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await page.waitForURL(new RegExp(`/nutrition\\?date=${NEXT_DAY}$`));
+      const corrected = (await app.call(user, 'GET', `/diary/days/${NEXT_DAY}`)) as (typeof days)[number];
+      expect(corrected.entries).toHaveLength(1);
+      expect(corrected.entries[0]!.dishFraction).toBe(0.25);
+      expect(corrected.entries[0]!.nutrients.energyKcal).toBeCloseTo(days[1]!.entries[0]!.nutrients.energyKcal / 2, 0);
+      const previous = (await app.call(user, 'GET', `/diary/days/${DAY}`)) as (typeof days)[number];
+      expect(previous.entries).toEqual(days[0]!.entries);
       expect(errors).toEqual([]);
       await close();
     });

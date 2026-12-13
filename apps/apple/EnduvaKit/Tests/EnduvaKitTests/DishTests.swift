@@ -110,6 +110,22 @@ private func ingredient(_ name: String, _ amount: Double, _ nutrients: DiaryNutr
         diary = Diary(engine: engine, now: { [clock] in clock.now }, timeZone: { .gmt })
     }
 
+    @Test func correctsOneShareOfAFullyLoggedBatch() async throws {
+        let recipe = try await diary.saveRecipe(nil, soup)
+        let id = try await diary.cook(recipe, cookedOn: day, servings: nil, totalGrams: nil)
+        let first = try await diary.logPortion(id, .fraction(0.25), meal: .lunch, date: day)
+        let second = try await diary.logRest(id, meal: .dinner, date: day)
+        let dish = try #require(try await diary.dish(id))
+        let entry = try #require(try await engine.item(DiaryEntryEntity.self, id: first))
+        let changed = [ingredient("Carrots", 400, DiaryNutrients(energyKcal: 160))]
+        try await diary.correctIngredients(changed, dish: dish, entry: entry, meal: .snack)
+        let updated = try #require(try await engine.item(DiaryEntryEntity.self, id: first)?.payload)
+        #expect(updated.meal == .snack && updated.dishFraction == 0.25 && updated.nutrients.energyKcal == 40)
+        #expect(try await diary.dish(id)?.item.payload.ingredients == changed)
+        #expect(try await diary.remaining(id) == 0)
+        #expect(try await engine.item(DiaryEntryEntity.self, id: second)?.payload.nutrients.energyKcal == 810)
+    }
+
     @Test func cooksLogsPortionsAndTheRestOfflineAndTheServerMatches() async throws {
         await server.setOffline(true)
         let recipeId = try await diary.saveRecipe(nil, soup)

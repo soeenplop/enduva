@@ -9,6 +9,7 @@ import { PageHeader } from '../components/PageHeader';
 import { editedSnapshot, formatQuantityInput, meals, type Nutrients, parseQuantity } from '../nutrition/diary';
 import { editEntry, removeEntry } from '../nutrition/diary.functions';
 import { ConsentRequired, formatDay, mealName, ServingQuickPicks, writeErrorText } from '../nutrition/DiaryUi';
+import { DishEntryForm } from '../nutrition/DishEntryForm';
 import { customFoodsQuery, diaryEntryQuery, foodQuery, loaded } from '../nutrition/queries';
 import { formatAmount, servingName } from '../nutrition/ui';
 import { type Status, useWrite } from '../nutrition/write';
@@ -50,7 +51,11 @@ function EntryPage() {
     body = (
       <>
         {/* No key on the version: a conflict's refetch keeps the draft and its notice, and the retry sends the new version. */}
-        <EntryForm userId={userId} entry={entry} />
+        {entry.dishId && entry.dishFraction ? (
+          <DishEntryForm userId={userId} entry={entry} />
+        ) : (
+          <EntryForm userId={userId} entry={entry} />
+        )}
         <DeleteEntry userId={userId} entry={entry} />
       </>
     );
