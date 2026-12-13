@@ -1,6 +1,6 @@
 {
   "id": "c1a59a41-5de0-4080-abfa-1bd0e18f7301",
-  "prevId": "bebfd8a1-59b1-4f10-a9d7-053d4201123b",
+  "prevId": "b9a5b2ec-a447-4416-8fca-41fc49dde636",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1143,6 +1143,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "dishes": {
+          "name": "dishes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refined_dishes": {
+          "name": "refined_dishes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "estimate": {
+          "name": "estimate",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "error": {
           "name": "error",
           "type": "text",
@@ -1212,9 +1230,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "ai_recognitions_pending_idx": {
           "name": "ai_recognitions_pending_idx",
@@ -1227,26 +1245,26 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"ai_recognitions\".\"status\" = 'pending'",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"ai_recognitions\".\"status\" = 'pending'",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "ai_recognitions_user_id_profiles_user_id_fk": {
           "name": "ai_recognitions_user_id_profiles_user_id_fk",
           "tableFrom": "ai_recognitions",
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},

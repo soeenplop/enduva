@@ -142,6 +142,14 @@ export const aiRecognitions = app.table(
     /** The user's answers to the questions, and the items the refinement made of them. */
     answers: jsonb('answers'),
     refinedItems: jsonb('refined_items'),
+    /**
+     * Dishes (#612): the groups of `items` and `refined_items`. `dishes` is `[]` from the start for a client that reads
+     * dishes, `null` otherwise (then each dish is one item).
+     */
+    dishes: jsonb('dishes'),
+    refinedDishes: jsonb('refined_dishes'),
+    /** The first estimate's dishes and items as the refinement sees them (names and grams), for every client. */
+    estimate: jsonb('estimate'),
     error: text('error', { enum: aiRecognitionErrors }),
     /** Language, prompt and model of the latest call. */
     locale: text('locale', { enum: ['de', 'en'] }),
