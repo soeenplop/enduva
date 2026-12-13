@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import {
   Activity,
   type ActivityData,
+  ActivityIndex,
   ActivityList,
   consentVersions,
   Problem,
@@ -212,6 +213,37 @@ describe.skipIf(auth === undefined)('activities REST (e2e, local Supabase)', () 
     await setConsent(user, true);
     expect((await get(user, `/${id}`)).status).toBe(404);
     expect(ActivityList.parse((await get(user, '')).body).items).toEqual([]);
+  });
+
+  it('lists ids and start times for deletion without the consent, newest first and paged', async () => {
+    const [user, other] = [await newUser(), await newUser()];
+    const [older, newer] = await seed(
+      user,
+      activityData({ startedAt: '2026-11-01T07:00:00.000Z' }),
+      activityData({ startedAt: '2026-11-02T07:00:00.000Z' }),
+    );
+    await seed(other, activityData());
+    await setConsent(user, false);
+
+    const first = await get(user, '/index', { limit: 1 });
+    expect(first.status).toBe(200);
+    expect(first.headers['cache-control']).toBe('no-store');
+    expect(ActivityIndex.parse(first.body)).toEqual({
+      items: [{ id: newer, startedAt: '2026-11-02T07:00:00.000Z', shared: false }],
+      nextOffset: 1,
+    });
+    // Nothing else about the activity.
+    expect(Object.keys((first.body as { items: object[] }).items[0]!).sort()).toEqual(['id', 'shared', 'startedAt']);
+    const rest = ActivityIndex.parse((await get(user, '/index', { offset: 1 })).body);
+    expect(rest).toEqual({
+      items: [{ id: older, startedAt: '2026-11-01T07:00:00.000Z', shared: false }],
+      nextOffset: null,
+    });
+    expect((await get(user, '/index', { limit: 0 })).status).toBe(400);
+    expect((await get(user, '/index', { sport: 'run' })).status).toBe(400);
+
+    expect((await remove(user, newer!)).status).toBe(204);
+    expect(ActivityIndex.parse((await get(user, '/index')).body).items.map((a) => a.id)).toEqual([older]);
   });
 
   it("denies every route on another user's activity", async () => {

@@ -51,6 +51,8 @@ export const profiles = app.table(
     birthDate: date('birth_date', { mode: 'string' }),
     sex: text('sex', { enum: ['female', 'male'] }),
     heightCm: real('height_cm'),
+    /** When the height was last written, stamped by the database (the health-data purge decides by it, issue #212). */
+    heightUpdatedAt: timestamptz('height_updated_at'),
     locale: text('locale', { enum: ['de', 'en'] })
       .notNull()
       .default('de'),
@@ -304,4 +306,24 @@ export const privacyLogBinding = app.table(
     boundAt: timestamptz('bound_at').notNull().defaultNow(),
   },
   (t) => [check('privacy_log_binding_singleton_check', sql`${t.singleton}`)],
+);
+
+/**
+ * Health-data purges (issue #212, task G1.3): one row per user whose health data was purged after a withdrawn
+ * `health_data` consent. Written only by `app.purge_health_data()`. `purged_before` is the cutoff of the latest
+ * purge (rows created before it are gone); `objects_removed_at` is null while the user's Storage objects from before
+ * the cutoff still have to be removed (the worker retries). The event itself is in the privacy event log (ADR-0007).
+ */
+export const healthDataPurges = app.table(
+  'health_data_purges',
+  {
+    userId: userIdRef().primaryKey(),
+    purgedBefore: timestamptz('purged_before').notNull(),
+    objectsRemovedAt: timestamptz('objects_removed_at'),
+  },
+  (t) => [
+    index('health_data_purges_pending_idx')
+      .on(t.userId)
+      .where(sql`${t.objectsRemovedAt} is null`),
+  ],
 );

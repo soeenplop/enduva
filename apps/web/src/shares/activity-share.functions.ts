@@ -16,6 +16,8 @@ import { dropSession } from '../auth/session.server';
 
 export type ActivityShareState = { status: 'shared'; share: ActivityShare } | { status: 'not_shared' };
 export type ActivityShareOutcome = ActivityShareState | 'account_changed' | null;
+/** Only whether the activity has a public link, for the revoke-only card (#516): no token, no settings. */
+export type ActivitySharedOutcome = { shared: boolean } | 'account_changed' | null;
 
 export type ActivitySharePreviewResult =
   | { ok: true; preview: ActivitySharePreview }
@@ -53,6 +55,28 @@ export const getActivityShareState = createServerFn({ method: 'GET' })
     const res = await getActivityShare(activityId, api(accessToken));
     if (res.status === 200) return { status: 'shared', share: res.data };
     if (res.status === 404) return { status: 'not_shared' };
+    if (res.status === 401) {
+      await dropSession();
+      return null;
+    }
+    console.error('GET /v1/activities/{id}/share failed', res.status);
+    throw new Error('Activity share unavailable');
+  });
+
+/**
+ * Whether an activity has a public share link, without the link itself: the revoke-only card shown without the
+ * health-data consent needs nothing more, so the token and settings stay on the server (#516).
+ */
+export const getActivityShared = createServerFn({ method: 'GET' })
+  .middleware([sessionMiddleware])
+  .validator((input: z.input<typeof ActivityScoped>) => ActivityScoped.parse(input))
+  .handler(async ({ context, data: { userId, activityId } }): Promise<ActivitySharedOutcome> => {
+    if (context.session === null) return null;
+    const { accessToken } = context.session;
+    if (readClaims(accessToken)?.sub !== userId) return 'account_changed';
+    const res = await getActivityShare(activityId, api(accessToken));
+    if (res.status === 200) return { shared: true };
+    if (res.status === 404) return { shared: false };
     if (res.status === 401) {
       await dropSession();
       return null;

@@ -1,8 +1,15 @@
 import EnduvaAPIClient
 import Foundation
 
-/// Reading the training load failed: offline, signed out or an unexpected answer.
-public struct TrainingLoadUnavailable: Error, Equatable, Sendable {}
+/// Reading the training load failed: offline, signed out or an unexpected answer, or (`consentRequired`) the server
+/// hides it because the user has no active `health_data` consent (`403`).
+public struct TrainingLoadUnavailable: Error, Equatable, Sendable {
+    public let consentRequired: Bool
+
+    public init(consentRequired: Bool = false) {
+        self.consentRequired = consentRequired
+    }
+}
 
 /// Reads the training-load series (`GET /v1/training-load`) and the thresholds (`GET /v1/me/thresholds`).
 public struct APITrainingLoadSource: Sendable {
@@ -23,10 +30,14 @@ public struct APITrainingLoadSource: Sendable {
         do {
             async let seriesResponse = client.getTrainingLoad(query: query)
             async let thresholdsResponse = client.getThresholds()
-            guard case .ok(let series) = try await seriesResponse,
-                case .ok(let thresholds) = try await thresholdsResponse
+            let (seriesOutput, thresholdsOutput) = try await (seriesResponse, thresholdsResponse)
+            if case .forbidden = seriesOutput { throw TrainingLoadUnavailable(consentRequired: true) }
+            if case .forbidden = thresholdsOutput { throw TrainingLoadUnavailable(consentRequired: true) }
+            guard case .ok(let series) = seriesOutput, case .ok(let thresholds) = thresholdsOutput
             else { throw TrainingLoadUnavailable() }
             return Self.snapshot(try series.body.json, try thresholds.body.json, calendar: calendar)
+        } catch let error as TrainingLoadUnavailable {
+            throw error
         } catch {
             throw TrainingLoadUnavailable()
         }

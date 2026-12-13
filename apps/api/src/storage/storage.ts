@@ -16,6 +16,8 @@ export interface Storage {
   listBuckets(): Promise<string[]>;
   /** Paths of every object under `prefix` (a folder, without a trailing slash), recursively. */
   listObjects(bucket: string, prefix: string): Promise<string[]>;
+  /** Every object under `prefix` (a folder, without a trailing slash), recursively, with when it was last written. */
+  listUnder(bucket: string, prefix: string): Promise<StoredObject[]>;
   /** Every object in the bucket, recursively, with when it was last written. */
   listAll(bucket: string): Promise<StoredObject[]>;
   /** The object's bytes, or undefined if it doesn't exist. */
@@ -150,6 +152,7 @@ export function supabaseStorage(supabaseUrl: string, secretKey: string): Storage
       return ((await response.json()) as { id: string }[]).map((bucket) => bucket.id);
     },
     listObjects: async (bucket, prefix) => (await walk(bucket, prefix)).map((object) => object.path),
+    listUnder: walk,
     listAll: (bucket) => walk(bucket, ''),
     async download(bucket, path, timeoutMs) {
       const response = await get(bucket, path, timeoutMs);

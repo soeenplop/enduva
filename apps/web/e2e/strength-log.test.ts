@@ -151,7 +151,7 @@ describe.skipIf(stack === undefined)(`workout logging (local Supabase${stack ? '
     await page.getByRole('button', { name: 'Start empty workout' }).click();
     await page.getByRole('button', { name: 'Finish workout' }).click();
     await page.getByRole('alert').getByText('Not saved', { exact: false }).waitFor();
-    expect(await app.call(user, 'GET', '/workouts')).toMatchObject({ items: [] });
+    expect(await app.call(user, 'GET', '/workouts/index')).toMatchObject({ items: [] });
 
     await page.getByRole('button', { name: 'Discard workout' }).click();
     await page.getByRole('button', { name: 'Discard for good' }).click();

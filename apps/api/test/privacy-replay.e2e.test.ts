@@ -129,16 +129,28 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
     await admin.execute(sql`insert into app.account_deletions (user_id) values (${marked})`);
     // ...then the backup is taken (the database and Storage as they are now are what the restore brings back), and
     // its purge ran only after the backup. `after` asked for deletion after the backup: only the log knows.
-    const { rows: backup } = await admin.execute<{ at: string }>(sql`select clock_timestamp() as at`);
-    const backupAt = new Date(backup[0]!.at).getTime();
+    // The steps a few milliseconds apart, and compared at Postgres' microsecond precision (the exact text of both
+    // timestamps, same format, so they order as strings): a millisecond Date can make them equal.
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
+    await pause();
+    const { rows: backup } = await admin.execute<{ at: string }>(
+      sql`select to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at`,
+    );
+    const backupAt = backup[0]!.at;
+    await pause();
     await log.append({ type: 'account_deletion', userId: after });
     const bystander = await restoredUser();
-    const logged = new Map<string, Date>();
-    for await (const event of log.events()) logged.set(event.userId, event.recordedAt);
-    expect(logged.get(marked)!.getTime()).toBeLessThan(backupAt);
-    expect(logged.get(after)!.getTime()).toBeGreaterThan(backupAt);
+    const logged = new Map<string, string>();
+    for await (const event of log.events()) logged.set(event.userId, event.recordedAtText);
+    expect(logged.get(marked)! < backupAt).toBe(true);
+    expect(logged.get(after)! > backupAt).toBe(true);
 
-    expect(await replayPrivacyLog(log, deps())).toEqual({ accounts: 2, pending: 0, consents: 0, purges: 0 });
+    expect(await replayPrivacyLog(log, deps())).toEqual({
+      accounts: 2,
+      pending: 0,
+      consents: 0,
+      purges: 0,
+    });
     for (const userId of [after, marked])
       expect(await stateOf(userId)).toEqual({ profiles: 0, auth_users: 0, completed: true, objects: 0, consents: [] });
     expect(await stateOf(bystander)).toMatchObject({ profiles: 1, auth_users: 1, completed: null, objects: 1 });
@@ -474,8 +486,8 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
     expect(await stateOf(deleted)).toMatchObject({ profiles: 1, completed: null });
 
     const purged: [string, string][] = [];
-    const purgeHealthData = (userId: string, before: Date) => {
-      purged.push([userId, before.toISOString()]);
+    const purgeHealthData = (userId: string, before: string) => {
+      purged.push([userId, before]);
       return Promise.resolve();
     };
     expect(await replayPrivacyLog(log, deps({ purgeHealthData }))).toMatchObject({ accounts: 1, purges: 1 });
@@ -553,7 +565,12 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
       consentVersion: null,
       source: 'web',
     });
-    expect(await replayPrivacyLog(log, deps())).toEqual({ accounts: 1, pending: 0, consents: 0, purges: 0 });
+    expect(await replayPrivacyLog(log, deps())).toEqual({
+      accounts: 1,
+      pending: 0,
+      consents: 0,
+      purges: 0,
+    });
     expect(await stateOf(userId)).toMatchObject({ profiles: 0, auth_users: 0, completed: true });
   });
 });

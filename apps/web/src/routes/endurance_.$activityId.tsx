@@ -30,7 +30,9 @@ import { consentsQuery } from '../consent/queries';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { profileQuery } from '../profile/queries';
+import { ConsentRequired } from '../consent/ConsentRequired';
 import { ActivitySharePanel } from '../shares/ActivitySharePanel';
+import { RevokeShareCard } from '../shares/RevokeShareCard';
 import { activityShareQuery } from '../shares/queries';
 
 export const Route = createFileRoute('/endurance_/$activityId')({
@@ -61,9 +63,11 @@ export const Route = createFileRoute('/endurance_/$activityId')({
     }
     return {
       title:
-        detail !== 'not_found'
-          ? (detail.activity.title ?? sportName[detail.activity.sport]())
-          : m.activity_not_found_title(),
+        detail === 'not_found'
+          ? m.activity_not_found_title()
+          : detail === 'consent_required'
+            ? m.activity_detail_title()
+            : (detail.activity.title ?? sportName[detail.activity.sport]()),
     };
   },
   head: ({ loaderData }) => ({
@@ -98,6 +102,29 @@ function ActivityNotFound() {
         <Icon name="arrowBack" size={18} />
         {m.activity_back()}
       </Link>
+    </section>
+  );
+}
+
+/**
+ * The page without the health-data consent: the activity stays hidden, but its share link can be revoked and the
+ * activity deleted (02-architecture: deletion stays available).
+ */
+function ActivityWithoutConsent({ userId, activityId }: Readonly<{ userId: string; activityId: string }>) {
+  return (
+    <section aria-labelledby="activity-title" className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <Link to="/endurance" className={`${secondaryButton} gap-2`}>
+          <Icon name="arrowBack" size={18} />
+          {m.activity_back()}
+        </Link>
+        <h1 id="activity-title" className="text-title font-bold">
+          {m.activity_detail_title()}
+        </h1>
+      </div>
+      <ConsentRequired text={m.activity_consent_hidden()} />
+      <RevokeShareCard userId={userId} activityId={activityId} />
+      <DeleteActivityCard userId={userId} activityId={activityId} />
     </section>
   );
 }
@@ -221,9 +248,11 @@ function ActivityDetailPage() {
     ...consentsQuery(userId),
     enabled: profile !== null,
   }).data;
+  // The full share (link and settings) only for an activity that is shown: without the health-data consent the
+  // revoke-only card asks just whether a link exists (#516).
   const shareState = useQuery({
     ...activityShareQuery(userId, activityId),
-    enabled: profile !== null,
+    enabled: profile !== null && typeof detailQuery.data === 'object' && detailQuery.data !== null,
   }).data;
   const [editing, setEditing] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -234,6 +263,7 @@ function ActivityDetailPage() {
   const detail = detailQuery.data;
   if (detail === undefined || detail === null || detail === 'account_changed') return null;
   if (detail === 'not_found') return <ActivityNotFound />;
+  if (detail === 'consent_required') return <ActivityWithoutConsent userId={userId} activityId={activityId} />;
 
   const { activity } = detail;
   const locale = getLocale();

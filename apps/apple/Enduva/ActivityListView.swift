@@ -23,6 +23,8 @@ struct ActivityListView<HealthImport: View>: View {
     var analysis: ActivityAnalysisCard.Requests?
     /// The overall AI analysis screen; without it the list has no card for it.
     var overallAnalysis: (() -> AnyView)?
+    /// The consent settings the health-data consent hints link to; without them the hints have no link.
+    var consents: ConsentsModel?
     /// The plan calendar; without it the list has no card for it.
     var plan: (() -> AnyView)?
     /// The strength screens; without them the header has no workout button.
@@ -36,8 +38,8 @@ struct ActivityListView<HealthImport: View>: View {
         let visible = ActivityListing.visible(activities, sport: sport)
         CardPage {
             header
-            TrainingLoadCard(model: trainingLoad, fetch: loadTrainingLoad)
-            Vo2maxCard(fetch: loadVo2max, activitySyncs: activitySyncs)
+            TrainingLoadCard(model: trainingLoad, fetch: loadTrainingLoad, consents: consents)
+            Vo2maxCard(fetch: loadVo2max, activitySyncs: activitySyncs, consents: consents)
             if let plan { PlanLinkCard(destination: plan) }
             if let overallAnalysis { OverallAnalysisLinkCard(destination: overallAnalysis) }
             SportChips(selection: $sport)
@@ -61,7 +63,7 @@ struct ActivityListView<HealthImport: View>: View {
                 ActivitySummaryView(
                     activity: item.payload, loadPreview: { try await loadPreview(id) },
                     save: { await save(id, $0) }, delete: { await delete(id) },
-                    analysis: analysis?.model(id: id), consents: analysis?.consents)
+                    analysis: analysis?.model(id: id), consents: consents ?? analysis?.consents)
             }
         }
     }

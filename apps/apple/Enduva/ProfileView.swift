@@ -129,7 +129,8 @@ struct ProfileView: View {
             }
         }
         LabeledContent("profile.height") {
-            optional(profile.heightCm.map { BodyFormat.height(cm: $0) })
+            let height = HealthDataGate.height(profile.heightCm, granted: consents.isGranted(.health_data))
+            optional(height.map { BodyFormat.height(cm: $0) })
         }
         LabeledContent("profile.weight") { weight }
         LabeledContent("profile.goals") {
