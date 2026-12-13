@@ -3,6 +3,9 @@
 - **Status:** Proposed (task G1.3, issue [#31](https://github.com/soeenplop/enduva/issues/31)). Becomes Accepted when
   the PR merges under the normal merge rules ([`AGENTS.md` → Merging](../../AGENTS.md#merging), W12).
 - **Date:** 2026-11-30
+- **Superseded in part** by [ADR-0010](0010-self-hosted-postgres.md) (2026-12-13): the log becomes the append-only
+  schema `privacy_log` in the one self-hosted database. The separate container, the instance binding and the modes go;
+  deletions survive a restore through Supabase Auth. Event format, replay rules and the health-data purge stay.
 - **Decisions affected:** T13, T13a, T25 ([`00-decisions.md`](../plan/00-decisions.md));
   [`06-deployment.md` → Backups](../plan/06-deployment.md#observability--operations),
   [`02-architecture.md` → health-data consent](../plan/02-architecture.md)
