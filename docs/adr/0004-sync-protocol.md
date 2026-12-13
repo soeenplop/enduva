@@ -194,6 +194,15 @@ composite foreign key `(parent_id, user_id)` makes a child of a parent the user 
 Deleting a parent tombstones its live children in the same transaction (an `afterApply` hook), and purging it removes
 them. A restore brings back only the parent.
 
+**Optional fields (sync features, task 3.9).** Installed builds decode records with generated decoders that refuse
+unknown keys, so a field added to an existing entity would make them drop its rows. Such a field is gated behind a
+feature name: a client names the features it reads and writes in `X-Enduva-Sync-Features` (comma-separated) on push,
+pull and snapshot. Without the feature, records leave the fields out and a push neither writes nor clears them (an
+insert leaves the column default, an update keeps the stored value), so an older build can still read and edit the
+row. The first feature is `dishes`: a diary entry's `dishId` and `dishFraction`. The web reads and writes through REST,
+which always includes them. New entities need no gate: older builds keep rows of unknown entities without decoding
+them.
+
 ### Not synced
 
 `profiles` and `user_settings` stay on `/me` with `ETag`/`If-Match` (ADR-0002); account data is hard-deleted on
