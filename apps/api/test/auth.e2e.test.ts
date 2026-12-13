@@ -120,6 +120,36 @@ describe.skipIf(auth === undefined)(`auth (e2e, local Supabase${auth ? '' : ': S
     }
   });
 
+  // ADR-0010 → Session check: our own sign-out wins over Auth's cached verdict; only Auth-side sign-outs wait for it.
+  it('signs a session out through the API at once, also while Auth’s answer is cached', async () => {
+    const cached = await createTestApp(testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth!.issuer }), {
+      sessionCheckTtlMs: 30_000,
+    });
+    try {
+      const session = await newUser();
+      const meAt = () => http(cached).get('/v1/me').set('authorization', bearer(session));
+      expect((await meAt()).status).toBe(200);
+      const res = await http(cached).post('/v1/me/sign-out').set('authorization', bearer(session));
+      expect(res.status).toBe(204);
+      expect(res.headers['cache-control']).toBe('no-store');
+      const refused = await meAt();
+      expect(refused.status).toBe(401);
+      expect(refused.body).toMatchObject({ code: 'unauthorized' });
+      // And Auth ends it after the commit.
+      await expect
+        .poll(async () => {
+          const user = await fetch(`${auth!.issuer}/user`, {
+            headers: { apikey: auth!.publishableKey, authorization: bearer(session) },
+          });
+          await user.body?.cancel();
+          return user.status;
+        })
+        .toBeGreaterThanOrEqual(400);
+    } finally {
+      await cached.close();
+    }
+  });
+
   it('answers 401 device_revoked once the session’s device is revoked, right after a successful request', async () => {
     const session = await newUser();
     const db = app.get<Database>(DATABASE);

@@ -219,6 +219,8 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   the transaction, [`src/auth/session-check.ts`](src/auth/session-check.ts)): cached 30 s per session; a session or
   user gone or banned at Auth answers `401 unauthorized`; while Auth is unavailable a positive up to 5 minutes old is
   used, else `503 auth_unavailable`. A user's first request creates their profile and settings with defaults.
+  Clients sign out through `POST /v1/me/sign-out` (or the iPhone's `revoke-all`) before their Auth logout, so the
+  session is refused at once; only a sign-out made directly at Auth waits for the cache (up to 30 s).
 - **Revocations at Auth** ([`src/auth/revocation-mirror.ts`](src/auth/revocation-mirror.ts)): revoking devices and
   `revoke-all` record the ended session IDs in the user's Auth `app_metadata` (`enduva_ended_sessions`) before they
   commit, and `DELETE /v1/me` bans the user and marks the deletion there (`enduva_deletion_requested_at`), so a restore

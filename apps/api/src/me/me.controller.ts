@@ -1,14 +1,29 @@
-import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Inject, Patch, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  Headers,
+  HttpCode,
+  Inject,
+  Patch,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
 import { AccountDeletion, type Me, MeUpdate } from '@enduva/contracts';
-import { profiles, type Transaction } from '@enduva/db';
+import { type Database, profiles, type Transaction } from '@enduva/db';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Response } from 'express';
 
 import { lockAccountStatus } from '../account-deletion/purge.js';
 import { SUPABASE_AUTH } from '../auth/auth.guard.js';
+import { endRequestSession, mirrorRevocation } from '../auth/end-session.js';
 import { markDeletionAtAuth } from '../auth/revocation-mirror.js';
 import type { SupabaseAuth } from '../auth/supabase-auth.js';
 import { assertHealthDataConsent } from '../consent/consent.js';
+import { DATABASE } from '../db/database.js';
 import { type IdentifiedRequest, RequestTx } from '../db/request-transaction.js';
 import { accountDeletionEventId } from '../privacy-log/log.js';
 import { PRIVACY_LOG, type PrivacyLogProvider, recordPrivacyEvent } from '../privacy-log/privacy-log.module.js';
@@ -63,7 +78,25 @@ export class MeController {
   constructor(
     @Inject(PRIVACY_LOG) private readonly privacyLog: PrivacyLogProvider,
     @Inject(SUPABASE_AUTH) private readonly auth: SupabaseAuth | undefined,
+    @Inject(DATABASE) private readonly db: Database,
   ) {}
+
+  /**
+   * Signs this session out (ADR-0010 → Session check): ends it in our tables, so every token of it is refused from the
+   * commit on whatever Auth's cached verdict says, records it in the Auth revocation mirror first and ends it at Auth
+   * after the commit. Only this session: the account's other sessions and devices stay. Clients call it before their
+   * own Auth logout; `503 auth_unavailable` while Auth is unreachable, and nothing changes.
+   */
+  @Post('sign-out')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  async signOut(@RequestTx() tx: Transaction, @Req() request: IdentifiedRequest): Promise<void> {
+    const sessionId = request.claims?.['session_id'];
+    if (typeof sessionId !== 'string') throw new ProblemException('unauthorized');
+    await lockAccountStatus(tx, 'exclusive');
+    await mirrorRevocation(this.auth, request.claims!.sub, [sessionId]);
+    await endRequestSession(tx, request, this.auth, this.db);
+  }
 
   /** The profile of the token's user. The request transaction has already checked the session and created it. */
   @Get()
