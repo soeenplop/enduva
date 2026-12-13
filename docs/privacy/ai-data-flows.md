@@ -168,6 +168,23 @@ room, end as `failed` without the retry.
   planned sessions; it is the user's to change or delete, removed with the account and included in the data export.
   An invalid plan is never saved.
 
+## Coach chat (task 4.6, #86)
+
+- **Consent:** `health_data` + `ai_coach`; the nutrition tools additionally need `ai_nutrition` (without it they are
+  not offered, and the model is told so).
+- **When:** only when the user sends a message (`POST /v1/ai/coach/messages`), within the daily AI quota (each model
+  call of a turn counts) and at most 10 messages per minute per client IP. Synchronous, through the same gate, which
+  holds the consents until the turn ends.
+- **Sent:** the user's language and local date, the message (at most 2,000 characters), the last 20 messages of the
+  thread (with a one-line note per change the coach made; without `ai_nutrition`, the messages of turns that ran with
+  it are left out, as they may hold diary data), and what the tools return for the user's requests: diary
+  entries of a day (food names, amounts, macros), catalog and custom food matches, recipes and dishes with their
+  ingredients. Only what the model asks for in that turn.
+- **Not sent:** body data, training data, medication, account or profile data (phase 1: nutrition only).
+- **Stored:** `app.coach_messages` (the thread, with the prompt version, model and the names of the tools called) and
+  `app.coach_changes` (each change's card and the rows' state before it, for undo). Deleted with the history, the
+  account, or for messages before a health-data consent withdrawal; included in the data export.
+
 ## Food recognition (task 3.8a)
 
 - **Consent:** `health_data` + `ai_nutrition`.
