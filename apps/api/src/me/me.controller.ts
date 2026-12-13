@@ -21,6 +21,7 @@ const meColumns = {
   heightCm: profiles.heightCm,
   goals: profiles.goals,
   locale: profiles.locale,
+  localeChosen: sql<boolean>`${profiles.localeSetAt} is not null`,
   timeZone: profiles.timeZone,
   role: profiles.role,
   onboardingCompletedAt: profiles.onboardingCompletedAt,
@@ -98,6 +99,8 @@ export class MeController {
       .update(profiles)
       .set({
         ...fields,
+        // A locale sent is the user's choice, also when it equals the default (#517).
+        ...(fields.locale === undefined ? {} : { localeSetAt: sql`now()` }),
         ...(onboardingCompleted === true
           ? { onboardingCompletedAt: sql`coalesce(${profiles.onboardingCompletedAt}, now())` }
           : {}),

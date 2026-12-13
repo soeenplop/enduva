@@ -687,6 +687,20 @@
       "when": 1797077465716,
       "tag": "20261212121105_training_plans_security",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1797097279736,
+      "tag": "20261212174119_profile_locale_set_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1797097281738,
+      "tag": "20261212174121_profile_locale_set_at_backfill",
+      "breakpoints": true
     }
   ]
 }

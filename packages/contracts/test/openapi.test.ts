@@ -26,6 +26,7 @@ const me = {
   heightCm: 181.5,
   goals: ['endurance'],
   locale: 'de',
+  localeChosen: false,
   timeZone: 'Europe/Berlin',
   role: 'user',
   onboardingCompletedAt: '2026-11-27T08:00:00.123Z',
