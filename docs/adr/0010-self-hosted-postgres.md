@@ -189,19 +189,21 @@ marker write), the reconciliation job, and the purge's final step. Lock order is
 the lock, so either the profile commits first (the purge sees it) or the insert waits and sees the deletion (READ
 COMMITTED takes a new snapshot per statement).
 
-`DELETE /v1/me` becomes, under the account lock in the request transaction:
+`DELETE /v1/me` becomes, in the request transaction:
 
-1. **Mark the account at Auth** (admin `PUT`): `ban_duration` far in the future and
+1. The `account_deletion` privacy event, durable in the log before anything else (as today, ADR-0007).
+2. Under the account lock, **mark the account at Auth** (admin `PUT`): `ban_duration` far in the future and
    `app_metadata.enduva_deletion_requested_at`. This is the deletion's record outside our rollback boundary (see
    Restores) and makes Auth refuse the account's refresh tokens and `GET /auth/v1/user` at once. If Auth fails, the
-   request fails and nothing changed.
-2. The `account_deletion` privacy event, the deletion row, revoking the devices; commit.
-3. The worker purges as today and **hard-deletes the Auth user last**.
+   request answers `503 auth_unavailable`, but the deletion still completes: the logged event is durable, and the
+   worker's privacy-log reconciliation records the deletion from it, as when the process stops before the commit.
+3. The deletion row, revoking the devices; commit.
+4. The worker purges as today and **hard-deletes the Auth user last**.
 
-If step 2 never commits (an error after the marker, or a first request whose profile insert rolls back with it), the
-marker is the only record. The reconciliation job completes it.
+If step 3 never commits (an error after the marker, or a first request whose profile insert rolls back with it), the
+log event and the marker record it. The reconciliation jobs complete it.
 
-**Auth reconciliation job (new, worker; daily, and as a restore step).** It works from Auth, not from profiles:
+**Auth reconciliation job (new, worker; hourly, and as a restore step).** It works from Auth, not from profiles:
 
 - **Marked users:** every Auth user with `enduva_deletion_requested_at` gets a deletion row (under the account lock;
   idempotent) and is purged, whether or not a profile exists. The purge already treats a missing profile as nothing
@@ -209,9 +211,10 @@ marker is the only record. The reconciliation job completes it.
 - **Absent users:** every user ID that has a profile, a pending or completed deletion row, or rows in `app` that the
   purge removes, but is not in the Auth user list, is confirmed **per ID** with the admin `GET`; only a typed
   `user_not_found` counts (never another `404` or an error). Confirmed absences get a deletion row and are purged.
-- **Mass-deletion guard:** if more than 5 users, or more than 10 % of profiles, would be newly deleted in one run, the
-  job stops without deleting and reports to GlitchTip; an operator re-runs it with `--confirm-count=<n>`. This catches
-  a wrong `SUPABASE_URL` (for example a drill project) before it erases accounts.
+- **Mass-deletion guard:** if more than 5 users **and** more than 10 % of profiles would be newly deleted in one run,
+  the job stops without deleting and reports to GlitchTip; an operator re-runs it with `--confirm-count <n>`. This
+  catches a wrong `SUPABASE_URL` (for example a drill project) before it erases accounts, and never stalls a system
+  with a handful of accounts (lead, 2026-12-13).
 - A run that couldn't list Auth, confirm an absence or finish a purge fails as a whole and is retried; as a restore
   step it keeps maintenance mode on until it succeeds.
 
@@ -358,20 +361,8 @@ for what must survive a restore, because a restore of our database doesn't touch
 - **Consent withdrawals and health-data purges made after the backup** are **not** in Auth, so a restore of an older
   dump loses them. That is a gap against G1.4's acceptance ("a retained account that withdrew consent and had its
   health data purged after the backup").
-  **Pending owner decision:** mirror each user's privacy state into Auth `app_metadata`, written through the admin
-  API like the deletion marker, so replay can re-apply it. If the owner chooses it, the implementation must first
-  define, in an amendment to this ADR:
-  - **intent versus effect:** the Auth write happens before the transaction, so it can succeed for a change that
-    never commits. The mirror records intents with an ID and the API confirms them after the commit; replay applies a
-    **withdrawal** or **purge** intent even if unconfirmed (honouring the user's request, as ADR-0007 does), but
-    **never a grant** that isn't confirmed;
-  - **serialisation:** all writes of one user's mirror run under the account lock and carry a version, and the API
-    writes the whole value (read-modify-write with a version check), so updates for different purposes can't
-    overwrite each other;
-  - **contents:** per purpose the latest grant (version, time), the start of the current withdrawn state and the
-    latest purge cutoff, which is what ADR-0007's grace-period rules need; nothing else, since `app_metadata` is part
-    of the user's access tokens.
-  Without it, the backups below keep the window small but not empty.
+  **Owner decision (2026-12-13, #608):** no privacy-state mirror in Auth. A restore relies on the runbook and the
+  backups below, which keep the window small but not empty.
 
 **Restore procedure** (`docs/runbooks/privacy-restore.md`, delivered in PR 4; G1.4 drills it):
 
@@ -534,7 +525,8 @@ The steps, with the **point of no return** marked:
 - **The `auth` schema is no longer part of our trust model.** The request path depends on Supabase Auth being
   reachable (it already did for token refresh); the local check answers revocations without Auth, and the cache and
   the 5-minute stale window bound the impact of short Auth outages.
-- **Weaker in bounded edges than today:** a sign-out or ban done directly at Auth takes up to 30 seconds to reach our
+- **Weaker in bounded edges than today:** (our clients sign out through `POST /v1/me/sign-out` or `revoke-all`
+  first, which takes effect at once) a sign-out or ban done directly at Auth takes up to 30 seconds to reach our
   API (5 minutes during an outage) and a share up to 60 seconds; a session past Auth's `not_after` keeps its last
   access token until `exp`; a revoked Watch's Auth session ends seconds after the revocation, not inside it; an
   iPhone sign-out during an API outage leaves its last link code usable for up to two minutes. Everything our API
@@ -543,8 +535,8 @@ The steps, with the **point of no return** marked:
   against. `BYPASSRLS` exists only on `enduva_definer` (owns functions, nothing else) and the read-only
   `enduva_backup` login.
 - **One backup restores data and log together.** Deletions survive a restore through the Auth deletion marker, revoked
-  sessions through the Auth revocation mirror and the issued-at cutoff; consent withdrawals and purges need the Auth
-  privacy-state mirror (pending owner decision before G1.4) or accept the window of the latest backup.
+  sessions through the Auth revocation mirror and the issued-at cutoff; consent withdrawals and purges accept the
+  window of the latest backup (no Auth privacy-state mirror, owner decision 2026-12-13).
 - **Revocations need Auth:** revoking a device or signing out with revoke-all fails with the existing `503` while
   Auth is unreachable, because the mirror is written first (the installed iPhone still signs out locally).
 - **Operations move to us:** Postgres upgrades, tuning and disk space on the Dokploy host. Major upgrades use

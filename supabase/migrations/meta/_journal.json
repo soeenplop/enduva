@@ -750,6 +750,20 @@
       "when": 1797158700771,
       "tag": "20261213104500_recipes_dishes_security",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1797167138527,
+      "tag": "20261213130538_auth_decoupling",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1797167139032,
+      "tag": "20261213130539_auth_decoupling_security",
+      "breakpoints": true
     }
   ]
 }

@@ -1,11 +1,29 @@
-import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Inject, Patch, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  Headers,
+  HttpCode,
+  Inject,
+  Patch,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
 import { AccountDeletion, type Me, MeUpdate } from '@enduva/contracts';
-import { profiles, type Transaction } from '@enduva/db';
+import { type Database, profiles, type Transaction } from '@enduva/db';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Response } from 'express';
 
 import { lockAccountStatus } from '../account-deletion/purge.js';
+import { SUPABASE_AUTH } from '../auth/auth.guard.js';
+import { endRequestSession, mirrorRevocation } from '../auth/end-session.js';
+import { markDeletionAtAuth } from '../auth/revocation-mirror.js';
+import type { SupabaseAuth } from '../auth/supabase-auth.js';
 import { assertHealthDataConsent } from '../consent/consent.js';
+import { DATABASE } from '../db/database.js';
 import { type IdentifiedRequest, RequestTx } from '../db/request-transaction.js';
 import { accountDeletionEventId } from '../privacy-log/log.js';
 import { PRIVACY_LOG, type PrivacyLogProvider, recordPrivacyEvent } from '../privacy-log/privacy-log.module.js';
@@ -57,7 +75,28 @@ export function toMe(row: Omit<Me, 'onboardingCompletedAt'> & { onboardingComple
 
 @Controller('me')
 export class MeController {
-  constructor(@Inject(PRIVACY_LOG) private readonly privacyLog: PrivacyLogProvider) {}
+  constructor(
+    @Inject(PRIVACY_LOG) private readonly privacyLog: PrivacyLogProvider,
+    @Inject(SUPABASE_AUTH) private readonly auth: SupabaseAuth | undefined,
+    @Inject(DATABASE) private readonly db: Database,
+  ) {}
+
+  /**
+   * Signs this session out (ADR-0010 → Session check): ends it in our tables, so every token of it is refused from the
+   * commit on whatever Auth's cached verdict says, records it in the Auth revocation mirror first and ends it at Auth
+   * after the commit. Only this session: the account's other sessions and devices stay. Clients call it before their
+   * own Auth logout; `503 auth_unavailable` while Auth is unreachable, and nothing changes.
+   */
+  @Post('sign-out')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  async signOut(@RequestTx() tx: Transaction, @Req() request: IdentifiedRequest): Promise<void> {
+    const sessionId = request.claims?.['session_id'];
+    if (typeof sessionId !== 'string') throw new ProblemException('unauthorized');
+    await lockAccountStatus(tx, 'exclusive');
+    await mirrorRevocation(this.auth, request.claims!.sub, [sessionId]);
+    await endRequestSession(tx, request, this.auth, this.db);
+  }
 
   /** The profile of the token's user. The request transaction has already checked the session and created it. */
   @Get()
@@ -118,6 +157,11 @@ export class MeController {
    * the request transaction it records the deletion, which makes the session check refuse every token of the account
    * from the commit on, and revokes the account's devices, so their clients get `401 device_revoked` and wipe local
    * data. The worker then purges the account (src/account-deletion/purge.ts). `202`, no body.
+   *
+   * Under the account lock, after the privacy event log and before the commit, the account is marked for deletion and
+   * banned at Supabase Auth (ADR-0010): the record a restore of our database can't roll back. Without Auth the request
+   * fails with `503 auth_unavailable`; the logged event then completes the deletion through the worker, as when the
+   * process stops before the commit. If this transaction fails after the mark, the worker's Auth reconciliation does.
    */
   @Delete()
   @HttpCode(202)
@@ -128,10 +172,16 @@ export class MeController {
     // One event per user however often this is retried; if the process stops before the commit below, the worker
     // finds the event and records the deletion itself (src/account-deletion/reconcile.ts).
     const userId = request.claims!.sub;
+    const auth = this.auth;
+    if (auth === undefined) throw new ProblemException('auth_unavailable');
     await recordPrivacyEvent(this.privacyLog, tx, { type: 'account_deletion', userId }, accountDeletionEventId(userId));
-    // The worker may have recorded it from the log meanwhile (src/account-deletion/reconcile.ts). The lock waits for
-    // an AI provider call in flight, which checked the account before this commit.
+    // The lock waits for an AI provider call in flight, which checked the account before this commit, and serialises
+    // the Auth mark with the other writers of the user's Auth metadata.
     await lockAccountStatus(tx, 'exclusive');
+    await markDeletionAtAuth(auth, userId, new Date()).catch(() => {
+      throw new ProblemException('auth_unavailable');
+    });
+    // The worker may have recorded it from the log meanwhile (src/account-deletion/reconcile.ts).
     await tx.execute(
       sql`insert into app.account_deletions (user_id) values (app.current_user_id()) on conflict do nothing`,
     );

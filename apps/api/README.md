@@ -40,6 +40,7 @@ process with exit code 1 and a list of the offending variable names (never their
 | `AUTH_ISSUER` | required | Supabase Auth issuer, compared exactly with a token's `iss`: `https://<project-ref>.supabase.co/auth/v1`, locally `http://127.0.0.1:54321/auth/v1`. https only, except on a loopback host; no trailing slash. The JWKS comes from `<issuer>/.well-known/jwks.json` |
 | `GLITCHTIP_DSN` | empty | DSN of the GlitchTip `api` project. Empty or unset turns error tracking off (see Error tracking) |
 | `SUPABASE_URL` + `SUPABASE_SECRET_KEY` | unset | Supabase project URL and secret key, set together, for Storage: the API streams data exports to their owner (see Data export). Unset: downloads answer `503 storage_unavailable`. The key is never logged |
+| `AUTH_SECRET_KEY` | `SUPABASE_SECRET_KEY` | Secret key the API calls Supabase Auth with at `AUTH_ISSUER` (session check, revocation mirror, deletion mark, share owners; ADR-0010). One of the two is required in production; without either, every authenticated request answers `503 auth_unavailable`. Never logged |
 | `PRIVACY_LOG_ENABLED` | `true` | `false` turns the privacy event log off (ADR-0007 → Modes): no connection to it, deletions and consent changes proceed unlogged, the worker doesn't reconcile, readiness reports `"privacyLog": "disabled"`, and `dist/privacy-replay.js` refuses to run. API and worker |
 | `PRIVACY_LOG_DATABASE_URL` | unset | The privacy event log's own Postgres as its runtime role (see Privacy event log), for the API and the worker. Unset or unreachable: `DELETE /v1/me` and `PUT /v1/me/consents/{purpose}` answer `503 privacy_log_unavailable` and change nothing, and the worker doesn't reconcile deletions from the log. Never logged |
 | `APPLE_SIGNIN_TEAM_ID`, `APPLE_SIGNIN_KEY_ID`, `APPLE_SIGNIN_P8`, `APPLE_TOKEN_ENCRYPTION_KEY` | unset | Sign in with Apple, set together (see Sign in with Apple). The `.p8` is base64 of the PEM; the token key is 32 bytes, base64. Unset: `POST /v1/me/apple/tokens` answers `503 apple_unavailable`. Never logged |
@@ -208,13 +209,34 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   and rolls back if the handler throws. Handlers take it with the `@RequestTx()` parameter decorator and pass it to
   services; using it on a route without verified claims fails with a `500`. Requests without claims get no
   transaction.
-- **Session and account check:** the first statement of every request transaction, synchronous and uncached, so a
-  request started after a revocation committed is refused ([`src/auth/account-status.ts`](src/auth/account-status.ts)).
-  `app.auth_session_active()` (ADR-0002 → Session check) confirms that the token's session still exists and hasn't
-  expired and that its user exists, isn't deleted and isn't banned; otherwise `401 unauthorized`. A revoked device for
-  the session answers `401 device_revoked`, on which clients wipe their local account data; so does every token of an
-  account whose deletion was requested, also after the purge removed its devices. A user's first request
-  creates their profile and settings with defaults.
+- **Session and account check** ([ADR-0010](../../docs/adr/0010-self-hosted-postgres.md) → Session check): the first
+  statement of every request transaction, so a request started after a revocation by our API committed is refused
+  ([`src/auth/account-status.ts`](src/auth/account-status.ts)). Our own tables decide first, uncached: a revoked
+  device for the session, or an account whose deletion was requested (also after the purge removed its devices),
+  answers `401 device_revoked`, on which clients wipe their local account data; a session our API ended
+  (`app.ended_sessions`), a suspended account or a token issued before the restore cutoff answers `401 unauthorized`.
+  Then Supabase Auth's verdict on the session (`GET /auth/v1/user` with the request's token, fetched by the guard before
+  the transaction, [`src/auth/session-check.ts`](src/auth/session-check.ts)): cached 30 s per session; a session or
+  user gone or banned at Auth answers `401 unauthorized`; while Auth is unavailable a positive up to 5 minutes old is
+  used, else `503 auth_unavailable`. A user's first request creates their profile and settings with defaults.
+  Clients sign out through `POST /v1/me/sign-out` (or the iPhone's `revoke-all`) before their Auth logout, so the
+  session is refused at once; only a sign-out made directly at Auth waits for the cache (up to 30 s).
+- **Revocations at Auth** ([`src/auth/revocation-mirror.ts`](src/auth/revocation-mirror.ts)): revoking devices and
+  `revoke-all` record the ended session IDs in the user's Auth `app_metadata` (`enduva_ended_sessions`) before they
+  commit, and `DELETE /v1/me` bans the user and marks the deletion there (`enduva_deletion_requested_at`), so a restore
+  of the database can't bring them back. Every writer holds the account lock and reads the user afresh first. A Watch's
+  refresh token is stored encrypted (`app.device_session_secrets`, `APPLE_TOKEN_ENCRYPTION_KEY`); once the Watch is
+  revoked the worker refreshes its session and logs it out at Auth, then drops the mirror entry
+  ([`src/devices/session-end.ts`](src/devices/session-end.ts)).
+- **Auth reconciliation** ([`src/account-deletion/auth-reconcile.ts`](src/account-deletion/auth-reconcile.ts)): the
+  worker, at start and hourly, records the deletion of users marked at Auth and of active accounts whose Auth user is
+  gone (confirmed per ID with `user_not_found`), and re-applies mirrored session revocations. If more than 5 accounts
+  and more than 10 % of them look gone, it records none and logs an error; confirm with
+  `node dist/account-admin.js reconcile --confirm-count <n>`.
+- **Operator actions** ([`src/account-admin.ts`](src/account-admin.ts)): `node dist/account-admin.js delete <user-id>`
+  or `suspend <user-id>` (same image and environment as the worker) instead of the Supabase dashboard: delete marks the
+  user at Auth and records the deletion like `DELETE /v1/me`; suspend bans the user at Auth and records
+  `app.account_suspensions`. Exit code 0: done; 1: failed, run it again; 2: usage.
 - **`/v1/me`:** `GET` returns the user's profile with a strong `ETag` bound to the user and version
   (`"<version>-<digest>"`, the digest an opaque hash of both), so two accounts at the same version never share a tag:
   a tag left over from an account switch gets neither a `304` nor a write. `PATCH` updates the user-editable fields

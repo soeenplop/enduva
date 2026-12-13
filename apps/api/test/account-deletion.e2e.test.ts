@@ -94,8 +94,17 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
    * job queued for it that would run in an hour and a finished one with output. Returns the jobs' IDs. */
   async function fillAccount(session: Session): Promise<string[]> {
     expect((await getMe(session)).status).toBe(200);
+    const { rows: devices } = await admin.execute<{ id: string }>(
+      sql`insert into app.devices (user_id, kind, auth_session_id) values (${session.userId}, 'web', ${session.sessionId})
+          returning id`,
+    );
+    // An ended session of another device, and a Watch session's stored refresh token (ADR-0010).
     await admin.execute(
-      sql`insert into app.devices (user_id, kind, auth_session_id) values (${session.userId}, 'web', ${session.sessionId})`,
+      sql`insert into app.ended_sessions (session_id, user_id) values (gen_random_uuid(), ${session.userId})`,
+    );
+    await admin.execute(
+      sql`insert into app.device_session_secrets (device_id, user_id, auth_session_id, refresh_token_ciphertext)
+          values (${devices[0]!.id}, ${session.userId}, gen_random_uuid(), 'v1.stand-in')`,
     );
     await admin.execute(
       sql`insert into app.consents (user_id, purpose, consent_version) values (${session.userId}, 'health_data', 'v1')`,
@@ -148,6 +157,9 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     await admin.execute(
       sql`insert into app.training_load_recompute (user_id, from_date) values (${session.userId}, '2026-01-01')`,
     );
+    await admin.execute(
+      sql`insert into app.workout_load_backfill (user_id) values (${session.userId}) on conflict do nothing`,
+    );
     // An earlier health-data purge's marker (issue #212).
     await admin.execute(
       sql`insert into app.health_data_purges (user_id, purged_before) values (${session.userId}, now() - interval '1 day')`,
@@ -162,11 +174,15 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     return rows.map((row) => row.id);
   }
 
-  /** Rows per `app` table that has a `user_id` (the deletion log aside), so tables added later are covered too. */
+  /**
+   * Rows per `app` table that has a `user_id` (the deletion log and operator suspensions aside: a suspended account is
+   * refused), so tables added later are covered too.
+   */
   async function rowsOf(userId: string): Promise<Record<string, number>> {
     const { rows: tables } = await admin.execute<{ table: string }>(
       sql`select table_name::text as table from information_schema.columns
-          where table_schema = 'app' and column_name = 'user_id' and table_name <> 'account_deletions' order by 1`,
+          where table_schema = 'app' and column_name = 'user_id'
+            and table_name not in ('account_deletions', 'account_suspensions') order by 1`,
     );
     const counts: Record<string, number> = {};
     for (const { table } of tables) {
@@ -204,7 +220,7 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     );
     const runningJob = running[0]!.id;
     const otherBefore = await rowsOf(other.userId);
-    expect(Object.values(otherBefore).every((n) => n > 0)).toBe(true);
+    expect(Object.entries(otherBefore).filter(([, n]) => n === 0)).toEqual([]);
 
     // Only the explicit confirmation deletes.
     for (const body of [undefined, {}, { confirmation: 'delete' }])

@@ -320,6 +320,12 @@ export const envSchema = z
     SUPABASE_URL: supabaseUrl,
     /** Never logged. */
     SUPABASE_SECRET_KEY: supabaseSecretKey,
+    /**
+     * The secret key the API calls Supabase Auth at `AUTH_ISSUER` with (ADR-0010: the session check, the Admin API).
+     * Defaults to `SUPABASE_SECRET_KEY`; set only where Auth and Storage keys differ (tests). Without either, every
+     * authenticated request answers `503 auth_unavailable`. Never logged.
+     */
+    AUTH_SECRET_KEY: supabaseSecretKey,
     ...appleFields,
     /** Shared catalog Postgres, as its runtime role. When unset, use DATABASE_URL. */
     FOOD_CATALOG_DATABASE_URL: foodCatalogUrl,
@@ -344,6 +350,10 @@ export const envSchema = z
       .default('https://api.enduva.de'),
   })
   .refine(supabaseTogether, supabaseTogetherError)
+  .refine((env) => env.NODE_ENV !== 'production' || (env.AUTH_SECRET_KEY ?? env.SUPABASE_SECRET_KEY) !== undefined, {
+    error: 'is required in production: the session check calls Supabase Auth with it (ADR-0010)',
+    path: ['SUPABASE_SECRET_KEY'],
+  })
   .refine(appleTogether, appleTogetherError)
   .refine(privacyLogUsable, privacyLogUsableError)
   .refine(contactTogether, contactTogetherError)

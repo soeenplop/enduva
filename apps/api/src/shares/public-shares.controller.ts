@@ -16,6 +16,7 @@ import { sql } from 'drizzle-orm';
 import { Public } from '../auth/auth.guard.js';
 import { DATABASE } from '../db/database.js';
 import { ProblemException } from '../problem/problem.js';
+import { ShareOwnerCheck } from './share-owner-check.js';
 
 /** Rate limit per client IP for public share lookups. */
 export const PUBLIC_SHARE_LIMIT = 60;
@@ -85,11 +86,16 @@ function allowlistedSplits(splits: readonly RawSplit[], includeHeartRate: boolea
  *
  * Uses a strict allowlist DTO, dynamically redacts the route against the owner's current privacy zones, refuses
  * revoked links, deleted activities/accounts and withdrawn health-data consent with 404, and always emits
- * `Cache-Control: no-store` (including on 404 via `ProblemFilter`).
+ * `Cache-Control: no-store` (including on 404 via `ProblemFilter`). The owner is checked at Supabase Auth first
+ * (ADR-0010 → Public shares): gone, banned or marked for deletion answers 404; Auth unavailable answers `503
+ * auth_unavailable`, never the content.
  */
 @Controller('shares')
 export class PublicSharesController {
-  constructor(@Inject(DATABASE) private readonly db: Database) {}
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    @Inject(ShareOwnerCheck) private readonly owners: ShareOwnerCheck,
+  ) {}
 
   @Public()
   @Get(':token')
@@ -97,6 +103,17 @@ export class PublicSharesController {
   @Throttle({ default: { limit: PUBLIC_SHARE_LIMIT, ttl: seconds(PUBLIC_SHARE_WINDOW_SECONDS) } })
   async get(@Param('token') token: string): Promise<PublicActivityShare> {
     if (!TOKEN_PATTERN.test(token)) throw new ProblemException('not_found');
+
+    const owner = await withPublicApiTx(this.db, async (tx) => {
+      const { rows } = await tx.execute<{ owner: string | null }>(
+        sql`select app.activity_share_owner(${token}) as owner`,
+      );
+      return rows[0]?.owner ?? null;
+    });
+    if (owner === null) throw new ProblemException('not_found');
+    const state = await this.owners.check(owner);
+    if (state === 'unavailable') throw new ProblemException('auth_unavailable');
+    if (state === 'gone') throw new ProblemException('not_found');
 
     const raw = await withPublicApiTx(this.db, async (tx) => {
       const { rows } = await tx.execute<{ data: RawPublicShare | null }>(

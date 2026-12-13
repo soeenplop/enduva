@@ -10,12 +10,17 @@ import type { ModelRegistry } from '../src/ai/models.js';
 import { AI_MODELS } from '../src/ai/tokens.js';
 import { OFF_PRODUCTS, type OffProducts } from '../src/foods/off-api.js';
 import { AppModule, configureApp } from '../src/app.module.js';
+import { SESSION_CHECK, SUPABASE_AUTH } from '../src/auth/auth.guard.js';
+import { SessionCheck } from '../src/auth/session-check.js';
+import type { SupabaseAuth } from '../src/auth/supabase-auth.js';
 import { type Env, loadEnv } from '../src/config/env.js';
+import { SESSION_SECRET_KEY } from '../src/devices/session-secret.js';
 import { STORAGE } from '../src/data-export/data-export.controller.js';
 import type { PrivacyLog } from '../src/privacy-log/log.js';
 import { PRIVACY_LOG } from '../src/privacy-log/privacy-log.module.js';
 import type { Storage } from '../src/storage/storage.js';
 import type { SyncEntity } from '../src/sync/entity.js';
+import { localAuth } from './local-supabase.js';
 
 /** Nothing listens on port 1: the pool fails fast, as with a database that is down. */
 export const UNREACHABLE_DATABASE_URL = 'postgresql://enduva_api_login:unused@127.0.0.1:1/postgres';
@@ -23,12 +28,22 @@ export const UNREACHABLE_DATABASE_URL = 'postgresql://enduva_api_login:unused@12
 /** No Auth server there either: token checks fail with `auth_unavailable` unless a test provides its own keys. */
 export const UNREACHABLE_ISSUER = 'http://127.0.0.1:1/auth/v1';
 
+/**
+ * The API's environment for a test. Pointed at the local Auth server (`AUTH_ISSUER` of `localAuth()`), it also gets
+ * that server's secret key for the session check (ADR-0010), unless the test sets one itself.
+ */
 export function testEnv(overrides: Readonly<Record<string, string>> = {}): Env {
+  const local = overrides['AUTH_ISSUER'] === undefined ? undefined : localAuth();
+  const authKey =
+    local !== undefined && local.issuer === overrides['AUTH_ISSUER'] && overrides['SUPABASE_SECRET_KEY'] === undefined
+      ? { AUTH_SECRET_KEY: local.secretKey }
+      : {};
   return loadEnv({
     NODE_ENV: 'test',
     LOG_LEVEL: 'silent',
     DATABASE_URL: UNREACHABLE_DATABASE_URL,
     AUTH_ISSUER: UNREACHABLE_ISSUER,
+    ...authKey,
     ...overrides,
   });
 }
@@ -47,6 +62,13 @@ export interface TestAppOptions {
   readonly offProducts?: OffProducts;
   /** Replaces the Supabase Storage client the env would configure. */
   readonly storage?: Storage;
+  /**
+   * How long the session check uses a positive Auth answer (ADR-0010 → Session check). 0 by default, so a sign-out or
+   * ban at Auth refuses the very next request; the cache itself is covered by test/session-check.test.ts.
+   */
+  readonly sessionCheckTtlMs?: number;
+  /** The key Watch session refresh tokens are stored with (`APPLE_TOKEN_ENCRYPTION_KEY` otherwise). */
+  readonly sessionSecretKey?: Buffer;
 }
 
 /** Boots the real AppModule, compiled by SWC through the Vitest preset, with the same HTTP setup as `main.ts`. */
@@ -60,6 +82,8 @@ export async function createTestApp(env: Env, options: TestAppOptions = {}): Pro
     models,
     offProducts,
     storage,
+    sessionCheckTtlMs = 0,
+    sessionSecretKey,
   } = options;
   const builder = Test.createTestingModule({
     imports: [
@@ -75,6 +99,11 @@ export async function createTestApp(env: Env, options: TestAppOptions = {}): Pro
   if (models !== undefined) builder.overrideProvider(AI_MODELS).useValue(models);
   if (offProducts !== undefined) builder.overrideProvider(OFF_PRODUCTS).useValue(offProducts);
   if (storage !== undefined) builder.overrideProvider(STORAGE).useValue(storage);
+  if (sessionSecretKey !== undefined) builder.overrideProvider(SESSION_SECRET_KEY).useValue(sessionSecretKey);
+  builder.overrideProvider(SESSION_CHECK).useFactory({
+    factory: (auth: SupabaseAuth | undefined) => new SessionCheck(auth, { ttlMs: sessionCheckTtlMs }),
+    inject: [SUPABASE_AUTH],
+  });
   const moduleRef = await builder.compile();
   const app = configureApp(moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true }), env);
   await app.init();

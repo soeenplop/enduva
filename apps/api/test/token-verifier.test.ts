@@ -47,11 +47,14 @@ const unsigned = (header: object, payload: object, signature = '') =>
   `${base64url.encode(JSON.stringify(header))}.${base64url.encode(JSON.stringify(payload))}.${signature}`;
 
 describe('TokenVerifier', () => {
-  it('accepts a Supabase access token and keeps only sub, role and session_id', async () => {
-    await expect(verifier.verify(await sign(key, claims()))).resolves.toEqual({
+  it('accepts a Supabase access token and keeps only sub, role, session_id, iat and exp', async () => {
+    const token = claims();
+    await expect(verifier.verify(await sign(key, token))).resolves.toEqual({
       sub: TEST_USER,
       role: 'authenticated',
       session_id: TEST_SESSION,
+      iat: token.iat,
+      exp: token.exp,
     });
   });
 

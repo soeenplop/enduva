@@ -147,6 +147,7 @@ export interface TableCase {
     | 'consents'
     | 'device_links'
     | 'devices'
+    | 'ended_sessions'
     | 'data_exports'
     | 'apple_tokens'
     | 'sync_state'
@@ -309,6 +310,17 @@ export const TABLE_CASES: readonly TableCase[] = [
     access: {
       enduva_api: { insert: true, set: undefined, delete: true },
       enduva_worker: NO_ACCESS,
+    },
+  },
+  {
+    // The calling session of a revoke-all, and sessions re-applied from the Auth revocation mirror (ADR-0010).
+    // Append-only; rows go with the profile cascade.
+    name: 'ended_sessions',
+    newRow: (userId) => sql`(session_id, user_id) values (gen_random_uuid(), ${userId})`,
+    freshUser: undefined,
+    access: {
+      enduva_api: { insert: true, ...NO_UPDATE_OR_DELETE },
+      enduva_worker: { insert: true, ...NO_UPDATE_OR_DELETE },
     },
   },
   {
