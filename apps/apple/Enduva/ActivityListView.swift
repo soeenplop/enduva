@@ -58,7 +58,7 @@ struct ActivityListView<HealthImport: View>: View {
                 ActivitySummaryView(
                     activity: item.payload, loadPreview: { try await loadPreview(id) },
                     save: { await save(id, $0) }, delete: { await delete(id) },
-                    analysis: analysis?.model(activityId: id), consents: analysis?.consents)
+                    analysis: analysis?.model(id: id), consents: analysis?.consents)
             }
         }
     }
