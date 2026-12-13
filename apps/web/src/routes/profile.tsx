@@ -17,6 +17,7 @@ import {
 } from '../profile/functions';
 import { type DataExportResult, getExportStatus, startExport } from '../profile/data-export';
 import { appleDeletionGate } from '../profile/apple-gate';
+import { cacheProfile, profileGeneration } from '../profile/health-data';
 import { profileQuery } from '../profile/queries';
 import { viewerQuery } from '../auth/queries';
 import { ConsentCards } from '../consent/ConsentCard';
@@ -142,6 +143,7 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
     const patch = changes(new FormData(event.currentTarget), profile.me, healthData);
     if (Object.keys(patch).length === 0) return setStatus('saved');
     setPending(true);
+    const startedAt = profileGeneration();
     const saved = await updateProfile({ data: { userId: profile.me.id, etag: profile.etag, patch } }).catch(
       (): ProfileSave => ({
         ok: false,
@@ -156,7 +158,7 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
     // This browser is signed in as another account now: nothing was saved; show that account's page.
     if (!saved.ok && saved.error === 'account_changed') return window.location.reload();
     const latest = 'profile' in saved ? saved.profile : undefined;
-    if (latest !== undefined) queryClient.setQueryData(profileQuery.queryKey, latest);
+    if (latest !== undefined) cacheProfile(queryClient, latest, startedAt);
     setStatus(saved.ok ? 'saved' : saved.error);
     // A changed language takes effect at once: the locale cookie is set and the page reloads.
     if (saved.ok && patch.locale !== undefined && patch.locale !== getLocale()) void setLocale(patch.locale);
