@@ -50,6 +50,8 @@ import Observation
     public private(set) var changeFailed = false
     @ObservationIgnored private let requests: Requests
     @ObservationIgnored private var loads = 0
+    /// A load is in flight; its answer may predate an edit.
+    @ObservationIgnored private var isLoading = false
 
     public init(today: String, requests: Requests) {
         currentMonday = PlanDays.monday(of: today)
@@ -69,13 +71,17 @@ import Observation
         let token = loads
         let monday = monday
         changeFailed = false
+        isLoading = true
         if case .loaded = state {} else { state = .loading }
         do {
             let week = try await requests.week(monday, PlanDays.add(6, to: monday))
             guard token == loads else { return }
+            isLoading = false
             state = .loaded(week)
         } catch {
-            guard token == loads, !(error is CancellationError) else { return }
+            guard token == loads else { return }
+            isLoading = false
+            guard !(error is CancellationError) else { return }
             state = .failed
         }
     }
@@ -95,7 +101,8 @@ import Observation
         await load()
     }
 
-    /// Moves, skips or unskips the session; on success it shows the session as the server stored it.
+    /// Moves, skips or unskips the session; on success it shows the session as the server stored it. A load still in
+    /// flight may have read the week before the edit was stored, so its answer is dropped and the week read again.
     public func apply(_ change: PlanSessionChange, to id: UUID) async {
         guard changing == nil else { return }
         changing = id
@@ -103,11 +110,15 @@ import Observation
         defer { changing = nil }
         do {
             let session = try await requests.update(id, change)
-            guard case .loaded(var week) = state else { return }
-            week.sessions.removeAll { $0.id == id }
-            if PlanDays.week(from: monday).contains(session.day) { week.sessions.append(session) }
-            week.sessions.sort { ($0.day, $0.sortOrder) < ($1.day, $1.sortOrder) }
-            state = .loaded(week)
+            let superseded = isLoading
+            if superseded { loads += 1 }
+            if case .loaded(var week) = state {
+                week.sessions.removeAll { $0.id == id }
+                if PlanDays.week(from: monday).contains(session.day) { week.sessions.append(session) }
+                week.sessions.sort { ($0.day, $0.sortOrder) < ($1.day, $1.sortOrder) }
+                state = .loaded(week)
+            }
+            if superseded { await load() }
         } catch {
             guard !(error is CancellationError) else { return }
             changeFailed = true

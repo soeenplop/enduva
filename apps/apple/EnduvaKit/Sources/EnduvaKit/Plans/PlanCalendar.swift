@@ -98,9 +98,12 @@ public enum PlanDays {
         TrainingLoadShaping.apiDay(date, calendar: calendar)
     }
 
-    /// `date`'s local day in `calendar` (the user's), e.g. today.
+    /// `date`'s local day in the time zone of `calendar` (the user's), e.g. today. The day is always Gregorian, whatever
+    /// calendar the device uses (a Buddhist calendar would give the year 2569 for 2026).
     public static func localDay(_ date: Date, calendar: Calendar) -> String {
-        TrainingLoadShaping.apiDay(date, calendar: calendar)
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        return TrainingLoadShaping.apiDay(date, calendar: gregorian)
     }
 
     /// `day` plus `days` (negative goes back).

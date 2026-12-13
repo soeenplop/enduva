@@ -29,6 +29,18 @@ import Testing
         #expect(PlanDays.localDay(date, calendar: calendar) == "2026-12-08")
         #expect(PlanDays.day(date) == "2026-12-07")
     }
+
+    @MainActor @Test func readsGregorianDaysWhateverTheDeviceCalendar() throws {
+        var buddhist = Calendar(identifier: .buddhist)
+        buddhist.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let date = try #require(PlanDays.date("2026-12-10")).addingTimeInterval(12 * 3600)
+        #expect(PlanDays.localDay(date, calendar: buddhist) == "2026-12-10")
+        let model = PlanCalendarModel(
+            today: PlanDays.localDay(date, calendar: buddhist),
+            requests: .init(
+                week: { _, _ in PlanWeek(hasPlan: false, sessions: []) }, update: { _, _ in throw PlanUnavailable() }))
+        #expect(model.monday == "2026-12-07")
+    }
 }
 
 @Suite struct PlanSourceMappingTests {
@@ -82,6 +94,9 @@ import Testing
         var sessions: [PlannedSessionItem]
         var failUpdates = false
         var weekRequests: [String] = []
+        /// While set, a week request reads the sessions, then waits in `held` until the test resumes it.
+        var gated = false
+        var held: CheckedContinuation<Void, Never>?
 
         init(_ sessions: [PlannedSessionItem]) {
             self.sessions = sessions
@@ -91,7 +106,9 @@ import Testing
             PlanCalendarModel.Requests(
                 week: { [unowned self] from, to in
                     weekRequests.append(from)
-                    return PlanWeek(hasPlan: true, sessions: sessions.filter { $0.day >= from && $0.day <= to })
+                    let week = PlanWeek(hasPlan: true, sessions: sessions.filter { $0.day >= from && $0.day <= to })
+                    if gated { await withCheckedContinuation { held = $0 } }
+                    return week
                 },
                 update: { [unowned self] id, change in
                     if failUpdates { throw PlanUnavailable() }
@@ -150,6 +167,26 @@ import Testing
         await model.apply(.unskip, to: gym.id)
         #expect(model.days[2].sessions.first?.status == .planned)
         #expect(!model.changeFailed)
+    }
+
+    @Test func anEditSupersedesALoadThatStartedBeforeIt() async throws {
+        let gym = PlannedSessionItem(id: UUID(), day: "2026-12-09", kind: .strength)
+        let fake = FakePlan([gym])
+        let model = PlanCalendarModel(today: "2026-12-07", requests: fake.requests)
+        await model.load()
+
+        // A refresh reads the week before the skip is stored, and its answer arrives after the skip's.
+        fake.gated = true
+        let refresh = Task { await model.load() }
+        while fake.held == nil { await Task.yield() }
+        fake.gated = false
+        await model.apply(.skip, to: gym.id)
+        #expect(model.days[2].sessions.first?.status == .skipped)
+        fake.held?.resume()
+        await refresh.value
+
+        #expect(model.days[2].sessions.first?.status == .skipped)
+        #expect(fake.weekRequests.count == 3)
     }
 
     @Test func keepsTheWeekWhenAnEditFails() async {
