@@ -778,6 +778,20 @@
       "when": 1797168651220,
       "tag": "20261213133051_training_plan_generation_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1797185866924,
+      "tag": "20261213181746_coach_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1797185870488,
+      "tag": "20261213181750_coach_chat_security",
+      "breakpoints": true
     }
   ]
 }
