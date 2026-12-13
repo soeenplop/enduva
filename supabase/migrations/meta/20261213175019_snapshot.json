@@ -6542,6 +6542,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "ai_prompt": {
+          "name": "ai_prompt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ai_model": {
+          "name": "ai_model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -6628,6 +6640,10 @@
         "training_plans_source_check": {
           "name": "training_plans_source_check",
           "value": "\"app\".\"training_plans\".\"source\" in ('manual', 'ai')"
+        },
+        "training_plans_ai_check": {
+          "name": "training_plans_ai_check",
+          "value": "case when \"app\".\"training_plans\".\"source\" = 'ai'\n        then \"app\".\"training_plans\".\"ai_prompt\" is not null and \"app\".\"training_plans\".\"ai_model\" is not null\n          and length(\"app\".\"training_plans\".\"ai_prompt\") <= 200 and length(\"app\".\"training_plans\".\"ai_model\") <= 200\n        else \"app\".\"training_plans\".\"ai_prompt\" is null and \"app\".\"training_plans\".\"ai_model\" is null end"
         },
         "training_plans_dates_check": {
           "name": "training_plans_dates_check",

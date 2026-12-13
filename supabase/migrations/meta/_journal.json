@@ -768,12 +768,26 @@
     {
       "idx": 109,
       "version": "7",
+      "when": 1797168647938,
+      "tag": "20261213133047_training_plan_generation",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1797168651220,
+      "tag": "20261213133051_training_plan_generation_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
       "when": 1797184218600,
       "tag": "20261213175018_ai_recognitions_dishes",
       "breakpoints": true
     },
     {
-      "idx": 110,
+      "idx": 112,
       "version": "7",
       "when": 1797184219132,
       "tag": "20261213175019_ai_recognitions_dishes_security",

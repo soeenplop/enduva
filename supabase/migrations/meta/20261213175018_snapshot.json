@@ -1,6 +1,6 @@
 {
   "id": "8bacdbe1-c6ab-4f2c-b7ac-1369ef0ed078",
-  "prevId": "54493e33-5fd4-439c-bb1f-0cb87a6f8c23",
+  "prevId": "bebfd8a1-59b1-4f10-a9d7-053d4201123b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6542,6 +6542,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "ai_prompt": {
+          "name": "ai_prompt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ai_model": {
+          "name": "ai_model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -6575,36 +6587,36 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "training_plans_user_id_profiles_user_id_fk": {
           "name": "training_plans_user_id_profiles_user_id_fk",
           "tableFrom": "training_plans",
-          "tableTo": "profiles",
-          "schemaTo": "app",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "profiles",
+          "schemaTo": "app",
           "columnsTo": [
             "user_id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "training_plans_id_user_id_key": {
           "name": "training_plans_id_user_id_key",
-          "nullsNotDistinct": false,
           "columns": [
             "id",
             "user_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -6628,6 +6640,10 @@
         "training_plans_source_check": {
           "name": "training_plans_source_check",
           "value": "\"app\".\"training_plans\".\"source\" in ('manual', 'ai')"
+        },
+        "training_plans_ai_check": {
+          "name": "training_plans_ai_check",
+          "value": "case when \"app\".\"training_plans\".\"source\" = 'ai'\n        then \"app\".\"training_plans\".\"ai_prompt\" is not null and \"app\".\"training_plans\".\"ai_model\" is not null\n          and length(\"app\".\"training_plans\".\"ai_prompt\") <= 200 and length(\"app\".\"training_plans\".\"ai_model\") <= 200\n        else \"app\".\"training_plans\".\"ai_prompt\" is null and \"app\".\"training_plans\".\"ai_model\" is null end"
         },
         "training_plans_dates_check": {
           "name": "training_plans_dates_check",

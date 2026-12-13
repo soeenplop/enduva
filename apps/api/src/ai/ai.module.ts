@@ -10,8 +10,10 @@ import { NutritionLabelScansController } from './nutrition/label-scans.controlle
 import { AiRecognitionsController } from './nutrition/recognitions.controller.js';
 import { mealPhotoUploadKey } from './nutrition/upload-token.js';
 import { OverallAnalysisController } from './overall/analysis.controller.js';
+import { GENERATION_SLOTS, GenerationSlots } from './request-egress.js';
 import { AI_API_PUBLIC_URL, AI_DAILY_QUOTA, AI_MODELS, MEAL_PHOTO_UPLOAD_KEY } from './tokens.js';
 import { ActivityAnalysisController } from './training/analysis.controller.js';
+import { PlanGenerationController } from './training/plan-generation.controller.js';
 import { RoutineGenerationController } from './training/routine-generation.controller.js';
 import { WorkoutAnalysisController } from './training/workout-analysis.controller.js';
 
@@ -29,6 +31,7 @@ export class AiModule {
         WorkoutAnalysisController,
         OverallAnalysisController,
         RoutineGenerationController,
+        PlanGenerationController,
         AiRecognitionsController,
         NutritionLabelScansController,
       ],
@@ -42,6 +45,8 @@ export class AiModule {
               : supabaseStorage(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY),
         },
         { provide: AI_MODELS, useValue: openAiModels(env) },
+        // Shared by routine and plan generation, one set per app instance.
+        { provide: GENERATION_SLOTS, useFactory: () => new GenerationSlots() },
         { provide: AI_DAILY_QUOTA, useValue: env.AI_DAILY_QUOTA },
         { provide: AI_API_PUBLIC_URL, useValue: env.API_PUBLIC_URL },
         {

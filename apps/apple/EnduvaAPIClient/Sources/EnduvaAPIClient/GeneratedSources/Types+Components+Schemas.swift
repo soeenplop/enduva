@@ -3037,6 +3037,138 @@ extension Components {
                 ])
             }
         }
+        /// - Remark: Generated from `#/components/schemas/PlanGenerationRequest`.
+        public struct PlanGenerationRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PlanGenerationRequest/focus`.
+            public var focus: Components.Schemas.PlanFocus
+            /// The goal in the user’s own words; sent to the AI provider and saved as the plan’s goal
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanGenerationRequest/goal`.
+            public var goal: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlanGenerationRequest/sportsPayload`.
+            @frozen public enum sportsPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case run = "run"
+                case ride = "ride"
+                case hike = "hike"
+                case swim_pool = "swim_pool"
+                case swim_open_water = "swim_open_water"
+            }
+            /// The endurance sports to plan: at least one for `endurance` and `hybrid`, none for `strength`
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanGenerationRequest/sports`.
+            public typealias sportsPayload = [Components.Schemas.PlanGenerationRequest.sportsPayloadPayload]
+            /// The endurance sports to plan: at least one for `endurance` and `hybrid`, none for `strength`
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanGenerationRequest/sports`.
+            public var sports: Components.Schemas.PlanGenerationRequest.sportsPayload?
+            /// - Remark: Generated from `#/components/schemas/PlanGenerationRequest/experience`.
+            @frozen public enum experiencePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case beginner = "beginner"
+                case intermediate = "intermediate"
+                case advanced = "advanced"
+            }
+            /// - Remark: Generated from `#/components/schemas/PlanGenerationRequest/experience`.
+            public var experience: Components.Schemas.PlanGenerationRequest.experiencePayload
+            /// The plan’s first day (the user’s local day)
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanGenerationRequest/startDate`.
+            public var startDate: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PlanGenerationRequest/weeks`.
+            public var weeks: Swift.Int
+            /// Most training days in a week; every week keeps a rest day
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanGenerationRequest/daysPerWeek`.
+            public var daysPerWeek: Swift.Int
+            /// The training time available in a week, in hours
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanGenerationRequest/hoursPerWeek`.
+            public var hoursPerWeek: Swift.Double
+            /// Creates a new `PlanGenerationRequest`.
+            ///
+            /// - Parameters:
+            ///   - focus:
+            ///   - goal: The goal in the user’s own words; sent to the AI provider and saved as the plan’s goal
+            ///   - sports: The endurance sports to plan: at least one for `endurance` and `hybrid`, none for `strength`
+            ///   - experience:
+            ///   - startDate: The plan’s first day (the user’s local day)
+            ///   - weeks:
+            ///   - daysPerWeek: Most training days in a week; every week keeps a rest day
+            ///   - hoursPerWeek: The training time available in a week, in hours
+            public init(
+                focus: Components.Schemas.PlanFocus,
+                goal: Swift.String? = nil,
+                sports: Components.Schemas.PlanGenerationRequest.sportsPayload? = nil,
+                experience: Components.Schemas.PlanGenerationRequest.experiencePayload,
+                startDate: Swift.String,
+                weeks: Swift.Int,
+                daysPerWeek: Swift.Int,
+                hoursPerWeek: Swift.Double
+            ) {
+                self.focus = focus
+                self.goal = goal
+                self.sports = sports
+                self.experience = experience
+                self.startDate = startDate
+                self.weeks = weeks
+                self.daysPerWeek = daysPerWeek
+                self.hoursPerWeek = hoursPerWeek
+            }
+            public enum CodingKeys: String, CodingKey {
+                case focus
+                case goal
+                case sports
+                case experience
+                case startDate
+                case weeks
+                case daysPerWeek
+                case hoursPerWeek
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.focus = try container.decode(
+                    Components.Schemas.PlanFocus.self,
+                    forKey: .focus
+                )
+                self.goal = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .goal
+                )
+                self.sports = try container.decodeIfPresent(
+                    Components.Schemas.PlanGenerationRequest.sportsPayload.self,
+                    forKey: .sports
+                )
+                self.experience = try container.decode(
+                    Components.Schemas.PlanGenerationRequest.experiencePayload.self,
+                    forKey: .experience
+                )
+                self.startDate = try container.decode(
+                    Swift.String.self,
+                    forKey: .startDate
+                )
+                self.weeks = try container.decode(
+                    Swift.Int.self,
+                    forKey: .weeks
+                )
+                self.daysPerWeek = try container.decode(
+                    Swift.Int.self,
+                    forKey: .daysPerWeek
+                )
+                self.hoursPerWeek = try container.decode(
+                    Swift.Double.self,
+                    forKey: .hoursPerWeek
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "focus",
+                    "goal",
+                    "sports",
+                    "experience",
+                    "startDate",
+                    "weeks",
+                    "daysPerWeek",
+                    "hoursPerWeek"
+                ])
+            }
+        }
         /// A description, a photo, or both
         ///
         /// - Remark: Generated from `#/components/schemas/AiRecognitionCreate`.
@@ -5785,6 +5917,14 @@ extension Components {
             public var startDate: Swift.String
             /// - Remark: Generated from `#/components/schemas/TrainingPlan/endDate`.
             public var endDate: Swift.String
+            /// The prompt that generated an `ai` plan, `<id>@<version>`
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrainingPlan/aiPrompt`.
+            public var aiPrompt: Swift.String?
+            /// The model that generated an `ai` plan
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrainingPlan/aiModel`.
+            public var aiModel: Swift.String?
             /// - Remark: Generated from `#/components/schemas/TrainingPlan/createdAt`.
             public var createdAt: Foundation.Date
             /// - Remark: Generated from `#/components/schemas/TrainingPlan/updatedAt`.
@@ -5800,6 +5940,8 @@ extension Components {
             ///   - source: Known values: `manual` (made by the user), `ai` (generated)
             ///   - startDate:
             ///   - endDate:
+            ///   - aiPrompt: The prompt that generated an `ai` plan, `<id>@<version>`
+            ///   - aiModel: The model that generated an `ai` plan
             ///   - createdAt:
             ///   - updatedAt:
             public init(
@@ -5811,6 +5953,8 @@ extension Components {
                 source: Swift.String,
                 startDate: Swift.String,
                 endDate: Swift.String,
+                aiPrompt: Swift.String? = nil,
+                aiModel: Swift.String? = nil,
                 createdAt: Foundation.Date,
                 updatedAt: Foundation.Date
             ) {
@@ -5822,6 +5966,8 @@ extension Components {
                 self.source = source
                 self.startDate = startDate
                 self.endDate = endDate
+                self.aiPrompt = aiPrompt
+                self.aiModel = aiModel
                 self.createdAt = createdAt
                 self.updatedAt = updatedAt
             }
@@ -5834,6 +5980,8 @@ extension Components {
                 case source
                 case startDate
                 case endDate
+                case aiPrompt
+                case aiModel
                 case createdAt
                 case updatedAt
             }
@@ -5862,6 +6010,14 @@ extension Components {
             public var startDate: Swift.String
             /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/endDate`.
             public var endDate: Swift.String
+            /// The prompt that generated an `ai` plan, `<id>@<version>`
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/aiPrompt`.
+            public var aiPrompt: Swift.String?
+            /// The model that generated an `ai` plan
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/aiModel`.
+            public var aiModel: Swift.String?
             /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/createdAt`.
             public var createdAt: Foundation.Date
             /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/updatedAt`.
@@ -5881,6 +6037,8 @@ extension Components {
             ///   - source: Known values: `manual` (made by the user), `ai` (generated)
             ///   - startDate:
             ///   - endDate:
+            ///   - aiPrompt: The prompt that generated an `ai` plan, `<id>@<version>`
+            ///   - aiModel: The model that generated an `ai` plan
             ///   - createdAt:
             ///   - updatedAt:
             ///   - sessions: By day, then order
@@ -5893,6 +6051,8 @@ extension Components {
                 source: Swift.String,
                 startDate: Swift.String,
                 endDate: Swift.String,
+                aiPrompt: Swift.String? = nil,
+                aiModel: Swift.String? = nil,
                 createdAt: Foundation.Date,
                 updatedAt: Foundation.Date,
                 sessions: [Components.Schemas.PlannedSession]
@@ -5905,6 +6065,8 @@ extension Components {
                 self.source = source
                 self.startDate = startDate
                 self.endDate = endDate
+                self.aiPrompt = aiPrompt
+                self.aiModel = aiModel
                 self.createdAt = createdAt
                 self.updatedAt = updatedAt
                 self.sessions = sessions
@@ -5918,6 +6080,8 @@ extension Components {
                 case source
                 case startDate
                 case endDate
+                case aiPrompt
+                case aiModel
                 case createdAt
                 case updatedAt
                 case sessions

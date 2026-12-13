@@ -152,8 +152,9 @@ Traefik's logs contain no line with the share path or token.
 
 ### Request timeouts
 
-AI routine generation (`POST /v1/ai/routine-generations`, #414) is synchronous: the API makes up to two model calls of
-up to 60 s each, and the web page's server function waits up to 150 s for it. The request body is small and sent at
+AI routine generation (`POST /v1/ai/routine-generations`, #414) and plan generation (`POST /v1/ai/plan-generations`,
+#82) are synchronous: the API makes up to two model calls of up to 60 s each, and the web page's server function waits
+up to 150 s for it. The request body is small and sent at
 once; the slow part is the response. So what matters on each hop is how long it waits for a response, not how long it
 waits to receive the request.
 

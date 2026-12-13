@@ -142,6 +142,7 @@ describe('OpenAPI document', () => {
       'POST /v1/ai/nutrition/recognitions/{id}/answers',
       'POST /v1/ai/nutrition/recognitions/{id}/submit',
       'POST /v1/ai/overall-analyses',
+      'POST /v1/ai/plan-generations',
       'POST /v1/ai/routine-generations',
       'POST /v1/body-metrics',
       'POST /v1/contact',

@@ -20,6 +20,7 @@ import {
   AiRecognitionCreate,
   AiRecognitionUpload,
   GeneratedProgram,
+  PlanGenerationRequest,
   RoutineGenerationRequest,
   WorkoutAnalysis,
 } from './ai.js';
@@ -1567,7 +1568,7 @@ export const openApiDocument = createDocument(
           operationId: 'generateRoutines',
           summary: 'Generate a weekly program of routines with AI',
           description:
-            'One routine draft per training day from the library’s exercises for the equipment, within the volume limits of the experience level (invalid model output is repaired or rejected on the server). Nothing is saved. Synchronous: can take up to about two minutes. Counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.',
+            'One routine draft per training day from the library’s exercises for the equipment, within the volume limits of the experience level (invalid model output is repaired or rejected on the server). Nothing is saved. Synchronous: can take up to about two minutes. Each model call (a retry of invalid output is a second one, sent only if the quota has room) counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.',
           requestBody: { required: true, content: { 'application/json': { schema: RoutineGenerationRequest } } },
           responses: {
             '200': json('The program', GeneratedProgram, z.object({ 'Cache-Control': noStore })),
@@ -1581,6 +1582,29 @@ export const openApiDocument = createDocument(
             ),
             '503': problem(
               '`database_unavailable`, `auth_unavailable`, `ai_unavailable` (AI is switched off), or `ai_output_invalid` (the model gave no usable program for every training day; try again)',
+            ),
+          },
+        },
+      },
+      '/v1/ai/plan-generations': {
+        post: {
+          operationId: 'generatePlan',
+          summary: 'Generate and save a training plan with AI',
+          description:
+            'A plan of `weeks` whole weeks from `startDate` for the goal and focus, saved as an `active` plan with source `ai`. The server validates the model’s plan before saving: sessions within the range, a rest day and at most `daysPerWeek` training days in every week, the weekly time within `hoursPerWeek` (plus 10 %), and no week more than 10 % plus 30 minutes above the highest earlier week. An invalid plan is generated once more if the daily AI quota has room for the second call, then refused; nothing invalid is saved. Synchronous: can take up to about two minutes. Each model call counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.',
+          requestBody: { required: true, content: { 'application/json': { schema: PlanGenerationRequest } } },
+          responses: {
+            '201': json('The saved plan with its sessions', TrainingPlanDetail, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid choices'),
+            '403': problem(
+              '`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_coach` consent',
+            ),
+            ...authenticatedErrors,
+            '429': problem(
+              '`rate_limited` (too many requests, a generation of the user still running, or the server busy with others), or `ai_quota_exceeded`: today’s AI quota is used up',
+            ),
+            '503': problem(
+              '`database_unavailable`, `auth_unavailable`, `ai_unavailable` (AI is switched off), or `ai_output_invalid` (the model gave no valid plan twice; try again)',
             ),
           },
         },

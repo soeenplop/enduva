@@ -1,9 +1,11 @@
 // Runs a versioned prompt for a user through the egress gate (task 1.8): resolves the feature's model from the
-// registry, sends the rendered prompt and validates the structured output. Invalid output is retried once, then
-// `AiOutputInvalid` is thrown (02-architecture → AI architecture → Structured outputs). A prompt with an image (a meal
-// photo) is sent once only: its invalid output is not retried, so the image never goes out twice. A run that sent anything is
-// recorded in `app.ai_usage` in the same transaction, with the known usage of every attempt, also when it fails (invalid
-// output twice, a transport error or a timeout after the request may have reached the provider).
+// registry, sends the rendered prompt and validates the structured output. Invalid output (also output the call's own
+// check rejects, `accept`) is retried once, then `AiOutputInvalid` is thrown (02-architecture → AI architecture →
+// Structured outputs). A prompt with an image (a meal photo) is sent once only: its invalid output is not retried, so
+// the image never goes out twice. Every send is recorded in `app.ai_usage` in the same transaction as one row (the
+// quota counts calls), with its known usage, also when it fails (invalid output, a transport error or a timeout after
+// the request may have reached the provider). A retry is sent only if `beforeRetry` allows it, so a caller holding the
+// quota lock can check that the second call still fits.
 import type { Database, Transaction } from '@enduva/db';
 import { generateText, type LanguageModel, type LanguageModelUsage, NoObjectGeneratedError, Output } from 'ai';
 import { sql } from 'drizzle-orm';
@@ -33,6 +35,12 @@ export interface AiDeps {
   readonly models: ModelRegistry | undefined;
   /** How the call egresses; default: a worker transaction (`withAiEgress`). A request passes its own user's. */
   readonly egress?: AiEgress;
+  /**
+   * Runs in the egress transaction before a retry is sent, after the first send's usage row: whether the retry may be
+   * sent (e.g. the quota has room for it). `false` ends the run with `AiOutputInvalid` without the retry; an error ends
+   * it with that error. The rows recorded so far commit either way.
+   */
+  readonly beforeRetry?: ((tx: Transaction) => Promise<boolean>) | undefined;
 }
 
 /**
@@ -41,9 +49,14 @@ export interface AiDeps {
  * egress.ts) in the same transaction as the call, so a withdrawal can't slip in between the check and the call.
  * A loader may return undefined to skip the call if its source is no longer available.
  */
-export type AiCall<Input> = {
+export type AiCall<Input, Output = unknown> = {
   readonly userId: string;
   readonly locale: AiLocale;
+  /**
+   * A check beyond the output schema (e.g. a generated plan's validation): an output it rejects counts as invalid, so
+   * it is retried once like malformed output and then fails with `AiOutputInvalid`.
+   */
+  readonly accept?: ((output: Output) => boolean) | undefined;
 } & ({ readonly input: Input } | { readonly loadInput: (tx: Transaction) => Promise<Input | undefined> });
 
 export type AiOutcome<Output> =
@@ -73,7 +86,7 @@ export class AiOutputInvalid extends Error {
 export async function runPrompt<Input, Output>(
   deps: AiDeps,
   prompt: Prompt<Input, Output>,
-  call: AiCall<Input>,
+  call: AiCall<Input, Output>,
 ): Promise<AiOutcome<Output>> {
   if (deps.models === undefined) return { status: 'unavailable' };
   const model = deps.models[AI_FEATURES[prompt.feature].model];
@@ -83,23 +96,22 @@ export async function runPrompt<Input, Output>(
     const input = 'input' in call ? call.input : await call.loadInput(tx);
     if (input === undefined) return undefined;
     const messages = prompt.render(input, call.locale);
-    const attempts: Attempts = { sent: 0, inputTokens: 0, outputTokens: 0 };
-    const record = (modelId: string) =>
+    const charge = (modelId: string, used: LanguageModelUsage | undefined) =>
       recordUsage(tx, {
         feature: prompt.feature,
         prompt: promptRef(prompt),
         modelId,
-        inputTokens: attempts.inputTokens,
-        outputTokens: attempts.outputTokens,
+        inputTokens: used?.inputTokens ?? 0,
+        outputTokens: used?.outputTokens ?? 0,
       });
     try {
-      const generated = await generate(model, messages, prompt.output, attempts);
-      await record(generated.modelId);
+      const generated = await generate(model, messages, prompt.output, call.accept, {
+        charge,
+        beforeRetry: async () => (deps.beforeRetry === undefined ? true : deps.beforeRetry(tx)),
+      });
       return { ok: true as const, generated };
     } catch (error) {
-      if (attempts.sent === 0) throw error;
-      // Charged all the same; the failure leaves the transaction after the record has committed.
-      await record(typeof model === 'string' ? model : model.modelId);
+      // What was sent is charged already; the failure leaves the transaction after the rows have committed.
       return { ok: false as const, error };
     }
   });
@@ -109,27 +121,34 @@ export async function runPrompt<Input, Output>(
   return { status: 'done', prompt: promptRef(prompt), ...generated };
 }
 
-/** What a run has sent so far, and the usage the provider reported for it. */
-interface Attempts {
-  sent: number;
-  inputTokens: number;
-  outputTokens: number;
+interface SendHooks {
+  /** Records one send with the usage the provider reported (none after a transport error or timeout). */
+  readonly charge: (modelId: string, used: LanguageModelUsage | undefined) => Promise<void>;
+  readonly beforeRetry: () => Promise<boolean>;
 }
+
+const modelIdOf = (model: LanguageModel) => (typeof model === 'string' ? model : model.modelId);
 
 async function generate<Output>(
   model: LanguageModel,
   messages: RenderedPrompt,
   schema: z.ZodType<Output>,
-  attempts: Attempts,
+  accept: ((output: Output) => boolean) | undefined,
+  hooks: SendHooks,
 ) {
+  const total = { inputTokens: 0, outputTokens: 0 };
   const add = (used: LanguageModelUsage | undefined) => {
-    attempts.inputTokens += used?.inputTokens ?? 0;
-    attempts.outputTokens += used?.outputTokens ?? 0;
+    total.inputTokens += used?.inputTokens ?? 0;
+    total.outputTokens += used?.outputTokens ?? 0;
   };
+  // A prompt with an image is sent once only.
+  const attempts = messages.image === undefined ? 2 : 1;
   for (let attempt = 1; ; attempt++) {
+    // No room for the retry: the run ends as if its output had been invalid twice.
+    if (attempt > 1 && !(await hooks.beforeRetry())) throw new AiOutputInvalid();
+    let result;
     try {
-      attempts.sent++;
-      const result = await generateText({
+      result = await generateText({
         model,
         system: messages.system,
         ...(messages.image === undefined
@@ -152,16 +171,23 @@ async function generate<Output>(
         // No provider-side retention of the request or response (02-architecture → AI architecture).
         providerOptions: { openai: { store: false } },
       });
-      add(result.usage);
-      return {
-        output: result.output,
-        modelId: result.response.modelId,
-        usage: { inputTokens: attempts.inputTokens, outputTokens: attempts.outputTokens },
-      };
     } catch (error) {
-      if (!NoObjectGeneratedError.isInstance(error)) throw error;
+      if (!NoObjectGeneratedError.isInstance(error)) {
+        // It may have reached the provider.
+        await hooks.charge(modelIdOf(model), undefined);
+        throw error;
+      }
+      await hooks.charge(error.response?.modelId ?? modelIdOf(model), error.usage);
       add(error.usage);
-      if (attempt === 2 || messages.image !== undefined) throw new AiOutputInvalid();
+      if (attempt === attempts) throw new AiOutputInvalid();
+      continue;
     }
+    await hooks.charge(result.response.modelId, result.usage);
+    add(result.usage);
+    if (accept !== undefined && !accept(result.output)) {
+      if (attempt === attempts) throw new AiOutputInvalid();
+      continue;
+    }
+    return { output: result.output, modelId: result.response.modelId, usage: { ...total } };
   }
 }

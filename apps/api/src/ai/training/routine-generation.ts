@@ -43,15 +43,15 @@ export function generationInput(request: RoutineGenerationRequest, library: read
 }
 
 /**
- * A model-supplied name as database text within the routine contract's 100 UTF-16 units: control characters (NUL
- * included) become spaces, lone surrogates are replaced, and the cut never splits a surrogate pair.
+ * A model-supplied name as database text within `max` UTF-16 units (the routine contract's 100 by default): control
+ * characters (NUL included) become spaces, lone surrogates are replaced, and the cut never splits a surrogate pair.
  */
-export function name(value: string, fallback: string): string {
+export function name(value: string, fallback: string, max = 100): string {
   const clean = value
     .toWellFormed()
     .replace(/\p{Cc}/gu, ' ')
     .trim();
-  const cut = clean.slice(0, 100);
+  const cut = clean.slice(0, max);
   return (/[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut).trim() || fallback;
 }
 

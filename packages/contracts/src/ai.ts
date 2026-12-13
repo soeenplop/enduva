@@ -1,7 +1,9 @@
 import * as z from 'zod';
 
 import { ExerciseEquipment } from './exercise.js';
+import { ActivitySport } from './activity.js';
 import { FoodBasis } from './food.js';
+import { PlanFocus } from './plan.js';
 import { RoutineData } from './strength.js';
 
 // AI features (02-architecture → AI architecture). The post-activity analysis (task 1.9) is written by the worker after
@@ -68,6 +70,58 @@ export const GeneratedProgram = z
   })
   .meta({ id: 'GeneratedProgram' });
 export type GeneratedProgram = z.output<typeof GeneratedProgram>;
+
+// AI plan generation (task 4.2): a goal in a few choices becomes a training plan of whole weeks, validated on the
+// server (progression, rest days, the chosen training days and time) and saved as an `active` plan with source `ai`.
+
+/** Longest generated plan, in weeks. */
+export const PLAN_GENERATION_MAX_WEEKS = 16;
+
+export const PlanGenerationRequest = z
+  .strictObject({
+    focus: PlanFocus,
+    goal: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      // PostgreSQL text can't hold NUL: refused before the goal goes to the provider.
+      .refine((goal) => !goal.includes('\u0000'), 'NUL')
+      .nullable()
+      .default(null)
+      .meta({
+        description: 'The goal in the user’s own words; sent to the AI provider and saved as the plan’s goal',
+        example: 'First half marathon in April',
+      }),
+    sports: z
+      .array(z.enum(ActivitySport.options))
+      .max(3)
+      .default([])
+      .refine((list) => new Set(list).size === list.length, 'duplicate')
+      .meta({
+        description: 'The endurance sports to plan: at least one for `endurance` and `hybrid`, none for `strength`',
+      }),
+    experience: z.enum(trainingExperiences),
+    startDate: z.iso.date().meta({ description: 'The plan’s first day (the user’s local day)' }),
+    weeks: z.int().min(1).max(PLAN_GENERATION_MAX_WEEKS),
+    daysPerWeek: z
+      .int()
+      .min(1)
+      .max(6)
+      .meta({ description: 'Most training days in a week; every week keeps a rest day' }),
+    hoursPerWeek: z.number().min(1).max(20).meta({ description: 'The training time available in a week, in hours' }),
+  })
+  .refine((r) => (r.focus === 'strength') === (r.sports.length === 0), {
+    message: 'sports for endurance and hybrid only',
+    path: ['sports'],
+  })
+  // The plan's last day stays within four-digit years, like every date the API takes.
+  .refine((r) => Date.parse(r.startDate) + (r.weeks * 7 - 1) * 86_400_000 <= Date.parse('9999-12-31'), {
+    message: 'the plan must end by 9999-12-31',
+    path: ['weeks'],
+  })
+  .meta({ id: 'PlanGenerationRequest' });
+export type PlanGenerationRequest = z.output<typeof PlanGenerationRequest>;
 
 // AI food recognition (task 3.8a): a meal photo and/or a short description becomes items with estimated grams and
 // nutrients, plus clarifying questions when they matter; the user's answers refine the items once. The worker makes the
