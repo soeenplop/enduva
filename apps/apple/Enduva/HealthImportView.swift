@@ -8,6 +8,8 @@ struct HealthImportView: View {
     let consents: ConsentsModel
     let healthSync: HealthSyncController
 
+    @State private var longImport = false
+
     var body: some View {
         CardPage {
             connectionCard
@@ -24,6 +26,12 @@ struct HealthImportView: View {
         .refreshable {
             await consents.load()
             await healthSync.catchUpIfEligible(auth: auth, consents: consents)
+        }
+        .task(id: healthSync.isWorking) {
+            longImport = false
+            guard healthSync.isWorking else { return }
+            do { try await Task.sleep(for: .seconds(30)) } catch { return }
+            longImport = true
         }
         .navigationTitle(Text(verbatim: "Apple Health"))
         .navigationBarTitleDisplayMode(.inline)
@@ -78,7 +86,9 @@ struct HealthImportView: View {
         Button {
             Task { await healthSync.catchUp(auth: auth, consents: consents) }
         } label: {
-            if healthSync.isWorking {
+            if healthSync.isWorking && longImport {
+                Text("healthImport.longImport")
+            } else if healthSync.isWorking {
                 HStack(spacing: 8) {
                     ProgressView().tint(Palette.onPrimary)
                     Text("healthImport.syncing")
@@ -170,7 +180,9 @@ private struct WorkoutImportCard: View {
             case .notExpected:
                 Text("healthImport.route.noneNote").font(.footnote).foregroundStyle(Palette.muted)
             case .imported:
-                EmptyView()
+                Button("healthImport.route.check", action: checkRoute)
+                    .buttonStyle(.fjordSecondary)
+                    .disabled(isWorking)
             }
         }
     }
@@ -178,7 +190,11 @@ private struct WorkoutImportCard: View {
     private var routeBadge: some View {
         switch workout.routeStatus {
         case .imported:
-            StatusBadge(text: "healthImport.route.ready", color: Palette.primary)
+            if workout.streamUploaded {
+                StatusBadge(text: "healthImport.route.ready", color: Palette.primary)
+            } else {
+                StatusBadge(text: "healthImport.route.pending", color: Palette.secondary)
+            }
         case .delayed:
             StatusBadge(text: "healthImport.route.delayed", color: Palette.secondary)
         case .notExpected:

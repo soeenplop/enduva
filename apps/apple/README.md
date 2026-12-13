@@ -78,3 +78,12 @@ build number is the workflow's run number. Steps, secrets and the sign-in check 
   Watch app, so CI checks the Watch String Catalog from it; `scripts/test.sh watchos` builds the Watch app alone, for
   local use. Running EnduvaKit's tests on the watchOS simulator as well took ~20 minutes in CI, almost all of it
   waiting for the test runner to start. You can still run them locally with the `EnduvaWatch` scheme's test action.
+
+### Checking a missing HealthKit route
+
+In Training → Health, a pending GPS upload means the route was found locally. Use **Check for route** on a recent
+workout to compare its samples with the server and restore missing data without recreating the activity.
+Individual HealthKit import queries time out after 30 seconds. Uploads start newest first and stop scheduling
+more after 45 seconds per pass. The current request can finish later and outstanding uploads remain queued.
+The web run detail hides an overlapping mile series only when the metric and imperial series cover the same
+time span and distance. The original laps remain stored.

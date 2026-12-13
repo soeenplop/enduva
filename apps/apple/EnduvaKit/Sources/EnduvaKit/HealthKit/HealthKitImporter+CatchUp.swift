@@ -7,6 +7,7 @@ private let log = Logger(subsystem: "de.enduva", category: "healthkit")
 extension HealthKitImporter {
     struct CatchUpSession {
         var state: HealthKitImportState
+        var requestedWorkout: UUID?
         var imported = 0
         var updated = 0
         var streamsUploaded = 0
@@ -68,6 +69,11 @@ extension HealthKitImporter {
             try await reconcileTrackedStates(&session)
             if let record = try await healthStore.workout(by: workoutId) {
                 try await ensureActiveAndConsented()
+                session.requestedWorkout = workoutId
+                // A manual route check also repairs a missing server stream with an unchanged fingerprint.
+                // Merge against the current remote samples before replacing anything.
+                session.state.importedWorkouts[workoutId]?.needsRemoteStreamCheck = true
+                session.state.importedWorkouts[workoutId]?.streamUploaded = false
                 try await processWorkout(record, session: &session)
                 try stateStore.save(session.state)
             }

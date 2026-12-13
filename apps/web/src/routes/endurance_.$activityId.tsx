@@ -20,6 +20,7 @@ import {
 import { activityAnalysisQuery, activityDetailQuery, mapConfigQuery } from '../activities/queries';
 import { HeartRateZonesCard } from '../activities/HeartRateZonesCard';
 import { RouteMap } from '../activities/RouteMap';
+import { metricRunLaps } from '../activities/charts';
 import { SplitsTable } from '../activities/SplitsTable';
 import { StreamCharts } from '../activities/StreamCharts';
 import { box, sourceName, SportIcon, sportName, useAccountGuard } from '../activities/ui';
@@ -385,7 +386,13 @@ function ActivityDetailPage() {
 
         <HeartRateZonesCard zones={activity.heartRateZones} />
 
-        <SplitsTable splits={activity.streams?.splits ?? []} laps={activity.laps} sport={activity.sport} />
+        <SplitsTable
+          splits={activity.streams?.splits ?? []}
+          laps={
+            activity.source === 'healthkit' && activity.sport === 'run' ? metricRunLaps(activity.laps) : activity.laps
+          }
+          sport={activity.sport}
+        />
 
         <DeleteActivityCard userId={profile.me.id} activityId={activity.id} />
       </div>

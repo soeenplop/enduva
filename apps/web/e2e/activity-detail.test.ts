@@ -466,7 +466,7 @@ describe.skipIf(stack === undefined)(`activity detail (local Supabase${stack ? '
 
     await page.goto(`${origin}/endurance/${activityId}`);
     await page.getByRole('heading', { level: 1, name: 'Indoor treadmill run' }).waitFor();
-    await page.getByText('No GPS route was recorded for this activity.').waitFor();
+    await page.getByText('No GPS route is currently available for this activity.').waitFor();
     await page.getByText('No time-series sensor data was recorded for this activity.').waitFor();
     await page.getByText('No heart-rate time series was recorded for this activity.').waitFor();
     // No AI provider on the local stack: the analysis section says so quietly.

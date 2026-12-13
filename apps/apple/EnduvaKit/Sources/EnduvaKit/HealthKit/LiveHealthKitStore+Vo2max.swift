@@ -7,7 +7,7 @@ extension LiveHealthKitStore {
 
     public func anchoredVo2max(anchor: Data?, limit: Int) async throws -> HealthKitAnchoredVo2maxPage {
         let queryAnchor = Self.unarchiveAnchor(anchor)
-        return try await withCheckedThrowingContinuation { continuation in
+        return try await boundedQuery { continuation in
             let query = HKAnchoredObjectQuery(
                 type: HKQuantityType(.vo2Max),
                 predicate: nil,
@@ -30,7 +30,7 @@ extension LiveHealthKitStore {
                         samples: readings, deletedIds: deleted, newAnchorData: Self.archiveAnchor(newAnchor),
                         rawCount: (samples?.count ?? 0) + deleted.count))
             }
-            store.execute(query)
+            return query
         }
     }
 }

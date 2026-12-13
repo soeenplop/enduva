@@ -325,7 +325,7 @@
   "activity_metric_elevation_extra": "Höhenmeter & Kadenz",
   "activity_metric_energy": "Energie",
   "activity_map_title": "Streckenkarte",
-  "activity_map_empty": "Für diese Aktivität wurde keine GPS-Strecke aufgezeichnet.",
+  "activity_map_empty": "Für diese Aktivität ist derzeit keine GPS-Strecke verfügbar.",
   "activity_map_fallback": "Interaktive Kartenkacheln sind gerade nicht verfügbar. Es wird die Streckenkontur angezeigt.",
   "activity_map_start": "Start",
   "activity_map_finish": "Ziel",

@@ -133,9 +133,16 @@ extension HealthKitImporter {
 
     func uploadPendingStreams(_ session: inout CatchUpSession) async throws -> HealthKitCatchUpStatus {
         var finalStatus: HealthKitCatchUpStatus = .completed
-        let pendingIds = session.state.importedWorkouts.values.filter { !$0.streamUploaded }.map(\.workoutId)
+        let requested = session.requestedWorkout
+        let pendingIds = session.state.importedWorkouts.values.filter {
+            !$0.streamUploaded && (requested == nil || $0.workoutId == requested)
+        }
+        .sorted { $0.endedAt > $1.endedAt }.map(\.workoutId)
 
+        // Keep a slow backlog from holding the foreground open. The next pass resumes pending entries.
+        let deadline = ContinuousClock.now + .seconds(45)
         for workoutId in pendingIds {
+            if ContinuousClock.now >= deadline { return .offline }
             guard let failure = try await uploadPendingStream(workoutId: workoutId, session: &session) else { continue }
             if failure == .signedOut || failure == .consentRequired { return failure }
             finalStatus = failure
@@ -159,6 +166,7 @@ extension HealthKitImporter {
         let stream = try await loadStream(workoutId: workoutId, activityId: entry.activityId, session: session)
         try await ensureActiveAndConsented()
         guard let stream else {
+            guard !entry.hasRoute else { return .failed }
             entry.streamUploaded = true
             session.state.importedWorkouts[workoutId] = entry
             return nil
@@ -178,11 +186,7 @@ extension HealthKitImporter {
         }
 
         let gzip = try upload.encodedGzip()
-        guard gzip.count <= ActivityStreamPayload.maxUploadBytes else {
-            entry.streamUploaded = true
-            session.state.importedWorkouts[workoutId] = entry
-            return nil
-        }
+        guard gzip.count <= ActivityStreamPayload.maxUploadBytes else { return .failed }
 
         try await ensureActiveAndConsented()
         if let failure = await uploadOne(
@@ -200,12 +204,12 @@ extension HealthKitImporter {
         _ local: ActivityStreamPayload,
         entry: inout ImportedWorkoutState
     ) async throws(ActivityStreamUploadError) -> ActivityStreamPayload? {
-        guard entry.needsRemoteStreamCheck,
-            let remote = try await streamTransport.existingStream(activityId: entry.activityId)
-        else { return local }
-
-        if remote.lat != nil { entry.hasRoute = true }
-        let merged = local.mergingSamples(onto: remote)
+        let needsCheck = entry.needsRemoteStreamCheck || (entry.hasRoute && !local.hasRouteCoordinates)
+        let remote = needsCheck ? try await streamTransport.existingStream(activityId: entry.activityId) : nil
+        let merged = remote.map { local.mergingSamples(onto: $0) } ?? local
+        // A sensor-only retry cannot confirm a previously observed route, even on an exact server match.
+        guard !entry.hasRoute || merged.hasRouteCoordinates else { throw .unavailable }
+        entry.hasRoute = merged.hasRouteCoordinates
         guard merged.isValid else {
             if merged.time.count > ActivityStreamPayload.maxSamples { throw .payloadTooLarge }
             throw .badRequest
@@ -293,5 +297,12 @@ extension HealthKitImporter {
             importedAt: current,
             lastCheckedAt: current
         )
+    }
+}
+
+private extension ActivityStreamPayload {
+    var hasRouteCoordinates: Bool {
+        guard let lat, let lng else { return false }
+        return zip(lat, lng).filter { $0.0 != nil && $0.1 != nil }.count >= 2
     }
 }
