@@ -715,6 +715,20 @@
       "when": 1797129949240,
       "tag": "20261213024549_nutrition_goals_dynamic_mode_nullable",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1797133019929,
+      "tag": "20261213033659_recipes_dishes",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1797133026377,
+      "tag": "20261213033706_recipes_dishes_security",
+      "breakpoints": true
     }
   ]
 }

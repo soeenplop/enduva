@@ -298,4 +298,21 @@ insert into app.water_entries (id, user_id, date, amount_ml) values ('0000000b-0
 insert into app.favourite_foods (id, user_id, food_source, food_ref, name)
 values ('0000000b-0000-4000-8000-0000000000b0', '0000000b-0000-4000-8000-00000000000b', 'custom', '0000000b-0000-4000-8000-0000000000bd', 'Seed food B');
 
+-- Recipes and dishes (task 3.9): a recipe and a dish cooked from it each (synced, written as their own user).
+select set_config('request.jwt.claims', '{"sub":"0000000a-0000-4000-8000-00000000000a"}', false);
+insert into app.recipes (id, user_id, name, ingredients, servings)
+values ('0000000a-0000-4000-8000-000000000a03', '0000000a-0000-4000-8000-00000000000a', 'Seed recipe A',
+  '[{"foodSource":"custom","foodRef":"0000000a-0000-4000-8000-0000000000ad","name":"Seed food A","amount":400,
+     "amountUnit":"g","nutrients":{"energyKcal":1000}}]', 4);
+insert into app.dishes (id, user_id, recipe_id, name, ingredients, servings, cooked_on)
+select '0000000a-0000-4000-8000-000000000a04', user_id, id, name, ingredients, servings, '2026-11-02'
+from app.recipes where id = '0000000a-0000-4000-8000-000000000a03';
+select set_config('request.jwt.claims', '{"sub":"0000000b-0000-4000-8000-00000000000b"}', false);
+insert into app.recipes (id, user_id, name, ingredients, servings)
+values ('0000000b-0000-4000-8000-000000000b03', '0000000b-0000-4000-8000-00000000000b', 'Seed recipe B',
+  '[{"foodSource":"custom","foodRef":"0000000b-0000-4000-8000-0000000000bd","name":"Seed food B","amount":400,
+     "amountUnit":"g","nutrients":{"energyKcal":1000}}]', 4);
+insert into app.dishes (id, user_id, recipe_id, name, ingredients, servings, cooked_on)
+select '0000000b-0000-4000-8000-000000000b04', user_id, id, name, ingredients, servings, '2026-11-02'
+from app.recipes where id = '0000000b-0000-4000-8000-000000000b03';
 select set_config('request.jwt.claims', '', false);

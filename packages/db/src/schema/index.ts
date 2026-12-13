@@ -95,8 +95,10 @@ export {
   diaryEntrySources,
   diaryFoodSources,
   diaryMeals,
+  dishes,
   favouriteFoods,
   foodAmountUnits,
+  recipes,
   waterEntries,
 } from './diary.js';
 export {
