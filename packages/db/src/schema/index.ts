@@ -11,12 +11,16 @@ export {
 } from './activity.js';
 export {
   accountDeletions,
+  accountSuspensions,
   appleTokens,
+  authCutoff,
   consentSources,
   consents,
   dataExports,
   deviceLinks,
   devices,
+  deviceSessionSecrets,
+  endedSessions,
   entitlements,
   healthDataPurges,
   privacyLogBinding,
