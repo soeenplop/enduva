@@ -530,6 +530,93 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/diary/water/{id}`.
     /// - Remark: Generated from `#/paths//v1/diary/water/{id}/delete(deleteWaterEntry)`.
     func deleteWaterEntry(_ input: Operations.deleteWaterEntry.Input) async throws -> Operations.deleteWaterEntry.Output
+    /// Dishes with something left, to add to a meal
+    ///
+    /// Live dishes that aren’t finished and have more than a crumb left, most recently cooked first.
+    ///
+    /// - Remark: HTTP `GET /v1/diary/leftovers`.
+    /// - Remark: Generated from `#/paths//v1/diary/leftovers/get(listLeftovers)`.
+    func listLeftovers(_ input: Operations.listLeftovers.Input) async throws -> Operations.listLeftovers.Output
+    /// The user’s recipes
+    ///
+    /// - Remark: HTTP `GET /v1/recipes`.
+    /// - Remark: Generated from `#/paths//v1/recipes/get(listRecipes)`.
+    func listRecipes(_ input: Operations.listRecipes.Input) async throws -> Operations.listRecipes.Output
+    /// Create a recipe
+    ///
+    /// - Remark: HTTP `POST /v1/recipes`.
+    /// - Remark: Generated from `#/paths//v1/recipes/post(createRecipe)`.
+    func createRecipe(_ input: Operations.createRecipe.Input) async throws -> Operations.createRecipe.Output
+    /// A recipe
+    ///
+    /// - Remark: HTTP `GET /v1/recipes/{id}`.
+    /// - Remark: Generated from `#/paths//v1/recipes/{id}/get(getRecipe)`.
+    func getRecipe(_ input: Operations.getRecipe.Input) async throws -> Operations.getRecipe.Output
+    /// Replace a recipe
+    ///
+    /// - Remark: HTTP `PUT /v1/recipes/{id}`.
+    /// - Remark: Generated from `#/paths//v1/recipes/{id}/put(replaceRecipe)`.
+    func replaceRecipe(_ input: Operations.replaceRecipe.Input) async throws -> Operations.replaceRecipe.Output
+    /// Delete a recipe (a tombstone that devices pull)
+    ///
+    /// - Remark: HTTP `DELETE /v1/recipes/{id}`.
+    /// - Remark: Generated from `#/paths//v1/recipes/{id}/delete(deleteRecipe)`.
+    func deleteRecipe(_ input: Operations.deleteRecipe.Input) async throws -> Operations.deleteRecipe.Output
+    /// Cook a recipe: a dish with a snapshot of its ingredients
+    ///
+    /// Later edits of the recipe don’t change the dish. Servings and weight default to the recipe’s.
+    ///
+    /// - Remark: HTTP `POST /v1/recipes/{id}/dishes`.
+    /// - Remark: Generated from `#/paths//v1/recipes/{id}/dishes/post(cookRecipe)`.
+    func cookRecipe(_ input: Operations.cookRecipe.Input) async throws -> Operations.cookRecipe.Output
+    /// The user’s dishes, with what each has left
+    ///
+    /// - Remark: HTTP `GET /v1/dishes`.
+    /// - Remark: Generated from `#/paths//v1/dishes/get(listDishs)`.
+    func listDishs(_ input: Operations.listDishs.Input) async throws -> Operations.listDishs.Output
+    /// Create a dish ad hoc
+    ///
+    /// A cooked batch without a recipe. To cook a recipe, use `cookRecipe`.
+    ///
+    /// - Remark: HTTP `POST /v1/dishes`.
+    /// - Remark: Generated from `#/paths//v1/dishes/post(createDish)`.
+    func createDish(_ input: Operations.createDish.Input) async throws -> Operations.createDish.Output
+    /// A dish
+    ///
+    /// - Remark: HTTP `GET /v1/dishes/{id}`.
+    /// - Remark: Generated from `#/paths//v1/dishes/{id}/get(getDish)`.
+    func getDish(_ input: Operations.getDish.Input) async throws -> Operations.getDish.Output
+    /// Adjust a dish
+    ///
+    /// Swap, add or remove ingredients, change amounts or the yield. Logged portions keep their snapshots and shares. To keep the changes, save them with `saveDishAsRecipe`.
+    ///
+    /// - Remark: HTTP `PUT /v1/dishes/{id}`.
+    /// - Remark: Generated from `#/paths//v1/dishes/{id}/put(replaceDish)`.
+    func replaceDish(_ input: Operations.replaceDish.Input) async throws -> Operations.replaceDish.Output
+    /// Delete a dish (a tombstone that devices pull)
+    ///
+    /// - Remark: HTTP `DELETE /v1/dishes/{id}`.
+    /// - Remark: Generated from `#/paths//v1/dishes/{id}/delete(deleteDish)`.
+    func deleteDish(_ input: Operations.deleteDish.Input) async throws -> Operations.deleteDish.Output
+    /// Eat a portion of a dish: a diary entry in a meal
+    ///
+    /// The portion is a fraction, servings or grams; the entry stores its share of the dish and the nutrient snapshot of that share.
+    ///
+    /// - Remark: HTTP `POST /v1/dishes/{id}/portions`.
+    /// - Remark: Generated from `#/paths//v1/dishes/{id}/portions/post(logDishPortion)`.
+    func logDishPortion(_ input: Operations.logDishPortion.Input) async throws -> Operations.logDishPortion.Output
+    /// Eat what is left of a dish: a diary entry in a meal
+    ///
+    /// - Remark: HTTP `POST /v1/dishes/{id}/rest`.
+    /// - Remark: Generated from `#/paths//v1/dishes/{id}/rest/post(logDishRest)`.
+    func logDishRest(_ input: Operations.logDishRest.Input) async throws -> Operations.logDishRest.Output
+    /// Save a dish’s ingredients and yield as a recipe
+    ///
+    /// `new` creates a recipe and links the dish to it; `linked` overwrites the ingredients and yield of the dish’s recipe and keeps its name.
+    ///
+    /// - Remark: HTTP `POST /v1/dishes/{id}/recipe`.
+    /// - Remark: Generated from `#/paths//v1/dishes/{id}/recipe/post(saveDishAsRecipe)`.
+    func saveDishAsRecipe(_ input: Operations.saveDishAsRecipe.Input) async throws -> Operations.saveDishAsRecipe.Output
     /// One diary day: its entries and water, with totals
     ///
     /// - Remark: HTTP `GET /v1/diary/days/{date}`.
@@ -1966,6 +2053,207 @@ extension APIProtocol {
         try await deleteWaterEntry(Operations.deleteWaterEntry.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// Dishes with something left, to add to a meal
+    ///
+    /// Live dishes that aren’t finished and have more than a crumb left, most recently cooked first.
+    ///
+    /// - Remark: HTTP `GET /v1/diary/leftovers`.
+    /// - Remark: Generated from `#/paths//v1/diary/leftovers/get(listLeftovers)`.
+    public func listLeftovers(headers: Operations.listLeftovers.Input.Headers = .init()) async throws -> Operations.listLeftovers.Output {
+        try await listLeftovers(Operations.listLeftovers.Input(headers: headers))
+    }
+    /// The user’s recipes
+    ///
+    /// - Remark: HTTP `GET /v1/recipes`.
+    /// - Remark: Generated from `#/paths//v1/recipes/get(listRecipes)`.
+    public func listRecipes(headers: Operations.listRecipes.Input.Headers = .init()) async throws -> Operations.listRecipes.Output {
+        try await listRecipes(Operations.listRecipes.Input(headers: headers))
+    }
+    /// Create a recipe
+    ///
+    /// - Remark: HTTP `POST /v1/recipes`.
+    /// - Remark: Generated from `#/paths//v1/recipes/post(createRecipe)`.
+    public func createRecipe(
+        headers: Operations.createRecipe.Input.Headers = .init(),
+        body: Operations.createRecipe.Input.Body
+    ) async throws -> Operations.createRecipe.Output {
+        try await createRecipe(Operations.createRecipe.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// A recipe
+    ///
+    /// - Remark: HTTP `GET /v1/recipes/{id}`.
+    /// - Remark: Generated from `#/paths//v1/recipes/{id}/get(getRecipe)`.
+    public func getRecipe(
+        path: Operations.getRecipe.Input.Path,
+        headers: Operations.getRecipe.Input.Headers = .init()
+    ) async throws -> Operations.getRecipe.Output {
+        try await getRecipe(Operations.getRecipe.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Replace a recipe
+    ///
+    /// - Remark: HTTP `PUT /v1/recipes/{id}`.
+    /// - Remark: Generated from `#/paths//v1/recipes/{id}/put(replaceRecipe)`.
+    public func replaceRecipe(
+        path: Operations.replaceRecipe.Input.Path,
+        headers: Operations.replaceRecipe.Input.Headers,
+        body: Operations.replaceRecipe.Input.Body
+    ) async throws -> Operations.replaceRecipe.Output {
+        try await replaceRecipe(Operations.replaceRecipe.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete a recipe (a tombstone that devices pull)
+    ///
+    /// - Remark: HTTP `DELETE /v1/recipes/{id}`.
+    /// - Remark: Generated from `#/paths//v1/recipes/{id}/delete(deleteRecipe)`.
+    public func deleteRecipe(
+        path: Operations.deleteRecipe.Input.Path,
+        headers: Operations.deleteRecipe.Input.Headers
+    ) async throws -> Operations.deleteRecipe.Output {
+        try await deleteRecipe(Operations.deleteRecipe.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Cook a recipe: a dish with a snapshot of its ingredients
+    ///
+    /// Later edits of the recipe don’t change the dish. Servings and weight default to the recipe’s.
+    ///
+    /// - Remark: HTTP `POST /v1/recipes/{id}/dishes`.
+    /// - Remark: Generated from `#/paths//v1/recipes/{id}/dishes/post(cookRecipe)`.
+    public func cookRecipe(
+        path: Operations.cookRecipe.Input.Path,
+        headers: Operations.cookRecipe.Input.Headers = .init(),
+        body: Operations.cookRecipe.Input.Body
+    ) async throws -> Operations.cookRecipe.Output {
+        try await cookRecipe(Operations.cookRecipe.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// The user’s dishes, with what each has left
+    ///
+    /// - Remark: HTTP `GET /v1/dishes`.
+    /// - Remark: Generated from `#/paths//v1/dishes/get(listDishs)`.
+    public func listDishs(headers: Operations.listDishs.Input.Headers = .init()) async throws -> Operations.listDishs.Output {
+        try await listDishs(Operations.listDishs.Input(headers: headers))
+    }
+    /// Create a dish ad hoc
+    ///
+    /// A cooked batch without a recipe. To cook a recipe, use `cookRecipe`.
+    ///
+    /// - Remark: HTTP `POST /v1/dishes`.
+    /// - Remark: Generated from `#/paths//v1/dishes/post(createDish)`.
+    public func createDish(
+        headers: Operations.createDish.Input.Headers = .init(),
+        body: Operations.createDish.Input.Body
+    ) async throws -> Operations.createDish.Output {
+        try await createDish(Operations.createDish.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// A dish
+    ///
+    /// - Remark: HTTP `GET /v1/dishes/{id}`.
+    /// - Remark: Generated from `#/paths//v1/dishes/{id}/get(getDish)`.
+    public func getDish(
+        path: Operations.getDish.Input.Path,
+        headers: Operations.getDish.Input.Headers = .init()
+    ) async throws -> Operations.getDish.Output {
+        try await getDish(Operations.getDish.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Adjust a dish
+    ///
+    /// Swap, add or remove ingredients, change amounts or the yield. Logged portions keep their snapshots and shares. To keep the changes, save them with `saveDishAsRecipe`.
+    ///
+    /// - Remark: HTTP `PUT /v1/dishes/{id}`.
+    /// - Remark: Generated from `#/paths//v1/dishes/{id}/put(replaceDish)`.
+    public func replaceDish(
+        path: Operations.replaceDish.Input.Path,
+        headers: Operations.replaceDish.Input.Headers,
+        body: Operations.replaceDish.Input.Body
+    ) async throws -> Operations.replaceDish.Output {
+        try await replaceDish(Operations.replaceDish.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete a dish (a tombstone that devices pull)
+    ///
+    /// - Remark: HTTP `DELETE /v1/dishes/{id}`.
+    /// - Remark: Generated from `#/paths//v1/dishes/{id}/delete(deleteDish)`.
+    public func deleteDish(
+        path: Operations.deleteDish.Input.Path,
+        headers: Operations.deleteDish.Input.Headers
+    ) async throws -> Operations.deleteDish.Output {
+        try await deleteDish(Operations.deleteDish.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Eat a portion of a dish: a diary entry in a meal
+    ///
+    /// The portion is a fraction, servings or grams; the entry stores its share of the dish and the nutrient snapshot of that share.
+    ///
+    /// - Remark: HTTP `POST /v1/dishes/{id}/portions`.
+    /// - Remark: Generated from `#/paths//v1/dishes/{id}/portions/post(logDishPortion)`.
+    public func logDishPortion(
+        path: Operations.logDishPortion.Input.Path,
+        headers: Operations.logDishPortion.Input.Headers = .init(),
+        body: Operations.logDishPortion.Input.Body
+    ) async throws -> Operations.logDishPortion.Output {
+        try await logDishPortion(Operations.logDishPortion.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Eat what is left of a dish: a diary entry in a meal
+    ///
+    /// - Remark: HTTP `POST /v1/dishes/{id}/rest`.
+    /// - Remark: Generated from `#/paths//v1/dishes/{id}/rest/post(logDishRest)`.
+    public func logDishRest(
+        path: Operations.logDishRest.Input.Path,
+        headers: Operations.logDishRest.Input.Headers = .init(),
+        body: Operations.logDishRest.Input.Body
+    ) async throws -> Operations.logDishRest.Output {
+        try await logDishRest(Operations.logDishRest.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Save a dish’s ingredients and yield as a recipe
+    ///
+    /// `new` creates a recipe and links the dish to it; `linked` overwrites the ingredients and yield of the dish’s recipe and keeps its name.
+    ///
+    /// - Remark: HTTP `POST /v1/dishes/{id}/recipe`.
+    /// - Remark: Generated from `#/paths//v1/dishes/{id}/recipe/post(saveDishAsRecipe)`.
+    public func saveDishAsRecipe(
+        path: Operations.saveDishAsRecipe.Input.Path,
+        headers: Operations.saveDishAsRecipe.Input.Headers = .init(),
+        body: Operations.saveDishAsRecipe.Input.Body
+    ) async throws -> Operations.saveDishAsRecipe.Output {
+        try await saveDishAsRecipe(Operations.saveDishAsRecipe.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
     /// One diary day: its entries and water, with totals
