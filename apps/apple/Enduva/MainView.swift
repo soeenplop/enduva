@@ -56,9 +56,19 @@ struct MainView: View {
             SwiftUI.Tab("tab.nutrition", systemImage: "fork.knife", value: Tab.nutrition) {
                 NavigationStack {
                     if let nutrition = healthSync.nutrition {
-                        NutritionView(model: nutrition, recognition: healthSync.recognition) {
-                            AnyView(ConsentsView(model: consents))
-                        }
+                        NutritionView(
+                            model: nutrition, recognition: healthSync.recognition,
+                            consentScreen: { AnyView(ConsentsView(model: consents)) },
+                            coach: {
+                                let session = auth.sessionId
+                                return AnyView(
+                                    CoachChatView(
+                                        model: CoachChatModel(
+                                            requests: coachRequests(forSession: session),
+                                            changed: { await nutrition.refresh() }),
+                                        nutrition: nutrition, consents: consents
+                                    ).id(session))
+                            })
                     } else {
                         ProgressView()
                     }
@@ -169,6 +179,18 @@ struct MainView: View {
             history: { try await source.history() },
             version: { id in try await source.version(id: id) },
             generate: { try await source.generate() }
+        ).bound(to: session, isActive: { auth.isSessionActive($0) })
+    }
+
+    /// The coach chat, bound to `session` like the overall analysis. Its client waits as long as a turn may take.
+    private func coachRequests(forSession session: UUID) -> CoachChatModel.Requests {
+        let source = APICoachSource(
+            client: auth.sessionClient(forSession: session, timeout: APICoachSource.turnTimeout))
+        return CoachChatModel.Requests(
+            thread: { try await source.thread() },
+            send: { text in try await source.send(text) },
+            undo: { id in try await source.undo(id) },
+            deleteHistory: { try await source.deleteHistory() }
         ).bound(to: session, isActive: { auth.isSessionActive($0) })
     }
 
