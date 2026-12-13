@@ -9,6 +9,7 @@ import type * as z from 'zod';
 
 import type { AiConsentPurpose } from '../features.js';
 import type { AiLocale } from '../prompts/prompt.js';
+import type { Storage } from '../../storage/storage.js';
 
 /** The entities a change can touch, by their sync name (`changes.ts` knows how to restore each). */
 export type ChangedEntity = 'diary_entry' | 'recipe' | 'dish';
@@ -40,6 +41,10 @@ export interface ToolContext {
   readonly locale: AiLocale;
   /** The dedicated food catalog, if configured; else the catalog is in the user database. */
   readonly catalog: Database | undefined;
+  /** Where the activities' full streams are, if configured. */
+  readonly storage: Storage | undefined;
+  /** Whether the turn runs with the AI nutrition consent; without it, no nutrition data may reach the model. */
+  readonly nutrition: boolean;
   /** Records a write's change. */
   readonly change: (change: CoachChange) => void;
 }
@@ -52,7 +57,8 @@ export interface CoachTool<Input = unknown> {
   /** The AI consent the tool's data needs besides the chat's own (`ai_coach`); without it the tool isn't offered. */
   readonly consent?: AiConsentPurpose;
   /**
-   * What the model gets back. A `ToolInputError` becomes `{ error: <message> }` for the model, a `ProblemException`
+   * What the model gets back: a read's data, bounded (`results.ts`), or a short summary of a write (`changeSummary`;
+   * the card is the user's). A `ToolInputError` becomes `{ error: <message> }` for the model, a `ProblemException`
    * `{ error: <code> }`; either leaves no trace (the call's savepoint is rolled back). Any other error fails the turn.
    */
   readonly run: (ctx: ToolContext, input: Input) => Promise<unknown>;

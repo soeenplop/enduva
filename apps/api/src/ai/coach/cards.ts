@@ -95,6 +95,30 @@ export function recipeCard(action: CardAction, recipe: Recipe): CardBody {
   };
 }
 
+/** What the model gets back from a write: what the change left, without the rest of the meal or the ingredients. */
+export function changeSummary(card: CardBody) {
+  const { action, meal, recipe, dish } = card;
+  if (meal !== undefined)
+    return {
+      action,
+      date: meal.date,
+      meal: meal.meal,
+      entries: meal.items
+        .filter((item) => item.changed)
+        .map(({ changed: _changed, removed: _removed, ...entry }) => entry),
+      mealTotals: meal.totals,
+    };
+  if (recipe !== undefined) {
+    const { ingredients, ...rest } = recipe;
+    return { action, ...rest, ingredients: ingredients.length };
+  }
+  if (dish !== undefined) {
+    const { ingredients, portions, ...rest } = dish;
+    return { action, ...rest, ingredients: ingredients.length, portions: portions.length };
+  }
+  return { action };
+}
+
 /** The live diary entries eating from a dish, oldest first. */
 export async function dishPortions(tx: Transaction, dishId: string) {
   const { rows } = await tx.execute<{

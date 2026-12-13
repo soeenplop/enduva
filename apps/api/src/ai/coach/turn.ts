@@ -14,6 +14,7 @@ import { sql } from 'drizzle-orm';
 
 import { assertHealthDataConsent, hasActiveConsent } from '../../consent/consent.js';
 import { withRequestUser } from '../../db/request-transaction.js';
+import type { Storage } from '../../storage/storage.js';
 import { ProblemException } from '../../problem/problem.js';
 import { aiEgressAllowed } from '../egress.js';
 import { AI_FEATURES, type AiConsentPurpose } from '../features.js';
@@ -22,19 +23,36 @@ import { coachChatPromptRef, coachChatSystem } from '../prompts/coach-chat.js';
 import type { AiLocale } from '../prompts/prompt.js';
 import { aiCallsLeft, lockAiQuota, recordUsage, withinQuota } from '../usage.js';
 import { storeChanges } from './changes.js';
+import { ENDURANCE_TOOLS } from './endurance-tools.js';
 import { NUTRITION_TOOLS } from './nutrition-tools.js';
+import { OVERVIEW_TOOLS } from './overview-tools.js';
+import { PLAN_TOOLS } from './plan-tools.js';
+import { STRENGTH_TOOLS } from './strength-tools.js';
 import { describeCard, insertMessage, messageOf, threadMessages } from './thread.js';
 import { type CoachChange, type CoachTool, ToolInputError } from './tool.js';
 
 /** Every tool, of every phase. A phase adds its tools here. */
-export const COACH_TOOLS: readonly CoachTool[] = [...NUTRITION_TOOLS];
+export const COACH_TOOLS: readonly CoachTool[] = [
+  ...OVERVIEW_TOOLS,
+  ...ENDURANCE_TOOLS,
+  ...STRENGTH_TOOLS,
+  ...PLAN_TOOLS,
+  ...NUTRITION_TOOLS,
+];
 
-/** Most model calls in a turn; the last one may only answer, not call tools. */
+/**
+ * Most model calls in a turn; the last one may only answer, not call tools. Enough to look up (overview and lists
+ * together), look closer, search foods, write and correct a write. Each call counts against the daily quota and all of
+ * them share `COACH_TURN_TIMEOUT_MS`, so the prompt asks for independent lookups in one step instead of more steps.
+ */
 export const COACH_MAX_STEPS = 6;
 /** Earlier messages the model sees. */
 const HISTORY_MESSAGES = 20;
-/** Most tool calls in a turn; later ones are refused, so one answer with many calls can't run away. */
-export const COACH_MAX_TOOL_CALLS = 12;
+/**
+ * Most tool calls in a turn; later ones are refused, so one answer with many calls can't run away. Enough to look up
+ * the user's state and still search every food of a recipe.
+ */
+export const COACH_MAX_TOOL_CALLS = 16;
 /** Longest a turn's model calls may take together. */
 export const COACH_TURN_TIMEOUT_MS = 120_000;
 /** Longest a reply is stored. */
@@ -45,6 +63,8 @@ export interface CoachDeps {
   readonly models: ModelRegistry;
   readonly quota: number;
   readonly catalog: Database | undefined;
+  /** For the zones and drift of an activity; without it they are left out. */
+  readonly storage: Storage | undefined;
 }
 
 interface Call {
@@ -138,7 +158,13 @@ async function converse(
   const log: { name: string; ok: boolean }[] = [];
   // The first unexpected tool error: the loop stops after its step and the turn fails with it.
   let failure: { error: unknown } | undefined;
-  const context = { today: turn.today, locale: turn.locale, catalog: deps.catalog };
+  const context = {
+    today: turn.today,
+    locale: turn.locale,
+    catalog: deps.catalog,
+    storage: deps.storage,
+    nutrition: turn.nutrition,
+  };
 
   const tools: ToolSet = Object.fromEntries(
     turn.tools.map((coachTool) => [

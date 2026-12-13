@@ -1,4 +1,5 @@
-// The coach's nutrition tools (#86 phase 1, ADR-0011): read the diary, foods, recipes and dishes, and change them.
+// The coach's nutrition tools (#86 phase 1, ADR-0011): read the diary and targets, foods, recipes and dishes, and change
+// the diary, recipes and dishes.
 // They need the AI nutrition consent besides the chat's own. Writes go through the same helpers and checks as the
 // REST endpoints (task 3.9), log entries as `ai_text`, and report a change with a card.
 import {
@@ -35,18 +36,23 @@ import { FOOD_DATASETS, searchTermOf } from '../../foods/datasets.js';
 import { ProblemException } from '../../problem/problem.js';
 import { create, resource, write } from '../../strength/synced-resource.js';
 import { type SyncEntity, type SyncRow, tableOf } from '../../sync/entity.js';
+import { nutritionTargetsOn } from '../../nutrition/targets.js';
+import { type LoggedDay, loggedDays } from '../context/nutrition.js';
 import { matchingFoods } from '../nutrition/matching.js';
-import { dishCard, dishPortions, macros, mealCard, mealEntries, recipeCard } from './cards.js';
+import { changeSummary, dishCard, dishPortions, macros, mealCard, mealEntries, recipeCard } from './cards.js';
 import { changedRow } from './changes.js';
+import { addDays, bounded, date, daysBetween, id } from './results.js';
 import { type CoachTool, defineTool, type ToolContext, ToolInputError } from './tool.js';
 
 const FOOD_RESULTS = 8;
 const RECIPE_RESULTS = 50;
 const DISH_RESULTS = 30;
+/** Diary entries, or portions of a dish, in one result. */
+export const ENTRY_RESULTS = 50;
+/** Days of nutrition totals at a time. */
+export const NUTRITION_RANGE_DAYS = 31;
 
-const date = z.iso.date().describe('A day, YYYY-MM-DD, in the user’s time zone');
 const meal = z.enum(['breakfast', 'lunch', 'dinner', 'snack']);
-const id = z.uuid();
 const amount = z.number().gt(0).max(10_000).describe('Grams, or millilitres for liquids');
 const FoodRef = z
   .object({ source: z.enum(['bls', 'off', 'custom']), ref: z.string().min(1).max(64) })
@@ -219,7 +225,8 @@ const recipeView = (r: Pick<Recipe, 'id' | 'name' | 'servings' | 'totalGrams' | 
 
 const getDiaryDay = defineTool({
   name: 'get_diary_day',
-  description: 'The user’s diary of one day: every entry with its id, meal, amount and macros, and the day’s totals.',
+  description:
+    'The user’s diary of one day: the entries with id, meal, amount and nutrients (energyKcal; protein, carbohydrate and fat in g), and the totals of all entries. Use get_nutrition_days for targets and what is left.',
   consent: 'ai_nutrition',
   input: z.object({ date }),
   run: async (ctx, input) => {
@@ -236,7 +243,69 @@ const getDiaryDay = defineTool({
         ]),
       ),
     );
-    return { date: input.date, entries: entries.map(entryView), totals };
+    const { items, truncated } = bounded(entries.map(entryView), ENTRY_RESULTS);
+    return { date: input.date, entries: items, totals, truncated };
+  },
+});
+
+const dayTotals = (day: Pick<LoggedDay, 'kcal' | 'protein' | 'carbs' | 'fat'>) =>
+  macros({ energyKcal: day.kcal, protein: day.protein, carbohydrate: day.carbs, fat: day.fat });
+
+const getNutritionDays = defineTool({
+  name: 'get_nutrition_days',
+  description: `Nutrition per day for one day (from = to) or a range of at most ${NUTRITION_RANGE_DAYS} days: the day’s target, what is logged and what is left of the target (negative: over it), in energyKcal and in g of protein, carbohydrate and fat, with the number of entries and meals logged, and the average of the days with an entry. The target is null while \`missingForTarget\` names something the user hasn’t entered.`,
+  consent: 'ai_nutrition',
+  input: z.object({ from: date, to: date }),
+  run: async (ctx, input) => {
+    const count = daysBetween(input.from, input.to, NUTRITION_RANGE_DAYS);
+    const logged = await loggedDays(ctx.tx, { day: input.to, days: count });
+    const days: object[] = [];
+    let missing: readonly string[] = [];
+    for (let i = 0; i < count; i++) {
+      const day = addDays(input.from, i);
+      const row = logged.find((l) => l.date === day);
+      const eaten = { kcal: row?.kcal ?? 0, protein: row?.protein ?? 0, carbs: row?.carbs ?? 0, fat: row?.fat ?? 0 };
+      const targets = await nutritionTargetsOn(ctx.tx, day);
+      const target = targets.target;
+      missing = targets.missing;
+      days.push({
+        date: day,
+        mealsLogged: row?.meals ?? 0,
+        entries: row?.entries ?? 0,
+        logged: dayTotals(eaten),
+        target:
+          target === undefined
+            ? null
+            : dayTotals({
+                kcal: target.totalKcal,
+                protein: target.proteinG,
+                carbs: target.carbsG,
+                fat: target.fatG,
+              }),
+        left:
+          target === undefined
+            ? null
+            : dayTotals({
+                kcal: target.totalKcal - eaten.kcal,
+                protein: target.proteinG - eaten.protein,
+                carbs: target.carbsG - eaten.carbs,
+                fat: target.fatG - eaten.fat,
+              }),
+      });
+    }
+    const mean = (key: 'kcal' | 'protein' | 'carbs' | 'fat') =>
+      logged.reduce((sum, day) => sum + day[key], 0) / logged.length;
+    return {
+      days,
+      missingForTarget: missing,
+      averageOfLoggedDays:
+        logged.length === 0
+          ? null
+          : {
+              days: logged.length,
+              ...dayTotals({ kcal: mean('kcal'), protein: mean('protein'), carbs: mean('carbs'), fat: mean('fat') }),
+            },
+    };
   },
 });
 
@@ -270,9 +339,9 @@ const listRecipes = defineTool({
     const { rows } = await ctx.tx.execute<{ row: SyncRow }>(
       sql`select to_jsonb(t) as row from app.recipes t
           where t.deleted_at is null and strpos(lower(t.name), lower(${input.query ?? ''})) > 0
-          order by lower(t.name), t.id limit ${RECIPE_RESULTS}`,
+          order by lower(t.name), t.id limit ${RECIPE_RESULTS + 1}`,
     );
-    const recipes: unknown[] = [];
+    const recipes: object[] = [];
     for (const { row } of rows) {
       const r = await presentRecipe(ctx.tx, row);
       recipes.push({
@@ -283,7 +352,8 @@ const listRecipes = defineTool({
         nutrients: macros(r.nutrients),
       });
     }
-    return { recipes };
+    const { items, truncated } = bounded(recipes, RECIPE_RESULTS);
+    return { recipes: items, truncated };
   },
 });
 
@@ -308,10 +378,9 @@ const listDishesTool = defineTool({
   input: z.object({ leftoversOnly: z.boolean().optional().describe('Only dishes with something left') }),
   run: async (ctx, input) => {
     const dishes = await listDishes(ctx.tx, input.leftoversOnly === true ? sql`not t.finished` : sql`true`);
-    return {
-      dishes: dishes
+    const { items, truncated } = bounded(
+      dishes
         .filter((d) => input.leftoversOnly !== true || d.remainingFraction > 0)
-        .slice(0, DISH_RESULTS)
         .map((d) => ({
           id: d.id,
           name: d.name,
@@ -322,14 +391,16 @@ const listDishesTool = defineTool({
           finished: d.finished,
           remainingFraction: d.remainingFraction,
         })),
-    };
+      DISH_RESULTS,
+    );
+    return { dishes: items, truncated };
   },
 });
 
 const getDish = defineTool({
   name: 'get_dish',
   description:
-    'One dish with its ingredients (with their indexes), totals, share left and the diary entries that ate from it.',
+    'One dish with its ingredients (with their indexes), totals, share left and the latest diary entries that ate from it.',
   consent: 'ai_nutrition',
   input: z.object({ id }),
   run: async (ctx, input) => {
@@ -338,13 +409,15 @@ const getDish = defineTool({
     );
     if (rows[0] === undefined) throw new ToolInputError('No such dish');
     const dish = await presentDish(ctx.tx, rows[0].row);
+    const portions = bounded((await dishPortions(ctx.tx, dish.id)).toReversed(), ENTRY_RESULTS);
     return {
       ...recipeView(dish),
       recipeId: dish.recipeId,
       cookedOn: dish.cookedOn,
       finished: dish.finished,
       remainingFraction: dish.remainingFraction,
-      portions: await dishPortions(ctx.tx, dish.id),
+      portions: portions.items,
+      truncated: portions.truncated,
     };
   },
 });
@@ -355,7 +428,7 @@ async function logEntry(ctx: ToolContext, entry: DiaryEntryData) {
   const row = await createRow(ctx, diaryEntryEntity, entry);
   const card = await mealCard(ctx.tx, 'created', entry, [row.id]);
   ctx.change({ card, rows: [changedRow('diary_entry', row)] });
-  return card;
+  return changeSummary(card);
 }
 
 const logFood = defineTool({
@@ -463,7 +536,7 @@ const updateDiaryEntry = defineTool({
     const row = await replaceRow(ctx, diaryEntryEntity, input.id, next);
     const card = await mealCard(ctx.tx, 'updated', next, [row.id]);
     ctx.change({ card, rows: [changedRow('diary_entry', row, before)] });
-    return card;
+    return changeSummary(card);
   },
 });
 
@@ -481,7 +554,7 @@ const deleteDiaryEntry = defineTool({
     ))!;
     const card = await mealCard(ctx.tx, 'deleted', entry, [], [entry]);
     ctx.change({ card, rows: [changedRow('diary_entry', row, before)] });
-    return card;
+    return changeSummary(card);
   },
 });
 
@@ -528,7 +601,7 @@ const logDishPortion = defineTool({
       card,
       rows: [{ entity: 'diary_entry', id: entry.id, before: null, from: null, version: entry.version }],
     });
-    return card;
+    return changeSummary(card);
   },
 });
 
@@ -554,7 +627,7 @@ const createRecipe = defineTool({
     const row = await createRow(ctx, recipeEntity, data);
     const card = recipeCard('created', await presentRecipe(ctx.tx, row));
     ctx.change({ card, rows: [changedRow('recipe', row)] });
-    return card;
+    return changeSummary(card);
   },
 });
 
@@ -584,7 +657,7 @@ const updateRecipe = defineTool({
     const row = await replaceRow(ctx, recipeEntity, input.id, data);
     const card = recipeCard('updated', await presentRecipe(ctx.tx, row));
     ctx.change({ card, rows: [changedRow('recipe', row, before)] });
-    return card;
+    return changeSummary(card);
   },
 });
 
@@ -592,7 +665,7 @@ async function createDish(ctx: ToolContext, data: DishData) {
   const row = await createRow(ctx, dishEntity, data);
   const card = await dishCard(ctx.tx, 'created', dishView(row, 0));
   ctx.change({ card, rows: [changedRow('dish', row)] });
-  return card;
+  return changeSummary(card);
 }
 
 const cookRecipe = defineTool({
@@ -678,7 +751,7 @@ const updateDish = defineTool({
     const row = await replaceRow(ctx, dishEntity, input.id, data);
     const card = await dishCard(ctx.tx, 'updated', await presentDish(ctx.tx, row));
     ctx.change({ card, rows: [changedRow('dish', row, before)] });
-    return card;
+    return changeSummary(card);
   },
 });
 
@@ -689,6 +762,7 @@ const notFound = (what: string) => (error: unknown) => {
 
 export const NUTRITION_TOOLS: readonly CoachTool[] = [
   getDiaryDay,
+  getNutritionDays,
   searchFoods,
   listRecipes,
   getRecipe,
