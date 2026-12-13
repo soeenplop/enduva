@@ -3053,25 +3053,33 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/AiRecognitionCreate/id`.
             public var id: Swift.String?
+            /// The client reads dishes: the recognition then carries `dishes`, and a dish’s ingredients are separate `items`. Without it a dish is one item (its eaten share), as before, so older builds keep decoding the recognition
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionCreate/dishes`.
+            public var dishes: Swift.Bool?
             /// Creates a new `AiRecognitionCreate`.
             ///
             /// - Parameters:
             ///   - text: What was eaten, in the user’s words; with a photo, a hint
             ///   - photo: A photo will be uploaded: the response carries its URL
             ///   - id: Chosen by the client, so a retry after a lost response gets the same recognition back (with a new upload URL while it awaits the photo) instead of creating another. A replay costs no quota; the same id with another body is `already_exists`
+            ///   - dishes: The client reads dishes: the recognition then carries `dishes`, and a dish’s ingredients are separate `items`. Without it a dish is one item (its eaten share), as before, so older builds keep decoding the recognition
             public init(
                 text: Swift.String? = nil,
                 photo: Swift.Bool? = nil,
-                id: Swift.String? = nil
+                id: Swift.String? = nil,
+                dishes: Swift.Bool? = nil
             ) {
                 self.text = text
                 self.photo = photo
                 self.id = id
+                self.dishes = dishes
             }
             public enum CodingKeys: String, CodingKey {
                 case text
                 case photo
                 case id
+                case dishes
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -3087,10 +3095,15 @@ extension Components {
                     Swift.String.self,
                     forKey: .id
                 )
+                self.dishes = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .dishes
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "text",
                     "photo",
-                    "id"
+                    "id",
+                    "dishes"
                 ])
             }
         }
@@ -10298,6 +10311,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/AiRecognition/items`.
             public var items: [Components.Schemas.AiRecognitionItem]
+            /// Only for a recognition created with `dishes: true`: the dishes of the current estimate, each grouping some of `items`. Items in no dish are plain foods. Empty while pending or when the meal is no dish
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognition/dishes`.
+            public var dishes: [Components.Schemas.AiRecognitionDish]?
             /// Clarifying questions of the first estimate
             ///
             /// - Remark: Generated from `#/components/schemas/AiRecognition/questions`.
@@ -10347,6 +10364,7 @@ extension Components {
             ///   - source: The diary entry source of its items
             ///   - text: The description it was made from
             ///   - items: The current estimate: the refined items once the answers are worked in, otherwise the first ones
+            ///   - dishes: Only for a recognition created with `dishes: true`: the dishes of the current estimate, each grouping some of `items`. Items in no dish are plain foods. Empty while pending or when the meal is no dish
             ///   - questions: Clarifying questions of the first estimate
             ///   - answers: The user’s answers, once given; empty before
             ///   - refined: `items` include the answers
@@ -10363,6 +10381,7 @@ extension Components {
                 source: Components.Schemas.AiRecognition.sourcePayload,
                 text: Swift.String? = nil,
                 items: [Components.Schemas.AiRecognitionItem],
+                dishes: [Components.Schemas.AiRecognitionDish]? = nil,
                 questions: [Components.Schemas.AiRecognitionQuestion],
                 answers: [Components.Schemas.AiRecognitionAnswerOutput],
                 refined: Swift.Bool,
@@ -10379,6 +10398,7 @@ extension Components {
                 self.source = source
                 self.text = text
                 self.items = items
+                self.dishes = dishes
                 self.questions = questions
                 self.answers = answers
                 self.refined = refined
@@ -10396,6 +10416,7 @@ extension Components {
                 case source
                 case text
                 case items
+                case dishes
                 case questions
                 case answers
                 case refined
@@ -10564,6 +10585,51 @@ extension Components {
                 case protein
                 case carbohydrate
                 case fat
+            }
+        }
+        /// A dish of the meal: a name and its ingredients
+        ///
+        /// - Remark: Generated from `#/components/schemas/AiRecognitionDish`.
+        public struct AiRecognitionDish: Codable, Hashable, Sendable {
+            /// Stable within the recognition’s current dishes
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionDish/id`.
+            public var id: Swift.String
+            /// In the user’s language
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionDish/name`.
+            public var name: Swift.String
+            /// The share of the dish the user ate, if the input says so (e.g. 0.5 for "half"); `null`: not said, the whole dish
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionDish/eatenFraction`.
+            public var eatenFraction: Swift.Double?
+            /// Its ingredients, ids of `items`, in order. Their `grams` and `nutrients` are the whole dish’s
+            ///
+            /// - Remark: Generated from `#/components/schemas/AiRecognitionDish/itemIds`.
+            public var itemIds: [Swift.String]
+            /// Creates a new `AiRecognitionDish`.
+            ///
+            /// - Parameters:
+            ///   - id: Stable within the recognition’s current dishes
+            ///   - name: In the user’s language
+            ///   - eatenFraction: The share of the dish the user ate, if the input says so (e.g. 0.5 for "half"); `null`: not said, the whole dish
+            ///   - itemIds: Its ingredients, ids of `items`, in order. Their `grams` and `nutrients` are the whole dish’s
+            public init(
+                id: Swift.String,
+                name: Swift.String,
+                eatenFraction: Swift.Double? = nil,
+                itemIds: [Swift.String]
+            ) {
+                self.id = id
+                self.name = name
+                self.eatenFraction = eatenFraction
+                self.itemIds = itemIds
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case name
+                case eatenFraction
+                case itemIds
             }
         }
         /// - Remark: Generated from `#/components/schemas/AiRecognitionQuestion`.

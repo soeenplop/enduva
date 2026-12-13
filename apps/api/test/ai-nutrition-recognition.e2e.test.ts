@@ -207,7 +207,7 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
 
     expect((await work(user, created.id, 'nutrition-recognition-de')).outcome).toBe('ready');
     const first = await view(user, created.id);
-    expect(first).toMatchObject({ status: 'ready', locale: 'de', prompt: 'nutrition-recognition@1', refined: false });
+    expect(first).toMatchObject({ status: 'ready', locale: 'de', prompt: 'nutrition-recognition@2', refined: false });
     expect(first.answerable).toBe(true);
     const cheese = first.questions.find((question) => /Käse/.test(question.text))!;
     expect(cheese.options).toContain('Viel Käse');
@@ -228,7 +228,7 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
       status: 'ready',
       refined: true,
       answerable: false,
-      prompt: 'nutrition-refinement@1',
+      prompt: 'nutrition-refinement@2',
     });
     expect(refined.answers).toHaveLength(2);
     const grams = (items: { grams: number }[]) => items.reduce((sum, item) => sum + item.grams, 0);
@@ -248,9 +248,78 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
       sql`select feature, prompt from app.ai_usage where user_id = ${user.userId} order by created_at`,
     );
     expect(usage.rows).toEqual([
-      { feature: 'nutrition_recognition', prompt: 'nutrition-recognition@1' },
-      { feature: 'nutrition_recognition', prompt: 'nutrition-refinement@1' },
+      { feature: 'nutrition_recognition', prompt: 'nutrition-recognition@2' },
+      { feature: 'nutrition_recognition', prompt: 'nutrition-refinement@2' },
     ]);
+  });
+
+  it('groups dishes for a client that reads them, and refines them with the answers (#612)', async () => {
+    const user = await newUser('health_data', 'ai_nutrition');
+    await admin.execute(sql`update app.profiles set locale = 'en' where user_id = ${user.userId}`);
+    const res = await create(user, { text: 'Tomato soup as a starter, then chicken curry with rice', dishes: true });
+    expect(res.status).toBe(201);
+    const created = AiRecognitionUpload.parse(res.body).recognition;
+    expect(created).toMatchObject({ status: 'pending', items: [], dishes: [] });
+
+    expect((await work(user, created.id, 'nutrition-recognition-two-dishes-en')).outcome).toBe('ready');
+    const first = await view(user, created.id);
+    expect(first.dishes!.map((dish) => [dish.name, dish.itemIds.length])).toEqual([
+      ['Tomato soup', 3],
+      ['Chicken curry with rice', 4],
+    ]);
+    const ids = new Set(first.items.map((item) => item.id));
+    expect(first.dishes!.flatMap((dish) => dish.itemIds).every((id) => ids.has(id))).toBe(true);
+    for (const item of first.items) expect(item.matches.length).toBeGreaterThan(0);
+
+    const [question] = first.questions;
+    expect((await answer(user, created.id, [{ questionId: question!.id, answer: 'Large' }])).status).toBe(202);
+    expect((await work(user, created.id, 'nutrition-refinement-two-dishes-en')).outcome).toBe('ready');
+    const refined = await view(user, created.id);
+    expect(refined).toMatchObject({ refined: true, prompt: 'nutrition-refinement@2' });
+    const curry = refined.dishes!.find((dish) => dish.name === 'Chicken curry with rice')!;
+    const rice = refined.items.find((item) => curry.itemIds.includes(item.id) && /rice/.test(item.name))!;
+    expect(rice.grams).toBe(300);
+  });
+
+  it('refines a client without dishes from the ingredients, still one item per dish (#612)', async () => {
+    const user = await newUser('health_data', 'ai_nutrition');
+    await admin.execute(sql`update app.profiles set locale = 'en' where user_id = ${user.userId}`);
+    const created = await createText(user, 'Tomato soup as a starter, then chicken curry with rice');
+    expect((await work(user, created.id, 'nutrition-recognition-two-dishes-en')).outcome).toBe('ready');
+    const first = await get(user, created.id);
+    expect(first.body).not.toHaveProperty('dishes');
+    expect(AiRecognition.parse(first.body).items.map((item) => [item.name, item.grams])).toEqual([
+      ['Tomato soup', 430],
+      ['Chicken curry with rice', 470],
+    ]);
+    const [question] = AiRecognition.parse(first.body).questions;
+    expect((await answer(user, created.id, [{ questionId: question!.id, answer: 'Large' }])).status).toBe(202);
+    // The recording holds the grouped first estimate as the refinement's input: a request without it is refused.
+    expect((await work(user, created.id, 'nutrition-refinement-two-dishes-en')).outcome).toBe('ready');
+    const refined = await get(user, created.id);
+    expect(refined.body).not.toHaveProperty('dishes');
+    expect(AiRecognition.parse(refined.body).items.map((item) => [item.name, item.grams])).toEqual([
+      ['Tomato soup', 430],
+      ['Chicken curry with rice', 620],
+    ]);
+  });
+
+  it('gives a client without dishes each dish as one item, and no `dishes` (#612)', async () => {
+    const user = await newUser('health_data', 'ai_nutrition');
+    const created = await createText(user, 'Chili con Carne mit einem Brötchen und einer Cola');
+    expect((await work(user, created.id, 'nutrition-recognition-dish-items-de')).outcome).toBe('ready');
+    const res = await get(user, created.id);
+    expect(res.body).not.toHaveProperty('dishes');
+    const recognition = AiRecognition.parse(res.body);
+    expect(recognition.items.map((item) => [item.name, item.grams])).toEqual([
+      ['Chili con Carne', 420],
+      ['Brötchen', 60],
+      ['Cola', 330],
+    ]);
+    // A retry under the same id must ask for the same shape.
+    const id = crypto.randomUUID();
+    expect((await create(user, { id, text: 'Chili', dishes: true })).status).toBe(201);
+    expect(Problem.parse((await create(user, { id, text: 'Chili' })).body).code).toBe('already_exists');
   });
 
   it('refuses answers to unknown or repeated questions', async () => {

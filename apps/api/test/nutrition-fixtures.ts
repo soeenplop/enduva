@@ -44,6 +44,7 @@ export const AUFLAUF: Record<'de' | 'en', RecognitionInput> = {
 export const AUFLAUF_REFINEMENT: Record<'de' | 'en', RefinementInput> = {
   de: {
     text: 'Auflauf mit Salat',
+    dishes: [],
     items: [
       { name: 'Nudelauflauf', grams: 350 },
       { name: 'Gemischter Salat', grams: 100 },
@@ -56,6 +57,7 @@ export const AUFLAUF_REFINEMENT: Record<'de' | 'en', RefinementInput> = {
   },
   en: {
     text: 'Pasta bake with salad',
+    dishes: [],
     items: [
       { name: 'Pasta bake', grams: 350 },
       { name: 'Mixed salad', grams: 100 },
@@ -66,4 +68,49 @@ export const AUFLAUF_REFINEMENT: Record<'de' | 'en', RefinementInput> = {
       { question: 'How big was the portion of pasta bake?', answer: 'Large plate' },
     ],
   },
+};
+
+/** Dishes (#612): the descriptions of the dish recordings, by recording name. */
+export const DISH_INPUTS = {
+  'nutrition-recognition-dish-de': {
+    locale: 'de',
+    input: { text: 'Spaghetti Bolognese, ich habe die Hälfte gegessen', photo: null },
+  },
+  'nutrition-recognition-two-dishes-en': {
+    locale: 'en',
+    input: { text: 'Tomato soup as a starter, then chicken curry with rice', photo: null },
+  },
+  'nutrition-recognition-dish-items-de': {
+    locale: 'de',
+    input: { text: 'Chili con Carne mit einem Brötchen und einer Cola', photo: null },
+  },
+  'nutrition-recognition-plain-en': { locale: 'en', input: { text: 'Two apples and a natural yoghurt', photo: null } },
+} as const satisfies Record<string, { locale: 'de' | 'en'; input: RecognitionInput }>;
+
+/** The two dishes' first estimate as the refinement sees it, and the answer given (a large bowl of curry). */
+export const TWO_DISHES_REFINEMENT: RefinementInput = {
+  text: 'Tomato soup as a starter, then chicken curry with rice',
+  dishes: [
+    {
+      name: 'Tomato soup',
+      eatenFraction: null,
+      ingredients: [
+        { name: 'Tomatoes, canned', grams: 250 },
+        { name: 'Vegetable stock', grams: 150 },
+        { name: 'Cream', grams: 30 },
+      ],
+    },
+    {
+      name: 'Chicken curry with rice',
+      eatenFraction: null,
+      ingredients: [
+        { name: 'Chicken breast, cooked', grams: 150 },
+        { name: 'Coconut milk', grams: 100 },
+        { name: 'Curry paste', grams: 20 },
+        { name: 'Basmati rice, cooked', grams: 200 },
+      ],
+    },
+  ],
+  items: [],
+  answers: [{ question: 'How big was the bowl of curry?', answer: 'Large' }],
 };
