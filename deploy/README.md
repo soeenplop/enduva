@@ -71,7 +71,7 @@ That job is the only one with `packages: write`. The digest is printed in the jo
 Against the **local** Supabase stack only (`pnpm --filter @enduva/db db:start`), never the hosted project:
 
 ```sh
-docker compose -f deploy/compose.yaml up --build --wait
+AUTH_SECRET_KEY="$(supabase status -o json | jq -r .SECRET_KEY)" docker compose -f deploy/compose.yaml up --build --wait
 ```
 
 | Service | URL |
