@@ -1,5 +1,7 @@
+import { signOutSession } from '@enduva/api-client';
 import { createServerFn } from '@tanstack/react-start';
 import * as z from 'zod';
+import { api } from '../api/client.server';
 import { turnstileSiteKey } from '../config.server';
 import { captureServerError } from '../error-tracking/server';
 import { getLocale } from '../paraglide/runtime.js';
@@ -134,6 +136,18 @@ export const startOAuthSignIn = createServerFn({ method: 'POST' })
   .validator(z.object({ provider: z.enum(['google', 'apple']), redirect: z.string().max(2048) }))
   .handler(({ data }) => ({ url: beginOAuth(data.provider, data.redirect) }));
 
+/** Ends the session through our API (`POST /v1/me/sign-out`). Never throws: false if the API didn't confirm it. */
+async function endSessionAtApi(accessToken: string): Promise<boolean> {
+  try {
+    const res = await signOutSession(api(accessToken));
+    if (res.status === 204) return true;
+    console.error('POST /v1/me/sign-out failed', res.status);
+  } catch (error) {
+    console.error('POST /v1/me/sign-out failed', error);
+  }
+  return false;
+}
+
 /**
  * Signs out locally even when Auth can't confirm revocation. In that case the server-side session may remain
  * active beyond the expiry of its current access token.
@@ -145,12 +159,16 @@ export const signOut = createServerFn({ method: 'POST' })
     if (!(await hasLogin())) return { ok: true, revoked: !(await endedLocally()) };
     let revoked = false;
     if (context.session !== null) {
+      // Our API first: it refuses the session at once (its Auth check is cached) and then ends it at Auth itself, so
+      // the Auth logout below may find the session gone already.
+      const ended = await endSessionAtApi(context.session.accessToken);
       try {
         const result = await gotrue.signOut(context.session.accessToken);
-        revoked = result.ok;
-        if (!result.ok) console.error('Auth logout failed', result.status, result.code);
+        revoked = result.ok || ended;
+        if (!result.ok && !ended) console.error('Auth logout failed', result.status, result.code);
       } catch (error) {
-        console.error('Auth logout failed', error);
+        revoked = ended;
+        if (!ended) console.error('Auth logout failed', error);
       }
     } else console.error('Auth logout skipped: the session could not be refreshed');
     await endSession(revoked);

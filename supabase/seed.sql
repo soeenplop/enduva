@@ -107,6 +107,12 @@ values
   ('0000000a-0000-4000-8000-00000000000a', 'iphone', 'iPhone A', '0000000a-0000-4000-8000-0000000000a1'),
   ('0000000b-0000-4000-8000-00000000000b', 'watch', 'Watch B', '0000000b-0000-4000-8000-0000000000b1');
 
+-- Sessions the API ended itself (ADR-0010): not sessions the seeded users sign in with.
+insert into app.ended_sessions (session_id, user_id)
+values
+  ('0000000a-0000-4000-8000-0000000000e1', '0000000a-0000-4000-8000-00000000000a'),
+  ('0000000b-0000-4000-8000-0000000000e1', '0000000b-0000-4000-8000-00000000000b');
+
 -- Watch link codes (ADR-0005): hashes of codes that were never issued, so no code redeems them.
 insert into app.device_links (user_id, auth_session_id, code_hash)
 values

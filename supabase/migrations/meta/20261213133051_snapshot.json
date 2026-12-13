@@ -58,6 +58,32 @@
       },
       "isRLSEnabled": false
     },
+    "app.account_suspensions": {
+      "name": "account_suspensions",
+      "schema": "app",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "suspended_at": {
+          "name": "suspended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "app.activities": {
       "name": "activities",
       "schema": "app",
@@ -1418,6 +1444,37 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "app.auth_cutoff": {
+      "name": "auth_cutoff",
+      "schema": "app",
+      "columns": {
+        "singleton": {
+          "name": "singleton",
+          "type": "boolean",
+          "primaryKey": true,
+          "notNull": true,
+          "default": true
+        },
+        "issued_after": {
+          "name": "issued_after",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "auth_cutoff_singleton_check": {
+          "name": "auth_cutoff_singleton_check",
+          "value": "\"app\".\"auth_cutoff\".\"singleton\""
+        }
+      },
+      "isRLSEnabled": false
+    },
     "app.bls_foods": {
       "name": "bls_foods",
       "schema": "app",
@@ -2583,6 +2640,124 @@
       },
       "isRLSEnabled": false
     },
+    "app.device_session_secrets": {
+      "name": "device_session_secrets",
+      "schema": "app",
+      "columns": {
+        "device_id": {
+          "name": "device_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "auth_session_id": {
+          "name": "auth_session_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "refresh_token_ciphertext": {
+          "name": "refresh_token_ciphertext",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_requested_at": {
+          "name": "end_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "device_session_secrets_user_id_idx": {
+          "name": "device_session_secrets_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "device_session_secrets_end_requested_idx": {
+          "name": "device_session_secrets_end_requested_idx",
+          "columns": [
+            {
+              "expression": "end_requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"app\".\"device_session_secrets\".\"end_requested_at\" is not null",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "device_session_secrets_device_id_devices_id_fk": {
+          "name": "device_session_secrets_device_id_devices_id_fk",
+          "tableFrom": "device_session_secrets",
+          "columnsFrom": [
+            "device_id"
+          ],
+          "tableTo": "devices",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "device_session_secrets_user_id_profiles_user_id_fk": {
+          "name": "device_session_secrets_user_id_profiles_user_id_fk",
+          "tableFrom": "device_session_secrets",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "profiles",
+          "schemaTo": "app",
+          "columnsTo": [
+            "user_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "app.devices": {
       "name": "devices",
       "schema": "app",
@@ -3171,6 +3346,69 @@
           "value": "\"app\".\"dishes\".\"total_grams\" > 0 and \"app\".\"dishes\".\"total_grams\" <= 50000"
         }
       },
+      "isRLSEnabled": false
+    },
+    "app.ended_sessions": {
+      "name": "ended_sessions",
+      "schema": "app",
+      "columns": {
+        "session_id": {
+          "name": "session_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ended_sessions_user_id_idx": {
+          "name": "ended_sessions_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "ended_sessions_user_id_profiles_user_id_fk": {
+          "name": "ended_sessions_user_id_profiles_user_id_fk",
+          "tableFrom": "ended_sessions",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "profiles",
+          "schemaTo": "app",
+          "columnsTo": [
+            "user_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "app.entitlements": {

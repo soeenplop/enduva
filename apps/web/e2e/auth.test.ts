@@ -247,6 +247,18 @@ const revokeAtAuth = (user: User) =>
     method: 'POST',
     headers: { apikey: stack!.publishableKey, authorization: `Bearer ${user.accessToken}` },
   });
+/**
+ * The session signs out elsewhere, as a client does: through our API first (`POST /v1/me/sign-out`, refused at once),
+ * then at Auth. A sign-out only at Auth reaches the API within its 30-second session cache (ADR-0010).
+ */
+const revokeSession = async (user: User) => {
+  const res = await fetch(`${apiUrl}/v1/me/sign-out`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${user.accessToken}` },
+  });
+  expect(res.status).toBe(204);
+  await revokeAtAuth(user);
+};
 const encodeSession = (user: User) =>
   Buffer.from(JSON.stringify([user.accessToken, user.refreshToken, user.expiresAt])).toString('base64url');
 
@@ -362,7 +374,7 @@ describe.skipIf(stack === undefined)('account boundaries', () => {
     await page.goto(origin);
     await page.waitForLoadState('networkidle');
     // Signed out elsewhere: the token is still unexpired, but its session is gone.
-    await revokeAtAuth(user);
+    await revokeSession(user);
     await page.getByRole('link', { name: 'Account & privacy' }).click();
     await page.waitForURL(`${origin}/sign-in?redirect=%2Fprofile`);
     await page.getByRole('heading', { name: 'Sign in' }).waitFor();
@@ -570,7 +582,7 @@ describe.skipIf(stack === undefined)('session loss and failures', () => {
     await page.getByText(user.email).waitFor();
     await page.getByRole('navigation', { name: 'App' }).getByRole('link', { name: 'Today' }).click();
     await page.waitForURL(`${origin}/`);
-    await revokeAtAuth(user);
+    await revokeSession(user);
     await page.getByRole('link', { name: 'Account & privacy' }).click();
     await page.waitForURL(`${origin}/sign-in?redirect=%2Fprofile`);
     await page.getByRole('heading', { name: 'Sign in' }).waitFor();

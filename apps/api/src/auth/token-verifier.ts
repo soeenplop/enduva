@@ -14,12 +14,17 @@ const MAX_TOKEN_LENGTH = 8192;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * The verified claims the API keeps: the user, the role and the session, which drives the per-request session check.
- * The rest of the token (email, metadata) is dropped.
+ * The verified claims the API keeps: the user, the role, the session, which drives the per-request session check, and
+ * the token's issue and expiry times (the restore cutoff and the session check's cache). The rest of the token (email,
+ * metadata) is dropped.
  */
 export interface AccessClaims extends VerifiedClaims {
   readonly session_id: string;
+  readonly iat: number;
+  readonly exp: number;
 }
+
+const NIL_UUID = '00000000-0000-0000-0000-000000000000';
 
 /** The token is not acceptable (401). Deliberately carries no reason: it never reaches the client or the logs. */
 export class InvalidTokenError extends Error {
@@ -46,8 +51,8 @@ const keySetFailures = new Set(['ERR_JOSE_GENERIC', 'ERR_JWKS_TIMEOUT', 'ERR_JWK
 /**
  * Verifies Supabase access tokens (02-architecture → Authentication): signature against the JWKS with exactly one
  * asymmetric algorithm (never HS256 or `none`), the exact `iss`, `aud = authenticated`, `role = authenticated`, a
- * valid `exp` and an `iat` that isn't in the future (both with small skew), a UUID `sub` and `session_id`, and no
- * anonymous user. Only then is `sub` trusted.
+ * valid `exp` and an `iat` that isn't in the future (both with small skew), a UUID `sub` and a non-nil UUID
+ * `session_id`, and no anonymous user. Only then is `sub` trusted.
  */
 export class TokenVerifier {
   private readonly now: () => number;
@@ -73,7 +78,7 @@ export class TokenVerifier {
       if (!(error instanceof errors.JOSEError) || keySetFailures.has(error.code)) throw new AuthUnavailableError();
       throw new InvalidTokenError();
     }
-    const { sub, role, session_id: sessionId, iat, is_anonymous: anonymous, aud } = payload;
+    const { sub, role, session_id: sessionId, iat, exp, is_anonymous: anonymous, aud } = payload;
     const valid =
       // jose's `audience` accepts any list that contains it; Supabase issues exactly the string.
       aud === 'authenticated' &&
@@ -82,11 +87,13 @@ export class TokenVerifier {
       role === 'authenticated' &&
       typeof sessionId === 'string' &&
       uuidPattern.test(sessionId) &&
+      sessionId !== NIL_UUID &&
       typeof iat === 'number' &&
+      typeof exp === 'number' &&
       iat <= this.now() + CLOCK_SKEW_SECONDS &&
       (anonymous === undefined || anonymous === false);
     if (!valid) throw new InvalidTokenError();
     // Only what the API and the database need: no email, phone or metadata travels further.
-    return { sub, role, session_id: sessionId };
+    return { sub, role, session_id: sessionId, iat, exp };
   }
 }

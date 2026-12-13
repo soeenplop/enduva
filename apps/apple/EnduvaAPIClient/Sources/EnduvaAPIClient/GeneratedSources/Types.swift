@@ -52,6 +52,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/me/apple`.
     /// - Remark: Generated from `#/paths//v1/me/apple/get(getAppleStatus)`.
     func getAppleStatus(_ input: Operations.getAppleStatus.Input) async throws -> Operations.getAppleStatus.Output
+    /// End this session (sign-out)
+    ///
+    /// Called by a client when it signs out, before its Auth logout: the requesting session is ended at once, so none of its tokens are accepted any more, and then at Auth. The account’s other sessions and devices stay signed in.
+    ///
+    /// - Remark: HTTP `POST /v1/me/sign-out`.
+    /// - Remark: Generated from `#/paths//v1/me/sign-out/post(signOutSession)`.
+    func signOutSession(_ input: Operations.signOutSession.Input) async throws -> Operations.signOutSession.Output
     /// Hand the server an Apple authorization code or refresh token
     ///
     /// The server redeems or checks it with Apple under the client ID of `client` and keeps the refresh token, encrypted, so that deleting the account revokes the Apple authorization. Replaces an earlier token of the same client. The token must belong to the Apple ID the account signs in with.
@@ -1033,6 +1040,15 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//v1/me/apple/get(getAppleStatus)`.
     public func getAppleStatus(headers: Operations.getAppleStatus.Input.Headers = .init()) async throws -> Operations.getAppleStatus.Output {
         try await getAppleStatus(Operations.getAppleStatus.Input(headers: headers))
+    }
+    /// End this session (sign-out)
+    ///
+    /// Called by a client when it signs out, before its Auth logout: the requesting session is ended at once, so none of its tokens are accepted any more, and then at Auth. The account’s other sessions and devices stay signed in.
+    ///
+    /// - Remark: HTTP `POST /v1/me/sign-out`.
+    /// - Remark: Generated from `#/paths//v1/me/sign-out/post(signOutSession)`.
+    public func signOutSession(headers: Operations.signOutSession.Input.Headers = .init()) async throws -> Operations.signOutSession.Output {
+        try await signOutSession(Operations.signOutSession.Input(headers: headers))
     }
     /// Hand the server an Apple authorization code or refresh token
     ///
