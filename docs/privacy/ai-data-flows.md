@@ -172,7 +172,8 @@ room, end as `failed` without the retry.
 
 - **Consent:** `health_data` + `ai_coach` for training and body data. Nutrition data additionally needs `ai_nutrition`:
   the diary, foods, recipes, dishes and nutrition targets (their tools are not offered without it, and the model is told
-  so) and, in the overview, the nutrition, active-energy and medication blocks and the weight goal (left out without it).
+  so) and, in the overview, the nutrition, active-energy and medication blocks and the weight goal, and the energy of
+  an activity or workout (left out without it).
 - **When:** only when the user sends a message (`POST /v1/ai/coach/messages`), within the daily AI quota (each model
   call of a turn counts) and at most 10 messages per minute per client IP. Synchronous, through the same gate, which
   holds the consents until the turn ends.
@@ -199,12 +200,13 @@ room, end as `failed` without the retry.
     completed it).
   - **Nutrition (only with `ai_nutrition`):** per day, for at most 31 days: energy, protein, carbohydrate and fat logged,
     the target and what is left, number of meals and entries, and which data the target lacks; up to 50 diary entries of
-    a day (food names, amounts, macros); catalog and custom food matches; recipes and dishes with their ingredients, and
+    a day (food names, amounts, macros); catalog and custom food matches (name, **brand**, data source and its food id); recipes and dishes with their ingredients, and
     up to 50 portions of a dish.
 - **Size:** every list is capped by number and at about 12,000 characters (the overview at 24,000) and says when it was
   cut. A change the coach made returns a short summary to the model, not the card (#622). At most 16 tool calls per turn.
 - **Not sent:** notes and descriptions of activities, workouts, exercises, routines and planned sessions; routes,
-  locations and start coordinates; start times and time zones; devices, sources and external IDs; a custom
+  locations and start coordinates; start times and time zones; devices, sources and external IDs of activities,
+  workouts and body data; a custom
   medication's name; routine folders; sharing state; and any account or profile data. Titles and names are the user's own
   words: they are sent so the coach can name what the user means, whatever the user wrote in them.
 - **Stored:** `app.coach_messages` (the thread, with the prompt version, model and the names of the tools called) and

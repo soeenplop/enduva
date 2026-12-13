@@ -1,5 +1,5 @@
 // The coach's endurance tools (#629, ADR-0011): the user's activities. Read only; they need no consent besides the
-// chat's own. The title is sent, so the user recognises the activity; never its notes, route, places, start time,
+// chat's own, but a session's energy is active energy, so it needs `ai_nutrition`. The title is sent, so the user recognises the activity; never its notes, route, places, start time,
 // device or source (docs/privacy/ai-data-flows.md).
 import { ActivitySport } from '@enduva/contracts';
 import { HUNDRED_METRES_M, KILOMETRE_M, speedMps, speedToPace } from '@enduva/domain';
@@ -90,7 +90,7 @@ const listActivities = defineTool({
         ),
         elevationGainM: round(row.elevation_gain_m, 0),
         avgHeartRate: round(row.avg_heart_rate, 0),
-        energyKcal: round(row.energy_kcal, 0),
+        ...(ctx.nutrition ? { energyKcal: round(row.energy_kcal, 0) } : {}),
         rpe: row.rpe,
         load: round(row.load, 1),
       })),
@@ -120,7 +120,7 @@ const getActivity = defineTool({
       localDate: row.local_date,
       maxHeartRate: row.max_heart_rate,
     });
-    const { avgSpeedMps, deviceLaps, kmSplits, ...session } = sessionContext(row, facts);
+    const { avgSpeedMps, deviceLaps, kmSplits, energyKcal, ...session } = sessionContext(row, facts);
     const laps = (list: readonly SessionLap[]) =>
       list.map(({ avgSpeedMps: mps, ...lap }) => ({ ...lap, ...speed(row.sport, mps) }));
     const kinds = (kind: string) => row.laps.filter((l) => l.kind === kind).length;
@@ -133,6 +133,7 @@ const getActivity = defineTool({
       date: row.local_date,
       title: row.title,
       ...session,
+      ...(ctx.nutrition ? { energyKcal } : {}),
       ...speed(row.sport, avgSpeedMps),
       ...(deviceLaps === undefined ? {} : { deviceLaps: laps(deviceLaps) }),
       ...(kmSplits === undefined ? {} : { kmSplits: laps(kmSplits) }),

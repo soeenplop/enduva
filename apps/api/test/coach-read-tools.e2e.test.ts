@@ -135,6 +135,7 @@ describe.skipIf(auth === undefined)('coach read tools (e2e, local Supabase)', ()
           source: 'web',
           recordingMode: 'none',
           healthkitSaveOwner: 'none',
+          energyKcal: 417,
           rpe: 8,
         },
       },
@@ -185,6 +186,7 @@ describe.skipIf(auth === undefined)('coach read tools (e2e, local Supabase)', ()
           distanceM: 10_000,
           avgSpeedMps: 10_000 / 3000,
           avgHeartRate: 152,
+          energyKcal: 731,
           laps: Array.from({ length: 40 }, (_, i) => ({
             index: i,
             kind: 'device_lap' as const,
@@ -384,7 +386,13 @@ describe.skipIf(auth === undefined)('coach read tools (e2e, local Supabase)', ()
     });
     expect(day!['activities'].map((a: Result) => a['id'])).toEqual([ids.run]);
     expect(before).toEqual({ activities: [], truncated: false });
-    expect(detail).toMatchObject({ id: ids.run, date: yesterday, title: 'Tempo am See', pace: '5:00 min/km' });
+    expect(detail).toMatchObject({
+      id: ids.run,
+      date: yesterday,
+      title: 'Tempo am See',
+      pace: '5:00 min/km',
+      energyKcal: 731,
+    });
     // 40 laps, 30 shown.
     expect(detail!['deviceLaps']).toHaveLength(30);
     expect(detail!['truncated']).toBe(true);
@@ -406,6 +414,7 @@ describe.skipIf(auth === undefined)('coach read tools (e2e, local Supabase)', ()
     });
     expect(detail).toMatchObject({
       title: 'Push B',
+      energyKcal: 417,
       exercises: [
         { exerciseId: benchId, name: benchName, topWeightKg: 85, previous: [{ daysAgo: 5, topWeightKg: 80 }] },
         { exerciseId: ids.customExercise, name: 'Omas Kettlebell-Zug' },
@@ -478,10 +487,13 @@ describe.skipIf(auth === undefined)('coach read tools (e2e, local Supabase)', ()
           left: { protein: 100 },
         },
       ],
-      missingForTarget: [],
     });
+    expect(day!['days'][0]).not.toHaveProperty('missingForTarget');
+    expect(day!['days'][0]).not.toHaveProperty('unknown');
     expect(day!['days'][0].left.energyKcal).toBe(day!['days'][0].target.energyKcal - 600);
     expect(range!['days'].map((d: Result) => d['entries'])).toEqual([0, 0, 0, 0, 0, 1, 1]);
+    // The weight came five days ago: earlier days have no target, and say why.
+    expect(range!['days'][0]).toMatchObject({ target: null, missingForTarget: [expect.any(String)] });
     expect(range!['averageOfLoggedDays']).toMatchObject({ days: 2, protein: 50 });
     expect(tooLong).toEqual({ error: 'At most 31 days at a time' });
   });
@@ -549,6 +561,7 @@ describe.skipIf(auth === undefined)('coach read tools (e2e, local Supabase)', ()
         tools: [
           { tool: 'get_diary_day', input: () => ({ date: today }) },
           { tool: 'list_activities', input: () => ({}) },
+          { tool: 'get_nutrition_days', input: () => ({ from: today, to: today }) },
           {
             tool: 'log_estimate',
             input: () => ({
@@ -562,11 +575,15 @@ describe.skipIf(auth === undefined)('coach read tools (e2e, local Supabase)', ()
       },
       { text: 'Eingetragen.' },
     ]);
-    const [diary, activities, logged] = coach.seen.at(-1)!.results.map((r) => (r as { value: Result }).value);
+    const [diary, activities, nutrition, logged] = coach.seen
+      .at(-1)!
+      .results.map((r) => (r as { value: Result }).value);
     expect(diary!['entries']).toHaveLength(50);
     expect(diary).toMatchObject({ truncated: true, totals: { energyKcal: 600 } });
     expect(activities!['activities']).toHaveLength(30);
     expect(activities!['truncated']).toBe(true);
+    // The entries know no carbohydrate or fat.
+    expect(nutrition!['days'][0]).toMatchObject({ logged: { protein: 60 }, unknown: ['carbohydrate', 'fat'] });
     expect(logged).toMatchObject({
       action: 'created',
       meal: 'lunch',
@@ -580,17 +597,21 @@ describe.skipIf(auth === undefined)('coach read tools (e2e, local Supabase)', ()
   // Last: it withdraws the owner's nutrition consent.
   it('uses the training data without the AI nutrition consent, and hides every nutrition part', async () => {
     await consent(owner, 'ai_nutrition', false);
-    const [overview, activities, nutrition] = await look(
+    const [overview, activities, nutrition, run, workout] = await look(
       owner,
       ['get_overview'],
       ['list_activities'],
       ['get_nutrition_days', { from: today, to: today }],
+      ['get_activity', { id: ids.run }],
+      ['get_workout', { id: ids.workout }],
     );
     expect(overview).toMatchObject({ strength: { workoutsRecent: 2 }, body: { latestWeight: { kg: 80 } } });
     for (const block of ['nutrition', 'activeEnergy', 'medication']) expect(overview).not.toHaveProperty(block);
     expect(overview!['body']).not.toHaveProperty('goal');
     expect(activities!['activities']).toHaveLength(2);
-    expect(JSON.stringify(nutrition)).not.toContain('energyKcal');
+    expect(run).toMatchObject({ title: 'Tempo am See' });
+    expect(workout).toMatchObject({ title: 'Push B' });
+    expect(JSON.stringify([activities, nutrition, run, workout])).not.toContain('energyKcal');
     const { tools, prompt } = coach.seen[0]!;
     expect(tools).toContain('get_overview');
     expect(tools).not.toContain('get_nutrition_days');

@@ -53,6 +53,8 @@ export type LoggedDay = {
   protein: number;
   carbs: number;
   fat: number;
+  /** The nutrients at least one entry doesn't know, by diary key: their totals are too low. */
+  unknown: string[];
 };
 
 /** The days with an entry among the `days` up to `day`, newest first. Checks no consent: the caller does. */
@@ -66,7 +68,12 @@ export async function loggedDays(
                coalesce(sum((nutrients->>'energyKcal')::float8), 0)::float8 as kcal,
                coalesce(sum((nutrients->>'protein')::float8), 0)::float8 as protein,
                coalesce(sum((nutrients->>'carbohydrate')::float8), 0)::float8 as carbs,
-               coalesce(sum((nutrients->>'fat')::float8), 0)::float8 as fat
+               coalesce(sum((nutrients->>'fat')::float8), 0)::float8 as fat,
+               array_remove(array[
+                 case when count(nutrients->>'energyKcal') < count(*) then 'energyKcal' end,
+                 case when count(nutrients->>'protein') < count(*) then 'protein' end,
+                 case when count(nutrients->>'carbohydrate') < count(*) then 'carbohydrate' end,
+                 case when count(nutrients->>'fat') < count(*) then 'fat' end], null) as unknown
         from app.diary_entries
         where deleted_at is null and date <= ${scope.day}::date
           and date > ${scope.day}::date - ${scope.days}::int

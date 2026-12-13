@@ -1,5 +1,6 @@
 // The coach's strength tools (#629, ADR-0011): the user's finished workouts, the progress of an exercise and their
-// routines. Read only; they need no consent besides the chat's own. Titles and the names of custom exercises are sent,
+// routines. Read only; they need no consent besides the chat's own, but a workout's energy is active energy, so it
+// needs `ai_nutrition`. Titles and the names of custom exercises are sent,
 // so the user recognises them; never notes, start times, devices or sources (docs/privacy/ai-data-flows.md).
 import type { Exercise, Routine } from '@enduva/contracts';
 import { sql } from 'drizzle-orm';
@@ -77,7 +78,10 @@ const getWorkout = defineTool({
     );
     const row = rows[0];
     if (row === undefined) throw new ToolInputError('No such finished workout');
-    const { workout, progression = [] } = await workoutBlocks(ctx.tx, {
+    const {
+      workout: { energyKcal, ...workout },
+      progression = [],
+    } = await workoutBlocks(ctx.tx, {
       workoutId: input.id,
       workout: row,
       locale: ctx.locale,
@@ -89,6 +93,7 @@ const getWorkout = defineTool({
       title: row.title,
       routineId: row.routine_id,
       ...workout,
+      ...(ctx.nutrition ? { energyKcal } : {}),
       exercises: workout.exercises.map((exercise, index) => ({
         ...exercise,
         previous: progression.find((p) => p.exercise === index)?.previous ?? [],

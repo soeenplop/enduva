@@ -253,26 +253,25 @@ const dayTotals = (day: Pick<LoggedDay, 'kcal' | 'protein' | 'carbs' | 'fat'>) =
 
 const getNutritionDays = defineTool({
   name: 'get_nutrition_days',
-  description: `Nutrition per day for one day (from = to) or a range of at most ${NUTRITION_RANGE_DAYS} days: the day’s target, what is logged and what is left of the target (negative: over it), in energyKcal and in g of protein, carbohydrate and fat, with the number of entries and meals logged, and the average of the days with an entry. The target is null while \`missingForTarget\` names something the user hasn’t entered.`,
+  description: `Nutrition per day for one day (from = to) or a range of at most ${NUTRITION_RANGE_DAYS} days: the day’s target, what is logged and what is left of the target (negative: over it), in energyKcal and in g of protein, carbohydrate and fat, with the number of entries and meals logged, and the average of the days with an entry. \`unknown\` names nutrients that some of the day’s entries don’t have: then more was eaten than logged, and less is left. Without a target, \`missingForTarget\` names what the user hasn’t entered.`,
   consent: 'ai_nutrition',
   input: z.object({ from: date, to: date }),
   run: async (ctx, input) => {
     const count = daysBetween(input.from, input.to, NUTRITION_RANGE_DAYS);
     const logged = await loggedDays(ctx.tx, { day: input.to, days: count });
     const days: object[] = [];
-    let missing: readonly string[] = [];
     for (let i = 0; i < count; i++) {
       const day = addDays(input.from, i);
       const row = logged.find((l) => l.date === day);
       const eaten = { kcal: row?.kcal ?? 0, protein: row?.protein ?? 0, carbs: row?.carbs ?? 0, fat: row?.fat ?? 0 };
       const targets = await nutritionTargetsOn(ctx.tx, day);
       const target = targets.target;
-      missing = targets.missing;
       days.push({
         date: day,
         mealsLogged: row?.meals ?? 0,
         entries: row?.entries ?? 0,
         logged: dayTotals(eaten),
+        ...(row === undefined || row.unknown.length === 0 ? {} : { unknown: row.unknown }),
         target:
           target === undefined
             ? null
@@ -291,13 +290,13 @@ const getNutritionDays = defineTool({
                 carbs: target.carbsG - eaten.carbs,
                 fat: target.fatG - eaten.fat,
               }),
+        ...(target === undefined ? { missingForTarget: targets.missing } : {}),
       });
     }
     const mean = (key: 'kcal' | 'protein' | 'carbs' | 'fat') =>
       logged.reduce((sum, day) => sum + day[key], 0) / logged.length;
     return {
       days,
-      missingForTarget: missing,
       averageOfLoggedDays:
         logged.length === 0
           ? null
