@@ -3,6 +3,7 @@ import Foundation
 
 public typealias AiRecognition = Components.Schemas.AiRecognition
 public typealias AiRecognitionItem = Components.Schemas.AiRecognitionItem
+public typealias AiRecognitionDish = Components.Schemas.AiRecognitionDish
 public typealias AiRecognitionMatch = Components.Schemas.AiRecognitionMatch
 public typealias AiRecognitionQuestion = Components.Schemas.AiRecognitionQuestion
 public typealias AiRecognitionAnswer = Components.Schemas.AiRecognitionAnswer
@@ -87,7 +88,8 @@ public struct APIRecognitionSource: RecognitionRemote {
         let output: Operations.createAiRecognition.Output
         do {
             output = try await client.createAiRecognition(
-                body: .json(.init(text: text, photo: photo, id: id.uuidString.lowercased())))
+                // The review groups dishes (#612), so ask for them.
+                body: .json(.init(text: text, photo: photo, id: id.uuidString.lowercased(), dishes: true)))
         } catch {
             throw Self.problem(error)
         }

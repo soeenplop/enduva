@@ -6506,6 +6506,57 @@
         }
       }
     },
+    "recognition.dish.footer" : {
+      "comment" : "Meal recognition review: under a recognised dish, before its ingredients.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Mengen gelten für das ganze Gericht. Ins Tagebuch kommt nur dein Anteil, der Rest bleibt als Reste übrig."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amounts are for the whole dish. Only your share goes into the diary; the rest stays as leftovers."
+          }
+        }
+      }
+    },
+    "recognition.dish.recipe" : {
+      "comment" : "Meal recognition review: also keep a recognised dish as a recipe.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Rezept speichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save as recipe"
+          }
+        }
+      }
+    },
+    "recognition.dish.share" : {
+      "comment" : "Meal recognition review: the share of a recognised dish the user ate, in percent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gegessen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eaten"
+          }
+        }
+      }
+    },
     "recognition.empty" : {
       "localizations" : {
         "de" : {

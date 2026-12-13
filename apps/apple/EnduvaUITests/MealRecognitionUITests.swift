@@ -79,6 +79,30 @@ import XCTest
         XCTAssertFalse(app.descendants(matching: .any)["recognition.queue"].exists)
     }
 
+    /// A recognised dish (#612): its ingredients under it, half eaten as the description said, then all of it.
+    func testLogsARecognisedDishWithTheShareEaten() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["fixture.reconnect"].waitForExistence(timeout: 10))
+        app.buttons["fixture.reconnect"].tap()
+
+        describe(app, "Chili with bread")
+
+        XCTAssertTrue(app.staticTexts["recognition.dish.0"].waitForExistence(timeout: 15))
+        // The share the description named; then all of it.
+        let share = app.textFields["recognition.dish.0.share"]
+        XCTAssertTrue(share.waitForExistence(timeout: 5))
+        XCTAssertEqual(share.value as? String, "50")
+        share.doubleTap()
+        share.typeText("100")
+        // All of the 700 kcal pot and the 130 kcal bread.
+        scroll(to: app.staticTexts["recognition.total"], in: app)
+        waitForLabel(app.staticTexts["recognition.total"], "830 kcal")
+        let confirm = app.buttons["recognition.confirm"]
+        scroll(to: confirm, in: app)
+        confirm.tap()
+        waitForLabel(app.staticTexts["nutrition.total.kcal"], "830")
+    }
+
     func testQueuesARecognitionOfflineAndSendsItOnReconnect() {
         let app = launch()
         XCTAssertTrue(app.staticTexts["nutrition.total.kcal"].waitForExistence(timeout: 10))
