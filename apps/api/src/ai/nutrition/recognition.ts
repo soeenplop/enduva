@@ -11,9 +11,20 @@
 // awaiting a photo or its first call (or whose account is deleted/deleting), and any other object older than
 // `MEAL_PHOTO_RETENTION_HOURS` (label scans never read, unknown paths). A photo a queued first call still needs is
 // kept however old, so a worker outage doesn't turn into `photo_missing`.
+//
+// Dishes (#612): the model groups a dish's ingredients. A recognition created with `dishes` stores the groups
+// (`dishes`, `refined_dishes`) over its flat items; one created without (older builds) gets each dish as one item, the
+// eaten share of the whole, so its shape stays what those builds decode.
 import { randomUUID } from 'node:crypto';
 
-import type { AiRecognition, AiRecognitionAnswer, AiRecognitionItem, AiRecognitionQuestion } from '@enduva/contracts';
+import {
+  AI_RECOGNITION_MAX_DISHES,
+  type AiRecognition,
+  type AiRecognitionAnswer,
+  type AiRecognitionDish,
+  type AiRecognitionItem,
+  type AiRecognitionQuestion,
+} from '@enduva/contracts';
 import { type Database, type Transaction, withWorkerScanTx, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
@@ -21,9 +32,11 @@ import { isAccountActive } from '../../account-deletion/purge.js';
 import type { Storage } from '../../storage/storage.js';
 import { aiEgressAllowed } from '../egress.js';
 import {
+  type ModelDish,
   type ModelItem,
   type ModelQuestion,
   nutritionRecognitionPrompt,
+  type RefinementInput,
   nutritionRefinementPrompt,
 } from '../prompts/nutrition-recognition.js';
 import type { PromptImage } from '../prompts/prompt.js';
@@ -43,7 +56,7 @@ export const MEAL_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as con
 /** Longest any object in `meal-photos` is kept (label scans still use 2-hour Storage upload URLs). */
 export const MEAL_PHOTO_RETENTION_HOURS = 3;
 
-const MAX_ITEMS = 20;
+const MAX_ITEMS = 40;
 const MAX_QUESTIONS = 3;
 const MAX_OPTIONS = 4;
 const MAX_GRAMS = 5000;
@@ -96,6 +109,114 @@ export function recognitionItems(items: readonly ModelItem[]): UnmatchedItem[] {
     });
 }
 
+/**
+ * A share eaten, repaired: in (0, 1], kept as it is but at four decimals (a share's precision in the diary), at
+ * least 0.0001; anything else is not said (`null`).
+ */
+const eatenFraction = (value: number | null) =>
+  value === null || !Number.isFinite(value) || value <= 0 || value > 1
+    ? null
+    : Math.max(Math.round(value * 10_000) / 10_000, 0.0001);
+
+const CONFIDENCE_ORDER = ['low', 'medium', 'high'] as const;
+
+/**
+ * A dish as one item, for clients that don't read dishes: its ingredients, repaired as the grouped result's are,
+ * summed and times the share eaten.
+ */
+function dishAsItem(dish: ModelDish): ModelItem | undefined {
+  const ingredients = recognitionItems(dish.ingredients);
+  if (ingredients.length === 0) return undefined;
+  const share = eatenFraction(dish.eatenFraction) ?? 1;
+  const sum = (key: keyof ModelItem['nutrients']) => {
+    const known = ingredients.flatMap((item) => (item.nutrients[key] === null ? [] : [item.nutrients[key]]));
+    return known.length === 0 ? null : known.reduce((a, b) => a + b, 0) * share;
+  };
+  return {
+    name: dish.name,
+    searchTerm: dish.searchTerm,
+    grams: ingredients.reduce((total, item) => total + item.grams, 0) * share,
+    confidence: CONFIDENCE_ORDER[Math.min(...ingredients.map((item) => CONFIDENCE_ORDER.indexOf(item.confidence)))]!,
+    nutrients: {
+      energyKcal: sum('energyKcal'),
+      protein: sum('protein'),
+      fat: sum('fat'),
+      saturatedFat: sum('saturatedFat'),
+      carbohydrate: sum('carbohydrate'),
+      sugar: sum('sugar'),
+      fibre: sum('fibre'),
+      salt: sum('salt'),
+      alcohol: sum('alcohol'),
+    },
+  };
+}
+
+/** A recognition's dishes as stored: groups of its items. */
+export type RecognitionDish = AiRecognitionDish;
+
+export interface RecognitionResult {
+  readonly items: UnmatchedItem[];
+  /** `null` for a recognition created without `dishes`. */
+  readonly dishes: RecognitionDish[] | null;
+}
+
+/**
+ * The items and dishes of a model's answer, repaired. With `withDishes`, each dish (at most 5, with a name and at
+ * least one valid ingredient) groups its ingredients, which come first in `items`, then the plain items, at most 40 in
+ * all. Without it, each dish becomes one item (`dishAsItem`) before the plain ones, as before dishes existed.
+ */
+export function recognitionResult(
+  output: { readonly dishes: readonly ModelDish[]; readonly items: readonly ModelItem[] },
+  withDishes: boolean,
+): RecognitionResult {
+  if (!withDishes) {
+    const collapsed = output.dishes.flatMap((dish) => {
+      const item = dishAsItem(dish);
+      return item === undefined ? [] : [item];
+    });
+    return { items: recognitionItems([...collapsed, ...output.items]), dishes: null };
+  }
+  const items: UnmatchedItem[] = [];
+  const dishes: RecognitionDish[] = [];
+  for (const dish of output.dishes) {
+    if (dishes.length === AI_RECOGNITION_MAX_DISHES) break;
+    const ingredients = recognitionItems(dish.ingredients).slice(0, MAX_ITEMS - items.length);
+    if (dish.name.trim() === '' || ingredients.length === 0) continue;
+    items.push(...ingredients);
+    dishes.push({
+      id: randomUUID(),
+      name: clip(dish.name, 200),
+      eatenFraction: eatenFraction(dish.eatenFraction),
+      itemIds: ingredients.map((item) => item.id),
+    });
+  }
+  items.push(...recognitionItems(output.items).slice(0, MAX_ITEMS - items.length));
+  return { items, dishes };
+}
+
+/**
+ * The first estimate as the refinement sees it: the dishes with their ingredients' names and grams, and the other
+ * items. Built from the grouped result and stored for every recognition, so a client that gets each dish as one item
+ * still has its ingredients refined, not re-estimated.
+ */
+export function refinementEstimate(grouped: RecognitionResult): Pick<RefinementInput, 'dishes' | 'items'> {
+  const brief = ({ name, grams }: UnmatchedItem) => ({ name, grams });
+  const byId = new Map(grouped.items.map((item) => [item.id, item]));
+  const dishes = grouped.dishes ?? [];
+  const inDish = new Set(dishes.flatMap((dish) => dish.itemIds));
+  return {
+    dishes: dishes.map((dish) => ({
+      name: dish.name,
+      eatenFraction: dish.eatenFraction,
+      ingredients: dish.itemIds.flatMap((id) => {
+        const item = byId.get(id);
+        return item === undefined ? [] : [brief(item)];
+      }),
+    })),
+    items: grouped.items.filter((item) => !inDish.has(item.id)).map(brief),
+  };
+}
+
 /** The questions of a model's answer, repaired: at most 3, each with at most 4 suggested answers, ids `q1`… */
 export function recognitionQuestions(questions: readonly ModelQuestion[]): AiRecognitionQuestion[] {
   return questions
@@ -127,6 +248,12 @@ export interface RecognitionRow {
   readonly questions: AiRecognitionQuestion[] | null;
   readonly answers: AiRecognitionAnswer[] | null;
   readonly refined_items: StoredItem[] | null;
+  /** The first estimate's dishes; `null` for a recognition created without `dishes` (then never set). */
+  readonly dishes: RecognitionDish[] | null;
+  /** The refined estimate's dishes, set with `refined_items` when `dishes` is set. */
+  readonly refined_dishes: RecognitionDish[] | null;
+  /** The first estimate as the refinement sees it (`refinementEstimate`); missing on rows from before dishes. */
+  readonly estimate?: Pick<RefinementInput, 'dishes' | 'items'> | null;
   readonly error: AiRecognition['error'];
   readonly locale: 'de' | 'en' | null;
   readonly prompt: string | null;
@@ -156,6 +283,7 @@ export const recognitionView = (row: RecognitionRow): AiRecognition => ({
     ...item,
     matches: item.matches ?? [aiEstimate(item)],
   })),
+  ...(row.dishes === null ? {} : { dishes: row.refined_items === null ? row.dishes : (row.refined_dishes ?? []) }),
   questions: row.questions ?? [],
   answers: row.answers ?? [],
   refined: row.refined_items !== null,
@@ -252,6 +380,7 @@ export async function recognize(deps: RecognitionDeps, userId: string, id: strin
   if (job === undefined) return 'gone';
   const { row } = job;
   const refining = row.answers !== null;
+  const withDishes = row.dishes !== null;
   const photoPath = mealPhotoPath(row.user_id, row.id);
   // The request is still the one claimed: an answer round queued since is left alone.
   const same = sql`id = ${id} and status = 'pending' and requested_at = ${row.requested_at}::timestamptz`;
@@ -301,11 +430,14 @@ export async function recognize(deps: RecognitionDeps, userId: string, id: strin
           await fail('consent_required');
           return 'failed';
         }
-        const items = recognitionItems(outcome.output.items);
+        const grouped = recognitionResult(outcome.output, true);
+        const { items, dishes } = withDishes ? grouped : recognitionResult(outcome.output, false);
         await withWorkerTx(deps.db, userId, async (tx) => {
           const matched = await matchItems(tx, items, locale, deps.catalog);
           await tx.execute(sql`update app.ai_recognitions
               set status = 'ready', error = null, items = ${JSON.stringify(matched)}::jsonb,
+                  dishes = ${dishes === null ? null : JSON.stringify(dishes)}::jsonb,
+                  estimate = ${JSON.stringify(refinementEstimate(grouped))}::jsonb,
                   questions = ${JSON.stringify(recognitionQuestions(outcome.output.questions))}::jsonb,
                   locale = ${locale}, prompt = ${outcome.prompt}, model_id = ${outcome.modelId}, completed_at = now()
               where ${same}`);
@@ -313,11 +445,12 @@ export async function recognize(deps: RecognitionDeps, userId: string, id: strin
         return 'ready';
       }
       const questions = new Map((row.questions ?? []).map((question) => [question.id, question.text]));
+      const estimate = row.estimate ?? refinementEstimate({ items: row.items ?? [], dishes: row.dishes ?? [] });
       const outcome = await runPrompt(deps, nutritionRefinementPrompt, {
         userId,
         input: {
           text: row.input_text,
-          items: (row.items ?? []).map(({ name, grams }) => ({ name, grams })),
+          ...estimate,
           answers: (row.answers ?? []).flatMap(({ questionId, answer }) => {
             const question = questions.get(questionId);
             return question === undefined ? [] : [{ question, answer }];
@@ -329,11 +462,12 @@ export async function recognize(deps: RecognitionDeps, userId: string, id: strin
         await fail('consent_required');
         return 'failed';
       }
-      const items = recognitionItems(outcome.output.items);
+      const { items, dishes } = recognitionResult(outcome.output, withDishes);
       await withWorkerTx(deps.db, userId, async (tx) => {
         const matched = await matchItems(tx, items, locale, deps.catalog);
         await tx.execute(sql`update app.ai_recognitions
             set status = 'ready', error = null, refined_items = ${JSON.stringify(matched)}::jsonb,
+                refined_dishes = ${dishes === null ? null : JSON.stringify(dishes)}::jsonb,
                 locale = ${locale}, prompt = ${outcome.prompt}, model_id = ${outcome.modelId}, completed_at = now()
             where ${same}`);
       });

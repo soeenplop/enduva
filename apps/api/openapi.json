@@ -20640,6 +20640,11 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "dishes": {
+            "default": false,
+            "description": "The client reads dishes: the recognition then carries `dishes`, and a dish’s ingredients are separate `items`. Without it a dish is one item (its eaten share), as before, so older builds keep decoding the recognition",
+            "type": "boolean"
           }
         },
         "additionalProperties": false,
@@ -26619,6 +26624,14 @@
             },
             "description": "The current estimate: the refined items once the answers are worked in, otherwise the first ones"
           },
+          "dishes": {
+            "description": "Only for a recognition created with `dishes: true`: the dishes of the current estimate, each grouping some of `items`. Items in no dish are plain foods. Empty while pending or when the meal is no dish",
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiRecognitionDish"
+            }
+          },
           "questions": {
             "type": "array",
             "items": {
@@ -26829,6 +26842,44 @@
           "carbohydrate",
           "fat"
         ]
+      },
+      "AiRecognitionDish": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable within the recognition’s current dishes"
+          },
+          "name": {
+            "type": "string",
+            "description": "In the user’s language",
+            "example": "Spaghetti bolognese"
+          },
+          "eatenFraction": {
+            "description": "The share of the dish the user ate, if the input says so (e.g. 0.5 for \"half\"); `null`: not said, the whole dish",
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1
+          },
+          "itemIds": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Its ingredients, ids of `items`, in order. Their `grams` and `nutrients` are the whole dish’s"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "eatenFraction",
+          "itemIds"
+        ],
+        "description": "A dish of the meal: a name and its ingredients"
       },
       "AiRecognitionQuestion": {
         "type": "object",
