@@ -6,13 +6,25 @@ const brand = new URL('../assets/brand/final/', import.meta.url);
 const read = (path) => readFileSync(new URL(path, brand), 'utf8');
 const write = (path, data) => writeFileSync(new URL(path, brand), data);
 
+function layer(mode, name) {
+  const source = read(`ios/${mode}/${name}.svg`);
+  return source.slice(source.indexOf('>') + 1, source.lastIndexOf('</svg>')).trim();
+}
+
 function artwork(mode) {
-  return ['background', 'bolt']
-    .map((name) => {
-      const layer = read(`ios/${mode}/${name}.svg`);
-      return layer.slice(layer.indexOf('>') + 1, layer.lastIndexOf('</svg>')).trim();
-    })
-    .join('\n');
+  return `${layer(mode, 'background')}\n${layer(mode, 'bolt')}`;
+}
+
+// At 16 px the outline blurs into a blob, so the tab icons (favicon.svg and the 16 px PNG in the ICO) draw the same
+// outer shape 1.25 times larger around the centre with a thicker line: a 64-unit band inside the outer edge, cut
+// with a clipped stroke.
+function small(mode) {
+  const bolt = layer(mode, 'bolt');
+  const fill = bolt.match(/fill="(#[0-9A-F]{6})"/)[1];
+  const outer = bolt.match(/ d="(M[^Z]+Z)/)[1];
+  return `${layer(mode, 'background')}
+<clipPath id="bolt-${mode}"><path d="${outer}"/></clipPath>
+<path transform="matrix(1.25 0 0 1.25 -128 -128)" clip-path="url(#bolt-${mode})" fill="none" stroke="${fill}" stroke-width="128" d="${outer}"/>`;
 }
 
 function svg(content, width = 1024, height = width) {
@@ -33,7 +45,7 @@ write(
   'web/favicon.svg',
   svg(`<title>Enduva</title>
 <style>.dark{display:none}@media(prefers-color-scheme:dark){.dark{display:inline}.light{display:none}}</style>
-<g class="light">${light}</g><g class="dark">${dark}</g>`),
+<g class="light">${small('light')}</g><g class="dark">${small('dark')}</g>`),
 );
 
 const sizes = [
@@ -44,7 +56,7 @@ const sizes = [
   [512, 'icon-512'],
 ];
 for (const [size, name] of sizes) {
-  write(`web/${name}.png`, raster(svg(light), size));
+  write(`web/${name}.png`, raster(svg(size === 16 ? small('light') : light), size));
 }
 write('web/og.png', raster(read('web/og.svg'), 1200));
 
