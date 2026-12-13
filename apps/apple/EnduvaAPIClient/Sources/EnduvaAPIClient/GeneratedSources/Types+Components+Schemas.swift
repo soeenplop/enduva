@@ -5890,11 +5890,11 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/NutritionTargets/bodyFatPercent`.
             public var bodyFatPercent: Swift.Double?
-            /// Deprecated (#496), for app versions before it: always 0. Will be removed
+            /// Deprecated (#496), for app versions before it: always 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
             ///
             /// - Remark: Generated from `#/components/schemas/NutritionTargets/trainingSessions`.
             @available(*, deprecated)
-            public var trainingSessions: Swift.Int
+            public var trainingSessions: Swift.Int?
             /// The measured active energy when the goal’s activity source is `measure`; left out otherwise
             ///
             /// - Remark: Generated from `#/components/schemas/NutritionTargets/activeEnergy`.
@@ -5911,7 +5911,7 @@ extension Components {
             ///   - target: Left out while anything is `missing`
             ///   - weightKg: The latest weight on or before the day
             ///   - bodyFatPercent: The latest body fat on or before the day; switches BMR to Katch–McArdle
-            ///   - trainingSessions: Deprecated (#496), for app versions before it: always 0. Will be removed
+            ///   - trainingSessions: Deprecated (#496), for app versions before it: always 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
             ///   - activeEnergy: The measured active energy when the goal’s activity source is `measure`; left out otherwise
             ///   - medication: The medication period active on the day (the latest start wins, then the most recently changed); left out without one
             public init(
@@ -5920,7 +5920,7 @@ extension Components {
                 target: Components.Schemas.DailyNutritionTarget? = nil,
                 weightKg: Swift.Double? = nil,
                 bodyFatPercent: Swift.Double? = nil,
-                trainingSessions: Swift.Int,
+                trainingSessions: Swift.Int? = nil,
                 activeEnergy: Components.Schemas.MeasuredActiveEnergy? = nil,
                 medication: Components.Schemas.MedicationPeriod? = nil
             ) {
@@ -5967,21 +5967,21 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/tdeeKcal`.
             public var tdeeKcal: Swift.Int
-            /// Deprecated (#496), for app versions before it: `totalKcal − trainingKcalAdded`. Will be removed
+            /// Deprecated (#496), for app versions before it: `totalKcal − trainingKcalAdded`. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
             ///
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/baseKcal`.
             @available(*, deprecated)
-            public var baseKcal: Swift.Int
-            /// Deprecated (#496), for app versions before it: the measured average active energy per day when the goal measures, otherwise 0. Will be removed
+            public var baseKcal: Swift.Int?
+            /// Deprecated (#496), for app versions before it: the measured average active energy per day when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
             ///
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/trainingKcal`.
             @available(*, deprecated)
-            public var trainingKcal: Swift.Int
-            /// Deprecated (#496), for app versions before it: the credited measured active energy when the goal measures, otherwise 0. Will be removed
+            public var trainingKcal: Swift.Int?
+            /// Deprecated (#496), for app versions before it: the credited measured active energy when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
             ///
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/trainingKcalAdded`.
             @available(*, deprecated)
-            public var trainingKcalAdded: Swift.Int
+            public var trainingKcalAdded: Swift.Int?
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/proteinG`.
             public var proteinG: Swift.Int
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/fatG`.
@@ -5999,9 +5999,9 @@ extension Components {
             ///   - medicationKcal: What the active medication period’s effect changed in `totalKcal`, after the minimum intake; 0 without one
             ///   - bmrKcal:
             ///   - tdeeKcal: BMR plus the activity energy: estimated from the activity level, or the credited measured active energy (BMR × 1.2 when no day of the window has data)
-            ///   - baseKcal: Deprecated (#496), for app versions before it: `totalKcal − trainingKcalAdded`. Will be removed
-            ///   - trainingKcal: Deprecated (#496), for app versions before it: the measured average active energy per day when the goal measures, otherwise 0. Will be removed
-            ///   - trainingKcalAdded: Deprecated (#496), for app versions before it: the credited measured active energy when the goal measures, otherwise 0. Will be removed
+            ///   - baseKcal: Deprecated (#496), for app versions before it: `totalKcal − trainingKcalAdded`. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
+            ///   - trainingKcal: Deprecated (#496), for app versions before it: the measured average active energy per day when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
+            ///   - trainingKcalAdded: Deprecated (#496), for app versions before it: the credited measured active energy when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
             ///   - proteinG:
             ///   - fatG:
             ///   - carbsG:
@@ -6011,9 +6011,9 @@ extension Components {
                 medicationKcal: Swift.Int,
                 bmrKcal: Swift.Int,
                 tdeeKcal: Swift.Int,
-                baseKcal: Swift.Int,
-                trainingKcal: Swift.Int,
-                trainingKcalAdded: Swift.Int,
+                baseKcal: Swift.Int? = nil,
+                trainingKcal: Swift.Int? = nil,
+                trainingKcalAdded: Swift.Int? = nil,
                 proteinG: Swift.Int,
                 fatG: Swift.Int,
                 carbsG: Swift.Int,

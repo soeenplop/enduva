@@ -220,19 +220,20 @@ export const DailyNutritionTarget = z
       description:
         'BMR plus the activity energy: estimated from the activity level, or the credited measured active energy (BMR × 1.2 when no day of the window has data)',
     }),
-    baseKcal: z.int().meta({
-      deprecated: true,
-      description: 'Deprecated (#496), for app versions before it: `totalKcal − trainingKcalAdded`. Will be removed',
-    }),
-    trainingKcal: z.int().meta({
+    baseKcal: z.int().optional().meta({
       deprecated: true,
       description:
-        'Deprecated (#496), for app versions before it: the measured average active energy per day when the goal measures, otherwise 0. Will be removed',
+        'Deprecated (#496), for app versions before it: `totalKcal − trainingKcalAdded`. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed',
     }),
-    trainingKcalAdded: z.int().meta({
+    trainingKcal: z.int().optional().meta({
       deprecated: true,
       description:
-        'Deprecated (#496), for app versions before it: the credited measured active energy when the goal measures, otherwise 0. Will be removed',
+        'Deprecated (#496), for app versions before it: the measured average active energy per day when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed',
+    }),
+    trainingKcalAdded: z.int().optional().meta({
+      deprecated: true,
+      description:
+        'Deprecated (#496), for app versions before it: the credited measured active energy when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed',
     }),
     proteinG: z.int(),
     fatG: z.int(),
@@ -269,9 +270,10 @@ export const NutritionTargets = z
       .number()
       .nullable()
       .meta({ description: 'The latest body fat on or before the day; switches BMR to Katch–McArdle' }),
-    trainingSessions: z.int().min(0).meta({
+    trainingSessions: z.int().min(0).optional().meta({
       deprecated: true,
-      description: 'Deprecated (#496), for app versions before it: always 0. Will be removed',
+      description:
+        'Deprecated (#496), for app versions before it: always 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed',
     }),
     activeEnergy: MeasuredActiveEnergy.optional().meta({
       description: 'The measured active energy when the goal’s activity source is `measure`; left out otherwise',

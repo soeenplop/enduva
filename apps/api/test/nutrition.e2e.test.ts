@@ -243,10 +243,10 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     });
     expect(measured.target!.tdeeKcal).toBe(measured.target!.bmrKcal + 200);
     expect(measured.target!.totalKcal).toBe(measured.target!.tdeeKcal);
-    // The deprecated fields app versions before #496 require still add up.
+    // The deprecated fields installed app builds still require are still sent and add up (#515).
     expect(measured.trainingSessions).toBe(0);
     expect(measured.target).toMatchObject({ trainingKcal: 400, trainingKcalAdded: 200 });
-    expect(measured.target!.baseKcal + measured.target!.trainingKcalAdded).toBe(measured.target!.totalKcal);
+    expect(measured.target!.baseKcal! + measured.target!.trainingKcalAdded!).toBe(measured.target!.totalKcal);
 
     // Today's running total is replaced; a 1-day window uses only today.
     await putActive(user, [{ date: DAY, kcal: 1000 }]);

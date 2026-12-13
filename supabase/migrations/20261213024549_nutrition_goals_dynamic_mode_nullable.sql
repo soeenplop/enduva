@@ -1,0 +1,1 @@
+ALTER TABLE "app"."nutrition_goals" ALTER COLUMN "dynamic_mode" DROP NOT NULL;
