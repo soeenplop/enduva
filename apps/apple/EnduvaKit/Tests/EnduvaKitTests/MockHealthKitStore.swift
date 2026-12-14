@@ -31,6 +31,9 @@ actor MockHealthKitStore: HealthKitStoreProtocol {
 
     func setAuthState(_ state: HealthKitAuthorizationState) { authState = state }
     func setFailNextWorkoutLookup(_ fail: Bool) { failNextWorkoutLookup = fail }
+    /// Models workout read access turned off: HealthKit then answers anchored queries with empty pages.
+    private var workoutsHidden = false
+    func setWorkoutsHidden(_ hidden: Bool) { workoutsHidden = hidden }
     func setOnSamplesFetch(_ hook: (@Sendable () async -> Void)?) { onSamplesFetch = hook }
 
     func addWorkout(_ record: HealthKitWorkoutRecord, samples: HealthKitWorkoutSamples = .empty) {
@@ -57,6 +60,9 @@ actor MockHealthKitStore: HealthKitStoreProtocol {
     func anchoredWorkouts(anchor: Data?, limit: Int) async throws -> HealthKitAnchoredWorkoutsPage {
         anchoredWorkoutsCallCount += 1
         let offset = Self.decodeOffset(anchor)
+        if workoutsHidden {
+            return HealthKitAnchoredWorkoutsPage(workouts: [], newAnchorData: Self.encodeOffset(offset), rawCount: 0)
+        }
         let slice = Array(workouts.dropFirst(offset).prefix(limit))
         let nextOffset = offset + slice.count
         return HealthKitAnchoredWorkoutsPage(
