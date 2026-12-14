@@ -183,7 +183,7 @@ describe('pick', () => {
     });
   });
 
-  it('stores the canonical barcode, a UPC-A zero-padded like app.off_normalise()', () => {
+  it('stores the canonical barcode, a UPC-A zero-padded like catalog.off_normalise()', () => {
     expect(pick(product({ code: ' 012345678905 ' }), DACH)?.product.code).toBe('0012345678905');
     expect(pick(product({ code: '40000000' }), DACH)?.product.code).toBe('40000000');
   });
@@ -289,26 +289,26 @@ describe('openSource', () => {
 });
 
 describe('toSql', () => {
-  it('matches the committed local seed (supabase/seeds/off-fixture.sql)', async () => {
+  it('matches the committed local seed (db/seeds/off-fixture.sql)', async () => {
     const { products } = await readProducts(Readable.from(fixture), {
       countries: ['germany', 'austria', 'switzerland'],
       limit: 50_000,
     });
-    const seed = readFileSync(new URL('../../../supabase/seeds/off-fixture.sql', import.meta.url), 'utf8');
+    const seed = readFileSync(new URL('../../../db/seeds/off-fixture.sql', import.meta.url), 'utf8');
     expect(seed).toContain(`begin;\n\n${toSql(products)}\n\ncommit;\n`);
   });
 
   it('writes batches of 1000, quotes text safely and prunes after a full import only', () => {
     const many = Array.from({ length: 1001 }, (_, i) => ({ code: `${40000000 + i}`, product_name: "Bauer's" }));
     const full = toSql(many);
-    expect(full.match(/select app\.off_import_products\(.*::jsonb, false\);/g)).toHaveLength(2);
+    expect(full.match(/select catalog\.off_import_products\(.*::jsonb, false\);/g)).toHaveLength(2);
     expect(full).toContain('"product_name":"Bauer\'\'s"');
     expect(full.endsWith(`\n${PRUNE.join('\n')}`)).toBe(true);
     expect(PRUNE.join('\n')).toMatch(
-      /^delete from app\.off_products where imported_at < now\(\) and looked_up_at is null;\nupdate .* where imported_at < now\(\);$/,
+      /^delete from catalog\.off_products where imported_at < now\(\) and looked_up_at is null;\nupdate .* where imported_at < now\(\);$/,
     );
     const delta = toSql(many, { delta: true });
-    expect(delta.match(/select app\.off_import_products\(.*::jsonb, true\);/g)).toHaveLength(2);
+    expect(delta.match(/select catalog\.off_import_products\(.*::jsonb, true\);/g)).toHaveLength(2);
     expect(delta).not.toContain('delete');
   });
 });

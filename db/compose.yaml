@@ -1,0 +1,27 @@
+# The local application database (ADR-0010): `pnpm --filter @enduva/db db:start`. Auth and Storage come from the local
+# Supabase stack. Local only: the password is public, and the port is bound to the loopback interface.
+#
+# Another checkout on the same machine shares this database, as they share the Supabase stack. For one of its own, set
+# ENDUVA_DB_PORT and COMPOSE_PROJECT_NAME in the shell; every script and test suite follows ENDUVA_DB_PORT.
+name: enduva-db
+
+services:
+  postgres:
+    image: 'postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
+    environment:
+      POSTGRES_PASSWORD: enduva-local-postgres
+      POSTGRES_DB: enduva
+    ports:
+      - 127.0.0.1:${ENDUVA_DB_PORT:-54340}:5432
+    volumes:
+      - data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: the image's init server listens on the socket only, so this passes once the real server runs.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, enduva]
+      interval: 1s
+      timeout: 5s
+      retries: 60
+    restart: unless-stopped
+
+volumes:
+  data:

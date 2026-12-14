@@ -5,7 +5,7 @@ import { profiles } from './account.js';
 import { app } from './app.js';
 
 // Hevy sync (#293): a user's connection to their Hevy account through their personal Hevy API key. Row-level security,
-// grants, the job queue and the functions are hand-written SQL in supabase/migrations.
+// grants, the job queue and the functions are hand-written SQL in db/migrations.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '));

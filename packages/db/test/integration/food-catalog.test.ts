@@ -1,5 +1,5 @@
 // Food catalog (task 3.1): the BLS dataset is readable in full by the API, narrowed to search tables
-// (`bls_nutrients`, `bls_translations`) for the worker, and immutable for both. Only the migration role writes it.
+// (`bls_nutrients`, `bls_translations`) for the worker, and immutable for both. Only food_catalog_app writes it.
 import { readFileSync } from 'node:fs';
 
 import { sql, type SQL } from 'drizzle-orm';
@@ -7,18 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { dataFile, parseBls, readSheet, toSql } from '../../scripts/import-bls.mjs';
 import type { Database } from '../../src/index.js';
-import {
-  ACTORS,
-  adminUrl,
-  attempt,
-  isBlocked,
-  openDatabase,
-  pgCode,
-  rolledBack,
-  ROUTES,
-  USER_A,
-  USER_B,
-} from './support.js';
+import { ACTORS, adminUrl, attempt, isBlocked, openDatabase, pgCode, rolledBack, USER_A, USER_B } from './support.js';
 
 /** A test-only food: `Z` is no BLS main group, so it can't collide with imported data. */
 const CODE = 'Z999001';
@@ -26,20 +15,20 @@ const CODE = 'Z999001';
 let admin: Database;
 beforeAll(async () => {
   admin = openDatabase(adminUrl());
-  await admin.execute(sql`delete from app.bls_foods where code = ${CODE}`);
-  await admin.execute(sql`insert into app.bls_foods (code) values (${CODE})`);
+  await admin.execute(sql`delete from catalog.bls_foods where code = ${CODE}`);
+  await admin.execute(sql`insert into catalog.bls_foods (code) values (${CODE})`);
   await admin.execute(
-    sql`insert into app.bls_nutrients (bls_code, values, qualifiers)
+    sql`insert into catalog.bls_nutrients (bls_code, values, qualifiers)
         values (${CODE}, '{"ENERCC": 211, "PROT625": 7.2, "VITB12": 0}', '{"VITB12": "TR"}')`,
   );
   await admin.execute(
-    sql`insert into app.bls_translations (bls_code, locale, name, aliases)
+    sql`insert into catalog.bls_translations (bls_code, locale, name, aliases)
         values (${CODE}, 'de', 'Testbrot', '{}'), (${CODE}, 'en', 'Test bread', '{"Trial bread"}')`,
   );
-  await admin.execute(sql`insert into app.bls_servings (bls_code, unit, grams) values (${CODE}, 'slice', 45)`);
+  await admin.execute(sql`insert into catalog.bls_servings (bls_code, unit, grams) values (${CODE}, 'slice', 45)`);
 });
 afterAll(async () => {
-  await admin.execute(sql`delete from app.bls_foods where code = ${CODE}`);
+  await admin.execute(sql`delete from catalog.bls_foods where code = ${CODE}`);
   await admin.$client.end();
 });
 
@@ -59,22 +48,28 @@ describe('BLS dataset constraints', () => {
     );
 
   it.each([
-    ['a malformed code', sql`insert into app.bls_foods (code) values ('b101000')`],
-    ['an unknown locale', sql`insert into app.bls_translations (bls_code, locale, name) values (${CODE}, 'fr', 'x')`],
-    ['a blank name', sql`update app.bls_translations set name = ' ' where bls_code = ${CODE}`],
-    ['an unknown serving unit', sql`insert into app.bls_servings (bls_code, unit, grams) values (${CODE}, 'bag', 5)`],
-    ['a serving of 0 g', sql`update app.bls_servings set grams = 0 where bls_code = ${CODE}`],
-    ['nutrients that are no object', sql`update app.bls_nutrients set values = '[]' where bls_code = ${CODE}`],
+    ['a malformed code', sql`insert into catalog.bls_foods (code) values ('b101000')`],
+    [
+      'an unknown locale',
+      sql`insert into catalog.bls_translations (bls_code, locale, name) values (${CODE}, 'fr', 'x')`,
+    ],
+    ['a blank name', sql`update catalog.bls_translations set name = ' ' where bls_code = ${CODE}`],
+    [
+      'an unknown serving unit',
+      sql`insert into catalog.bls_servings (bls_code, unit, grams) values (${CODE}, 'bag', 5)`,
+    ],
+    ['a serving of 0 g', sql`update catalog.bls_servings set grams = 0 where bls_code = ${CODE}`],
+    ['nutrients that are no object', sql`update catalog.bls_nutrients set values = '[]' where bls_code = ${CODE}`],
   ])('rejects %s', async (_, statement) => {
     expect(await failure(statement)).toBe('23514');
   });
 });
 
-describe.each(ROUTES)('BLS dataset via %s', (route) => {
+describe('BLS dataset', () => {
   describe.each(ACTORS)('as $role', (actor) => {
     let db: Database;
     beforeAll(() => {
-      db = openDatabase(actor.url(route));
+      db = openDatabase(actor.url());
     });
     afterAll(async () => {
       await db.$client.end();
@@ -87,11 +82,11 @@ describe.each(ROUTES)('BLS dataset via %s', (route) => {
           user,
         )(async (tx) => {
           const { rows } = await tx.execute<{ names: string[]; kcal: number; qualifiers: unknown; grams: string }>(
-            sql`select array(select t.name from app.bls_translations t where t.bls_code = f.code order by t.locale) as names,
+            sql`select array(select t.name from catalog.bls_translations t where t.bls_code = f.code order by t.locale) as names,
                        (n.values->>'ENERCC')::float8 as kcal, n.qualifiers, s.grams::text as grams
-                from app.bls_foods f
-                join app.bls_nutrients n on n.bls_code = f.code
-                join app.bls_servings s on s.bls_code = f.code
+                from catalog.bls_foods f
+                join catalog.bls_nutrients n on n.bls_code = f.code
+                join catalog.bls_servings s on s.bls_code = f.code
                 where f.code = ${CODE}`,
           );
           return rows[0];
@@ -110,9 +105,9 @@ describe.each(ROUTES)('BLS dataset via %s', (route) => {
           user,
         )(async (tx) => {
           const { rows } = await tx.execute<{ names: string[]; kcal: number; qualifiers: unknown }>(
-            sql`select array(select t.name from app.bls_translations t where t.bls_code = n.bls_code order by t.locale) as names,
+            sql`select array(select t.name from catalog.bls_translations t where t.bls_code = n.bls_code order by t.locale) as names,
                        (n.values->>'ENERCC')::float8 as kcal, n.qualifiers
-                from app.bls_nutrients n
+                from catalog.bls_nutrients n
                 where n.bls_code = ${CODE}`,
           );
           return rows[0];
@@ -125,8 +120,8 @@ describe.each(ROUTES)('BLS dataset via %s', (route) => {
       });
 
       it.each([
-        ['bls_foods', sql`select 1 from app.bls_foods where code = ${CODE}`],
-        ['bls_servings', sql`select 1 from app.bls_servings where bls_code = ${CODE}`],
+        ['bls_foods', sql`select 1 from catalog.bls_foods where code = ${CODE}`],
+        ['bls_servings', sql`select 1 from catalog.bls_servings where bls_code = ${CODE}`],
       ])('cannot read %s', async (_, statement) => {
         expect(
           await attempt(() =>
@@ -147,16 +142,16 @@ describe.each(ROUTES)('BLS dataset via %s', (route) => {
       );
 
     it.each([
-      ['add a food', sql`insert into app.bls_foods (code) values ('Z999002')`],
-      ['change a food', sql`update app.bls_foods set note = 'x' where code = ${CODE}`],
-      ['delete a food', sql`delete from app.bls_foods where code = ${CODE}`],
-      ['change nutrients', sql`update app.bls_nutrients set values = '{}' where bls_code = ${CODE}`],
-      ['delete nutrients', sql`delete from app.bls_nutrients where bls_code = ${CODE}`],
-      ['rename a food', sql`update app.bls_translations set name = 'x' where bls_code = ${CODE}`],
-      ['delete names', sql`delete from app.bls_translations where bls_code = ${CODE}`],
-      ['add a serving', sql`insert into app.bls_servings (bls_code, unit, grams) values (${CODE}, 'piece', 50)`],
-      ['change a serving', sql`update app.bls_servings set grams = 1 where bls_code = ${CODE}`],
-      ['delete a serving', sql`delete from app.bls_servings where bls_code = ${CODE}`],
+      ['add a food', sql`insert into catalog.bls_foods (code) values ('Z999002')`],
+      ['change a food', sql`update catalog.bls_foods set note = 'x' where code = ${CODE}`],
+      ['delete a food', sql`delete from catalog.bls_foods where code = ${CODE}`],
+      ['change nutrients', sql`update catalog.bls_nutrients set values = '{}' where bls_code = ${CODE}`],
+      ['delete nutrients', sql`delete from catalog.bls_nutrients where bls_code = ${CODE}`],
+      ['rename a food', sql`update catalog.bls_translations set name = 'x' where bls_code = ${CODE}`],
+      ['delete names', sql`delete from catalog.bls_translations where bls_code = ${CODE}`],
+      ['add a serving', sql`insert into catalog.bls_servings (bls_code, unit, grams) values (${CODE}, 'piece', 50)`],
+      ['change a serving', sql`update catalog.bls_servings set grams = 1 where bls_code = ${CODE}`],
+      ['delete a serving', sql`delete from catalog.bls_servings where bls_code = ${CODE}`],
     ])('cannot %s', async (_, statement) => {
       expect(isBlocked(await tryAsA(statement))).toBe(true);
     });
@@ -179,10 +174,10 @@ describe('BLS importer', () => {
         const count = async () =>
           (
             await tx.execute<{ foods: number; names: number; servings: number; bread: string | null }>(
-              sql`select (select count(*)::int from app.bls_foods where code <> ${CODE}) as foods,
-                         (select count(*)::int from app.bls_translations where bls_code <> ${CODE}) as names,
-                         (select count(*)::int from app.bls_servings where bls_code <> ${CODE}) as servings,
-                         (select name from app.bls_translations where bls_code = 'B101000' and locale = 'de') as bread`,
+              sql`select (select count(*)::int from catalog.bls_foods where code <> ${CODE}) as foods,
+                         (select count(*)::int from catalog.bls_translations where bls_code <> ${CODE}) as names,
+                         (select count(*)::int from catalog.bls_servings where bls_code <> ${CODE}) as servings,
+                         (select name from catalog.bls_translations where bls_code = 'B101000' and locale = 'de') as bread`,
             )
           ).rows[0];
         const seeded = await count();
@@ -201,7 +196,7 @@ describe('BLS importer', () => {
       (fn) => admin.transaction(fn),
       async (tx) => {
         await tx.execute(sql.raw(toSql(fixture.slice(0, 2), { servings, prune: true })));
-        return (await tx.execute<{ n: number }>(sql`select count(*)::int as n from app.bls_foods`)).rows[0]?.n;
+        return (await tx.execute<{ n: number }>(sql`select count(*)::int as n from catalog.bls_foods`)).rows[0]?.n;
       },
     );
     expect(left).toBe(2);

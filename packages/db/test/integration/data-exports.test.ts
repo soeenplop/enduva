@@ -1,4 +1,4 @@
-// Data exports (supabase/migrations/…_data_exports_security.sql, task 0.13c): one pending export per user, and the
+// Data exports (db/migrations/…_data_exports_security.sql, task 0.13c): one pending export per user, and the
 // worker sees the exports to build or expire across users only when it acts for no user.
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -15,8 +15,8 @@ describe('app.data_exports', () => {
   let worker: Database;
   beforeAll(() => {
     admin = openDatabase(adminUrl());
-    api = openDatabase(apiUrl('pooler'));
-    worker = openDatabase(workerUrl('direct'));
+    api = openDatabase(apiUrl());
+    worker = openDatabase(workerUrl());
   });
   afterAll(async () => {
     await Promise.all([admin.$client.end(), api.$client.end(), worker.$client.end()]);

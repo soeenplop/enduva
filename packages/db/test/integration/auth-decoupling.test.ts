@@ -1,4 +1,4 @@
-// Decoupling from Supabase's `auth` schema (supabase/migrations/…_auth_decoupling_security.sql, ADR-0010): revoking a
+// Decoupling from Supabase's `auth` schema (db/migrations/…_auth_decoupling_security.sql, ADR-0010): revoking a
 // device asks the worker to end its Watch session at Auth, the API can't read a stored refresh token, the worker finds
 // pending ends across users but nothing else, the issued-at cutoff is read-only for the API, suspensions are written by
 // the worker only, the share-owner lookup answers a token's owner, and the account ID list covers profiles and
@@ -45,8 +45,8 @@ describe('auth decoupling (ADR-0010)', () => {
   let worker: Database;
   let admin: Database;
   beforeAll(() => {
-    api = openDatabase(apiUrl('direct'));
-    worker = openDatabase(workerUrl('direct'));
+    api = openDatabase(apiUrl());
+    worker = openDatabase(workerUrl());
     admin = openDatabase(adminUrl());
   });
   afterAll(async () => {

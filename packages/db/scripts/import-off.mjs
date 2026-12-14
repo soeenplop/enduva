@@ -1,10 +1,10 @@
 // Imports a DACH subset of Open Food Facts (ODbL 1.0 / DbCL 1.0, https://world.openfoodfacts.org) into the food
-// catalog's OFF tables (app.off_*, task 3.2). See README.md → Open Food Facts dataset.
+// catalog's OFF tables (catalog.off_*, task 3.2). See README.md → Open Food Facts dataset.
 //
 //   node scripts/import-off.mjs                    dry run: streams the dump, prints what it would import
 //   node scripts/import-off.mjs --out <off.sql>    writes the import as SQL (one transaction)
 //   node scripts/import-off.mjs --apply --sha256 <hex>
-//                                                  runs it against $OFF_DATABASE_URL (the migration role)
+//                                                  runs it against $OFF_DATABASE_URL (as food_catalog_app)
 //
 //   --source <file|url>  JSONL dump or delta file, gzipped or not; default: the full OFF JSONL dump (~14 GB gzipped)
 //   --delta              the source is a delta file: only updates products already stored, adds none, deletes none
@@ -12,7 +12,7 @@
 //   --limit <n|all>      full import: keep the n most scanned products (default 300000), or every DACH product
 //   --sha256 <hex>       refuse the file unless its SHA-256 (of the bytes as downloaded) matches; required by --apply
 //
-// The import is idempotent and goes through app.off_import_products(), which normalises OFF data like the API's
+// The import is idempotent and goes through catalog.off_import_products(), which normalises OFF data like the API's
 // barcode lookup cache (the migration documents how) and never replaces a product with an older version. A full
 // import then drops the products of earlier imports it no longer keeps from the subset, so it stays at --limit: it
 // deletes them, unless a barcode lookup fetched them (`looked_up_at`); those stay cached and are only unmarked.
@@ -26,12 +26,12 @@ export const SOURCE_URL = 'https://static.openfoodfacts.org/data/openfoodfacts-p
 export const USER_AGENT = 'Enduva/1.0 (https://enduva.de) food catalog import';
 export const DEFAULT_COUNTRIES = ['germany', 'austria', 'switzerland'];
 export const DEFAULT_LIMIT = 300_000;
-/** Products per app.off_import_products() call (its maximum is 1000). */
+/** Products per catalog.off_import_products() call (its maximum is 1000). */
 export const BATCH = 1000;
 /** Measured bytes per imported product in Postgres, tables and indexes (README.md → size). */
 export const BYTES_PER_PRODUCT = 1200;
 
-/** The fields app.off_normalise() reads; everything else of a dump line is dropped right away. */
+/** The fields catalog.off_normalise() reads; everything else of a dump line is dropped right away. */
 export const FIELDS = [
   'code',
   'lang',
@@ -61,7 +61,7 @@ export const NUTRIENTS = [
   'salt_100g',
   'alcohol_100g',
 ];
-/** Category tags kept from the dump so `app.off_normalise()` distinguishes liquid-basis products from volume-sold solids. */
+/** Category tags kept from the dump so `catalog.off_normalise()` distinguishes liquid-basis products from volume-sold solids. */
 export const LIQUID_CATEGORIES = new Set([
   'en:beverages',
   'en:oils',
@@ -73,7 +73,7 @@ export const LIQUID_CATEGORIES = new Set([
   'en:broths',
   'en:syrups',
 ]);
-/** The largest value app.off_normalise() accepts per nutrient (per 100 g/ml); anything else it drops. */
+/** The largest value catalog.off_normalise() accepts per nutrient (per 100 g/ml); anything else it drops. */
 const MAX = { 'energy-kcal_100g': 900, 'energy-kj_100g': 3800 };
 /** What a product must have to be worth importing: energy and the three macros per 100 g/ml. */
 const REQUIRED_MACROS = ['proteins_100g', 'fat_100g', 'carbohydrates_100g'];
@@ -81,7 +81,7 @@ const REQUIRED_MACROS = ['proteins_100g', 'fat_100g', 'carbohydrates_100g'];
 const hasValue = (value) =>
   (typeof value === 'number' && Number.isFinite(value)) || (typeof value === 'string' && value.trim() !== '');
 
-/** Whether app.off_number() keeps the nutrient: a number, or a numeric string with `.` or `,`, in [0, max]. */
+/** Whether catalog.off_number() keeps the nutrient: a number, or a numeric string with `.` or `,`, in [0, max]. */
 export function validNutrient(key, value) {
   let number;
   if (typeof value === 'number') number = value;
@@ -90,7 +90,7 @@ export function validNutrient(key, value) {
   return Number.isFinite(number) && number >= 0 && number <= (MAX[key] ?? 100);
 }
 
-/** The barcode as app.off_normalise() stores it: trimmed, a 9- to 12-digit code (UPC-A) zero-padded to 13. */
+/** The barcode as catalog.off_normalise() stores it: trimmed, a 9- to 12-digit code (UPC-A) zero-padded to 13. */
 export const canonicalBarcode = (code) => {
   const trimmed = code.trim();
   return trimmed.length >= 9 && trimmed.length <= 12 ? trimmed.padStart(13, '0') : trimmed;
@@ -247,19 +247,19 @@ const literal = (value) => `'${String(value).replaceAll("'", "''")}'`;
  * is not deleted but unmarked by the update.
  */
 export const PRUNE = [
-  'delete from app.off_products where imported_at < now() and looked_up_at is null;',
-  'update app.off_products set imported_at = null where imported_at < now();',
+  'delete from catalog.off_products where imported_at < now() and looked_up_at is null;',
+  'update catalog.off_products set imported_at = null where imported_at < now();',
 ];
 
 /**
- * The import as SQL statements, without BEGIN/COMMIT: one app.off_import_products() call per batch, then for a full
+ * The import as SQL statements, without BEGIN/COMMIT: one catalog.off_import_products() call per batch, then for a full
  * import the prune.
  */
 export function toSql(products, { delta = false } = {}) {
   const out = [];
   for (let i = 0; i < products.length; i += BATCH) {
     const batch = literal(JSON.stringify(products.slice(i, i + BATCH)));
-    out.push(`select app.off_import_products(${batch}::jsonb, ${delta});`);
+    out.push(`select catalog.off_import_products(${batch}::jsonb, ${delta});`);
   }
   if (!delta) out.push(...PRUNE);
   return out.join('\n');
@@ -313,7 +313,7 @@ async function main(args) {
   }
   if (!apply) return;
   const url = process.env.OFF_DATABASE_URL;
-  if (!url) throw new Error('--apply needs OFF_DATABASE_URL (the migration role’s direct connection string)');
+  if (!url) throw new Error('--apply needs OFF_DATABASE_URL (the connection string of food_catalog_app)');
   const { default: pg } = await import('pg');
   const client = new pg.Client({ connectionString: url });
   await client.connect();
@@ -321,7 +321,7 @@ async function main(args) {
     await client.query('begin');
     let written = 0;
     for (let i = 0; i < result.products.length; i += BATCH) {
-      const { rows } = await client.query('select app.off_import_products($1::jsonb, $2) as n', [
+      const { rows } = await client.query('select catalog.off_import_products($1::jsonb, $2) as n', [
         JSON.stringify(result.products.slice(i, i + BATCH)),
         delta,
       ]);

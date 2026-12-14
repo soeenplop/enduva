@@ -39,8 +39,8 @@ beforeAll(async () => {
   admin = openDatabase(adminUrl());
   await admin.execute(sql.raw(fixture));
   // Enough connections for the parallel writers plus a reader.
-  api = createDatabase({ connectionString: apiUrl('pooler'), max: 16, applicationName: 'enduva-db-tests' });
-  worker = openDatabase(workerUrl('pooler'));
+  api = createDatabase({ connectionString: apiUrl(), max: 16, applicationName: 'enduva-db-tests' });
+  worker = openDatabase(workerUrl());
 });
 
 afterAll(async () => {
@@ -235,7 +235,7 @@ describe('commit order', () => {
 });
 
 describe('purge', () => {
-  /** Turns a live note into a tombstone deleted `days` ago, bypassing the stamp trigger (migration role only). */
+  /** Turns a live note into a tombstone deleted `days` ago, bypassing the stamp trigger (superuser only). */
   const backdate = (id: string, days: number) =>
     admin.transaction(async (tx) => {
       await tx.execute(sql`alter table sync_test.notes disable trigger sync_stamp`);

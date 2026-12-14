@@ -22,7 +22,7 @@ import { servingUnits } from './food.js';
 // so the iPhone logs offline. A diary entry references a catalog food as `(food_source, food_ref)` without a foreign
 // key and keeps a **nutrient snapshot** of what was logged: a later catalog change, OFF re-import or deleted custom
 // food never rewrites history. Quick-add entries have no food, only the snapshot. Recents are derived from the
-// entries. Row-level security, grants and triggers are hand-written SQL in supabase/migrations.
+// entries. Row-level security, grants and triggers are hand-written SQL in db/migrations.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '));

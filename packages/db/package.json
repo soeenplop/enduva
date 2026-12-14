@@ -8,6 +8,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./dist/index.js"
+    },
+    "./migrate": {
+      "types": "./src/migrate.ts",
+      "default": "./dist/migrate.js"
     }
   },
   "scripts": {
@@ -17,11 +21,15 @@
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.mjs",
     "db:keys": "node scripts/ensure-signing-key.mjs",
-    "db:start": "pnpm db:keys && supabase start --workdir ../..",
-    "db:stop": "supabase stop --workdir ../..",
-    "db:reset": "supabase db reset --workdir ../..",
+    "db:start": "node scripts/db.mjs start",
+    "db:postgres": "node scripts/db.mjs postgres",
+    "db:stop": "node scripts/db.mjs stop",
+    "db:reset": "node scripts/db.mjs reset",
+    "db:reset:auth": "node scripts/db.mjs reset-auth",
+    "db:migrate": "node scripts/db.mjs migrate",
     "db:generate": "drizzle-kit generate --config drizzle.config.mjs",
-    "db:custom": "drizzle-kit generate --config drizzle.config.mjs --custom"
+    "db:new": "node scripts/db.mjs new",
+    "db:check": "node scripts/check-drizzle.mjs"
   },
   "devDependencies": {
     "@enduva/config": "workspace:*",

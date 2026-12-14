@@ -1,11 +1,10 @@
-// Catalog checks of the role model (ADR-0002). They also cover tables added later: every table in `app` must be
-// owned by enduva_owner with row-level security enabled and forced, and nothing in `app` may be reachable by the
-// Data API roles.
+// Catalog checks of the role model (ADR-0002, ADR-0010 → Roles and grants on plain Postgres). They also cover tables
+// added later: every table in `app` must be owned by enduva_owner with row-level security enabled and forced.
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { type Database, withUserTx } from '../../src/index.js';
-import { adminUrl, apiUrl, claimsFor, openDatabase, rolledBack, USER_A, USER_B, workerUrl } from './support.js';
+import type { Database } from '../../src/index.js';
+import { adminUrl, apiUrl, catalogUrl, openDatabase, pgCode, rolledBack, USER_A, workerUrl } from './support.js';
 
 let admin: Database;
 beforeAll(() => {
@@ -18,53 +17,123 @@ afterAll(async () => {
 const query = async <T extends Record<string, unknown>>(statement: ReturnType<typeof sql>) =>
   (await admin.execute<T>(statement)).rows;
 
-const DATA_API_ROLES = ['anon', 'authenticated', 'service_role'];
+const OWNERS = ['enduva_owner', 'catalog_owner', 'privacy_log_owner', 'enduva_definer'];
+const LOGINS = ['enduva_migrator', 'enduva_api_login', 'enduva_worker_login', 'food_catalog_app', 'enduva_backup'];
+/** Every role of db/bootstrap.sql. */
+const ROLES = [...OWNERS, ...LOGINS, 'enduva_api', 'enduva_worker'];
+
+/** A Postgres array of the names, for `= any(…)` and `unnest(…)`. */
+const names = (values: readonly string[]) =>
+  sql`array[${sql.join(
+    values.map((value) => sql`${value}`),
+    sql`, `,
+  )}]::text[]`;
 
 describe('roles', () => {
-  it.each([
-    ['enduva_owner', false],
-    ['enduva_api', false],
-    ['enduva_worker', false],
-    ['enduva_api_login', true],
-    ['enduva_worker_login', true],
-  ])('%s has no elevated attributes (login: %s)', async (role, canLogin) => {
+  it('have no elevated attributes, but BYPASSRLS for the definer and the backup', async () => {
     const rows = await query(
-      sql`select rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolreplication, rolinherit, rolcanlogin
-          from pg_roles where rolname = ${role}`,
+      sql`select rolname::text as role, rolcanlogin as login, rolbypassrls as bypass,
+                 rolsuper or rolcreaterole or rolcreatedb or rolreplication or rolinherit as elevated
+          from pg_roles where rolname = any(${names(ROLES)}) order by 1`,
     );
+    expect(rows).toEqual(
+      [...ROLES].sort().map((role) => ({
+        role,
+        login: LOGINS.includes(role),
+        bypass: ['enduva_definer', 'enduva_backup'].includes(role),
+        elevated: false,
+      })),
+    );
+  });
+
+  it('are the only ones besides the superuser', async () => {
+    const rows = await query(
+      sql`select rolname::text as role from pg_roles where rolname !~ '^pg_' and rolname <> all(${names(ROLES)})`,
+    );
+    expect(rows).toEqual([{ role: 'postgres' }]);
+  });
+
+  it('are members of exactly what they may switch to, without inheritance', async () => {
+    const rows = await query(
+      sql`select m.member::regrole::text as member, m.roleid::regrole::text as role, m.inherit_option as inherit,
+                 m.set_option as set, m.admin_option as admin
+          from pg_auth_members m where m.member::regrole::text !~ '^pg_' order by 1, 2`,
+    );
+    const set = { inherit: false, set: true, admin: false };
     expect(rows).toEqual([
-      {
-        rolsuper: false,
-        rolbypassrls: false,
-        rolcreaterole: false,
-        rolcreatedb: false,
-        rolreplication: false,
-        rolinherit: false,
-        rolcanlogin: canLogin,
-      },
+      { member: 'enduva_api_login', role: 'enduva_api', ...set },
+      // pg_dump reads every table; nothing it could switch to.
+      { member: 'enduva_backup', role: 'pg_read_all_data', inherit: true, set: false, admin: false },
+      { member: 'enduva_migrator', role: 'catalog_owner', ...set },
+      { member: 'enduva_migrator', role: 'enduva_definer', ...set },
+      { member: 'enduva_migrator', role: 'enduva_owner', ...set },
+      { member: 'enduva_migrator', role: 'privacy_log_owner', ...set },
+      { member: 'enduva_worker_login', role: 'enduva_worker', ...set },
     ]);
   });
 
-  // The migration role (postgres) also holds ADMIN OPTION on every role it created, without SET or INHERIT.
-  it('gives each login exactly its own role, without inheritance', async () => {
+  it('own nothing but their schemas: the definer no relation, the logins and runtime roles nothing at all', async () => {
     const rows = await query(
-      sql`select m.roleid::regrole::text as role, m.member::regrole::text as member, m.inherit_option, m.set_option
-          from pg_auth_members m
-          where m.member::regrole::text like 'enduva\\_%'
-             or (m.roleid::regrole::text in ('enduva_api', 'enduva_worker') and (m.inherit_option or m.set_option))
-          order by 1, 2`,
+      sql`select distinct owner.rolname::text as owner, n.nspname::text as schema
+          from pg_class c join pg_namespace n on n.oid = c.relnamespace join pg_roles owner on owner.oid = c.relowner
+          where owner.rolname = any(${names(ROLES)}) and n.nspname !~ '^pg_' order by 1, 2`,
     );
     expect(rows).toEqual([
-      { role: 'enduva_api', member: 'enduva_api_login', inherit_option: false, set_option: true },
-      { role: 'enduva_worker', member: 'enduva_worker_login', inherit_option: false, set_option: true },
+      { owner: 'catalog_owner', schema: 'catalog' },
+      { owner: 'enduva_migrator', schema: 'enduva_migrations' },
+      { owner: 'enduva_owner', schema: 'app' },
+      { owner: 'enduva_owner', schema: 'pgboss' },
+      { owner: 'privacy_log_owner', schema: 'privacy_log' },
+    ]);
+  });
+
+  it('may connect as logins only, and nobody may create a temporary object or anything in public', async () => {
+    const rows = await query(
+      sql`select r.role, has_database_privilege(r.role, current_database(), 'connect') as connect,
+                 has_database_privilege(r.role, current_database(), 'temporary') as temporary,
+                 has_database_privilege(r.role, current_database(), 'create') as create_schema,
+                 has_schema_privilege(r.role, 'public', 'create') as create_in_public
+          from unnest(${names(ROLES)}) with ordinality r(role, n) order by r.n`,
+    );
+    expect(rows).toEqual(
+      ROLES.map((role) => ({
+        role,
+        connect: LOGINS.includes(role),
+        temporary: false,
+        create_schema: false,
+        create_in_public: false,
+      })),
+    );
+  });
+
+  it('may use and create in exactly these schemas', async () => {
+    const rows = await query<{ privilege: string }>(
+      sql`select r.role || ': ' || string_agg(n.nspname || case when has_schema_privilege(r.role, n.oid, 'create')
+                   then ' (create)' else '' end, ', ' order by n.nspname) as privilege
+          from unnest(${names(ROLES)}) r(role), pg_namespace n
+          where n.nspname !~ '^pg_' and n.nspname not in ('public', 'information_schema')
+            and has_schema_privilege(r.role, n.oid, 'usage')
+          group by r.role order by 1`,
+    );
+    expect(rows.map((row) => row.privilege)).toEqual([
+      'catalog_owner: catalog (create), extensions',
+      'enduva_api: app, catalog, extensions, privacy_log',
+      'enduva_backup: app, catalog, enduva_migrations, extensions, pgboss, privacy_log',
+      'enduva_definer: app (create), pgboss',
+      'enduva_migrator: enduva_migrations (create)',
+      'enduva_owner: app (create), pgboss (create)',
+      'enduva_worker: app, catalog, extensions, pgboss, privacy_log',
+      'food_catalog_app: catalog',
+      'privacy_log_owner: privacy_log (create)',
     ]);
   });
 
   it.each([
     ['enduva_api_login', apiUrl],
     ['enduva_worker_login', workerUrl],
-  ])('%s can log in through the pooler', async (role, url) => {
-    const db = openDatabase(url('pooler'));
+    ['food_catalog_app', catalogUrl],
+  ])('%s can log in', async (role, url) => {
+    const db = openDatabase(url());
     try {
       const { rows } = await db.execute<{ user: string }>(sql`select session_user::text as user`);
       expect(rows).toEqual([{ user: role }]);
@@ -93,10 +162,6 @@ describe('schema app', () => {
       'ai_usage',
       'apple_tokens',
       'auth_cutoff',
-      'bls_foods',
-      'bls_nutrients',
-      'bls_servings',
-      'bls_translations',
       'body_metrics',
       'coach_changes',
       'coach_messages',
@@ -122,13 +187,8 @@ describe('schema app', () => {
       'hevy_workouts',
       'medication_periods',
       'nutrition_goals',
-      'off_nutrients',
-      'off_products',
-      'off_servings',
-      'off_translations',
       'overall_analyses',
       'planned_sessions',
-      'privacy_log_binding',
       'privacy_zones',
       'profiles',
       'recipes',
@@ -166,190 +226,127 @@ describe('schema app', () => {
     }
   });
 
-  it('has every relation and function owned by enduva_owner, and the schema by the migration role', async () => {
-    const rows = await query(
-      sql`select 'relation' as kind, relname::text as name from pg_class
+  it('has every relation and function owned by enduva_owner, but the functions of enduva_definer', async () => {
+    const rows = await query<{ name: string }>(
+      sql`select relname::text as name from pg_class
           where relnamespace = 'app'::regnamespace and pg_get_userbyid(relowner) <> 'enduva_owner'
           union all
-          select 'function', proname::text from pg_proc
+          select proname::text || ': ' || pg_get_userbyid(proowner) from pg_proc
           where pronamespace = 'app'::regnamespace and pg_get_userbyid(proowner) <> 'enduva_owner'
-            and oid not in ('app.auth_session_active()'::regprocedure, 'app.apple_subject()'::regprocedure,
-                            'app.consume_device_link(text)'::regprocedure,
-                            'app.end_current_session()'::regprocedure,
-                            'app.end_revoked_device_session()'::regprocedure,
-                            'app.due_health_data_purges(integer)'::regprocedure,
-                            'app.purge_health_data(timestamptz)'::regprocedure,
-                            'app.replay_health_data_purge(timestamptz)'::regprocedure,
-                            'app.health_data_purge_rows(uuid,timestamptz)'::regprocedure,
-                                                        'app.lock_device_link_issuer(uuid)'::regprocedure,
-                            'app.public_activity_share(text)'::regprocedure,
-                            'app.activity_share_owner(text)'::regprocedure,
-                            'app.active_account_user_ids()'::regprocedure,
-                            'app.queue_due_hevy_syncs(integer,integer)'::regprocedure,
-                            'app.queue_hevy_sync()'::regprocedure,
-                            'app.queue_hevy_webhook_sync(uuid,text)'::regprocedure,
-                            'app.submit_activity_import(uuid)'::regprocedure)
           union all
-          select 'schema', nspname::text from pg_namespace
-          where nspname = 'app' and pg_get_userbyid(nspowner) like 'enduva\\_%'`,
+          select 'schema' from pg_namespace where nspname = 'app' and pg_get_userbyid(nspowner) <> 'enduva_owner'
+          order by 1`,
     );
-    expect(rows).toEqual([]);
+    expect(rows.map((row) => row.name)).toEqual([
+      'active_account_user_ids: enduva_definer',
+      'activity_share_owner: enduva_definer',
+      'consume_device_link: enduva_definer',
+      'due_health_data_purges: enduva_definer',
+      'health_data_purge_rows: enduva_definer',
+      'public_activity_share: enduva_definer',
+      'purge_health_data: enduva_definer',
+      'queue_due_hevy_syncs: enduva_definer',
+      'queue_hevy_sync: enduva_definer',
+      'queue_hevy_webhook_sync: enduva_definer',
+      'replay_health_data_purge: enduva_definer',
+      'submit_activity_import: enduva_definer',
+    ]);
   });
 
-  // The session check and the Apple identity lookup read Supabase's `auth` schema, which only the migration role can
-  // (ADR-0002 → Session check).
-  // The sequence allocator is the third: owned by enduva_owner, so it is the only writer of the feed sequence
-  // (ADR-0004). The import submit is the fourth: it writes pg-boss's job table, which belongs to the migration role
-  // (ADR-0003 → File import). The public share lookup is the fifth: owned by postgres to verify auth.users and look up
-  // a single active share by high-entropy token without widening RLS on any table (task 1.10a). The Watch link-code
-  // consume is the sixth: owned by postgres to find a code across users and read the account's email and status in
-  // auth.users for an exchange that has no session yet (ADR-0005). The seventh is the trigger that deletes a revoked
-  // device's session in auth.sessions, which only the migration role may write (ADR-0005 → Revocation); as a trigger
-  // function it has no EXECUTE grant. The eighth and ninth also touch auth.sessions for the Watch link (ADR-0005 →
-  // Revocation): registration checks and locks the issuing iPhone session, and the iPhone's revoke-all ends its own.
-  // The tenth queues a user's Hevy sync in pg-boss's job table, like the import submit (#293).
-  // The eleventh and twelfth write the Open Food Facts dataset, which the runtime roles may only read (task 3.2), owned
-  // by enduva_owner, the only role with a write policy on `off_*`: the API's barcode cache goes through the eleventh,
-  // the DACH importer (migration role) through the twelfth, which no runtime role may execute. The thirteenth and
-  // fourteenth serve Hevy's sync (#293): the webhook, which has no session, queues the sync of the connection with that
-  // webhook id and token hash, and the worker's poll queues the syncs that are due. The fifteenth to seventeenth are the
-  // health-data purge after a withdrawn consent (issue #212): the worker finds the users who are due across users,
-  // purges one user's health data, which it may not delete otherwise (its delete policies allow expired tombstones
-  // only), and the replay applies a logged purge. Their shared deletion (app.health_data_purge_rows) is owned by the
-  // migration role too but isn't SECURITY DEFINER and has no EXECUTE grant. The eighteenth and nineteenth replace reads
-  // of `auth` (ADR-0010): the public share endpoint looks up a share's owner to check them at Auth, and the worker's
-  // Auth reconciliation lists the user IDs of every account and deletion.
-  it('has exactly nineteen SECURITY DEFINER functions with a safe search path', async () => {
+  // Those of enduva_definer (BYPASSRLS) act across users or on tables their caller may not touch:
+  //   * active_account_user_ids: every account and deletion, for the worker's Auth reconciliation (ADR-0010).
+  //   * activity_share_owner, public_activity_share: one active share by its high-entropy token (task 1.10a).
+  //   * consume_device_link: a Watch link code, for an exchange that has no session yet (ADR-0005).
+  //   * due_health_data_purges, purge_health_data, replay_health_data_purge: the purge after a withdrawn consent (issue
+  //     #212). The worker's own delete policies allow expired tombstones only. Their shared deletion
+  //     (health_data_purge_rows) isn't SECURITY DEFINER and has no EXECUTE grant.
+  //   * queue_hevy_sync, queue_hevy_webhook_sync, queue_due_hevy_syncs, submit_activity_import: insert one job into
+  //     pg-boss's table, which the API can't reach (#293, ADR-0003 → File import).
+  // app.sync_begin() is enduva_owner's, so the owner is the only writer of the feed sequence (ADR-0004). Those of
+  // catalog_owner write the Open Food Facts dataset, which the runtime roles may only read (task 3.2): the API's
+  // barcode cache through one, the DACH importer (food_catalog_app) through the other.
+  it('has exactly these SECURITY DEFINER functions, with a safe search path', async () => {
     const rows = await query(
       sql`select p.oid::regprocedure::text as function, pg_get_userbyid(p.proowner)::text as owner, p.proconfig as config,
                  p.provolatile as volatility,
                  array(select a.grantee::regrole::text from aclexplode(p.proacl) a
                        where a.privilege_type = 'EXECUTE' and a.grantee <> p.proowner order by 1) as execute
-          from pg_proc p where p.pronamespace = 'app'::regnamespace and p.prosecdef order by 1`,
+          from pg_proc p where p.prosecdef and p.pronamespace::regnamespace::text !~ '^pg_' order by 1`,
     );
     expect(rows).toEqual([
       {
         function: 'app.active_account_user_ids()',
-        owner: 'postgres',
+        owner: 'enduva_definer',
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 's',
         execute: ['enduva_worker'],
       },
       {
         function: 'app.activity_share_owner(text)',
-        owner: 'postgres',
-        config: ['search_path=pg_catalog, pg_temp'],
-        volatility: 's',
-        execute: ['enduva_api'],
-      },
-      {
-        function: 'app.apple_subject()',
-        owner: 'postgres',
-        config: ['search_path=pg_catalog, pg_temp'],
-        volatility: 's',
-        execute: ['enduva_api'],
-      },
-      {
-        function: 'app.auth_session_active()',
-        owner: 'postgres',
+        owner: 'enduva_definer',
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 's',
         execute: ['enduva_api'],
       },
       {
         function: 'app.consume_device_link(text)',
-        owner: 'postgres',
+        owner: 'enduva_definer',
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 'v',
         execute: ['enduva_api'],
       },
       {
         function: 'app.due_health_data_purges(integer)',
-        owner: 'postgres',
+        owner: 'enduva_definer',
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 's',
         execute: ['enduva_worker'],
       },
       {
-        function: 'app.end_current_session()',
-        owner: 'postgres',
-        config: ['search_path=pg_catalog, pg_temp'],
-        volatility: 'v',
-        execute: ['enduva_api'],
-      },
-      {
-        function: 'app.end_revoked_device_session()',
-        owner: 'postgres',
-        config: ['search_path=pg_catalog, pg_temp'],
-        volatility: 'v',
-        execute: [],
-      },
-      {
-        function: 'app.lock_device_link_issuer(uuid)',
-        owner: 'postgres',
-        config: ['search_path=pg_catalog, pg_temp'],
-        volatility: 'v',
-        execute: ['enduva_api'],
-      },
-      {
-        function: 'app.off_import_products(jsonb,boolean)',
-        owner: 'enduva_owner',
-        config: ['search_path=pg_catalog, pg_temp'],
-        volatility: 'v',
-        execute: [],
-      },
-      {
-        function: 'app.off_upsert_products(jsonb)',
-        owner: 'enduva_owner',
-        config: ['search_path=pg_catalog, pg_temp'],
-        volatility: 'v',
-        execute: ['enduva_api'],
-      },
-      {
         function: 'app.public_activity_share(text)',
-        owner: 'postgres',
+        owner: 'enduva_definer',
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 's',
         execute: ['enduva_api'],
       },
       {
         function: 'app.purge_health_data(timestamp with time zone)',
-        owner: 'postgres',
+        owner: 'enduva_definer',
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 'v',
         execute: ['enduva_worker'],
       },
       {
         function: 'app.queue_due_hevy_syncs(integer,integer)',
-        owner: 'postgres',
+        owner: 'enduva_definer',
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 'v',
         execute: ['enduva_worker'],
       },
       {
         function: 'app.queue_hevy_sync()',
-        owner: 'postgres',
+        owner: 'enduva_definer',
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 'v',
         execute: ['enduva_api'],
       },
       {
         function: 'app.queue_hevy_webhook_sync(uuid,text)',
-        owner: 'postgres',
+        owner: 'enduva_definer',
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 'v',
         execute: ['enduva_api'],
       },
       {
         function: 'app.replay_health_data_purge(timestamp with time zone)',
-        owner: 'postgres',
+        owner: 'enduva_definer',
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 'v',
         execute: ['enduva_worker'],
       },
       {
         function: 'app.submit_activity_import(uuid)',
-        owner: 'postgres',
+        owner: 'enduva_definer',
         config: ['search_path=pg_catalog, pg_temp'],
         volatility: 'v',
         execute: ['enduva_api'],
@@ -361,59 +358,28 @@ describe('schema app', () => {
         volatility: 'v',
         execute: ['enduva_api', 'enduva_worker'],
       },
+      {
+        function: 'catalog.off_import_products(jsonb,boolean)',
+        owner: 'catalog_owner',
+        config: ['search_path=pg_catalog, pg_temp'],
+        volatility: 'v',
+        execute: ['food_catalog_app'],
+      },
+      {
+        function: 'catalog.off_upsert_products(jsonb)',
+        owner: 'catalog_owner',
+        config: ['search_path=pg_catalog, pg_temp'],
+        volatility: 'v',
+        execute: ['enduva_api'],
+      },
     ]);
   });
 
-  it('runs the session check and its helper with pg_temp last on the search path', async () => {
+  it('reads the identity with pg_temp last on the search path', async () => {
     const rows = await query(
-      sql`select p.proname::text as function, p.proconfig as config from pg_proc p
-          where p.oid in ('app.auth_session_active()'::regprocedure, 'app.current_user_id()'::regprocedure,
-                          'app.apple_subject()'::regprocedure) order by 1`,
+      sql`select p.proconfig as config from pg_proc p where p.oid = 'app.current_user_id()'::regprocedure`,
     );
-    expect(rows).toEqual([
-      { function: 'apple_subject', config: ['search_path=pg_catalog, pg_temp'] },
-      { function: 'auth_session_active', config: ['search_path=pg_catalog, pg_temp'] },
-      { function: 'current_user_id', config: ['search_path=pg_catalog, pg_temp'] },
-    ]);
-  });
-
-  // Temporary types come first on an empty search path; a caller's domain must not take over the casts that run with
-  // postgres' rights in the session check.
-  it("can't have its casts shadowed by the caller's temporary types", async () => {
-    const api = openDatabase(apiUrl('direct'));
-    try {
-      const result = await rolledBack(
-        (fn) => withUserTx(api, claimsFor(USER_A), fn),
-        async (tx) => {
-          for (const type of ['uuid', 'jsonb', 'bool', 'text'])
-            await tx.execute(sql.raw(`create domain pg_temp.${type} as pg_catalog.text check (false)`));
-          await tx.execute(
-            sql`select set_config('request.jwt.claims', ${JSON.stringify({ ...claimsFor(USER_A), session_id: USER_B })}, true)`,
-          );
-          const { rows } = await tx.execute<{ active: boolean; user_id: string }>(
-            sql`select app.auth_session_active() as active, app.current_user_id() as user_id`,
-          );
-          return rows;
-        },
-      );
-      expect(result).toEqual([{ active: false, user_id: USER_A }]);
-    } finally {
-      await api.$client.end();
-    }
-  });
-
-  it.each(DATA_API_ROLES)('is unreachable for %s', async (role) => {
-    const rows = await query(
-      sql`select has_schema_privilege(${role}, 'app', 'usage') as schema_usage,
-                 bool_or(has_table_privilege(${role}, c.oid, 'select, insert, update, delete, truncate, references, trigger')) as table_privilege,
-                 bool_or(has_any_column_privilege(${role}, c.oid, 'select, insert, update, references')) as column_privilege,
-                 (select bool_or(has_function_privilege(${role}, p.oid, 'execute')) from pg_proc p
-                  where p.pronamespace = 'app'::regnamespace) as function_privilege
-          from pg_class c where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p', 'v', 'm', 'S', 'f')`,
-    );
-    expect(rows).toEqual([
-      { schema_usage: false, table_privilege: false, column_privilege: false, function_privilege: false },
-    ]);
+    expect(rows).toEqual([{ config: ['search_path=pg_catalog, pg_temp'] }]);
   });
 
   it('grants both catalog readers the immutable compact helper', async () => {
@@ -421,388 +387,523 @@ describe('schema app', () => {
       sql`select p.provolatile as volatility,
                  has_function_privilege('enduva_api', p.oid, 'execute') as api,
                  has_function_privilege('enduva_worker', p.oid, 'execute') as worker,
-                 app.food_search_compact('Tafel-Meerrettich Kräuter') as compact
-          from pg_proc p where p.oid = 'app.food_search_compact(text)'::regprocedure`,
+                 catalog.food_search_compact('Tafel-Meerrettich Kräuter') as compact
+          from pg_proc p where p.oid = 'catalog.food_search_compact(text)'::regprocedure`,
     );
     expect(rows).toEqual([{ volatility: 'i', api: true, worker: true, compact: 'tafelmeerrettichkrauter' }]);
   });
 
-  it('grants nothing to PUBLIC or a Data API role, on tables, columns, functions or the schema', async () => {
+  it('grants nothing to PUBLIC, on tables, columns, functions or schemas (nor do the other schemas)', async () => {
     const rows = await query(
-      sql`with grants as (
-            select c.relname::text as name, a.grantee from pg_class c, aclexplode(c.relacl) a
-            where c.relnamespace = 'app'::regnamespace
+      sql`with schemas as (
+            select oid from pg_namespace
+            where nspname in ('app', 'catalog', 'privacy_log', 'pgboss', 'enduva_migrations')),
+          grants as (
+            select c.oid::regclass::text as name, a.grantee from pg_class c, aclexplode(c.relacl) a
+            where c.relnamespace in (select oid from schemas)
             union all
-            select c.relname || '.' || att.attname, a.grantee
+            select c.oid::regclass || '.' || att.attname, a.grantee
             from pg_attribute att join pg_class c on c.oid = att.attrelid, aclexplode(att.attacl) a
-            where c.relnamespace = 'app'::regnamespace
+            where c.relnamespace in (select oid from schemas)
             union all
-            select p.proname::text, a.grantee from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
-            where p.pronamespace = 'app'::regnamespace
+            select p.oid::regprocedure::text, a.grantee
+            from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+            where p.pronamespace in (select oid from schemas)
             union all
-            select n.nspname::text, a.grantee from pg_namespace n, aclexplode(n.nspacl) a where n.nspname = 'app')
-          select name, case grantee when 0 then 'public' else grantee::regrole::text end as grantee from grants
-          where grantee = 0 or grantee::regrole::text in ('anon', 'authenticated', 'service_role')`,
+            select n.nspname::text, a.grantee from pg_namespace n, aclexplode(n.nspacl) a
+            where n.oid in (select oid from schemas))
+          select name from grants where grantee = 0`,
     );
     expect(rows).toEqual([]);
   });
 
-  it("gives enduva_owner's new functions no EXECUTE for PUBLIC", async () => {
+  it.each([
+    ['enduva_owner', 'app'],
+    ['enduva_definer', 'app'],
+    ['catalog_owner', 'catalog'],
+    ['privacy_log_owner', 'privacy_log'],
+  ])("gives %s's new functions no EXECUTE for PUBLIC", async (owner, schema) => {
     // The global default (schema-scoped defaults can't revoke it), checked on a function created like a migration
     // does and rolled back.
-    const acl = await rolledBack(
+    const publicExecute = await rolledBack(
       (fn) => admin.transaction(fn),
       async (tx) => {
-        await tx.execute(sql`set local role enduva_owner`);
-        await tx.execute(sql`create function app.default_acl_probe() returns int language sql as 'select 1'`);
-        const { rows } = await tx.execute<{ owner: string; public_execute: boolean }>(
-          sql`select pg_get_userbyid(p.proowner)::text as owner,
-                     exists (select from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
-                             where a.grantee = 0) as public_execute
-              from pg_proc p where p.oid = 'app.default_acl_probe()'::regprocedure`,
+        await tx.execute(sql.raw(`set local role ${owner}`));
+        await tx.execute(sql.raw(`create function ${schema}.acl_probe() returns int language sql as 'select 1'`));
+        const { rows } = await tx.execute(
+          sql`select from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+              where p.proname = 'acl_probe' and a.grantee = 0`,
         );
-        return rows;
+        return rows.length;
       },
     );
-    expect(acl).toEqual([{ owner: 'enduva_owner', public_execute: false }]);
+    expect(publicExecute).toBe(0);
   });
 });
 
-// What each runtime role may do, column by column (supabase/migrations/…_account_security.sql). A snapshot, so any
-// widened grant fails here even before a behavioural test notices. `*` is a table-level grant.
-describe('runtime role grants', () => {
+describe('schemas catalog and privacy_log', () => {
+  it('belong to their own owners', async () => {
+    const rows = await query(
+      sql`select c.oid::regclass::text as table, pg_get_userbyid(c.relowner)::text as owner,
+                 c.relrowsecurity and c.relforcerowsecurity as forced
+          from pg_class c where c.relnamespace::regnamespace::text in ('catalog', 'privacy_log') and c.relkind in ('r', 'p')
+          order by 1`,
+    );
+    expect(rows).toEqual([
+      ...[
+        'catalog.bls_foods',
+        'catalog.bls_nutrients',
+        'catalog.bls_servings',
+        'catalog.bls_translations',
+        'catalog.off_nutrients',
+        'catalog.off_products',
+        'catalog.off_servings',
+        'catalog.off_translations',
+      ].map((table) => ({ table, owner: 'catalog_owner', forced: true })),
+      // Not per user: the worker's replay reads every account's events. Both runtime roles may only append and read.
+      { table: 'privacy_log.events', owner: 'privacy_log_owner', forced: false },
+    ]);
+  });
+
+  it('the privacy log refuses to change or lose an event, even for its owner', async () => {
+    const change = (statement: string) =>
+      rolledBack(
+        (fn) => admin.transaction(fn),
+        async (tx) => {
+          await tx.execute(
+            sql`insert into privacy_log.events (id, type, user_id) values (gen_random_uuid(), 'account_deletion', ${USER_A})`,
+          );
+          await tx.execute(sql`set local role privacy_log_owner`);
+          return tx.execute(sql.raw(statement)).then(
+            () => 'ok',
+            (error: unknown) => pgCode(error),
+          );
+        },
+      );
+    expect(await change('update privacy_log.events set user_id = gen_random_uuid()')).toBe('42501');
+    expect(await change('delete from privacy_log.events')).toBe('42501');
+    expect(await change('truncate privacy_log.events')).toBe('42501');
+  });
+});
+
+// What each role may do on another role's tables, column by column. A snapshot, so any widened grant fails here even
+// before a behavioural test notices. `*` is a table-level grant.
+describe('table grants', () => {
   it('are exactly the reviewed set', async () => {
     const rows = await query<{ grant: string }>(
       sql`with grants as (
-            select a.grantee::regrole::text as role, a.privilege_type as privilege, c.relname::text as table, '*' as col
+            select a.grantee::regrole::text as role, a.privilege_type as privilege, c.oid::regclass::text as table, '*' as col
             from pg_class c, aclexplode(c.relacl) a
-            where c.relnamespace = 'app'::regnamespace and a.grantee::regrole::text in ('enduva_api', 'enduva_worker')
+            where c.relnamespace::regnamespace::text in ('app', 'catalog', 'privacy_log') and a.grantee <> c.relowner
             union all
-            select a.grantee::regrole::text, a.privilege_type, c.relname::text, att.attname::text
+            select a.grantee::regrole::text, a.privilege_type, c.oid::regclass::text, att.attname::text
             from pg_attribute att join pg_class c on c.oid = att.attrelid, aclexplode(att.attacl) a
-            where c.relnamespace = 'app'::regnamespace and a.grantee::regrole::text in ('enduva_api', 'enduva_worker'))
+            where c.relnamespace::regnamespace::text in ('app', 'catalog', 'privacy_log'))
           select role || ' ' || privilege || ' ' || "table" || '(' || string_agg(col, ', ' order by col) || ')' as grant
           from grants group by role, privilege, "table" order by 1`,
     );
     expect(rows.map((row) => row.grant)).toEqual([
-      'enduva_api DELETE activity_analyses(*)',
-      'enduva_api DELETE activity_shares(*)',
-      'enduva_api DELETE coach_changes(*)',
-      'enduva_api DELETE coach_messages(*)',
-      'enduva_api DELETE device_links(*)',
-      'enduva_api DELETE exercise_translations(*)',
-      'enduva_api DELETE exercises(*)',
-      'enduva_api DELETE hevy_connections(*)',
-      'enduva_api DELETE medication_periods(*)',
-      'enduva_api DELETE nutrition_goals(*)',
-      'enduva_api DELETE overall_analyses(*)',
-      'enduva_api DELETE planned_sessions(*)',
-      'enduva_api DELETE privacy_zones(*)',
-      'enduva_api DELETE training_plans(*)',
-      'enduva_api DELETE user_thresholds(*)',
-      'enduva_api DELETE vo2max_estimates(*)',
-      'enduva_api DELETE workout_analyses(*)',
-      'enduva_api INSERT account_deletions(user_id)',
-      'enduva_api INSERT activities(avg_cadence, avg_heart_rate, avg_speed_mps, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title, user_id)',
-      'enduva_api INSERT activity_analyses(activity_id, requested_at, status, user_id)',
-      'enduva_api INSERT activity_imports(time_zone, user_id)',
-      'enduva_api INSERT activity_load(activity_id, activity_version, computed_at, intensity_factor, is_estimate, load_value, local_date, method, stream_revision, thresholds_version, user_id)',
-      'enduva_api INSERT activity_shares(activity_id, include_heart_rate, include_route, token, user_id)',
-      'enduva_api INSERT activity_streams(activity_id, best_efforts, channels, duration_s, preview, revision, route_polyline, sample_count, splits, user_id)',
-      'enduva_api INSERT ai_recognitions(dishes, id, input_text, photo, status, user_id)',
-      'enduva_api INSERT ai_usage(feature, input_tokens, model_id, output_tokens, prompt, user_id)',
-      'enduva_api INSERT apple_tokens(client_id, refresh_token_ciphertext, user_id)',
-      'enduva_api INSERT body_metrics(external_id, id, kind, measured_at, source, time_zone, user_id, value)',
-      'enduva_api INSERT coach_changes(card, message_id, rows, tool, user_id)',
-      'enduva_api INSERT coach_messages(model_id, nutrition, prompt, sender, text, tools, user_id)',
-      'enduva_api INSERT consents(consent_version, granted_source, purpose, user_id)',
-      'enduva_api INSERT custom_foods(basis, brand, id, name, nutrients, origin, servings, user_id)',
-      'enduva_api INSERT daily_active_energy(day, kcal, user_id)',
-      'enduva_api INSERT data_exports(user_id)',
-      'enduva_api INSERT device_links(auth_session_id, code_hash, user_id)',
-      'enduva_api INSERT device_session_secrets(auth_session_id, device_id, refresh_token_ciphertext, user_id)',
-      'enduva_api INSERT devices(auth_session_id, kind, last_seen_at, name, user_id)',
-      'enduva_api INSERT diary_entries(amount, amount_unit, date, dish_fraction, dish_id, food_ref, food_source, id, meal, name, nutrients, serving_count, serving_unit, source, user_id)',
-      'enduva_api INSERT dishes(cooked_on, finished, id, ingredients, name, recipe_id, servings, total_grams, user_id)',
-      'enduva_api INSERT ended_sessions(session_id, user_id)',
-      'enduva_api INSERT exercise_translations(aliases, exercise_id, instructions, locale, name)',
-      'enduva_api INSERT exercises(equipment, force, mechanic, owner_user_id, primary_muscles, secondary_muscles, type)',
-      'enduva_api INSERT favourite_foods(food_ref, food_source, id, name, user_id)',
-      'enduva_api INSERT hevy_connections(api_key_ciphertext, user_id, webhook_token_hash)',
-      'enduva_api INSERT hevy_exercises(exercise_id, template_id, user_id)',
-      'enduva_api INSERT hevy_routines(hevy_routine_id, hevy_updated_at, routine_id, routine_version, user_id)',
-      'enduva_api INSERT medication_periods(custom_substance, dose_amount, dose_unit, effect, effect_value, end_date, frequency, start_date, substance, user_id)',
-      'enduva_api INSERT nutrition_goals(active_energy_share, active_energy_window_days, activity_level, activity_source, fat_share, goal, pace_kg_per_week, protein_g_per_kg, user_id)',
-      'enduva_api INSERT overall_analyses(status, user_id)',
-      'enduva_api INSERT planned_sessions(completed_activity_id, completed_workout_id, completion_source, date, id, kind, notes, original_date, plan_id, routine_id, sort_order, sport, status, targets, title, user_id)',
-      'enduva_api INSERT privacy_zones(center_lat, center_lng, label, radius_m, user_id)',
-      'enduva_api INSERT profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, onboarding_completed_at, sex, time_zone, user_id)',
-      'enduva_api INSERT recipes(id, ingredients, name, servings, total_grams, user_id)',
-      'enduva_api INSERT routine_folders(id, name, sort_order, user_id)',
-      'enduva_api INSERT routines(exercises, folder_id, id, name, notes, sort_order, user_id)',
-      'enduva_api INSERT sync_mutations(base_version, entity, entity_id, mutation_id, op, reason, result_version, status, user_id)',
-      'enduva_api INSERT training_load_recompute(from_date, requested_at, user_id)',
-      'enduva_api INSERT training_plans(ai_model, ai_prompt, end_date, focus, goal, id, name, source, start_date, status, user_id)',
-      'enduva_api INSERT user_settings(health_sync, notification_prefs, theme, user_id, week_start)',
-      'enduva_api INSERT user_thresholds(css_mps, hr_max, hr_rest, lthr, source, threshold_speed_mps, user_id, valid_from)',
-      'enduva_api INSERT vo2max_estimates(activity_id, activity_version, computed_at, method, user_id, value)',
-      'enduva_api INSERT vo2max_readings(external_id, id, measured_at, source, time_zone, user_id, value)',
-      'enduva_api INSERT water_entries(amount_ml, date, id, user_id)',
-      'enduva_api INSERT workout_analyses(requested_at, status, user_id, workout_id)',
-      'enduva_api INSERT workout_exercises(exercise_id, id, notes, sort_order, superset_group, user_id, workout_id)',
-      'enduva_api INSERT workout_load(computed_at, intensity_factor, load_value, local_date, method, user_id, workout_id, workout_version)',
-      'enduva_api INSERT workout_sets(completed_at, distance_m, duration_s, id, kind, reps, rir, rpe, sort_order, user_id, weight_kg, workout_exercise_id)',
-      'enduva_api INSERT workouts(avg_heart_rate, ended_at, energy_kcal, healthkit_save_owner, healthkit_status, healthkit_workout_uuid, id, max_heart_rate, notes, recording_mode, routine_id, rpe, source, started_at, time_zone, title, user_id)',
-      'enduva_api SELECT account_deletions(*)',
-      'enduva_api SELECT account_suspensions(*)',
-      'enduva_api SELECT activities(*)',
-      'enduva_api SELECT activity_analyses(*)',
-      'enduva_api SELECT activity_imports(*)',
-      'enduva_api SELECT activity_load(*)',
-      'enduva_api SELECT activity_shares(*)',
-      'enduva_api SELECT activity_streams(*)',
-      'enduva_api SELECT ai_recognitions(*)',
-      'enduva_api SELECT ai_usage(*)',
-      'enduva_api SELECT apple_tokens(*)',
-      'enduva_api SELECT auth_cutoff(*)',
-      'enduva_api SELECT bls_foods(*)',
-      'enduva_api SELECT bls_nutrients(*)',
-      'enduva_api SELECT bls_servings(*)',
-      'enduva_api SELECT bls_translations(*)',
-      'enduva_api SELECT body_metrics(*)',
-      'enduva_api SELECT coach_changes(*)',
-      'enduva_api SELECT coach_messages(*)',
-      'enduva_api SELECT consents(*)',
-      'enduva_api SELECT custom_foods(*)',
-      'enduva_api SELECT daily_active_energy(*)',
-      'enduva_api SELECT daily_training_load(*)',
-      'enduva_api SELECT data_exports(*)',
-      'enduva_api SELECT device_links(*)',
-      'enduva_api SELECT device_session_secrets(device_id, end_requested_at)',
-      'enduva_api SELECT devices(*)',
-      'enduva_api SELECT diary_entries(*)',
-      'enduva_api SELECT dishes(*)',
-      'enduva_api SELECT ended_sessions(*)',
-      'enduva_api SELECT entitlements(*)',
-      'enduva_api SELECT exercise_translations(*)',
-      'enduva_api SELECT exercises(*)',
-      'enduva_api SELECT favourite_foods(*)',
-      'enduva_api SELECT hevy_connections(*)',
-      'enduva_api SELECT hevy_exercises(*)',
-      'enduva_api SELECT hevy_routines(*)',
-      'enduva_api SELECT medication_periods(*)',
-      'enduva_api SELECT nutrition_goals(*)',
-      'enduva_api SELECT off_nutrients(*)',
-      'enduva_api SELECT off_products(*)',
-      'enduva_api SELECT off_servings(*)',
-      'enduva_api SELECT off_translations(*)',
-      'enduva_api SELECT overall_analyses(*)',
-      'enduva_api SELECT planned_sessions(*)',
-      'enduva_api SELECT privacy_log_binding(*)',
-      'enduva_api SELECT privacy_zones(*)',
-      'enduva_api SELECT profiles(*)',
-      'enduva_api SELECT recipes(*)',
-      'enduva_api SELECT routine_folders(*)',
-      'enduva_api SELECT routines(*)',
-      'enduva_api SELECT sync_entities(*)',
-      'enduva_api SELECT sync_mutations(*)',
-      'enduva_api SELECT sync_state(*)',
-      'enduva_api SELECT training_load_recompute(*)',
-      'enduva_api SELECT training_plans(*)',
-      'enduva_api SELECT user_settings(*)',
-      'enduva_api SELECT user_thresholds(*)',
-      'enduva_api SELECT vo2max_estimates(*)',
-      'enduva_api SELECT vo2max_readings(*)',
-      'enduva_api SELECT water_entries(*)',
-      'enduva_api SELECT workout_analyses(*)',
-      'enduva_api SELECT workout_exercises(*)',
-      'enduva_api SELECT workout_load(*)',
-      'enduva_api SELECT workout_sets(*)',
-      'enduva_api SELECT workouts(*)',
-      'enduva_api UPDATE activities(avg_cadence, avg_heart_rate, avg_speed_mps, deleted_at, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title)',
-      'enduva_api UPDATE activity_analyses(completed_at, locale, model_id, prompt, requested_at, status, text)',
-      'enduva_api UPDATE activity_imports(error, status)',
-      'enduva_api UPDATE activity_load(activity_version, computed_at, intensity_factor, is_estimate, load_value, local_date, method, stream_revision, thresholds_version)',
-      'enduva_api UPDATE activity_shares(include_heart_rate, include_route)',
-      'enduva_api UPDATE activity_streams(best_efforts, channels, duration_s, preview, revision, route_polyline, sample_count, splits)',
-      'enduva_api UPDATE ai_recognitions(answers, claimed_at, completed_at, error, requested_at, status)',
-      'enduva_api UPDATE apple_tokens(refresh_token_ciphertext)',
-      'enduva_api UPDATE body_metrics(deleted_at, external_id, kind, measured_at, source, time_zone, value)',
-      'enduva_api UPDATE coach_changes(rows, undone_at)',
-      'enduva_api UPDATE consents(revoked_at, revoked_source)',
-      'enduva_api UPDATE custom_foods(basis, brand, deleted_at, name, nutrients, origin, servings)',
-      'enduva_api UPDATE daily_active_energy(kcal)',
-      'enduva_api UPDATE device_session_secrets(end_requested_at)',
-      'enduva_api UPDATE devices(last_seen_at, name, revoked_at)',
-      'enduva_api UPDATE diary_entries(amount, amount_unit, date, deleted_at, dish_fraction, dish_id, food_ref, food_source, meal, name, nutrients, serving_count, serving_unit, source)',
-      'enduva_api UPDATE dishes(cooked_on, deleted_at, finished, ingredients, name, recipe_id, servings, total_grams)',
-      'enduva_api UPDATE exercise_translations(aliases, instructions, name)',
-      'enduva_api UPDATE exercises(equipment, force, mechanic, primary_muscles, secondary_muscles, type)',
-      'enduva_api UPDATE favourite_foods(deleted_at, food_ref, food_source, name)',
-      'enduva_api UPDATE hevy_connections(api_key_ciphertext, sync_error, webhook_token_hash)',
-      'enduva_api UPDATE hevy_exercises(exercise_id)',
-      'enduva_api UPDATE hevy_routines(hevy_updated_at, routine_id, routine_version)',
-      'enduva_api UPDATE medication_periods(custom_substance, dose_amount, dose_unit, effect, effect_value, end_date, frequency, start_date, substance)',
-      'enduva_api UPDATE nutrition_goals(active_energy_share, active_energy_window_days, activity_level, activity_source, fat_share, goal, pace_kg_per_week, protein_g_per_kg)',
-      'enduva_api UPDATE planned_sessions(completed_activity_id, completed_workout_id, completion_source, date, kind, notes, original_date, routine_id, sort_order, sport, status, targets, title)',
-      'enduva_api UPDATE privacy_zones(center_lat, center_lng, label, radius_m)',
-      'enduva_api UPDATE profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, locale_set_at, onboarding_completed_at, sex, time_zone)',
-      'enduva_api UPDATE recipes(deleted_at, ingredients, name, servings, total_grams)',
-      'enduva_api UPDATE routine_folders(deleted_at, name, sort_order)',
-      'enduva_api UPDATE routines(deleted_at, exercises, folder_id, name, notes, sort_order)',
-      'enduva_api UPDATE training_load_recompute(from_date, requested_at)',
-      'enduva_api UPDATE training_plans(end_date, focus, goal, name, start_date, status)',
-      'enduva_api UPDATE user_settings(health_sync, notification_prefs, theme, week_start)',
-      'enduva_api UPDATE user_thresholds(css_mps, hr_max, hr_rest, lthr, threshold_speed_mps)',
-      'enduva_api UPDATE vo2max_estimates(activity_version, computed_at, method, value)',
-      'enduva_api UPDATE vo2max_readings(deleted_at, external_id, measured_at, source, time_zone, value)',
-      'enduva_api UPDATE water_entries(amount_ml, date, deleted_at)',
-      'enduva_api UPDATE workout_analyses(completed_at, locale, model_id, prompt, requested_at, status, text)',
-      'enduva_api UPDATE workout_exercises(deleted_at, exercise_id, notes, sort_order, superset_group, workout_id)',
-      'enduva_api UPDATE workout_load(computed_at, intensity_factor, load_value, local_date, method, workout_version)',
-      'enduva_api UPDATE workout_sets(completed_at, deleted_at, distance_m, duration_s, kind, reps, rir, rpe, sort_order, weight_kg, workout_exercise_id)',
-      'enduva_api UPDATE workouts(avg_heart_rate, deleted_at, ended_at, energy_kcal, healthkit_save_owner, healthkit_status, healthkit_workout_uuid, max_heart_rate, notes, recording_mode, routine_id, rpe, source, started_at, time_zone, title)',
-      'enduva_worker DELETE activities(*)',
-      'enduva_worker DELETE activity_analyses(*)',
-      'enduva_worker DELETE activity_imports(*)',
-      'enduva_worker DELETE body_metrics(*)',
-      'enduva_worker DELETE custom_foods(*)',
-      'enduva_worker DELETE device_session_secrets(*)',
-      'enduva_worker DELETE diary_entries(*)',
-      'enduva_worker DELETE dishes(*)',
-      'enduva_worker DELETE favourite_foods(*)',
-      'enduva_worker DELETE overall_analyses(*)',
-      'enduva_worker DELETE profiles(*)',
-      'enduva_worker DELETE recipes(*)',
-      'enduva_worker DELETE routine_folders(*)',
-      'enduva_worker DELETE routines(*)',
-      'enduva_worker DELETE sync_mutations(*)',
-      'enduva_worker DELETE training_load_recompute(*)',
-      'enduva_worker DELETE vo2max_estimates(*)',
-      'enduva_worker DELETE vo2max_readings(*)',
-      'enduva_worker DELETE water_entries(*)',
-      'enduva_worker DELETE workout_analyses(*)',
-      'enduva_worker DELETE workout_exercises(*)',
-      'enduva_worker DELETE workout_load_backfill(*)',
-      'enduva_worker DELETE workout_sets(*)',
-      'enduva_worker DELETE workouts(*)',
-      'enduva_worker INSERT account_deletions(user_id)',
-      'enduva_worker INSERT account_suspensions(user_id)',
-      'enduva_worker INSERT activities(avg_cadence, avg_heart_rate, avg_speed_mps, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title, user_id)',
-      'enduva_worker INSERT activity_analyses(activity_id, requested_at, status, user_id)',
-      'enduva_worker INSERT activity_load(activity_id, activity_version, computed_at, intensity_factor, is_estimate, load_value, local_date, method, stream_revision, thresholds_version, user_id)',
-      'enduva_worker INSERT activity_streams(activity_id, best_efforts, channels, duration_s, preview, revision, route_polyline, sample_count, splits, user_id)',
-      'enduva_worker INSERT ai_usage(feature, input_tokens, model_id, output_tokens, prompt, user_id)',
-      'enduva_worker INSERT daily_training_load(atl, ctl, date, load, tsb, user_id)',
-      'enduva_worker INSERT ended_sessions(session_id, user_id)',
-      'enduva_worker INSERT entitlements(external_id, source, tier, user_id, valid_from, valid_until)',
-      'enduva_worker INSERT exercise_translations(exercise_id, locale, name)',
-      'enduva_worker INSERT exercises(equipment, owner_user_id, primary_muscles, secondary_muscles, type)',
-      'enduva_worker INSERT hevy_exercises(exercise_id, template_id, user_id)',
-      'enduva_worker INSERT hevy_workouts(hevy_updated_at, hevy_workout_id, user_id, workout_id)',
-      'enduva_worker INSERT privacy_log_binding(log_instance)',
-      'enduva_worker INSERT sync_mutations(base_version, entity, entity_id, mutation_id, op, reason, result_version, status, user_id)',
-      'enduva_worker INSERT training_load_recompute(from_date, requested_at, user_id)',
-      'enduva_worker INSERT user_thresholds(css_mps, hr_max, hr_rest, lthr, source, threshold_speed_mps, user_id, valid_from)',
-      'enduva_worker INSERT vo2max_estimates(activity_id, activity_version, computed_at, method, user_id, value)',
-      'enduva_worker INSERT workout_analyses(requested_at, status, user_id, workout_id)',
-      'enduva_worker INSERT workout_exercises(exercise_id, id, notes, sort_order, superset_group, user_id, workout_id)',
-      'enduva_worker INSERT workout_load(computed_at, intensity_factor, load_value, local_date, method, user_id, workout_id, workout_version)',
-      'enduva_worker INSERT workout_sets(completed_at, distance_m, duration_s, id, kind, reps, rpe, sort_order, user_id, weight_kg, workout_exercise_id)',
-      'enduva_worker INSERT workouts(ended_at, healthkit_save_owner, id, notes, recording_mode, source, started_at, time_zone, title, user_id)',
-      'enduva_worker SELECT account_deletions(*)',
-      'enduva_worker SELECT account_suspensions(*)',
-      'enduva_worker SELECT activities(*)',
-      'enduva_worker SELECT activity_analyses(*)',
-      'enduva_worker SELECT activity_imports(*)',
-      'enduva_worker SELECT activity_load(*)',
-      'enduva_worker SELECT activity_shares(*)',
-      'enduva_worker SELECT activity_streams(*)',
-      'enduva_worker SELECT ai_recognitions(*)',
-      'enduva_worker SELECT ai_usage(*)',
-      'enduva_worker SELECT apple_tokens(*)',
-      'enduva_worker SELECT bls_nutrients(*)',
-      'enduva_worker SELECT bls_translations(*)',
-      'enduva_worker SELECT body_metrics(*)',
-      'enduva_worker SELECT coach_changes(*)',
-      'enduva_worker SELECT coach_messages(*)',
-      'enduva_worker SELECT consents(*)',
-      'enduva_worker SELECT custom_foods(*)',
-      'enduva_worker SELECT daily_active_energy(*)',
-      'enduva_worker SELECT daily_training_load(*)',
-      'enduva_worker SELECT data_exports(*)',
-      'enduva_worker SELECT device_session_secrets(*)',
-      'enduva_worker SELECT devices(*)',
-      'enduva_worker SELECT diary_entries(*)',
-      'enduva_worker SELECT dishes(*)',
-      'enduva_worker SELECT ended_sessions(*)',
-      'enduva_worker SELECT entitlements(*)',
-      'enduva_worker SELECT exercise_translations(*)',
-      'enduva_worker SELECT exercises(*)',
-      'enduva_worker SELECT favourite_foods(*)',
-      'enduva_worker SELECT health_data_purges(*)',
-      'enduva_worker SELECT hevy_connections(*)',
-      'enduva_worker SELECT hevy_exercises(*)',
-      'enduva_worker SELECT hevy_routines(*)',
-      'enduva_worker SELECT hevy_workouts(*)',
-      'enduva_worker SELECT medication_periods(*)',
-      'enduva_worker SELECT nutrition_goals(*)',
-      'enduva_worker SELECT off_nutrients(*)',
-      'enduva_worker SELECT off_products(*)',
-      'enduva_worker SELECT off_translations(*)',
-      'enduva_worker SELECT overall_analyses(*)',
-      'enduva_worker SELECT planned_sessions(*)',
-      'enduva_worker SELECT privacy_log_binding(*)',
-      'enduva_worker SELECT privacy_zones(*)',
-      'enduva_worker SELECT profiles(*)',
-      'enduva_worker SELECT recipes(*)',
-      'enduva_worker SELECT routine_folders(*)',
-      'enduva_worker SELECT routines(*)',
-      'enduva_worker SELECT sync_mutations(*)',
-      'enduva_worker SELECT sync_state(*)',
-      'enduva_worker SELECT training_load_recompute(*)',
-      'enduva_worker SELECT training_plans(*)',
-      'enduva_worker SELECT user_settings(*)',
-      'enduva_worker SELECT user_thresholds(*)',
-      'enduva_worker SELECT vo2max_estimates(*)',
-      'enduva_worker SELECT vo2max_readings(*)',
-      'enduva_worker SELECT water_entries(*)',
-      'enduva_worker SELECT workout_analyses(*)',
-      'enduva_worker SELECT workout_exercises(*)',
-      'enduva_worker SELECT workout_load(*)',
-      'enduva_worker SELECT workout_load_backfill(*)',
-      'enduva_worker SELECT workout_sets(*)',
-      'enduva_worker SELECT workouts(*)',
-      'enduva_worker UPDATE account_deletions(completed_at)',
-      'enduva_worker UPDATE activities(deleted_at)',
-      'enduva_worker UPDATE activity_analyses(completed_at, locale, model_id, prompt, requested_at, status, text)',
-      'enduva_worker UPDATE activity_imports(activity_id, duplicate, error, format, status)',
-      'enduva_worker UPDATE activity_load(activity_version, computed_at, intensity_factor, is_estimate, load_value, local_date, method, stream_revision, thresholds_version)',
-      'enduva_worker UPDATE activity_streams(best_efforts, channels, duration_s, preview, revision, route_polyline, sample_count, splits)',
-      'enduva_worker UPDATE ai_recognitions(claimed_at, completed_at, dishes, error, estimate, items, locale, model_id, prompt, questions, refined_dishes, refined_items, status)',
-      'enduva_worker UPDATE consents(revoked_at)',
-      'enduva_worker UPDATE daily_training_load(atl, ctl, load, tsb)',
-      'enduva_worker UPDATE data_exports(completed_at, expires_at, status)',
-      'enduva_worker UPDATE device_session_secrets(end_requested_at, refresh_token_ciphertext)',
-      'enduva_worker UPDATE devices(last_seen_at, revoked_at)',
-      'enduva_worker UPDATE entitlements(tier, valid_from, valid_until)',
-      'enduva_worker UPDATE health_data_purges(objects_removed_at)',
-      'enduva_worker UPDATE hevy_connections(events_since, imported_at, sync_error, synced_at)',
-      'enduva_worker UPDATE hevy_exercises(exercise_id)',
-      'enduva_worker UPDATE hevy_workouts(hevy_updated_at, workout_id)',
-      'enduva_worker UPDATE overall_analyses(completed_at, input_summary, locale, model_id, output, prompt, status)',
-      'enduva_worker UPDATE planned_sessions(completed_activity_id, completed_workout_id, completion_source, status)',
-      'enduva_worker UPDATE profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, locale_set_at, onboarding_completed_at, sex, time_zone)',
-      'enduva_worker UPDATE sync_state(purged_seq)',
-      'enduva_worker UPDATE training_load_recompute(from_date, requested_at)',
-      'enduva_worker UPDATE user_settings(health_sync, notification_prefs, theme, week_start)',
-      'enduva_worker UPDATE user_thresholds(css_mps, hr_max, hr_rest, lthr, threshold_speed_mps)',
-      'enduva_worker UPDATE vo2max_estimates(activity_version, computed_at, method, value)',
-      'enduva_worker UPDATE workout_analyses(completed_at, locale, model_id, prompt, requested_at, status, text)',
-      'enduva_worker UPDATE workout_exercises(deleted_at)',
-      'enduva_worker UPDATE workout_load(computed_at, intensity_factor, load_value, local_date, method, workout_version)',
-      'enduva_worker UPDATE workout_sets(deleted_at)',
-      'enduva_worker UPDATE workouts(deleted_at, ended_at, notes, started_at, title)',
+      'enduva_api DELETE app.activity_analyses(*)',
+      'enduva_api DELETE app.activity_shares(*)',
+      'enduva_api DELETE app.coach_changes(*)',
+      'enduva_api DELETE app.coach_messages(*)',
+      'enduva_api DELETE app.device_links(*)',
+      'enduva_api DELETE app.exercise_translations(*)',
+      'enduva_api DELETE app.exercises(*)',
+      'enduva_api DELETE app.hevy_connections(*)',
+      'enduva_api DELETE app.medication_periods(*)',
+      'enduva_api DELETE app.nutrition_goals(*)',
+      'enduva_api DELETE app.overall_analyses(*)',
+      'enduva_api DELETE app.planned_sessions(*)',
+      'enduva_api DELETE app.privacy_zones(*)',
+      'enduva_api DELETE app.training_plans(*)',
+      'enduva_api DELETE app.user_thresholds(*)',
+      'enduva_api DELETE app.vo2max_estimates(*)',
+      'enduva_api DELETE app.workout_analyses(*)',
+      'enduva_api INSERT app.account_deletions(user_id)',
+      'enduva_api INSERT app.activities(avg_cadence, avg_heart_rate, avg_speed_mps, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title, user_id)',
+      'enduva_api INSERT app.activity_analyses(activity_id, requested_at, status, user_id)',
+      'enduva_api INSERT app.activity_imports(time_zone, user_id)',
+      'enduva_api INSERT app.activity_load(activity_id, activity_version, computed_at, intensity_factor, is_estimate, load_value, local_date, method, stream_revision, thresholds_version, user_id)',
+      'enduva_api INSERT app.activity_shares(activity_id, include_heart_rate, include_route, token, user_id)',
+      'enduva_api INSERT app.activity_streams(activity_id, best_efforts, channels, duration_s, preview, revision, route_polyline, sample_count, splits, user_id)',
+      'enduva_api INSERT app.ai_recognitions(dishes, id, input_text, photo, status, user_id)',
+      'enduva_api INSERT app.ai_usage(feature, input_tokens, model_id, output_tokens, prompt, user_id)',
+      'enduva_api INSERT app.apple_tokens(client_id, refresh_token_ciphertext, user_id)',
+      'enduva_api INSERT app.body_metrics(external_id, id, kind, measured_at, source, time_zone, user_id, value)',
+      'enduva_api INSERT app.coach_changes(card, message_id, rows, tool, user_id)',
+      'enduva_api INSERT app.coach_messages(model_id, nutrition, prompt, sender, text, tools, user_id)',
+      'enduva_api INSERT app.consents(consent_version, granted_source, purpose, user_id)',
+      'enduva_api INSERT app.custom_foods(basis, brand, id, name, nutrients, origin, servings, user_id)',
+      'enduva_api INSERT app.daily_active_energy(day, kcal, user_id)',
+      'enduva_api INSERT app.data_exports(user_id)',
+      'enduva_api INSERT app.device_links(auth_session_id, code_hash, user_id)',
+      'enduva_api INSERT app.device_session_secrets(auth_session_id, device_id, refresh_token_ciphertext, user_id)',
+      'enduva_api INSERT app.devices(auth_session_id, kind, last_seen_at, name, user_id)',
+      'enduva_api INSERT app.diary_entries(amount, amount_unit, date, dish_fraction, dish_id, food_ref, food_source, id, meal, name, nutrients, serving_count, serving_unit, source, user_id)',
+      'enduva_api INSERT app.dishes(cooked_on, finished, id, ingredients, name, recipe_id, servings, total_grams, user_id)',
+      'enduva_api INSERT app.ended_sessions(session_id, user_id)',
+      'enduva_api INSERT app.exercise_translations(aliases, exercise_id, instructions, locale, name)',
+      'enduva_api INSERT app.exercises(equipment, force, mechanic, owner_user_id, primary_muscles, secondary_muscles, type)',
+      'enduva_api INSERT app.favourite_foods(food_ref, food_source, id, name, user_id)',
+      'enduva_api INSERT app.hevy_connections(api_key_ciphertext, user_id, webhook_token_hash)',
+      'enduva_api INSERT app.hevy_exercises(exercise_id, template_id, user_id)',
+      'enduva_api INSERT app.hevy_routines(hevy_routine_id, hevy_updated_at, routine_id, routine_version, user_id)',
+      'enduva_api INSERT app.medication_periods(custom_substance, dose_amount, dose_unit, effect, effect_value, end_date, frequency, start_date, substance, user_id)',
+      'enduva_api INSERT app.nutrition_goals(active_energy_share, active_energy_window_days, activity_level, activity_source, fat_share, goal, pace_kg_per_week, protein_g_per_kg, user_id)',
+      'enduva_api INSERT app.overall_analyses(status, user_id)',
+      'enduva_api INSERT app.planned_sessions(completed_activity_id, completed_workout_id, completion_source, date, id, kind, notes, original_date, plan_id, routine_id, sort_order, sport, status, targets, title, user_id)',
+      'enduva_api INSERT app.privacy_zones(center_lat, center_lng, label, radius_m, user_id)',
+      'enduva_api INSERT app.profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, onboarding_completed_at, sex, time_zone, user_id)',
+      'enduva_api INSERT app.recipes(id, ingredients, name, servings, total_grams, user_id)',
+      'enduva_api INSERT app.routine_folders(id, name, sort_order, user_id)',
+      'enduva_api INSERT app.routines(exercises, folder_id, id, name, notes, sort_order, user_id)',
+      'enduva_api INSERT app.sync_mutations(base_version, entity, entity_id, mutation_id, op, reason, result_version, status, user_id)',
+      'enduva_api INSERT app.training_load_recompute(from_date, requested_at, user_id)',
+      'enduva_api INSERT app.training_plans(ai_model, ai_prompt, end_date, focus, goal, id, name, source, start_date, status, user_id)',
+      'enduva_api INSERT app.user_settings(health_sync, notification_prefs, theme, user_id, week_start)',
+      'enduva_api INSERT app.user_thresholds(css_mps, hr_max, hr_rest, lthr, source, threshold_speed_mps, user_id, valid_from)',
+      'enduva_api INSERT app.vo2max_estimates(activity_id, activity_version, computed_at, method, user_id, value)',
+      'enduva_api INSERT app.vo2max_readings(external_id, id, measured_at, source, time_zone, user_id, value)',
+      'enduva_api INSERT app.water_entries(amount_ml, date, id, user_id)',
+      'enduva_api INSERT app.workout_analyses(requested_at, status, user_id, workout_id)',
+      'enduva_api INSERT app.workout_exercises(exercise_id, id, notes, sort_order, superset_group, user_id, workout_id)',
+      'enduva_api INSERT app.workout_load(computed_at, intensity_factor, load_value, local_date, method, user_id, workout_id, workout_version)',
+      'enduva_api INSERT app.workout_sets(completed_at, distance_m, duration_s, id, kind, reps, rir, rpe, sort_order, user_id, weight_kg, workout_exercise_id)',
+      'enduva_api INSERT app.workouts(avg_heart_rate, ended_at, energy_kcal, healthkit_save_owner, healthkit_status, healthkit_workout_uuid, id, max_heart_rate, notes, recording_mode, routine_id, rpe, source, started_at, time_zone, title, user_id)',
+      'enduva_api INSERT privacy_log.events(id, payload, type, user_id)',
+      'enduva_api SELECT app.account_deletions(*)',
+      'enduva_api SELECT app.account_suspensions(*)',
+      'enduva_api SELECT app.activities(*)',
+      'enduva_api SELECT app.activity_analyses(*)',
+      'enduva_api SELECT app.activity_imports(*)',
+      'enduva_api SELECT app.activity_load(*)',
+      'enduva_api SELECT app.activity_shares(*)',
+      'enduva_api SELECT app.activity_streams(*)',
+      'enduva_api SELECT app.ai_recognitions(*)',
+      'enduva_api SELECT app.ai_usage(*)',
+      'enduva_api SELECT app.apple_tokens(*)',
+      'enduva_api SELECT app.auth_cutoff(*)',
+      'enduva_api SELECT app.body_metrics(*)',
+      'enduva_api SELECT app.coach_changes(*)',
+      'enduva_api SELECT app.coach_messages(*)',
+      'enduva_api SELECT app.consents(*)',
+      'enduva_api SELECT app.custom_foods(*)',
+      'enduva_api SELECT app.daily_active_energy(*)',
+      'enduva_api SELECT app.daily_training_load(*)',
+      'enduva_api SELECT app.data_exports(*)',
+      'enduva_api SELECT app.device_links(*)',
+      'enduva_api SELECT app.device_session_secrets(device_id, end_requested_at)',
+      'enduva_api SELECT app.devices(*)',
+      'enduva_api SELECT app.diary_entries(*)',
+      'enduva_api SELECT app.dishes(*)',
+      'enduva_api SELECT app.ended_sessions(*)',
+      'enduva_api SELECT app.entitlements(*)',
+      'enduva_api SELECT app.exercise_translations(*)',
+      'enduva_api SELECT app.exercises(*)',
+      'enduva_api SELECT app.favourite_foods(*)',
+      'enduva_api SELECT app.hevy_connections(*)',
+      'enduva_api SELECT app.hevy_exercises(*)',
+      'enduva_api SELECT app.hevy_routines(*)',
+      'enduva_api SELECT app.medication_periods(*)',
+      'enduva_api SELECT app.nutrition_goals(*)',
+      'enduva_api SELECT app.overall_analyses(*)',
+      'enduva_api SELECT app.planned_sessions(*)',
+      'enduva_api SELECT app.privacy_zones(*)',
+      'enduva_api SELECT app.profiles(*)',
+      'enduva_api SELECT app.recipes(*)',
+      'enduva_api SELECT app.routine_folders(*)',
+      'enduva_api SELECT app.routines(*)',
+      'enduva_api SELECT app.sync_entities(*)',
+      'enduva_api SELECT app.sync_mutations(*)',
+      'enduva_api SELECT app.sync_state(*)',
+      'enduva_api SELECT app.training_load_recompute(*)',
+      'enduva_api SELECT app.training_plans(*)',
+      'enduva_api SELECT app.user_settings(*)',
+      'enduva_api SELECT app.user_thresholds(*)',
+      'enduva_api SELECT app.vo2max_estimates(*)',
+      'enduva_api SELECT app.vo2max_readings(*)',
+      'enduva_api SELECT app.water_entries(*)',
+      'enduva_api SELECT app.workout_analyses(*)',
+      'enduva_api SELECT app.workout_exercises(*)',
+      'enduva_api SELECT app.workout_load(*)',
+      'enduva_api SELECT app.workout_sets(*)',
+      'enduva_api SELECT app.workouts(*)',
+      'enduva_api SELECT catalog.bls_foods(*)',
+      'enduva_api SELECT catalog.bls_nutrients(*)',
+      'enduva_api SELECT catalog.bls_servings(*)',
+      'enduva_api SELECT catalog.bls_translations(*)',
+      'enduva_api SELECT catalog.off_nutrients(*)',
+      'enduva_api SELECT catalog.off_products(*)',
+      'enduva_api SELECT catalog.off_servings(*)',
+      'enduva_api SELECT catalog.off_translations(*)',
+      'enduva_api SELECT privacy_log.events(*)',
+      'enduva_api UPDATE app.activities(avg_cadence, avg_heart_rate, avg_speed_mps, deleted_at, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title)',
+      'enduva_api UPDATE app.activity_analyses(completed_at, locale, model_id, prompt, requested_at, status, text)',
+      'enduva_api UPDATE app.activity_imports(error, status)',
+      'enduva_api UPDATE app.activity_load(activity_version, computed_at, intensity_factor, is_estimate, load_value, local_date, method, stream_revision, thresholds_version)',
+      'enduva_api UPDATE app.activity_shares(include_heart_rate, include_route)',
+      'enduva_api UPDATE app.activity_streams(best_efforts, channels, duration_s, preview, revision, route_polyline, sample_count, splits)',
+      'enduva_api UPDATE app.ai_recognitions(answers, claimed_at, completed_at, error, requested_at, status)',
+      'enduva_api UPDATE app.apple_tokens(refresh_token_ciphertext)',
+      'enduva_api UPDATE app.body_metrics(deleted_at, external_id, kind, measured_at, source, time_zone, value)',
+      'enduva_api UPDATE app.coach_changes(rows, undone_at)',
+      'enduva_api UPDATE app.consents(revoked_at, revoked_source)',
+      'enduva_api UPDATE app.custom_foods(basis, brand, deleted_at, name, nutrients, origin, servings)',
+      'enduva_api UPDATE app.daily_active_energy(kcal)',
+      'enduva_api UPDATE app.device_session_secrets(end_requested_at)',
+      'enduva_api UPDATE app.devices(last_seen_at, name, revoked_at)',
+      'enduva_api UPDATE app.diary_entries(amount, amount_unit, date, deleted_at, dish_fraction, dish_id, food_ref, food_source, meal, name, nutrients, serving_count, serving_unit, source)',
+      'enduva_api UPDATE app.dishes(cooked_on, deleted_at, finished, ingredients, name, recipe_id, servings, total_grams)',
+      'enduva_api UPDATE app.exercise_translations(aliases, instructions, name)',
+      'enduva_api UPDATE app.exercises(equipment, force, mechanic, primary_muscles, secondary_muscles, type)',
+      'enduva_api UPDATE app.favourite_foods(deleted_at, food_ref, food_source, name)',
+      'enduva_api UPDATE app.hevy_connections(api_key_ciphertext, sync_error, webhook_token_hash)',
+      'enduva_api UPDATE app.hevy_exercises(exercise_id)',
+      'enduva_api UPDATE app.hevy_routines(hevy_updated_at, routine_id, routine_version)',
+      'enduva_api UPDATE app.medication_periods(custom_substance, dose_amount, dose_unit, effect, effect_value, end_date, frequency, start_date, substance)',
+      'enduva_api UPDATE app.nutrition_goals(active_energy_share, active_energy_window_days, activity_level, activity_source, fat_share, goal, pace_kg_per_week, protein_g_per_kg)',
+      'enduva_api UPDATE app.planned_sessions(completed_activity_id, completed_workout_id, completion_source, date, kind, notes, original_date, routine_id, sort_order, sport, status, targets, title)',
+      'enduva_api UPDATE app.privacy_zones(center_lat, center_lng, label, radius_m)',
+      'enduva_api UPDATE app.profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, locale_set_at, onboarding_completed_at, sex, time_zone)',
+      'enduva_api UPDATE app.recipes(deleted_at, ingredients, name, servings, total_grams)',
+      'enduva_api UPDATE app.routine_folders(deleted_at, name, sort_order)',
+      'enduva_api UPDATE app.routines(deleted_at, exercises, folder_id, name, notes, sort_order)',
+      'enduva_api UPDATE app.training_load_recompute(from_date, requested_at)',
+      'enduva_api UPDATE app.training_plans(end_date, focus, goal, name, start_date, status)',
+      'enduva_api UPDATE app.user_settings(health_sync, notification_prefs, theme, week_start)',
+      'enduva_api UPDATE app.user_thresholds(css_mps, hr_max, hr_rest, lthr, threshold_speed_mps)',
+      'enduva_api UPDATE app.vo2max_estimates(activity_version, computed_at, method, value)',
+      'enduva_api UPDATE app.vo2max_readings(deleted_at, external_id, measured_at, source, time_zone, value)',
+      'enduva_api UPDATE app.water_entries(amount_ml, date, deleted_at)',
+      'enduva_api UPDATE app.workout_analyses(completed_at, locale, model_id, prompt, requested_at, status, text)',
+      'enduva_api UPDATE app.workout_exercises(deleted_at, exercise_id, notes, sort_order, superset_group, workout_id)',
+      'enduva_api UPDATE app.workout_load(computed_at, intensity_factor, load_value, local_date, method, workout_version)',
+      'enduva_api UPDATE app.workout_sets(completed_at, deleted_at, distance_m, duration_s, kind, reps, rir, rpe, sort_order, weight_kg, workout_exercise_id)',
+      'enduva_api UPDATE app.workouts(avg_heart_rate, deleted_at, ended_at, energy_kcal, healthkit_save_owner, healthkit_status, healthkit_workout_uuid, max_heart_rate, notes, recording_mode, routine_id, rpe, source, started_at, time_zone, title)',
+      'enduva_definer DELETE app.activities(*)',
+      'enduva_definer DELETE app.activity_imports(*)',
+      'enduva_definer DELETE app.ai_recognitions(*)',
+      'enduva_definer DELETE app.body_metrics(*)',
+      'enduva_definer DELETE app.coach_messages(*)',
+      'enduva_definer DELETE app.daily_active_energy(*)',
+      'enduva_definer DELETE app.daily_training_load(*)',
+      'enduva_definer DELETE app.diary_entries(*)',
+      'enduva_definer DELETE app.dishes(*)',
+      'enduva_definer DELETE app.hevy_workouts(*)',
+      'enduva_definer DELETE app.medication_periods(*)',
+      'enduva_definer DELETE app.nutrition_goals(*)',
+      'enduva_definer DELETE app.overall_analyses(*)',
+      'enduva_definer DELETE app.user_thresholds(*)',
+      'enduva_definer DELETE app.vo2max_readings(*)',
+      'enduva_definer DELETE app.water_entries(*)',
+      'enduva_definer DELETE app.workout_exercises(*)',
+      'enduva_definer DELETE app.workout_sets(*)',
+      'enduva_definer DELETE app.workouts(*)',
+      'enduva_definer INSERT app.health_data_purges(objects_removed_at, purged_before, user_id)',
+      'enduva_definer INSERT app.training_load_recompute(from_date, user_id)',
+      'enduva_definer SELECT app.account_deletions(*)',
+      'enduva_definer SELECT app.account_suspensions(*)',
+      'enduva_definer SELECT app.activities(*)',
+      'enduva_definer SELECT app.activity_imports(*)',
+      'enduva_definer SELECT app.activity_shares(*)',
+      'enduva_definer SELECT app.activity_streams(*)',
+      'enduva_definer SELECT app.ai_recognitions(*)',
+      'enduva_definer SELECT app.body_metrics(*)',
+      'enduva_definer SELECT app.coach_messages(*)',
+      'enduva_definer SELECT app.consents(*)',
+      'enduva_definer SELECT app.daily_active_energy(*)',
+      'enduva_definer SELECT app.daily_training_load(*)',
+      'enduva_definer SELECT app.device_links(*)',
+      'enduva_definer SELECT app.devices(*)',
+      'enduva_definer SELECT app.diary_entries(*)',
+      'enduva_definer SELECT app.dishes(*)',
+      'enduva_definer SELECT app.ended_sessions(*)',
+      'enduva_definer SELECT app.health_data_purges(*)',
+      'enduva_definer SELECT app.hevy_connections(*)',
+      'enduva_definer SELECT app.hevy_workouts(*)',
+      'enduva_definer SELECT app.medication_periods(*)',
+      'enduva_definer SELECT app.nutrition_goals(*)',
+      'enduva_definer SELECT app.overall_analyses(*)',
+      'enduva_definer SELECT app.privacy_zones(*)',
+      'enduva_definer SELECT app.profiles(*)',
+      'enduva_definer SELECT app.sync_state(*)',
+      'enduva_definer SELECT app.training_load_recompute(*)',
+      'enduva_definer SELECT app.user_thresholds(*)',
+      'enduva_definer SELECT app.vo2max_readings(*)',
+      'enduva_definer SELECT app.water_entries(*)',
+      'enduva_definer SELECT app.workout_exercises(*)',
+      'enduva_definer SELECT app.workout_sets(*)',
+      'enduva_definer SELECT app.workouts(*)',
+      'enduva_definer UPDATE app.activity_imports(status)',
+      'enduva_definer UPDATE app.device_links(consumed_at)',
+      'enduva_definer UPDATE app.health_data_purges(objects_removed_at, purged_before)',
+      'enduva_definer UPDATE app.profiles(height_cm)',
+      'enduva_definer UPDATE app.sync_state(last_seq, purged_seq, seq_xact)',
+      'enduva_definer UPDATE app.training_load_recompute(from_date)',
+      'enduva_worker DELETE app.activities(*)',
+      'enduva_worker DELETE app.activity_analyses(*)',
+      'enduva_worker DELETE app.activity_imports(*)',
+      'enduva_worker DELETE app.body_metrics(*)',
+      'enduva_worker DELETE app.custom_foods(*)',
+      'enduva_worker DELETE app.device_session_secrets(*)',
+      'enduva_worker DELETE app.diary_entries(*)',
+      'enduva_worker DELETE app.dishes(*)',
+      'enduva_worker DELETE app.favourite_foods(*)',
+      'enduva_worker DELETE app.overall_analyses(*)',
+      'enduva_worker DELETE app.profiles(*)',
+      'enduva_worker DELETE app.recipes(*)',
+      'enduva_worker DELETE app.routine_folders(*)',
+      'enduva_worker DELETE app.routines(*)',
+      'enduva_worker DELETE app.sync_mutations(*)',
+      'enduva_worker DELETE app.training_load_recompute(*)',
+      'enduva_worker DELETE app.vo2max_estimates(*)',
+      'enduva_worker DELETE app.vo2max_readings(*)',
+      'enduva_worker DELETE app.water_entries(*)',
+      'enduva_worker DELETE app.workout_analyses(*)',
+      'enduva_worker DELETE app.workout_exercises(*)',
+      'enduva_worker DELETE app.workout_load_backfill(*)',
+      'enduva_worker DELETE app.workout_sets(*)',
+      'enduva_worker DELETE app.workouts(*)',
+      'enduva_worker INSERT app.account_deletions(user_id)',
+      'enduva_worker INSERT app.account_suspensions(user_id)',
+      'enduva_worker INSERT app.activities(avg_cadence, avg_heart_rate, avg_speed_mps, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title, user_id)',
+      'enduva_worker INSERT app.activity_analyses(activity_id, requested_at, status, user_id)',
+      'enduva_worker INSERT app.activity_load(activity_id, activity_version, computed_at, intensity_factor, is_estimate, load_value, local_date, method, stream_revision, thresholds_version, user_id)',
+      'enduva_worker INSERT app.activity_streams(activity_id, best_efforts, channels, duration_s, preview, revision, route_polyline, sample_count, splits, user_id)',
+      'enduva_worker INSERT app.ai_usage(feature, input_tokens, model_id, output_tokens, prompt, user_id)',
+      'enduva_worker INSERT app.daily_training_load(atl, ctl, date, load, tsb, user_id)',
+      'enduva_worker INSERT app.ended_sessions(session_id, user_id)',
+      'enduva_worker INSERT app.entitlements(external_id, source, tier, user_id, valid_from, valid_until)',
+      'enduva_worker INSERT app.exercise_translations(exercise_id, locale, name)',
+      'enduva_worker INSERT app.exercises(equipment, owner_user_id, primary_muscles, secondary_muscles, type)',
+      'enduva_worker INSERT app.hevy_exercises(exercise_id, template_id, user_id)',
+      'enduva_worker INSERT app.hevy_workouts(hevy_updated_at, hevy_workout_id, user_id, workout_id)',
+      'enduva_worker INSERT app.sync_mutations(base_version, entity, entity_id, mutation_id, op, reason, result_version, status, user_id)',
+      'enduva_worker INSERT app.training_load_recompute(from_date, requested_at, user_id)',
+      'enduva_worker INSERT app.user_thresholds(css_mps, hr_max, hr_rest, lthr, source, threshold_speed_mps, user_id, valid_from)',
+      'enduva_worker INSERT app.vo2max_estimates(activity_id, activity_version, computed_at, method, user_id, value)',
+      'enduva_worker INSERT app.workout_analyses(requested_at, status, user_id, workout_id)',
+      'enduva_worker INSERT app.workout_exercises(exercise_id, id, notes, sort_order, superset_group, user_id, workout_id)',
+      'enduva_worker INSERT app.workout_load(computed_at, intensity_factor, load_value, local_date, method, user_id, workout_id, workout_version)',
+      'enduva_worker INSERT app.workout_sets(completed_at, distance_m, duration_s, id, kind, reps, rpe, sort_order, user_id, weight_kg, workout_exercise_id)',
+      'enduva_worker INSERT app.workouts(ended_at, healthkit_save_owner, id, notes, recording_mode, source, started_at, time_zone, title, user_id)',
+      'enduva_worker INSERT privacy_log.events(id, payload, type, user_id)',
+      'enduva_worker SELECT app.account_deletions(*)',
+      'enduva_worker SELECT app.account_suspensions(*)',
+      'enduva_worker SELECT app.activities(*)',
+      'enduva_worker SELECT app.activity_analyses(*)',
+      'enduva_worker SELECT app.activity_imports(*)',
+      'enduva_worker SELECT app.activity_load(*)',
+      'enduva_worker SELECT app.activity_shares(*)',
+      'enduva_worker SELECT app.activity_streams(*)',
+      'enduva_worker SELECT app.ai_recognitions(*)',
+      'enduva_worker SELECT app.ai_usage(*)',
+      'enduva_worker SELECT app.apple_tokens(*)',
+      'enduva_worker SELECT app.body_metrics(*)',
+      'enduva_worker SELECT app.coach_changes(*)',
+      'enduva_worker SELECT app.coach_messages(*)',
+      'enduva_worker SELECT app.consents(*)',
+      'enduva_worker SELECT app.custom_foods(*)',
+      'enduva_worker SELECT app.daily_active_energy(*)',
+      'enduva_worker SELECT app.daily_training_load(*)',
+      'enduva_worker SELECT app.data_exports(*)',
+      'enduva_worker SELECT app.device_session_secrets(*)',
+      'enduva_worker SELECT app.devices(*)',
+      'enduva_worker SELECT app.diary_entries(*)',
+      'enduva_worker SELECT app.dishes(*)',
+      'enduva_worker SELECT app.ended_sessions(*)',
+      'enduva_worker SELECT app.entitlements(*)',
+      'enduva_worker SELECT app.exercise_translations(*)',
+      'enduva_worker SELECT app.exercises(*)',
+      'enduva_worker SELECT app.favourite_foods(*)',
+      'enduva_worker SELECT app.health_data_purges(*)',
+      'enduva_worker SELECT app.hevy_connections(*)',
+      'enduva_worker SELECT app.hevy_exercises(*)',
+      'enduva_worker SELECT app.hevy_routines(*)',
+      'enduva_worker SELECT app.hevy_workouts(*)',
+      'enduva_worker SELECT app.medication_periods(*)',
+      'enduva_worker SELECT app.nutrition_goals(*)',
+      'enduva_worker SELECT app.overall_analyses(*)',
+      'enduva_worker SELECT app.planned_sessions(*)',
+      'enduva_worker SELECT app.privacy_zones(*)',
+      'enduva_worker SELECT app.profiles(*)',
+      'enduva_worker SELECT app.recipes(*)',
+      'enduva_worker SELECT app.routine_folders(*)',
+      'enduva_worker SELECT app.routines(*)',
+      'enduva_worker SELECT app.sync_mutations(*)',
+      'enduva_worker SELECT app.sync_state(*)',
+      'enduva_worker SELECT app.training_load_recompute(*)',
+      'enduva_worker SELECT app.training_plans(*)',
+      'enduva_worker SELECT app.user_settings(*)',
+      'enduva_worker SELECT app.user_thresholds(*)',
+      'enduva_worker SELECT app.vo2max_estimates(*)',
+      'enduva_worker SELECT app.vo2max_readings(*)',
+      'enduva_worker SELECT app.water_entries(*)',
+      'enduva_worker SELECT app.workout_analyses(*)',
+      'enduva_worker SELECT app.workout_exercises(*)',
+      'enduva_worker SELECT app.workout_load(*)',
+      'enduva_worker SELECT app.workout_load_backfill(*)',
+      'enduva_worker SELECT app.workout_sets(*)',
+      'enduva_worker SELECT app.workouts(*)',
+      'enduva_worker SELECT catalog.bls_nutrients(*)',
+      'enduva_worker SELECT catalog.bls_translations(*)',
+      'enduva_worker SELECT catalog.off_nutrients(*)',
+      'enduva_worker SELECT catalog.off_products(*)',
+      'enduva_worker SELECT catalog.off_translations(*)',
+      'enduva_worker SELECT privacy_log.events(*)',
+      'enduva_worker UPDATE app.account_deletions(completed_at)',
+      'enduva_worker UPDATE app.activities(deleted_at)',
+      'enduva_worker UPDATE app.activity_analyses(completed_at, locale, model_id, prompt, requested_at, status, text)',
+      'enduva_worker UPDATE app.activity_imports(activity_id, duplicate, error, format, status)',
+      'enduva_worker UPDATE app.activity_load(activity_version, computed_at, intensity_factor, is_estimate, load_value, local_date, method, stream_revision, thresholds_version)',
+      'enduva_worker UPDATE app.activity_streams(best_efforts, channels, duration_s, preview, revision, route_polyline, sample_count, splits)',
+      'enduva_worker UPDATE app.ai_recognitions(claimed_at, completed_at, dishes, error, estimate, items, locale, model_id, prompt, questions, refined_dishes, refined_items, status)',
+      'enduva_worker UPDATE app.consents(revoked_at)',
+      'enduva_worker UPDATE app.daily_training_load(atl, ctl, load, tsb)',
+      'enduva_worker UPDATE app.data_exports(completed_at, expires_at, status)',
+      'enduva_worker UPDATE app.device_session_secrets(end_requested_at, refresh_token_ciphertext)',
+      'enduva_worker UPDATE app.devices(last_seen_at, revoked_at)',
+      'enduva_worker UPDATE app.entitlements(tier, valid_from, valid_until)',
+      'enduva_worker UPDATE app.health_data_purges(objects_removed_at)',
+      'enduva_worker UPDATE app.hevy_connections(events_since, imported_at, sync_error, synced_at)',
+      'enduva_worker UPDATE app.hevy_exercises(exercise_id)',
+      'enduva_worker UPDATE app.hevy_workouts(hevy_updated_at, workout_id)',
+      'enduva_worker UPDATE app.overall_analyses(completed_at, input_summary, locale, model_id, output, prompt, status)',
+      'enduva_worker UPDATE app.planned_sessions(completed_activity_id, completed_workout_id, completion_source, status)',
+      'enduva_worker UPDATE app.profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, locale_set_at, onboarding_completed_at, sex, time_zone)',
+      'enduva_worker UPDATE app.sync_state(purged_seq)',
+      'enduva_worker UPDATE app.training_load_recompute(from_date, requested_at)',
+      'enduva_worker UPDATE app.user_settings(health_sync, notification_prefs, theme, week_start)',
+      'enduva_worker UPDATE app.user_thresholds(css_mps, hr_max, hr_rest, lthr, threshold_speed_mps)',
+      'enduva_worker UPDATE app.vo2max_estimates(activity_version, computed_at, method, value)',
+      'enduva_worker UPDATE app.workout_analyses(completed_at, locale, model_id, prompt, requested_at, status, text)',
+      'enduva_worker UPDATE app.workout_exercises(deleted_at)',
+      'enduva_worker UPDATE app.workout_load(computed_at, intensity_factor, load_value, local_date, method, workout_version)',
+      'enduva_worker UPDATE app.workout_sets(deleted_at)',
+      'enduva_worker UPDATE app.workouts(deleted_at, ended_at, notes, started_at, title)',
+      'food_catalog_app DELETE catalog.bls_foods(*)',
+      'food_catalog_app DELETE catalog.bls_nutrients(*)',
+      'food_catalog_app DELETE catalog.bls_servings(*)',
+      'food_catalog_app DELETE catalog.bls_translations(*)',
+      'food_catalog_app DELETE catalog.off_products(*)',
+      'food_catalog_app INSERT catalog.bls_foods(*)',
+      'food_catalog_app INSERT catalog.bls_nutrients(*)',
+      'food_catalog_app INSERT catalog.bls_servings(*)',
+      'food_catalog_app INSERT catalog.bls_translations(*)',
+      'food_catalog_app SELECT catalog.bls_foods(*)',
+      'food_catalog_app SELECT catalog.bls_nutrients(*)',
+      'food_catalog_app SELECT catalog.bls_servings(*)',
+      'food_catalog_app SELECT catalog.bls_translations(*)',
+      'food_catalog_app SELECT catalog.off_nutrients(*)',
+      'food_catalog_app SELECT catalog.off_products(*)',
+      'food_catalog_app SELECT catalog.off_servings(*)',
+      'food_catalog_app SELECT catalog.off_translations(*)',
+      'food_catalog_app UPDATE catalog.bls_foods(*)',
+      'food_catalog_app UPDATE catalog.bls_nutrients(*)',
+      'food_catalog_app UPDATE catalog.bls_servings(*)',
+      'food_catalog_app UPDATE catalog.bls_translations(*)',
+      'food_catalog_app UPDATE catalog.off_products(imported_at)',
     ]);
   });
 
@@ -936,27 +1037,12 @@ describe('runtime role grants', () => {
       { table: 'app.devices', enabled: 'O' },
     ]);
   });
-
-  it('end the Auth session of a device once it is revoked, and only then', async () => {
-    const rows = await query(
-      sql`select tgrelid::regclass::text as table, tgenabled as enabled, pg_get_triggerdef(oid) as definition
-          from pg_trigger where tgfoid = 'app.end_revoked_device_session()'::regprocedure`,
-    );
-    expect(rows).toEqual([
-      {
-        table: 'app.devices',
-        enabled: 'O',
-        definition:
-          'CREATE TRIGGER end_revoked_device_session AFTER UPDATE OF revoked_at ON app.devices FOR EACH ROW WHEN (((old.revoked_at IS NULL) AND (new.revoked_at IS NOT NULL))) EXECUTE FUNCTION app.end_revoked_device_session()',
-      },
-    ]);
-  });
 });
 
-// The worker's job queue (supabase/migrations/…_job_queue.sql): pg-boss's schema, owned by the migration role.
+// The worker's job queue (db/migrations/…_job_queue.sql): pg-boss's schema, owned by enduva_owner.
 describe('schema pgboss', () => {
-  it('is reachable by enduva_worker only: not by the API, the logins, PUBLIC or a Data API role', async () => {
-    const roles = ['enduva_worker', 'enduva_api', 'enduva_api_login', 'enduva_worker_login', ...DATA_API_ROLES];
+  it('is reachable by enduva_worker only: not by the API, the logins, the importer or PUBLIC', async () => {
+    const roles = ['enduva_worker', 'enduva_api', 'enduva_api_login', 'enduva_worker_login', 'food_catalog_app'];
     const rows = await query(
       sql`select r.role, has_schema_privilege(r.role, 'pgboss', 'usage') as usage,
                  has_table_privilege(r.role, 'pgboss.job', 'select, insert, update, delete') as jobs,

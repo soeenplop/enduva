@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withUserTx, type Database } from '../../src/index.js';
 import { apiUrl, claimsFor, openDatabase, pgCode, rolledBack, USER_A } from './support.js';
 
-/** B's seeded custom food (supabase/seed.sql). */
+/** B's seeded custom food (db/seed.sql). */
 const B_CUSTOM_FOOD = '0000000b-0000-4000-8000-0000000000bd';
 
 const entry = (columns: SQL, values: SQL) =>
@@ -17,7 +17,7 @@ const entry = (columns: SQL, values: SQL) =>
 describe('diary tables', () => {
   let api: Database;
   beforeAll(() => {
-    api = openDatabase(apiUrl('pooler'));
+    api = openDatabase(apiUrl());
   });
   afterAll(async () => {
     await api.$client.end();

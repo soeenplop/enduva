@@ -10,7 +10,7 @@ set -euo pipefail
 base="${1:?base commit is required}"
 cd "$(dirname "$0")/.."
 
-changes="$(git diff --name-status --no-renames --diff-filter=a "$base...HEAD" -- supabase/migrations/ | grep '\.sql' || true)"
+changes="$(git diff --name-status --no-renames --diff-filter=a "$base...HEAD" -- db/migrations/ | grep '\.sql' || true)"
 if [ -n "$changes" ]; then
   echo "::error::Migrations already on main must not change, move or go away. Add a new migration instead:"
   echo "$changes"

@@ -21,7 +21,7 @@ import { app } from './app.js';
 
 // Activities (docs/plan/03-domain-model.md → Endurance, task 1.1). `activities` is a synced entity (ADR-0004);
 // streams are stored per ADR-0003: the full stream as a Storage object, the derived data in `activity_streams`.
-// Row-level security, grants and triggers are hand-written SQL in supabase/migrations.
+// Row-level security, grants and triggers are hand-written SQL in db/migrations.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '));

@@ -14,7 +14,7 @@ const reading = (externalId: string) =>
 describe('vo2max readings table', () => {
   let api: Database;
   beforeAll(() => {
-    api = openDatabase(apiUrl('pooler'));
+    api = openDatabase(apiUrl());
   });
   afterAll(async () => {
     await api.$client.end();

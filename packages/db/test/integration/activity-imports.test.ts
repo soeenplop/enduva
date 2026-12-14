@@ -1,4 +1,4 @@
-// File imports (supabase/migrations/…_activity_imports_security.sql, task 1.4a): app.submit_activity_import() queues
+// File imports (db/migrations/…_activity_imports_security.sql, task 1.4a): app.submit_activity_import() queues
 // the caller's own `awaiting_upload` import and inserts exactly one job for it, however often it is called.
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -12,7 +12,7 @@ class Rollback extends Error {}
 describe('app.submit_activity_import()', () => {
   let api: Database;
   beforeAll(() => {
-    api = openDatabase(apiUrl('pooler'));
+    api = openDatabase(apiUrl());
   });
   afterAll(async () => {
     await api.$client.end();

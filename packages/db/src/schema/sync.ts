@@ -5,7 +5,7 @@ import { profiles } from './account.js';
 import { app } from './app.js';
 
 // Sync protocol (ADR-0004, task 1.0a). Functions, triggers, row-level security and grants are hand-written SQL in
-// supabase/migrations; drizzle-kit only generates the DDL below. Synced entity tables carry `version`,
+// db/migrations; drizzle-kit only generates the DDL below. Synced entity tables carry `version`,
 // `change_seq` and `deleted_at` and the `app.sync_stamp()` trigger (packages/db/README.md → Synced tables).
 
 /**

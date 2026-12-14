@@ -1,6 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { inject } from 'vitest';
 
+import { localUrl } from '../../scripts/local.mjs';
 import {
   createDatabase,
   withUserTx,
@@ -10,46 +10,22 @@ import {
   type VerifiedClaims,
 } from '../../src/index.js';
 
-// Seeded by supabase/seed.sql. A and B have rows in every account table.
+// Seeded by db/seed.sql. A and B have rows in every account table.
 export const USER_A = '0000000a-0000-4000-8000-00000000000a';
 export const USER_B = '0000000b-0000-4000-8000-00000000000b';
-/** An auth user without a profile: the API may create one for them. */
+/** A user without a profile: the API may create one for them. */
 export const USER_C = '0000000c-0000-4000-8000-00000000000c';
 /** A profile without settings: the API may create them. */
 export const USER_D = '0000000d-0000-4000-8000-00000000000d';
-export const PASSWORDS: Readonly<Record<string, string>> = {
-  [USER_A]: 'enduva-local-a',
-  [USER_B]: 'enduva-local-b',
-};
-export const EMAILS: Readonly<Record<string, string>> = {
-  [USER_A]: 'athlete.a@example.com',
-  [USER_B]: 'athlete.b@example.com',
-};
 
 export type RuntimeRole = 'enduva_api' | 'enduva_worker';
 
-// Ports from supabase/config.toml ([db].port, [db.pooler].port). `pooler-dev` is the tenant the CLI registers in
-// its local Supavisor, which expects `<role>.<tenant>` as the user name, like the hosted pooler.
-const DB_PORT = 54322;
-const POOLER_PORT = 54329;
-const POOLER_TENANT = 'pooler-dev';
-
-export type Route = 'pooler' | 'direct';
-
-/** Connection URL of a local login role, through Supavisor (transaction mode) or straight to Postgres. */
-export function localUrl(user: string, password: string, route: Route): string {
-  const { dbHost } = inject('supabase');
-  const name = route === 'pooler' ? `${user}.${POOLER_TENANT}` : user;
-  const port = route === 'pooler' ? POOLER_PORT : DB_PORT;
-  return `postgresql://${encodeURIComponent(name)}:${encodeURIComponent(password)}@${dbHost}:${port}/postgres`;
-}
-
-export const apiUrl = (route: Route) => localUrl('enduva_api_login', 'enduva-local-api', route);
-export const workerUrl = (route: Route) => localUrl('enduva_worker_login', 'enduva-local-worker', route);
-/** The CLI's local superuser-like migration role, for catalog checks only. */
-export const adminUrl = () => localUrl('postgres', 'postgres', 'direct');
-
-export const ROUTES: readonly Route[] = ['pooler', 'direct'];
+/** A login role's URL of the local database (db/compose.yaml). */
+export const apiUrl = () => localUrl('enduva_api_login');
+export const workerUrl = () => localUrl('enduva_worker_login');
+export const catalogUrl = () => localUrl('food_catalog_app');
+/** The superuser, for fixtures and catalog checks only. */
+export const adminUrl = () => localUrl();
 
 export function openDatabase(connectionString: string): Database {
   return createDatabase({ connectionString, max: 2, applicationName: 'enduva-db-tests' });
@@ -64,7 +40,7 @@ export type TxRunner = <T>(fn: (tx: Transaction) => Promise<T>) => Promise<T>;
 export interface Actor {
   readonly role: RuntimeRole;
   readonly login: string;
-  readonly url: (route: Route) => string;
+  readonly url: () => string;
   /** Opens a transaction acting for `userId`, the way production code does. */
   readonly open: (db: Database, userId: string) => TxRunner;
 }
@@ -99,7 +75,7 @@ export const rawIdentityTx =
       return fn(tx);
     });
 
-/** What a runtime role may do on an account table (supabase/migrations/…_account_security.sql). */
+/** What a runtime role may do on an account table (db/migrations/…_baseline_account.sql). */
 export interface Access {
   /** May read the user's rows; defaults to true. */
   readonly select?: boolean;
@@ -167,19 +143,19 @@ export interface TableCase {
 const NO_UPDATE_OR_DELETE = { set: undefined, delete: false } as const;
 const NO_ACCESS = { select: false, insert: false, ...NO_UPDATE_OR_DELETE } as const;
 
-/** A seeded activity of each full user that has no stream row yet (supabase/seed.sql). */
+/** A seeded activity of each full user that has no stream row yet (db/seed.sql). */
 const STREAMLESS_ACTIVITY: Readonly<Record<string, string>> = {
   [USER_A]: '0000000a-0000-4000-8000-0000000000a5',
   [USER_B]: '0000000b-0000-4000-8000-0000000000b5',
 };
 
-/** The seeded workout and its exercise of each full user (supabase/seed.sql). */
+/** The seeded workout and its exercise of each full user (db/seed.sql). */
 const SEEDED_WORKOUT: Readonly<Record<string, readonly [workout: string, exercise: string]>> = {
   [USER_A]: ['0000000a-0000-4000-8000-0000000000aa', '0000000a-0000-4000-8000-0000000000ab'],
   [USER_B]: ['0000000b-0000-4000-8000-0000000000ba', '0000000b-0000-4000-8000-0000000000bb'],
 };
 
-/** The seeded training plan of each full user (supabase/seed.sql). */
+/** The seeded training plan of each full user (db/seed.sql). */
 const SEEDED_PLAN: Readonly<Record<string, string>> = {
   [USER_A]: '0000000a-0000-4000-8000-0000000000d1',
   [USER_B]: '0000000b-0000-4000-8000-0000000000d1',

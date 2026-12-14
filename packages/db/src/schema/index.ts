@@ -1,4 +1,4 @@
-export { app } from './app.js';
+export { app, catalog, privacyLog } from './app.js';
 export {
   ACTIVITY_MAX_LAPS,
   activities,
@@ -23,7 +23,6 @@ export {
   endedSessions,
   entitlements,
   healthDataPurges,
-  privacyLogBinding,
   profileGoals,
   profiles,
   userSettings,
@@ -131,3 +130,4 @@ export {
   trainingPlanStatuses,
 } from './plan.js';
 export { coachChanges, coachMessageSenders, coachMessages } from './coach.js';
+export { privacyEvents, privacyEventTypes } from './privacy-log.js';

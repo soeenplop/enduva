@@ -14,7 +14,7 @@ const metric = (kind: string, value: number, source = 'manual', externalId: stri
 describe('body metrics table', () => {
   let api: Database;
   beforeAll(() => {
-    api = openDatabase(apiUrl('pooler'));
+    api = openDatabase(apiUrl());
   });
   afterAll(async () => {
     await api.$client.end();

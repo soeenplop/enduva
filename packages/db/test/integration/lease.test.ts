@@ -7,7 +7,7 @@ import type { PgTransactionConfig } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createDatabase, withUserTx, type Database } from '../../src/index.js';
-import { apiUrl, claimsFor, ROUTES, USER_A } from './support.js';
+import { apiUrl, claimsFor, USER_A } from './support.js';
 
 const asA = <T>(db: Database, fn: Parameters<typeof withUserTx<T>>[2], config?: PgTransactionConfig) =>
   withUserTx(db, claimsFor(USER_A), fn, config);
@@ -15,11 +15,11 @@ const asA = <T>(db: Database, fn: Parameters<typeof withUserTx<T>>[2], config?: 
 const userId = async (db: Database) =>
   asA(db, async (tx) => (await tx.execute<{ id: string }>(sql`select app.current_user_id() as id`)).rows[0]?.id);
 
-describe.each(ROUTES)('the leased transaction client via %s', (route) => {
+describe('the leased transaction client', () => {
   let db: Database;
   beforeAll(() => {
     // One slot: a leaked client would make every later transaction wait forever.
-    db = createDatabase({ connectionString: apiUrl(route), max: 1, applicationName: 'enduva-db-tests' });
+    db = createDatabase({ connectionString: apiUrl(), max: 1, applicationName: 'enduva-db-tests' });
   });
   afterAll(async () => {
     await db.$client.end();
@@ -49,8 +49,8 @@ describe('a connection lost during the lease (direct)', () => {
   let db: Database;
   let killer: Database;
   beforeAll(() => {
-    db = createDatabase({ connectionString: apiUrl('direct'), max: 1, applicationName: 'enduva-db-tests' });
-    killer = createDatabase({ connectionString: apiUrl('direct'), max: 1, applicationName: 'enduva-db-tests' });
+    db = createDatabase({ connectionString: apiUrl(), max: 1, applicationName: 'enduva-db-tests' });
+    killer = createDatabase({ connectionString: apiUrl(), max: 1, applicationName: 'enduva-db-tests' });
   });
   afterAll(async () => {
     await Promise.all([db.$client.end(), killer.$client.end()]);

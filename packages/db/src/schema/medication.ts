@@ -7,7 +7,7 @@ import { app } from './app.js';
 // Medication periods (#488, 03-domain-model → Nutrition): GLP-1 and similar medication the user takes, with the
 // effect on the daily kcal target the user chose for it (Enduva gives no medical recommendation). Special-category
 // health data: written only with the health_data consent, exported and deleted with the account. Row-level
-// security, grants and triggers are hand-written SQL in supabase/migrations.
+// security, grants and triggers are hand-written SQL in db/migrations.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '));

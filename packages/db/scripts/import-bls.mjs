@@ -1,8 +1,8 @@
 // Imports BLS 4.0 (Bundeslebensmittelschlüssel, Max Rubner-Institut, CC BY 4.0, https://blsdb.de) into the food
-// catalog's BLS tables (app.bls_*, task 3.1). See README.md → BLS food dataset.
+// catalog's BLS tables (catalog.bls_*, task 3.1). See README.md → BLS food dataset.
 //
 //   node scripts/import-bls.mjs --out <bls.sql>        writes the import as SQL (one transaction)
-//   node scripts/import-bls.mjs --apply                runs it against $BLS_DATABASE_URL (the migration role)
+//   node scripts/import-bls.mjs --apply                runs it against $BLS_DATABASE_URL (as food_catalog_app)
 //
 //   --source <file>   BLS_4_0_2025_DE.zip or BLS_4_0_Daten_2025_DE.xlsx; without it the pinned ZIP is downloaded
 //   --unpinned        accept a file that isn't the pinned release (fixtures, only with --out); never prunes
@@ -198,28 +198,29 @@ export function toSql(foods, { servings = {}, prune = false } = {}) {
   for (const chunk of chunked(foods, 500)) {
     const list = textArray(chunk.map((food) => food.code));
     out.push(
-      `insert into app.bls_foods (code, note) values\n${chunk.map((f) => `(${literal(f.code)}, ${literal(f.note)})`).join(',\n')}\n` +
+      `insert into catalog.bls_foods (code, note) values\n${chunk.map((f) => `(${literal(f.code)}, ${literal(f.note)})`).join(',\n')}\n` +
         'on conflict (code) do update set note = excluded.note, imported_at = now();',
-      `insert into app.bls_nutrients (bls_code, values, qualifiers) values\n${chunk
+      `insert into catalog.bls_nutrients (bls_code, values, qualifiers) values\n${chunk
         .map((f) => `(${literal(f.code)}, ${json(f.values)}, ${json(f.qualifiers)})`)
         .join(
           ',\n',
         )}\non conflict (bls_code) do update set values = excluded.values, qualifiers = excluded.qualifiers;`,
-      `delete from app.bls_translations where bls_code = any(${list});`,
-      `insert into app.bls_translations (bls_code, locale, name, aliases) values\n${chunk
+      `delete from catalog.bls_translations where bls_code = any(${list});`,
+      `insert into catalog.bls_translations (bls_code, locale, name, aliases) values\n${chunk
         .flatMap((f) => [
           `(${literal(f.code)}, 'de', ${literal(f.de)}, '{}')`,
           `(${literal(f.code)}, 'en', ${literal(f.en)}, ${textArray(englishAliases(f.en))})`,
         ])
         .join(',\n')};`,
-      `delete from app.bls_servings where bls_code = any(${list});`,
+      `delete from catalog.bls_servings where bls_code = any(${list});`,
     );
     const rows = chunk.flatMap((f) =>
       Object.entries(servings[f.code] ?? {}).map(([unit, grams]) => `(${literal(f.code)}, ${literal(unit)}, ${grams})`),
     );
-    if (rows.length > 0) out.push(`insert into app.bls_servings (bls_code, unit, grams) values\n${rows.join(',\n')};`);
+    if (rows.length > 0)
+      out.push(`insert into catalog.bls_servings (bls_code, unit, grams) values\n${rows.join(',\n')};`);
   }
-  if (prune) out.push(`delete from app.bls_foods where code <> all(${textArray([...codes])});`);
+  if (prune) out.push(`delete from catalog.bls_foods where code <> all(${textArray([...codes])});`);
   return out.join('\n\n');
 }
 
@@ -270,7 +271,7 @@ async function main(args) {
     return;
   }
   const url = process.env.BLS_DATABASE_URL;
-  if (!url) throw new Error('--apply needs BLS_DATABASE_URL (the migration role’s direct connection string)');
+  if (!url) throw new Error('--apply needs BLS_DATABASE_URL (the connection string of food_catalog_app)');
   const { default: pg } = await import('pg');
   const client = new pg.Client({ connectionString: url });
   await client.connect();

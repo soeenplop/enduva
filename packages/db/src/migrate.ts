@@ -1,0 +1,189 @@
+// The migration runner (ADR-0010 → Migrations and tooling), used locally, in CI and as the one-shot `db-migrate`
+// container. Two phases under one advisory lock:
+//
+//   1. Bootstrap, as the container's superuser: creates the database if it is missing and runs db/bootstrap.sql (roles,
+//      passwords, schemas, extensions).
+//   2. Migrate, as `enduva_migrator`: applies every file of db/migrations the database doesn't have yet, in name order,
+//      each in one transaction together with its row in the ledger `enduva_migrations.applied`, so ledger and schema
+//      never disagree. Each file starts as `enduva_owner`; one that creates another owner's objects switches itself.
+//
+// Self-contained (Node and `pg` only): packages/db/scripts/db.mjs runs this file directly, without a build.
+import { createHash } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import pg from 'pg';
+
+/** The login roles whose passwords the bootstrap sets on every run. */
+export const loginRoles = [
+  'enduva_migrator',
+  'enduva_api_login',
+  'enduva_worker_login',
+  'food_catalog_app',
+  'enduva_backup',
+] as const;
+export type LoginRole = (typeof loginRoles)[number];
+
+export interface MigrateOptions {
+  /** The application database as the superuser, e.g. `postgresql://postgres:…@postgres:5432/enduva`. */
+  readonly adminUrl: string;
+  readonly passwords: Readonly<Record<LoginRole, string>>;
+  /** The directory with `bootstrap.sql` and `migrations/` (db/ in the repository). */
+  readonly sqlDir: string;
+  readonly log?: (message: string) => void;
+}
+
+export interface MigrationFile {
+  /** The file name's timestamp, `YYYYMMDDHHMMSS`. */
+  readonly version: string;
+  readonly name: string;
+  readonly sha256: string;
+  readonly sql: string;
+}
+
+export type AppliedMigration = Pick<MigrationFile, 'version' | 'name' | 'sha256'>;
+
+/** A migration set or ledger the runner refuses to work with. Its message holds file names only, never a secret. */
+export class MigrationError extends Error {
+  override readonly name = 'MigrationError';
+}
+
+const RUN_LOCK = 7_301_015;
+const FILE_NAME = /^(\d{14})_([a-z0-9_]+)\.sql$/;
+
+/** The migration files in name order. Rejects a misnamed `.sql` file and two files with the same version. */
+export async function readMigrations(sqlDir: string): Promise<MigrationFile[]> {
+  const dir = join(sqlDir, 'migrations');
+  const names = (await readdir(dir)).filter((name) => name.endsWith('.sql')).sort();
+  const files: MigrationFile[] = [];
+  for (const file of names) {
+    const match = FILE_NAME.exec(file);
+    if (match === null) throw new MigrationError(`${file} is not named <YYYYMMDDHHMMSS>_<name>.sql`);
+    if (files.at(-1)?.version === match[1]) throw new MigrationError(`${file} has the version of the file before it`);
+    const sql = await readFile(join(dir, file), 'utf8');
+    const sha256 = createHash('sha256').update(sql).digest('hex');
+    files.push({ version: match[1]!, name: match[2]!, sha256, sql });
+  }
+  return files;
+}
+
+/**
+ * The files still to apply. The ledger must be exactly the first files of the set, unchanged: an applied file that is
+ * missing or edited, or a new file older than an applied one (re-stamp it), is refused before anything is written.
+ */
+export function pendingMigrations(
+  files: readonly MigrationFile[],
+  applied: readonly AppliedMigration[],
+): MigrationFile[] {
+  for (const [index, row] of applied.entries()) {
+    const file = files[index];
+    if (file?.version === row.version) {
+      if (file.sha256 !== row.sha256)
+        throw new MigrationError(`${row.version}_${row.name}.sql was changed after it was applied`);
+    } else if (file !== undefined && file.version < row.version) {
+      throw new MigrationError(`${file.version}_${file.name}.sql is older than an applied migration: re-stamp it`);
+    } else {
+      throw new MigrationError(`The database has ${row.version}_${row.name}.sql, which is not in this migration set`);
+    }
+  }
+  return files.slice(applied.length);
+}
+
+/** Bootstraps and migrates the database. Resolves to the files it applied; running it again applies none. */
+export async function migrateDatabase({
+  adminUrl,
+  passwords,
+  sqlDir,
+  log = () => undefined,
+}: MigrateOptions): Promise<AppliedMigration[]> {
+  const files = await readMigrations(sqlDir);
+  await createDatabase(adminUrl);
+  // Held by this connection until the run ends, so two runs take turns.
+  const admin = await connect(adminUrl);
+  try {
+    await admin.query('select pg_advisory_lock($1)', [RUN_LOCK]);
+    await bootstrap(admin, await readFile(join(sqlDir, 'bootstrap.sql'), 'utf8'), passwords);
+    log('bootstrapped');
+    const migrator = await connect(urlAs(adminUrl, 'enduva_migrator', passwords.enduva_migrator));
+    try {
+      const { rows } = await migrator.query<AppliedMigration>(
+        'select version, name, sha256 from enduva_migrations.applied order by version',
+      );
+      log(`${rows.length} migrations applied${rows.length === 0 ? '' : `, the last is ${rows.at(-1)!.version}`}`);
+      const pending = pendingMigrations(files, rows);
+      for (const file of pending) {
+        await apply(migrator, file);
+        log(`applied ${file.version}_${file.name}`);
+      }
+      return pending.map(({ version, name, sha256 }) => ({ version, name, sha256 }));
+    } finally {
+      await migrator.end();
+    }
+  } finally {
+    await admin.end();
+  }
+}
+
+async function bootstrap(client: pg.Client, sql: string, passwords: MigrateOptions['passwords']): Promise<void> {
+  await client.query('begin');
+  try {
+    for (const role of loginRoles) {
+      if (passwords[role].length < 16) throw new MigrationError(`The password of ${role} needs at least 16 characters`);
+      await client.query('select set_config($1, $2, true)', [`enduva.password.${role}`, passwords[role]]);
+    }
+    await client.query(sql);
+    await client.query('commit');
+  } catch (error) {
+    await client.query('rollback').catch(() => undefined);
+    throw error;
+  }
+}
+
+async function apply(client: pg.Client, file: MigrationFile): Promise<void> {
+  await client.query('begin');
+  try {
+    await client.query('set local role enduva_owner');
+    await client.query(file.sql);
+    await client.query('reset role');
+    await client.query('insert into enduva_migrations.applied (version, name, sha256) values ($1, $2, $3)', [
+      file.version,
+      file.name,
+      file.sha256,
+    ]);
+    await client.query('commit');
+  } catch (error) {
+    await client.query('rollback').catch(() => undefined);
+    throw new MigrationError(`${file.version}_${file.name}.sql failed: ${(error as Error).message}`, { cause: error });
+  }
+}
+
+/** Creates the application database through the server's `postgres` database if it doesn't exist yet. */
+async function createDatabase(adminUrl: string): Promise<void> {
+  const url = new URL(adminUrl);
+  const name = decodeURIComponent(url.pathname.slice(1));
+  url.pathname = '/postgres';
+  const client = await connect(url.href);
+  try {
+    const { rowCount } = await client.query('select from pg_database where datname = $1', [name]);
+    if (rowCount === 0) await client.query(`create database ${pg.escapeIdentifier(name)}`);
+  } catch (error) {
+    // Another run created it meanwhile.
+    if (!['42P04', '23505'].includes((error as { code?: string }).code ?? '')) throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+/** The same database as another login. */
+export function urlAs(adminUrl: string, user: string, password: string): string {
+  const url = new URL(adminUrl);
+  url.username = user;
+  url.password = encodeURIComponent(password);
+  return url.href;
+}
+
+async function connect(connectionString: string): Promise<pg.Client> {
+  const client = new pg.Client({ connectionString, application_name: 'enduva-db-migrate' });
+  await client.connect();
+  return client;
+}
