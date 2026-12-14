@@ -107,15 +107,10 @@ export const DailyActiveEnergyUpload = z
             .refine((date) => date >= MIN_ACTIVE_ENERGY_DATE && date <= tomorrowUtc(), 'from 2000-01-01 to tomorrow')
             .meta({ description: 'The local day on the device, from 2000-01-01 to tomorrow (UTC)' }),
           kcal: z.number().min(0).max(MAX_DAILY_ACTIVE_KCAL),
-          restingKcal: z
-            .number()
-            .positive()
-            .max(20000)
-            .optional()
-            .meta({
-              description:
-                'Resting energy for a completed local day with full HealthKit coverage. Omit when unavailable.',
-            }),
+          restingKcal: z.number().positive().max(20000).optional().meta({
+            description:
+              'Resting energy for a completed local day with full HealthKit coverage. Omit when unavailable.',
+          }),
         }),
       )
       .min(1)
@@ -225,13 +220,10 @@ export const DailyNutritionTarget = z
         'What the active medication period’s effect changed in `totalKcal`, after the minimum intake; 0 without one',
     }),
     bmrKcal: z.int(),
-    restingKcal: z
-      .int()
-      .optional()
-      .meta({
-        description:
-          'Mean Apple Health resting energy from available complete days in the preceding week, when used instead of BMR.',
-      }),
+    restingKcal: z.int().optional().meta({
+      description:
+        'Mean Apple Health resting energy from available complete days in the preceding week, when used instead of BMR.',
+    }),
     tdeeKcal: z.int().meta({
       description:
         'Estimated from BMR and activity level, or resting energy (BMR fallback) plus credited activity. Without activity data the measured mode uses the resting basis × 1.2.',
