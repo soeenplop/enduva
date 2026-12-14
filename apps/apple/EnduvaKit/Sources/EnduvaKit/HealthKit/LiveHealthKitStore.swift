@@ -18,6 +18,7 @@ public final class LiveHealthKitStore: HealthKitStoreProtocol, @unchecked Sendab
         let quantityIds: [HKQuantityTypeIdentifier] = [
             .heartRate,
             .activeEnergyBurned,
+            .basalEnergyBurned,
             .distanceWalkingRunning,
             .distanceCycling,
             .distanceSwimming,

@@ -166,7 +166,14 @@ struct NutritionView: View {
             case .loaded(let targets):
                 summary(totals, target: targets.target)
                 if targets.target == nil { missing(targets.missing) }
-                if targets.target != nil, let active = targets.activeEnergy {
+                if let target = targets.target, let active = targets.activeEnergy {
+                    if let rest = target.restingKcal {
+                        Text("nutrition.targets.resting \(NutritionFormat.kcal(Double(rest)))")
+                            .font(.footnote).foregroundStyle(Palette.muted)
+                    } else {
+                        Text("nutrition.targets.basal \(NutritionFormat.kcal(Double(target.bmrKcal)))")
+                            .font(.footnote).foregroundStyle(Palette.muted)
+                    }
                     ActiveEnergyLine(active: active, isToday: model.isToday)
                 }
             }

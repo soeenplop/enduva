@@ -17,4 +17,23 @@ extension LiveHealthNutritionStore: HealthActiveEnergyStoring {
             options: .cumulativeSum)
         return try await query.result(for: healthStore)?.sumQuantity()?.doubleValue(for: .kilocalorie())
     }
+
+    /// Require resting energy in every hour of the completed civil day, including overnight.
+    public func restingEnergy(from start: Date, to end: Date) async throws -> Double? {
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: end)
+        let query = HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(type: HKQuantityType(.basalEnergyBurned), predicate: predicate),
+            options: .cumulativeSum, anchorDate: start, intervalComponents: DateComponents(hour: 1))
+        let collection = try await query.result(for: healthStore)
+        var total = 0.0
+        var hour = start
+        while hour < end {
+            guard let value = collection.statistics(for: hour)?.sumQuantity()?.doubleValue(for: .kilocalorie()),
+                value > 0
+            else { return nil }
+            total += value
+            hour = hour.addingTimeInterval(3600)
+        }
+        return total
+    }
 }

@@ -258,6 +258,26 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     expect(proteinG * 4 + fatG * 9 + carbsG * 4).toBeLessThanOrEqual(totalKcal);
   });
 
+  it('averages only completed resting days in the prior week and preserves them on legacy uploads', async () => {
+    const user = await newUser();
+    await setProfile(user);
+    await putGoal(user, goalData({ goal: 'maintain', activeEnergyWindowDays: 1 }));
+    await addWeight(user, 80, '2026-12-01T07:00:00Z');
+    expect(
+      (
+        await putActive(user, [
+          { date: DAY, kcal: 600, restingKcal: 900 },
+          { date: '2026-12-04', kcal: 400, restingKcal: 2000 },
+          { date: '2026-11-28', kcal: 500, restingKcal: 2200 },
+          { date: '2026-11-27', kcal: 300, restingKcal: 3000 },
+        ])
+      ).status,
+    ).toBe(204);
+    await putActive(user, [{ date: '2026-12-04', kcal: 450 }]);
+    expect((await targets(user)).target).toMatchObject({ restingKcal: 2100, tdeeKcal: 2400 });
+    expect((await putActive(user, [{ date: DAY, kcal: 200, restingKcal: 0 }])).status).toBe(400);
+  });
+
   it('refuses invalid active energy and keeps it per user', async () => {
     const user = await newUser();
     const other = await newUser();

@@ -813,6 +813,20 @@
       "when": 1797207789565,
       "tag": "20261214002309_coach_plan_writes",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1797241176351,
+      "tag": "20261214093936_resting_energy",
+      "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1797241177346,
+      "tag": "20261214093937_resting_energy_security",
+      "breakpoints": true
     }
   ]
 }

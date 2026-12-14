@@ -190,7 +190,14 @@ function Totals({ userId, date, totals }: Readonly<{ userId: string; date: strin
         })}
       </dl>
       {target !== undefined && answer?.activeEnergy !== undefined && (
-        <MeasuredActivity active={answer.activeEnergy} isToday={isToday} />
+        <>
+          <p className="text-small text-muted">
+            {target.restingKcal === undefined
+              ? m.targets_basal({ rest: kcal(target.bmrKcal) })
+              : m.targets_resting({ rest: kcal(target.restingKcal) })}
+          </p>
+          <MeasuredActivity active={answer.activeEnergy} isToday={isToday} />
+        </>
       )}
       {target !== undefined && <MedicationAdjustment kcal={target.medicationKcal} />}
       {target?.proteinCapped === true && <p className="text-small text-warning">{m.goal_protein_capped()}</p>}
