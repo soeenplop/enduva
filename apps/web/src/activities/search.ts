@@ -2,7 +2,7 @@ import type { ActivitySport } from './model';
 import { addDays, type Day, isDay, isMonth, type Month, startOfDay } from './time';
 
 /** The sports the API knows, in the order the filter shows them. */
-export const sports: readonly ActivitySport[] = ['run', 'ride', 'hike', 'swim_pool', 'swim_open_water'];
+export const sports: readonly ActivitySport[] = ['run', 'ride', 'hike', 'swim_pool', 'swim_open_water', 'other'];
 
 /** `/endurance`'s URL state: the view, the filters and the calendar's month. Invalid values are dropped. */
 export interface EnduranceSearch {
