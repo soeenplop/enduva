@@ -22,6 +22,7 @@ const MIGRATIONS = [
   '20261210113444_food_search_compact.sql',
   '20261210113445_off_search_compact.sql',
   '20261214125855_off_display.sql',
+  '20261214203201_require_catalog_nutrients.sql',
 ] as const;
 
 const PROVISION_LOCK = 7_301_014;
