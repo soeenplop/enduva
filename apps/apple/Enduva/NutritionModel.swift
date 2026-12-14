@@ -43,6 +43,8 @@ final class NutritionModel {
     private(set) var notices: [SyncNotice] = []
     /// The latest weight this device has, for the profile and the diary's toolbar.
     private(set) var latestWeight: BodyMetricData?
+    /// The foods of the day's entries as this device knows them, by `LoggableFood.id`, for their pictures and details.
+    private(set) var entryFoods: [String: LoggableFood] = [:]
 
     @ObservationIgnored let diary: Diary
     @ObservationIgnored private let remote: any NutritionRemote
@@ -74,6 +76,7 @@ final class NutritionModel {
     func load() async {
         let date = date
         if let day = try? await diary.day(date), date == self.date { self.day = day }
+        await loadEntryFoods()
         recents = (try? await diary.recents()) ?? []
         favourites = (try? await diary.favourites()) ?? []
         customFoods = (try? await diary.customFoods()) ?? []
@@ -100,6 +103,7 @@ final class NutritionModel {
         await activeEnergy?.run()
         await load()
         await loadTargets()
+        await fetchEntryFoods()
     }
 
     func loadTargets() async {
@@ -123,6 +127,7 @@ final class NutritionModel {
         targets = .loading
         await load()
         await loadTargets()
+        await fetchEntryFoods()
     }
 
     func move(by days: Int) async { await show(DiaryMath.addDays(date, days)) }
@@ -152,6 +157,29 @@ final class NutritionModel {
             return food
         }
         return try? await diary.localFood(source: source, ref: ref)
+    }
+
+    /// The food an entry shows with its picture: as this device knows it, else the entry's own name. Nil for a
+    /// quick-add or a dish portion.
+    func entryFood(_ entry: DiaryEntryData) -> LoggableFood? {
+        LoggableFood(entry: entry).map { entryFoods[$0.id] ?? $0 }
+    }
+
+    private func loadEntryFoods() async {
+        var found: [String: LoggableFood] = [:]
+        for entry in day.entries {
+            if let food = await diary.entryFood(entry.payload) { found[food.id] = food }
+        }
+        entryFoods = found
+    }
+
+    /// Reads the day's Open Food Facts foods from the catalog once a session, for their photos; offline they keep what
+    /// the device knows (the illustration).
+    private func fetchEntryFoods() async {
+        for food in entryFoods.values where food.source == .off && foods[food.id] == nil {
+            _ = await self.food(source: .off, ref: food.ref)
+            if let fresh = foods[food.id] { entryFoods[food.id] = fresh }
+        }
     }
 
     /// Looks a scanned barcode up in the catalog (Open Food Facts through the API).

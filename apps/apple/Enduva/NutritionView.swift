@@ -242,7 +242,7 @@ struct NutritionView: View {
                 Button {
                     editing = entry
                 } label: {
-                    EntryRow(entry: entry.payload, pending: entry.pending)
+                    EntryRow(entry: entry.payload, pending: entry.pending, food: model.entryFood(entry.payload))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("nutrition.entry")
@@ -260,13 +260,16 @@ struct NutritionView: View {
     }
 }
 
-/// One logged food or quick-add: name, portion and energy.
+/// One logged food or quick-add: picture, name, portion and energy.
 struct EntryRow: View {
     let entry: DiaryEntryData
     var pending = false
+    /// The entry's food, for its photo; nil for a quick-add or a dish portion (the illustration).
+    var food: LoggableFood?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack {
+            FoodPicture(name: entry.name ?? "", imageUrl: food?.imageUrl, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 if let name = entry.name {
                     Text(verbatim: name).foregroundStyle(Palette.text)

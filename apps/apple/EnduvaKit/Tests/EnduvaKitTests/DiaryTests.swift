@@ -260,6 +260,31 @@ import Testing
         #expect(try await relaunched.day(day).totals.energyKcal == 200)
     }
 
+    @Test func anEntryShowsItsCachedFoodElseItsStoredNameOffline() async throws {
+        let skyr = LoggableFood(
+            source: .off, ref: "3329770077003", name: "Skyr nature", brand: "Yoplait", basis: .g,
+            nutrients: DiaryNutrients(energyKcal: 57), servings: [],
+            imageUrl: "https://tiles.enduva.de/images/products/332/977/007/7003/front_fr.4.200.jpg", quantity: "800 g")
+        await server.setOffline(true)
+        let id = try await diary.log(skyr, .base(150), meal: .breakfast, date: day)
+        let entry = try #require(try await diary.day(day).entries.first { $0.id == id })
+        // Another session whose cache never read the food: the stored name, no photo, so the row shows the
+        // illustration.
+        let cache = FoodCache(file: nil)
+        let diary = Diary(engine: engine, foods: cache, now: { [clock] in clock.now }, timeZone: { .gmt })
+        let logged = try #require(await diary.entryFood(entry.payload))
+        #expect(logged.name == "Skyr nature" && logged.imageUrl == nil && logged.brand == nil)
+
+        await cache.remember(skyr)
+        let cached = try #require(await diary.entryFood(entry.payload))
+        #expect(cached.imageUrl == skyr.imageUrl && cached.brand == "Yoplait" && cached.quantity == "800 g")
+
+        let quickAdd = try await diary.quickAdd(
+            name: "Snack", nutrients: DiaryNutrients(energyKcal: 50), meal: .snack, date: day)
+        let quickEntry = try #require(try await diary.day(day).entries.first { $0.id == quickAdd })
+        #expect(await diary.entryFood(quickEntry.payload) == nil)
+    }
+
     /// The latest weight is the newest by measurement time, not by when it was stored; a deleted one doesn't count,
     /// and an Apple Health weight keeps its source, also on another device.
     @Test func theLatestWeightIsTheNewestMeasurementThatIsNotDeleted() async throws {
