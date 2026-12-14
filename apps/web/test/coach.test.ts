@@ -1,4 +1,4 @@
-import type { CoachCard, CoachMessage } from '@enduva/api-client';
+import type { CoachCard, CoachMessage, CoachPlanSession } from '@enduva/api-client';
 import { describe, expect, it } from 'vitest';
 import {
   cardLink,
@@ -7,8 +7,10 @@ import {
   formatSets,
   formatShare,
   knownCard,
+  sessionState,
   withCard,
 } from '../src/ai/coach';
+import { sessionName, targetLine } from '../src/plan/session';
 
 const macros = { energyKcal: 350, protein: 12, carbohydrate: 55, fat: 8 };
 const meal: CoachCard = {
@@ -47,6 +49,36 @@ const workout = (fields: Partial<CoachCard> = {}): CoachCard => ({
   },
   ...fields,
 });
+const plan = (fields: Partial<CoachCard> = {}, status = 'active', startDate = '2999-01-02'): CoachCard => ({
+  id: '00000000-0000-4000-8000-000000000004',
+  kind: 'plan',
+  action: 'created',
+  plan: {
+    planId: '00000000-0000-4000-8000-0000000000d1',
+    name: '10K',
+    status,
+    startDate,
+    endDate: '2999-02-01',
+    sessionCount: 0,
+    weeks: [],
+    sessions: [],
+  },
+  ...fields,
+});
+const session = (fields: Partial<CoachPlanSession> = {}): CoachPlanSession => ({
+  sessionId: '00000000-0000-4000-8000-0000000000e1',
+  date: '2026-12-20',
+  movedFrom: null,
+  kind: 'endurance',
+  sport: 'run',
+  title: null,
+  durationS: 2700,
+  distanceM: 8000,
+  zone: 2,
+  status: 'planned',
+  change: 'changed',
+  ...fields,
+});
 const sets = { count: 3, kind: 'normal', reps: 8, weightKg: 80, durationS: null, distanceM: null };
 
 describe('coach chat state', () => {
@@ -66,10 +98,61 @@ describe('coach chat state', () => {
   it('renders only the card kinds it knows, with their payload', () => {
     expect(knownCard(meal)).toBe(meal);
     expect(knownCard({ id: meal.id, kind: 'meal', action: 'created' })).toBeUndefined();
-    // A kind of a later phase is skipped, not an error.
+    // A kind this build doesn't know is skipped, not an error.
     expect(knownCard(workout())).toBeDefined();
     expect(knownCard({ id: meal.id, kind: 'routine', action: 'created' })).toBeUndefined();
+    expect(knownCard(plan())).toBeDefined();
     expect(knownCard({ id: meal.id, kind: 'planWeek', action: 'created' })).toBeUndefined();
+  });
+
+  it('links plans and sessions to the calendar and an activity to its page', () => {
+    expect(cardLink(knownCard(plan())!)).toEqual({ to: '/plan', search: { week: '2998-12-31' } });
+    // One that runs already opens on this week; the calendar doesn't show an archived one.
+    expect(cardLink(knownCard(plan({}, 'active', '2026-01-05'))!)).toEqual({ to: '/plan', search: {} });
+    expect(cardLink(knownCard(plan({}, 'archived'))!)).toBeUndefined();
+    expect(cardLink(knownCard(plan({ undoneAt: '2026-12-14T10:00:00Z' }))!)).toBeUndefined();
+    const sessions: CoachCard = {
+      id: meal.id,
+      kind: 'sessions',
+      action: 'updated',
+      sessions: {
+        planId: meal.id,
+        planName: '10K',
+        sessions: [session({ date: '2026-12-10', change: 'removed' }), session()],
+      },
+    };
+    expect(cardLink(knownCard(sessions)!)).toEqual({ to: '/plan', search: { week: '2026-12-14' } });
+    const activity: CoachCard = {
+      id: meal.id,
+      kind: 'activity',
+      action: 'deleted',
+      activity: {
+        activityId: meal.id,
+        title: 'Run',
+        date: '2026-12-13',
+        sport: 'run',
+        durationS: 2700,
+        distanceM: 8000,
+        speedMps: 2.96,
+        rpe: null,
+      },
+    };
+    expect(cardLink(knownCard(activity)!)).toBeUndefined();
+    expect(cardLink(knownCard({ ...activity, undoneAt: '2026-12-14T10:00:00Z' })!)).toEqual({
+      to: '/endurance/$activityId',
+      params: { activityId: meal.id },
+    });
+  });
+
+  it('names a session, its target and what became of it', () => {
+    expect(sessionName(session())).toBe('Run');
+    expect(sessionName(session({ title: 'Long run' }))).toBe('Long run');
+    expect(targetLine(session())).toBe('45 min · 8 km · Z2');
+    expect(targetLine(session({ durationS: null, distanceM: null, zone: null }))).toBe('');
+    expect(sessionState(session())).toBeNull();
+    expect(sessionState(session({ movedFrom: '2026-12-19', status: 'moved' }))).toBe('Moved from Sat, Dec 19');
+    expect(sessionState(session({ status: 'skipped' }))).toBe('Skipped');
+    expect(sessionState(session({ change: 'removed' }))).toBe('Removed');
   });
 
   it('links a meal to its day and an existing recipe or dish to its page', () => {

@@ -1241,8 +1241,8 @@
   "dish_leftovers_error": "Your leftovers couldn't be loaded.",
   "nav_coach": "Coach",
   "coach_title": "AI coach",
-  "coach_subtitle": "Ask about your training, nutrition and plan. The coach can log workouts and food and change your routines, recipes and dishes; you can undo every change.",
-  "coach_empty": "Ask a question, or tell the coach what to log or create, e.g. “Bench press yesterday, 3 × 8 with 80 kg”, “Build me an upper body routine” or “200 g skyr with berries for breakfast”.",
+  "coach_subtitle": "Ask about your training, nutrition and plan. The coach can plan your training, log activities, workouts and food and change your routines, recipes and dishes; you can undo every change.",
+  "coach_empty": "Ask a question, or tell the coach what to do, e.g. “Move the long run to Sunday”, “Plan my next 8 weeks up to a 10K”, “Bench press yesterday, 3 × 8 with 80 kg” or “200 g skyr with berries for breakfast”.",
   "coach_input_label": "Message to the coach",
   "coach_placeholder": "Message the coach…",
   "coach_send": "Send",
@@ -1287,5 +1287,12 @@
   "coach_card_cooked": "Cooked on {date}",
   "coach_card_left": "{share} left",
   "coach_card_finished": "Finished",
-  "coach_card_portion": "{share} · {meal}, {date}"
+  "coach_card_portion": "{share} · {meal}, {date}",
+  "coach_card_open_plan": "Open calendar",
+  "coach_card_plan": "Training plan",
+  "coach_card_sessions": "{count} sessions",
+  "coach_card_week_from": "Week from {date}",
+  "coach_card_plan_archived": "Archived",
+  "coach_card_plan_completed": "Completed",
+  "coach_card_more": "and {count} more"
 }

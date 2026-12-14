@@ -2,16 +2,16 @@ import type { PlannedSession } from '@enduva/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useState, useSyncExternalStore } from 'react';
-import type { ActivitySport } from '../activities/model';
-import { box, LoadError, sportIcon, sportName, useAccountGuard } from '../activities/ui';
+import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { controlClass, secondaryButton, useHydrated } from '../components/form';
-import { Icon, type IconName } from '../components/icons';
+import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { subscribeToToday } from '../components/Today';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { updatePlanSession } from '../plan/plan.functions';
 import { planWeekQuery } from '../plan/queries';
+import { sessionIcon, sessionName, targetLine } from '../plan/session';
 import { addDays, dayLabel, isDay, localToday, mondayOf, weekDays } from '../plan/week';
 import { leaveOnSessionError, settle } from '../strength/queries';
 
@@ -145,37 +145,6 @@ function Day({
   );
 }
 
-const isSport = (sport: string | null): sport is ActivitySport => sport !== null && sport in sportName;
-
-/** The session's name: its title, else its sport or kind. */
-function sessionName(session: PlannedSession): string {
-  if (session.title !== null) return session.title;
-  if (session.kind === 'endurance' && isSport(session.sport)) return sportName[session.sport]();
-  if (session.kind === 'strength') return m.plan_kind_strength();
-  if (session.kind === 'rest') return m.plan_kind_rest();
-  return m.plan_kind_other();
-}
-
-function sessionIcon(session: PlannedSession): IconName {
-  if (session.kind === 'endurance' && isSport(session.sport)) return sportIcon[session.sport];
-  if (session.kind === 'strength') return 'fitnessCenter';
-  return 'calendarMonth';
-}
-
-/** "45 min · 10 km" from the session's targets; empty without any. */
-function targetLine(session: PlannedSession): string {
-  const { durationS, distanceM } = session.targets;
-  const parts: string[] = [];
-  if (durationS !== null) parts.push(m.plan_target_minutes({ minutes: String(Math.round(durationS / 60)) }));
-  if (distanceM !== null)
-    parts.push(
-      m.plan_target_km({
-        km: new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 1 }).format(distanceM / 1000),
-      }),
-    );
-  return parts.join(' · ');
-}
-
 function StatusPill({ session }: Readonly<{ session: PlannedSession }>) {
   const pill = 'rounded-pill px-2 text-caption leading-5 font-semibold';
   if (session.status === 'done')
@@ -201,7 +170,7 @@ function Session({ userId, session }: Readonly<{ userId: string; session: Planne
   const [moveTo, setMoveTo] = useState(session.date);
   const name = sessionName(session);
   const open = session.status === 'planned' || session.status === 'moved';
-  const targets = targetLine(session);
+  const targets = targetLine({ ...session.targets, zone: null });
 
   async function change(body: Change) {
     if (pending) return;

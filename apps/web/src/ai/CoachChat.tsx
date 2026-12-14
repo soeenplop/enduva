@@ -11,6 +11,7 @@ import { formatDay, kcal, mealName } from '../nutrition/DiaryUi';
 import { formatAmount } from '../nutrition/ui';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { sessionName } from '../plan/session';
 import { formatKg } from '../strength/workout-summary';
 import {
   cardLink,
@@ -30,6 +31,7 @@ import {
   sendMessage,
   undoChange,
 } from './coach.functions';
+import { ActivityOverview, PlanOverview, SessionRows } from './CoachEnduranceCards';
 
 const REDIRECT = '/coach';
 
@@ -314,7 +316,11 @@ function ChangeCard({
         )}
         {link !== undefined && (
           <Link {...link} className={secondaryButton}>
-            {card.kind === 'meal' ? m.coach_card_open_day() : m.coach_card_open()}
+            {link.to === '/nutrition'
+              ? m.coach_card_open_day()
+              : link.to === '/plan'
+                ? m.coach_card_open_plan()
+                : m.coach_card_open()}
           </Link>
         )}
       </div>
@@ -339,6 +345,14 @@ function CardTitle({ card }: Readonly<{ card: KnownCard }>) {
       </>
     );
   if (card.kind === 'routine') return <>{`${m.coach_card_routine()}: ${card.routine.name}`}</>;
+  if (card.kind === 'plan') return <>{`${m.coach_card_plan()}: ${card.plan.name}`}</>;
+  if (card.kind === 'sessions') return <>{card.sessions.planName}</>;
+  if (card.kind === 'activity')
+    return (
+      <>
+        {sessionName({ ...card.activity, kind: 'endurance' })} · {formatDay(card.activity.date, 'short')}
+      </>
+    );
   return <>{`${m.coach_card_dish()}: ${card.dish.name}`}</>;
 }
 
@@ -425,6 +439,9 @@ function CardBody({ card }: Readonly<{ card: KnownCard }>) {
     );
   }
   if (card.kind === 'routine') return <StrengthExercises exercises={card.routine.exercises} />;
+  if (card.kind === 'plan') return <PlanOverview plan={card.plan} />;
+  if (card.kind === 'sessions') return <SessionRows sessions={card.sessions.sessions} />;
+  if (card.kind === 'activity') return <ActivityOverview activity={card.activity} />;
   const item = card.kind === 'recipe' ? card.recipe : card.dish;
   return (
     <>
