@@ -841,6 +841,13 @@
       "when": 1797253135518,
       "tag": "20261214125855_off_display",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1797275056585,
+      "tag": "20261214190416_food_search_preferences",
+      "breakpoints": true
     }
   ]
 }

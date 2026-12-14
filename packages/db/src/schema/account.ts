@@ -61,6 +61,10 @@ export const profiles = app.table(
      * client applies the profile's language only once this is set.
      */
     localeSetAt: timestamptz('locale_set_at'),
+    foodSearch: jsonb('food_search')
+      .$type<{ country: string; retailers: string[] }>()
+      .notNull()
+      .default({ country: 'DACH', retailers: [] }),
     timeZone: text('time_zone').notNull().default('Europe/Berlin'),
     role: text('role', { enum: ['user', 'admin'] })
       .notNull()

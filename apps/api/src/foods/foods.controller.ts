@@ -58,7 +58,18 @@ export class FoodsController {
     const parsed = FoodSearchQuery.safeParse(query);
     if (!parsed.success) throw new ProblemException('bad_request');
     const { q, locale, limit = DEFAULT_LIMIT } = parsed.data;
-    const items = await this.read(claims, locale, (tx, names) => searchFoods(tx, searchTermOf(q), names, limit));
+    const preferences = await withRequestUser(
+      this.db,
+      claims,
+      async (tx) =>
+        (
+          await tx.execute<{ prefs: { country: string; retailers: string[] } }>(
+            sql`select food_search as prefs from app.profiles where user_id=app.current_user_id()`,
+          )
+        ).rows[0]!.prefs,
+    );
+    const term = { ...searchTermOf(q), preferences };
+    const items = await this.read(claims, locale, (tx, names) => searchFoods(tx, term, names, limit));
     const sources = [...new Set(items.map((item) => item.source))];
     return { items, attributions: sources.map((source) => FOOD_ATTRIBUTIONS[source]) };
   }

@@ -25,3 +25,14 @@ describe('local food presentation', () => {
     expect(presentation('40594620', 'en', 'Milk', null)).toEqual({});
   });
 });
+
+it('maps markets and retailer aliases without inferring stores from brands', () => {
+  expect(
+    barcodeDisplay({
+      countries_tags: ['en:austria', 'en:switzerland'],
+      stores_tags: ['ALDI Nord', 'de:rewe'],
+      stores: 'Aldi Süd, Migros',
+      brands: 'Lidl',
+    }),
+  ).toEqual({ market_AT: '1', market_CH: '1', store_aldi: '1', store_rewe: '1', store_migros: '1' });
+});

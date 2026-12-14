@@ -37,3 +37,11 @@ describe('profileChanges (#516)', () => {
     expect(profileChanges(form({}), me, false)).toEqual({});
   });
 });
+
+it('preserves retailer order and supports resetting the market', () => {
+  const foodSearch = { country: 'DE', retailers: ['ALDI', 'REWE'] };
+  expect(profileChanges(form({ foodCountry: 'DE', retailers: ' ALDI, REWE, ' }), me, false)).toEqual({ foodSearch });
+  expect(profileChanges(form({ foodCountry: 'DACH', retailers: '' }), { ...me, foodSearch }, false)).toEqual({
+    foodSearch: { country: 'DACH', retailers: [] },
+  });
+});

@@ -12,6 +12,7 @@ import { presentation } from './presentation.js';
 export interface SearchTerm {
   readonly text: string;
   readonly words: readonly string[];
+  readonly preferences?: { country: string; retailers: string[] };
 }
 
 type CatalogQuery = Pick<Database, 'execute'>;
@@ -208,7 +209,24 @@ export async function findOffProduct(
  */
 const off: FoodDataset = {
   source: 'off',
-  search({ text, words }, locale) {
+  search({ text, words, preferences }, locale) {
+    const market = preferences?.country;
+    const filter = market && market !== 'DACH' ? sql`where p.display ->> ${'market_' + market}::text = '1'` : sql``;
+    const stores =
+      preferences?.retailers.map((name) =>
+        name
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}]/gu, '')
+          .replace(/^aldi(nord|süd|sued|sud)$/, 'aldi'),
+      ) ?? [];
+    const boost = stores.length
+      ? sql`case ${sql.join(
+          stores.map(
+            (name, i) => sql`when p.display ->> ${'store_' + name}::text = '1' then ${(8 - i) * 0.04}::float8`,
+          ),
+          sql` `,
+        )} else 0 end`
+      : sql`0`;
     const q = sql`app.food_search_key(${text}::text)`;
     const containsAll = containsEveryWord(words, sql`t.search_key`, sql`t.search_compact`);
     // The candidates are cut off by the final score and tie-breaks (searchFoods()), completeness included.
@@ -217,7 +235,7 @@ const off: FoodDataset = {
         ${offValue(sql`n.values`, 'carbohydrate')} as carbohydrate, ${offValue(sql`n.values`, 'fat')} as fat
       from (
         select h.barcode, d.locale, d.name, p.brand, p.basis,
-          h.score - 0.5 + coalesce(p.completeness, 0) * 0.25 as score
+          h.score - 0.5 + coalesce(p.completeness, 0) * 0.25 + ${boost} as score
         from (
           select t.barcode, max(
               case when x.n = ${q} then 4 when starts_with(x.n, ${q}) then 2 else 0 end
@@ -234,6 +252,7 @@ const off: FoodDataset = {
           select d.locale, d.name from app.off_translations d where d.barcode = h.barcode
           order by d.locale = ${locale} desc limit 1
         ) d
+        ${filter}
         order by score desc, length(d.name), h.barcode
         limit ${OFF_CANDIDATES}
       ) c

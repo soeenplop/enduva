@@ -458,6 +458,10 @@ function purgeTestBarcodes() {
 const docker = promisify(execFile);
 const CATALOG_IMAGE = 'postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328';
 const REGRESSION_PRODUCTS = [
+  { code: '2999100000160', product_name_de: 'Testmilch', display: { market_DE: '1', store_rewe: '1' } },
+  { code: '2999100000161', product_name_de: 'Testmilch', display: { market_DE: '1', store_aldi: '1' } },
+  { code: '2999100000162', product_name_de: 'Testmilch', display: { market_AT: '1' } },
+
   { code: '4045357099136', product_name_de: 'Bresso Leichtgenuss feine Kräuter', brands: 'Bresso' },
   { code: '40594620', product_name_de: 'Tafel Meerrettich - naturscharf', brands: 'KOCHs' },
   { code: '2999100000108', product_name_de: 'Tafel-Meerrettich' },
@@ -565,6 +569,35 @@ describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres
   it('does not compact two-letter tokens across a word boundary', async () => {
     expect(await search('rote ingwer')).toContain('2999100000115');
     expect(await search('ei')).not.toContain('2999100000115');
+  });
+
+  it('filters OFF by market and orders retailers before limiting results', async () => {
+    const shopper = await createUser(auth!);
+    try {
+      const token = 'Bearer ' + shopper.accessToken;
+      const find = async (country: string, retailers: string[], q = 'Testmilch') => {
+        const profile = await http(app).get('/v1/me').set('authorization', token);
+        const saved = await http(app)
+          .patch('/v1/me')
+          .set('authorization', token)
+          .set('if-match', profile.headers.etag!)
+          .send({ foodSearch: { country, retailers } });
+        expect(saved.status).toBe(200);
+        const response = await http(app)
+          .get('/v1/foods')
+          .query({ q, locale: 'de', limit: 1 })
+          .set('authorization', token);
+        return FoodSearchResult.parse(response.body).items.map((x) => x.ref);
+      };
+      expect(await find('DE', ['ALDI', 'REWE'])).toEqual(['2999100000161']);
+      expect(await find('DE', ['REWE', 'ALDI'])).toEqual(['2999100000160']);
+      expect(await find('AT', ['ALDI'])).toEqual(['2999100000162']);
+      expect(await find('CH', [])).toEqual([]);
+      expect(await find('CH', [], 'Haferflocken')).toEqual(['Z999991']);
+      expect(await search('Testmilch')).toHaveLength(3);
+    } finally {
+      await deleteUser(auth!, shopper.userId);
+    }
   });
 
   it('uses the profile locale and reads detail from the catalog', async () => {

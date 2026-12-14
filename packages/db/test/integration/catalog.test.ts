@@ -646,7 +646,7 @@ describe('runtime role grants', () => {
       'enduva_api UPDATE nutrition_goals(active_energy_share, active_energy_window_days, activity_level, activity_source, fat_share, goal, pace_kg_per_week, protein_g_per_kg)',
       'enduva_api UPDATE planned_sessions(completed_activity_id, completed_workout_id, completion_source, date, kind, notes, original_date, routine_id, sort_order, sport, status, targets, title)',
       'enduva_api UPDATE privacy_zones(center_lat, center_lng, label, radius_m)',
-      'enduva_api UPDATE profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, locale_set_at, onboarding_completed_at, sex, time_zone)',
+      'enduva_api UPDATE profiles(avatar_path, birth_date, display_name, food_search, goals, height_cm, locale, locale_set_at, onboarding_completed_at, sex, time_zone)',
       'enduva_api UPDATE recipes(deleted_at, ingredients, name, servings, total_grams)',
       'enduva_api UPDATE routine_folders(deleted_at, name, sort_order)',
       'enduva_api UPDATE routines(deleted_at, exercises, folder_id, name, notes, sort_order)',
