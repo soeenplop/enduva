@@ -47,6 +47,16 @@ export interface PlanDraft {
   readonly sessions: PlannedSessionData[];
 }
 
+/** A rest session for each of the plan's days without one in `perDay`. */
+export const restSessions = (
+  startDate: string,
+  days: number,
+  perDay: ReadonlyMap<string, unknown>,
+): PlannedSessionData[] =>
+  Array.from({ length: days }, (_, offset) => addDays(startDate, offset)).flatMap((date) =>
+    perDay.has(date) ? [] : [PlannedSessionData.parse({ date, kind: 'rest' })],
+  );
+
 /** A model-supplied note as database text, or null when empty. */
 const note = (value: string | null): string | null => (value === null ? null : name(value, '', 4000) || null);
 
@@ -92,10 +102,7 @@ export function planDraft(output: GeneratedPlanOutput, request: PlanGenerationRe
     }
   }
   const days = request.weeks * 7;
-  for (let offset = 0; offset < days; offset++) {
-    const date = addDays(request.startDate, offset);
-    if (!perDay.has(date)) sessions.push(PlannedSessionData.parse({ date, kind: 'rest' }));
-  }
+  sessions.push(...restSessions(request.startDate, days, perDay));
   sessions.sort((a, b) => a.date.localeCompare(b.date) || a.sortOrder - b.sortOrder);
   return { name: name(output.name, 'Training plan', 200), endDate: addDays(request.startDate, days - 1), sessions };
 }

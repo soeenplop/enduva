@@ -7,7 +7,8 @@ import { sql } from 'drizzle-orm';
 import { assertHealthDataConsent, hasActiveConsent } from '../../consent/consent.js';
 import { DATABASE } from '../../db/database.js';
 import { type IdentifiedRequest, OwnTransactions, withRequestUser } from '../../db/request-transaction.js';
-import { insertSessions, readPlans, readSessions } from '../../plans/read.js';
+import { readPlans, readSessions } from '../../plans/read.js';
+import { insertPlan } from '../../plans/write.js';
 import { ProblemException } from '../../problem/problem.js';
 import { AI_FEATURES } from '../features.js';
 import type { ModelRegistry } from '../models.js';
@@ -82,14 +83,18 @@ export class PlanGenerationController {
     const draft = validPlanDraft(outcome.output, choices);
     if (draft === undefined) throw new ProblemException('ai_output_invalid');
     return withRequestUser(this.db, claims, async (tx) => {
-      const { rows } = await tx.execute<{ id: string }>(
-        sql`insert into app.training_plans (user_id, name, goal, focus, source, start_date, end_date, ai_prompt, ai_model)
-            values (app.current_user_id(), ${draft.name}, ${choices.goal}, ${choices.focus}, 'ai', ${choices.startDate},
-                    ${draft.endDate}, ${outcome.prompt}, ${outcome.modelId.slice(0, 200)})
-            returning id`,
+      const id = await insertPlan(
+        tx,
+        {
+          name: draft.name,
+          goal: choices.goal,
+          focus: choices.focus,
+          startDate: choices.startDate,
+          endDate: draft.endDate,
+          sessions: draft.sessions,
+        },
+        { prompt: outcome.prompt, modelId: outcome.modelId },
       );
-      const id = rows[0]!.id;
-      await insertSessions(tx, id, draft.sessions);
       const [plan] = await readPlans(tx, sql`p.id = ${id}`);
       return { ...plan!, sessions: await readSessions(tx, sql`s.plan_id = ${id}`) };
     });
