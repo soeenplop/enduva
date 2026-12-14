@@ -24,6 +24,7 @@ import {
 const row = (overrides: Partial<ActivityRow>): ActivityRow => ({
   id: crypto.randomUUID(),
   sport: 'run',
+  subType: null,
   title: null,
   startedAt: '2026-11-29T15:30:00Z',
   durationS: 3600,

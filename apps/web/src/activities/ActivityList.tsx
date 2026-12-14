@@ -8,7 +8,7 @@ import { formatClock, formatDistance, formatElevation, formatPace, formatSpeed, 
 import type { ActivityRow } from './model';
 import { activityPagesQuery } from './queries';
 import { type EnduranceSearch, listFilters } from './search';
-import { box, LoadError, SportIcon, sourceName, sportName, useAccountGuard } from './ui';
+import { activityTypeName, box, LoadError, SportIcon, sourceName, useAccountGuard } from './ui';
 
 const columns = 'md:grid md:grid-cols-12 md:items-center md:gap-4';
 const metric = 'font-headline font-bold tabular-nums';
@@ -52,7 +52,7 @@ function Item({ activity, timeZone }: Readonly<{ activity: ActivityRow; timeZone
                 params={{ activityId: activity.id }}
                 className="hover:text-primary hover:underline"
               >
-                {activity.title ?? sportName[sport]()}
+                {activity.title ?? activityTypeName(sport, activity.subType)}
               </Link>
             </h3>
             <p className="text-small text-muted">
