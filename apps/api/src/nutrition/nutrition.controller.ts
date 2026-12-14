@@ -71,11 +71,17 @@ export class NutritionController {
       sql`insert into app.daily_active_energy (user_id, day, kcal, resting_kcal)
           select app.current_user_id(), d.date, d.kcal, d."restingKcal"
           from jsonb_to_recordset(${JSON.stringify(parsed.data.days)}::jsonb) as d(date date, kcal float8, "restingKcal" float8)
-          on conflict (user_id, day) do update set kcal = excluded.kcal,
+          where d.kcal is not null or d."restingKcal" is not null
+          on conflict (user_id, day) do update set kcal = coalesce(excluded.kcal, app.daily_active_energy.kcal),
             resting_kcal = coalesce(excluded.resting_kcal, app.daily_active_energy.resting_kcal)
-            where app.daily_active_energy.kcal is distinct from excluded.kcal
+            where (excluded.kcal is not null and app.daily_active_energy.kcal is distinct from excluded.kcal)
                or (excluded.resting_kcal is not null and app.daily_active_energy.resting_kcal is distinct from excluded.resting_kcal)`,
     );
+    const cleared = parsed.data.days.filter((day) => day.clearResting).map((day) => day.date);
+    if (cleared.length)
+      await tx.execute(sql`update app.daily_active_energy set resting_kcal=null
+      where user_id=app.current_user_id() and resting_kcal is not null and day in
+      (select value::date from jsonb_array_elements_text(${JSON.stringify(cleared)}::jsonb))`);
   }
 
   @Get('targets')

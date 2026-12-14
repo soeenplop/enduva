@@ -101,17 +101,25 @@ export const DailyActiveEnergyUpload = z
   .strictObject({
     days: z
       .array(
-        z.strictObject({
-          date: z.iso
-            .date()
-            .refine((date) => date >= MIN_ACTIVE_ENERGY_DATE && date <= tomorrowUtc(), 'from 2000-01-01 to tomorrow')
-            .meta({ description: 'The local day on the device, from 2000-01-01 to tomorrow (UTC)' }),
-          kcal: z.number().min(0).max(MAX_DAILY_ACTIVE_KCAL),
-          restingKcal: z.number().positive().max(20000).optional().meta({
-            description:
-              'Resting energy for a completed local day with full HealthKit coverage. Omit when unavailable.',
-          }),
-        }),
+        z
+          .strictObject({
+            date: z.iso
+              .date()
+              .refine((date) => date >= MIN_ACTIVE_ENERGY_DATE && date <= tomorrowUtc(), 'from 2000-01-01 to tomorrow')
+              .meta({ description: 'The local day on the device, from 2000-01-01 to tomorrow (UTC)' }),
+            kcal: z.number().min(0).max(MAX_DAILY_ACTIVE_KCAL).optional(),
+            clearResting: z.boolean().optional(),
+            restingKcal: z.number().positive().max(20000).optional().meta({
+              description:
+                'Resting energy for a completed local day with full HealthKit coverage. Omit when unavailable.',
+            }),
+          })
+          .refine(
+            (d) =>
+              (d.kcal !== undefined || d.restingKcal !== undefined || d.clearResting === true) &&
+              !(d.clearResting && d.restingKcal !== undefined),
+            'Provide a total or explicitly clear resting energy',
+          ),
       )
       .min(1)
       .max(31)

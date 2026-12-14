@@ -1,0 +1,1 @@
+ALTER TABLE "app"."daily_active_energy" ALTER COLUMN "kcal" DROP NOT NULL;

@@ -276,6 +276,18 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     await putActive(user, [{ date: '2026-12-04', kcal: 450 }]);
     expect((await targets(user)).target).toMatchObject({ restingKcal: 2100, tdeeKcal: 2400 });
     expect((await putActive(user, [{ date: DAY, kcal: 200, restingKcal: 0 }])).status).toBe(400);
+    expect(
+      (
+        await putActive(user, [
+          { date: '2026-12-04', clearResting: true },
+          { date: '2026-11-28', clearResting: true },
+          { date: '2026-12-03', restingKcal: 2050 },
+        ])
+      ).status,
+    ).toBe(204);
+    expect((await targets(user)).target).toMatchObject({ restingKcal: 2050, tdeeKcal: 2350 });
+    expect((await putActive(user, [{ date: '2026-12-03', clearResting: true }])).status).toBe(204);
+    expect((await targets(user)).target?.restingKcal).toBeUndefined();
   });
 
   it('refuses invalid active energy and keeps it per user', async () => {

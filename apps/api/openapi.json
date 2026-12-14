@@ -20223,6 +20223,9 @@
                   "minimum": 0,
                   "maximum": 20000
                 },
+                "clearResting": {
+                  "type": "boolean"
+                },
                 "restingKcal": {
                   "description": "Resting energy for a completed local day with full HealthKit coverage. Omit when unavailable.",
                   "type": "number",
@@ -20231,8 +20234,7 @@
                 }
               },
               "required": [
-                "date",
-                "kcal"
+                "date"
               ],
               "additionalProperties": false
             }

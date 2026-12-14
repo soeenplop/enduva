@@ -1818,7 +1818,9 @@ extension Components {
                 /// - Remark: Generated from `#/components/schemas/DailyActiveEnergyUpload/daysPayload/date`.
                 public var date: Swift.String
                 /// - Remark: Generated from `#/components/schemas/DailyActiveEnergyUpload/daysPayload/kcal`.
-                public var kcal: Swift.Double
+                public var kcal: Swift.Double?
+                /// - Remark: Generated from `#/components/schemas/DailyActiveEnergyUpload/daysPayload/clearResting`.
+                public var clearResting: Swift.Bool?
                 /// Resting energy for a completed local day with full HealthKit coverage. Omit when unavailable.
                 ///
                 /// - Remark: Generated from `#/components/schemas/DailyActiveEnergyUpload/daysPayload/restingKcal`.
@@ -1828,19 +1830,23 @@ extension Components {
                 /// - Parameters:
                 ///   - date: The local day on the device, from 2000-01-01 to tomorrow (UTC)
                 ///   - kcal:
+                ///   - clearResting:
                 ///   - restingKcal: Resting energy for a completed local day with full HealthKit coverage. Omit when unavailable.
                 public init(
                     date: Swift.String,
-                    kcal: Swift.Double,
+                    kcal: Swift.Double? = nil,
+                    clearResting: Swift.Bool? = nil,
                     restingKcal: Swift.Double? = nil
                 ) {
                     self.date = date
                     self.kcal = kcal
+                    self.clearResting = clearResting
                     self.restingKcal = restingKcal
                 }
                 public enum CodingKeys: String, CodingKey {
                     case date
                     case kcal
+                    case clearResting
                     case restingKcal
                 }
                 public init(from decoder: any Swift.Decoder) throws {
@@ -1849,9 +1855,13 @@ extension Components {
                         Swift.String.self,
                         forKey: .date
                     )
-                    self.kcal = try container.decode(
+                    self.kcal = try container.decodeIfPresent(
                         Swift.Double.self,
                         forKey: .kcal
+                    )
+                    self.clearResting = try container.decodeIfPresent(
+                        Swift.Bool.self,
+                        forKey: .clearResting
                     )
                     self.restingKcal = try container.decodeIfPresent(
                         Swift.Double.self,
@@ -1860,6 +1870,7 @@ extension Components {
                     try decoder.ensureNoAdditionalProperties(knownKeys: [
                         "date",
                         "kcal",
+                        "clearResting",
                         "restingKcal"
                     ])
                 }

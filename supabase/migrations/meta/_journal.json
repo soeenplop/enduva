@@ -827,6 +827,13 @@
       "when": 1797241177346,
       "tag": "20261214093937_resting_energy_security",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1797252186193,
+      "tag": "20261214124306_independent_resting_energy",
+      "breakpoints": true
     }
   ]
 }

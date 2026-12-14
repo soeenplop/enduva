@@ -18,6 +18,14 @@ extension LiveHealthNutritionStore: HealthActiveEnergyStoring {
         return try await query.result(for: healthStore)?.sumQuantity()?.doubleValue(for: .kilocalorie())
     }
 
+    /// Optional access is independent of the existing workout and nutrition authorization gate.
+    public func prepareRestingEnergy() async throws {
+        let types: Set<HKObjectType> = [HKQuantityType(.basalEnergyBurned)]
+        if try await healthStore.statusForAuthorizationRequest(toShare: [], read: types) == .shouldRequest {
+            try await healthStore.requestAuthorization(toShare: [], read: types)
+        }
+    }
+
     /// Require resting energy in every hour of the completed civil day, including overnight.
     public func restingEnergy(from start: Date, to end: Date) async throws -> Double? {
         let predicate = HKQuery.predicateForSamples(withStart: start, end: end)
