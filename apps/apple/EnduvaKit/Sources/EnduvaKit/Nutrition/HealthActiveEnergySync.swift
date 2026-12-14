@@ -26,11 +26,18 @@ public struct HealthActiveEnergyRange: Sendable, Equatable {
     public var end: Date
 }
 
+/// HealthKit deliberately makes denied access indistinguishable from an empty result.
+public enum RestingEnergyRead: Sendable {
+    case empty
+    case incomplete
+    case complete(Double)
+}
+
 /// Reads Apple Health's active energy. A protocol, so tests can answer without HealthKit.
 public protocol HealthActiveEnergyStoring: Sendable {
     func prepareRestingEnergy() async throws
-    /// Completed local day only. Missing hourly coverage returns nil.
-    func restingEnergy(from start: Date, to end: Date) async throws -> Double?
+    /// Completed local day only. An incomplete day has some visible samples.
+    func restingEnergy(from start: Date, to end: Date) async throws -> RestingEnergyRead
     /// The active energy between `start` and `end`, Enduva's own samples excluded; nil without samples, so a day
     /// without data stays one.
     func activeEnergy(from start: Date, to end: Date) async throws -> Double?
@@ -124,6 +131,14 @@ public actor HealthActiveEnergySync {
         return await next.value
     }
 
+    private func restingChange(_ range: HealthActiveEnergyRange) async -> (Double?, Bool) {
+        switch try? await store.restingEnergy(from: range.start, to: range.end) {
+        case .complete(let value) where (1...Self.maxKcal).contains(value): return (value.rounded(), false)
+        case .incomplete: return (nil, true)
+        default: return (nil, false)
+        }
+    }
+
     private func pass() async -> Int? {
         guard await isAllowed() else { return nil }
         var read: [HealthActiveEnergyDay] = []
@@ -134,17 +149,7 @@ public actor HealthActiveEnergySync {
             var resting: Double?
             var clear = false
             if canReadRest && range.date != ranges.last?.date {
-                do {
-                    if let value = try await store.restingEnergy(from: range.start, to: range.end),
-                        (1...Self.maxKcal).contains(value)
-                    {
-                        resting = value.rounded()
-                    } else {
-                        clear = true
-                    }
-                } catch {
-                    // A failed read cannot invalidate an earlier successful total.
-                }
+                (resting, clear) = await restingChange(range)
             }
             var active: Double?
             if range.date != ranges.first?.date,

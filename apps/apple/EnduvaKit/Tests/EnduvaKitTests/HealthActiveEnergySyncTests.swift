@@ -13,10 +13,10 @@ actor MockActiveEnergyStore: HealthActiveEnergyStoring {
     var incomplete: Date?
     func markIncomplete(_ day: Date) { incomplete = day }
     func prepareRestingEnergy() {}
-    func restingEnergy(from start: Date, to end: Date) throws -> Double? {
-        if incomplete == start { return nil }
-        guard let value = rest[start] else { throw CancellationError() }
-        return value
+    func restingEnergy(from start: Date, to end: Date) throws -> RestingEnergyRead {
+        if incomplete == start { return .incomplete }
+        if fails { throw CancellationError() }
+        return rest[start].map(RestingEnergyRead.complete) ?? .empty
     }
 
     func activeEnergy(from start: Date, to end: Date) throws -> Double? {
@@ -130,6 +130,9 @@ private final class Gate: @unchecked Sendable {
         #expect(await sync.run() == 1)
         await store.setRest([:])
         #expect(await sync.run() == 0)
+        await store.setFails(true)
+        #expect(await sync.run() == 0)
+        await store.setFails(false)
         await store.markIncomplete(yesterday)
         #expect(await sync.run() == 1)
         #expect(await uploader.uploads.last == [.init(date: "2027-01-14", kcal: nil, clearResting: true)])
