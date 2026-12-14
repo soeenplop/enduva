@@ -79,15 +79,19 @@ const latestMetric = (kind: 'weight' | 'body_fat', day: string) =>
          and app.local_date(m.measured_at, m.time_zone) <= ${day}::date
        order by m.measured_at desc, m.id limit 1)`;
 
-/** The stored daily active energy of `day` and the `windowDays − 1` days before it, `day` first; null without data. */
-async function activeEnergyWindow(tx: Transaction, day: string, windowDays: number): Promise<(number | null)[]> {
-  const { rows } = await tx.execute<{ kcal: number | null }>(
-    sql`select e.kcal from generate_series(0, ${windowDays - 1}) as d(i)
+/** Activity includes the target day. Resting energy uses only available totals from the preceding seven dates. */
+async function energyWindow(tx: Transaction, day: string, windowDays: number) {
+  const { rows } = await tx.execute<{ kcal: number | null; resting: number | null }>(
+    sql`select e.kcal, e.resting_kcal as resting from generate_series(0, 7) as d(i)
         left join app.daily_active_energy e
           on e.user_id = app.current_user_id() and e.day = ${day}::date - d.i
         order by d.i`,
   );
-  return rows.map((row) => row.kcal);
+  const rest = rows.slice(1).flatMap((row) => (row.resting === null ? [] : [row.resting]));
+  return {
+    active: rows.slice(0, windowDays).map((row) => row.kcal),
+    resting: rest.length ? rest.reduce((a, b) => a + b, 0) / rest.length : undefined,
+  };
 }
 
 /** The transaction user's targets on `date` (`YYYY-MM-DD`). Throws if the user has no profile. */
@@ -107,8 +111,9 @@ export async function nutritionTargetsOn(tx: Transaction, date: string): Promise
     sql`select ${latestMetric('weight', date)} as "weightKg", ${latestMetric('body_fat', date)} as "bodyFatPercent"`,
   );
   const { weightKg, bodyFatPercent } = body[0]!;
-  const activeKcal =
-    goal?.activitySource === 'measure' ? await activeEnergyWindow(tx, date, goal.activeEnergyWindowDays) : [];
+  const energy =
+    goal?.activitySource === 'measure' ? await energyWindow(tx, date, goal.activeEnergyWindowDays) : undefined;
+  const activeKcal = energy?.active ?? [];
   const medication = activeMedicationPeriod(
     await readMedicationPeriods(
       tx,
@@ -146,6 +151,7 @@ export async function nutritionTargetsOn(tx: Transaction, date: string): Promise
     goalInput,
     activeKcal,
     medication === undefined ? undefined : medicationEffect(medication),
+    energy?.resting,
   );
   // The total is rounded first and the medication change is reported against the rounded unadjusted total, so the
   // numbers add up; the macros are split from that total and rounded down, so they never exceed it either.
@@ -174,6 +180,7 @@ export async function nutritionTargetsOn(tx: Transaction, date: string): Promise
       totalKcal,
       medicationKcal,
       bmrKcal: Math.round(target.bmrKcal),
+      ...(energy?.resting === undefined ? {} : { restingKcal: Math.round(energy.resting) }),
       tdeeKcal: Math.round(target.tdeeKcal),
       baseKcal: totalKcal - trainingKcalAdded,
       trainingKcal: active === undefined ? 0 : Math.round(active.averageKcal ?? 0),

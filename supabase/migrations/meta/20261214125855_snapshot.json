@@ -1,6 +1,6 @@
 {
-  "id": "a66ab9f5-61fd-4824-8460-9771cdb484ff",
-  "prevId": "d91c643a-d976-4be7-96ec-52be705ba537",
+  "id": "46254129-e96c-4dfb-92c0-82348012570f",
+  "prevId": "e1fc66c6-0f96-4e3a-ac90-411e43cab43b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2531,7 +2531,13 @@
           "name": "kcal",
           "type": "double precision",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "resting_kcal": {
+          "name": "resting_kcal",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -2577,6 +2583,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "daily_active_energy_resting_check": {
+          "name": "daily_active_energy_resting_check",
+          "value": "\"app\".\"daily_active_energy\".\"resting_kcal\" > 0 and \"app\".\"daily_active_energy\".\"resting_kcal\" <= 20000"
+        },
         "daily_active_energy_kcal_check": {
           "name": "daily_active_energy_kcal_check",
           "value": "\"app\".\"daily_active_energy\".\"kcal\" between 0 and 20000"

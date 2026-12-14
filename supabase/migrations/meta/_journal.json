@@ -817,6 +817,27 @@
     {
       "idx": 116,
       "version": "7",
+      "when": 1797241176351,
+      "tag": "20261214093936_resting_energy",
+      "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1797241177346,
+      "tag": "20261214093937_resting_energy_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1797252186193,
+      "tag": "20261214124306_independent_resting_energy",
+      "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
       "when": 1797253135518,
       "tag": "20261214125855_off_display",
       "breakpoints": true

@@ -602,7 +602,7 @@ extension Components {
             case maintain = "maintain"
             case gain = "gain"
         }
-        /// Where the activity energy comes from: `estimate` from `activityLevel` (exercise included, workouts don’t change the target), `measure` from the all-day active energy Apple Health recorded: BMR plus `activeEnergyShare` of its average over `activeEnergyWindowDays`
+        /// Where the activity energy comes from: `estimate` from `activityLevel` (exercise included, workouts don’t change the target), `measure` from the all-day active energy Apple Health recorded: resting energy (BMR fallback) plus `activeEnergyShare` of its average over `activeEnergyWindowDays`
         ///
         /// - Remark: Generated from `#/components/schemas/NutritionActivitySource`.
         @frozen public enum NutritionActivitySource: String, Codable, Hashable, Sendable, CaseIterable {
@@ -1818,22 +1818,36 @@ extension Components {
                 /// - Remark: Generated from `#/components/schemas/DailyActiveEnergyUpload/daysPayload/date`.
                 public var date: Swift.String
                 /// - Remark: Generated from `#/components/schemas/DailyActiveEnergyUpload/daysPayload/kcal`.
-                public var kcal: Swift.Double
+                public var kcal: Swift.Double?
+                /// - Remark: Generated from `#/components/schemas/DailyActiveEnergyUpload/daysPayload/clearResting`.
+                public var clearResting: Swift.Bool?
+                /// Resting energy for a completed local day with full HealthKit coverage. Omit when unavailable.
+                ///
+                /// - Remark: Generated from `#/components/schemas/DailyActiveEnergyUpload/daysPayload/restingKcal`.
+                public var restingKcal: Swift.Double?
                 /// Creates a new `daysPayloadPayload`.
                 ///
                 /// - Parameters:
                 ///   - date: The local day on the device, from 2000-01-01 to tomorrow (UTC)
                 ///   - kcal:
+                ///   - clearResting:
+                ///   - restingKcal: Resting energy for a completed local day with full HealthKit coverage. Omit when unavailable.
                 public init(
                     date: Swift.String,
-                    kcal: Swift.Double
+                    kcal: Swift.Double? = nil,
+                    clearResting: Swift.Bool? = nil,
+                    restingKcal: Swift.Double? = nil
                 ) {
                     self.date = date
                     self.kcal = kcal
+                    self.clearResting = clearResting
+                    self.restingKcal = restingKcal
                 }
                 public enum CodingKeys: String, CodingKey {
                     case date
                     case kcal
+                    case clearResting
+                    case restingKcal
                 }
                 public init(from decoder: any Swift.Decoder) throws {
                     let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -1841,13 +1855,23 @@ extension Components {
                         Swift.String.self,
                         forKey: .date
                     )
-                    self.kcal = try container.decode(
+                    self.kcal = try container.decodeIfPresent(
                         Swift.Double.self,
                         forKey: .kcal
                     )
+                    self.clearResting = try container.decodeIfPresent(
+                        Swift.Bool.self,
+                        forKey: .clearResting
+                    )
+                    self.restingKcal = try container.decodeIfPresent(
+                        Swift.Double.self,
+                        forKey: .restingKcal
+                    )
                     try decoder.ensureNoAdditionalProperties(knownKeys: [
                         "date",
-                        "kcal"
+                        "kcal",
+                        "clearResting",
+                        "restingKcal"
                     ])
                 }
             }
@@ -6692,7 +6716,11 @@ extension Components {
             public var medicationKcal: Swift.Int
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/bmrKcal`.
             public var bmrKcal: Swift.Int
-            /// BMR plus the activity energy: estimated from the activity level, or the credited measured active energy (BMR × 1.2 when no day of the window has data)
+            /// Mean Apple Health resting energy from available complete days in the preceding week, when used instead of BMR.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/restingKcal`.
+            public var restingKcal: Swift.Int?
+            /// Estimated from BMR and activity level, or resting energy (BMR fallback) plus credited activity. Without activity data the measured mode uses the resting basis × 1.2.
             ///
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/tdeeKcal`.
             public var tdeeKcal: Swift.Int
@@ -6727,7 +6755,8 @@ extension Components {
             ///   - totalKcal: The day’s target: TDEE plus the goal’s daily delta plus the medication adjustment, never below BMR or the minimum intake
             ///   - medicationKcal: What the active medication period’s effect changed in `totalKcal`, after the minimum intake; 0 without one
             ///   - bmrKcal:
-            ///   - tdeeKcal: BMR plus the activity energy: estimated from the activity level, or the credited measured active energy (BMR × 1.2 when no day of the window has data)
+            ///   - restingKcal: Mean Apple Health resting energy from available complete days in the preceding week, when used instead of BMR.
+            ///   - tdeeKcal: Estimated from BMR and activity level, or resting energy (BMR fallback) plus credited activity. Without activity data the measured mode uses the resting basis × 1.2.
             ///   - baseKcal: Deprecated (#496), for app versions before it: `totalKcal − trainingKcalAdded`. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
             ///   - trainingKcal: Deprecated (#496), for app versions before it: the measured average active energy per day when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
             ///   - trainingKcalAdded: Deprecated (#496), for app versions before it: the credited measured active energy when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
@@ -6739,6 +6768,7 @@ extension Components {
                 totalKcal: Swift.Int,
                 medicationKcal: Swift.Int,
                 bmrKcal: Swift.Int,
+                restingKcal: Swift.Int? = nil,
                 tdeeKcal: Swift.Int,
                 baseKcal: Swift.Int? = nil,
                 trainingKcal: Swift.Int? = nil,
@@ -6751,6 +6781,7 @@ extension Components {
                 self.totalKcal = totalKcal
                 self.medicationKcal = medicationKcal
                 self.bmrKcal = bmrKcal
+                self.restingKcal = restingKcal
                 self.tdeeKcal = tdeeKcal
                 self.baseKcal = baseKcal
                 self.trainingKcal = trainingKcal
@@ -6764,6 +6795,7 @@ extension Components {
                 case totalKcal
                 case medicationKcal
                 case bmrKcal
+                case restingKcal
                 case tdeeKcal
                 case baseKcal
                 case trainingKcal
@@ -6794,7 +6826,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/MeasuredActiveEnergy/share`.
             public var share: Swift.Double
-            /// The part of the average added to BMR; 0 when no day has data
+            /// The part of the average added to the resting basis; 0 when no day has data
             ///
             /// - Remark: Generated from `#/components/schemas/MeasuredActiveEnergy/creditedKcal`.
             public var creditedKcal: Swift.Int
@@ -6806,7 +6838,7 @@ extension Components {
             ///   - todayKcal: The running total of the target’s day; null without data
             ///   - averageKcal: Average per day over the window; null when no day has data
             ///   - share: The goal’s credit share, 0–1
-            ///   - creditedKcal: The part of the average added to BMR; 0 when no day has data
+            ///   - creditedKcal: The part of the average added to the resting basis; 0 when no day has data
             public init(
                 windowDays: Swift.Int,
                 daysWithData: Swift.Int,

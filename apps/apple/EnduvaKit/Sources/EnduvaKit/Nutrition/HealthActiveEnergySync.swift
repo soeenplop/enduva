@@ -5,11 +5,15 @@ import Foundation
 public struct HealthActiveEnergyDay: Sendable, Equatable {
     /// `YYYY-MM-DD` in the device's time zone.
     public var date: String
-    public var kcal: Double
+    public var kcal: Double?
+    public var clearResting: Bool
+    public var restingKcal: Double?
 
-    public init(date: String, kcal: Double) {
+    public init(date: String, kcal: Double?, restingKcal: Double? = nil, clearResting: Bool = false) {
         self.date = date
         self.kcal = kcal
+        self.clearResting = clearResting
+        self.restingKcal = restingKcal
     }
 }
 
@@ -22,8 +26,18 @@ public struct HealthActiveEnergyRange: Sendable, Equatable {
     public var end: Date
 }
 
+/// HealthKit deliberately makes denied access indistinguishable from an empty result.
+public enum RestingEnergyRead: Sendable {
+    case empty
+    case incomplete
+    case complete(Double)
+}
+
 /// Reads Apple Health's active energy. A protocol, so tests can answer without HealthKit.
 public protocol HealthActiveEnergyStoring: Sendable {
+    func prepareRestingEnergy() async throws
+    /// Completed local day only. An incomplete day has some visible samples.
+    func restingEnergy(from start: Date, to end: Date) async throws -> RestingEnergyRead
     /// The active energy between `start` and `end`, Enduva's own samples excluded; nil without samples, so a day
     /// without data stays one.
     func activeEnergy(from start: Date, to end: Date) async throws -> Double?
@@ -42,7 +56,12 @@ public struct APIActiveEnergyUploader: ActiveEnergyUploading {
     public init(client: Client) { self.client = client }
 
     public func upload(_ days: [HealthActiveEnergyDay]) async -> Bool {
-        let body = Components.Schemas.DailyActiveEnergyUpload(days: days.map { .init(date: $0.date, kcal: $0.kcal) })
+        let body = Components.Schemas.DailyActiveEnergyUpload(
+            days: days.map {
+                .init(
+                    date: $0.date, kcal: $0.kcal, clearResting: $0.clearResting ? true : nil,
+                    restingKcal: $0.restingKcal)
+            })
         guard case .noContent = try? await client.putDailyActiveEnergy(body: .json(body)) else { return false }
         return true
     }
@@ -64,7 +83,7 @@ public actor HealthActiveEnergySync {
     private let now: @Sendable () -> Date
     private let timeZone: @Sendable () -> TimeZone
     /// What the API has from this launch, by day, so an unchanged day isn't sent again.
-    private var sent: [String: Double] = [:]
+    private var sent: [String: HealthActiveEnergyDay] = [:]
     /// The last pass queued or running; the next one starts after it.
     private var tail: Task<Int?, Never>?
     /// Runs called and not yet finished, so tests can tell when a run is queued.
@@ -112,17 +131,40 @@ public actor HealthActiveEnergySync {
         return await next.value
     }
 
+    private func restingChange(_ range: HealthActiveEnergyRange) async -> (Double?, Bool) {
+        switch try? await store.restingEnergy(from: range.start, to: range.end) {
+        case .complete(let value) where (1...Self.maxKcal).contains(value): return (value.rounded(), false)
+        case .incomplete: return (nil, true)
+        default: return (nil, false)
+        }
+    }
+
     private func pass() async -> Int? {
         guard await isAllowed() else { return nil }
         var read: [HealthActiveEnergyDay] = []
-        for range in Self.ranges(endingAt: now(), days: Self.days, timeZone: timeZone()) {
-            guard let kcal = try? await store.activeEnergy(from: range.start, to: range.end) else { continue }
-            read.append(HealthActiveEnergyDay(date: range.date, kcal: min(max(kcal, 0), Self.maxKcal).rounded()))
+        let ranges = Self.ranges(endingAt: now(), days: Self.days + 1, timeZone: timeZone())
+        let canReadRest = (try? await store.prepareRestingEnergy()) != nil
+        guard await isAllowed() else { return nil }
+        for range in ranges {
+            var resting: Double?
+            var clear = false
+            if canReadRest && range.date != ranges.last?.date {
+                (resting, clear) = await restingChange(range)
+            }
+            var active: Double?
+            if range.date != ranges.first?.date,
+                let kcal = try? await store.activeEnergy(from: range.start, to: range.end)
+            {
+                active = min(max(kcal, 0), Self.maxKcal).rounded()
+            }
+            if active != nil || resting != nil || clear {
+                read.append(.init(date: range.date, kcal: active, restingKcal: resting, clearResting: clear))
+            }
         }
-        let changed = read.filter { sent[$0.date] != $0.kcal }
+        let changed = read.filter { sent[$0.date] != $0 }
         // Consent or the session may have changed while Health was read.
         guard !changed.isEmpty, await isAllowed(), await uploader.upload(changed) else { return 0 }
-        for day in changed { sent[day.date] = day.kcal }
+        for day in changed { sent[day.date] = day }
         return changed.count
     }
 }
