@@ -209,6 +209,10 @@ public struct APICoachSource: Sendable {
                             id: $0.entryId, date: $0.date, meal: $0.meal, fraction: $0.fraction,
                             energyKcal: $0.energyKcal)
                     }))
+        case "workout":
+            return card.workout.flatMap(Self.workout).map { .workout($0) }
+        case "routine":
+            return card.routine.flatMap(Self.routine).map { .routine($0) }
         default:
             return nil
         }

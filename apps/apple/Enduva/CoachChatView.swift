@@ -2,9 +2,10 @@ import EnduvaKit
 import SwiftUI
 
 /// The coach chat (#86): the thread with the coach's replies and a card per change it made, each with an undo and a
-/// way to the object (a meal opens its diary day, a recipe or dish opens in a sheet), the input bar and deleting the
-/// history. Hints with the way to the consents when a consent is missing, and the quota notice. Pushed from the
-/// diary; `nutrition` is the diary the links open and that is synced after a change.
+/// way to the object (a meal opens its diary day, a recipe or dish opens in a sheet, a workout or the routines are
+/// pushed), the input bar and deleting the history. Hints with the way to the consents when a consent is missing, and
+/// the quota notice. Pushed from the diary; `nutrition` and `strength` are what the links open and what is synced
+/// after a change.
 struct CoachChatView: View {
     /// A recipe or dish to open in a sheet.
     enum Opened: Identifiable {
@@ -18,19 +19,34 @@ struct CoachChatView: View {
         }
     }
 
+    /// A workout or the routines, pushed.
+    enum Pushed: Hashable {
+        case workout(UUID)
+        case routines
+    }
+
     @State private var model: CoachChatModel
     let nutrition: NutritionModel?
+    let strength: WorkoutModel?
+    /// The AI analysis requests for a workout's detail.
+    let workoutAnalysis: ActivityAnalysisCard.Requests?
     let consents: ConsentsModel?
 
     @State private var text = ""
     @State private var opened: Opened?
+    @State private var pushed: Pushed?
     @State private var confirmingDelete = false
     @FocusState private var typing: Bool
     @Environment(\.dismiss) private var dismiss
 
-    init(model: CoachChatModel, nutrition: NutritionModel?, consents: ConsentsModel?) {
+    init(
+        model: CoachChatModel, nutrition: NutritionModel?, strength: WorkoutModel? = nil,
+        workoutAnalysis: ActivityAnalysisCard.Requests? = nil, consents: ConsentsModel?
+    ) {
         _model = State(initialValue: model)
         self.nutrition = nutrition
+        self.strength = strength
+        self.workoutAnalysis = workoutAnalysis
         self.consents = consents
     }
 
@@ -64,6 +80,14 @@ struct CoachChatView: View {
         .sheet(item: $opened) { opened in
             if let nutrition {
                 NavigationStack { destination(opened, nutrition: nutrition) }.fjordDefaults()
+            }
+        }
+        .navigationDestination(item: $pushed) { pushed in
+            if let strength {
+                switch pushed {
+                case .workout(let id): CoachWorkoutLink(model: strength, workoutId: id, analysis: workoutAnalysis)
+                case .routines: StrengthView(model: strength, analysis: workoutAnalysis)
+                }
             }
         }
         .refreshable { await model.load() }
@@ -187,17 +211,18 @@ struct CoachChatView: View {
         }
     }
 
-    /// A meal goes back to the diary on its day; a recipe or dish opens in a sheet.
+    /// A meal goes back to the diary on its day; a recipe or dish opens in a sheet, a workout is pushed. A routine
+    /// has no page of its own on iPhone: its list is, where it can be started.
     private func open(_ content: CoachCard.Content) {
-        guard let nutrition else { return }
         switch content {
         case .meal(let meal):
+            guard let nutrition else { return }
             Task { await nutrition.show(meal.date) }
             dismiss()
-        case .recipe(let recipe):
-            opened = .recipe(recipe.recipeId)
-        case .dish(let dish):
-            opened = .dish(dish.dishId)
+        case .recipe(let recipe): opened = .recipe(recipe.recipeId)
+        case .dish(let dish): opened = .dish(dish.dishId)
+        case .workout(let workout): pushed = .workout(workout.workoutId)
+        case .routine: pushed = .routines
         }
     }
 

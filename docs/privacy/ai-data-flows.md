@@ -193,8 +193,13 @@ room, end as `failed` without the retry.
     groups, RPE, load, routine id. One workout: the workout and progression blocks of the strength workout analysis with
     its title and date, and the **names of custom exercises** too. One exercise: its name, up to 20 workouts (date, best
     estimated 1RM, top weight, volume, most reps), the all-time records, and up to 8 other exercises that match the name.
+    To change a workout: its title, date, RPE and every set, also warm-ups.
   - **Routines:** at most 50: **name**, number of exercises and sets. One routine: its exercises' names, rest and target
     sets.
+  - **Exercise search:** the names of library and **custom exercises** that match what the user or the coach named, and
+    in how many workouts the user did them.
+  - **Changes to workouts and routines (#86 phase 2):** the user's words in the message, and a short summary of the
+    written workout or routine. They need no `ai_nutrition`.
   - **Training plans:** at most 10 plans (**name, the goal in the user's own words**, focus, status, first and last day)
     and 50 planned sessions of a range of days (date, kind, sport, **title**, targets, status, the routine and what
     completed it).

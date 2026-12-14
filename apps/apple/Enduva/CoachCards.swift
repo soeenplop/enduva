@@ -2,7 +2,8 @@ import EnduvaKit
 import SwiftUI
 
 /// A change the coach made: what it did, the object as the change left it (a meal with its entries, a recipe with its
-/// ingredients, a dish with its portions), the way to the object and the undo. A new card kind only adds a case to
+/// ingredients, a dish with its portions, a workout or
+/// routine with its sets), the way to the object and the undo. A new card kind only adds a case to
 /// `CoachCard.Content` and its overview here (ADR-0011).
 struct CoachChangeCard: View {
     let card: CoachCard
@@ -43,6 +44,8 @@ struct CoachChangeCard: View {
         case .meal: "fork.knife"
         case .recipe: "book"
         case .dish: "frying.pan"
+        case .workout: "dumbbell"
+        case .routine: "list.bullet.clipboard"
         }
     }
 
@@ -63,6 +66,8 @@ struct CoachChangeCard: View {
             }
         case .recipe(let recipe): Text(verbatim: recipe.name)
         case .dish(let dish): Text(verbatim: dish.name)
+        case .workout(let workout): Text(verbatim: "\(workout.title) · \(NutritionFormat.day(workout.date))")
+        case .routine(let routine): Text(verbatim: routine.name)
         }
     }
 
@@ -73,14 +78,18 @@ struct CoachChangeCard: View {
             CoachIngredients(ingredients: recipe.ingredients)
             CoachMacrosLine(macros: recipe.nutrients)
         case .dish(let dish): CoachDishOverview(dish: dish)
+        case .workout(let workout): CoachWorkoutOverview(workout: workout)
+        case .routine(let routine): CoachExercises(exercises: routine.exercises)
         }
     }
 
     private var footer: some View {
         HStack(spacing: 16) {
-            Button(openTitle, action: open)
-                .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
-                .accessibilityIdentifier("coach.card.open")
+            if canOpen {
+                Button(openTitle, action: open)
+                    .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                    .accessibilityIdentifier("coach.card.open")
+            }
             Spacer()
             if card.undoneAt == nil {
                 if undoing {
@@ -94,11 +103,19 @@ struct CoachChangeCard: View {
         }
     }
 
+    /// A meal opens its diary day, which is always there.
+    private var canOpen: Bool {
+        if case .meal = card.content { return true }
+        return !card.isGone
+    }
+
     private var openTitle: LocalizedStringKey {
         switch card.content {
         case .meal: "coach.card.meal.open"
         case .recipe: "coach.card.recipe.open"
         case .dish: "coach.card.dish.open"
+        case .workout: "coach.card.workout.open"
+        case .routine: "coach.card.routine.open"
         }
     }
 }

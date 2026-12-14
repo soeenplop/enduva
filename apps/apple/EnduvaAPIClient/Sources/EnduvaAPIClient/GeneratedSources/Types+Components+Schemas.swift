@@ -10468,7 +10468,7 @@ extension Components {
                 case createdAt
             }
         }
-        /// An overview of an object the coach created, changed or removed, as the change left it. Links: `meal` to the diary day, `recipe` and `dish` to the object
+        /// An overview of an object the coach created, changed or removed, as the change left it. Links: `meal` to the diary day, the others to the object
         ///
         /// - Remark: Generated from `#/components/schemas/CoachCard`.
         public struct CoachCard: Codable, Hashable, Sendable {
@@ -10476,7 +10476,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/CoachCard/id`.
             public var id: Swift.String
-            /// Which payload is set: `meal`, `recipe` or `dish` for now; more kinds follow. Skip a card of a kind you don’t know
+            /// Which payload is set: `meal`, `recipe`, `dish`, `workout` or `routine` for now; more kinds follow. Skip a card of a kind you don’t know
             ///
             /// - Remark: Generated from `#/components/schemas/CoachCard/kind`.
             public var kind: Swift.String
@@ -10494,16 +10494,22 @@ extension Components {
             public var recipe: Components.Schemas.CoachRecipeCard?
             /// - Remark: Generated from `#/components/schemas/CoachCard/dish`.
             public var dish: Components.Schemas.CoachDishCard?
+            /// - Remark: Generated from `#/components/schemas/CoachCard/workout`.
+            public var workout: Components.Schemas.CoachWorkoutCard?
+            /// - Remark: Generated from `#/components/schemas/CoachCard/routine`.
+            public var routine: Components.Schemas.CoachRoutineCard?
             /// Creates a new `CoachCard`.
             ///
             /// - Parameters:
             ///   - id: The change’s id: undo it with `POST /v1/ai/coach/changes/{id}/undo`
-            ///   - kind: Which payload is set: `meal`, `recipe` or `dish` for now; more kinds follow. Skip a card of a kind you don’t know
+            ///   - kind: Which payload is set: `meal`, `recipe`, `dish`, `workout` or `routine` for now; more kinds follow. Skip a card of a kind you don’t know
             ///   - action: `created`, `updated` or `deleted`
             ///   - undoneAt: Set once the change was undone
             ///   - meal:
             ///   - recipe:
             ///   - dish:
+            ///   - workout:
+            ///   - routine:
             public init(
                 id: Swift.String,
                 kind: Swift.String,
@@ -10511,7 +10517,9 @@ extension Components {
                 undoneAt: Foundation.Date? = nil,
                 meal: Components.Schemas.CoachMealCard? = nil,
                 recipe: Components.Schemas.CoachRecipeCard? = nil,
-                dish: Components.Schemas.CoachDishCard? = nil
+                dish: Components.Schemas.CoachDishCard? = nil,
+                workout: Components.Schemas.CoachWorkoutCard? = nil,
+                routine: Components.Schemas.CoachRoutineCard? = nil
             ) {
                 self.id = id
                 self.kind = kind
@@ -10520,6 +10528,8 @@ extension Components {
                 self.meal = meal
                 self.recipe = recipe
                 self.dish = dish
+                self.workout = workout
+                self.routine = routine
             }
             public enum CodingKeys: String, CodingKey {
                 case id
@@ -10529,6 +10539,8 @@ extension Components {
                 case meal
                 case recipe
                 case dish
+                case workout
+                case routine
             }
         }
         /// A meal of the diary, as the change left it
@@ -10880,6 +10892,266 @@ extension Components {
                 case meal
                 case fraction
                 case energyKcal
+            }
+        }
+        /// A finished strength workout
+        ///
+        /// - Remark: Generated from `#/components/schemas/CoachWorkoutCard`.
+        public struct CoachWorkoutCard: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CoachWorkoutCard/workoutId`.
+            public var workoutId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachWorkoutCard/title`.
+            public var title: Swift.String
+            /// The local day it started
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachWorkoutCard/date`.
+            public var date: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachWorkoutCard/durationMin`.
+            public var durationMin: Swift.Double
+            /// Weight × reps of the completed working sets
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachWorkoutCard/volumeKg`.
+            public var volumeKg: Swift.Double
+            /// Session RPE
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachWorkoutCard/rpe`.
+            public var rpe: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/CoachWorkoutCard/exercises`.
+            public var exercises: [Components.Schemas.CoachWorkoutCardExercise]
+            /// Creates a new `CoachWorkoutCard`.
+            ///
+            /// - Parameters:
+            ///   - workoutId:
+            ///   - title:
+            ///   - date: The local day it started
+            ///   - durationMin:
+            ///   - volumeKg: Weight × reps of the completed working sets
+            ///   - rpe: Session RPE
+            ///   - exercises:
+            public init(
+                workoutId: Swift.String,
+                title: Swift.String,
+                date: Swift.String,
+                durationMin: Swift.Double,
+                volumeKg: Swift.Double,
+                rpe: Swift.Double? = nil,
+                exercises: [Components.Schemas.CoachWorkoutCardExercise]
+            ) {
+                self.workoutId = workoutId
+                self.title = title
+                self.date = date
+                self.durationMin = durationMin
+                self.volumeKg = volumeKg
+                self.rpe = rpe
+                self.exercises = exercises
+            }
+            public enum CodingKeys: String, CodingKey {
+                case workoutId
+                case title
+                case date
+                case durationMin
+                case volumeKg
+                case rpe
+                case exercises
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CoachWorkoutCardExercise`.
+        public struct CoachWorkoutCardExercise: Codable, Hashable, Sendable {
+            /// In the user’s language; null: it was deleted
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachWorkoutCardExercise/name`.
+            public var name: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/CoachWorkoutCardExercise/sets`.
+            public var sets: [Components.Schemas.CoachWorkoutSets]
+            /// Creates a new `CoachWorkoutCardExercise`.
+            ///
+            /// - Parameters:
+            ///   - name: In the user’s language; null: it was deleted
+            ///   - sets:
+            public init(
+                name: Swift.String? = nil,
+                sets: [Components.Schemas.CoachWorkoutSets]
+            ) {
+                self.name = name
+                self.sets = sets
+            }
+            public enum CodingKeys: String, CodingKey {
+                case name
+                case sets
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CoachWorkoutSets`.
+        public struct CoachWorkoutSets: Codable, Hashable, Sendable {
+            /// How many equal sets in a row
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachWorkoutSets/count`.
+            public var count: Swift.Int
+            /// `normal`, `warmup`, `drop` or `failure`
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachWorkoutSets/kind`.
+            public var kind: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachWorkoutSets/reps`.
+            public var reps: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/CoachWorkoutSets/weightKg`.
+            public var weightKg: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/CoachWorkoutSets/durationS`.
+            public var durationS: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/CoachWorkoutSets/distanceM`.
+            public var distanceM: Swift.Double?
+            /// Creates a new `CoachWorkoutSets`.
+            ///
+            /// - Parameters:
+            ///   - count: How many equal sets in a row
+            ///   - kind: `normal`, `warmup`, `drop` or `failure`
+            ///   - reps:
+            ///   - weightKg:
+            ///   - durationS:
+            ///   - distanceM:
+            public init(
+                count: Swift.Int,
+                kind: Swift.String,
+                reps: Swift.Double? = nil,
+                weightKg: Swift.Double? = nil,
+                durationS: Swift.Double? = nil,
+                distanceM: Swift.Double? = nil
+            ) {
+                self.count = count
+                self.kind = kind
+                self.reps = reps
+                self.weightKg = weightKg
+                self.durationS = durationS
+                self.distanceM = distanceM
+            }
+            public enum CodingKeys: String, CodingKey {
+                case count
+                case kind
+                case reps
+                case weightKg
+                case durationS
+                case distanceM
+            }
+        }
+        /// A strength routine with its target sets
+        ///
+        /// - Remark: Generated from `#/components/schemas/CoachRoutineCard`.
+        public struct CoachRoutineCard: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CoachRoutineCard/routineId`.
+            public var routineId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachRoutineCard/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachRoutineCard/exercises`.
+            public var exercises: [Components.Schemas.CoachRoutineCardExercise]
+            /// Creates a new `CoachRoutineCard`.
+            ///
+            /// - Parameters:
+            ///   - routineId:
+            ///   - name:
+            ///   - exercises:
+            public init(
+                routineId: Swift.String,
+                name: Swift.String,
+                exercises: [Components.Schemas.CoachRoutineCardExercise]
+            ) {
+                self.routineId = routineId
+                self.name = name
+                self.exercises = exercises
+            }
+            public enum CodingKeys: String, CodingKey {
+                case routineId
+                case name
+                case exercises
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CoachRoutineCardExercise`.
+        public struct CoachRoutineCardExercise: Codable, Hashable, Sendable {
+            /// In the user’s language; null: it was deleted
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachRoutineCardExercise/name`.
+            public var name: Swift.String?
+            /// Rest after each set
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachRoutineCardExercise/restS`.
+            public var restS: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/CoachRoutineCardExercise/sets`.
+            public var sets: [Components.Schemas.CoachRoutineSets]
+            /// Creates a new `CoachRoutineCardExercise`.
+            ///
+            /// - Parameters:
+            ///   - name: In the user’s language; null: it was deleted
+            ///   - restS: Rest after each set
+            ///   - sets:
+            public init(
+                name: Swift.String? = nil,
+                restS: Swift.Double? = nil,
+                sets: [Components.Schemas.CoachRoutineSets]
+            ) {
+                self.name = name
+                self.restS = restS
+                self.sets = sets
+            }
+            public enum CodingKeys: String, CodingKey {
+                case name
+                case restS
+                case sets
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CoachRoutineSets`.
+        public struct CoachRoutineSets: Codable, Hashable, Sendable {
+            /// How many equal sets in a row
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachRoutineSets/count`.
+            public var count: Swift.Int
+            /// `normal`, `warmup`, `drop` or `failure`
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachRoutineSets/kind`.
+            public var kind: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachRoutineSets/reps`.
+            public var reps: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/CoachRoutineSets/weightKg`.
+            public var weightKg: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/CoachRoutineSets/durationS`.
+            public var durationS: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/CoachRoutineSets/distanceM`.
+            public var distanceM: Swift.Double?
+            /// Upper end of a rep range from `reps`
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachRoutineSets/repsMax`.
+            public var repsMax: Swift.Double?
+            /// Creates a new `CoachRoutineSets`.
+            ///
+            /// - Parameters:
+            ///   - count: How many equal sets in a row
+            ///   - kind: `normal`, `warmup`, `drop` or `failure`
+            ///   - reps:
+            ///   - weightKg:
+            ///   - durationS:
+            ///   - distanceM:
+            ///   - repsMax: Upper end of a rep range from `reps`
+            public init(
+                count: Swift.Int,
+                kind: Swift.String,
+                reps: Swift.Double? = nil,
+                weightKg: Swift.Double? = nil,
+                durationS: Swift.Double? = nil,
+                distanceM: Swift.Double? = nil,
+                repsMax: Swift.Double? = nil
+            ) {
+                self.count = count
+                self.kind = kind
+                self.reps = reps
+                self.weightKg = weightKg
+                self.durationS = durationS
+                self.distanceM = distanceM
+                self.repsMax = repsMax
+            }
+            public enum CodingKeys: String, CodingKey {
+                case count
+                case kind
+                case reps
+                case weightKg
+                case durationS
+                case distanceM
+                case repsMax
             }
         }
         /// - Remark: Generated from `#/components/schemas/CoachReply`.

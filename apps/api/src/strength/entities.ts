@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 
 import { queueWorkoutAnalysisOnIngest, removeWorkoutAnalysis } from '../ai/training/workout-analysis.js';
 import { hasActiveConsent } from '../consent/consent.js';
-import type { SyncEntity } from '../sync/entity.js';
+import type { SyncEntity, SyncRow } from '../sync/entity.js';
 import { refreshCompletion } from '../plans/completion.js';
 import { refreshWorkoutLoad } from '../training-load/workout-load.js';
 
@@ -153,6 +153,15 @@ export const STRENGTH_ENTITIES: readonly SyncEntity[] = [
 ];
 
 /**
+ * What follows a written workout, whoever wrote it: its children of a delete, load, plan completion and, with AI
+ * configured (`quota`), the analysis of a finished one. `row` as the write left it.
+ */
+export async function afterWorkoutWrite(tx: Transaction, row: SyncRow, quota: number | undefined): Promise<void> {
+  await workoutEntity.afterApply?.(tx, row);
+  if (row.deleted_at === null && quota !== undefined) await queueWorkoutAnalysisOnIngest(tx, row.id, quota);
+}
+
+/**
  * `STRENGTH_ENTITIES` with a workout that also queues its AI analysis once it is finished (#520), for when AI is
  * configured: with `quota`, the user's `AI_DAILY_QUOTA`.
  */
@@ -162,9 +171,6 @@ export const analysedStrengthEntities = (quota: number): readonly SyncEntity[] =
       ? entity
       : {
           ...workoutEntity,
-          afterApply: async (tx, row) => {
-            await workoutEntity.afterApply?.(tx, row);
-            if (row.deleted_at === null) await queueWorkoutAnalysisOnIngest(tx, row.id, quota);
-          },
+          afterApply: (tx, row) => afterWorkoutWrite(tx, row, quota),
         },
   );

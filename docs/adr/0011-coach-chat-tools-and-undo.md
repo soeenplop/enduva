@@ -2,7 +2,8 @@
 
 - **Status:** Proposed (task 4.6, issue [#86](https://github.com/soeenplop/enduva/issues/86)). Becomes Accepted when
   the PR merges under the normal merge rules ([`AGENTS.md` → Merging](../../AGENTS.md#merging), W12).
-- **Date:** 2026-12-13; read tools of every area added 2026-12-14 (issue [#629](https://github.com/soeenplop/enduva/issues/629))
+- **Date:** 2026-12-13; read tools of every area added 2026-12-14 (issue [#629](https://github.com/soeenplop/enduva/issues/629)); strength write tools
+  added 2026-12-14 (#86 phase 2)
 - **Decisions affected:** P18 ([`00-decisions.md`](../plan/00-decisions.md));
   [`02-architecture.md` → AI architecture](../plan/02-architecture.md) (coach: read-only tools);
   [`03-domain-model.md` → Plans & coach](../plan/03-domain-model.md#plans--coach) (`coach_conversations`,
@@ -68,16 +69,40 @@ tools of the strength and endurance phases.
 - Every list is bounded by number and size and carries `truncated` (`results.ts`, #622), so one large day or plan can't
   inflate the next request. A write returns a summary to the model; the user's card stays complete. The ingredients of a
   recipe or dish aren't cut further (the contract allows 50): the model edits them by index and would lose the rest.
-- The prompt (`coach-chat@2`) asks for independent lookups in one step, so the 6 model calls of a turn still fit looking
+- The prompt (since `coach-chat@2`) asks for independent lookups in one step, so the 6 model calls of a turn still fit looking
   up, looking closer, writing and answering: more calls would cost daily quota and the 120 seconds they share.
+
+### Strength writes (#86 phase 2)
+
+- `log_workout`, `update_workout`, `delete_workout`, `create_routine`, `update_routine`, `delete_routine`, and
+  `find_exercises` to get the ids they take: the library and the user's own exercises by German or English name, with
+  the matching of `get_exercise_progress`. If none has all words of a name, close ones come back marked as such; the
+  model asks or takes one and says so. It can't create exercises.
+- They write the same synced entities with the same checks and follow-ups as a device's push: versions, training load,
+  plan completion and the queued analysis. Personal records are derived on read. Only finished workouts can be read or
+  changed, never a running one.
+- A changed list of exercises is given complete, with the `revision` it was read at, keeping exercises and sets by their
+  index. One that is neither kept nor named for removal refuses the call, so a list written anew can't silently drop
+  what the model doesn't see. `get_workout` with `forUpdate` and `get_routine` return the indexes. Kept ones keep what the model
+  doesn't see: notes, superset groups, completion times. A list too long to send complete can't be edited in the chat.
+- What the user didn't say is estimated and reported to the model as `assumed`: a workout earlier than today starts at
+  18:00, one today has just ended, and it takes 3 minutes per set (10 to 180). Logged workouts look like ones logged on
+  the web (source `web`, not saved to Apple Health). Moving a workout moves its sets' completion times with it.
+- They need only the chat's own consents. A change belongs to its message, so a strength card made in a turn **with**
+  `ai_nutrition` leaves the model's history together with that turn once the consent is withdrawn: simpler than telling
+  a turn's parts apart, and the workout itself can still be looked up. The health-data purge deletes the cards and
+  their undo data with the messages, as for nutrition.
+- The prompt is `coach-chat@3`: look at recent workouts, exercise progress and the existing routines before building a
+  routine or suggesting weights, and answer a change in one sentence, since the card shows it.
 
 ### Cards
 
 A card is built when the change is made and stored with it (`app.coach_changes.card`), so the thread shows the object
 as the change left it. `CoachCard` has open-string `kind` and `action` (ADR-0008) and one optional payload per kind
-(`meal`, `recipe`, `dish`; later e.g. `workout`, `planWeek`). Response objects are open, so a shipped app ignores a new
+(`meal`, `recipe`, `dish`, `workout`, `routine`; later e.g. `planWeek`). Response objects are open, so a shipped app ignores a new
 payload key and skips a card whose kind it doesn't know. Links are built by the client from the payload (the diary day
-of a meal, the recipe or dish id).
+of a meal, the id of a recipe, dish, workout or routine; the iPhone app has no page for one routine and opens the
+strength screen that lists them). Strength cards group equal sets in a row (3 × 8 · 80 kg) and hold no energy.
 
 ### Undo
 
@@ -101,11 +126,19 @@ to the same row, undo the newer one first; then the older one undoes too. Any ot
 device, or a newer change that wasn't undone) refuses the older undo, and the chat says it was changed since. Logged
 portions keep their snapshots when their dish is undone, like when the user deletes a dish.
 
+**A workout is one change over several rows** (workout, exercises, sets), so the same steps restore all of it or
+nothing. Two additions:
+
+- The undo is also refused if it would leave a live exercise or set under a deleted workout or exercise, e.g. when the
+  user added a set to a workout the coach had logged.
+- Load, analysis and plan completion follow the restored workout. One that is back, or on its old day again, is
+  matched with the plan anew; a session the user had linked by hand comes back as an automatic match.
+
 ## Consequences
 
 - New tables `app.coach_messages` and `app.coach_changes` (RLS, column grants, data export, account cascade); a change's
   `created_at` is the statement clock, so the cards of one turn keep their order; the
   health-data purge deletes the thread written before a withdrawal, since it quotes diary data.
 - New endpoints only; no existing response changes. Clients decode cards leniently by kind.
-- The strength and endurance phases add tools (workouts, routines, plans) and card kinds under the same rules; their
-  undo needs their entities in `changes.ts`.
+- The strength phase needed no migration: a change's rows and card are JSON, and its entities are listed in
+  `changes.ts`. The endurance phase (activities, plans) adds its tools, card kinds and entities the same way.

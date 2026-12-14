@@ -11,7 +11,17 @@ import { formatDay, kcal, mealName } from '../nutrition/DiaryUi';
 import { formatAmount } from '../nutrition/ui';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { cardLink, coachThreadView, formatShare, type KnownCard, knownCard, withCard } from './coach';
+import { formatKg } from '../strength/workout-summary';
+import {
+  cardLink,
+  coachThreadView,
+  formatSeconds,
+  formatSets,
+  formatShare,
+  type KnownCard,
+  knownCard,
+  withCard,
+} from './coach';
 import {
   type CoachError,
   type CoachOutcome,
@@ -76,7 +86,10 @@ export function CoachChatPage({ userId }: Readonly<{ userId: string }>) {
   const end = useRef<HTMLDivElement>(null);
 
   const messages = view.kind === 'thread' ? view.messages : [];
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [messages.length, sending]);
+  useEffect(() => {
+    // A block, not an expression: newer browsers return a promise, which React would call as the effect's cleanup.
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [messages.length, sending]);
 
   const update = (fn: (thread: CoachThread) => CoachThread) =>
     queryClient.setQueryData(query.queryKey, (old) =>
@@ -319,7 +332,50 @@ function CardTitle({ card }: Readonly<{ card: KnownCard }>) {
     );
   }
   if (card.kind === 'recipe') return <>{`${m.coach_card_recipe()}: ${card.recipe.name}`}</>;
+  if (card.kind === 'workout')
+    return (
+      <>
+        {card.workout.title} · {formatDay(card.workout.date, 'short')}
+      </>
+    );
+  if (card.kind === 'routine') return <>{`${m.coach_card_routine()}: ${card.routine.name}`}</>;
   return <>{`${m.coach_card_dish()}: ${card.dish.name}`}</>;
+}
+
+/** A workout's or routine's exercises, each with its sets in a line per group of equal ones. */
+function StrengthExercises({
+  exercises,
+}: Readonly<{
+  exercises: readonly {
+    name: string | null;
+    restS?: number | null;
+    sets: readonly Parameters<typeof formatSets>[0][];
+  }[];
+}>) {
+  const locale = getLocale();
+  return (
+    <ul className="flex flex-col gap-2 text-small">
+      {exercises.map((exercise, index) => (
+        <li key={index} className="flex justify-between gap-4">
+          <span>
+            {exercise.name ?? m.routine_exercise_unknown()}
+            {exercise.restS != null && exercise.restS > 0 && (
+              <span className="block text-caption text-muted">
+                {m.coach_card_rest({ time: formatSeconds(exercise.restS) })}
+              </span>
+            )}
+          </span>
+          <span className="shrink-0 text-right text-muted tabular-nums">
+            {exercise.sets.map((set, i) => (
+              <span key={i} className="block">
+                {formatSets(set, locale)}
+              </span>
+            ))}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function CardBody({ card }: Readonly<{ card: KnownCard }>) {
@@ -353,6 +409,22 @@ function CardBody({ card }: Readonly<{ card: KnownCard }>) {
       </>
     );
   }
+  if (card.kind === 'workout') {
+    const { durationMin, volumeKg, rpe, exercises } = card.workout;
+    return (
+      <>
+        <p className="text-small">
+          {[
+            m.coach_card_minutes({ count: durationMin }),
+            ...(volumeKg > 0 ? [m.coach_card_volume({ volume: formatKg(volumeKg, locale) })] : []),
+            ...(rpe === null ? [] : [m.coach_card_rpe({ value: rpe })]),
+          ].join(' · ')}
+        </p>
+        <StrengthExercises exercises={exercises} />
+      </>
+    );
+  }
+  if (card.kind === 'routine') return <StrengthExercises exercises={card.routine.exercises} />;
   const item = card.kind === 'recipe' ? card.recipe : card.dish;
   return (
     <>

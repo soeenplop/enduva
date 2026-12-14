@@ -34,8 +34,8 @@ import {
 } from '../../diary/dishes.controller.js';
 import { FOOD_DATASETS, searchTermOf } from '../../foods/datasets.js';
 import { ProblemException } from '../../problem/problem.js';
-import { create, resource, write } from '../../strength/synced-resource.js';
-import { type SyncEntity, type SyncRow, tableOf } from '../../sync/entity.js';
+import { resource } from '../../strength/synced-resource.js';
+import type { SyncRow } from '../../sync/entity.js';
 import { nutritionTargetsOn } from '../../nutrition/targets.js';
 import { type LoggedDay, loggedDays } from '../context/nutrition.js';
 import { matchingFoods } from '../nutrition/matching.js';
@@ -43,6 +43,7 @@ import { changeSummary, dishCard, dishPortions, macros, mealCard, mealEntries, r
 import { changedRow } from './changes.js';
 import { addDays, bounded, date, daysBetween, id } from './results.js';
 import { type CoachTool, defineTool, type ToolContext, ToolInputError } from './tool.js';
+import { createRow, deleteRow, lockRow, replaceRow } from './writes.js';
 
 const FOOD_RESULTS = 8;
 const RECIPE_RESULTS = 50;
@@ -157,41 +158,6 @@ async function ingredientsOf(
       );
   }
   return result;
-}
-
-/** A live row of the user, locked, after the sync lock; `404` (as an input error) otherwise. */
-async function lockRow(ctx: ToolContext, entity: SyncEntity, rowId: string): Promise<SyncRow> {
-  await ctx.tx.execute(sql`select app.sync_begin()`);
-  const { rows } = await ctx.tx.execute<{ row: SyncRow }>(
-    sql`select to_jsonb(t) as row from ${tableOf(entity)} t where t.id = ${rowId} and t.deleted_at is null for update`,
-  );
-  if (rows[0] === undefined) throw new ToolInputError(`No such ${entity.name.replace('_', ' ')}`);
-  return rows[0].row;
-}
-
-/**
- * Replaces a live row's payload. The health-data consent needs no check here: the turn's egress gate holds it (locked)
- * until the turn ends.
- */
-async function replaceRow(ctx: ToolContext, entity: SyncEntity, rowId: string, data: unknown): Promise<SyncRow> {
-  const parsed = entity.payload.safeParse(data);
-  if (!parsed.success)
-    throw new ToolInputError(`Invalid ${entity.name.replace('_', ' ')}: ${parsed.error.issues[0]?.message ?? ''}`);
-  const set = Object.entries(entity.columns).map(
-    ([field, column]) => sql`${sql.identifier(column)} = ${parsed.data[field] ?? null}`,
-  );
-  return (await write(
-    ctx.tx,
-    sql`update ${tableOf(entity)} t set ${sql.join(set, sql`, `)} where t.id = ${rowId} returning to_jsonb(t) as row`,
-  ))!;
-}
-
-/** Creates a row, turning a refused payload into an input error. */
-async function createRow(ctx: ToolContext, entity: SyncEntity, data: unknown): Promise<SyncRow> {
-  const parsed = entity.payload.safeParse(data);
-  if (!parsed.success)
-    throw new ToolInputError(`Invalid ${entity.name.replace('_', ' ')}: ${parsed.error.issues[0]?.message ?? ''}`);
-  return create(ctx.tx, entity, data);
 }
 
 const entryView = (e: DiaryEntry) => ({
@@ -547,10 +513,7 @@ const deleteDiaryEntry = defineTool({
   run: async (ctx, input) => {
     const before = await lockRow(ctx, diaryEntryEntity, input.id);
     const entry = resource<DiaryEntry>(diaryEntryEntity, before);
-    const row = (await write(
-      ctx.tx,
-      sql`update app.diary_entries t set deleted_at = now() where t.id = ${input.id} returning to_jsonb(t) as row`,
-    ))!;
+    const row = await deleteRow(ctx, diaryEntryEntity, input.id);
     const card = await mealCard(ctx.tx, 'deleted', entry, [], [entry]);
     ctx.change({ card, rows: [changedRow('diary_entry', row, before)] });
     return changeSummary(card);

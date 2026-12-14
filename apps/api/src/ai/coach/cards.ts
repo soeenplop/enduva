@@ -1,5 +1,5 @@
-// The cards of the nutrition tools (#86, ADR-0011): an overview of the object a change left behind, built when the
-// change is made and stored with it, so the thread shows it as it was then.
+// The cards of the nutrition tools (#86, ADR-0011; the strength tools' are in strength-cards.ts): an overview of the
+// object a change left behind, built when the change is made and stored with it, so the thread shows it as it was then.
 import type { CoachMacros, DiaryEntry, DiaryMeal, DiaryNutrients, Dish, Recipe } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
@@ -97,7 +97,7 @@ export function recipeCard(action: CardAction, recipe: Recipe): CardBody {
 
 /** What the model gets back from a write: what the change left, without the rest of the meal or the ingredients. */
 export function changeSummary(card: CardBody) {
-  const { action, meal, recipe, dish } = card;
+  const { action, meal, recipe, dish, workout, routine } = card;
   if (meal !== undefined)
     return {
       action,
@@ -116,6 +116,11 @@ export function changeSummary(card: CardBody) {
     const { ingredients, portions, ...rest } = dish;
     return { action, ...rest, ingredients: ingredients.length, portions: portions.length };
   }
+  // Names and set counts, so the model sees what the change left of the list.
+  const setsOf = (exercises: readonly { name: string | null; sets: readonly { count: number }[] }[]) =>
+    exercises.map((e) => ({ name: e.name, sets: e.sets.reduce((sum, s) => sum + s.count, 0) }));
+  if (workout !== undefined) return { action, ...workout, exercises: setsOf(workout.exercises) };
+  if (routine !== undefined) return { action, ...routine, exercises: setsOf(routine.exercises) };
   return { action };
 }
 

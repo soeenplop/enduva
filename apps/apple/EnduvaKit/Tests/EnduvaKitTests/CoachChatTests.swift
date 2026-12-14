@@ -26,7 +26,7 @@ import Testing
     @Test func mapsTheThreadAndSkipsUnknownCards() throws {
         let message = Components.Schemas.CoachMessage(
             id: UUID().uuidString.lowercased(), role: "assistant", text: "Logged it.",
-            cards: [Self.card(kind: "meal"), Self.card(kind: "workout"), Self.card(kind: "recipe", action: "merged")],
+            cards: [Self.card(kind: "meal"), Self.card(kind: "planWeek"), Self.card(kind: "recipe", action: "merged")],
             createdAt: Date(timeIntervalSince1970: 0))
         let thread = try APICoachSource.thread(
             .init(availability: "available", nutrition: true, messages: [message]))

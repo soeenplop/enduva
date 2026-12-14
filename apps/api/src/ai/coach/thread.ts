@@ -70,6 +70,10 @@ export function describeCard(card: CoachCard): string {
         ? `recipe "${card.recipe.name}"`
         : card.dish !== undefined
           ? `dish "${card.dish.name}" (${card.dish.dishId})`
-          : card.kind;
+          : card.workout !== undefined
+            ? `workout "${card.workout.title}" on ${card.workout.date} (${card.workout.workoutId})`
+            : card.routine !== undefined
+              ? `routine "${card.routine.name}" (${card.routine.routineId})`
+              : card.kind;
   return `${card.action} ${what}${card.undoneAt === undefined ? '' : ', undone by the user'}`;
 }
