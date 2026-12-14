@@ -56,6 +56,8 @@ final class NutritionModel {
     @ObservationIgnored private let activeEnergy: HealthActiveEnergySync?
     /// Catalog foods read this session, by `LoggableFood.id`, so an edit can recompute from the food.
     @ObservationIgnored private var foods: [String: LoggableFood] = [:]
+    /// Catalog reads in flight, by `source/ref`, so a thumbnail and an open entry share one request.
+    @ObservationIgnored private var foodLoads: [String: Task<LoggableFood?, Never>] = [:]
 
     init(
         diary: Diary, remote: any NutritionRemote, sync: @escaping @MainActor () async -> SyncOutcome?,
@@ -150,13 +152,25 @@ final class NutritionModel {
     func food(source: DiaryFoodSource, ref: String) async -> LoggableFood? {
         let key = "\(source.rawValue)/\(ref)"
         if let food = foods[key] { return food }
-        if source != .custom, let catalog = try? await remote.food(source: source, ref: ref) {
-            let food = LoggableFood(catalog: catalog)
+        if source != .custom, let food = await catalogFood(key: key, source: source, ref: ref) { return food }
+        return try? await diary.localFood(source: source, ref: ref)
+    }
+
+    /// One catalog read per food at a time; a failed read is forgotten, so the next call retries.
+    private func catalogFood(key: String, source: DiaryFoodSource, ref: String) async -> LoggableFood? {
+        if let pending = foodLoads[key] { return await pending.value }
+        let remote = remote
+        let load = Task { () -> LoggableFood? in
+            (try? await remote.food(source: source, ref: ref)).map(LoggableFood.init(catalog:))
+        }
+        foodLoads[key] = load
+        let food = await load.value
+        foodLoads[key] = nil
+        if let food {
             foods[key] = food
             await diary.foods.remember(food)
-            return food
         }
-        return try? await diary.localFood(source: source, ref: ref)
+        return food
     }
 
     /// The food an entry shows with its picture: as this device knows it, else the entry's own name. Nil for a
