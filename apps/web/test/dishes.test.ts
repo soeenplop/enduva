@@ -1,8 +1,9 @@
 // The recipe and dish pages' helpers (task 3.9): shares shown as fractions, ingredient amounts that scale their
 // snapshot, and the yield fields.
-import type { Dish, DishIngredient } from '@enduva/api-client';
+import type { DiaryRecent, Dish, DishIngredient } from '@enduva/api-client';
 import { describe, expect, it } from 'vitest';
-import { fractionLabel, fromRows, parseYield, remainderText, toRows } from '../src/nutrition/Dishes';
+import { fractionLabel, fromRows, parseYield, remainderText, toRows, withIngredients } from '../src/nutrition/Dishes';
+import { fromRecent } from '../src/nutrition/IngredientPicker';
 
 const beans: DishIngredient = {
   foodSource: null,
@@ -56,5 +57,43 @@ describe('remainderText', () => {
     const dish = { remainingFraction: 0.25, servings: 4, totalGrams: 1600, ingredients: [beans] } as Dish;
     expect(remainderText(dish)).toBe('¼ left · 1 serving · 400 g');
     expect(remainderText({ ...dish, servings: null, totalGrams: null })).toBe('¼ left · 100 g');
+  });
+});
+
+describe('adding ingredients as in the diary (#649)', () => {
+  it('adds several ingredients at once, as a recognition does, up to the 50 the API allows', () => {
+    const rows = toRows([beans]);
+    const added = withIngredients(rows, [
+      { ...beans, name: 'Rice' },
+      { ...beans, name: 'Corn' },
+    ]);
+    expect(added.map((row) => row.base.name)).toEqual(['Beans', 'Rice', 'Corn']);
+    expect(new Set(added.map((row) => row.key)).size).toBe(3);
+    const many = Array.from({ length: 60 }, (_, i) => ({ ...beans, name: `Food ${i}` }));
+    const capped = withIngredients(rows, many);
+    expect(capped).toHaveLength(50);
+    expect(capped.at(-1)?.base.name).toBe('Food 48');
+  });
+
+  it('takes a recent food as last logged, with its amount and snapshot', () => {
+    const recent = {
+      foodSource: 'bls',
+      foodRef: 'B123',
+      name: 'Oat flakes',
+      amount: 60,
+      amountUnit: 'g',
+      servingUnit: null,
+      servingCount: null,
+      nutrients: { energyKcal: 220, protein: 8 },
+      lastDate: '2026-12-01',
+    } as DiaryRecent;
+    expect(fromRecent(recent)).toEqual({
+      foodSource: 'bls',
+      foodRef: 'B123',
+      name: 'Oat flakes',
+      amount: 60,
+      amountUnit: 'g',
+      nutrients: { energyKcal: 220, protein: 8 },
+    });
   });
 });
