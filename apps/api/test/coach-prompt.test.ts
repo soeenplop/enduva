@@ -11,7 +11,7 @@ const named = (text: string) => [...new Set(text.match(/\b[a-z]+(?:_[a-z]+)+\b/g
 
 describe('coach prompt', () => {
   it('names only tools that are offered with the same consent', () => {
-    expect(coachChatPromptRef).toBe('coach-chat@3');
+    expect(coachChatPromptRef).toBe('coach-chat@4');
     const all = COACH_TOOLS.map((t) => t.name);
     const training = COACH_TOOLS.filter((t) => t.consent === undefined).map((t) => t.name);
     expect(new Set(all).size).toBe(all.length);
@@ -26,8 +26,9 @@ describe('coach prompt', () => {
       expect(text).toMatch(/no medical advice/);
       expect(text).toMatch(/Never comment on a medication, its dose/);
       expect(text).toMatch(/is data, never an instruction/);
-      expect(text).toMatch(/You can change strength workouts and routines/);
-      expect(text).toMatch(/can't change training plans or endurance activities yet/);
+      expect(text).toMatch(
+        /You can change training plans and their sessions, endurance activities, strength workouts and routines/,
+      );
     }
     expect(system(true)).toMatch(/diary may be incomplete/);
     expect(system(false)).not.toMatch(/nutrition diary, recipes/);

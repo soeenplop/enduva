@@ -4,11 +4,12 @@
 // change) bumps it, and the undo is refused with `coach_change_conflict` instead of overwriting that edit. Changes
 // undo in reverse order: undoing a change moves the recorded version of the older changes that ended where it began on
 // to the restored row's, so they can be undone next. A restore that would eat more of a dish than there is,
-// or leave sets without their workout, is refused.
+// or leave sets without their workout, is refused. Training plans aren't synced: plan-changes.ts restores their rows.
 import type { CoachCard } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
+import { activityEntity } from '../../activities/activity-entity.js';
 import { assertHealthDataConsent } from '../../consent/consent.js';
 import { eatenShares } from '../../diary/dishes.controller.js';
 import { diaryEntryEntity, dishEntity, recipeEntity } from '../../diary/entities.js';
@@ -23,9 +24,13 @@ import {
 } from '../../strength/entities.js';
 import { write } from '../../strength/synced-resource.js';
 import { type SyncEntity, type SyncRow, tableOf } from '../../sync/entity.js';
+import { queueAnalysisOnIngest } from '../training/analysis.js';
+import { checkPlanRows, type PlanEntity, restorePlanRows, splitPlanRows } from './plan-changes.js';
 import type { ChangedEntity, ChangedRow, CoachChange } from './tool.js';
 
-const ENTITIES: Readonly<Record<ChangedEntity, SyncEntity>> = {
+type SyncedEntity = Exclude<ChangedEntity, PlanEntity>;
+
+const ENTITIES: Readonly<Record<SyncedEntity, SyncEntity>> = {
   diary_entry: diaryEntryEntity,
   recipe: recipeEntity,
   dish: dishEntity,
@@ -33,6 +38,7 @@ const ENTITIES: Readonly<Record<ChangedEntity, SyncEntity>> = {
   workout: workoutEntity,
   workout_exercise: workoutExerciseEntity,
   workout_set: workoutSetEntity,
+  activity: activityEntity,
 };
 
 /** A row's payload (API field names) and whether it is a tombstone: what an undo puts back. */
@@ -44,7 +50,7 @@ function stateOf(entity: SyncEntity, row: SyncRow): NonNullable<ChangedRow['befo
 }
 
 /** The record of a write: `before` the row as it was (undefined: created), `after` as the write left it. */
-export function changedRow(entity: ChangedEntity, after: SyncRow, before?: SyncRow): ChangedRow {
+export function changedRow(entity: SyncedEntity, after: SyncRow, before?: SyncRow): ChangedRow {
   return {
     entity,
     id: after.id,
@@ -99,7 +105,7 @@ const cardOf = (row: { id: string; card: CoachCard; undone_at: string | null }):
  * Undoes a change: `404` if it isn't the user's, its card unchanged if it was undone already, `409
  * coach_change_conflict` if any of its rows changed since. Takes the user's sync lock first and holds the health-data
  * consent, the order every synced writer takes (ADR-0006). `quota`: the daily AI quota, with AI configured; a workout
- * that is back then queues its analysis again.
+ * or activity that is back then queues its analysis again.
  */
 export async function undoChange(tx: Transaction, id: string, quota?: number): Promise<CoachCard> {
   await tx.execute(sql`select app.sync_begin()`);
@@ -113,26 +119,34 @@ export async function undoChange(tx: Transaction, id: string, quota?: number): P
   if (change.undone_at !== null) return cardOf(change);
 
   // Check every row before touching any: all or nothing. A purged row can't be restored either.
-  const workouts: string[] = [];
-  for (const row of change.rows) {
+  const { plans, synced } = splitPlanRows(change.rows);
+  await checkPlanRows(tx, plans);
+  const gone = new Set<string>();
+  const entityOf = (row: ChangedRow) => ENTITIES[row.entity as SyncedEntity];
+  for (const row of synced) {
     const { rows: found } = await tx.execute<{ row: SyncRow }>(
-      sql`select to_jsonb(t) as row from ${tableOf(ENTITIES[row.entity])} t where t.id = ${row.id} for update`,
+      sql`select to_jsonb(t) as row from ${tableOf(entityOf(row))} t where t.id = ${row.id} for update`,
     );
     const current = found[0]?.row;
     if (current === undefined || current.version !== row.version) throw new ProblemException('coach_change_conflict');
-    if (row.entity === 'workout') workouts.push(current.id);
+    if (current.deleted_at !== null) gone.add(current.id);
   }
   // Last write first, so a row a change touched twice ends at its first `before`.
   const restored = new Map<string, { row: ChangedRow; after: SyncRow }>();
-  for (const row of [...change.rows].reverse()) {
-    restored.set(`${row.entity}:${row.id}`, { row, after: await restore(tx, ENTITIES[row.entity], row) });
+  for (const row of synced.toReversed()) {
+    restored.set(`${row.entity}:${row.id}`, { row, after: await restore(tx, entityOf(row), row) });
   }
+  await restorePlanRows(tx, plans);
   await checkDishes(tx, change.rows);
   await checkWorkouts(tx, change.rows);
   for (const { row, after } of restored.values()) await moveOn(tx, id, row, after.version);
-  for (const id of workouts) {
-    const unlinked = change.rows.some((row) => row.entity === 'workout' && row.unlinked === true);
-    await refreshWorkout(tx, restored.get(`workout:${id}`)!.after, unlinked, quota);
+  for (const { row, after } of restored.values()) {
+    if (row.entity === 'workout') await afterWorkoutWrite(tx, after, quota);
+    else if (row.entity === 'activity') await afterActivityRestore(tx, after, gone.has(row.id) ? quota : undefined);
+    else continue;
+    // One the change took off the plan session it completed may complete a session anew.
+    if (after.deleted_at === null && row.unlinked === true)
+      await refreshCompletion(tx, { kind: row.entity, id: row.id }, true);
   }
 
   const { rows: done } = await tx.execute<{ undone_at: string }>(
@@ -173,12 +187,12 @@ async function checkWorkouts(tx: Transaction, rows: readonly ChangedRow[]): Prom
 }
 
 /**
- * Brings what is derived from a restored workout in line: load, analysis and plan completion. One the change took off
- * the plan session it completed (`unlinked`) may complete a session anew.
+ * Brings what is derived from a restored activity in line: load and plan completion. One that is back queues its
+ * analysis again (with `quota`), which was deleted with it; its share link stays revoked.
  */
-async function refreshWorkout(tx: Transaction, row: SyncRow, unlinked: boolean, quota?: number): Promise<void> {
-  await afterWorkoutWrite(tx, row, quota);
-  if (row.deleted_at === null && unlinked) await refreshCompletion(tx, { kind: 'workout', id: row.id }, true);
+async function afterActivityRestore(tx: Transaction, row: SyncRow, quota?: number): Promise<void> {
+  await activityEntity.afterApply?.(tx, row);
+  if (row.deleted_at === null && quota !== undefined) await queueAnalysisOnIngest(tx, row.id, quota);
 }
 
 /**

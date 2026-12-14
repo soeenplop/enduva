@@ -10,6 +10,7 @@ import type * as z from 'zod';
 import type { AiConsentPurpose } from '../features.js';
 import type { AiLocale } from '../prompts/prompt.js';
 import type { Storage } from '../../storage/storage.js';
+import type { PlanEntity } from './plan-changes.js';
 
 /** The entities a change can touch, by their sync name (`changes.ts` knows how to restore each). */
 export type ChangedEntity =
@@ -19,19 +20,22 @@ export type ChangedEntity =
   | 'routine'
   | 'workout'
   | 'workout_exercise'
-  | 'workout_set';
+  | 'workout_set'
+  | 'activity'
+  | PlanEntity;
 
 /**
  * A row a write touched: its payload before (null: the write created it), its version before (`from`, null: created)
- * and after. Undoing a later change of the row moves `version` on to the restored row's (ADR-0011).
+ * and after. Undoing a later change of the row moves `version` on to the restored row's (ADR-0011). Plans and planned
+ * sessions have no version: theirs is a fingerprint of the row (`plan-changes.ts`).
  */
 export interface ChangedRow {
   readonly entity: ChangedEntity;
   readonly id: string;
   readonly before: { readonly data: Record<string, unknown>; readonly deleted: boolean } | null;
-  readonly from: number | null;
-  readonly version: number;
-  /** A workout the write took off the plan session it completed: the undo matches it again. */
+  readonly from: number | string | null;
+  readonly version: number | string;
+  /** A workout or activity the write took off the plan session it completed: the undo matches it again. */
   readonly unlinked?: true;
 }
 
@@ -56,7 +60,9 @@ export interface ToolContext {
   readonly storage: Storage | undefined;
   /** Whether the turn runs with the AI nutrition consent; without it, no nutrition data may reach the model. */
   readonly nutrition: boolean;
-  /** What the daily AI quota leaves besides this turn's model calls, for the analysis a finished workout queues. */
+  /** The model that makes the call, recorded with a plan it writes. */
+  readonly modelId: string;
+  /** What the daily AI quota leaves besides this turn's model calls, for the analysis a logged session queues. */
   readonly quota: number;
   /** Records a write's change. */
   readonly change: (change: CoachChange) => void;

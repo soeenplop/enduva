@@ -1,8 +1,8 @@
 import * as z from 'zod';
 
 // The coach chat (#86, ADR-0011): one thread per user. The coach answers with text and, for every change its tools
-// made, a card with an overview of the changed object and an undo action. Card kinds grow phase by phase (nutrition
-// and strength now, endurance later): `kind` and `action` are open strings (ADR-0008), and each kind carries its own
+// made, a card with an overview of the changed object and an undo action. Card kinds grew phase by phase (nutrition,
+// strength, then plans and endurance): `kind` and `action` are open strings (ADR-0008), and each kind carries its own
 // optional payload, so a client skips a card whose kind it doesn't know and keeps reading the rest.
 
 /** Longest message a user can send. */
@@ -139,12 +139,75 @@ export const CoachRoutineCard = z
   })
   .meta({ id: 'CoachRoutineCard', description: 'A strength routine with its target sets' });
 
+export const CoachPlanSession = z
+  .object({
+    sessionId: z.uuid(),
+    date: z.iso.date().meta({ description: 'The day it is planned for, after the change' }),
+    movedFrom: z.iso.date().nullable().meta({ description: 'The day it was planned for before this change moved it' }),
+    kind: z.string().meta({ description: '`endurance`, `strength` or `rest`' }),
+    sport: z.string().nullable().meta({ description: 'The sport of an endurance session' }),
+    title: z.string().nullable(),
+    durationS: z.number().nullable(),
+    distanceM: z.number().nullable(),
+    zone: z.number().nullable().meta({ description: 'Target heart-rate zone, 1–5' }),
+    status: z.string().meta({ description: '`planned`, `moved`, `done` or `skipped`' }),
+    change: z.string().meta({ description: 'What this change did to it: `added`, `changed` or `removed`' }),
+  })
+  .meta({ id: 'CoachPlanSession' });
+export type CoachPlanSession = z.output<typeof CoachPlanSession>;
+
+export const CoachSessionsCard = z
+  .object({
+    planId: z.uuid(),
+    planName: z.string(),
+    sessions: z.array(CoachPlanSession).meta({ description: 'The changed sessions, by day' }),
+  })
+  .meta({ id: 'CoachSessionsCard', description: 'Sessions of a training plan the change added, changed or removed' });
+
+export const CoachPlanCard = z
+  .object({
+    planId: z.uuid(),
+    name: z.string(),
+    status: z.string().meta({ description: '`active`, `completed` or `archived`' }),
+    startDate: z.iso.date(),
+    endDate: z.iso.date().meta({ description: 'The last day, inclusive' }),
+    sessionCount: z.int().meta({ description: 'Its training sessions, rest days not counted' }),
+    weeks: z
+      .array(
+        z
+          .object({
+            startDate: z.iso.date(),
+            sessions: z.int().meta({ description: 'Training sessions in these seven days' }),
+            durationS: z.number().meta({ description: 'Their planned time together' }),
+          })
+          .meta({ id: 'CoachPlanWeek' }),
+      )
+      .meta({ description: 'The weeks that have training, counted from the plan’s start' }),
+    sessions: z
+      .array(CoachPlanSession)
+      .meta({ description: 'The training sessions by day, for a short plan; empty for a longer one: show the weeks' }),
+  })
+  .meta({ id: 'CoachPlanCard', description: 'A training plan' });
+
+export const CoachActivityCard = z
+  .object({
+    activityId: z.uuid(),
+    title: z.string().nullable(),
+    date: z.iso.date().meta({ description: 'The local day it started' }),
+    sport: z.string(),
+    durationS: z.number().meta({ description: 'Moving time, or else the elapsed time' }),
+    distanceM: z.number().nullable(),
+    speedMps: z.number().nullable().meta({ description: 'Average speed in m/s: show a pace, for a ride km/h' }),
+    rpe: z.number().nullable(),
+  })
+  .meta({ id: 'CoachActivityCard', description: 'An endurance activity' });
+
 export const CoachCard = z
   .object({
     id: z.uuid().meta({ description: 'The change’s id: undo it with `POST /v1/ai/coach/changes/{id}/undo`' }),
     kind: z.string().meta({
       description:
-        'Which payload is set: `meal`, `recipe`, `dish`, `workout` or `routine` for now; more kinds follow. Skip a card of a kind you don’t know',
+        'Which payload is set: `meal`, `recipe`, `dish`, `workout`, `routine`, `plan`, `sessions` or `activity`; more kinds may follow. Skip a card of a kind you don’t know',
     }),
     action: z.string().meta({ description: '`created`, `updated` or `deleted`' }),
     undoneAt: z.iso.datetime({ offset: true }).optional().meta({ description: 'Set once the change was undone' }),
@@ -153,11 +216,14 @@ export const CoachCard = z
     dish: CoachDishCard.optional(),
     workout: CoachWorkoutCard.optional(),
     routine: CoachRoutineCard.optional(),
+    plan: CoachPlanCard.optional(),
+    sessions: CoachSessionsCard.optional(),
+    activity: CoachActivityCard.optional(),
   })
   .meta({
     id: 'CoachCard',
     description:
-      'An overview of an object the coach created, changed or removed, as the change left it. Links: `meal` to the diary day, the others to the object',
+      'An overview of an object the coach created, changed or removed, as the change left it. Links: `meal` to the diary day, `plan` and `sessions` to the plan calendar, the others to the object',
   });
 export type CoachCard = z.output<typeof CoachCard>;
 

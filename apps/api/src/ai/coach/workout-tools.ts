@@ -32,23 +32,16 @@ import {
   type ToolContext,
   ToolInputError,
 } from './tool.js';
+import { durationMin, instants, iso, rpe, startTime, timesOf } from './times.js';
 import { editableWorkout, type ExerciseNode, loadWorkout, type Node, treeRevision } from './workout-tree.js';
-import { createRow, deleteRow, replaceRow } from './writes.js';
+import { createRow, deleteRow, replaceRow, settle } from './writes.js';
 
-/** Without a start time or duration from the user: the evening, and minutes per set. */
-const DEFAULT_START = '18:00';
+/** Without a duration from the user: minutes per set. */
 const MINUTES_PER_SET = 3;
 
 const WorkoutSetInput = z.object({ ...setFields, rir });
 const exercises = exerciseList(WorkoutSetInput, {});
 const title = z.string().trim().min(1).max(200);
-const startTime = z
-  .string()
-  .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
-  .describe('Local start time, HH:MM; only if the user said it');
-const durationMin = z.number().min(1).max(600).describe('Only if the user said it');
-const rpe = z.int().min(1).max(10).describe('How hard the whole session was, 1–10; only if the user said it');
-
 const ENTITIES = {
   workout: workoutEntity,
   workout_exercise: workoutExerciseEntity,
@@ -79,33 +72,6 @@ function recorder(ctx: ToolContext) {
   };
 }
 type Recorder = ReturnType<typeof recorder>;
-
-/** The instants of a local day's start, of `time` on it and of now. */
-async function instants(ctx: ToolContext, day: string, time: string, timeZone: string) {
-  const { rows } = await ctx.tx.execute<{ midnight: number; at: number; now: number }>(
-    sql`select extract(epoch from ${day}::date::timestamp at time zone ${timeZone})::float8 * 1000 as midnight,
-               extract(epoch from (${day}::date + ${time}::time) at time zone ${timeZone})::float8 * 1000 as at,
-               extract(epoch from clock_timestamp())::float8 * 1000 as now`,
-  );
-  return rows[0]!;
-}
-
-const iso = (ms: number) => new Date(ms).toISOString();
-
-/** The start and end of a described workout: today it just ended, on another day it was in the evening. */
-async function timesOf(
-  ctx: ToolContext,
-  input: { date: string; startTime?: string | undefined; durationMin?: number | undefined },
-  sets: number,
-): Promise<{ startedAt: string; endedAt: string }> {
-  if (input.date > ctx.today) throw new ToolInputError('The date is in the future; only finished workouts are logged');
-  const minutes = input.durationMin ?? Math.min(180, Math.max(10, sets * MINUTES_PER_SET));
-  const { midnight, at, now } = await instants(ctx, input.date, input.startTime ?? DEFAULT_START, ctx.timeZone);
-  const duration = minutes * 60_000;
-  const start = input.startTime === undefined && input.date === ctx.today ? Math.max(midnight, now - duration) : at;
-  if (start > now) throw new ToolInputError('The start is in the future; only finished workouts are logged');
-  return { startedAt: iso(start), endedAt: iso(Math.min(now, start + duration)) };
-}
 
 /**
  * Writes the new list of exercises over `current`: kept ones changed in place, the others added or removed. New sets
@@ -167,19 +133,9 @@ async function removeExercise(record: Recorder, exercise: ExerciseNode): Promise
   await record.remove('workout_exercise', exercise);
 }
 
-/**
- * The effects of a changed or deleted workout. Marks its row if that took it off the plan session it completed, so only
- * then an undo looks for one again: a session the user unlinked themselves stays open.
- */
-async function settle(ctx: ToolContext, row: SyncRow, rows: readonly ChangedRow[]): Promise<readonly ChangedRow[]> {
-  const linked = async () =>
-    (await ctx.tx.execute(sql`select from app.planned_sessions where completed_workout_id = ${row.id}`)).rows.length >
-    0;
-  const before = await linked();
-  await afterWorkoutWrite(ctx.tx, row, ctx.quota);
-  if (!before || (await linked())) return rows;
-  return rows.map((r) => (r.entity === 'workout' ? { ...r, unlinked: true as const } : r));
-}
+/** The effects of a changed or deleted workout (`settle`). */
+const settleWorkout = (ctx: ToolContext, row: SyncRow, rows: readonly ChangedRow[]) =>
+  settle(ctx, 'workout', rows, () => afterWorkoutWrite(ctx.tx, row, ctx.quota));
 
 const logWorkout = defineTool({
   name: 'log_workout',
@@ -204,7 +160,7 @@ const logWorkout = defineTool({
       if (rows.length === 0) throw new ToolInputError('No such routine');
     }
     const count = input.exercises.reduce((sum, e) => sum + (e.sets ?? []).reduce((n, s) => n + (s.count ?? 1), 0), 0);
-    const times = await timesOf(ctx, input, count);
+    const times = await timesOf(ctx, input, Math.min(180, Math.max(10, count * MINUTES_PER_SET)));
     const record = recorder(ctx);
     const data: WorkoutData = {
       routineId: input.routineId ?? null,
@@ -286,7 +242,7 @@ const updateWorkout = defineTool({
         input.removeExercises,
       );
     if (record.rows.length === 0) throw new ToolInputError('Nothing to change');
-    const rows = row === tree.workout.row ? record.rows : await settle(ctx, row, record.rows);
+    const rows = row === tree.workout.row ? record.rows : await settleWorkout(ctx, row, record.rows);
     const card = await workoutCard(ctx, 'updated', input.id);
     ctx.change({ card, rows });
     return changeSummary(card);
@@ -304,7 +260,7 @@ const deleteWorkout = defineTool({
     const record = recorder(ctx);
     for (const exercise of tree.exercises) await removeExercise(record, exercise);
     const row = await record.remove('workout', tree.workout);
-    ctx.change({ card, rows: await settle(ctx, row, record.rows) });
+    ctx.change({ card, rows: await settleWorkout(ctx, row, record.rows) });
     return changeSummary(card);
   },
 });

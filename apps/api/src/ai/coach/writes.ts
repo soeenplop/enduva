@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm';
 
 import { create, write } from '../../strength/synced-resource.js';
 import { type SyncEntity, type SyncRow, tableOf } from '../../sync/entity.js';
-import { type ToolContext, ToolInputError } from './tool.js';
+import { type ChangedRow, type ToolContext, ToolInputError } from './tool.js';
 
 const label = (entity: SyncEntity) => entity.name.replaceAll('_', ' ');
 
@@ -49,4 +49,24 @@ export async function deleteRow(ctx: ToolContext, entity: SyncEntity, rowId: str
     ctx.tx,
     sql`update ${tableOf(entity)} t set deleted_at = now() where t.id = ${rowId} returning to_jsonb(t) as row`,
   ))!;
+}
+
+/**
+ * Runs the effects of a changed or deleted workout or activity (`after`). Marks its row if they took it off the plan
+ * session it completed, so only then an undo looks for one again: a session the user unlinked themselves stays open.
+ */
+export async function settle(
+  ctx: ToolContext,
+  entity: 'workout' | 'activity',
+  rows: readonly ChangedRow[],
+  after: () => Promise<void>,
+): Promise<readonly ChangedRow[]> {
+  const own = rows.find((r) => r.entity === entity)!;
+  const column = sql.identifier(entity === 'workout' ? 'completed_workout_id' : 'completed_activity_id');
+  const linked = async () =>
+    (await ctx.tx.execute(sql`select from app.planned_sessions where ${column} = ${own.id}`)).rows.length > 0;
+  const before = await linked();
+  await after();
+  if (!before || (await linked())) return rows;
+  return rows.map((r) => (r === own ? { ...r, unlinked: true as const } : r));
 }

@@ -61,19 +61,24 @@ export async function insertMessage(
   return rows[0]!;
 }
 
+function describe({ kind, meal, recipe, dish, workout, routine, plan, sessions, activity }: CoachCard): string {
+  if (meal !== undefined) return `${meal.meal} on ${meal.date}`;
+  if (recipe !== undefined) return `recipe "${recipe.name}"`;
+  if (dish !== undefined) return `dish "${dish.name}" (${dish.dishId})`;
+  if (workout !== undefined) return `workout "${workout.title}" on ${workout.date} (${workout.workoutId})`;
+  if (routine !== undefined) return `routine "${routine.name}" (${routine.routineId})`;
+  if (plan !== undefined) return `training plan "${plan.name}" (${plan.planId})`;
+  if (sessions !== undefined) {
+    const days = [...new Set(sessions.sessions.map((s) => s.date))];
+    return `${sessions.sessions.length} sessions of plan "${sessions.planName}" on ${days.slice(0, 5).join(', ')}${days.length > 5 ? ', …' : ''}`;
+  }
+  if (activity !== undefined)
+    return `activity "${activity.title ?? activity.sport}" on ${activity.date} (${activity.activityId})`;
+  return kind;
+}
+
 /** A card in a line, for the model's view of earlier turns: what changed, not the numbers. */
 export function describeCard(card: CoachCard): string {
-  const what =
-    card.meal !== undefined
-      ? `${card.meal.meal} on ${card.meal.date}`
-      : card.recipe !== undefined
-        ? `recipe "${card.recipe.name}"`
-        : card.dish !== undefined
-          ? `dish "${card.dish.name}" (${card.dish.dishId})`
-          : card.workout !== undefined
-            ? `workout "${card.workout.title}" on ${card.workout.date} (${card.workout.workoutId})`
-            : card.routine !== undefined
-              ? `routine "${card.routine.name}" (${card.routine.routineId})`
-              : card.kind;
+  const what = describe(card);
   return `${card.action} ${what}${card.undoneAt === undefined ? '' : ', undone by the user'}`;
 }
