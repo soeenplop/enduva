@@ -46,6 +46,7 @@ export const STANDARD_EFFORT_DISTANCES: Readonly<Record<EnduranceSport, readonly
     { category: 'best_400m', distanceM: 400 },
     { category: 'best_1000m', distanceM: 1_000 },
   ],
+  other: [],
 };
 
 /**
@@ -72,6 +73,7 @@ export const PERSONAL_RECORD_CATEGORY_ORDER: readonly PersonalRecordCategory[] =
   'highest_elevation_gain',
 ];
 
+/** Sports with personal records; `other` mixes unrelated sports (padel, HIIT …), so it has none. */
 const SPORT_ORDER: readonly EnduranceSport[] = ['run', 'ride', 'hike', 'swim_pool', 'swim_open_water'];
 
 /**

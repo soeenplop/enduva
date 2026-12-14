@@ -25,6 +25,7 @@ export const METHOD_ORDER: Readonly<Record<LoadSport, readonly LoadMethod[]>> = 
   ride: ['hrtss', 'srpe_if'],
   swim_pool: ['stss', 'hrtss', 'srpe_if'],
   swim_open_water: ['stss', 'hrtss', 'srpe_if'],
+  other: ['hrtss', 'srpe_if'],
   strength: ['srpe_if'],
 };
 
@@ -34,7 +35,7 @@ function byMethod(method: LoadMethod, session: LoadSession, thresholds: Threshol
     case 'hrtss':
       return hrTss({ ...session, durationS: session.movingTimeS ?? durationS }, thresholds);
     case 'rtss':
-      return sport === 'strength' ? null : rTss({ ...session, sport }, thresholds);
+      return sport === 'strength' || sport === 'other' ? null : rTss({ ...session, sport }, thresholds);
     case 'stss':
       return session.distanceM === undefined ? null : sTss(session.distanceM, durationS, thresholds);
     case 'srpe_if':
