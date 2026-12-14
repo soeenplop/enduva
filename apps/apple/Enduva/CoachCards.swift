@@ -85,9 +85,11 @@ struct CoachChangeCard: View {
 
     private var footer: some View {
         HStack(spacing: 16) {
-            Button(openTitle, action: open)
-                .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
-                .accessibilityIdentifier("coach.card.open")
+            if canOpen {
+                Button(openTitle, action: open)
+                    .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                    .accessibilityIdentifier("coach.card.open")
+            }
             Spacer()
             if card.undoneAt == nil {
                 if undoing {
@@ -99,6 +101,12 @@ struct CoachChangeCard: View {
                 }
             }
         }
+    }
+
+    /// A meal opens its diary day, which is always there.
+    private var canOpen: Bool {
+        if case .meal = card.content { return true }
+        return !card.isGone
     }
 
     private var openTitle: LocalizedStringKey {

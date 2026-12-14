@@ -1,9 +1,11 @@
 // What the routine and workout tools share (#86 phase 2, ADR-0011): the exercises and sets as the model gives them.
 // A change of the exercises is the complete new list. Entries that are there already are named by their index
 // (`existing`) and keep everything the model doesn't give, also what it never sees (notes, completion times), like the
-// ingredients of a recipe.
+// ingredients of a recipe. Removing one is explicit: an entry that is neither kept nor named for removal refuses the
+// call, so a list written anew can't silently replace rows. `revision` ties the indexes to what the model read.
 import type { WorkoutSetKind } from '@enduva/contracts';
 import { workoutSetKinds } from '@enduva/contracts';
+import { createHash } from 'node:crypto';
 import * as z from 'zod';
 
 import { exerciseNames } from '../../exercises/read.js';
@@ -11,6 +13,15 @@ import { type ToolContext, ToolInputError } from './tool.js';
 
 const MAX_EXERCISES = 30;
 const MAX_SETS = 20;
+
+const removals = (what: string) =>
+  z
+    .array(z.int().min(0))
+    .max(200)
+    .optional()
+    .describe(`Indexes of the ${what} to remove; each one it has now is either kept by \`existing\` or named here`);
+export const removeExercises = removals('exercises');
+export const revision = z.string().max(64).optional().describe('From the read that gave the indexes');
 
 const value = (max: number) => z.number().min(0).max(max).nullable().optional();
 const reps = z.int().min(0).max(1000).nullable().optional();
@@ -50,6 +61,7 @@ export const exerciseList = <S extends z.ZodType, F extends z.ZodRawShape>(set: 
           .max(MAX_SETS)
           .optional()
           .describe('The complete new list of sets, in order; leave it out to keep those of an `existing` exercise'),
+        removeSets: removals('sets'),
       }),
     )
     .min(1)
@@ -78,16 +90,60 @@ export function existing<T>(current: readonly T[], index: number, used: Set<numb
   return entry;
 }
 
-/** The new list of sets: each `existing` one with the changes given, and `count` new ones of the others. */
-export function mergeSets<T>(input: readonly SetInput[], current: readonly T[]): Merged<T>[] {
+/** Refuses a list that leaves out a current entry without naming it in `remove`, or names one it keeps. */
+export function checkRemoved(
+  current: readonly unknown[],
+  used: ReadonlySet<number>,
+  remove: readonly number[] = [],
+  what: 'exercise' | 'set',
+): void {
+  const field = what === 'set' ? 'removeSets' : 'removeExercises';
+  for (const index of remove) {
+    if (index >= current.length) throw new ToolInputError(`No ${what} at index ${index}`);
+    if (used.has(index)) throw new ToolInputError(`The ${what} at index ${index} is both kept and in ${field}`);
+  }
+  const lost = current.findIndex((_, index) => !used.has(index) && !remove.includes(index));
+  if (lost >= 0)
+    throw new ToolInputError(
+      `The ${what} at index ${lost} is missing: keep it with \`existing: ${lost}\` (other fields change it), or name it in ${field} if the user wants it gone`,
+    );
+}
+
+/** The state the indexes of a workout's or routine's exercises refer to. */
+export const revisionOf = (rows: readonly { readonly id: string; readonly version: number }[]) =>
+  createHash('sha256')
+    .update(rows.map((row) => `${row.id}:${row.version}`).join(','))
+    .digest('hex')
+    .slice(0, 12);
+
+/** Refuses indexes of another state than the current one: a device may have changed it since the model read it. */
+export function checkRevision(given: string | undefined, current: string): void {
+  if (given !== current)
+    throw new ToolInputError('Read it again and give its `revision`: the exercises changed or were not read');
+}
+
+/**
+ * The new list of sets: each `existing` one with the changes given, and `count` new ones of the others. Without a list,
+ * the current ones but those to remove.
+ */
+export function mergeSets<T>(
+  list: readonly SetInput[] | undefined,
+  current: readonly T[],
+  remove?: readonly number[],
+): Merged<T>[] {
   const used = new Set<number>();
-  return input.flatMap(({ existing: index, count = 1, ...fields }): Merged<T>[] => {
+  const input: readonly SetInput[] =
+    list ?? current.flatMap((_, index) => (remove?.includes(index) === true ? [] : [{ existing: index }]));
+  const merged = input.flatMap(({ existing: index, count = 1, ...fields }): Merged<T>[] => {
     const given = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
     if (index !== undefined) return [{ base: existing(current, index, used, 'set'), given }];
     if (given['reps'] == null && given['durationS'] == null && given['distanceM'] == null)
       throw new ToolInputError('A new set needs reps, durationS or distanceM');
     return Array.from({ length: count }, () => ({ base: undefined, given: { kind: 'normal', ...given } }));
   });
+  checkRemoved(current, used, remove, 'set');
+  if (merged.length === 0) throw new ToolInputError('An exercise needs a set; remove the exercise instead');
+  return merged;
 }
 
 /** Refuses exercise ids that aren't in the library or the user's custom exercises. */

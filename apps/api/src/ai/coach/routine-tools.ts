@@ -9,7 +9,19 @@ import { changeSummary } from './cards.js';
 import { changedRow } from './changes.js';
 import { id } from './results.js';
 import { routineCard } from './strength-cards.js';
-import { checkExercises, existing, exerciseList, mergeSets, repsMax, setFields } from './strength-input.js';
+import {
+  checkExercises,
+  checkRemoved,
+  checkRevision,
+  existing,
+  exerciseList,
+  mergeSets,
+  removeExercises,
+  repsMax,
+  revision,
+  revisionOf,
+  setFields,
+} from './strength-input.js';
 import { routineView } from './strength-tools.js';
 import { type CoachTool, defineTool, type ToolContext, ToolInputError } from './tool.js';
 import { createRow, deleteRow, lockRow, replaceRow } from './writes.js';
@@ -31,10 +43,11 @@ async function exercisesOf(
   ctx: ToolContext,
   input: z.output<typeof exercises>,
   current: readonly RoutineExercise[] = [],
+  remove?: readonly number[],
 ): Promise<RoutineExercise[]> {
   await checkExercises(ctx, input);
   const used = new Set<number>();
-  return input.map((item) => {
+  const result = input.map((item) => {
     const base = item.existing === undefined ? undefined : existing(current, item.existing, used, 'exercise');
     const exerciseId = item.exerciseId ?? base?.exerciseId;
     if (exerciseId === undefined || (base === undefined && item.sets === undefined))
@@ -46,13 +59,15 @@ async function exercisesOf(
       restS: item.restS === undefined ? (base?.restS ?? null) : item.restS,
       notes: base?.notes ?? null,
       sets:
-        item.sets === undefined
+        item.sets === undefined && item.removeSets === undefined
           ? base!.sets
-          : mergeSets(item.sets, base?.sets ?? []).map(
+          : mergeSets(item.sets, base?.sets ?? [], item.removeSets).map(
               ({ base: set, given }) => ({ ...unset, ...set, ...given }) as RoutineTargetSet,
             ),
     };
   });
+  checkRemoved(current, used, remove, 'exercise');
+  return result;
 }
 
 const createRoutine = defineTool({
@@ -74,11 +89,12 @@ const createRoutine = defineTool({
 const updateRoutine = defineTool({
   name: 'update_routine',
   description:
-    'Changes a routine: its name, or its exercises, their order, rest and target sets. For the exercises, read it with get_routine first and give the complete new list: keep exercises and sets by their index, what isn’t listed is removed.',
-  input: z.object({ id, name: name.optional(), exercises: exercises.optional() }),
+    'Changes a routine: its name, or its exercises, their order, rest and target sets. For the exercises, read it with get_routine first and give the complete list with its `revision`: every exercise and set it has now stays by its index (`existing`, with the fields to change), or is named in removeExercises or removeSets.',
+  input: z.object({ id, name: name.optional(), exercises: exercises.optional(), removeExercises, revision }),
   run: async (ctx, input) => {
     if (input.name === undefined && input.exercises === undefined) throw new ToolInputError('Nothing to change');
     const before = await lockRow(ctx, routineEntity, input.id);
+    if (input.exercises !== undefined) checkRevision(input.revision, revisionOf([before]));
     const { id: _id, version: _version, ...routine } = resource<Routine>(routineEntity, before);
     if (input.exercises !== undefined && (await routineView(ctx, routine.exercises)).truncated)
       throw new ToolInputError('This routine is too long to change its exercises here; the user can do it in the app');
@@ -86,7 +102,9 @@ const updateRoutine = defineTool({
       ...routine,
       name: input.name ?? routine.name,
       exercises:
-        input.exercises === undefined ? routine.exercises : await exercisesOf(ctx, input.exercises, routine.exercises),
+        input.exercises === undefined
+          ? routine.exercises
+          : await exercisesOf(ctx, input.exercises, routine.exercises, input.removeExercises),
     });
     const card = await routineCard(ctx, 'updated', resource<Routine>(routineEntity, row));
     ctx.change({ card, rows: [changedRow('routine', row, before)] });

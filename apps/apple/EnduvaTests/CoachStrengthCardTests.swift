@@ -41,4 +41,15 @@ import Testing
             }
         }
     }
+
+    /// Like on the web: a removed object has no link, and undoing a deletion brings it back.
+    @Test func knowsWhetherTheObjectStillExists() {
+        let routine = CoachCard.Content.routine(CoachRoutineCard(routineId: UUID(), name: "Push", exercises: []))
+        let gone = { (action: CoachCard.Action, undoneAt: Date?) in
+            CoachCard(id: UUID(), action: action, undoneAt: undoneAt, content: routine).isGone
+        }
+        #expect(!gone(.created, nil) && gone(.created, .now))
+        #expect(gone(.deleted, nil) && !gone(.deleted, .now))
+        #expect(!gone(.updated, nil) && !gone(.updated, .now))
+    }
 }

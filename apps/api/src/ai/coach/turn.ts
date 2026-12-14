@@ -168,7 +168,8 @@ async function converse(
   const context = {
     today: turn.today,
     timeZone: turn.timeZone,
-    quota: deps.quota,
+    // The turn's calls are only recorded at its end.
+    quota: deps.quota - turn.steps,
     locale: turn.locale,
     catalog: deps.catalog,
     storage: deps.storage,

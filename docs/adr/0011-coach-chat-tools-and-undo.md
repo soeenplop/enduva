@@ -81,8 +81,9 @@ tools of the strength and endurance phases.
 - They write the same synced entities with the same checks and follow-ups as a device's push: versions, training load,
   plan completion and the queued analysis. Personal records are derived on read. Only finished workouts can be read or
   changed, never a running one.
-- A changed list of exercises is given complete, keeping exercises and sets by their index (like a recipe's
-  ingredients). `get_workout` with `forUpdate` and `get_routine` return the indexes. Kept ones keep what the model
+- A changed list of exercises is given complete, with the `revision` it was read at, keeping exercises and sets by their
+  index. One that is neither kept nor named for removal refuses the call, so a list written anew can't silently drop
+  what the model doesn't see. `get_workout` with `forUpdate` and `get_routine` return the indexes. Kept ones keep what the model
   doesn't see: notes, superset groups, completion times. A list too long to send complete can't be edited in the chat.
 - What the user didn't say is estimated and reported to the model as `assumed`: a workout earlier than today starts at
   18:00, one today has just ended, and it takes 3 minutes per set (10 to 180). Logged workouts look like ones logged on

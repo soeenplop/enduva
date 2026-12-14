@@ -182,6 +182,8 @@ describe.skipIf(auth === undefined)('coach strength tools (e2e, local Supabase)'
     ]);
     return id;
   }
+  const revisionOf = async (user: Session, id: string): Promise<string> =>
+    (await call(user, 'get_workout', { id, forUpdate: true })).result.revision;
   /** A workout's content, without the versions a write bumps. */
   const content = (w: Workout) => JSON.parse(JSON.stringify(w, (key, v) => (key === 'version' ? undefined : v)));
 
@@ -271,6 +273,8 @@ describe.skipIf(auth === undefined)('coach strength tools (e2e, local Supabase)'
     // Bench: the second working set was 85 kg, plus one more; the squats are dropped. And it was a day earlier.
     const { card } = await call(user, 'update_workout', {
       id,
+      revision: view.result.revision,
+      removeExercises: [1],
       date: addDays(yesterday, -1),
       exercises: [
         {
@@ -309,13 +313,48 @@ describe.skipIf(auth === undefined)('coach strength tools (e2e, local Supabase)'
     expect((await load(id))!.date).toBe(yesterday);
   });
 
+  it('refuses a list that silently drops or rewrites rows, or that refers to an older state', async () => {
+    const user = await newUser();
+    const id = await phoneWorkout(user);
+    const before = await workout(user, id);
+    const revision = await revisionOf(user, id);
+    const kept = { existing: 1 };
+    for (const [input, error] of [
+      // The visible sets written as new ones, and the exercise itself.
+      [
+        { revision, exercises: [{ existing: 0, sets: [{ reps: 5, weightKg: 85 }] }, kept] },
+        /set at index 0 is missing/,
+      ],
+      [{ revision, exercises: [{ exerciseId: bench, sets: [{ reps: 5 }] }, kept] }, /exercise at index 0 is missing/],
+      [{ revision, exercises: [{ existing: 0 }, kept], removeExercises: [1] }, /both kept and/],
+      [{ exercises: [{ existing: 0 }, kept] }, /Read it again/],
+    ] as const)
+      expect((await call(user, 'update_workout', { id, ...input })).result.error).toMatch(error);
+
+    const { id: setId, version, ...set } = before.exercises[0]!.sets[0]!;
+    await push(user, [
+      {
+        entity: 'workout_set',
+        id: setId,
+        baseVersion: version,
+        payload: { ...set, workoutExerciseId: before.exercises[0]!.id, completedAt: null },
+      },
+    ]);
+    const stale = await call(user, 'update_workout', { id, revision, exercises: [{ existing: 0 }, kept] });
+    expect(stale.result.error).toMatch(/Read it again/);
+    // The set left open isn't on the card, like in the volume.
+    const { card } = await call(user, 'update_workout', { id, title: 'Brust' });
+    expect(card.workout!.exercises[0]!.sets).toMatchObject([{ count: 2, kind: 'normal' }]);
+  });
+
   it('refuses an undo as a whole after an edit of one set, or when a set was added to what it created', async () => {
     const user = await newUser();
     const id = await phoneWorkout(user);
     const { card } = await call(user, 'update_workout', {
       id,
       title: 'Brust',
-      exercises: [{ existing: 0, sets: [{ existing: 1, weightKg: 90 }] }, { existing: 1 }],
+      revision: await revisionOf(user, id),
+      exercises: [{ existing: 0, sets: [{ existing: 1, weightKg: 90 }], removeSets: [0, 2] }, { existing: 1 }],
     });
     const changed = await workout(user, id);
     const { id: setId, version, ...set } = changed.exercises[0]!.sets[0]!;
@@ -387,6 +426,14 @@ describe.skipIf(auth === undefined)('coach strength tools (e2e, local Supabase)'
     expect(content(await workout(user, id))).toEqual(content(before));
     expect(await completion()).toEqual({ status: 'done', workout: id });
     expect(await records(user, bench)).toMatchObject({ max_weight: 80 });
+    // A session the user unlinked stays open when a deletion is undone.
+    await admin.execute(
+      sql`update app.planned_sessions set status = 'planned', completed_workout_id = null, completion_source = null
+          where user_id = ${user.userId}`,
+    );
+    const again = await call(user, 'delete_workout', { id });
+    expect((await undo(user, again.card)).status).toBe(200);
+    expect(await completion()).toEqual({ status: 'planned', workout: null });
     // The older change is at its recorded state again.
     expect((await undo(user, logged.card)).status).toBe(200);
     expect(await status(user, `/v1/workouts/${id}`)).toBe(404);
@@ -451,8 +498,10 @@ describe.skipIf(auth === undefined)('coach strength tools (e2e, local Supabase)'
         ],
       });
     const before = res.body as Routine;
+    const { revision } = (await call(user, 'get_routine', { id: before.id })).result;
     const changed = await call(user, 'update_routine', {
       id: before.id,
+      revision,
       exercises: [{ existing: 1 }, { existing: 0, restS: 150, sets: [{ existing: 0, weightKg: 82.5 }, { reps: 6 }] }],
     });
     expect(changed.card).toMatchObject({ action: 'updated', routine: { exercises: [{}, { restS: 150 }] } });

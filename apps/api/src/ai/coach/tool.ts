@@ -31,6 +31,8 @@ export interface ChangedRow {
   readonly before: { readonly data: Record<string, unknown>; readonly deleted: boolean } | null;
   readonly from: number | null;
   readonly version: number;
+  /** A workout the write took off the plan session it completed: the undo matches it again. */
+  readonly unlinked?: true;
 }
 
 /** A card as a tool makes it; the change's id is added when it is stored. */
@@ -54,7 +56,7 @@ export interface ToolContext {
   readonly storage: Storage | undefined;
   /** Whether the turn runs with the AI nutrition consent; without it, no nutrition data may reach the model. */
   readonly nutrition: boolean;
-  /** The user's daily AI quota, for the analysis a finished workout queues. */
+  /** What the daily AI quota leaves besides this turn's model calls, for the analysis a finished workout queues. */
   readonly quota: number;
   /** Records a write's change. */
   readonly change: (change: CoachChange) => void;

@@ -113,14 +113,14 @@ export async function undoChange(tx: Transaction, id: string, quota?: number): P
   if (change.undone_at !== null) return cardOf(change);
 
   // Check every row before touching any: all or nothing. A purged row can't be restored either.
-  const workouts: SyncRow[] = [];
+  const workouts: string[] = [];
   for (const row of change.rows) {
     const { rows: found } = await tx.execute<{ row: SyncRow }>(
       sql`select to_jsonb(t) as row from ${tableOf(ENTITIES[row.entity])} t where t.id = ${row.id} for update`,
     );
     const current = found[0]?.row;
     if (current === undefined || current.version !== row.version) throw new ProblemException('coach_change_conflict');
-    if (row.entity === 'workout') workouts.push(current);
+    if (row.entity === 'workout') workouts.push(current.id);
   }
   // Last write first, so a row a change touched twice ends at its first `before`.
   const restored = new Map<string, { row: ChangedRow; after: SyncRow }>();
@@ -130,7 +130,10 @@ export async function undoChange(tx: Transaction, id: string, quota?: number): P
   await checkDishes(tx, change.rows);
   await checkWorkouts(tx, change.rows);
   for (const { row, after } of restored.values()) await moveOn(tx, id, row, after.version);
-  for (const undone of workouts) await refreshWorkout(tx, undone, restored.get(`workout:${undone.id}`)!.after, quota);
+  for (const id of workouts) {
+    const unlinked = change.rows.some((row) => row.entity === 'workout' && row.unlinked === true);
+    await refreshWorkout(tx, restored.get(`workout:${id}`)!.after, unlinked, quota);
+  }
 
   const { rows: done } = await tx.execute<{ undone_at: string }>(
     sql`update app.coach_changes set undone_at = now() where id = ${id}
@@ -170,13 +173,12 @@ async function checkWorkouts(tx: Transaction, rows: readonly ChangedRow[]): Prom
 }
 
 /**
- * Brings what is derived from a restored workout in line: load, analysis and plan completion. One that is back, or on
- * its old day again, may complete a session of the plan anew, since the change took it off the one it completed.
+ * Brings what is derived from a restored workout in line: load, analysis and plan completion. One the change took off
+ * the plan session it completed (`unlinked`) may complete a session anew.
  */
-async function refreshWorkout(tx: Transaction, undone: SyncRow, row: SyncRow, quota?: number): Promise<void> {
+async function refreshWorkout(tx: Transaction, row: SyncRow, unlinked: boolean, quota?: number): Promise<void> {
   await afterWorkoutWrite(tx, row, quota);
-  if (row.deleted_at === null && (undone.deleted_at !== null || undone['started_at'] !== row['started_at']))
-    await refreshCompletion(tx, { kind: 'workout', id: row.id }, true);
+  if (row.deleted_at === null && unlinked) await refreshCompletion(tx, { kind: 'workout', id: row.id }, true);
 }
 
 /**

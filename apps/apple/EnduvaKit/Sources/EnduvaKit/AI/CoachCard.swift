@@ -170,6 +170,9 @@ public struct CoachCard: Equatable, Sendable, Identifiable {
     public var undoneAt: Date?
     public var content: Content
 
+    /// The object no longer exists: a deletion, or a creation that was undone. Undoing a deletion brings it back.
+    public var isGone: Bool { undoneAt == nil ? action == .deleted : action == .created }
+
     public init(id: UUID, action: Action, undoneAt: Date? = nil, content: Content) {
         self.id = id
         self.action = action

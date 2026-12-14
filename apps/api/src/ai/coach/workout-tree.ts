@@ -7,6 +7,7 @@ import { workoutEntity, workoutExerciseEntity, workoutSetEntity } from '../../st
 import { resource } from '../../strength/synced-resource.js';
 import type { SyncEntity, SyncRow } from '../../sync/entity.js';
 import { bounded, withoutNulls } from './results.js';
+import { revisionOf } from './strength-input.js';
 import { type ToolContext, ToolInputError } from './tool.js';
 
 /** A row and its payload. */
@@ -61,6 +62,10 @@ export async function loadWorkout(ctx: ToolContext, id: string): Promise<Workout
   };
 }
 
+/** The state of the exercises and sets, which the indexes refer to. */
+export const treeRevision = (tree: WorkoutTree) =>
+  revisionOf(tree.exercises.flatMap((e) => [e.row, ...e.sets.map((s) => s.row)]));
+
 /** The exercises and all their sets with the indexes a change names them by. Never notes or times. */
 export async function editableWorkout(ctx: ToolContext, tree: WorkoutTree) {
   const names = await exerciseNames(
@@ -81,5 +86,5 @@ export async function editableWorkout(ctx: ToolContext, tree: WorkoutTree) {
     })),
     tree.exercises.length,
   );
-  return { exercises: items, truncated };
+  return { revision: treeRevision(tree), exercises: items, truncated };
 }

@@ -14,6 +14,7 @@ import { round } from '../context/round.js';
 import { workoutVolumes } from '../context/strength.js';
 import { STORED_WORKOUT_COLUMNS, STORED_WORKOUT_JOIN, type StoredWorkout, workoutBlocks } from '../context/workout.js';
 import { bounded, date, id, withoutNulls } from './results.js';
+import { revisionOf } from './strength-input.js';
 import { type CoachTool, defineTool, type ToolContext, ToolInputError } from './tool.js';
 import { editableWorkout, loadWorkout } from './workout-tree.js';
 
@@ -71,7 +72,7 @@ const listWorkouts = defineTool({
 const getWorkout = defineTool({
   name: 'get_workout',
   description:
-    'One strength workout with its exercises: the working sets (kg, reps, seconds, RPE, reps in reserve), volume, top weight and estimated 1RM in kg, rest in seconds, the records it beat (newRecords), and the latest earlier workouts with the same exercise (previous; daysAgo counts back from this workout). With forUpdate, instead just its exercises and every set, also warm-ups, with the indexes update_workout takes.',
+    'One strength workout with its exercises: the working sets (kg, reps, seconds, RPE, reps in reserve), volume, top weight and estimated 1RM in kg, rest in seconds, the records it beat (newRecords), and the latest earlier workouts with the same exercise (previous; daysAgo counts back from this workout). With forUpdate, instead just its exercises and every set, also warm-ups, with the indexes and the `revision` update_workout takes.',
   input: z.object({ id, forUpdate: z.boolean().optional().describe('Before changing its exercises or sets') }),
   run: async (ctx, input) => {
     if (input.forUpdate === true) {
@@ -296,12 +297,17 @@ export async function routineView(ctx: ToolContext, exercises: readonly RoutineE
 const getRoutine = defineTool({
   name: 'get_routine',
   description:
-    'One routine with its exercises in order: rest in seconds (restS) and the target sets (reps or reps–repsMax, weightKg, durationS, distanceM, RPE; a field that isn’t set is left out), with the indexes update_routine takes. A null name is a deleted exercise.',
+    'One routine with its exercises in order: rest in seconds (restS) and the target sets (reps or reps–repsMax, weightKg, durationS, distanceM, RPE; a field that isn’t set is left out), with the indexes and the `revision` update_routine takes. A null name is a deleted exercise.',
   input: z.object({ id }),
   run: async (ctx, input) => {
     const routine = (await routines(ctx)).find((r) => r.id === input.id);
     if (routine === undefined) throw new ToolInputError('No such routine');
-    return { id: routine.id, name: routine.name, ...(await routineView(ctx, routine.exercises)) };
+    return {
+      id: routine.id,
+      name: routine.name,
+      revision: revisionOf([routine]),
+      ...(await routineView(ctx, routine.exercises)),
+    };
   },
 });
 

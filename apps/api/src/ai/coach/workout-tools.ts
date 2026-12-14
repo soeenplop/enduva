@@ -12,7 +12,18 @@ import { changeSummary } from './cards.js';
 import { changedRow } from './changes.js';
 import { date, id } from './results.js';
 import { workoutCard } from './strength-cards.js';
-import { checkExercises, existing, exerciseList, mergeSets, rir, setFields } from './strength-input.js';
+import {
+  checkExercises,
+  checkRemoved,
+  checkRevision,
+  existing,
+  exerciseList,
+  mergeSets,
+  removeExercises,
+  revision,
+  rir,
+  setFields,
+} from './strength-input.js';
 import {
   type ChangedEntity,
   type ChangedRow,
@@ -21,7 +32,7 @@ import {
   type ToolContext,
   ToolInputError,
 } from './tool.js';
-import { editableWorkout, type ExerciseNode, loadWorkout, type Node } from './workout-tree.js';
+import { editableWorkout, type ExerciseNode, loadWorkout, type Node, treeRevision } from './workout-tree.js';
 import { createRow, deleteRow, replaceRow } from './writes.js';
 
 /** Without a start time or duration from the user: the evening, and minutes per set. */
@@ -106,6 +117,7 @@ async function writeExercises(
   workout: { readonly id: string; readonly endedAt: string; readonly shift: number },
   input: z.output<typeof exercises>,
   current: readonly ExerciseNode[] = [],
+  remove?: readonly number[],
 ): Promise<void> {
   await checkExercises(ctx, input);
   const moved = (completedAt: string | null) =>
@@ -126,7 +138,8 @@ async function writeExercises(
     else throw new ToolInputError('Each exercise needs `existing`, or `exerciseId` and `sets`');
 
     const before = base?.sets ?? [];
-    const sets = mergeSets(item.sets ?? before.map((_, index) => ({ existing: index })), before);
+    // An exercise logged without sets stays one.
+    const sets = before.length === 0 && item.sets === undefined ? [] : mergeSets(item.sets, before, item.removeSets);
     for (const [order, { base: set, given }] of sets.entries()) {
       if (set === undefined)
         await record.create('workout_set', {
@@ -145,12 +158,27 @@ async function writeExercises(
     }
     for (const set of before) if (!sets.some((s) => s.base === set)) await record.remove('workout_set', set);
   }
+  checkRemoved(current, used, remove, 'exercise');
   for (const [index, exercise] of current.entries()) if (!used.has(index)) await removeExercise(record, exercise);
 }
 
 async function removeExercise(record: Recorder, exercise: ExerciseNode): Promise<void> {
   for (const set of exercise.sets) await record.remove('workout_set', set);
   await record.remove('workout_exercise', exercise);
+}
+
+/**
+ * The effects of a changed or deleted workout. Marks its row if that took it off the plan session it completed, so only
+ * then an undo looks for one again: a session the user unlinked themselves stays open.
+ */
+async function settle(ctx: ToolContext, row: SyncRow, rows: readonly ChangedRow[]): Promise<readonly ChangedRow[]> {
+  const linked = async () =>
+    (await ctx.tx.execute(sql`select from app.planned_sessions where completed_workout_id = ${row.id}`)).rows.length >
+    0;
+  const before = await linked();
+  await afterWorkoutWrite(ctx.tx, row, ctx.quota);
+  if (!before || (await linked())) return rows;
+  return rows.map((r) => (r.entity === 'workout' ? { ...r, unlinked: true as const } : r));
 }
 
 const logWorkout = defineTool({
@@ -208,7 +236,7 @@ const logWorkout = defineTool({
 const updateWorkout = defineTool({
   name: 'update_workout',
   description:
-    'Corrects a finished workout: its title, day, start time, duration, session RPE, or its exercises and sets. For the exercises, read it with get_workout and forUpdate first and give the complete new list: keep exercises and sets by their index, what isn’t listed is removed.',
+    'Corrects a finished workout: its title, day, start time, duration, session RPE, or its exercises and sets. For the exercises, read it with get_workout and forUpdate first and give the complete list with its `revision`: every exercise and set it has now stays by its index (`existing`, with the fields to change), or is named in removeExercises or removeSets. To correct one set, change it by its index; never write it as a new one.',
   input: z.object({
     id,
     title: title.optional(),
@@ -217,10 +245,14 @@ const updateWorkout = defineTool({
     durationMin: durationMin.optional(),
     rpe: rpe.nullable().optional(),
     exercises: exercises.optional(),
+    removeExercises,
+    revision,
   }),
   run: async (ctx, input) => {
     await ctx.tx.execute(sql`select app.sync_begin()`);
     const tree = await loadWorkout(ctx, input.id);
+    if (input.exercises !== undefined) checkRevision(input.revision, treeRevision(tree));
+    else if (input.removeExercises !== undefined) throw new ToolInputError('Give the list of exercises that stay');
     const { data } = tree.workout;
     const record = recorder(ctx);
 
@@ -251,11 +283,12 @@ const updateWorkout = defineTool({
         { id: input.id, endedAt: iso(startedAt + shift + duration), shift },
         input.exercises ?? tree.exercises.map((_, index) => ({ existing: index })),
         tree.exercises,
+        input.removeExercises,
       );
     if (record.rows.length === 0) throw new ToolInputError('Nothing to change');
-    if (row !== tree.workout.row) await afterWorkoutWrite(ctx.tx, row, ctx.quota);
+    const rows = row === tree.workout.row ? record.rows : await settle(ctx, row, record.rows);
     const card = await workoutCard(ctx, 'updated', input.id);
-    ctx.change({ card, rows: record.rows });
+    ctx.change({ card, rows });
     return changeSummary(card);
   },
 });
@@ -271,8 +304,7 @@ const deleteWorkout = defineTool({
     const record = recorder(ctx);
     for (const exercise of tree.exercises) await removeExercise(record, exercise);
     const row = await record.remove('workout', tree.workout);
-    await afterWorkoutWrite(ctx.tx, row, ctx.quota);
-    ctx.change({ card, rows: record.rows });
+    ctx.change({ card, rows: await settle(ctx, row, record.rows) });
     return changeSummary(card);
   },
 });

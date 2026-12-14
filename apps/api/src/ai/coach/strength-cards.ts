@@ -32,7 +32,7 @@ const setOf = (
   distanceM: set.distanceM,
 });
 
-/** The card of a live, finished workout. */
+/** The card of a live, finished workout: what was done, so without sets left open, like its volume. */
 export async function workoutCard(ctx: ToolContext, action: CardAction, workoutId: string): Promise<CardBody> {
   const { workout, date, exercises } = await loadWorkout(ctx, workoutId);
   const names = await exerciseNames(
@@ -50,10 +50,11 @@ export async function workoutCard(ctx: ToolContext, action: CardAction, workoutI
       durationMin: round((Date.parse(workout.data.endedAt!) - Date.parse(workout.data.startedAt)) / 60_000, 0)!,
       volumeKg: (await workoutVolumes(ctx.tx, [workoutId])).get(workoutId)!.volumeKg,
       rpe: workout.data.rpe,
-      exercises: exercises.map((e) => ({
-        name: names.get(e.data.exerciseId) ?? null,
-        sets: grouped(e.sets.map((s) => setOf(s.data))),
-      })),
+      exercises: exercises.flatMap((e) => {
+        const done = e.sets.filter((s) => s.data.completedAt !== null);
+        if (done.length === 0) return [];
+        return [{ name: names.get(e.data.exerciseId) ?? null, sets: grouped(done.map((s) => setOf(s.data))) }];
+      }),
     },
   };
 }
