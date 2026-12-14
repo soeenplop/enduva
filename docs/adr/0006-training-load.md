@@ -79,7 +79,21 @@ first estimate. The chosen method is stored with every value.
 | `hike` | `hrtss`, `rtss`, `srpe_if` (walking pace understates steep climbs even after grading) |
 | `ride` | `hrtss`, `srpe_if` (no power in scope; speed depends on terrain, wind and bike) |
 | `swim_pool`, `swim_open_water` | `stss`, `hrtss`, `srpe_if` (wrist HR in water is sparse and unreliable) |
+| `other` | `hrtss`, `srpe_if` (no pace method: padel, tennis, HIIT … have no meaningful pace) |
 | `strength` | `srpe_if` |
+
+### Other sports (`other`, issue #645)
+
+HealthKit workouts that are not a run, ride, hike/walk, swim or strength session are imported as the activity sport
+`other`, with the concrete HealthKit type as the subtype, a stable lowercase slug (`padel`, `tennis`, `hiit`,
+`soccer`, `climbing` …; an unmapped type is `other`). HealthKit has no padel type, so a workout whose brand or source
+app name contains "padel" is `padel` whatever its type. Their load is hrTSS from the heart rate (stream, else the
+average as an estimate), then sRPE; pace methods never apply, and they have no personal records, pace or splits.
+`traditionalStrengthTraining` and `functionalStrengthTraining` stay out: strength sessions are Enduva workouts with
+their own `workout_load` (below), so nothing counts twice. Workouts an earlier app version skipped are imported once by
+a versioned backfill on the device (`HealthKitImportState.workoutTypesVersion`), which rescans HealthKit for the added
+types only and adopts an activity the server already has for the same HealthKit id. Their loads then reach
+`daily_training_load` through the normal recompute request of each import.
 
 ### Strength sessions (`workout_load`, task 2.12)
 
