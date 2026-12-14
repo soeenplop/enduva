@@ -1,13 +1,13 @@
 import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
-import { healthDataVisible } from '../sync/entity.js';
+import { hasActiveConsent } from '../consent/consent.js';
 
 type Hit = { source: string; ref: string; name: string; score: number };
 
 /** Read only identifiers in the user's RLS context. Never send diary data to the catalog. */
 export async function foodPreferences(tx: Transaction) {
   const weights = new Map<string, number>();
-  if (!(await healthDataVisible(tx))) return weights;
+  if (!(await hasActiveConsent(tx, 'health_data'))) return weights;
   const { rows } = await tx.execute<{ source: string; ref: string; favourite: boolean }>(sql`
     (select food_source as source, food_ref as ref, true as favourite from app.favourite_foods
      where deleted_at is null and food_source in ('off','bls'))
@@ -24,7 +24,7 @@ export async function foodPreferences(tx: Transaction) {
 
 /** Preserve catalog order on ties. A personal boost cannot displace an exact name. */
 export function rankFoods<T extends Hit>(hits: T[], text: string, weights: ReadonlyMap<string, number>, limit: number) {
-  if (!weights.size) return hits.slice(0, limit);
+  if (!hits.some((hit) => weights.has(hit.source + ':' + hit.ref))) return hits.slice(0, limit);
   const score = (hit: T) => Number(hit.score) + (weights.get(hit.source + ':' + hit.ref) ?? 0);
   const exact = (hit: T) => Number(hit.name.trim().toLowerCase().replace(/\s+/g, ' ') === text);
   return hits.toSorted((a, b) => exact(b) - exact(a) || score(b) - score(a)).slice(0, limit);

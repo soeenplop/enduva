@@ -579,6 +579,14 @@ describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres
         .set('authorization', bearer)
         .send({ granted: true, consentVersion: consentVersions.health_data, source: 'web' });
       expect(consent.status).toBe(200);
+      expect(
+        (
+          await http(app)
+            .put('/v1/me/consents/health_data')
+            .set('authorization', 'Bearer ' + user.accessToken)
+            .send({ granted: true, consentVersion: consentVersions.health_data, source: 'web' })
+        ).status,
+      ).toBe(200);
       const logged = await http(app)
         .post('/v1/diary/entries')
         .set('authorization', bearer)
@@ -598,6 +606,23 @@ describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres
       expect(logged.status).toBe(201);
       expect(await first()).toBe('2999100000511');
       expect((await search('rankingprobe'))[0]).toBe('2999100000504');
+      expect(
+        (
+          await http(app)
+            .put('/v1/me/consents/health_data')
+            .set('authorization', bearer)
+            .send({ granted: false, source: 'web' })
+        ).status,
+      ).toBe(200);
+      expect(await first()).toBe('2999100000504');
+      expect(
+        (
+          await http(app)
+            .put('/v1/me/consents/health_data')
+            .set('authorization', bearer)
+            .send({ granted: true, consentVersion: consentVersions.health_data, source: 'web' })
+        ).status,
+      ).toBe(200);
       const favourite = await http(app)
         .post('/v1/favourite-foods')
         .set('authorization', bearer)

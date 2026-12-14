@@ -2,7 +2,6 @@ import type { Food, FoodNutrients, FoodSource, FoodSummary } from '@enduva/contr
 import { FOOD_ATTRIBUTIONS } from '@enduva/contracts';
 import type { Database } from '@enduva/db';
 import { type SQL, sql } from 'drizzle-orm';
-import { rankFoods } from './ranking.js';
 import { presentation } from './presentation.js';
 
 // The food catalog's datasets (task 3.1, docs/plan/02-architecture.md → Food data pipeline). Each dataset keeps its
@@ -295,16 +294,9 @@ const hitOf = (row: SearchRow) => ({
 });
 
 /** Searches every dataset and ranks the hits as one list. */
-export async function searchFoods(
-  tx: CatalogQuery,
-  term: SearchTerm,
-  locale: SQL,
-  limit: number,
-  weights: ReadonlyMap<string, number> = new Map(),
-) {
-  const candidates = await searchRows(tx, catalogSearches(term, locale), weights.size ? OFF_CANDIDATES : limit);
-  const rows = rankFoods(candidates, term.text, weights, limit);
-  // Enrich only the final page. The scored queries used for AI matching keep their narrow shape.
+export async function searchFoods(tx: CatalogQuery, term: SearchTerm, locale: SQL) {
+  // Always enrich the same public candidates, before any personal data is read.
+  const rows = await searchRows(tx, catalogSearches(term, locale), OFF_CANDIDATES);
   const codes = rows.filter((r) => r.source === 'off').map((r) => r.ref);
   const details = new Map<string, { quantity: string | null; display: Record<string, string> | null }>();
   if (codes.length) {
@@ -335,7 +327,7 @@ export async function searchFoods(
     for (const food of foods.rows) portions.set(food.code, food);
   }
   // Without `extra` queries every hit is from a catalog dataset.
-  return rows.map((row): FoodSummary => {
+  return rows.map((row): FoodSummary & { score: number } => {
     const detail = details.get(row.ref);
     const portion = portions.get(row.ref);
     const units: Record<string, string> =
@@ -345,6 +337,7 @@ export async function searchFoods(
     const unit = portion?.unit && units[portion.unit];
     return {
       ...hitOf(row),
+      score: Number(row.score),
       source: row.source as FoodSource,
       ...(portion?.note ? { designation: portion.note } : {}),
       ...(unit && portion?.grams ? { quantity: `1 ${unit} · ${portion.grams} g` } : {}),
