@@ -534,7 +534,7 @@ describe('runtime role grants', () => {
       'enduva_api INSERT medication_periods(custom_substance, dose_amount, dose_unit, effect, effect_value, end_date, frequency, start_date, substance, user_id)',
       'enduva_api INSERT nutrition_goals(active_energy_share, active_energy_window_days, activity_level, activity_source, fat_share, goal, pace_kg_per_week, protein_g_per_kg, user_id)',
       'enduva_api INSERT overall_analyses(status, user_id)',
-      'enduva_api INSERT planned_sessions(date, kind, notes, plan_id, routine_id, sort_order, sport, targets, title, user_id)',
+      'enduva_api INSERT planned_sessions(completed_activity_id, completed_workout_id, completion_source, date, id, kind, notes, original_date, plan_id, routine_id, sort_order, sport, status, targets, title, user_id)',
       'enduva_api INSERT privacy_zones(center_lat, center_lng, label, radius_m, user_id)',
       'enduva_api INSERT profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, onboarding_completed_at, sex, time_zone, user_id)',
       'enduva_api INSERT recipes(id, ingredients, name, servings, total_grams, user_id)',
@@ -542,7 +542,7 @@ describe('runtime role grants', () => {
       'enduva_api INSERT routines(exercises, folder_id, id, name, notes, sort_order, user_id)',
       'enduva_api INSERT sync_mutations(base_version, entity, entity_id, mutation_id, op, reason, result_version, status, user_id)',
       'enduva_api INSERT training_load_recompute(from_date, requested_at, user_id)',
-      'enduva_api INSERT training_plans(ai_model, ai_prompt, end_date, focus, goal, name, source, start_date, user_id)',
+      'enduva_api INSERT training_plans(ai_model, ai_prompt, end_date, focus, goal, id, name, source, start_date, status, user_id)',
       'enduva_api INSERT user_settings(health_sync, notification_prefs, theme, user_id, week_start)',
       'enduva_api INSERT user_thresholds(css_mps, hr_max, hr_rest, lthr, source, threshold_speed_mps, user_id, valid_from)',
       'enduva_api INSERT vo2max_estimates(activity_id, activity_version, computed_at, method, user_id, value)',
@@ -644,7 +644,7 @@ describe('runtime role grants', () => {
       'enduva_api UPDATE hevy_routines(hevy_updated_at, routine_id, routine_version)',
       'enduva_api UPDATE medication_periods(custom_substance, dose_amount, dose_unit, effect, effect_value, end_date, frequency, start_date, substance)',
       'enduva_api UPDATE nutrition_goals(active_energy_share, active_energy_window_days, activity_level, activity_source, fat_share, goal, pace_kg_per_week, protein_g_per_kg)',
-      'enduva_api UPDATE planned_sessions(completed_activity_id, completed_workout_id, completion_source, date, notes, original_date, routine_id, sort_order, sport, status, targets, title)',
+      'enduva_api UPDATE planned_sessions(completed_activity_id, completed_workout_id, completion_source, date, kind, notes, original_date, routine_id, sort_order, sport, status, targets, title)',
       'enduva_api UPDATE privacy_zones(center_lat, center_lng, label, radius_m)',
       'enduva_api UPDATE profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, locale_set_at, onboarding_completed_at, sex, time_zone)',
       'enduva_api UPDATE recipes(deleted_at, ingredients, name, servings, total_grams)',
@@ -815,10 +815,11 @@ describe('runtime role grants', () => {
             and has_column_privilege(r.role, c.oid, att.attnum, p.privilege)
             and (att.attname in ('role', 'version', 'change_seq', 'created_at', 'updated_at', 'granted_at', 'last_seq', 'seq_xact')
                  -- Synced tables take client-generated ids (ADR-0004), and so does an AI recognition (its id makes a
-                 -- retried create idempotent, task 3.8d); every other id is the database's.
+                 -- retried create idempotent, task 3.8d). The undo of a coach change puts a deleted plan or session back
+                 -- under its id (#86). Every other id is the database's.
                  or (att.attname = 'id' and not (p.privilege = 'INSERT' and (exists (
                        select from pg_attribute s where s.attrelid = c.oid and s.attname = 'change_seq')
-                       or (c.relname = 'ai_recognitions' and r.role = 'enduva_api'))))
+                       or (c.relname in ('ai_recognitions', 'training_plans', 'planned_sessions') and r.role = 'enduva_api'))))
                  or (p.privilege = 'UPDATE' and att.attname = 'user_id')
                  or (p.privilege = 'INSERT' and att.attname = 'revoked_at')
                  or (c.relname = 'entitlements' and r.role = 'enduva_api'))

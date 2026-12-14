@@ -806,6 +806,13 @@
       "when": 1797185870488,
       "tag": "20261213181750_coach_chat_security",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1797207789565,
+      "tag": "20261214002309_coach_plan_writes",
+      "breakpoints": true
     }
   ]
 }
