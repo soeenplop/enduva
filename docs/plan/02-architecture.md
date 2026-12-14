@@ -257,6 +257,8 @@ apps/api/src/ai/
 
 ## Food data pipeline
 
+With active health-data consent, interactive food search reorders up to 200 catalog candidates before pagination. Exact displayed names come first. Favourites receive a 0.75 point boost and foods from the latest 50 catalog entries dated today or in the previous 30 days receive 0.4 points. The boosts do not stack. Only the API combines these identifiers with catalog matches. The dedicated catalog receives no diary data, and AI matching keeps its existing scoring.
+
 The food catalog is a **collective database of separately maintained datasets**. Each source keeps its own tables and licence, and search composes them at query time:
 
 | Dataset | Tables | Licence & obligations | Import |

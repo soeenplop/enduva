@@ -2,6 +2,7 @@ import type { Food, FoodNutrients, FoodSource, FoodSummary } from '@enduva/contr
 import { FOOD_ATTRIBUTIONS } from '@enduva/contracts';
 import type { Database } from '@enduva/db';
 import { type SQL, sql } from 'drizzle-orm';
+import { rankFoods } from './ranking.js';
 import { presentation } from './presentation.js';
 
 // The food catalog's datasets (task 3.1, docs/plan/02-architecture.md → Food data pipeline). Each dataset keeps its
@@ -294,8 +295,15 @@ const hitOf = (row: SearchRow) => ({
 });
 
 /** Searches every dataset and ranks the hits as one list. */
-export async function searchFoods(tx: CatalogQuery, term: SearchTerm, locale: SQL, limit: number) {
-  const rows = await searchRows(tx, catalogSearches(term, locale), limit);
+export async function searchFoods(
+  tx: CatalogQuery,
+  term: SearchTerm,
+  locale: SQL,
+  limit: number,
+  weights: ReadonlyMap<string, number> = new Map(),
+) {
+  const candidates = await searchRows(tx, catalogSearches(term, locale), weights.size ? OFF_CANDIDATES : limit);
+  const rows = rankFoods(candidates, term.text, weights, limit);
   // Enrich only the final page. The scored queries used for AI matching keep their narrow shape.
   const codes = rows.filter((r) => r.source === 'off').map((r) => r.ref);
   const details = new Map<string, { quantity: string | null; display: Record<string, string> | null }>();

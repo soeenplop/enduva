@@ -19,6 +19,7 @@ import { FOOD_CATALOG_DATABASE } from './catalog-database.js';
 import { FOOD_DATASETS, findOffProduct, searchFoods, searchTermOf } from './datasets.js';
 import { OFF_PRODUCTS, type OffProducts, OffRateLimitedError, OffUnavailableError } from './off-api.js';
 
+import { foodPreferences } from './ranking.js';
 import { barcodeDisplay } from './presentation.js';
 
 const DEFAULT_LIMIT = 20;
@@ -58,7 +59,20 @@ export class FoodsController {
     const parsed = FoodSearchQuery.safeParse(query);
     if (!parsed.success) throw new ProblemException('bad_request');
     const { q, locale, limit = DEFAULT_LIMIT } = parsed.data;
-    const items = await this.read(claims, locale, (tx, names) => searchFoods(tx, searchTermOf(q), names, limit));
+    const term = searchTermOf(q);
+    const catalog = this.catalog;
+    let items: FoodSearchResult['items'];
+    if (catalog) {
+      const { names, weights } = await withRequestUser(this.db, claims, async (tx) => ({
+        names: await catalogLocale(tx, locale),
+        weights: await foodPreferences(tx),
+      }));
+      items = await catalog.transaction((tx) => searchFoods(tx, term, names, limit, weights));
+    } else {
+      items = await withRequestUser(this.db, claims, async (tx) =>
+        searchFoods(tx, term, localeOf(locale), limit, await foodPreferences(tx)),
+      );
+    }
     const sources = [...new Set(items.map((item) => item.source))];
     return { items, attributions: sources.map((source) => FOOD_ATTRIBUTIONS[source]) };
   }
