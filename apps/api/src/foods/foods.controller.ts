@@ -19,6 +19,7 @@ import { FOOD_CATALOG_DATABASE } from './catalog-database.js';
 import { FOOD_DATASETS, findOffProduct, searchFoods, searchTermOf } from './datasets.js';
 import { OFF_PRODUCTS, type OffProducts, OffRateLimitedError, OffUnavailableError } from './off-api.js';
 
+import { foodPreferences, rankFoods } from './ranking.js';
 import { barcodeDisplay } from './presentation.js';
 
 const DEFAULT_LIMIT = 20;
@@ -69,7 +70,10 @@ export class FoodsController {
         ).rows[0]!.prefs,
     );
     const term = { ...searchTermOf(q), preferences };
-    const items = await this.read(claims, locale, (tx, names) => searchFoods(tx, term, names, limit));
+    const candidates = await this.read(claims, locale, (tx, names) => searchFoods(tx, term, names));
+    const items = await withRequestUser(this.db, claims, async (tx) =>
+      rankFoods(candidates, term.text, await foodPreferences(tx), limit).map(({ score: _score, ...food }) => food),
+    );
     const sources = [...new Set(items.map((item) => item.source))];
     return { items, attributions: sources.map((source) => FOOD_ATTRIBUTIONS[source]) };
   }
