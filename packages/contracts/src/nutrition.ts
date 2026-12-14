@@ -16,7 +16,7 @@ export type NutritionActivityLevel = z.output<typeof NutritionActivityLevel>;
 export const NutritionActivitySource = z.enum(['estimate', 'measure']).meta({
   id: 'NutritionActivitySource',
   description:
-    'Where the activity energy comes from: `estimate` from `activityLevel` (exercise included, workouts don’t change the target), `measure` from the all-day active energy Apple Health recorded: BMR plus `activeEnergyShare` of its average over `activeEnergyWindowDays`',
+    'Where the activity energy comes from: `estimate` from `activityLevel` (exercise included, workouts don’t change the target), `measure` from the all-day active energy Apple Health recorded: resting energy (BMR fallback) plus `activeEnergyShare` of its average over `activeEnergyWindowDays`',
 });
 export type NutritionActivitySource = z.output<typeof NutritionActivitySource>;
 
@@ -101,13 +101,25 @@ export const DailyActiveEnergyUpload = z
   .strictObject({
     days: z
       .array(
-        z.strictObject({
-          date: z.iso
-            .date()
-            .refine((date) => date >= MIN_ACTIVE_ENERGY_DATE && date <= tomorrowUtc(), 'from 2000-01-01 to tomorrow')
-            .meta({ description: 'The local day on the device, from 2000-01-01 to tomorrow (UTC)' }),
-          kcal: z.number().min(0).max(MAX_DAILY_ACTIVE_KCAL),
-        }),
+        z
+          .strictObject({
+            date: z.iso
+              .date()
+              .refine((date) => date >= MIN_ACTIVE_ENERGY_DATE && date <= tomorrowUtc(), 'from 2000-01-01 to tomorrow')
+              .meta({ description: 'The local day on the device, from 2000-01-01 to tomorrow (UTC)' }),
+            kcal: z.number().min(0).max(MAX_DAILY_ACTIVE_KCAL).optional(),
+            clearResting: z.boolean().optional(),
+            restingKcal: z.number().positive().max(20000).optional().meta({
+              description:
+                'Resting energy for a completed local day with full HealthKit coverage. Omit when unavailable.',
+            }),
+          })
+          .refine(
+            (d) =>
+              (d.kcal !== undefined || d.restingKcal !== undefined || d.clearResting === true) &&
+              !(d.clearResting && d.restingKcal !== undefined),
+            'Provide a total or explicitly clear resting energy',
+          ),
       )
       .min(1)
       .max(31)
@@ -216,9 +228,13 @@ export const DailyNutritionTarget = z
         'What the active medication period’s effect changed in `totalKcal`, after the minimum intake; 0 without one',
     }),
     bmrKcal: z.int(),
+    restingKcal: z.int().optional().meta({
+      description:
+        'Mean Apple Health resting energy from available complete days in the preceding week, when used instead of BMR.',
+    }),
     tdeeKcal: z.int().meta({
       description:
-        'BMR plus the activity energy: estimated from the activity level, or the credited measured active energy (BMR × 1.2 when no day of the window has data)',
+        'Estimated from BMR and activity level, or resting energy (BMR fallback) plus credited activity. Without activity data the measured mode uses the resting basis × 1.2.',
     }),
     baseKcal: z.int().optional().meta({
       deprecated: true,
@@ -254,7 +270,9 @@ export const MeasuredActiveEnergy = z
     todayKcal: z.int().nullable().meta({ description: 'The running total of the target’s day; null without data' }),
     averageKcal: z.int().nullable().meta({ description: 'Average per day over the window; null when no day has data' }),
     share: z.number().meta({ description: 'The goal’s credit share, 0–1' }),
-    creditedKcal: z.int().meta({ description: 'The part of the average added to BMR; 0 when no day has data' }),
+    creditedKcal: z
+      .int()
+      .meta({ description: 'The part of the average added to the resting basis; 0 when no day has data' }),
   })
   .meta({ id: 'MeasuredActiveEnergy' });
 export type MeasuredActiveEnergy = z.output<typeof MeasuredActiveEnergy>;

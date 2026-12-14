@@ -24,13 +24,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enduva liest deine Trainings, GPS-Strecken, Herzfrequenz, Schwimmdaten und dein Gewicht aus Apple Health, um dein Ausdauertraining zu importieren und deine Ernährungsziele aktuell zu halten."
+            "value" : "Enduva liest deine Trainings, GPS-Strecken, Herzfrequenz, Schwimmdaten, Gewicht, Ruheenergie und Aktivenergie aus Apple Health, um dein Ausdauertraining zu importieren und deine Ernährungsziele aktuell zu halten."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enduva reads your workouts, routes, heart rate, swimming data and weight from Apple Health to import your endurance training and keep your nutrition targets current."
+            "value" : "Enduva reads your workouts, routes, heart rate, swimming data, weight, resting energy and active energy from Apple Health to import your endurance training and keep your nutrition targets current."
           }
         }
       }

@@ -28,7 +28,7 @@ export async function activeEnergyContext(
 ): Promise<ActiveEnergyWindow[] | undefined> {
   if (!(await hasActiveConsent(tx, 'ai_nutrition'))) return undefined;
   const { rows } = await tx.execute<{ days: number; measured: number; avg: number | null }>(
-    sql`select d.days, count(e.day)::int as measured, avg(e.kcal)::float8 as avg
+    sql`select d.days, count(e.kcal)::int as measured, avg(e.kcal)::float8 as avg
         from (values ${sql.join(
           ACTIVE_ENERGY_DAYS.map((d) => sql`(${d}::int)`),
           sql`, `,

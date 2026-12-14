@@ -34,6 +34,6 @@ describe('measuredActivityText', () => {
 
   it('explains the fallback without any data', () => {
     const none = { ...active, todayKcal: null, averageKcal: null, daysWithData: 0, creditedKcal: 0 };
-    expect(measuredActivityText(none, true)).toContain('basal metabolic rate × 1.2');
+    expect(measuredActivityText(none, true)).toContain('factor of 1.2');
   });
 });

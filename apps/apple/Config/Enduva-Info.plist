@@ -18,7 +18,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Enduva reads your workouts, routes, heart rate, swimming data and weight from Apple Health to import your endurance training and keep your nutrition targets current.</string>
+	<string>Enduva reads your workouts, routes, heart rate, swimming data, weight, resting energy and active energy from Apple Health to import your endurance training and keep your nutrition targets current.</string>
 	<!-- Required by App Store Connect whenever the HealthKit entitlement is present. Enduva saves workouts it records (watch, phase 2) and the diary's nutrition, water and weight (3.7b). -->
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Enduva saves workouts you record with Enduva, and the food, water and weight you log, to Apple Health so they count toward your rings and stay in one place.</string>

@@ -165,7 +165,7 @@ export interface MeasuredActiveEnergy {
   readonly daysWithData: number;
   /** Average active kcal per day over the window; null when no day has data. */
   readonly averageKcal: number | null;
-  /** The share of the average added to BMR; 0 when no day has data (the target then uses BMR × 1.2). */
+  /** The share added to the resting basis, or zero when no day has data. */
   readonly creditedKcal: number;
 }
 
@@ -196,7 +196,7 @@ export function measuredActiveEnergy(
 
 export interface DailyTarget extends MacroTargets {
   readonly bmrKcal: number;
-  /** BMR plus the activity energy: estimated (BMR × activity factor) or measured (BMR + credited active energy). */
+  /** Estimated BMR × activity factor, or the resting basis plus credited active energy. */
   readonly tdeeKcal: number;
   /** For `measure` only. */
   readonly activeEnergy?: MeasuredActiveEnergy;
@@ -247,9 +247,9 @@ export function activeMedicationPeriod<T extends MedicationPeriodSpan>(
 }
 
 /**
- * Daily target. With `estimate` the TDEE is BMR × the activity level's factor. With `measure` it is BMR plus the
+ * Daily target. With `estimate` the TDEE is BMR × the activity level's factor. With `measure` it is resting energy (BMR fallback) plus the
  * credited share of the average active energy over the window (`activeEnergyKcal`: today first, see
- * `measuredActiveEnergy`), or BMR × 1.2 when no day of the window has data. Then the goal delta, the floor and the
+ * `measuredActiveEnergy`), or that basis × 1.2 when no day of the window has data. Then the goal delta, the floor and the
  * medication effect active on the day apply; the floor holds after the medication adjustment as well.
  */
 export function dailyTarget(
@@ -257,11 +257,14 @@ export function dailyTarget(
   goal: NutritionGoal,
   activeEnergyKcal: readonly (number | null)[] = [],
   medication: MedicationEffect = { kind: 'none' },
+  restingKcal?: number,
 ): DailyTarget {
   const bmrKcal = basalMetabolicRate(body);
   let tdeeKcal: number;
   let activeEnergy: MeasuredActiveEnergy | undefined;
   if (goal.activitySource === 'measure') {
+    // Resting energy replaces the measured baseline only. Keep the existing BMR safety floor.
+    const basis = restingKcal ?? bmrKcal;
     activeEnergy = measuredActiveEnergy(
       activeEnergyKcal,
       goal.activeEnergyWindowDays ?? ACTIVE_ENERGY_WINDOW_DAYS.default,
@@ -269,8 +272,8 @@ export function dailyTarget(
     );
     tdeeKcal =
       activeEnergy.averageKcal === null
-        ? totalDailyEnergyExpenditure(bmrKcal, MEASURE_FALLBACK_FACTOR)
-        : bmrKcal + activeEnergy.creditedKcal;
+        ? totalDailyEnergyExpenditure(basis, MEASURE_FALLBACK_FACTOR)
+        : basis + activeEnergy.creditedKcal;
   } else {
     tdeeKcal = totalDailyEnergyExpenditure(bmrKcal, ACTIVITY_FACTORS[goal.activityLevel]);
   }

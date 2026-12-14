@@ -5226,13 +5226,47 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für diesen Zeitraum gibt es noch keine Aktivkalorien aus Apple Health, daher geht das Ziel von einem sitzenden Tag aus (Grundumsatz × 1,2)."
+            "value" : "Für diesen Zeitraum gibt es noch keine Aktivkalorien aus Apple Health, daher geht das Ziel von einem sitzenden Tag aus (Faktor 1,2)."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No active calories from Apple Health for this period yet, so the target assumes a sedentary day (basal metabolic rate × 1.2)."
+            "value" : "No active calories from Apple Health for this period yet, so the target assumes a sedentary day (factor of 1.2)."
+          }
+        }
+      }
+    },
+    "nutrition.targets.resting %@" : {
+      "comment" : "Daily energy basis in kcal.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health meldet im Schnitt %@ kcal Ruheenergie pro Tag (vollständige Tage der letzten 7 Tage)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health reports an average of %@ kcal resting energy per day (complete days in the last 7 days)."
+          }
+        }
+      }
+    },
+    "nutrition.targets.basal %@" : {
+      "comment" : "Daily energy basis in kcal.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine vollständige Ruheenergie verfügbar. Berechneter Grundumsatz %@ kcal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No complete resting energy data available. Calculated basal metabolic rate %@ kcal."
           }
         }
       }
