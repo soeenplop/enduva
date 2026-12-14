@@ -10468,7 +10468,7 @@ extension Components {
                 case createdAt
             }
         }
-        /// An overview of an object the coach created, changed or removed, as the change left it. Links: `meal` to the diary day, the others to the object
+        /// An overview of an object the coach created, changed or removed, as the change left it. Links: `meal` to the diary day, `plan` and `sessions` to the plan calendar, the others to the object
         ///
         /// - Remark: Generated from `#/components/schemas/CoachCard`.
         public struct CoachCard: Codable, Hashable, Sendable {
@@ -10476,7 +10476,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/CoachCard/id`.
             public var id: Swift.String
-            /// Which payload is set: `meal`, `recipe`, `dish`, `workout` or `routine` for now; more kinds follow. Skip a card of a kind you don’t know
+            /// Which payload is set: `meal`, `recipe`, `dish`, `workout`, `routine`, `plan`, `sessions` or `activity`; more kinds may follow. Skip a card of a kind you don’t know
             ///
             /// - Remark: Generated from `#/components/schemas/CoachCard/kind`.
             public var kind: Swift.String
@@ -10498,11 +10498,17 @@ extension Components {
             public var workout: Components.Schemas.CoachWorkoutCard?
             /// - Remark: Generated from `#/components/schemas/CoachCard/routine`.
             public var routine: Components.Schemas.CoachRoutineCard?
+            /// - Remark: Generated from `#/components/schemas/CoachCard/plan`.
+            public var plan: Components.Schemas.CoachPlanCard?
+            /// - Remark: Generated from `#/components/schemas/CoachCard/sessions`.
+            public var sessions: Components.Schemas.CoachSessionsCard?
+            /// - Remark: Generated from `#/components/schemas/CoachCard/activity`.
+            public var activity: Components.Schemas.CoachActivityCard?
             /// Creates a new `CoachCard`.
             ///
             /// - Parameters:
             ///   - id: The change’s id: undo it with `POST /v1/ai/coach/changes/{id}/undo`
-            ///   - kind: Which payload is set: `meal`, `recipe`, `dish`, `workout` or `routine` for now; more kinds follow. Skip a card of a kind you don’t know
+            ///   - kind: Which payload is set: `meal`, `recipe`, `dish`, `workout`, `routine`, `plan`, `sessions` or `activity`; more kinds may follow. Skip a card of a kind you don’t know
             ///   - action: `created`, `updated` or `deleted`
             ///   - undoneAt: Set once the change was undone
             ///   - meal:
@@ -10510,6 +10516,9 @@ extension Components {
             ///   - dish:
             ///   - workout:
             ///   - routine:
+            ///   - plan:
+            ///   - sessions:
+            ///   - activity:
             public init(
                 id: Swift.String,
                 kind: Swift.String,
@@ -10519,7 +10528,10 @@ extension Components {
                 recipe: Components.Schemas.CoachRecipeCard? = nil,
                 dish: Components.Schemas.CoachDishCard? = nil,
                 workout: Components.Schemas.CoachWorkoutCard? = nil,
-                routine: Components.Schemas.CoachRoutineCard? = nil
+                routine: Components.Schemas.CoachRoutineCard? = nil,
+                plan: Components.Schemas.CoachPlanCard? = nil,
+                sessions: Components.Schemas.CoachSessionsCard? = nil,
+                activity: Components.Schemas.CoachActivityCard? = nil
             ) {
                 self.id = id
                 self.kind = kind
@@ -10530,6 +10542,9 @@ extension Components {
                 self.dish = dish
                 self.workout = workout
                 self.routine = routine
+                self.plan = plan
+                self.sessions = sessions
+                self.activity = activity
             }
             public enum CodingKeys: String, CodingKey {
                 case id
@@ -10541,6 +10556,9 @@ extension Components {
                 case dish
                 case workout
                 case routine
+                case plan
+                case sessions
+                case activity
             }
         }
         /// A meal of the diary, as the change left it
@@ -11152,6 +11170,301 @@ extension Components {
                 case durationS
                 case distanceM
                 case repsMax
+            }
+        }
+        /// A training plan
+        ///
+        /// - Remark: Generated from `#/components/schemas/CoachPlanCard`.
+        public struct CoachPlanCard: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CoachPlanCard/planId`.
+            public var planId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachPlanCard/name`.
+            public var name: Swift.String
+            /// `active`, `completed` or `archived`
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachPlanCard/status`.
+            public var status: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachPlanCard/startDate`.
+            public var startDate: Swift.String
+            /// The last day, inclusive
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachPlanCard/endDate`.
+            public var endDate: Swift.String
+            /// Its training sessions, rest days not counted
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachPlanCard/sessionCount`.
+            public var sessionCount: Swift.Int
+            /// The weeks that have training, counted from the plan’s start
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachPlanCard/weeks`.
+            public var weeks: [Components.Schemas.CoachPlanWeek]
+            /// The training sessions by day, for a short plan; empty for a longer one: show the weeks
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachPlanCard/sessions`.
+            public var sessions: [Components.Schemas.CoachPlanSession]
+            /// Creates a new `CoachPlanCard`.
+            ///
+            /// - Parameters:
+            ///   - planId:
+            ///   - name:
+            ///   - status: `active`, `completed` or `archived`
+            ///   - startDate:
+            ///   - endDate: The last day, inclusive
+            ///   - sessionCount: Its training sessions, rest days not counted
+            ///   - weeks: The weeks that have training, counted from the plan’s start
+            ///   - sessions: The training sessions by day, for a short plan; empty for a longer one: show the weeks
+            public init(
+                planId: Swift.String,
+                name: Swift.String,
+                status: Swift.String,
+                startDate: Swift.String,
+                endDate: Swift.String,
+                sessionCount: Swift.Int,
+                weeks: [Components.Schemas.CoachPlanWeek],
+                sessions: [Components.Schemas.CoachPlanSession]
+            ) {
+                self.planId = planId
+                self.name = name
+                self.status = status
+                self.startDate = startDate
+                self.endDate = endDate
+                self.sessionCount = sessionCount
+                self.weeks = weeks
+                self.sessions = sessions
+            }
+            public enum CodingKeys: String, CodingKey {
+                case planId
+                case name
+                case status
+                case startDate
+                case endDate
+                case sessionCount
+                case weeks
+                case sessions
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CoachPlanWeek`.
+        public struct CoachPlanWeek: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CoachPlanWeek/startDate`.
+            public var startDate: Swift.String
+            /// Training sessions in these seven days
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachPlanWeek/sessions`.
+            public var sessions: Swift.Int
+            /// Their planned time together
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachPlanWeek/durationS`.
+            public var durationS: Swift.Double
+            /// Creates a new `CoachPlanWeek`.
+            ///
+            /// - Parameters:
+            ///   - startDate:
+            ///   - sessions: Training sessions in these seven days
+            ///   - durationS: Their planned time together
+            public init(
+                startDate: Swift.String,
+                sessions: Swift.Int,
+                durationS: Swift.Double
+            ) {
+                self.startDate = startDate
+                self.sessions = sessions
+                self.durationS = durationS
+            }
+            public enum CodingKeys: String, CodingKey {
+                case startDate
+                case sessions
+                case durationS
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CoachPlanSession`.
+        public struct CoachPlanSession: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CoachPlanSession/sessionId`.
+            public var sessionId: Swift.String
+            /// The day it is planned for, after the change
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachPlanSession/date`.
+            public var date: Swift.String
+            /// The day it was planned for before this change moved it
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachPlanSession/movedFrom`.
+            public var movedFrom: Swift.String?
+            /// `endurance`, `strength` or `rest`
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachPlanSession/kind`.
+            public var kind: Swift.String
+            /// The sport of an endurance session
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachPlanSession/sport`.
+            public var sport: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/CoachPlanSession/title`.
+            public var title: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/CoachPlanSession/durationS`.
+            public var durationS: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/CoachPlanSession/distanceM`.
+            public var distanceM: Swift.Double?
+            /// Target heart-rate zone, 1–5
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachPlanSession/zone`.
+            public var zone: Swift.Double?
+            /// `planned`, `moved`, `done` or `skipped`
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachPlanSession/status`.
+            public var status: Swift.String
+            /// What this change did to it: `added`, `changed` or `removed`
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachPlanSession/change`.
+            public var change: Swift.String
+            /// Creates a new `CoachPlanSession`.
+            ///
+            /// - Parameters:
+            ///   - sessionId:
+            ///   - date: The day it is planned for, after the change
+            ///   - movedFrom: The day it was planned for before this change moved it
+            ///   - kind: `endurance`, `strength` or `rest`
+            ///   - sport: The sport of an endurance session
+            ///   - title:
+            ///   - durationS:
+            ///   - distanceM:
+            ///   - zone: Target heart-rate zone, 1–5
+            ///   - status: `planned`, `moved`, `done` or `skipped`
+            ///   - change: What this change did to it: `added`, `changed` or `removed`
+            public init(
+                sessionId: Swift.String,
+                date: Swift.String,
+                movedFrom: Swift.String? = nil,
+                kind: Swift.String,
+                sport: Swift.String? = nil,
+                title: Swift.String? = nil,
+                durationS: Swift.Double? = nil,
+                distanceM: Swift.Double? = nil,
+                zone: Swift.Double? = nil,
+                status: Swift.String,
+                change: Swift.String
+            ) {
+                self.sessionId = sessionId
+                self.date = date
+                self.movedFrom = movedFrom
+                self.kind = kind
+                self.sport = sport
+                self.title = title
+                self.durationS = durationS
+                self.distanceM = distanceM
+                self.zone = zone
+                self.status = status
+                self.change = change
+            }
+            public enum CodingKeys: String, CodingKey {
+                case sessionId
+                case date
+                case movedFrom
+                case kind
+                case sport
+                case title
+                case durationS
+                case distanceM
+                case zone
+                case status
+                case change
+            }
+        }
+        /// Sessions of a training plan the change added, changed or removed
+        ///
+        /// - Remark: Generated from `#/components/schemas/CoachSessionsCard`.
+        public struct CoachSessionsCard: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CoachSessionsCard/planId`.
+            public var planId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachSessionsCard/planName`.
+            public var planName: Swift.String
+            /// The changed sessions, by day
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachSessionsCard/sessions`.
+            public var sessions: [Components.Schemas.CoachPlanSession]
+            /// Creates a new `CoachSessionsCard`.
+            ///
+            /// - Parameters:
+            ///   - planId:
+            ///   - planName:
+            ///   - sessions: The changed sessions, by day
+            public init(
+                planId: Swift.String,
+                planName: Swift.String,
+                sessions: [Components.Schemas.CoachPlanSession]
+            ) {
+                self.planId = planId
+                self.planName = planName
+                self.sessions = sessions
+            }
+            public enum CodingKeys: String, CodingKey {
+                case planId
+                case planName
+                case sessions
+            }
+        }
+        /// An endurance activity
+        ///
+        /// - Remark: Generated from `#/components/schemas/CoachActivityCard`.
+        public struct CoachActivityCard: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CoachActivityCard/activityId`.
+            public var activityId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachActivityCard/title`.
+            public var title: Swift.String?
+            /// The local day it started
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachActivityCard/date`.
+            public var date: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CoachActivityCard/sport`.
+            public var sport: Swift.String
+            /// Moving time, or else the elapsed time
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachActivityCard/durationS`.
+            public var durationS: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/CoachActivityCard/distanceM`.
+            public var distanceM: Swift.Double?
+            /// Average speed in m/s: show a pace, for a ride km/h
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachActivityCard/speedMps`.
+            public var speedMps: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/CoachActivityCard/rpe`.
+            public var rpe: Swift.Double?
+            /// Creates a new `CoachActivityCard`.
+            ///
+            /// - Parameters:
+            ///   - activityId:
+            ///   - title:
+            ///   - date: The local day it started
+            ///   - sport:
+            ///   - durationS: Moving time, or else the elapsed time
+            ///   - distanceM:
+            ///   - speedMps: Average speed in m/s: show a pace, for a ride km/h
+            ///   - rpe:
+            public init(
+                activityId: Swift.String,
+                title: Swift.String? = nil,
+                date: Swift.String,
+                sport: Swift.String,
+                durationS: Swift.Double,
+                distanceM: Swift.Double? = nil,
+                speedMps: Swift.Double? = nil,
+                rpe: Swift.Double? = nil
+            ) {
+                self.activityId = activityId
+                self.title = title
+                self.date = date
+                self.sport = sport
+                self.durationS = durationS
+                self.distanceM = distanceM
+                self.speedMps = speedMps
+                self.rpe = rpe
+            }
+            public enum CodingKeys: String, CodingKey {
+                case activityId
+                case title
+                case date
+                case sport
+                case durationS
+                case distanceM
+                case speedMps
+                case rpe
             }
         }
         /// - Remark: Generated from `#/components/schemas/CoachReply`.
