@@ -8,9 +8,9 @@ enum HealthKitOtherSport {
     static let strengthTypes: Set<HKWorkoutActivityType> = [.traditionalStrengthTraining, .functionalStrengthTraining]
 
     /// The subtype of a workout of `type`. HealthKit has no padel type, so padel apps log tennis, racquetball or
-    /// another type: a brand or source name containing "padel" (`label`) wins.
-    static func slug(for type: HKWorkoutActivityType, label: String?) -> String {
-        if let label, label.localizedCaseInsensitiveContains("padel") { return "padel" }
+    /// another type: any of `labels` (the brand and the source app name, each checked) containing "padel" wins.
+    static func slug(for type: HKWorkoutActivityType, labels: [String?]) -> String {
+        if labels.contains(where: { $0?.localizedCaseInsensitiveContains("padel") == true }) { return "padel" }
         return slugs[type] ?? "other"
     }
 

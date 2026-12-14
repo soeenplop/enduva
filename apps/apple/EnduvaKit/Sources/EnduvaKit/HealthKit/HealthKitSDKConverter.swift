@@ -124,8 +124,8 @@ public enum HealthKitSDKConverter {
             return .swimming(location)
         default:
             if HealthKitOtherSport.strengthTypes.contains(activityType) { return .strength }
-            let label = (metadata[HKMetadataKeyWorkoutBrandName] as? String) ?? sourceName
-            return .other(HealthKitOtherSport.slug(for: activityType, label: label))
+            let brand = metadata[HKMetadataKeyWorkoutBrandName] as? String
+            return .other(HealthKitOtherSport.slug(for: activityType, labels: [brand, sourceName]))
         }
     }
 
