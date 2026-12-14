@@ -8040,6 +8040,14 @@ extension Components {
             public var name: Swift.String
             /// - Remark: Generated from `#/components/schemas/FoodSummary/brand`.
             public var brand: Swift.String?
+            /// First-party thumbnail of the Open Food Facts front image.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FoodSummary/imageUrl`.
+            public var imageUrl: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FoodSummary/designation`.
+            public var designation: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FoodSummary/quantity`.
+            public var quantity: Swift.String?
             /// - Remark: Generated from `#/components/schemas/FoodSummary/basis`.
             public var basis: Components.Schemas.FoodBasis
             /// - Remark: Generated from `#/components/schemas/FoodSummary/energyKcal`.
@@ -8058,6 +8066,9 @@ extension Components {
             ///   - locale:
             ///   - name:
             ///   - brand:
+            ///   - imageUrl: First-party thumbnail of the Open Food Facts front image.
+            ///   - designation:
+            ///   - quantity:
             ///   - basis:
             ///   - energyKcal:
             ///   - protein:
@@ -8069,6 +8080,9 @@ extension Components {
                 locale: Components.Schemas.FoodLocale,
                 name: Swift.String,
                 brand: Swift.String? = nil,
+                imageUrl: Swift.String? = nil,
+                designation: Swift.String? = nil,
+                quantity: Swift.String? = nil,
                 basis: Components.Schemas.FoodBasis,
                 energyKcal: Swift.Double? = nil,
                 protein: Swift.Double? = nil,
@@ -8080,6 +8094,9 @@ extension Components {
                 self.locale = locale
                 self.name = name
                 self.brand = brand
+                self.imageUrl = imageUrl
+                self.designation = designation
+                self.quantity = quantity
                 self.basis = basis
                 self.energyKcal = energyKcal
                 self.protein = protein
@@ -8092,6 +8109,9 @@ extension Components {
                 case locale
                 case name
                 case brand
+                case imageUrl
+                case designation
+                case quantity
                 case basis
                 case energyKcal
                 case protein
@@ -8183,6 +8203,12 @@ extension Components {
             public var name: Swift.String
             /// - Remark: Generated from `#/components/schemas/Food/brand`.
             public var brand: Swift.String?
+            /// First-party thumbnail of the Open Food Facts front image.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Food/imageUrl`.
+            public var imageUrl: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Food/designation`.
+            public var designation: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Food/quantity`.
             public var quantity: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Food/note`.
@@ -8203,6 +8229,8 @@ extension Components {
             ///   - locale:
             ///   - name:
             ///   - brand:
+            ///   - imageUrl: First-party thumbnail of the Open Food Facts front image.
+            ///   - designation:
             ///   - quantity:
             ///   - note:
             ///   - basis:
@@ -8215,6 +8243,8 @@ extension Components {
                 locale: Components.Schemas.FoodLocale,
                 name: Swift.String,
                 brand: Swift.String? = nil,
+                imageUrl: Swift.String? = nil,
+                designation: Swift.String? = nil,
                 quantity: Swift.String? = nil,
                 note: Swift.String? = nil,
                 basis: Components.Schemas.FoodBasis,
@@ -8227,6 +8257,8 @@ extension Components {
                 self.locale = locale
                 self.name = name
                 self.brand = brand
+                self.imageUrl = imageUrl
+                self.designation = designation
                 self.quantity = quantity
                 self.note = note
                 self.basis = basis
@@ -8240,6 +8272,8 @@ extension Components {
                 case locale
                 case name
                 case brand
+                case imageUrl
+                case designation
                 case quantity
                 case note
                 case basis

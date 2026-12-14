@@ -7,6 +7,7 @@ import { controlClass, secondaryButton } from '../components/form';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { localDay, QUICK_SERVING_COUNTS } from './diary';
+import { FoodPicture } from './FoodPicture';
 import { foodSearchQuery } from './queries';
 import { Attributions, formatAmount, kcalPer100 } from './ui';
 
@@ -132,12 +133,20 @@ export function FoodResults({
               {row(
                 food,
                 <>
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate font-semibold">{food.name}</span>
-                    {food.brand !== null && <span className="truncate text-small text-muted">{food.brand}</span>}
+                  <FoodPicture name={food.name} imageUrl={food.imageUrl} />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="line-clamp-2 font-semibold">{food.name}</span>
+                    {food.designation && <span className="line-clamp-2 text-small">{food.designation}</span>}
+                    <span className="text-small text-muted">
+                      {[food.source === 'bls' ? 'BLS' : (food.brand ?? 'Open Food Facts'), food.quantity]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
                   </span>
                   {food.energyKcal !== null && (
-                    <span className="shrink-0 text-small text-muted">{kcalPer100(food.energyKcal, food.basis)}</span>
+                    <span className="max-w-28 text-right text-small text-muted">
+                      {kcalPer100(food.energyKcal, food.basis)}
+                    </span>
                   )}
                 </>,
               )}
@@ -145,6 +154,7 @@ export function FoodResults({
           ))}
         </ul>
       )}
+      {items.some((food) => food.imageUrl) && <small className="text-muted">© Open Food Facts · CC BY-SA 3.0</small>}
       <Attributions attributions={result?.attributions ?? []} />
     </section>
   );

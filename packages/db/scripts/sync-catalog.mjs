@@ -37,6 +37,14 @@ export async function ingest(client, source, full) {
     const { rows } = await client.query('select app.off_import_products($1::jsonb, false) as n', [
       JSON.stringify(batch),
     ]);
+    // A replayed delta must not overwrite metadata for a newer product.
+    await client.query(
+      `update app.off_products p set display=d.display
+        from jsonb_to_recordset($1::jsonb) d(code text,display jsonb,last_modified_t double precision)
+        where p.barcode=d.code and p.modified_at is not distinct from to_timestamp(d.last_modified_t)
+          and p.display is distinct from d.display`,
+      [JSON.stringify(batch.map(({ code, display, last_modified_t }) => ({ code, display, last_modified_t })))],
+    );
     written += rows[0].n;
     batch = [];
   }

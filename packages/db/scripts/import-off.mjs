@@ -133,6 +133,16 @@ export function pick(product, countries) {
     if (liquidTags.length > 0) kept.categories_tags = liquidTags;
   }
   kept.code = canonicalBarcode(product.code);
+  // Only keep selected front revisions and short product designations. Never trust upstream URLs.
+  const display = {};
+  for (const locale of new Set(['de', 'en', product.lang])) {
+    if (typeof locale !== 'string' || !/^[a-z]{2}$/.test(locale)) continue;
+    const label = product['generic_name_' + locale] || (product.lang === locale && product.generic_name);
+    if (typeof label === 'string' && label.trim()) display[locale] = label.trim().slice(0, 180);
+    const rev = product.images?.selected?.front?.[locale]?.rev ?? product.images?.['front_' + locale]?.rev;
+    if (/^[0-9]{1,10}$/.test(String(rev))) display['front_' + locale] = String(rev);
+  }
+  if (Object.keys(display).length) kept.display = display;
   kept.nutriments = {};
   for (const key of NUTRIENTS) if (valid(key)) kept.nutriments[key] = nutriments[key];
   const scans = Number(product.unique_scans_n);

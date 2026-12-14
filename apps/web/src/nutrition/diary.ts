@@ -70,6 +70,9 @@ export interface LoggableFood {
   readonly ref: string;
   readonly name: string;
   readonly brand: string | null;
+  readonly imageUrl?: string | undefined;
+  readonly quantity?: string | null;
+  readonly designation?: string | null | undefined;
   readonly basis: FoodBasis;
   readonly nutrients: Partial<Nutrients>;
   readonly servings: readonly { readonly unit: ServingUnit; readonly grams: number }[];
@@ -80,6 +83,9 @@ export const fromCatalog = (food: Food): LoggableFood => ({
   ref: food.ref,
   name: food.name,
   brand: food.brand,
+  quantity: food.quantity,
+  designation: food.designation ?? food.note,
+  imageUrl: food.imageUrl,
   basis: food.basis,
   nutrients: food.nutrients,
   servings: food.servings,

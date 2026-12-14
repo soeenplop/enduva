@@ -1,3 +1,4 @@
+import { FoodPicture } from '../nutrition/FoodPicture';
 import type { DiaryMeal, DiaryRecent, FavouriteFood } from '@enduva/api-client';
 import { DiaryFoodSource, DiaryMeal as DiaryMealSchema } from '@enduva/contracts';
 import { useQuery } from '@tanstack/react-query';
@@ -109,14 +110,22 @@ function LogPage() {
         id="log-title"
         title={food.name}
         subtitle={[
-          food.brand,
+          food.brand ?? (food.source === 'bls' ? 'BLS' : null),
+          food.quantity,
           food.nutrients.energyKcal != null ? kcalPer100(food.nutrients.energyKcal, food.basis) : null,
         ]
-          .filter((part) => part !== null)
+          .filter(Boolean)
           .join(' · ')}
         actions={back}
       />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+        <div className="flex items-center gap-4">
+          <FoodPicture name={food.name} imageUrl={food.imageUrl} large />
+          <div>
+            {food.designation && <p className="font-semibold">{food.designation}</p>}
+            {food.imageUrl && <span className="text-small text-muted">© Open Food Facts · CC BY-SA 3.0</span>}
+          </div>
+        </div>
         {source.data === 'off' && (
           <p className="text-small">
             <BarcodeTextSearch barcode={params.ref} log={{ date, meal }} />

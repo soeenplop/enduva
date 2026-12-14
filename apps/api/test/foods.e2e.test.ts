@@ -157,7 +157,13 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
 
   it('finds Vollkornbrot in German, exact match first, with the BLS attribution', async () => {
     const result = await search('q=Vollkornbrot&locale=de');
-    expect(result.items[0]).toMatchObject({ source: 'bls', ref: 'B101000', locale: 'de', name: 'Vollkornbrot' });
+    expect(result.items[0]).toMatchObject({
+      source: 'bls',
+      ref: 'B101000',
+      locale: 'de',
+      name: 'Vollkornbrot',
+      quantity: '1 Scheibe · 45 g',
+    });
     expect(result.items[0]?.energyKcal).toBeGreaterThan(150);
     expect(result.items.map((item) => item.ref)).toEqual(expect.arrayContaining(['B106000', 'B107300']));
     expect(result.attributions).toEqual([FOOD_ATTRIBUTIONS.bls]);
@@ -241,6 +247,7 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
         ref: '3017620422003',
         name: 'Nutella',
         brand: 'Ferrero',
+        quantity: '400 g e',
         basis: 'g',
         energyKcal: 539,
       });

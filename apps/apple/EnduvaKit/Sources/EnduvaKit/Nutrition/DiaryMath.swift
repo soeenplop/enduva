@@ -185,6 +185,9 @@ public struct LoggableFood: Codable, Sendable, Hashable, Identifiable {
     public let ref: String
     public let name: String
     public let brand: String?
+    public let imageUrl: String?
+    public let quantity: String?
+    public let designation: String?
     public let basis: AmountUnit
     public let nutrients: DiaryNutrients
     public let servings: [Serving]
@@ -193,12 +196,16 @@ public struct LoggableFood: Codable, Sendable, Hashable, Identifiable {
 
     public init(
         source: DiaryFoodSource, ref: String, name: String, brand: String?, basis: AmountUnit,
-        nutrients: DiaryNutrients, servings: [Serving]
+        nutrients: DiaryNutrients, servings: [Serving], imageUrl: String? = nil, quantity: String? = nil,
+        designation: String? = nil
     ) {
         self.source = source
         self.ref = ref
         self.name = name
         self.brand = brand
+        self.imageUrl = imageUrl
+        self.quantity = quantity
+        self.designation = designation
         self.basis = basis
         self.nutrients = nutrients
         self.servings = servings
@@ -208,7 +215,8 @@ public struct LoggableFood: Codable, Sendable, Hashable, Identifiable {
         self.init(
             source: food.source == .bls ? .bls : .off, ref: food.ref, name: food.name, brand: food.brand,
             basis: food.basis == .ml ? .ml : .g, nutrients: DiaryNutrients(food.nutrients),
-            servings: food.servings.map { Serving(unit: $0.unit, grams: $0.grams) })
+            servings: food.servings.map { Serving(unit: $0.unit, grams: $0.grams) }, imageUrl: food.imageUrl,
+            quantity: food.quantity, designation: food.designation ?? food.note)
     }
 
     public init(custom id: UUID, _ food: CustomFoodData) {

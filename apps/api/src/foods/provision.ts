@@ -76,6 +76,8 @@ export async function provisionFoodCatalog({
       await client.query(statements);
       await client.query('insert into catalog_migrations.applied (name) values ($1)', [migration]);
     }
+    // Optional presentation metadata written by the dedicated catalog sync, never by app clients.
+    await client.query('alter table app.off_products add column if not exists display jsonb');
     const { rows } = await client.query<{ password: string; privileges: string }>(
       `select
         format('alter role %I login nosuperuser nocreatedb nocreaterole noreplication nobypassrls password %L',

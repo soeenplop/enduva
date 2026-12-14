@@ -368,3 +368,15 @@ describe('current OFF nutrition exports', () => {
       expect(pick(current(change), DACH)).toBeUndefined();
   });
 });
+
+it('retains the selected front revision and generic name but no raw images or URLs', () => {
+  const selected = pick(
+    product({
+      generic_name_de: '  Spaghettini ',
+      images: { selected: { front: { de: { rev: '381' }, en: { rev: '../bad' } } } },
+    }),
+    DACH,
+  );
+  expect(selected?.product['display']).toEqual({ de: 'Spaghettini', front_de: '381' });
+  expect(selected?.product).not.toHaveProperty('images');
+});
