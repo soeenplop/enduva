@@ -76,10 +76,13 @@ type Row = Readonly<Record<string, unknown>> & {
 
 const ETAG_KIND = 'activity';
 
-/** Average pace per sport, from the stored average speed or else distance over moving (or elapsed) time. */
+/**
+ * Average pace per sport, from the stored average speed or else distance over moving (or elapsed) time. None for a
+ * ride (speed instead) or another sport (padel, HIIT …: a pace means nothing there).
+ */
 function pace(row: Row): ActivitySummary['pace'] {
   const sport = row['sport'] as ActivitySport;
-  if (sport === 'ride') return null;
+  if (sport === 'ride' || sport === 'other') return null;
   const unitM = sport === 'swim_pool' || sport === 'swim_open_water' ? HUNDRED_METRES_M : KILOMETRE_M;
   const distance = row['distance_m'] as number | null;
   const time = (row['moving_time_s'] ?? row['duration_s']) as number;

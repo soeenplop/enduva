@@ -152,7 +152,7 @@ export type StreamSummary = Omit<ActivityStreams, 'updatedAt'> & {
  * distance is the one the splits use, so a GPS-derived distance is bounded too (one linear pass).
  */
 export function withinSplitBound(stream: ActivityStreamFile, sport: ActivitySport): boolean {
-  if (sport === 'swim_pool') return false;
+  if (sport === 'swim_pool' || sport === 'other') return false;
   const distance = cumulativeDistance(stream as ActivityStream);
   if (distance === null || distance.length < 2) return false;
   const splits = Math.ceil((distance.at(-1)! - distance[0]!) / KILOMETRE_M);

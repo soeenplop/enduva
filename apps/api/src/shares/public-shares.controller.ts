@@ -56,7 +56,7 @@ interface RawPublicShare {
 }
 
 function paceOf(raw: RawPublicShare): PublicActivityShare['pace'] {
-  if (raw.sport === 'ride') return null;
+  if (raw.sport === 'ride' || raw.sport === 'other') return null;
   const unitM = raw.sport === 'swim_pool' || raw.sport === 'swim_open_water' ? HUNDRED_METRES_M : KILOMETRE_M;
   const time = raw.movingTimeS ?? raw.durationS;
   const speed = raw.avgSpeedMps ?? (raw.distanceM === null ? null : speedMps(raw.distanceM, time));
