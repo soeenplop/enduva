@@ -115,11 +115,16 @@ reset role;
 
 -- Only shared catalog data. Child translations, servings and nutrient rows cascade.
 -- Wait for in-flight catalog writes and block new ones until commit, so each delete below takes its snapshot after
--- any concurrent barcode lookup has committed its nutrients.
-lock table app.off_products, app.off_nutrients, app.bls_foods, app.bls_nutrients in share row exclusive mode;
-delete from app.off_products p where not exists (
-  select 1 from app.off_nutrients n where n.barcode = p.barcode and n.values <> '{}'::jsonb
-);
-delete from app.bls_foods f where not exists (
-  select 1 from app.bls_nutrients n where n.bls_code = f.code and n.values <> '{}'::jsonb
-);
+-- any concurrent barcode lookup has committed its nutrients. A `do` block, because some migration runners execute
+-- statements outside an explicit transaction, where a bare `lock table` fails (25P01).
+do $$
+begin
+  lock table app.off_products, app.off_nutrients, app.bls_foods, app.bls_nutrients in share row exclusive mode;
+  delete from app.off_products p where not exists (
+    select 1 from app.off_nutrients n where n.barcode = p.barcode and n.values <> '{}'::jsonb
+  );
+  delete from app.bls_foods f where not exists (
+    select 1 from app.bls_nutrients n where n.bls_code = f.code and n.values <> '{}'::jsonb
+  );
+end
+$$;
