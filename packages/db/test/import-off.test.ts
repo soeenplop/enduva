@@ -34,8 +34,8 @@ const product = (overrides: Record<string, unknown> = {}) => ({
 const lines = (...items: unknown[]) => Readable.from(items.map((item) => `${JSON.stringify(item)}\n`).join(''));
 
 describe('full-import limits', () => {
-  it('defaults to 300,000 and keeps low-scan DACH products with all', async () => {
-    expect(parseLimit(undefined)).toBe(300_000);
+  it('defaults to all and keeps low-scan DACH products with all', async () => {
+    expect(parseLimit(undefined)).toBe(Infinity);
     const products = [
       product({ unique_scans_n: 100 }),
       product({ code: '4045357099136', product_name_de: 'Bresso Leichtgenuss feine Kräuter', unique_scans_n: 10 }),
@@ -308,7 +308,7 @@ describe('toSql', () => {
       /^delete from app\.off_products where imported_at < now\(\) and looked_up_at is null;\nupdate .* where imported_at < now\(\);$/,
     );
     const delta = toSql(many, { delta: true });
-    expect(delta.match(/select app\.off_import_products\(.*::jsonb, true\);/g)).toHaveLength(2);
+    expect(delta.match(/select app\.off_import_products\(.*::jsonb, false\);/g)).toHaveLength(2);
     expect(delta).not.toContain('delete');
   });
 });
@@ -338,5 +338,33 @@ describe('the command line', () => {
       'https://example.org/dump.jsonl.gz',
     );
     expect(sourceLabel('dump.jsonl')).toBe('dump.jsonl');
+  });
+});
+
+describe('current OFF nutrition exports', () => {
+  const nutrients = {
+    'energy-kcal': { value: 120, unit: 'kcal' },
+    fat: { value: 3, unit: 'g' },
+    carbohydrates: { value: 20, unit: 'g' },
+    proteins: { value: 4, unit: 'g' },
+  };
+  const current = (overrides: Record<string, unknown>) =>
+    product({
+      nutriments: {},
+      nutrition: { aggregated_set: { per: '100ml', preparation: 'as_sold', nutrients, ...overrides } },
+    });
+  it('imports normalized values with the correct basis', () => {
+    expect(pick(current({}), DACH)?.product).toMatchObject({
+      nutrition_data_per: '100ml',
+      nutriments: { 'energy-kcal_100g': 120, proteins_100g: 4 },
+    });
+  });
+  it('rejects prepared, unscaled or incompatible values', () => {
+    for (const change of [
+      { preparation: 'prepared' },
+      { per: 'serving' },
+      { nutrients: { ...nutrients, fat: { value: 3, unit: 'mg' } } },
+    ])
+      expect(pick(current(change), DACH)).toBeUndefined();
   });
 });

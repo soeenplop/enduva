@@ -173,11 +173,11 @@ alterations that the data-sources page offers under ODbL 4.6). Neither replaces 
   `app.off_import_products()` and, in the same transaction, drops the products of earlier imports it no longer keeps
   from the subset, so it never exceeds `--limit`: it deletes them, unless a barcode lookup fetched them
   (`looked_up_at`), which stay cached and only lose their `imported_at`. With `--delta` it reads a
-  daily delta file instead and only updates products that are stored already: a delta never adds or deletes one. It
+  daily delta file instead and upserts eligible products without pruning. It
   fails on a corrupt or truncated download (gzip checks every member), on more than 1 in 10,000 malformed lines, or
   on a `--sha256` mismatch, and only then writes.
 
-The default cap is 300,000. Pass `--limit all` for every eligible DACH barcode or a lower numeric cap when
+The default is every eligible DACH barcode. Pass `--limit <n>` only when
 importing into a space-constrained Supabase project. The dry run prints an approximate dataset size. Budget room
 for the compact search index, temporary disk usage and WAL during full imports, which run in one transaction.
 
@@ -187,7 +187,7 @@ downloaded, from a source the operator trusts:
 - **Full import** (once per environment, and again whenever a delta is missing): use the OFF snapshot on
   [Hugging Face](https://huggingface.co/datasets/openfoodfacts/openfoodfacts-jsonl-export/blob/main/openfoodfacts-products.jsonl.gz),
   whose file page shows its SHA-256. Download it, check it with `shasum -a 256`, and import the local file.
-- **Deltas** (weekly): OFF publishes no digest for them. Download the files of
+- **Deltas** (daily): OFF publishes no digest for them. Download the files of
   [the delta index](https://static.openfoodfacts.org/data/delta/index.txt) once, pin each with `shasum -a 256`, and
   import the pinned local files. Apply them **oldest first** (the index lists the newest first), each file once after
   the last one applied. If one is missing from the index (a gap), run a full import instead. Replaying a file is
@@ -231,3 +231,20 @@ const mine = await withUserTx(db, claims, (tx) => tx.select().from(profiles));
   Drizzle's own pool transaction does neither.
 - Don't call `.prepare('name')` on Drizzle queries: named prepared statements are what a transaction pooler can't
   be relied on to keep (ADR-0002).
+
+### Scheduled DACH catalog sync
+
+On a runner with access to the private food catalog, install the checkout with frozen dependencies at
+`/opt/enduva` and Node 24. Ensure the `enduva` user can read a private `/etc/enduva/catalog.env` containing
+only `FOOD_CATALOG_OWNER_URL` for that catalog. After provisioning, install
+[`deploy/cron/enduva-catalog`](../../deploy/cron/enduva-catalog) in `/etc/cron.d` as root (0644).
+Use the same command manually for initial loading. Keep cron output monitored for failures.
+
+At 04:00 host time the job reads the [OFF index](https://static.openfoodfacts.org/data/delta/index.txt).
+It applies missing files oldest first, committing each file and its cursor together. A session advisory lock
+prevents overlapping runs. First run, a gap and a new UTC month trigger a pinned BLS refresh and full DACH
+reconciliation. The job trusts the official HTTPS feeds, verifies gzip integrity and logs each OFF SHA-256
+for auditing. It streams batches of 1,000 products in one transaction per file. A full snapshot must retain
+at least 10,000 imported products and 80% of the resulting union with the old set, or it rolls back.
+Check source coverage before retrying a rejected snapshot. Deltas cannot report deletions. Only full runs
+prune missing products, preserving barcode lookups. Search reads the local database throughout.

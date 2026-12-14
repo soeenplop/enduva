@@ -881,7 +881,7 @@ describe('OFF importer', () => {
     expect(counts).toEqual({ seeded: expected, once: expected, twice: expected });
   });
 
-  it('keeps the imported subset at the full import: deltas never add, a full import prunes', async () => {
+  it('adds new DACH barcodes in a delta after a full import prunes them', async () => {
     const products = await read();
     const [kept, dropped] = [products.slice(0, 5), products.slice(5)];
     const counts = await rolledBack(
@@ -900,7 +900,7 @@ describe('OFF importer', () => {
         return { full: full.imported, delta: delta.imported, products: delta.products, unselected };
       },
     );
-    expect(counts).toEqual({ full: 5, delta: 5, products: 5, unselected: 0 });
+    expect(counts).toEqual({ full: 5, delta: 12, products: 12, unselected: 7 });
   });
 
   it('keeps a product a lookup fetched when a full import drops it, only unmarked', async () => {

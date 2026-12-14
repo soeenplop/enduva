@@ -234,7 +234,7 @@ export function dataFile(buffer) {
   return buffer;
 }
 
-async function main(args) {
+export async function main(args) {
   const option = (name) => {
     const index = args.indexOf(name);
     return index === -1 ? undefined : args[index + 1];
