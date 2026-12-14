@@ -1344,6 +1344,40 @@
         }
       }
     },
+    "coach.card.activity.missing" : {
+      "comment" : "An activity opened from a coach card that this device doesn't have.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Aktivität ist nicht mehr da oder noch nicht auf diesem iPhone."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This activity is gone or not on this iPhone yet."
+          }
+        }
+      }
+    },
+    "coach.card.activity.open" : {
+      "comment" : "Coach change card: opens the activity.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivität öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open activity"
+          }
+        }
+      }
+    },
     "coach.card.created" : {
       "comment" : "Coach change card: the object was added.",
       "localizations" : {
@@ -1464,7 +1498,7 @@
       }
     },
     "coach.card.moreIngredients %lld" : {
-      "comment" : "Coach change card: how many more ingredients there are.",
+      "comment" : "Coach change card: how many more ingredients, sessions or weeks there are.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1476,6 +1510,91 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "+ %lld more"
+          }
+        }
+      }
+    },
+    "coach.card.plan.archived" : {
+      "comment" : "Coach plan card: the plan is archived.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archiviert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archived"
+          }
+        }
+      }
+    },
+    "coach.card.plan.completed" : {
+      "comment" : "Coach plan card: the plan is completed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abgeschlossen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completed"
+          }
+        }
+      }
+    },
+    "coach.card.plan.open" : {
+      "comment" : "Coach change card: opens the plan calendar.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalender öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open calendar"
+          }
+        }
+      }
+    },
+    "coach.card.plan.sessions %lld" : {
+      "comment" : "Coach plan card: how many training sessions.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Einheiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sessions"
+          }
+        }
+      }
+    },
+    "coach.card.plan.week %@" : {
+      "comment" : "Coach plan card: a week of the plan, with its Monday.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woche ab %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week from %@"
           }
         }
       }
@@ -1741,13 +1860,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stell eine Frage oder sag dem Coach, was er eintragen oder anlegen soll, z. B. „Gestern Bankdrücken 3 × 8 mit 80 kg“, „Bau mir eine Routine für den Oberkörper“ oder „200 g Skyr mit Beeren zum Frühstück“."
+            "value" : "Stell eine Frage oder sag dem Coach, was er tun soll, z. B. „Verschieb den langen Lauf auf Sonntag“, „Plan mir die nächsten 8 Wochen bis zum 10-km-Lauf“, „Gestern Bankdrücken 3 × 8 mit 80 kg“ oder „200 g Skyr mit Beeren zum Frühstück“."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ask a question, or tell the coach what to log or create, e.g. “Bench press yesterday, 3 × 8 with 80 kg”, “Build me an upper body routine” or “200 g skyr with berries for breakfast”."
+            "value" : "Ask a question, or tell the coach what to do, e.g. “Move the long run to Sunday”, “Plan my next 8 weeks up to a 10K”, “Bench press yesterday, 3 × 8 with 80 kg” or “200 g skyr with berries for breakfast”."
           }
         }
       }

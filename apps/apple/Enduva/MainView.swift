@@ -37,15 +37,7 @@ struct MainView: View {
                                 ).id(session))
                         },
                         consents: consents,
-                        plan: {
-                            let session = auth.sessionId
-                            return AnyView(
-                                PlanCalendarView(
-                                    model: PlanCalendarModel(
-                                        today: PlanDays.localDay(.now, calendar: .current),
-                                        requests: planRequests(forSession: session))
-                                ).id(session))
-                        },
+                        plan: { planCalendar(day: nil) },
                         strength: healthSync.strength.map { model in
                             { AnyView(StrengthView(model: model, analysis: workoutAnalysisRequests)) }
                         },
@@ -68,9 +60,11 @@ struct MainView: View {
                                             changed: {
                                                 await nutrition.refresh()
                                                 await healthSync.strength?.refresh()
+                                                await healthSync.syncActivities(auth: auth)
                                             }),
                                         nutrition: nutrition, strength: healthSync.strength,
-                                        workoutAnalysis: workoutAnalysisRequests, consents: consents
+                                        training: coachTraining, workoutAnalysis: workoutAnalysisRequests,
+                                        consents: consents
                                     ).id(session))
                             })
                     } else {
@@ -196,6 +190,33 @@ struct MainView: View {
             undo: { id in try await source.undo(id) },
             deleteHistory: { try await source.deleteHistory() }
         ).bound(to: session, isActive: { auth.isSessionActive($0) })
+    }
+
+    /// The plan calendar on the week of `day`, else on this week.
+    private func planCalendar(day: String?) -> AnyView {
+        let session = auth.sessionId
+        return AnyView(
+            PlanCalendarView(
+                model: PlanCalendarModel(
+                    today: PlanDays.localDay(.now, calendar: .current), day: day,
+                    requests: planRequests(forSession: session))
+            ).id(session))
+    }
+
+    /// The training screens the coach's cards open.
+    private var coachTraining: CoachTrainingLinks {
+        CoachTrainingLinks(
+            calendar: planCalendar,
+            activity: { id in
+                guard let item = healthSync.activities.first(where: { $0.id == id }) else { return nil }
+                return AnyView(
+                    ActivitySummaryView(
+                        activity: item.payload, loadPreview: { try await loadPreview(id) },
+                        save: { await healthSync.updateActivity(id: id, $0, auth: auth) },
+                        delete: { await healthSync.deleteActivity(id: id, auth: auth) },
+                        analysis: analysisRequests.model(id: id), consents: consents))
+            },
+            refresh: { await healthSync.syncActivities(auth: auth) })
     }
 
     private func planRequests(forSession session: UUID) -> PlanCalendarModel.Requests {
