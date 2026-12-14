@@ -243,7 +243,7 @@ Use the same command manually for initial loading. Keep cron output monitored fo
 At 04:00 host time the job reads the [OFF index](https://static.openfoodfacts.org/data/delta/index.txt).
 It applies missing files oldest first, committing each file and its cursor together. A session advisory lock
 prevents overlapping runs. First run, a gap and a new UTC month trigger a pinned BLS refresh and full DACH
-reconciliation. The job trusts the official HTTPS feeds, verifies gzip integrity and logs each OFF SHA-256
+reconciliation. A snapshot has no reliable cursor, so the job replays all retained delta windows after it. The job trusts the official HTTPS feeds, verifies gzip integrity and logs each OFF SHA-256
 for auditing. It streams batches of 1,000 products in one transaction per file. A full snapshot must retain
 at least 10,000 imported products and 80% of the resulting union with the old set, or it rolls back.
 Check source coverage before retrying a rejected snapshot. Deltas cannot report deletions. Only full runs

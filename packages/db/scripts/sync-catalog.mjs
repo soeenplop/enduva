@@ -19,7 +19,12 @@ export function plan(index, cursor, refresh) {
   if (cursor > latest) throw new Error('Stale OFF delta index');
   const pending = files.filter((file) => file.end > cursor);
   const gap = pending.some((file, i) => file.start > (pending[i - 1]?.end ?? cursor));
-  return { full: refresh || gap, latest, pending };
+  // A live dump has no high-water mark. Replay every retained window after a refresh.
+  if (refresh || gap) {
+    if (files.some((file, i) => i > 0 && file.start > files[i - 1].end)) throw new Error('Discontinuous OFF index');
+    return { full: true, boundary: files[0].start, pending: files };
+  }
+  return { full: false, boundary: cursor, pending };
 }
 
 export async function ingest(client, source, full) {
@@ -43,7 +48,7 @@ export async function ingest(client, source, full) {
     },
   });
   await flush();
-  if (!stats.lines) throw new Error('Empty OFF export');
+  if (!stats.records) throw new Error('No OFF records');
   if (full) {
     const { rows } = await client.query(
       'select count(*) filter(where imported_at < now()) as missing, count(*) as total from app.off_products where imported_at is not null',
@@ -66,7 +71,7 @@ async function sync(client) {
   const month = new Date().toISOString().slice(0, 7);
   const response = await fetch(base + 'index.txt', { headers: { 'user-agent': USER_AGENT } });
   if (!response.ok) throw new Error('OFF index unavailable');
-  const { full, latest, pending } = plan(
+  const { full, boundary, pending } = plan(
     await response.text(),
     Number(state?.through_epoch ?? 0),
     state?.full_month !== month,
@@ -79,11 +84,6 @@ async function sync(client) {
     await client.query('begin');
     try {
       const stats = await ingest(client, source, snapshot);
-      // A snapshot can predate today's latest delta. Replay the overlapping day on the next run.
-      if (snapshot) {
-        if (!stats.lastModified) throw new Error('Undated OFF snapshot');
-        end = Math.min(end, Math.floor(Date.parse(stats.lastModified) / 1000));
-      }
       await client.query(
         `insert into catalog_migrations.sync_state values(true,$1,$2)
          on conflict(singleton) do update set through_epoch=excluded.through_epoch,full_month=excluded.full_month`,
@@ -96,8 +96,8 @@ async function sync(client) {
       throw error;
     }
   }
-  if (full) await apply(SOURCE_URL, latest, true);
-  else for (const file of pending) await apply(base + file.name, file.end, false);
+  if (full) await apply(SOURCE_URL, boundary, true);
+  for (const file of pending) await apply(base + file.name, file.end, false);
 }
 
 if (import.meta.main) {

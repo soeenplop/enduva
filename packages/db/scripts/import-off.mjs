@@ -127,7 +127,8 @@ export function pick(product, countries) {
   if (!REQUIRED_MACROS.every(valid)) return undefined;
   const kept = {};
   for (const field of FIELDS) if (product[field] !== undefined && product[field] !== null) kept[field] = product[field];
-  if (Array.isArray(product.categories_tags)) {
+  // Liquid tags only drive the legacy volume heuristic. An explicit aggregate already defines the basis.
+  if (!set && Array.isArray(product.categories_tags)) {
     const liquidTags = [...new Set(product.categories_tags.filter((tag) => LIQUID_CATEGORIES.has(tag)))];
     if (liquidTags.length > 0) kept.categories_tags = liquidTags;
   }
@@ -223,6 +224,7 @@ export async function readProducts(stream, { countries, limit, consume }) {
   const top = new TopProducts(limit);
   let lines = 0;
   let malformed = 0;
+  let records = 0;
   let matched = 0;
   let lastModified = 0;
   for await (const line of createInterface({ input: stream, crlfDelay: Infinity })) {
@@ -236,6 +238,8 @@ export async function readProducts(stream, { countries, limit, consume }) {
       continue;
     }
     if (Number.isFinite(product?.last_modified_t)) lastModified = Math.max(lastModified, product.last_modified_t);
+    if (typeof product?.code === 'string' && /^\d+$/.test(product.code) && Number.isFinite(product.last_modified_t))
+      records++;
     const item = pick(product, wanted);
     if (!item) continue;
     matched += 1;
@@ -246,6 +250,7 @@ export async function readProducts(stream, { countries, limit, consume }) {
   return {
     products: top.products(),
     lines,
+    records,
     malformed,
     matched,
     lastModified: lastModified ? new Date(lastModified * 1000).toISOString() : null,
