@@ -107,6 +107,30 @@ private final class Counter: @unchecked Sendable {
         #expect(state.workoutTypesVersion == HealthKitImportState.currentWorkoutTypesVersion)
     }
 
+    @Test func staysPendingWhileOnlyEnduvasOwnWorkoutsAreVisible() async throws {
+        let fixture = try makeFixture()
+        let own = workout(.running, hoursAgo: 350)
+        try await upgradeFromLegacy(
+            fixture,
+            skipped: [
+                HealthKitWorkoutRecord(
+                    id: own.id, sportKind: own.sportKind, isIndoor: false, startedAt: own.startedAt,
+                    endedAt: own.endedAt, activeDurationS: own.activeDurationS, timeZoneIdentifier: "Europe/Berlin",
+                    totalDistanceM: nil, totalEnergyKcal: nil, deviceName: nil, isEnduvaOriginated: true),
+                workout(.other("tennis"), hoursAgo: 300),
+            ])
+
+        // Read access off: Enduva's own workout is visible, the tennis session is hidden. That proves nothing.
+        await fixture.store.setOtherAppsHidden(true)
+        #expect(await fixture.importer.catchUp().status == .completed)
+        #expect(try fixture.stateStore.load().workoutTypesVersion == 0)
+        #expect(try fixture.stateStore.load().backfillAnchorData == nil)
+
+        await fixture.store.setOtherAppsHidden(false)
+        #expect(await fixture.importer.catchUp().importedCount == 1)
+        #expect(try fixture.stateStore.load().workoutTypesVersion == HealthKitImportState.currentWorkoutTypesVersion)
+    }
+
     @Test func resumesAnInterruptedBackfillWithoutDuplicates() async throws {
         let fixture = try makeFixture(pageSize: 2)
         let padel = (1...4).map { workout(.other("padel"), hoursAgo: Double(300 - $0)) }

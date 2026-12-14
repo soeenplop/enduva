@@ -34,6 +34,9 @@ actor MockHealthKitStore: HealthKitStoreProtocol {
     /// Models workout read access turned off: HealthKit then answers anchored queries with empty pages.
     private var workoutsHidden = false
     func setWorkoutsHidden(_ hidden: Bool) { workoutsHidden = hidden }
+    /// Read access off with Enduva's own workouts still visible: HealthKit hides only other apps' workouts.
+    private var otherAppsHidden = false
+    func setOtherAppsHidden(_ hidden: Bool) { otherAppsHidden = hidden }
     func setOnSamplesFetch(_ hook: (@Sendable () async -> Void)?) { onSamplesFetch = hook }
 
     func addWorkout(_ record: HealthKitWorkoutRecord, samples: HealthKitWorkoutSamples = .empty) {
@@ -63,7 +66,8 @@ actor MockHealthKitStore: HealthKitStoreProtocol {
         if workoutsHidden {
             return HealthKitAnchoredWorkoutsPage(workouts: [], newAnchorData: Self.encodeOffset(offset), rawCount: 0)
         }
-        let slice = Array(workouts.dropFirst(offset).prefix(limit))
+        let visible = otherAppsHidden ? workouts.filter(\.isEnduvaOriginated) : workouts
+        let slice = Array(visible.dropFirst(offset).prefix(limit))
         let nextOffset = offset + slice.count
         return HealthKitAnchoredWorkoutsPage(
             workouts: slice, newAnchorData: Self.encodeOffset(nextOffset), rawCount: slice.count)
