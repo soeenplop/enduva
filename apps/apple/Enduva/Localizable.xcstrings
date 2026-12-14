@@ -1497,6 +1497,40 @@
         }
       }
     },
+    "coach.card.rest %@" : {
+      "comment" : "Coach routine card: the rest after each set of an exercise, e.g. 2:30 min.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rest %@"
+          }
+        }
+      }
+    },
+    "coach.card.routine.open" : {
+      "comment" : "Coach change card: opens the strength screen with the routines.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu den Routinen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go to routines"
+          }
+        }
+      }
+    },
     "coach.card.undo" : {
       "comment" : "Coach change card: undoes the change.",
       "localizations" : {
@@ -1561,6 +1595,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changed"
+          }
+        }
+      }
+    },
+    "coach.card.workout.missing" : {
+      "comment" : "A workout opened from a coach card that this device doesn't have.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Workout ist nicht mehr da oder noch nicht auf diesem iPhone."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This workout is gone or not on this iPhone yet."
+          }
+        }
+      }
+    },
+    "coach.card.workout.open" : {
+      "comment" : "Coach change card: opens the workout.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workout öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open workout"
           }
         }
       }
@@ -1673,13 +1741,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stell eine Frage oder sag dem Coach, was du gegessen hast, z. B. „200 g Skyr mit Beeren zum Frühstück“."
+            "value" : "Stell eine Frage oder sag dem Coach, was er eintragen oder anlegen soll, z. B. „Gestern Bankdrücken 3 × 8 mit 80 kg“, „Bau mir eine Routine für den Oberkörper“ oder „200 g Skyr mit Beeren zum Frühstück“."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ask a question, or tell the coach what you ate, e.g. “I had 200 g skyr with berries for breakfast”."
+            "value" : "Ask a question, or tell the coach what to log or create, e.g. “Bench press yesterday, 3 × 8 with 80 kg”, “Build me an upper body routine” or “200 g skyr with berries for breakfast”."
           }
         }
       }
@@ -1758,13 +1826,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Damit der Coach dein Tagebuch, deine Rezepte und Gerichte lesen und ändern kann, gib deine Einwilligung zu KI-Ernährungsfunktionen."
+            "value" : "Der Coach kennt dein Training. Damit er auch deine Ernährung berücksichtigen und dein Tagebuch, deine Rezepte und Gerichte ändern kann, gib deine Einwilligung zu KI-Ernährungsfunktionen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To let the coach read and change your diary, recipes and dishes, give your consent to AI nutrition features."
+            "value" : "The coach knows your training. To let it also consider your nutrition and change your diary, recipes and dishes, give your consent to AI nutrition features."
           }
         }
       }

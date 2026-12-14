@@ -1,7 +1,7 @@
 import Foundation
 
 // The cards of the coach chat (#86, ADR-0011): one kind per object the coach changes. A new kind adds a case to
-// `CoachCard.Content`, its type here and its mapping in `APICoachSource.content`.
+// `CoachCard.Content`, its type (the strength ones are in CoachStrengthCard.swift) and its mapping in `APICoachSource.content`.
 
 /// Energy in kcal, macros in g; nil where unknown.
 public struct CoachMacros: Equatable, Sendable {
@@ -154,6 +154,8 @@ public struct CoachCard: Equatable, Sendable, Identifiable {
         case meal(CoachMealCard)
         case recipe(CoachRecipeCard)
         case dish(CoachDishCard)
+        case workout(CoachWorkoutCard)
+        case routine(CoachRoutineCard)
     }
 
     public enum Action: Equatable, Sendable {

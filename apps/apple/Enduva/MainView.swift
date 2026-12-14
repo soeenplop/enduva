@@ -65,8 +65,12 @@ struct MainView: View {
                                     CoachChatView(
                                         model: CoachChatModel(
                                             requests: coachRequests(forSession: session),
-                                            changed: { await nutrition.refresh() }),
-                                        nutrition: nutrition, consents: consents
+                                            changed: {
+                                                await nutrition.refresh()
+                                                await healthSync.strength?.refresh()
+                                            }),
+                                        nutrition: nutrition, strength: healthSync.strength,
+                                        workoutAnalysis: workoutAnalysisRequests, consents: consents
                                     ).id(session))
                             })
                     } else {
