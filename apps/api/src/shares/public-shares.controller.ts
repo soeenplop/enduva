@@ -137,7 +137,8 @@ export class PublicSharesController {
       description: raw.description,
       includeRoute: raw.includeRoute,
       includeHeartRate: raw.includeHeartRate,
-      splits: allowlistedSplits(raw.splits, raw.includeHeartRate),
+      // 1 km splits mean nothing for another sport, e.g. one changed to `other` after its stream was stored.
+      splits: raw.sport === 'other' ? [] : allowlistedSplits(raw.splits, raw.includeHeartRate),
       ...(raw.includeHeartRate
         ? {
             avgHeartRate: raw.avgHeartRate,

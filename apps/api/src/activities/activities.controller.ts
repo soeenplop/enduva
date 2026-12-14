@@ -119,20 +119,21 @@ type StreamRow = {
   readonly updated_at: string;
 };
 
-const streamsOf = (row: StreamRow): ActivityStreams => ({
+/** Splits are 1 km splits, which mean nothing for another sport: an activity changed to `other` drops its stored ones. */
+const streamsOf = (row: StreamRow, sport?: ActivitySport): ActivityStreams => ({
   sampleCount: row.sample_count,
   durationS: row.duration_s,
   channels: row.channels,
   preview: row.preview,
   routePolyline: row.route_polyline,
-  splits: row.splits,
+  splits: sport === 'other' ? [] : row.splits,
   updatedAt: row.updated_at,
 });
 
 const detail = (row: Row, streams?: StreamRow | null, heartRateZones?: HeartRateZoneDistribution): Activity => ({
   ...summary(row),
   laps: row['laps'] as Activity['laps'],
-  ...(streams ? { streams: streamsOf(streams) } : {}),
+  ...(streams ? { streams: streamsOf(streams, row['sport'] as ActivitySport) } : {}),
   ...(heartRateZones ? { heartRateZones } : {}),
 });
 
