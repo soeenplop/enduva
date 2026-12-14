@@ -1,4 +1,5 @@
-// The cards of the nutrition tools (#86, ADR-0011; the strength tools' are in strength-cards.ts): an overview of the
+// The cards of the nutrition tools (#86, ADR-0011; the strength tools' are in strength-cards.ts, the others' in
+// endurance-cards.ts): an overview of the
 // object a change left behind, built when the change is made and stored with it, so the thread shows it as it was then.
 import type { CoachMacros, DiaryEntry, DiaryMeal, DiaryNutrients, Dish, Recipe } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
@@ -97,7 +98,7 @@ export function recipeCard(action: CardAction, recipe: Recipe): CardBody {
 
 /** What the model gets back from a write: what the change left, without the rest of the meal or the ingredients. */
 export function changeSummary(card: CardBody) {
-  const { action, meal, recipe, dish, workout, routine } = card;
+  const { action, meal, recipe, dish, workout, routine, plan, sessions, activity } = card;
   if (meal !== undefined)
     return {
       action,
@@ -121,7 +122,23 @@ export function changeSummary(card: CardBody) {
     exercises.map((e) => ({ name: e.name, sets: e.sets.reduce((sum, s) => sum + s.count, 0) }));
   if (workout !== undefined) return { action, ...workout, exercises: setsOf(workout.exercises) };
   if (routine !== undefined) return { action, ...routine, exercises: setsOf(routine.exercises) };
-  return { action };
+  if (plan !== undefined) {
+    const { sessions: _sessions, ...rest } = plan;
+    return { action, ...rest };
+  }
+  if (sessions !== undefined)
+    return {
+      action,
+      planId: sessions.planId,
+      sessions: sessions.sessions.map(({ sessionId: id, date, title, kind, status, change }) => ({
+        id,
+        date,
+        title: title ?? kind,
+        status,
+        change,
+      })),
+    };
+  return { action, ...activity };
 }
 
 /** The live diary entries eating from a dish, oldest first. */

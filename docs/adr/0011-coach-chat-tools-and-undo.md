@@ -3,7 +3,7 @@
 - **Status:** Proposed (task 4.6, issue [#86](https://github.com/soeenplop/enduva/issues/86)). Becomes Accepted when
   the PR merges under the normal merge rules ([`AGENTS.md` → Merging](../../AGENTS.md#merging), W12).
 - **Date:** 2026-12-13; read tools of every area added 2026-12-14 (issue [#629](https://github.com/soeenplop/enduva/issues/629)); strength write tools
-  added 2026-12-14 (#86 phase 2)
+  added 2026-12-14 (#86 phase 2); plan, session and activity write tools added 2026-12-14 (#86 phase 3)
 - **Decisions affected:** P18 ([`00-decisions.md`](../plan/00-decisions.md));
   [`02-architecture.md` → AI architecture](../plan/02-architecture.md) (coach: read-only tools);
   [`03-domain-model.md` → Plans & coach](../plan/03-domain-model.md#plans--coach) (`coach_conversations`,
@@ -92,17 +92,40 @@ tools of the strength and endurance phases.
   `ai_nutrition` leaves the model's history together with that turn once the consent is withdrawn: simpler than telling
   a turn's parts apart, and the workout itself can still be looked up. The health-data purge deletes the cards and
   their undo data with the messages, as for nutrition.
-- The prompt is `coach-chat@3`: look at recent workouts, exercise progress and the existing routines before building a
+- The prompt (`coach-chat@3`) says: look at recent workouts, exercise progress and the existing routines before building a
   routine or suggesting weights, and answer a change in one sentence, since the card shows it.
+
+### Plan, session and activity writes (#86 phase 3)
+
+- Plans: `create_training_plan`, `update_training_plan` (also archives), `delete_training_plan` and
+  `change_planned_sessions`, which adds, changes, moves, skips and removes sessions of one plan in a single call and
+  links or unlinks the activity or workout that completed one. Activities: `log_activity`, `update_activity`,
+  `delete_activity`. All need only the chat's own consents.
+- The writes of plans and sessions are the endpoints' own (`apps/api/src/plans/write.ts`, shared by the controllers, the
+  plan generation and the coach), so the same rules hold, e.g. for a completed session. A new plan must also pass the
+  rules a generated one does (`planViolations`: a rest day a week, session length, weekly increase); the model gets what
+  is wrong and corrects it. The plan records the coach's prompt and model like a generated one (source `ai`).
+- The model gives a plan by week with `repeat` for equal weeks, so a long plan fits one answer; the server fills the
+  remaining days with rest. A rest day that gets training is removed with the same change.
+- The model never sees the notes of a plan's sessions or of an activity, and no tool changes existing ones. It may write
+  a short instruction as the note of a **new** session.
+- A recorded activity (device, file) keeps its measurements: only title, sport and RPE can be changed. One entered by
+  hand or logged in the chat also its day, time, distance, elevation and heart rate. What the user didn't say is
+  reported as `assumed`, like for workouts.
+- The prompt is `coach-chat@4`: look at the plan, recent training and load before planning, and prefer skipping to
+  removing a session.
 
 ### Cards
 
 A card is built when the change is made and stored with it (`app.coach_changes.card`), so the thread shows the object
 as the change left it. `CoachCard` has open-string `kind` and `action` (ADR-0008) and one optional payload per kind
-(`meal`, `recipe`, `dish`, `workout`, `routine`; later e.g. `planWeek`). Response objects are open, so a shipped app ignores a new
+(`meal`, `recipe`, `dish`, `workout`, `routine`, `plan`, `sessions`, `activity`). Response objects are open, so a shipped app ignores a new
 payload key and skips a card whose kind it doesn't know. Links are built by the client from the payload (the diary day
 of a meal, the id of a recipe, dish, workout or routine; the iPhone app has no page for one routine and opens the
 strength screen that lists them). Strength cards group equal sets in a row (3 × 8 · 80 kg) and hold no energy.
+A `sessions` card lists the sessions a change touched by day, with where they were moved from and whether they were
+added, changed or removed. A `plan` card lists the sessions of a plan with at most 14 and else a count per week. Both
+open the plan calendar.
 
 ### Undo
 
@@ -131,8 +154,19 @@ nothing. Two additions:
 
 - The undo is also refused if it would leave a live exercise or set under a deleted workout or exercise, e.g. when the
   user added a set to a workout the coach had logged.
-- Load, analysis and plan completion follow the restored workout. One that is back, or on its old day again, is
-  matched with the plan anew; a session the user had linked by hand comes back as an automatic match.
+- Load and analysis follow the restored workout. A plan session whose completion the change set or removed is one of its
+  rows (see below), so the undo puts exactly that link back, and is refused if the user changed the session since. It
+  is also refused if what the coach logged completes another session by now.
+
+**Plans and planned sessions aren't synced**, so they have no `version` and a delete leaves no tombstone. Instead:
+
+- A change records each row as it was and a **fingerprint** (a hash of the row without its database times) of the row it
+  left. The undo needs every row to still have that fingerprint, or to still be gone. A created or deleted plan is one
+  row together with its sessions, so any edit of one of them since refuses the undo.
+- A deleted plan or session is inserted again under its old id, with its notes, status and completion, so links to it
+  keep working. A restored row has its old fingerprint again, so older changes undo next without step 5.
+- The undo is also refused if a session's plan is gone, or if the activity or workout that had completed it is
+  deleted or completes another one by now. Load, analysis and plan completion follow a restored activity as they do a workout.
 
 ## Consequences
 
@@ -141,4 +175,6 @@ nothing. Two additions:
   health-data purge deletes the thread written before a withdrawal, since it quotes diary data.
 - New endpoints only; no existing response changes. Clients decode cards leniently by kind.
 - The strength phase needed no migration: a change's rows and card are JSON, and its entities are listed in
-  `changes.ts`. The endurance phase (activities, plans) adds its tools, card kinds and entities the same way.
+  `changes.ts`. The endurance phase added its tools,
+  card kinds and entities the same way and a migration of grants only: the API may insert plans and sessions with their
+  id, status and completion, which the undo of a deletion needs.

@@ -2,8 +2,8 @@ import EnduvaKit
 import SwiftUI
 
 /// A change the coach made: what it did, the object as the change left it (a meal with its entries, a recipe with its
-/// ingredients, a dish with its portions, a workout or
-/// routine with its sets), the way to the object and the undo. A new card kind only adds a case to
+/// ingredients, a dish with its portions, a workout or routine with its sets, a plan or its changed sessions by day, an
+/// activity), the way to the object and the undo. A new card kind only adds a case to
 /// `CoachCard.Content` and its overview here (ADR-0011).
 struct CoachChangeCard: View {
     let card: CoachCard
@@ -46,6 +46,8 @@ struct CoachChangeCard: View {
         case .dish: "frying.pan"
         case .workout: "dumbbell"
         case .routine: "list.bullet.clipboard"
+        case .plan, .sessions: "calendar"
+        case .activity(let activity): PlanFormat.icon(.endurance(activity.sport))
         }
     }
 
@@ -68,6 +70,13 @@ struct CoachChangeCard: View {
         case .dish(let dish): Text(verbatim: dish.name)
         case .workout(let workout): Text(verbatim: "\(workout.title) · \(NutritionFormat.day(workout.date))")
         case .routine(let routine): Text(verbatim: routine.name)
+        case .plan(let plan): Text(verbatim: plan.name)
+        case .sessions(let sessions): Text(verbatim: sessions.planName)
+        case .activity(let activity):
+            HStack(spacing: 4) {
+                if let title = activity.title { Text(verbatim: title) } else { activity.sport?.label }
+                Text(verbatim: "· \(NutritionFormat.day(activity.date))")
+            }
         }
     }
 
@@ -80,6 +89,9 @@ struct CoachChangeCard: View {
         case .dish(let dish): CoachDishOverview(dish: dish)
         case .workout(let workout): CoachWorkoutOverview(workout: workout)
         case .routine(let routine): CoachExercises(exercises: routine.exercises)
+        case .plan(let plan): CoachPlanOverview(plan: plan)
+        case .sessions(let sessions): CoachSessionRows(sessions: sessions.sessions)
+        case .activity(let activity): CoachActivityOverview(activity: activity)
         }
     }
 
@@ -103,10 +115,13 @@ struct CoachChangeCard: View {
         }
     }
 
-    /// A meal opens its diary day, which is always there.
+    /// A meal opens its diary day and sessions their week, which are always there; the calendar only shows an active plan.
     private var canOpen: Bool {
-        if case .meal = card.content { return true }
-        return !card.isGone
+        switch card.content {
+        case .meal, .sessions: true
+        case .plan(let plan): !card.isGone && plan.status == "active"
+        default: !card.isGone
+        }
     }
 
     private var openTitle: LocalizedStringKey {
@@ -116,6 +131,8 @@ struct CoachChangeCard: View {
         case .dish: "coach.card.dish.open"
         case .workout: "coach.card.workout.open"
         case .routine: "coach.card.routine.open"
+        case .plan, .sessions: "coach.card.plan.open"
+        case .activity: "coach.card.activity.open"
         }
     }
 }

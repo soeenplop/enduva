@@ -27038,7 +27038,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "Which payload is set: `meal`, `recipe`, `dish`, `workout` or `routine` for now; more kinds follow. Skip a card of a kind you don’t know"
+            "description": "Which payload is set: `meal`, `recipe`, `dish`, `workout`, `routine`, `plan`, `sessions` or `activity`; more kinds may follow. Skip a card of a kind you don’t know"
           },
           "action": {
             "type": "string",
@@ -27064,6 +27064,15 @@
           },
           "routine": {
             "$ref": "#/components/schemas/CoachRoutineCard"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/CoachPlanCard"
+          },
+          "sessions": {
+            "$ref": "#/components/schemas/CoachSessionsCard"
+          },
+          "activity": {
+            "$ref": "#/components/schemas/CoachActivityCard"
           }
         },
         "required": [
@@ -27071,7 +27080,7 @@
           "kind",
           "action"
         ],
-        "description": "An overview of an object the coach created, changed or removed, as the change left it. Links: `meal` to the diary day, the others to the object"
+        "description": "An overview of an object the coach created, changed or removed, as the change left it. Links: `meal` to the diary day, `plan` and `sessions` to the plan calendar, the others to the object"
       },
       "CoachMealCard": {
         "type": "object",
@@ -27601,6 +27610,257 @@
           "distanceM",
           "repsMax"
         ]
+      },
+      "CoachPlanCard": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "`active`, `completed` or `archived`"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "The last day, inclusive"
+          },
+          "sessionCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Its training sessions, rest days not counted"
+          },
+          "weeks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoachPlanWeek"
+            },
+            "description": "The weeks that have training, counted from the plan’s start"
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoachPlanSession"
+            },
+            "description": "The training sessions by day, for a short plan; empty for a longer one: show the weeks"
+          }
+        },
+        "required": [
+          "planId",
+          "name",
+          "status",
+          "startDate",
+          "endDate",
+          "sessionCount",
+          "weeks",
+          "sessions"
+        ],
+        "description": "A training plan"
+      },
+      "CoachPlanWeek": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "sessions": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Training sessions in these seven days"
+          },
+          "durationS": {
+            "type": "number",
+            "description": "Their planned time together"
+          }
+        },
+        "required": [
+          "startDate",
+          "sessions",
+          "durationS"
+        ]
+      },
+      "CoachPlanSession": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "The day it is planned for, after the change"
+          },
+          "movedFrom": {
+            "description": "The day it was planned for before this change moved it",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`endurance`, `strength` or `rest`"
+          },
+          "sport": {
+            "description": "The sport of an endurance session",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "durationS": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "distanceM": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "zone": {
+            "description": "Target heart-rate zone, 1–5",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "`planned`, `moved`, `done` or `skipped`"
+          },
+          "change": {
+            "type": "string",
+            "description": "What this change did to it: `added`, `changed` or `removed`"
+          }
+        },
+        "required": [
+          "sessionId",
+          "date",
+          "movedFrom",
+          "kind",
+          "sport",
+          "title",
+          "durationS",
+          "distanceM",
+          "zone",
+          "status",
+          "change"
+        ]
+      },
+      "CoachSessionsCard": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "planName": {
+            "type": "string"
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoachPlanSession"
+            },
+            "description": "The changed sessions, by day"
+          }
+        },
+        "required": [
+          "planId",
+          "planName",
+          "sessions"
+        ],
+        "description": "Sessions of a training plan the change added, changed or removed"
+      },
+      "CoachActivityCard": {
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "The local day it started"
+          },
+          "sport": {
+            "type": "string"
+          },
+          "durationS": {
+            "type": "number",
+            "description": "Moving time, or else the elapsed time"
+          },
+          "distanceM": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "speedMps": {
+            "description": "Average speed in m/s: show a pace, for a ride km/h",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rpe": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "activityId",
+          "title",
+          "date",
+          "sport",
+          "durationS",
+          "distanceM",
+          "speedMps",
+          "rpe"
+        ],
+        "description": "An endurance activity"
       },
       "CoachReply": {
         "type": "object",

@@ -177,24 +177,28 @@ public struct APIPlanSource: Sendable {
 
     static func item(_ session: Components.Schemas.PlannedSession) -> PlannedSessionItem? {
         guard let id = UUID(uuidString: session.id) else { return nil }
-        let kind: PlannedSessionItem.Kind =
-            switch session.kind {
-            case "endurance": .endurance(session.sport.flatMap(ActivitySport.init(rawValue:)))
-            case "strength": .strength
-            case "rest": .rest
-            default: .other
-            }
-        let status: PlannedSessionItem.Status =
-            switch session.status {
-            case "planned": .planned
-            case "moved": .moved
-            case "done": .done
-            case "skipped": .skipped
-            default: .other
-            }
         return PlannedSessionItem(
-            id: id, day: session.date, originalDay: session.originalDate, sortOrder: session.sortOrder, kind: kind,
-            title: session.title, durationS: session.targets.durationS, distanceM: session.targets.distanceM,
-            status: status)
+            id: id, day: session.date, originalDay: session.originalDate, sortOrder: session.sortOrder,
+            kind: kind(session.kind, sport: session.sport), title: session.title, durationS: session.targets.durationS,
+            distanceM: session.targets.distanceM, status: status(session.status))
+    }
+
+    static func kind(_ kind: String, sport: String?) -> PlannedSessionItem.Kind {
+        switch kind {
+        case "endurance": .endurance(sport.flatMap(ActivitySport.init(rawValue:)))
+        case "strength": .strength
+        case "rest": .rest
+        default: .other
+        }
+    }
+
+    static func status(_ status: String) -> PlannedSessionItem.Status {
+        switch status {
+        case "planned": .planned
+        case "moved": .moved
+        case "done": .done
+        case "skipped": .skipped
+        default: .other
+        }
     }
 }

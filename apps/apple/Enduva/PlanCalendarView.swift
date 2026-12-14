@@ -220,9 +220,14 @@ enum PlanFormat {
         format(day, Date.FormatStyle().day().month(.abbreviated))
     }
 
+    /// "Mon".
+    static func weekday(_ day: String) -> String { format(day, Date.FormatStyle().weekday(.abbreviated)) }
+
     /// "7 – 13 Dec 2026".
-    static func range(monday: String) -> String {
-        "\(shortDay(monday)) – \(format(PlanDays.add(6, to: monday), Date.FormatStyle().day().month(.abbreviated).year()))"
+    static func range(monday: String) -> String { range(from: monday, to: PlanDays.add(6, to: monday)) }
+
+    static func range(from first: String, to last: String) -> String {
+        "\(shortDay(first)) – \(format(last, Date.FormatStyle().day().month(.abbreviated).year()))"
     }
 
     static func name(_ session: PlannedSessionItem) -> Text {

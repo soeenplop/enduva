@@ -214,7 +214,7 @@ public struct APICoachSource: Sendable {
         case "routine":
             return card.routine.flatMap(Self.routine).map { .routine($0) }
         default:
-            return nil
+            return enduranceContent(card)
         }
     }
 

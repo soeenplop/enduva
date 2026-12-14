@@ -23,10 +23,12 @@ import { coachChatPromptRef, coachChatSystem } from '../prompts/coach-chat.js';
 import type { AiLocale } from '../prompts/prompt.js';
 import { aiCallsLeft, lockAiQuota, recordUsage, withinQuota } from '../usage.js';
 import { storeChanges } from './changes.js';
+import { ACTIVITY_TOOLS } from './activity-tools.js';
 import { ENDURANCE_TOOLS } from './endurance-tools.js';
 import { NUTRITION_TOOLS } from './nutrition-tools.js';
 import { OVERVIEW_TOOLS } from './overview-tools.js';
 import { PLAN_TOOLS } from './plan-tools.js';
+import { PLAN_WRITE_TOOLS } from './plan-write-tools.js';
 import { ROUTINE_TOOLS } from './routine-tools.js';
 import { STRENGTH_TOOLS } from './strength-tools.js';
 import { describeCard, insertMessage, messageOf, threadMessages } from './thread.js';
@@ -37,10 +39,12 @@ import { WORKOUT_TOOLS } from './workout-tools.js';
 export const COACH_TOOLS: readonly CoachTool[] = [
   ...OVERVIEW_TOOLS,
   ...ENDURANCE_TOOLS,
+  ...ACTIVITY_TOOLS,
   ...STRENGTH_TOOLS,
   ...WORKOUT_TOOLS,
   ...ROUTINE_TOOLS,
   ...PLAN_TOOLS,
+  ...PLAN_WRITE_TOOLS,
   ...NUTRITION_TOOLS,
 ];
 
@@ -188,7 +192,10 @@ async function converse(
           try {
             const { result, made } = await tx.transaction(async (call) => {
               const made: CoachChange[] = [];
-              const result = await coachTool.run({ ...context, tx: call, change: (c) => made.push(c) }, input);
+              const result = await coachTool.run(
+                { ...context, modelId: calls.at(-1)!.modelId, tx: call, change: (c) => made.push(c) },
+                input,
+              );
               return { result, made };
             });
             changes.push(...made.map((change) => ({ ...change, tool: coachTool.name })));

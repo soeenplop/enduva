@@ -434,7 +434,12 @@ describe.skipIf(auth === undefined)('coach strength tools (e2e, local Supabase)'
     const again = await call(user, 'delete_workout', { id });
     expect((await undo(user, again.card)).status).toBe(200);
     expect(await completion()).toEqual({ status: 'planned', workout: null });
-    // The older change is at its recorded state again.
+    // With the session as the older change left it, that one can be undone next.
+    expect((await undo(user, logged.card)).body).toMatchObject({ code: 'coach_change_conflict' });
+    await admin.execute(
+      sql`update app.planned_sessions set status = 'done', completed_workout_id = ${id}, completion_source = 'auto'
+          where user_id = ${user.userId}`,
+    );
     expect((await undo(user, logged.card)).status).toBe(200);
     expect(await status(user, `/v1/workouts/${id}`)).toBe(404);
     expect(await completion()).toEqual({ status: 'planned', workout: null });

@@ -1,6 +1,8 @@
-import type { CoachCard, CoachMessage, CoachThread } from '@enduva/api-client';
+import type { CoachCard, CoachMessage, CoachPlanSession, CoachThread } from '@enduva/api-client';
 import { formatClock } from '../activities/format';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { dayLabel, localToday, mondayOf } from '../plan/week';
 import { setKindName } from '../strength/labels';
 import { formatKg } from '../strength/workout-summary';
 import type { CoachError, CoachOutcome } from './coach.functions';
@@ -31,35 +33,63 @@ export type KnownCard =
   | (CoachCard & { kind: 'recipe'; recipe: NonNullable<CoachCard['recipe']> })
   | (CoachCard & { kind: 'dish'; dish: NonNullable<CoachCard['dish']> })
   | (CoachCard & { kind: 'workout'; workout: NonNullable<CoachCard['workout']> })
-  | (CoachCard & { kind: 'routine'; routine: NonNullable<CoachCard['routine']> });
+  | (CoachCard & { kind: 'routine'; routine: NonNullable<CoachCard['routine']> })
+  | (CoachCard & { kind: 'plan'; plan: NonNullable<CoachCard['plan']> })
+  | (CoachCard & { kind: 'sessions'; sessions: NonNullable<CoachCard['sessions']> })
+  | (CoachCard & { kind: 'activity'; activity: NonNullable<CoachCard['activity']> });
 
-export function knownCard(card: CoachCard): KnownCard | undefined {
-  if (card.kind === 'meal' && card.meal !== undefined) return card as KnownCard;
-  if (card.kind === 'recipe' && card.recipe !== undefined) return card as KnownCard;
-  if (card.kind === 'dish' && card.dish !== undefined) return card as KnownCard;
-  if (card.kind === 'workout' && card.workout !== undefined) return card as KnownCard;
-  if (card.kind === 'routine' && card.routine !== undefined) return card as KnownCard;
-  return undefined;
-}
+const KINDS = ['meal', 'recipe', 'dish', 'workout', 'routine', 'plan', 'sessions', 'activity'] as const;
+
+export const knownCard = (card: CoachCard): KnownCard | undefined =>
+  KINDS.some((kind) => card.kind === kind && card[kind] !== undefined) ? (card as KnownCard) : undefined;
 
 export type CardLink =
   | { to: '/nutrition'; search: { date: string } }
   | { to: '/nutrition/recipes/$recipeId'; params: { recipeId: string } }
   | { to: '/nutrition/dishes/$dishId'; params: { dishId: string } }
   | { to: '/strength/workouts/$workoutId'; params: { workoutId: string } }
-  | { to: '/strength/routines/$routineId'; params: { routineId: string } };
+  | { to: '/strength/routines/$routineId'; params: { routineId: string } }
+  | { to: '/plan'; search: { week?: string } }
+  | { to: '/endurance/$activityId'; params: { activityId: string } };
 
-/** Where a card links to: the meal's diary day, or the object itself. A removed object has no page left. */
+/**
+ * Where a card links to: the meal's diary day, the sessions' week in the plan calendar, or the object itself. A removed
+ * object has no page left, and the calendar shows active plans only.
+ */
 export function cardLink(card: KnownCard): CardLink | undefined {
   if (card.kind === 'meal') return { to: '/nutrition', search: { date: card.meal.date } };
+  if (card.kind === 'sessions') {
+    const { sessions } = card.sessions;
+    const first = sessions.find((s) => s.change !== 'removed') ?? sessions[0];
+    return { to: '/plan', search: first === undefined ? {} : { week: mondayOf(first.date) } };
+  }
   // Undoing a creation removes the object; undoing a deletion brings it back.
   if (card.undoneAt === undefined ? card.action === 'deleted' : card.action === 'created') return undefined;
+  if (card.kind === 'plan') {
+    if (card.plan.status !== 'active') return undefined;
+    // A plan that runs already opens on this week.
+    return { to: '/plan', search: card.plan.startDate > localToday() ? { week: mondayOf(card.plan.startDate) } : {} };
+  }
+  if (card.kind === 'activity')
+    return { to: '/endurance/$activityId', params: { activityId: card.activity.activityId } };
   if (card.kind === 'recipe') return { to: '/nutrition/recipes/$recipeId', params: { recipeId: card.recipe.recipeId } };
   if (card.kind === 'workout')
     return { to: '/strength/workouts/$workoutId', params: { workoutId: card.workout.workoutId } };
   if (card.kind === 'routine')
     return { to: '/strength/routines/$routineId', params: { routineId: card.routine.routineId } };
   return { to: '/nutrition/dishes/$dishId', params: { dishId: card.dish.dishId } };
+}
+
+/** What became of a session of a card, e.g. "Moved from Sat 12 Dec"; null if nothing but its content changed. */
+export function sessionState(session: CoachPlanSession): string | null {
+  if (session.change === 'removed') return m.coach_card_deleted();
+  if (session.status === 'skipped') return m.plan_status_skipped();
+  if (session.status === 'done') return m.plan_status_done();
+  if (session.movedFrom !== null)
+    return m.plan_status_moved({
+      date: dayLabel(session.movedFrom, getLocale(), { weekday: 'short', day: 'numeric', month: 'short' }),
+    });
+  return null;
 }
 
 /** A share of a dish as a percentage, e.g. 0.75 → "75 %". */

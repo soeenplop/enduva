@@ -1241,8 +1241,8 @@
   "dish_leftovers_error": "Deine Reste konnten nicht geladen werden.",
   "nav_coach": "Coach",
   "coach_title": "KI-Coach",
-  "coach_subtitle": "Frag zu Training, Ernährung und Plan. Der Coach kann Workouts und Essen eintragen und deine Routinen, Rezepte und Gerichte ändern; jede Änderung lässt sich rückgängig machen.",
-  "coach_empty": "Stell eine Frage oder sag dem Coach, was er eintragen oder anlegen soll, z. B. „Gestern Bankdrücken 3 × 8 mit 80 kg“, „Bau mir eine Routine für den Oberkörper“ oder „200 g Skyr mit Beeren zum Frühstück“.",
+  "coach_subtitle": "Frag zu Training, Ernährung und Plan. Der Coach kann dein Training planen, Aktivitäten, Workouts und Essen eintragen und deine Routinen, Rezepte und Gerichte ändern; jede Änderung lässt sich rückgängig machen.",
+  "coach_empty": "Stell eine Frage oder sag dem Coach, was er tun soll, z. B. „Verschieb den langen Lauf auf Sonntag“, „Plan mir die nächsten 8 Wochen bis zum 10-km-Lauf“, „Gestern Bankdrücken 3 × 8 mit 80 kg“ oder „200 g Skyr mit Beeren zum Frühstück“.",
   "coach_input_label": "Nachricht an den Coach",
   "coach_placeholder": "Nachricht an den Coach …",
   "coach_send": "Senden",
@@ -1287,5 +1287,12 @@
   "coach_card_cooked": "Gekocht am {date}",
   "coach_card_left": "{share} übrig",
   "coach_card_finished": "Aufgebraucht",
-  "coach_card_portion": "{share} · {meal}, {date}"
+  "coach_card_portion": "{share} · {meal}, {date}",
+  "coach_card_open_plan": "Kalender öffnen",
+  "coach_card_plan": "Trainingsplan",
+  "coach_card_sessions": "{count} Einheiten",
+  "coach_card_week_from": "Woche ab {date}",
+  "coach_card_plan_archived": "Archiviert",
+  "coach_card_plan_completed": "Abgeschlossen",
+  "coach_card_more": "und {count} weitere"
 }

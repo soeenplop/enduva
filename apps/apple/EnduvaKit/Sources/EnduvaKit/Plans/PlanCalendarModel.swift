@@ -53,9 +53,10 @@ import Observation
     /// A load is in flight; its answer may predate an edit.
     @ObservationIgnored private var isLoading = false
 
-    public init(today: String, requests: Requests) {
+    /// Opens on the week of `day`, else on this week.
+    public init(today: String, day: String? = nil, requests: Requests) {
         currentMonday = PlanDays.monday(of: today)
-        monday = currentMonday
+        monday = PlanDays.monday(of: day ?? today)
         self.requests = requests
     }
 
