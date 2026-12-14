@@ -60,7 +60,7 @@ struct ActivitySummaryView: View {
                     "activity.stat.distance",
                     activity.distanceM.map { ActivityFormat.distance($0, sport: activity.sport) })
                 stat(
-                    activity.sport == .ride ? "activity.stat.speed" : "activity.stat.pace",
+                    ActivityFormat.showsSpeed(activity.sport) ? "activity.stat.speed" : "activity.stat.pace",
                     ActivityFormat.pace(activity))
                 stat("activity.stat.duration", ActivityFormat.clock(activity.durationS))
                 stat("activity.stat.heartRate", activity.avgHeartRate.map(ActivityFormat.heartRate))

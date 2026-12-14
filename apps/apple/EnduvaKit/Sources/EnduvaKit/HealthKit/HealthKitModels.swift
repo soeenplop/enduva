@@ -45,7 +45,10 @@ public enum HealthKitSportKind: Equatable, Sendable {
     case hiking
     case walking
     case swimming(HealthKitSwimmingLocation)
-    case other
+    /// A strength session: not imported, Enduva workouts carry its load.
+    case strength
+    /// Any other sport, with its subtype slug (`padel`, `hiit` …; `HealthKitOtherSport`).
+    case other(String)
 }
 
 public struct HealthKitLocationPoint: Equatable, Sendable {

@@ -14,6 +14,8 @@ public enum HealthKitSDKConverter {
         let totalEnergyKcal: Double?
         let deviceName: String?
         let events: [HKWorkoutEvent]
+        /// The app that saved the workout, e.g. a padel app (`HealthKitOtherSport`).
+        var sourceName: String?
     }
 
     public static func workoutRecord(from workout: HKWorkout) -> HealthKitWorkoutRecord {
@@ -31,7 +33,8 @@ public enum HealthKitSDKConverter {
                 totalDistanceM: totalDistanceM,
                 totalEnergyKcal: totalEnergyKcal,
                 deviceName: deviceName,
-                events: workout.workoutEvents ?? []
+                events: workout.workoutEvents ?? [],
+                sourceName: workout.sourceRevision.source.name
             ))
     }
 
@@ -48,7 +51,7 @@ public enum HealthKitSDKConverter {
 
         return HealthKitWorkoutRecord(
             id: input.id,
-            sportKind: sportKind(for: input.activityType, metadata: input.metadata),
+            sportKind: sportKind(for: input.activityType, metadata: input.metadata, sourceName: input.sourceName),
             isIndoor: isIndoor,
             startedAt: input.interval.start,
             endedAt: input.interval.end,
@@ -98,7 +101,8 @@ public enum HealthKitSDKConverter {
 
     private static func sportKind(
         for activityType: HKWorkoutActivityType,
-        metadata: [String: Any]
+        metadata: [String: Any],
+        sourceName: String?
     ) -> HealthKitSportKind {
         switch activityType {
         case .running:
@@ -119,7 +123,9 @@ public enum HealthKitSDKConverter {
                 }
             return .swimming(location)
         default:
-            return .other
+            if HealthKitOtherSport.strengthTypes.contains(activityType) { return .strength }
+            let label = (metadata[HKMetadataKeyWorkoutBrandName] as? String) ?? sourceName
+            return .other(HealthKitOtherSport.slug(for: activityType, label: label))
         }
     }
 

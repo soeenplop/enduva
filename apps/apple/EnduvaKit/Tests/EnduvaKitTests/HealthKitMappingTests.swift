@@ -143,6 +143,38 @@ private let baseStart = Date(timeIntervalSince1970: 1_800_000_000)
         #expect(HealthKitWorkoutMapper.map(record: enduvaOwned, samples: .empty) == nil)
     }
 
+    @Test func mapsOtherSportsWithTheirSubtypeAndLeavesStrengthOut() throws {
+        func kind(_ type: HKWorkoutActivityType, brand: String? = nil, source: String? = nil) -> HealthKitSportKind {
+            HealthKitSDKConverter.makeWorkoutRecord(
+                HealthKitSDKConverter.RawWorkoutInput(
+                    id: UUID(), activityType: type, interval: DateInterval(start: baseStart, duration: 5400),
+                    activeDurationS: 5400, metadata: brand.map { [HKMetadataKeyWorkoutBrandName: $0] } ?? [:],
+                    totalDistanceM: nil, totalEnergyKcal: nil, deviceName: nil, events: [], sourceName: source)
+            ).sportKind
+        }
+        // HealthKit has no padel type: padel apps log another one, their name tells.
+        #expect(kind(.racquetball, brand: "Padel Pro") == .other("padel"))
+        #expect(kind(.tennis, source: "My PADEL Tracker") == .other("padel"))
+        #expect(kind(.tennis) == .other("tennis"))
+        #expect(kind(.highIntensityIntervalTraining) == .other("hiit"))
+        #expect(kind(.tableTennis) == .other("table_tennis"))
+        #expect(kind(.archery) == .other("other"))
+        #expect(kind(.traditionalStrengthTraining) == .strength)
+        #expect(kind(.functionalStrengthTraining, brand: "Padel") == .strength)
+
+        let padel = HealthKitWorkoutRecord(
+            id: UUID(), sportKind: .other("padel"), startedAt: baseStart, endedAt: baseStart.addingTimeInterval(5400))
+        let samples = HealthKitWorkoutSamples(
+            heartRateBpm: [HealthKitQuantityPoint(startDate: baseStart.addingTimeInterval(60), value: 140)])
+        let mapped = try #require(HealthKitWorkoutMapper.map(record: padel, samples: samples))
+        #expect(mapped.activity.sport == .other && mapped.activity.subType == "padel")
+        #expect(mapped.activity.avgHeartRate == 140 && mapped.expectedRoute == false)
+
+        let strength = HealthKitWorkoutRecord(
+            id: UUID(), sportKind: .strength, startedAt: baseStart, endedAt: baseStart.addingTimeInterval(3600))
+        #expect(HealthKitWorkoutMapper.map(record: strength, samples: .empty) == nil)
+    }
+
     @Test func convertsRealHealthKitAndCoreLocationObjects() {
         let start = baseStart
         let workoutId = UUID()

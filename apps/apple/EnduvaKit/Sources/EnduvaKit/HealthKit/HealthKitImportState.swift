@@ -115,6 +115,16 @@ public struct HealthKitImportState: Codable, Equatable, Sendable {
     /// Workouts whose unconfirmed create was rejected (e.g. `consent_required`) and should be retried on next catch-up.
     public var pendingRetryWorkoutIds: Set<UUID>
     public var lastCatchUpAt: Date?
+    /// Version of the workout types the import maps. Raising it rescans every HealthKit workout once for the types
+    /// added since (`HealthKitImporter.backfillAddedWorkoutTypes`): 1 brought in other sports (padel, tennis, HIIT …,
+    /// issue #645), which earlier versions skipped.
+    public static let currentWorkoutTypesVersion = 1
+
+    /// The workout types version whose backfill finished: 0 for state saved before it, current for a new state (its
+    /// first import reads every workout anyway).
+    public var workoutTypesVersion: Int
+    /// The backfill pass's own workout anchor while it runs.
+    public var backfillAnchorData: Data?
 
     public init(
         workoutAnchorData: Data? = nil,
@@ -123,7 +133,9 @@ public struct HealthKitImportState: Codable, Equatable, Sendable {
         importedWorkouts: [UUID: ImportedWorkoutState] = [:],
         pendingRouteWorkoutIds: Set<UUID> = [],
         pendingRetryWorkoutIds: Set<UUID> = [],
-        lastCatchUpAt: Date? = nil
+        lastCatchUpAt: Date? = nil,
+        workoutTypesVersion: Int = HealthKitImportState.currentWorkoutTypesVersion,
+        backfillAnchorData: Data? = nil
     ) {
         self.workoutAnchorData = workoutAnchorData
         self.routeAnchorData = routeAnchorData
@@ -132,6 +144,8 @@ public struct HealthKitImportState: Codable, Equatable, Sendable {
         self.pendingRouteWorkoutIds = pendingRouteWorkoutIds
         self.pendingRetryWorkoutIds = pendingRetryWorkoutIds
         self.lastCatchUpAt = lastCatchUpAt
+        self.workoutTypesVersion = workoutTypesVersion
+        self.backfillAnchorData = backfillAnchorData
     }
 
     public init(from decoder: any Decoder) throws {
@@ -147,6 +161,8 @@ public struct HealthKitImportState: Codable, Equatable, Sendable {
         pendingRetryWorkoutIds =
             try container.decodeIfPresent(Set<UUID>.self, forKey: .pendingRetryWorkoutIds) ?? []
         lastCatchUpAt = try container.decodeIfPresent(Date.self, forKey: .lastCatchUpAt)
+        workoutTypesVersion = try container.decodeIfPresent(Int.self, forKey: .workoutTypesVersion) ?? 0
+        backfillAnchorData = try container.decodeIfPresent(Data.self, forKey: .backfillAnchorData)
     }
 }
 
