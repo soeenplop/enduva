@@ -6,7 +6,7 @@ import { Readable } from 'node:stream';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { readProducts, toSql } from '../../scripts/import-off.mjs';
+import { pick, readProducts, toSql } from '../../scripts/import-off.mjs';
 import { type Database, type Transaction, withUserTx, withWorkerTx } from '../../src/index.js';
 import {
   ACTORS,
@@ -128,6 +128,43 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
         servings: ['package 500.00'],
       },
     });
+  });
+
+  it('stores the explicit aggregate basis for volume-packaged beverages', async () => {
+    const products = ['100g', '100ml'].map(
+      (per, i) =>
+        pick(
+          {
+            code: String(2999000070100 + i),
+            countries_tags: ['en:germany'],
+            product_name: 'Ginger Beer',
+            quantity: '500 ml',
+            product_quantity_unit: 'ml',
+            categories_tags: ['en:beverages'],
+            nutrition: {
+              aggregated_set: {
+                per,
+                preparation: 'as_sold',
+                nutrients: {
+                  'energy-kcal': { unit: 'kcal', value: 40 },
+                  proteins: { unit: 'g', value: 0 },
+                  fat: { unit: 'g', value: 0 },
+                  carbohydrates: { unit: 'g', value: 10 },
+                },
+              },
+            },
+          },
+          new Set(['en:germany']),
+        )!.product,
+    );
+    const bases = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        await tx.execute(sql.raw(toSql(products, { delta: true })));
+        return Promise.all(products.map(async (p) => (await stored(tx, p.code))?.basis));
+      },
+    );
+    expect(bases).toEqual(['g', 'ml']);
   });
 
   it('derives basis from nutrition_data_per and volume-packaged beverage tags, not volume alone', async () => {
@@ -881,7 +918,7 @@ describe('OFF importer', () => {
     expect(counts).toEqual({ seeded: expected, once: expected, twice: expected });
   });
 
-  it('keeps the imported subset at the full import: deltas never add, a full import prunes', async () => {
+  it('adds new DACH barcodes in a delta after a full import prunes them', async () => {
     const products = await read();
     const [kept, dropped] = [products.slice(0, 5), products.slice(5)];
     const counts = await rolledBack(
@@ -900,7 +937,7 @@ describe('OFF importer', () => {
         return { full: full.imported, delta: delta.imported, products: delta.products, unselected };
       },
     );
-    expect(counts).toEqual({ full: 5, delta: 5, products: 5, unselected: 0 });
+    expect(counts).toEqual({ full: 5, delta: 12, products: 12, unselected: 7 });
   });
 
   it('keeps a product a lookup fetched when a full import drops it, only unmarked', async () => {
