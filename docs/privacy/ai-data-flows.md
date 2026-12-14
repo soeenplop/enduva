@@ -200,6 +200,9 @@ room, end as `failed` without the retry.
     in how many workouts the user did them.
   - **Changes to workouts and routines (#86 phase 2):** the user's words in the message, and a short summary of the
     written workout or routine. They need no `ai_nutrition`.
+  - **Changes to plans, planned sessions and activities (#86 phase 3):** the user's words in the message, and a short
+    summary of what was written. They need no `ai_nutrition`. The coach may write a short instruction as the note of a
+    new session; it isn't sent back later.
   - **Training plans:** at most 10 plans (**name, the goal in the user's own words**, focus, status, first and last day)
     and 50 planned sessions of a range of days (date, kind, sport, **title**, targets, status, the routine and what
     completed it).
