@@ -6,13 +6,14 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
-import { Food, FOOD_ATTRIBUTIONS, FoodSearchResult, Problem } from '@enduva/contracts';
+import { consentVersions, Food, FOOD_ATTRIBUTIONS, FoodSearchResult, Problem } from '@enduva/contracts';
 import { createDatabase, type Database, withWorkerTx } from '@enduva/db';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
 import { matchItem } from '../src/ai/nutrition/matching.js';
 import { FOOD_CATALOG_DATABASE } from '../src/foods/catalog-database.js';
 import { provisionFoodCatalog } from '../src/foods/provision.js';
@@ -458,6 +459,8 @@ function purgeTestBarcodes() {
 const docker = promisify(execFile);
 const CATALOG_IMAGE = 'postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328';
 const REGRESSION_PRODUCTS = [
+  { code: '2999100000504', product_name_de: 'Rankingprobe A' },
+  { code: '2999100000511', product_name_de: 'Rankingprobe B' },
   { code: '4045357099136', product_name_de: 'Bresso Leichtgenuss feine Kräuter', brands: 'Bresso' },
   { code: '40594620', product_name_de: 'Tafel Meerrettich - naturscharf', brands: 'KOCHs' },
   { code: '2999100000108', product_name_de: 'Tafel-Meerrettich' },
@@ -527,7 +530,7 @@ describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres
         DATABASE_URL: LOCAL_POOLER_URL,
         FOOD_CATALOG_DATABASE_URL: `postgresql://food_catalog_app:${appPassword}@${host}/food_catalog`,
         AUTH_ISSUER: auth.issuer,
-        PRIVACY_LOG_ENABLED: 'false',
+        PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       }),
       { offProducts: offApi },
     );
@@ -560,6 +563,76 @@ describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres
     ['Apfelmus', 'Z999992'],
   ])('finds %s in the dedicated catalog', async (query, ref) => {
     expect(await search(query)).toContain(ref);
+  });
+
+  it('promotes only the consenting owner’s favourite before the page limit', async () => {
+    const other = await createUser(auth!);
+    try {
+      const bearer = 'Bearer ' + other.accessToken;
+      const first = async () =>
+        FoodSearchResult.parse(
+          (await http(app).get('/v1/foods?q=rankingprobe&locale=de&limit=1').set('authorization', bearer)).body,
+        ).items[0]?.ref;
+      expect(await first()).toBe('2999100000504');
+      const consent = await http(app)
+        .put('/v1/me/consents/health_data')
+        .set('authorization', bearer)
+        .send({ granted: true, consentVersion: consentVersions.health_data, source: 'web' });
+      expect(consent.status).toBe(200);
+      expect(
+        (
+          await http(app)
+            .put('/v1/me/consents/health_data')
+            .set('authorization', 'Bearer ' + user.accessToken)
+            .send({ granted: true, consentVersion: consentVersions.health_data, source: 'web' })
+        ).status,
+      ).toBe(200);
+      const logged = await http(app)
+        .post('/v1/diary/entries')
+        .set('authorization', bearer)
+        .send({
+          date: new Date().toISOString().slice(0, 10),
+          meal: 'breakfast',
+          foodSource: 'off',
+          foodRef: '2999100000511',
+          name: 'Rankingprobe B',
+          amount: 100,
+          amountUnit: 'g',
+          servingUnit: null,
+          servingCount: null,
+          nutrients: { energyKcal: 100 },
+          source: 'manual',
+        });
+      expect(logged.status).toBe(201);
+      expect(await first()).toBe('2999100000511');
+      expect((await search('rankingprobe'))[0]).toBe('2999100000504');
+      expect(
+        (
+          await http(app)
+            .put('/v1/me/consents/health_data')
+            .set('authorization', bearer)
+            .send({ granted: false, source: 'web' })
+        ).status,
+      ).toBe(200);
+      expect(await first()).toBe('2999100000504');
+      expect(
+        (
+          await http(app)
+            .put('/v1/me/consents/health_data')
+            .set('authorization', bearer)
+            .send({ granted: true, consentVersion: consentVersions.health_data, source: 'web' })
+        ).status,
+      ).toBe(200);
+      const favourite = await http(app)
+        .post('/v1/favourite-foods')
+        .set('authorization', bearer)
+        .send({ foodSource: 'off', foodRef: '2999100000504', name: 'Rankingprobe A' });
+      expect(favourite.status).toBe(201);
+      expect(await first()).toBe('2999100000504');
+      expect((await search('rankingprobe'))[0]).toBe('2999100000504');
+    } finally {
+      await deleteUser(auth!, other.userId);
+    }
   });
 
   it('does not compact two-letter tokens across a word boundary', async () => {
