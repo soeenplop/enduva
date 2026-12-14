@@ -106,6 +106,18 @@ public struct Diary: Sendable {
         return try await recents(limit: .max).first { $0.source == source && $0.ref == ref }
     }
 
+    /// The food of a logged entry as this device knows it, for its picture and details: a custom food, a cached catalog
+    /// food (with its photo once read), else the entry's own name and values, never another entry's. Nil for a quick-add or a dish portion.
+    public func entryFood(_ entry: DiaryEntryData) async -> LoggableFood? {
+        guard let logged = LoggableFood(entry: entry) else { return nil }
+        if logged.source == .custom, let id = UUID(uuidString: logged.ref),
+            let food = try? await engine.item(CustomFoodEntity.self, id: id)
+        {
+            return LoggableFood(custom: id, food.payload)
+        }
+        return await foods.food("\(logged.source.rawValue)/\(logged.ref)") ?? logged
+    }
+
     /// The latest weight on or before `date`, in kg.
     public func latestWeight(onOrBefore date: String) async throws -> Double? {
         try await engine.items(BodyMetricEntity.self)

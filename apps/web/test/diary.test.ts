@@ -3,6 +3,8 @@ import {
   addDays,
   defaultPortion,
   editedSnapshot,
+  entryFoodRef,
+  entryFoodView,
   formatQuantityInput,
   isDay,
   localDay,
@@ -216,5 +218,47 @@ describe('days', () => {
     const lateUtc = new Date('2026-12-07T23:30:00Z');
     expect(localDay(lateUtc, 'Europe/Berlin')).toBe('2026-12-08');
     expect(localDay(lateUtc, 'America/New_York')).toBe('2026-12-07');
+  });
+});
+
+describe('entry food', () => {
+  const skyr = {
+    source: 'off' as const,
+    ref: '3329770077003',
+    name: 'Skyr nature',
+    brand: 'Yoplait',
+    quantity: '800 g',
+    designation: 'Strained yoghurt',
+    imageUrl: 'https://tiles.enduva.de/images/products/332/977/007/7003/front_fr.4.200.jpg',
+    basis: 'g' as const,
+    nutrients: { energyKcal: 57 },
+    servings: [],
+  };
+
+  it('refers to the logged food, not to a quick-add or a dish portion', () => {
+    expect(entryFoodRef({ foodSource: 'off', foodRef: skyr.ref })).toEqual({ source: 'off', ref: skyr.ref });
+    expect(entryFoodRef({ foodSource: null, foodRef: null })).toBeUndefined();
+    expect(entryFoodRef({})).toBeUndefined();
+  });
+
+  it('shows the food as read now: photo, designation, brand and package size', () => {
+    expect(entryFoodView({ name: 'Skyr' }, skyr)).toEqual({
+      name: 'Skyr nature',
+      imageUrl: skyr.imageUrl,
+      designation: 'Strained yoghurt',
+      details: ['Yoplait', '800 g'],
+    });
+    expect(entryFoodView({ name: 'Bread' }, { ...skyr, source: 'bls', brand: null, quantity: null }).details).toEqual([
+      'BLS',
+    ]);
+  });
+
+  it('falls back to the stored name without a photo while the food is unreachable', () => {
+    expect(entryFoodView({ name: 'Skyr' }, undefined)).toEqual({
+      name: 'Skyr',
+      imageUrl: undefined,
+      designation: undefined,
+      details: [],
+    });
   });
 });

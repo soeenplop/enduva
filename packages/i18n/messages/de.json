@@ -882,6 +882,8 @@
   "diary_water_amount": "Menge (ml)",
   "diary_water_undo": "Letzte entfernen ({ml} ml)",
   "diary_back": "Zurück zum Tagebuch",
+  "diary_food_details": "Lebensmitteldetails",
+  "diary_entry_food": "Erfasstes Lebensmittel",
   "diary_back_to_add": "Zurück",
   "diary_recents": "Zuletzt eingetragen",
   "diary_log_again": "Erneut eintragen",
