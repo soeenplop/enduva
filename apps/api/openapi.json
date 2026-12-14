@@ -24876,6 +24876,17 @@
               "null"
             ]
           },
+          "imageUrl": {
+            "description": "First-party thumbnail of the Open Food Facts front image.",
+            "type": "string",
+            "format": "uri"
+          },
+          "designation": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
           "basis": {
             "$ref": "#/components/schemas/FoodBasis"
           },
@@ -24997,6 +25008,14 @@
               "string",
               "null"
             ]
+          },
+          "imageUrl": {
+            "description": "First-party thumbnail of the Open Food Facts front image.",
+            "type": "string",
+            "format": "uri"
+          },
+          "designation": {
+            "type": "string"
           },
           "quantity": {
             "type": [

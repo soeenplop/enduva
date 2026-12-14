@@ -182,10 +182,17 @@ struct FoodPickerView: View {
                 ForEach(results, id: \.ref) { food in
                     link(
                         name: food.name,
-                        detail: food.energyKcal.map {
-                            "\(food.brand.map { "\($0) · " } ?? "")\(NutritionFormat.kcal($0)) kcal / 100 \(food.basis == .ml ? "ml" : "g")"
-                        },
-                        source: food.source == .bls ? .bls : .off, ref: food.ref, local: nil)
+                        detail: [
+                            food.brand ?? (food.source == .bls ? "BLS" : "Open Food Facts"), food.quantity,
+                            food.energyKcal.map {
+                                "\(NutritionFormat.kcal($0)) kcal / 100 \(food.basis == .ml ? "ml" : "g")"
+                            },
+                        ].compactMap { $0 }.joined(separator: " · "),
+                        source: food.source == .bls ? .bls : .off, ref: food.ref, local: nil, imageUrl: food.imageUrl,
+                        designation: food.designation)
+                }
+                if results.contains(where: { $0.imageUrl != nil }) {
+                    Text(verbatim: "© Open Food Facts · CC BY-SA 3.0").font(.caption2)
                 }
             } else {
                 Text("nutrition.search.offline").foregroundStyle(Palette.muted)
@@ -200,7 +207,10 @@ struct FoodPickerView: View {
             Section("nutrition.custom") {
                 ForEach(customFoods) { food in
                     link(
-                        name: food.payload.name, detail: food.payload.brand, source: .custom, ref: food.id.uuidString,
+                        name: food.payload.name,
+                        detail: [food.payload.brand, "100 " + NutritionFormat.unit(food.payload.basis)].compactMap {
+                            $0
+                        }.joined(separator: " · "), source: .custom, ref: food.id.uuidString,
                         local: LoggableFood(custom: food.id, food.payload)
                     )
                     .swipeActions {
@@ -215,14 +225,19 @@ struct FoodPickerView: View {
         }
     }
 
-    private func link(name: String, detail: String?, source: DiaryFoodSource, ref: String, local: LoggableFood?)
+    private func link(
+        name: String, detail: String?, source: DiaryFoodSource, ref: String, local: LoggableFood?,
+        imageUrl: String? = nil, designation: String? = nil
+    )
         -> some View
     {
         NavigationLink {
             AmountView(model: model, meal: meal, source: source, ref: ref, local: local, done: { dismiss() })
         } label: {
+            FoodPicture(name: name, imageUrl: imageUrl ?? local?.imageUrl)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: name).foregroundStyle(Palette.text)
+                if let designation { Text(verbatim: designation).font(.subheadline) }
                 if let detail { Text(verbatim: detail).font(.caption).foregroundStyle(Palette.muted) }
             }
         }
@@ -265,6 +280,7 @@ struct AmountView: View {
         Form {
             if let food {
                 Section {
+                    FoodIdentity(food: food)
                     PortionPicker(food: food, unit: $unit, amount: $amount)
                     Picker("nutrition.meal", selection: $meal) {
                         ForEach(NutritionFormat.meals, id: \.self) { Text(NutritionFormat.meal($0)).tag($0) }

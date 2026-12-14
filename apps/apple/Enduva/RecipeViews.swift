@@ -57,7 +57,12 @@ struct IngredientPicker: View {
                     Section("nutrition.search.results") {
                         if let results {
                             ForEach(results, id: \.ref) { food in
-                                link(food.name, source: food.source == .bls ? .bls : .off, ref: food.ref, local: nil)
+                                link(
+                                    food.name, source: food.source == .bls ? .bls : .off, ref: food.ref, local: nil,
+                                    summary: food)
+                            }
+                            if results.contains(where: { $0.imageUrl != nil }) {
+                                Text(verbatim: "© Open Food Facts · CC BY-SA 3.0").font(.caption2)
                             }
                         } else {
                             Text("nutrition.search.offline").foregroundStyle(Palette.muted)
@@ -99,14 +104,23 @@ struct IngredientPicker: View {
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private func matches(_ name: String) -> Bool { trimmed.isEmpty || name.localizedStandardContains(trimmed) }
 
-    private func link(_ name: String, source: DiaryFoodSource, ref: String, local: LoggableFood?) -> some View {
+    private func link(
+        _ name: String, source: DiaryFoodSource, ref: String, local: LoggableFood?, summary: FoodSummary? = nil
+    ) -> some View {
         NavigationLink {
             IngredientAmountView(model: model, source: source, ref: ref, local: local) { ingredient in
                 add(ingredient)
                 dismiss()
             }
         } label: {
-            Text(verbatim: name).foregroundStyle(Palette.text)
+            FoodPicture(name: name, imageUrl: summary?.imageUrl ?? local?.imageUrl)
+            VStack(alignment: .leading) {
+                Text(verbatim: name).foregroundStyle(Palette.text)
+                let details = [
+                    summary?.designation, summary?.brand ?? local?.brand, summary?.quantity ?? local?.quantity,
+                ].compactMap { $0 }
+                if !details.isEmpty { Text(verbatim: details.joined(separator: " · ")).font(.caption) }
+            }
         }
         .accessibilityIdentifier("recipe.ingredient.food")
     }
@@ -139,6 +153,7 @@ private struct IngredientAmountView: View {
     var body: some View {
         Form {
             if let food {
+                FoodIdentity(food: food)
                 Section {
                     NumberField(
                         title: "nutrition.amount", value: $amount, unit: NutritionFormat.unit(food.basis),

@@ -25,7 +25,7 @@ describe.skipIf(stack === undefined)(`food search (local Supabase${stack ? '' : 
     await page.waitForURL(/q=whole/);
     const results = page.getByRole('region', { name: 'Foods' });
     const first = results.getByRole('link').first();
-    await expect.poll(() => first.textContent()).toMatch(/^Wholemeal bread.*kcal per 100 g/);
+    await expect.poll(() => first.textContent()).toMatch(/Wholemeal bread\s*BLS · 1 slice · 45 g\s*210 kcal per 100 g/);
     const credit = page.getByRole('complementary', { name: 'Data source' });
     await credit.getByRole('link', { name: /Bundeslebensmittelschlüssel \(BLS\) 4\.0, Max Rubner-Institut/ }).waitFor();
     await credit.getByRole('link', { name: 'Licence: CC BY 4.0' }).waitFor();
@@ -47,7 +47,9 @@ describe.skipIf(stack === undefined)(`food search (local Supabase${stack ? '' : 
     const { page, close } = await app.open(user, 'de-DE');
     await page.goto(`${app.origin()}/nutrition/foods?q=Vollkornbrot`);
     const results = page.getByRole('region', { name: 'Lebensmittel' });
-    await expect.poll(() => results.getByRole('link').first().textContent()).toMatch(/^Vollkornbrot\d/);
+    await expect
+      .poll(() => results.getByRole('link').first().textContent())
+      .toMatch(/Vollkornbrot\s*BLS · 1 Scheibe · 45 g\s*210 kcal pro 100 g/);
     await page
       .getByRole('complementary', { name: 'Datenquelle' })
       .getByRole('link', { name: /Quelle: Bundeslebensmittelschlüssel/ })

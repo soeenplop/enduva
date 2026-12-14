@@ -1,5 +1,5 @@
-import type { DiaryRecentList } from '@enduva/api-client';
-import { FOOD_ATTRIBUTIONS, type Food } from '@enduva/contracts';
+import type { DiaryRecentList, Food } from '@enduva/api-client';
+import { FOOD_ATTRIBUTIONS } from '@enduva/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -16,8 +16,10 @@ const food: Food = {
   ref: barcode,
   locale: 'en',
   name: 'Test hazelnut spread',
-  brand: null,
-  quantity: null,
+  brand: 'Test Brand',
+  designation: 'Creamy spread',
+  imageUrl: 'https://tiles.enduva.de/images/products/301/762/042/2003/front_en.12.200.jpg',
+  quantity: '400 g',
   note: null,
   basis: 'g',
   nutrients: {
@@ -86,6 +88,10 @@ describe('successful Open Food Facts barcode routes', () => {
     const html = renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(Page)));
 
     expect(html).toContain(food.name);
+    expect(html).toContain('Test Brand');
+    expect(html).toContain('400 g');
+    expect(html).toContain('Creamy spread');
+    expect(html).toContain('front_en.12.200.jpg');
     expect(html).toContain(`<a href="${href}">${m.food_barcode_search_text()}</a>`);
   });
 });

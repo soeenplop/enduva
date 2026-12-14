@@ -834,6 +834,13 @@
       "when": 1797252186193,
       "tag": "20261214124306_independent_resting_energy",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1797253135518,
+      "tag": "20261214125855_off_display",
+      "breakpoints": true
     }
   ]
 }

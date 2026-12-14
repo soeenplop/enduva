@@ -23,7 +23,34 @@ server {
         return 200 "ok\n";
     }
 
-    # Everything that isn't a map resource stays here.
+    # OFF selected thumbnails only. No identifying headers, query strings or upstream redirects.
+    location ~ "^/images/products/([0-9]{8}|[0-9]{3}/[0-9]{3}/[0-9]{3}/[0-9]{4,5})/front_[a-z]{2}\.[0-9]{1,10}\.200\.jpg$" {
+        limit_except GET { deny all; }
+        rewrite ^ $uri? break;
+        proxy_pass https://images.openfoodfacts.org;
+        proxy_ssl_verify_depth 4;
+        proxy_ssl_server_name on;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        proxy_pass_request_headers off;
+        proxy_pass_request_body off;
+        proxy_set_header Host $proxy_host;
+        proxy_set_header User-Agent "Enduva/1.0 (https://enduva.de)";
+        proxy_hide_header Set-Cookie;
+        proxy_hide_header Report-To;
+        proxy_hide_header NEL;
+        proxy_hide_header Location;
+        proxy_hide_header Refresh;
+        proxy_cache tiles;
+        proxy_cache_key $uri;
+        proxy_cache_lock on;
+        proxy_cache_valid 200 7d;
+        proxy_cache_valid 404 1h;
+        add_header Cross-Origin-Resource-Policy cross-origin always;
+        add_header X-Content-Type-Options nosniff always;
+    }
+
+    # Unknown resources stay here.
     location / {
         return 404;
     }

@@ -120,6 +120,9 @@ export const FoodSummary = z
     name: z.string(),
     /** The product's brand (Open Food Facts); null for generic foods. */
     brand: z.string().nullable(),
+    imageUrl: z.url().optional().meta({ description: 'First-party thumbnail of the Open Food Facts front image.' }),
+    designation: z.string().optional(),
+    quantity: z.string().optional(),
     basis: FoodBasis,
     energyKcal: amount,
     protein: amount,
@@ -138,6 +141,8 @@ export const Food = z
     locale: FoodLocale,
     name: z.string(),
     brand: z.string().nullable(),
+    imageUrl: z.url().optional().meta({ description: 'First-party thumbnail of the Open Food Facts front image.' }),
+    designation: z.string().optional(),
     /** Package size as printed ("500 g"), for products. */
     quantity: z.string().nullable(),
     /** The dataset's own note on the food, in its language. */

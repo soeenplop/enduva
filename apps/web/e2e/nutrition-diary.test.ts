@@ -31,7 +31,7 @@ describe.skipIf(stack === undefined)(`diary (local Supabase${stack ? '' : ': SKI
     await search.getByLabel('Food').fill('whole grain bread');
     await search.getByRole('button', { name: 'Search' }).click();
     const first = page.getByRole('region', { name: 'Foods' }).getByRole('link').first();
-    await expect.poll(() => first.textContent()).toMatch(/^Wholemeal bread/);
+    await expect.poll(() => first.textContent()).toMatch(/Wholemeal bread\s*BLS · 1 slice · 45 g/);
     await first.click();
     await page.getByRole('heading', { level: 1, name: 'Wholemeal bread' }).waitFor();
 
