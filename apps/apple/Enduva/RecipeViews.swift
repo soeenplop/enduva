@@ -61,6 +61,9 @@ struct IngredientPicker: View {
                                     food.name, source: food.source == .bls ? .bls : .off, ref: food.ref, local: nil,
                                     summary: food)
                             }
+                            if results.contains(where: { $0.imageUrl != nil }) {
+                                Text(verbatim: "© Open Food Facts · CC BY-SA 3.0").font(.caption2)
+                            }
                         } else {
                             Text("nutrition.search.offline").foregroundStyle(Palette.muted)
                         }

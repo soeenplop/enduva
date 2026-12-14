@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { presentation } from '../src/foods/presentation.js';
+import { barcodeDisplay, presentation } from '../src/foods/presentation.js';
 
 describe('local food presentation', () => {
+  it('keeps only selected revisions and localized names on live reads', () => {
+    expect(
+      barcodeDisplay({
+        lang: 'de',
+        generic_name: ' Müsli ',
+        generic_name_en: 'Cereal',
+        images: { selected: { front: { de: { rev: 42 } } }, front_en: { rev: '../photo' } },
+      }),
+    ).toEqual({ de: 'Müsli', en: 'Cereal', front_de: '42' });
+  });
   it('selects the localized front and label without using arbitrary upstream URLs', () => {
     expect(
       presentation('8076800195033', 'de', 'Spaghettini', { de: 'Nudeln', front_de: '381', front_en: '33' }),

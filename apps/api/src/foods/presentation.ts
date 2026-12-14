@@ -7,9 +7,29 @@ export function presentation(code: string, locale: string, name: string, data: R
   );
   const path = code.length > 9 ? code.replace(/^(\d{3})(\d{3})(\d{3})/, '$1/$2/$3/') : code;
   return {
-    ...(label && label.toLowerCase() !== name.toLowerCase() ? { designation: label } : {}),
+    ...(typeof label === 'string' && label && label.toLowerCase() !== name.toLowerCase() ? { designation: label } : {}),
     ...(front && /^\d{8,14}$/.test(code)
       ? { imageUrl: `https://tiles.enduva.de/images/products/${path}/${front}.${data[front]}.200.jpg` }
       : {}),
   };
+}
+
+function field(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : undefined;
+}
+
+/** Match the snapshot importer while discarding upstream URLs and unselected image versions. */
+export function barcodeDisplay(product: Record<string, unknown>) {
+  const display: Record<string, string> = {};
+  const images = product.images;
+  const front = field(field(images, 'selected'), 'front');
+  for (const locale of new Set(['de', 'en', product.lang])) {
+    if (typeof locale !== 'string' || !/^[a-z]{2}$/.test(locale)) continue;
+    const label = product['generic_name_' + locale] || (product.lang === locale && product.generic_name);
+    if (typeof label === 'string' && label.trim()) display[locale] = label.trim().slice(0, 180);
+    const rev = field(field(front, locale), 'rev') ?? field(field(images, 'front_' + locale), 'rev');
+    if ((typeof rev === 'string' || typeof rev === 'number') && /^\d{1,10}$/.test(String(rev)))
+      display['front_' + locale] = String(rev);
+  }
+  return display;
 }

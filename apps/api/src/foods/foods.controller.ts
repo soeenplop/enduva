@@ -19,6 +19,8 @@ import { FOOD_CATALOG_DATABASE } from './catalog-database.js';
 import { FOOD_DATASETS, findOffProduct, searchFoods, searchTermOf } from './datasets.js';
 import { OFF_PRODUCTS, type OffProducts, OffRateLimitedError, OffUnavailableError } from './off-api.js';
 
+import { barcodeDisplay } from './presentation.js';
+
 const DEFAULT_LIMIT = 20;
 /** A cached Open Food Facts product older than this is fetched again on lookup. */
 const OFF_MAX_AGE_MS = 30 * 24 * 60 * 60_000;
@@ -128,7 +130,9 @@ export class FoodsController {
     }
     // Stored under the barcode asked for; OFF may spell it differently (e.g. without the leading zeros).
     const stored = await read(async (tx, locale) => {
-      await tx.execute(sql`select app.off_upsert_products(${JSON.stringify([{ ...product, code: barcode }])}::jsonb)`);
+      await tx.execute(
+        sql`select app.off_upsert_products(${JSON.stringify([{ ...product, code: barcode, display: barcodeDisplay(product) }])}::jsonb)`,
+      );
       return findOffProduct(tx, barcode, locale);
     });
     // OFF knows the barcode but the product has no usable name: nothing to show.

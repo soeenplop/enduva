@@ -236,8 +236,7 @@ operator imports the datasets. Existing catalog rows in Supabase remain availabl
 For photos and product designations, deploy the tiles proxy and catalog provisioner first. The provisioner
 adds the optional `display` column to the dedicated catalog. Update the [scheduled importer](../../packages/db/README.md#scheduled-dach-catalog-sync)
 to this release and run a full refresh to backfill existing products (set `full_month` in
-`catalog_migrations.sync_state` to an empty string before running the job). The SQL-only path below loads
-nutrients and package sizes without the optional display metadata. Search never queries OFF. Selected
+`catalog_migrations.sync_state` to an empty string before running the job). Search never queries OFF. Selected
 front photos are fetched through the first-party proxy, cached by barcode and revision, and credited to
 [Open Food Facts contributors](https://world.openfoodfacts.org/data) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 

@@ -42,6 +42,8 @@ const offApi: OffProducts & { calls: string[]; down: boolean } = {
         code: SCANNED,
         lang: 'de',
         product_name: 'Testmüsli Knusper',
+        generic_name_de: 'Knuspermüsli',
+        images: { front_de: { rev: '42' } },
         brands: 'Testmarke',
         quantity: '750 g',
         serving_quantity: 40,
@@ -299,6 +301,8 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
         locale: 'de',
         name: 'Testmüsli Knusper',
         brand: 'Testmarke',
+        designation: 'Knuspermüsli',
+        imageUrl: expect.stringContaining('/front_de.42.200.jpg'),
         servings: [
           { unit: 'portion', grams: 40 },
           { unit: 'package', grams: 750 },
@@ -573,6 +577,19 @@ describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres
     expect(detail.status).toBe(200);
     expect(Food.parse(detail.body)).toMatchObject({ name: 'Hafer Flocken', locale: 'de' });
     expect((await get('/v1/health/ready')).status).toBe(200);
+  });
+
+  it('normalizes malformed timestamps and keeps display metadata on the winning version', async () => {
+    const products = [
+      { code: '2999100000160', product_name_de: 'Test A', last_modified_t: 'unknown', display: { de: 'A' } },
+      { code: '2999100000177', product_name_de: 'Test B', last_modified_t: 1700000000, display: { de: 'B' } },
+      { code: '2999100000177', product_name_de: 'Older', last_modified_t: 'unknown', display: { de: 'Older' } },
+    ];
+    await owner!.query('select app.off_import_products($1::jsonb, false)', [JSON.stringify(products)]);
+    const result = await owner!.query(
+      "select display->>'de' as label from app.off_products where barcode in ('2999100000160','2999100000177') order by barcode",
+    );
+    expect(result.rows).toEqual([{ label: 'A' }, { label: 'B' }]);
   });
 
   it('writes barcode lookups through the runtime role in the dedicated catalog', async () => {

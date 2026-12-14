@@ -16,12 +16,22 @@ describe('OffApi', () => {
     const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ status: 1, product: { code: '12345678' } }));
     expect(await new OffApi('https://off.test').fetch('12345678', USER)).toEqual({ code: '12345678' });
     const [url, init] = fetch.mock.calls[0]!;
-    expect(url).toMatch(/^https:\/\/off\.test\/api\/v2\/product\/12345678\?fields=code,lang,product_name,/);
+    expect(url).toMatch(/^https:\/\/off\.test\/api\/v2\/product\/12345678\?fields=code,lang,/);
     // The package quantity, label's nutrient basis, beverage category tag and version timestamp are read with the product.
     const parsedUrl = new URL(typeof url === 'string' ? url : url instanceof URL ? url.href : url.url);
     const fields = parsedUrl.searchParams.get('fields')?.split(',') ?? [];
     expect(fields).toEqual(
-      expect.arrayContaining(['product_quantity', 'nutrition_data_per', 'categories_tags', 'last_modified_t']),
+      expect.arrayContaining([
+        'product_name',
+        'generic_name',
+        'generic_name_de',
+        'generic_name_en',
+        'images',
+        'product_quantity',
+        'nutrition_data_per',
+        'categories_tags',
+        'last_modified_t',
+      ]),
     );
     expect(new Headers(init?.headers).get('user-agent')).toBe('Enduva/1.0 (https://enduva.de)');
   });
