@@ -258,7 +258,7 @@ const deletePlanTool = defineTool({
 const changeSessions = defineTool({
   name: 'change_planned_sessions',
   description:
-    'Changes the sessions of one training plan, all in one call: adds new ones, changes some (another day moves it; status `skipped` drops it but keeps it visible, `planned` reopens it, `done` marks it done without a recording; completedBy links the activity or workout that did it) and removes some. Take the ids from get_planned_sessions and give only the fields to change. A session that an activity or workout completed keeps its day, kind and sport. A rest day that gets training is removed by itself.',
+    'Changes the sessions of one training plan, all in one call: adds new ones, changes some (another day moves it; status `skipped` drops it but keeps it visible, `planned` reopens it, `done` marks it done without a recording; completedBy links the activity or workout that did it) and removes some. Take the ids from get_planned_sessions and give only the fields to change. A session that an activity or workout completed keeps its day, kind and sport. An empty rest day that gets training is removed by itself; one with a title or a note stays unless you remove it.',
   input: z.object({
     planId: id.optional().describe('For `add`: the plan; leave it out if only one is active'),
     add: z
@@ -349,7 +349,7 @@ const changeSessions = defineTool({
     const added = await addSessions(tx, plan.id, await withOrder(ctx, plan.id, add));
     for (const sessionId of added) states.set(sessionId, undefined);
 
-    // A day that got training is no rest day anymore.
+    // A day that got training is no rest day anymore. What the user wrote on one stays.
     const trained = [
       ...add.filter((s) => s.kind !== 'rest').map((s) => s.date),
       ...update.flatMap((u) =>
@@ -361,7 +361,7 @@ const changeSessions = defineTool({
         tx,
         sql`s.plan_id = ${plan.id} and s.kind = 'rest' and s.date = any(${`{${trained.join(',')}}`}::date[])`,
       )
-    ).filter((s) => !states.has(s.id));
+    ).filter((s) => !states.has(s.id) && s.title === null && s.notes === null);
     await remember(rests.map((s) => s.id));
     for (const s of rests) {
       current.set(s.id, s);

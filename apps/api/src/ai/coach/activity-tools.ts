@@ -70,9 +70,11 @@ const logActivity = defineTool({
       laps: [],
     };
     const row = await createRow(ctx, activityEntity, data);
-    await analysedActivityEntity(ctx.quota).afterApply?.(ctx.tx, row);
+    const rows = await settle(ctx, 'activity', [changedRow('activity', row)], async () =>
+      analysedActivityEntity(ctx.quota).afterApply?.(ctx.tx, row),
+    );
     const card = await activityCard(ctx.tx, 'created', row.id);
-    ctx.change({ card, rows: [changedRow('activity', row)] });
+    ctx.change({ card, rows });
     return { ...changeSummary(card), assumed: input.startTime === undefined ? ['startTime'] : [] };
   },
 });

@@ -154,8 +154,9 @@ nothing. Two additions:
 
 - The undo is also refused if it would leave a live exercise or set under a deleted workout or exercise, e.g. when the
   user added a set to a workout the coach had logged.
-- Load, analysis and plan completion follow the restored workout. One that is back, or on its old day again, is
-  matched with the plan anew; a session the user had linked by hand comes back as an automatic match.
+- Load and analysis follow the restored workout. A plan session whose completion the change set or removed is one of its
+  rows (see below), so the undo puts exactly that link back, and is refused if the user changed the session since. It
+  is also refused if what the coach logged completes another session by now.
 
 **Plans and planned sessions aren't synced**, so they have no `version` and a delete leaves no tombstone. Instead:
 
@@ -164,8 +165,8 @@ nothing. Two additions:
   row together with its sessions, so any edit of one of them since refuses the undo.
 - A deleted plan or session is inserted again under its old id, with its notes, status and completion, so links to it
   keep working. A restored row has its old fingerprint again, so older changes undo next without step 5.
-- The undo is also refused if a session's plan is gone, or if the activity or workout that had completed it completes
-  another one by now. Load, analysis and plan completion follow a restored activity as they do a workout.
+- The undo is also refused if a session's plan is gone, or if the activity or workout that had completed it is
+  deleted or completes another one by now. Load, analysis and plan completion follow a restored activity as they do a workout.
 
 ## Consequences
 

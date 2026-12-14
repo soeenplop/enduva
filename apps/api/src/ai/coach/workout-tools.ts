@@ -133,7 +133,7 @@ async function removeExercise(record: Recorder, exercise: ExerciseNode): Promise
   await record.remove('workout_exercise', exercise);
 }
 
-/** The effects of a changed or deleted workout (`settle`). */
+/** The effects of a written workout (`settle`). */
 const settleWorkout = (ctx: ToolContext, row: SyncRow, rows: readonly ChangedRow[]) =>
   settle(ctx, 'workout', rows, () => afterWorkoutWrite(ctx.tx, row, ctx.quota));
 
@@ -181,9 +181,9 @@ const logWorkout = defineTool({
     };
     const row = await record.create('workout', data);
     await writeExercises(ctx, record, { id: row.id, endedAt: times.endedAt, shift: 0 }, input.exercises);
-    await afterWorkoutWrite(ctx.tx, row, ctx.quota);
+    const rows = await settleWorkout(ctx, row, record.rows);
     const card = await workoutCard(ctx, 'created', row.id);
-    ctx.change({ card, rows: record.rows });
+    ctx.change({ card, rows });
     const assumed = (['startTime', 'durationMin'] as const).filter((field) => input[field] === undefined);
     return { ...changeSummary(card), assumed };
   },

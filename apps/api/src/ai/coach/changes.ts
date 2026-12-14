@@ -13,7 +13,6 @@ import { activityEntity } from '../../activities/activity-entity.js';
 import { assertHealthDataConsent } from '../../consent/consent.js';
 import { eatenShares } from '../../diary/dishes.controller.js';
 import { diaryEntryEntity, dishEntity, recipeEntity } from '../../diary/entities.js';
-import { refreshCompletion } from '../../plans/completion.js';
 import { ProblemException } from '../../problem/problem.js';
 import {
   afterWorkoutWrite,
@@ -26,6 +25,7 @@ import { write } from '../../strength/synced-resource.js';
 import { type SyncEntity, type SyncRow, tableOf } from '../../sync/entity.js';
 import { queueAnalysisOnIngest } from '../training/analysis.js';
 import { checkPlanRows, type PlanEntity, restorePlanRows, splitPlanRows } from './plan-changes.js';
+import { checkCompletes } from './writes.js';
 import type { ChangedEntity, ChangedRow, CoachChange } from './tool.js';
 
 type SyncedEntity = Exclude<ChangedEntity, PlanEntity>;
@@ -130,6 +130,7 @@ export async function undoChange(tx: Transaction, id: string, quota?: number): P
     const current = found[0]?.row;
     if (current === undefined || current.version !== row.version) throw new ProblemException('coach_change_conflict');
     if (current.deleted_at !== null) gone.add(current.id);
+    await checkCompletes(tx, row);
   }
   // Last write first, so a row a change touched twice ends at its first `before`.
   const restored = new Map<string, { row: ChangedRow; after: SyncRow }>();
@@ -143,10 +144,6 @@ export async function undoChange(tx: Transaction, id: string, quota?: number): P
   for (const { row, after } of restored.values()) {
     if (row.entity === 'workout') await afterWorkoutWrite(tx, after, quota);
     else if (row.entity === 'activity') await afterActivityRestore(tx, after, gone.has(row.id) ? quota : undefined);
-    else continue;
-    // One the change took off the plan session it completed may complete a session anew.
-    if (after.deleted_at === null && row.unlinked === true)
-      await refreshCompletion(tx, { kind: row.entity, id: row.id }, true);
   }
 
   const { rows: done } = await tx.execute<{ undone_at: string }>(

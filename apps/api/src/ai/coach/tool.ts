@@ -35,8 +35,8 @@ export interface ChangedRow {
   readonly before: { readonly data: Record<string, unknown>; readonly deleted: boolean } | null;
   readonly from: number | string | null;
   readonly version: number | string;
-  /** A workout or activity the write took off the plan session it completed: the undo matches it again. */
-  readonly unlinked?: true;
+  /** For a created workout or activity: the plan session it completed, or null. The undo refuses if that changed. */
+  readonly completes?: string | null;
 }
 
 /** A card as a tool makes it; the change's id is added when it is stored. */

@@ -83,12 +83,12 @@ export function cardLink(card: KnownCard): CardLink | undefined {
 /** What became of a session of a card, e.g. "Moved from Sat 12 Dec"; null if nothing but its content changed. */
 export function sessionState(session: CoachPlanSession): string | null {
   if (session.change === 'removed') return m.coach_card_deleted();
+  if (session.status === 'skipped') return m.plan_status_skipped();
+  if (session.status === 'done') return m.plan_status_done();
   if (session.movedFrom !== null)
     return m.plan_status_moved({
       date: dayLabel(session.movedFrom, getLocale(), { weekday: 'short', day: 'numeric', month: 'short' }),
     });
-  if (session.status === 'skipped') return m.plan_status_skipped();
-  if (session.status === 'done') return m.plan_status_done();
   return null;
 }
 

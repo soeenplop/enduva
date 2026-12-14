@@ -85,12 +85,12 @@ private struct CoachSessionRow: View {
     @ViewBuilder private var state: some View {
         if planned.change == .removed {
             StatusBadge(text: "coach.card.deleted", color: Palette.muted)
-        } else if let from = planned.session.originalDay {
-            StatusBadge(text: "plan.status.moved \(PlanFormat.shortDay(from))", color: Palette.muted)
         } else if planned.session.status == .skipped {
             StatusBadge(text: "plan.status.skipped", color: Palette.muted)
         } else if planned.session.status == .done {
             StatusBadge(text: "plan.status.done")
+        } else if let from = planned.session.originalDay {
+            StatusBadge(text: "plan.status.moved \(PlanFormat.shortDay(from))", color: Palette.muted)
         }
     }
 }

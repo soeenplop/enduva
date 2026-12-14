@@ -434,6 +434,61 @@ describe.skipIf(auth === undefined)('coach plan and activity writes (e2e, local 
     expect(await session(user, run.id)).toMatchObject({ status: 'planned', completedActivityId: null });
   });
 
+  it('refuses to undo a logged activity whose plan session the user changed since', async () => {
+    const user = await newUser();
+    const { id: planId, sessions } = await newPlan(user, yesterday);
+    const { card } = await call(user, 'log_activity', {
+      title: 'Lauf',
+      sport: 'run',
+      date: yesterday,
+      durationMin: 45,
+    });
+    const id = card.activity!.activityId;
+    const link = async (sessionId: string) =>
+      expect(
+        (
+          await http(app)
+            .put(`/v1/planned-sessions/${sessionId}/completion`)
+            .set(as(user))
+            .send({ activityId: id, workoutId: null })
+        ).status,
+      ).toBeLessThan(300);
+    // Confirmed by hand, then moved to another session.
+    await link(sessions[0]!.id);
+    await conflicts(user, card);
+    const add = await call(user, 'change_planned_sessions', {
+      planId,
+      add: [{ date: today, kind: 'endurance', sport: 'run' }],
+    });
+    const other = add.card.sessions!.sessions.find((s) => s.change === 'added')!.sessionId;
+    await link(other);
+    await conflicts(user, card);
+    expect(await session(user, other)).toMatchObject({ completedActivityId: id, completionSource: 'manual' });
+  });
+
+  it('refuses to restore a plan whose recording was deleted since', async () => {
+    const user = await newUser();
+    const { id } = await newPlan(user, yesterday);
+    const runId = await pushRun(user);
+    const { card } = await call(user, 'delete_training_plan', { id });
+    expect((await http(app).delete(`/v1/activities/${runId}`).set(as(user))).status).toBeLessThan(300);
+    await conflicts(user, card);
+    expect(await status(user, `/v1/plans/${id}`)).toBe(404);
+  });
+
+  it('keeps a rest day the user wrote on when its day gets training', async () => {
+    const user = await newUser();
+    const { id: planId, sessions } = await newPlan(user);
+    const rest = sessions[2]!;
+    await patchSession(user, rest.id, { notes: SECRET });
+    const { card } = await call(user, 'change_planned_sessions', {
+      planId,
+      add: [{ date: rest.date, kind: 'endurance', sport: 'run' }],
+    });
+    expect(card.sessions!.sessions).toMatchObject([{ change: 'added' }]);
+    expect(await session(user, rest.id)).toMatchObject({ kind: 'rest', notes: SECRET });
+  });
+
   it('changes only title, sport and RPE of a recorded activity, and keeps the rest', async () => {
     const user = await newUser();
     const id = await pushRun(user);

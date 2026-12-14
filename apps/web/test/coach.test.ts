@@ -152,6 +152,8 @@ describe('coach chat state', () => {
     expect(sessionState(session())).toBeNull();
     expect(sessionState(session({ movedFrom: '2026-12-19', status: 'moved' }))).toBe('Moved from Sat, Dec 19');
     expect(sessionState(session({ status: 'skipped' }))).toBe('Skipped');
+    // Moved and done at once: what it is now.
+    expect(sessionState(session({ movedFrom: '2026-12-19', status: 'done' }))).toBe('Done');
     expect(sessionState(session({ change: 'removed' }))).toBe('Removed');
   });
 

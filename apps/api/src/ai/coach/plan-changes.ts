@@ -42,6 +42,15 @@ export async function planState(tx: Transaction, entity: PlanEntity, id: string)
   return { ...row, sessions: sessions.map((s) => s.row) };
 }
 
+/** A session's state before matching completed it: it only takes open ones. */
+export const openState = (row: Row): Row => ({
+  ...row,
+  status: row['original_date'] === null ? 'planned' : 'moved',
+  completed_activity_id: null,
+  completed_workout_id: null,
+  completion_source: null,
+});
+
 /** The record of a write, from the states around it; undefined if it changed nothing. */
 export function planRow(entity: PlanEntity, id: string, before: PlanState, after: PlanState): ChangedRow | undefined {
   const [from, version] = [fingerprint(before), fingerprint(after)];
@@ -127,7 +136,8 @@ async function restore(tx: Transaction, { entity, id, before, version }: Changed
 
 /**
  * Puts the rows back as they were before the change, after `checkPlanRows`. Refused if a session's plan is gone, or if
- * the activity or workout that had completed one completes another by now.
+ * the activity or workout that had completed one is deleted or completes another by now. The change's own activities and
+ * workouts are restored before.
  */
 export async function restorePlanRows(tx: Transaction, rows: ReturnType<typeof splitPlanRows>['plans']): Promise<void> {
   const ids = rows.filter((row) => row.entity === 'planned_session').map((row) => row.id);
@@ -145,4 +155,13 @@ export async function restorePlanRows(tx: Transaction, rows: ReturnType<typeof s
       throw new ProblemException('coach_change_conflict');
     throw error;
   }
+  const touched = sql`any(${`{${rows.map((row) => row.id).join(',')}}`}::uuid[])`;
+  const { rows: dangling } = await tx.execute(
+    sql`select from app.planned_sessions s where (s.id = ${touched} or s.plan_id = ${touched})
+          and (s.completed_activity_id is not null and not exists (
+                 select from app.activities a where a.id = s.completed_activity_id and a.deleted_at is null)
+            or s.completed_workout_id is not null and not exists (
+                 select from app.workouts w where w.id = s.completed_workout_id and w.deleted_at is null))`,
+  );
+  if (dangling.length > 0) throw new ProblemException('coach_change_conflict');
 }
