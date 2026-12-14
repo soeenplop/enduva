@@ -325,6 +325,44 @@ describe.skipIf(stack === undefined)(
       await first.close();
     });
 
+    it('adds the reviewed items as ingredients of a new dish, without writing the diary (#649)', async () => {
+      const user = await newUser();
+      const { page, errors, close } = await app.open(user);
+      await page.goto(`${app.origin()}/nutrition/dishes/new?date=${DATE}&meal=dinner`);
+      await page.getByRole('heading', { level: 1, name: 'Dish without a recipe' }).waitFor();
+      await page.getByLabel('Name', { exact: true }).fill('Pasta night');
+      await page.getByRole('button', { name: 'Recognise with AI' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Recognise a meal' });
+      await dialog.getByLabel('What did you eat?').fill('Pasta bake with salad');
+      await dialog.getByRole('button', { name: 'Recognise' }).click();
+      await dialog.getByRole('button', { name: 'Skip' }).click({ timeout: 30_000 });
+      await dialog.getByRole('heading', { name: 'Check the items' }).waitFor();
+      await dialog.getByRole('group', { name: 'Salad dressing (vinaigrette)' }).getByLabel('Add this item').uncheck();
+      await dialog.getByRole('group', { name: 'Pasta bake', exact: true }).getByLabel('Food').selectOption('estimate');
+      await dialog.getByRole('group', { name: 'Pasta bake', exact: true }).getByLabel('Amount (g)').fill('350');
+      await dialog.getByRole('button', { name: 'Add as ingredients' }).click();
+      await dialog.waitFor({ state: 'detached' });
+
+      // The kept items are ingredients now; nothing went to the diary, and the dish isn't saved yet.
+      expect(await page.getByLabel('Amount of Pasta bake').inputValue()).toBe('350');
+      await page.getByLabel('Amount of Mixed salad').waitFor();
+      expect(await page.getByLabel(/^Amount of Salad dressing/).count()).toBe(0);
+      expect(await diaryEntries(user)).toEqual([]);
+      expect(((await app.call(user, 'GET', '/dishes')) as { items: unknown[] }).items).toEqual([]);
+
+      await page.getByRole('button', { name: 'Create and log' }).click();
+      await page.getByRole('heading', { level: 1, name: 'Pasta night' }).waitFor();
+      const dishes = (await app.call(user, 'GET', '/dishes')) as {
+        items: { ingredients: { name: string; amount: number; foodSource: string | null }[] }[];
+      };
+      expect(dishes.items[0]!.ingredients).toEqual([
+        expect.objectContaining({ name: 'Pasta bake', amount: 350, foodSource: null }),
+        expect.objectContaining({ name: 'Mixed salad' }),
+      ]);
+      expect(errors).toEqual([]);
+      await close();
+    });
+
     it('uploads a photo, skips the questions and logs the estimate in German', async () => {
       const user = await newUser();
       const { page, errors, close } = await app.open(user, 'de-DE');
