@@ -458,6 +458,12 @@ function purgeTestBarcodes() {
 const docker = promisify(execFile);
 const CATALOG_IMAGE = 'postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328';
 const REGRESSION_PRODUCTS = [
+  // Earlier barcodes would fill the OFF candidate window before either preference is applied.
+  ...Array.from({ length: 200 }, (_, i) => ({
+    code: String(2999000000000 + i),
+    product_name_de: 'Testmilch',
+    display: { market_DE: '1' },
+  })),
   { code: '2999100000160', product_name_de: 'Testmilch', display: { market_DE: '1', store_rewe: '1' } },
   { code: '2999100000161', product_name_de: 'Testmilch', display: { market_DE: '1', store_aldi: '1' } },
   { code: '2999100000162', product_name_de: 'Testmilch', display: { market_AT: '1' } },
@@ -594,7 +600,7 @@ describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres
       expect(await find('AT', ['ALDI'])).toEqual(['2999100000162']);
       expect(await find('CH', [])).toEqual([]);
       expect(await find('CH', [], 'Haferflocken')).toEqual(['Z999991']);
-      expect(await search('Testmilch')).toHaveLength(3);
+      expect((await search('Testmilch'))[0]).toBe('2999000000000');
     } finally {
       await deleteUser(auth!, shopper.userId);
     }

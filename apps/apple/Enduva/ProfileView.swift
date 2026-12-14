@@ -201,15 +201,18 @@ private struct SettingsRow: View {
 
 private struct FoodSearchSettings: View {
     let auth: AuthModel
+    let profileID: String
     let etag: String
     let reload: () async -> Void
     @State private var country: String
     @State private var stores: String
     @State private var saving = false
     @State private var failed = false
+    @State private var retryETag: String?
 
     init(auth: AuthModel, profile: Profile, etag: String, reload: @escaping () async -> Void) {
         self.auth = auth
+        profileID = profile.id
         self.etag = etag
         self.reload = reload
         _country = State(initialValue: profile.foodSearch?.country ?? "DACH")
@@ -231,7 +234,10 @@ private struct FoodSearchSettings: View {
                 .textFieldStyle(.roundedBorder)
                 .autocorrectionDisabled()
             Text("foodPref.hint").font(.footnote).foregroundStyle(Palette.muted)
-            if failed { Text("foodPref.error").foregroundStyle(Palette.danger) }
+            if failed {
+                (retryETag == nil ? Text("foodPref.error") : Text("foodPref.conflict"))
+                    .foregroundStyle(Palette.danger)
+            }
             Button("foodPref.save") {
                 saving = true
                 Task {
@@ -239,9 +245,14 @@ private struct FoodSearchSettings: View {
                         .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                         .filter { !$0.isEmpty }
                     let patch = ProfileUpdate(foodSearch: .init(country: country, retailers: retailers))
-                    let outcome = await auth.updateProfile(patch, etag: etag)
+                    let outcome = await auth.updateProfile(patch, etag: retryETag ?? etag)
                     failed = outcome != .saved
-                    if outcome == .saved || outcome == .conflict { await reload() }
+                    if outcome == .conflict, case .loaded(let current, let latest) = await auth.loadProfile(),
+                        current.id == profileID
+                    {
+                        retryETag = latest
+                    }
+                    if outcome == .saved { await reload() }
                     saving = false
                 }
             }
