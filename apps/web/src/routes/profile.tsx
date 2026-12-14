@@ -134,6 +134,7 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
     if (!saved.ok && saved.error === 'account_changed') return window.location.reload();
     const latest = 'profile' in saved ? saved.profile : undefined;
     if (latest !== undefined) queryClient.setQueryData(profileQuery.queryKey, latest);
+    if (saved.ok && patch.foodSearch) queryClient.removeQueries({ queryKey: ['foods', profile.me.id] });
     setStatus(saved.ok ? 'saved' : saved.error);
     // A changed language takes effect at once: the locale cookie is set and the page reloads.
     if (saved.ok && patch.locale !== undefined && patch.locale !== getLocale()) void setLocale(patch.locale);
@@ -213,6 +214,41 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
                 />
               </div>
               <GoalsField defaultGoals={me.goals} />
+              <fieldset className="grid gap-3">
+                <legend className="font-semibold">{m.food_pref_title()}</legend>
+                <Field
+                  label={m.food_pref_country()}
+                  control={(id) => (
+                    <select
+                      id={id}
+                      name="foodCountry"
+                      className={selectControl}
+                      defaultValue={me.foodSearch?.country ?? 'DACH'}
+                    >
+                      <option value="DACH">{m.food_pref_all()}</option>
+                      <option value="DE">{m.food_pref_de()}</option>
+                      <option value="AT">{m.food_pref_at()}</option>
+                      <option value="CH">{m.food_pref_ch()}</option>
+                    </select>
+                  )}
+                />
+                <Field
+                  label={m.food_pref_stores()}
+                  control={(id) => (
+                    <input
+                      id={id}
+                      name="retailers"
+                      className={selectControl}
+                      placeholder="ALDI, REWE"
+                      aria-describedby="food-pref-help"
+                      defaultValue={me.foodSearch?.retailers.join(', ') ?? ''}
+                    />
+                  )}
+                />
+                <p id="food-pref-help" className="text-sm text-muted">
+                  {m.food_pref_hint()}
+                </p>
+              </fieldset>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2">
                 <Field
                   label={m.profile_locale()}

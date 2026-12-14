@@ -233,6 +233,8 @@ Provisioning prepares the schema before either process starts. On first deploy, 
 operator imports the datasets. Existing catalog rows in Supabase remain available to processes that run without
 `FOOD_CATALOG_DATABASE_URL`. Newly scanned barcodes are cached on the database the API is configured to use.
 
+For country filtering and retailer priority, apply the profile migration and refresh the scheduled importer and full snapshot before enabling the settings in clients. OFF sales countries and store tags are stored in the display metadata. Single-country searches exclude products with unknown sales countries. Barcode lookups and BLS entries remain available.
+
 For photos and product designations, deploy the tiles proxy and catalog provisioner first. The provisioner
 adds the optional `display` column to the dedicated catalog. Update the [scheduled importer](../../packages/db/README.md#scheduled-dach-catalog-sync)
 to this release and run a full refresh to backfill existing products (set `full_month` in

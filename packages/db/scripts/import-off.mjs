@@ -135,6 +135,26 @@ export function pick(product, countries) {
   kept.code = canonicalBarcode(product.code);
   // Only keep selected front revisions and short product designations. Never trust upstream URLs.
   const display = {};
+  for (const [tag, code] of [
+    ['en:germany', 'DE'],
+    ['en:austria', 'AT'],
+    ['en:switzerland', 'CH'],
+  ]) {
+    if (Array.isArray(product.countries_tags) && product.countries_tags.includes(tag)) display['market_' + code] = '1';
+  }
+  const stores = [
+    ...(Array.isArray(product.stores_tags) ? product.stores_tags : []),
+    ...(typeof product.stores === 'string' ? product.stores.split(',') : []),
+  ];
+  for (const store of stores.slice(0, 80)) {
+    if (typeof store !== 'string') continue;
+    const key = store
+      .toLowerCase()
+      .replace(/^\w\w:/, '')
+      .replace(/[^\p{L}\p{N}]/gu, '')
+      .replace(/^aldi(nord|süd|sued|sud)$/, 'aldi');
+    if (key && key.length <= 40) display['store_' + key] = '1';
+  }
   for (const locale of new Set(['de', 'en', product.lang])) {
     if (typeof locale !== 'string' || !/^[a-z]{2}$/.test(locale)) continue;
     const label = product['generic_name_' + locale] || (product.lang === locale && product.generic_name);

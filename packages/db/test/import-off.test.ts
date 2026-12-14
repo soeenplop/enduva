@@ -85,6 +85,7 @@ describe('pick', () => {
     expect(picked).toEqual({
       scans: 7,
       product: {
+        display: { market_DE: '1' },
         code: '4000000000001',
         product_name: 'Testprodukt',
         product_quantity: 750,
@@ -123,6 +124,7 @@ describe('pick', () => {
     expect(picked).toEqual({
       scans: 42,
       product: {
+        display: { market_DE: '1', market_AT: '1' },
         code: '9001466207911',
         lang: 'de',
         product_name: 'Rapso 100% reines Rapsöl',
@@ -373,10 +375,17 @@ it('retains the selected front revision and generic name but no raw images or UR
   const selected = pick(
     product({
       generic_name_de: '  Spaghettini ',
+      stores_tags: ['ALDI Süd', 'rewe', 'Aldi Nord'],
       images: { selected: { front: { de: { rev: '381' }, en: { rev: '../bad' } } } },
     }),
     DACH,
   );
-  expect(selected?.product['display']).toEqual({ de: 'Spaghettini', front_de: '381' });
+  expect(selected?.product['display']).toEqual({
+    market_DE: '1',
+    store_aldi: '1',
+    store_rewe: '1',
+    de: 'Spaghettini',
+    front_de: '381',
+  });
   expect(selected?.product).not.toHaveProperty('images');
 });

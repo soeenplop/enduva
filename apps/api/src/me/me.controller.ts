@@ -38,6 +38,7 @@ const meColumns = {
   sex: profiles.sex,
   heightCm: profiles.heightCm,
   goals: profiles.goals,
+  foodSearch: profiles.foodSearch,
   locale: profiles.locale,
   localeChosen: sql<boolean>`${profiles.localeSetAt} is not null`,
   timeZone: profiles.timeZone,

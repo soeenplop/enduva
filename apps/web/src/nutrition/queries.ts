@@ -13,7 +13,9 @@ export const foodSearchQuery = (userId: string, locale: FoodLocale, q: string) =
   queryOptions({
     queryKey: ['foods', userId, locale, 'search', q],
     queryFn: ({ signal }) => read(searchFoodCatalog({ data: { userId, locale, q }, signal })),
-    staleTime: 5 * 60_000,
+    // A profile edit on another device can change the market between searches.
+    staleTime: 0,
+    gcTime: 0,
   });
 
 export const foodQuery = (userId: string, locale: FoodLocale, source: FoodSource, ref: string) =>

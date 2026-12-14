@@ -19209,6 +19209,9 @@
             },
             "uniqueItems": true
           },
+          "foodSearch": {
+            "$ref": "#/components/schemas/FoodSearchPreferences"
+          },
           "locale": {
             "type": "string",
             "enum": [
@@ -19238,6 +19241,28 @@
           "weight_loss",
           "general_fitness"
         ]
+      },
+      "FoodSearchPreferences": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "pattern": "^(DACH|DE|AT|CH)$"
+          },
+          "retailers": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} .&'-]{0,39}$"
+            }
+          }
+        },
+        "required": [
+          "country",
+          "retailers"
+        ],
+        "additionalProperties": false
       },
       "AccountDeletion": {
         "type": "object",
@@ -22010,6 +22035,9 @@
             "items": {
               "$ref": "#/components/schemas/ProfileGoal"
             }
+          },
+          "foodSearch": {
+            "$ref": "#/components/schemas/FoodSearchPreferencesOutput"
           },
           "locale": {
             "type": "string",
@@ -29536,6 +29564,27 @@
           "records",
           "nextPage",
           "cursor"
+        ]
+      },
+      "FoodSearchPreferencesOutput": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "pattern": "^(DACH|DE|AT|CH)$"
+          },
+          "retailers": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} .&'-]{0,39}$"
+            }
+          }
+        },
+        "required": [
+          "country",
+          "retailers"
         ]
       },
       "DiaryNutrientsOutput": {

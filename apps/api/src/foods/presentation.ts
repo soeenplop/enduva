@@ -21,6 +21,26 @@ function field(value: unknown, key: string): unknown {
 /** Match the snapshot importer while discarding upstream URLs and unselected image versions. */
 export function barcodeDisplay(product: Record<string, unknown>) {
   const display: Record<string, string> = {};
+  for (const [tag, code] of [
+    ['en:germany', 'DE'],
+    ['en:austria', 'AT'],
+    ['en:switzerland', 'CH'],
+  ] as const) {
+    if (Array.isArray(product.countries_tags) && product.countries_tags.includes(tag)) display['market_' + code] = '1';
+  }
+  const stores = [
+    ...(Array.isArray(product.stores_tags) ? product.stores_tags : []),
+    ...(typeof product.stores === 'string' ? product.stores.split(',') : []),
+  ];
+  for (const store of stores.slice(0, 80)) {
+    if (typeof store !== 'string') continue;
+    const key = store
+      .toLowerCase()
+      .replace(/^\w\w:/, '')
+      .replace(/[^\p{L}\p{N}]/gu, '')
+      .replace(/^aldi(nord|süd|sued|sud)$/, 'aldi');
+    if (key && key.length <= 40) display['store_' + key] = '1';
+  }
   const images = product.images;
   const front = field(field(images, 'selected'), 'front');
   for (const locale of new Set(['de', 'en', product.lang])) {

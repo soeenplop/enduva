@@ -101,6 +101,8 @@ extension Components {
             public var heightCm: Swift.Double?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/goals`.
             public var goals: [Components.Schemas.ProfileGoal]?
+            /// - Remark: Generated from `#/components/schemas/MeUpdate/foodSearch`.
+            public var foodSearch: Components.Schemas.FoodSearchPreferences?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/locale`.
             @frozen public enum localePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case de = "de"
@@ -122,6 +124,7 @@ extension Components {
             ///   - sex:
             ///   - heightCm:
             ///   - goals:
+            ///   - foodSearch:
             ///   - locale:
             ///   - timeZone: IANA time zone (`Area/Location` in any letter case, or `UTC`); stored as ICU's canonical ID
             ///   - onboardingCompleted:
@@ -131,6 +134,7 @@ extension Components {
                 sex: Components.Schemas.MeUpdate.sexPayload? = nil,
                 heightCm: Swift.Double? = nil,
                 goals: [Components.Schemas.ProfileGoal]? = nil,
+                foodSearch: Components.Schemas.FoodSearchPreferences? = nil,
                 locale: Components.Schemas.MeUpdate.localePayload? = nil,
                 timeZone: Swift.String? = nil,
                 onboardingCompleted: Swift.Bool? = nil
@@ -140,6 +144,7 @@ extension Components {
                 self.sex = sex
                 self.heightCm = heightCm
                 self.goals = goals
+                self.foodSearch = foodSearch
                 self.locale = locale
                 self.timeZone = timeZone
                 self.onboardingCompleted = onboardingCompleted
@@ -150,6 +155,7 @@ extension Components {
                 case sex
                 case heightCm
                 case goals
+                case foodSearch
                 case locale
                 case timeZone
                 case onboardingCompleted
@@ -176,6 +182,10 @@ extension Components {
                     [Components.Schemas.ProfileGoal].self,
                     forKey: .goals
                 )
+                self.foodSearch = try container.decodeIfPresent(
+                    Components.Schemas.FoodSearchPreferences.self,
+                    forKey: .foodSearch
+                )
                 self.locale = try container.decodeIfPresent(
                     Components.Schemas.MeUpdate.localePayload.self,
                     forKey: .locale
@@ -194,6 +204,7 @@ extension Components {
                     "sex",
                     "heightCm",
                     "goals",
+                    "foodSearch",
                     "locale",
                     "timeZone",
                     "onboardingCompleted"
@@ -206,6 +217,44 @@ extension Components {
             case strength = "strength"
             case weight_loss = "weight_loss"
             case general_fitness = "general_fitness"
+        }
+        /// - Remark: Generated from `#/components/schemas/FoodSearchPreferences`.
+        public struct FoodSearchPreferences: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FoodSearchPreferences/country`.
+            public var country: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FoodSearchPreferences/retailers`.
+            public var retailers: [Swift.String]
+            /// Creates a new `FoodSearchPreferences`.
+            ///
+            /// - Parameters:
+            ///   - country:
+            ///   - retailers:
+            public init(
+                country: Swift.String,
+                retailers: [Swift.String]
+            ) {
+                self.country = country
+                self.retailers = retailers
+            }
+            public enum CodingKeys: String, CodingKey {
+                case country
+                case retailers
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.country = try container.decode(
+                    Swift.String.self,
+                    forKey: .country
+                )
+                self.retailers = try container.decode(
+                    [Swift.String].self,
+                    forKey: .retailers
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "country",
+                    "retailers"
+                ])
+            }
         }
         /// - Remark: Generated from `#/components/schemas/AccountDeletion`.
         public struct AccountDeletion: Codable, Hashable, Sendable {
@@ -4871,6 +4920,8 @@ extension Components {
             public var heightCm: Swift.Double?
             /// - Remark: Generated from `#/components/schemas/Me/goals`.
             public var goals: [Components.Schemas.ProfileGoal]
+            /// - Remark: Generated from `#/components/schemas/Me/foodSearch`.
+            public var foodSearch: Components.Schemas.FoodSearchPreferencesOutput?
             /// - Remark: Generated from `#/components/schemas/Me/locale`.
             @frozen public enum localePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case de = "de"
@@ -4906,6 +4957,7 @@ extension Components {
             ///   - sex:
             ///   - heightCm:
             ///   - goals:
+            ///   - foodSearch:
             ///   - locale:
             ///   - localeChosen: Whether the user chose `locale` (a `PATCH` that set it). False while it is the default every profile starts with, so a client should not apply it as the user’s language
             ///   - timeZone: IANA time zone, as ICU's canonical ID
@@ -4919,6 +4971,7 @@ extension Components {
                 sex: Components.Schemas.Me.sexPayload? = nil,
                 heightCm: Swift.Double? = nil,
                 goals: [Components.Schemas.ProfileGoal],
+                foodSearch: Components.Schemas.FoodSearchPreferencesOutput? = nil,
                 locale: Components.Schemas.Me.localePayload,
                 localeChosen: Swift.Bool,
                 timeZone: Swift.String,
@@ -4932,6 +4985,7 @@ extension Components {
                 self.sex = sex
                 self.heightCm = heightCm
                 self.goals = goals
+                self.foodSearch = foodSearch
                 self.locale = locale
                 self.localeChosen = localeChosen
                 self.timeZone = timeZone
@@ -4946,6 +5000,7 @@ extension Components {
                 case sex
                 case heightCm
                 case goals
+                case foodSearch
                 case locale
                 case localeChosen
                 case timeZone
@@ -13372,6 +13427,29 @@ extension Components {
                 case records
                 case nextPage
                 case cursor
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/FoodSearchPreferencesOutput`.
+        public struct FoodSearchPreferencesOutput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FoodSearchPreferencesOutput/country`.
+            public var country: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FoodSearchPreferencesOutput/retailers`.
+            public var retailers: [Swift.String]
+            /// Creates a new `FoodSearchPreferencesOutput`.
+            ///
+            /// - Parameters:
+            ///   - country:
+            ///   - retailers:
+            public init(
+                country: Swift.String,
+                retailers: [Swift.String]
+            ) {
+                self.country = country
+                self.retailers = retailers
+            }
+            public enum CodingKeys: String, CodingKey {
+                case country
+                case retailers
             }
         }
         /// - Remark: Generated from `#/components/schemas/DiaryNutrientsOutput`.

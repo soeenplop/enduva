@@ -2,7 +2,7 @@ import EnduvaKit
 import SwiftUI
 
 /// Profile and settings after the web settings screen ("Web · Konto · Einstellungen, Export & Löschung"), as cards:
-/// the profile (read-only here, edited in onboarding and on the web), devices, consents, data export (on the web),
+/// the profile, food search preferences, devices, consents, data export (on the web),
 /// about (legal pages, data sources and licences), sign-out and account deletion. `MainView` loads the profile and handles onboarding.
 struct ProfileView: View {
     @Environment(\.watchLink) private var watchLink
@@ -30,6 +30,10 @@ struct ProfileView: View {
                     }
                 }
                 .font(.subheadline)
+                if case .loaded(let profile, let etag) = result {
+                    FoodSearchSettings(auth: auth, profile: profile, etag: etag, reload: reload)
+                        .id(etag)
+                }
                 devices
                 ConsentSettingsCard(model: consents)
                 FjordCard(spacing: 8) {
@@ -192,5 +196,68 @@ private struct SettingsRow: View {
                 .accessibilityHidden(true)
         }
         .contentShape(.rect)
+    }
+}
+
+private struct FoodSearchSettings: View {
+    let auth: AuthModel
+    let profileID: String
+    let etag: String
+    let reload: () async -> Void
+    @State private var country: String
+    @State private var stores: String
+    @State private var saving = false
+    @State private var failed = false
+    @State private var retryETag: String?
+
+    init(auth: AuthModel, profile: Profile, etag: String, reload: @escaping () async -> Void) {
+        self.auth = auth
+        profileID = profile.id
+        self.etag = etag
+        self.reload = reload
+        _country = State(initialValue: profile.foodSearch?.country ?? "DACH")
+        _stores = State(initialValue: profile.foodSearch?.retailers.joined(separator: ", ") ?? "")
+    }
+
+    var body: some View {
+        FjordCard(spacing: 12) {
+            CardTitle(text: "foodPref.title")
+            Picker("foodPref.country", selection: $country) {
+                Text("foodPref.all").tag("DACH")
+                Text("foodPref.de").tag("DE")
+                Text("foodPref.at").tag("AT")
+                Text("foodPref.ch").tag("CH")
+            }
+            .pickerStyle(.menu)
+            Text("foodPref.stores").font(.subheadline.weight(.semibold))
+            TextField("foodPref.stores", text: $stores, prompt: Text(verbatim: "ALDI, REWE"))
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+            Text("foodPref.hint").font(.footnote).foregroundStyle(Palette.muted)
+            if failed {
+                (retryETag == nil ? Text("foodPref.error") : Text("foodPref.conflict"))
+                    .foregroundStyle(Palette.danger)
+            }
+            Button("foodPref.save") {
+                saving = true
+                Task {
+                    let retailers = stores.split(separator: ",")
+                        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                        .filter { !$0.isEmpty }
+                    let patch = ProfileUpdate(foodSearch: .init(country: country, retailers: retailers))
+                    let outcome = await auth.updateProfile(patch, etag: retryETag ?? etag)
+                    failed = outcome != .saved
+                    if outcome == .conflict, case .loaded(let current, let latest) = await auth.loadProfile(),
+                        current.id == profileID
+                    {
+                        retryETag = latest
+                    }
+                    if outcome == .saved { await reload() }
+                    saving = false
+                }
+            }
+            .buttonStyle(.fjordSecondary)
+        }
+        .disabled(saving)
     }
 }

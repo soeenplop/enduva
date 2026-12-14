@@ -34,6 +34,9 @@ const NOT_FOUND_MAX = 10_000;
 const FIELDS = [
   'code',
   'lang',
+  'countries_tags',
+  'stores_tags',
+  'stores',
   'generic_name',
   'generic_name_de',
   'generic_name_en',
