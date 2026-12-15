@@ -1,5 +1,8 @@
-/** Sports with endurance streams (`activities.sport`). */
-export type EnduranceSport = 'run' | 'ride' | 'hike' | 'swim_pool' | 'swim_open_water';
+/**
+ * Activity sports (`activities.sport`). `other` covers every other HealthKit workout type (padel, tennis, HIIT …,
+ * kept as the subtype): it carries heart-rate or RPE load but no pace- or distance-based metrics.
+ */
+export type EnduranceSport = 'run' | 'ride' | 'hike' | 'swim_pool' | 'swim_open_water' | 'other';
 
 /** A part of an activity between two time offsets, e.g. a lap, a pool length or a split. */
 export interface TimeRange {

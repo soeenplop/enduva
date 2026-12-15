@@ -9,7 +9,7 @@ import { type ActivityRow, byDay } from './model';
 import { activityRangeQuery } from './queries';
 import type { EnduranceSearch } from './search';
 import { addDays, addMonths, type Day, dayDate, daysBetween, firstDay, monthOf, startOfDay, weekStart } from './time';
-import { box, LoadError, sportName, useAccountGuard } from './ui';
+import { activityTypeName, box, LoadError, useAccountGuard } from './ui';
 
 const navButton =
   'inline-flex size-11 items-center justify-center rounded-md border border-border text-muted hover:bg-surface-muted hover:text-text';
@@ -46,7 +46,7 @@ export function Calendar({
   const [chosen, setChosen] = useState<Day>();
   const chosenActivities = chosen !== undefined && monthOf(chosen) === month ? (days.get(chosen) ?? []) : [];
   const label = (a: ActivityRow) =>
-    `${a.distanceM === null ? formatClock(a.durationS) : formatDistance(a.distanceM, locale, a.sport)} ${sportName[a.sport]()}`;
+    `${a.distanceM === null ? formatClock(a.durationS) : formatDistance(a.distanceM, locale, a.sport)} ${activityTypeName(a.sport, a.subType)}`;
 
   return (
     <section

@@ -245,6 +245,7 @@ enum PlanFormat {
         case .endurance(.ride?): "figure.outdoor.cycle"
         case .endurance(.hike?): "figure.hiking"
         case .endurance(.swim_pool?), .endurance(.swim_open_water?): "figure.pool.swim"
+        case .endurance(.other?): "figure.mixed.cardio"
         case .endurance: "figure.run"
         case .strength: "dumbbell.fill"
         case .rest, .other: "calendar"

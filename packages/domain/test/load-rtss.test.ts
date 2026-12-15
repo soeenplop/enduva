@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { gradeFactor, normalisedSpeed, rTss, sessionLoad, type ActivityStream } from '../src/index.js';
+import { gradeFactor, METHOD_ORDER, normalisedSpeed, rTss, sessionLoad, type ActivityStream } from '../src/index.js';
 import { fixtures } from './fixtures/index.js';
 
 /** A 1 Hz stream at constant speed for `seconds`, climbing `grade` metres per metre. */
@@ -109,6 +109,20 @@ test('sessionLoad: falls through missing thresholds and prefers a measured value
   expect(sessionLoad(summary, all)).toMatchObject({ method: 'rtss', isEstimate: true });
   expect(sessionLoad({ sport: 'ride', durationS: 3600, rpe: 5 }, {})?.method).toBe('srpe_if');
   expect(sessionLoad({ sport: 'strength', durationS: 3600 }, all)).toBeNull();
+});
+
+test('sessionLoad: other sports (padel, HIIT …) use hrTSS, then sRPE, never a pace method', () => {
+  expect(METHOD_ORDER.other).toEqual(['hrtss', 'srpe_if']);
+  const stream = heartRate(steady(3600, 4));
+  expect(sessionLoad({ sport: 'other', durationS: 3600, stream, rpe: 5 }, all)).toMatchObject({
+    method: 'hrtss',
+    isEstimate: false,
+  });
+  expect(sessionLoad({ sport: 'other', durationS: 3600, stream, rpe: 8 }, all)?.load).toBeCloseTo(100, 6);
+  // No LTHR: the RPE gives the load. A distance never brings rTSS in.
+  const noHr = { sport: 'other', durationS: 3600, distanceM: 14_400, movingTimeS: 3600 } as const;
+  expect(sessionLoad({ ...noHr, rpe: 8 }, { thresholdSpeedMps: 4 })).toMatchObject({ method: 'srpe_if', load: 100 });
+  expect(sessionLoad(noHr, { thresholdSpeedMps: 4 })).toBeNull();
 });
 
 test('one hour at threshold is about 100 by every method', () => {

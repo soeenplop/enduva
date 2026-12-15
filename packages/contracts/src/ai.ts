@@ -94,7 +94,8 @@ export const PlanGenerationRequest = z
         example: 'First half marathon in April',
       }),
     sports: z
-      .array(z.enum(ActivitySport.options))
+      // Other sports (padel, HIIT …) are logged, not planned by the generator.
+      .array(ActivitySport.exclude(['other']))
       .max(3)
       .default([])
       .refine((list) => new Set(list).size === list.length, 'duplicate')

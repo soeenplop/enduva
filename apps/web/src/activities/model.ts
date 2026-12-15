@@ -6,6 +6,7 @@ export type ActivityRow = Pick<
   ActivitySummary,
   | 'id'
   | 'sport'
+  | 'subType'
   | 'title'
   | 'startedAt'
   | 'durationS'
@@ -23,6 +24,7 @@ export type ActivityRow = Pick<
 export const toRow = (a: ActivitySummary): ActivityRow => ({
   id: a.id,
   sport: a.sport,
+  subType: a.subType,
   title: a.title,
   startedAt: a.startedAt,
   durationS: a.durationS,

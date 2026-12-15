@@ -129,7 +129,9 @@ extension ActivityChartSeries {
     }
 
     private static func speedSeries(_ channel: ActivityStreamPreview.Channel, sport: ActivitySport) -> Self {
-        if sport == .ride { return Self(kind: .speed, points: points(channel) { $0 >= 0 ? $0 * 3.6 : nil }) }
+        if ActivityFormat.showsSpeed(sport) {
+            return Self(kind: .speed, points: points(channel) { $0 >= 0 ? $0 * 3.6 : nil })
+        }
         let isSwim = ActivityFormat.isSwim(sport)
         let unitM = isSwim ? 100.0 : 1000
         let minSpeed = isSwim ? minSwimSpeedMps : minSpeedForPaceMps

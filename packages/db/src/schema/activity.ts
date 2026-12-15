@@ -26,7 +26,7 @@ import { app } from './app.js';
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '));
 
-export const activitySports = ['run', 'ride', 'hike', 'swim_pool', 'swim_open_water'] as const;
+export const activitySports = ['run', 'ride', 'hike', 'swim_pool', 'swim_open_water', 'other'] as const;
 export const activitySources = ['healthkit', 'fit', 'gpx', 'tcx', 'manual'] as const;
 /** Most laps an activity may have: a 50 km swim in a 25 m pool (ADR-0003). */
 export const ACTIVITY_MAX_LAPS = 2000;

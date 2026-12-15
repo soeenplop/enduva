@@ -29,6 +29,7 @@ type N = number | null;
 /** The speed as athletes read it: a pace per km or 100 m, or km/h for a ride. Models get the conversion wrong. */
 function speed(sport: string, mps: N): { pace: string | null } | { speedKmh: N } {
   if (sport === 'ride') return { speedKmh: round(mps === null ? null : mps * 3.6, 1) };
+  if (sport === 'other') return { pace: null };
   const swim = sport === 'swim_pool' || sport === 'swim_open_water';
   const paceS = mps === null ? null : speedToPace(mps, swim ? HUNDRED_METRES_M : KILOMETRE_M);
   if (paceS === null) return { pace: null };

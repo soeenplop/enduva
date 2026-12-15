@@ -942,6 +942,7 @@ extension Components {
                 case hike = "hike"
                 case swim_pool = "swim_pool"
                 case swim_open_water = "swim_open_water"
+                case other = "other"
                 case _empty = ""
             }
             /// The sport of an endurance session; null otherwise
@@ -1819,6 +1820,7 @@ extension Components {
             case hike = "hike"
             case swim_pool = "swim_pool"
             case swim_open_water = "swim_open_water"
+            case other = "other"
         }
         /// - Remark: Generated from `#/components/schemas/PlannedSessionCompletion`.
         public struct PlannedSessionCompletion: Codable, Hashable, Sendable {

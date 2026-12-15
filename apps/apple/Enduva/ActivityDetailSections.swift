@@ -103,7 +103,7 @@ struct SplitsCard: View {
             VStack(spacing: 8) {
                 row(
                     Text(verbatim: "#"), Text("activity.splits.distance"), Text("activity.splits.time"),
-                    Text(sport == .ride ? "activity.splits.speed" : "activity.splits.pace"),
+                    Text(ActivityFormat.showsSpeed(sport) ? "activity.splits.speed" : "activity.splits.pace"),
                     Text("activity.splits.heartRate")
                 )
                 .font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)

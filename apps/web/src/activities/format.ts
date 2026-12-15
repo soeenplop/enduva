@@ -5,9 +5,12 @@ import type { ActivityRow } from './model';
 
 const isSwim = (sport: ActivityRow['sport']) => sport === 'swim_pool' || sport === 'swim_open_water';
 
-/** Pace reference distance per sport, or `null` for rides (which show speed in km/h). */
+/** Rides and other sports (padel, rowing …) show a speed in km/h, not a pace. */
+export const showsSpeed = (sport: ActivityRow['sport']): boolean => sport === 'ride' || sport === 'other';
+
+/** Pace reference distance per sport, or `null` for sports that show speed in km/h (`showsSpeed`). */
 export const paceUnitM = (sport: ActivityRow['sport']): number | null =>
-  sport === 'ride' ? null : isSwim(sport) ? HUNDRED_METRES_M : KILOMETRE_M;
+  showsSpeed(sport) ? null : isSwim(sport) ? HUNDRED_METRES_M : KILOMETRE_M;
 
 const number = (locale: string, unit: string, digits: number) =>
   new Intl.NumberFormat(locale, { style: 'unit', unit, maximumFractionDigits: digits, minimumFractionDigits: digits });

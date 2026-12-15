@@ -160,7 +160,7 @@ private struct ActivityCard: View {
         FjordCard(spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 HStack(spacing: 4) {
-                    activity.sport.label
+                    activity.typeLabel
                     Text(
                         verbatim: "· \(activity.startedAt.formatted(.dateTime.weekday().day().month().hour().minute()))"
                     )
@@ -198,8 +198,14 @@ private struct ActivityCard: View {
 }
 
 extension ActivityData {
-    /// The user's title, else the sport's name.
-    var displayTitle: Text { title.map { Text(verbatim: $0) } ?? sport.label }
+    /// The user's title, else the activity's type name.
+    var displayTitle: Text { title.map { Text(verbatim: $0) } ?? typeLabel }
+
+    /// The subtype's name for another sport (Padel, HIIT …), otherwise the sport's name.
+    var typeLabel: Text {
+        guard sport == .other, let name = subType.flatMap({ OtherSportNames.names[$0] }) else { return sport.label }
+        return Text(name)
+    }
 }
 
 extension ActivitySource {

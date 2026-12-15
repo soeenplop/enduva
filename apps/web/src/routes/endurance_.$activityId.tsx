@@ -23,7 +23,7 @@ import { RouteMap } from '../activities/RouteMap';
 import { metricRunLaps } from '../activities/charts';
 import { SplitsTable } from '../activities/SplitsTable';
 import { StreamCharts } from '../activities/StreamCharts';
-import { box, sourceName, SportIcon, sportName, useAccountGuard } from '../activities/ui';
+import { activityTypeName, box, sourceName, SportIcon, useAccountGuard } from '../activities/ui';
 import { viewerQuery } from '../auth/queries';
 import { secondaryButton } from '../components/form';
 import { Icon } from '../components/icons';
@@ -68,7 +68,7 @@ export const Route = createFileRoute('/endurance_/$activityId')({
           ? m.activity_not_found_title()
           : detail === 'consent_required'
             ? m.activity_detail_title()
-            : (detail.activity.title ?? sportName[detail.activity.sport]()),
+            : (detail.activity.title ?? activityTypeName(detail.activity.sport, detail.activity.subType)),
     };
   },
   head: ({ loaderData }) => ({
@@ -272,7 +272,7 @@ function ActivityDetailPage() {
   const consentGranted = Array.isArray(consents)
     ? consents.some((c) => c.purpose === 'health_data' && c.granted)
     : true;
-  const title = activity.title ?? sportName[activity.sport]();
+  const title = activity.title ?? activityTypeName(activity.sport, activity.subType);
   const subtitle = `${formatFullStart(activity.startedAt, locale, timeZone)} · ${activity.device ?? sourceName[activity.source]()}`;
   const isShared = shareState !== null && shareState !== 'account_changed' && shareState?.status === 'shared';
 

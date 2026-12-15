@@ -220,6 +220,7 @@ extension ActivitySport {
         case .hike: Text("sport.hike")
         case .swim_pool: Text("sport.swimPool")
         case .swim_open_water: Text("sport.swimOpenWater")
+        case .other: Text("sport.other")
         }
     }
 }

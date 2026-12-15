@@ -36,7 +36,8 @@ public enum HealthKitWorkoutMapper {
                 heartRates: heartRates))
 
         let routeCount = stream?.lat?.compactMap(\.self).count ?? 0
-        let expectedRoute = !record.isIndoor && sport != .swim_pool
+        // Other sports (padel, HIIT …) mostly have no route: a missing one is never reported as delayed.
+        let expectedRoute = !record.isIndoor && sport != .swim_pool && sport != .other
         return MappedHealthKitWorkout(
             activity: activity,
             stream: stream,
@@ -112,8 +113,10 @@ public enum HealthKitWorkoutMapper {
             case .unknown:
                 return (record.lapLengthM != nil || record.isIndoor) ? (.swim_pool, nil) : (.swim_open_water, nil)
             }
-        case .other:
+        case .strength:
             return nil
+        case .other(let subType):
+            return (.other, subType)
         }
     }
 
