@@ -1,6 +1,23 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "analysis.healthConsentRequired" : {
+      "comment" : "AI analysis card: the health-data consent isn't given, so the analysis can't be read.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Verarbeitung von Gesundheitsdaten ist aus, daher wird die KI-Analyse nicht angezeigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health data processing is off, so the AI analysis isn't shown."
+          }
+        }
+      }
+    },
     "recognition.ingredients.tooMany %lld" : {
       "comment" : "Recognition review for a recipe or dish: more items kept than ingredients fit (50 at most); the count is the room left.",
       "localizations" : {

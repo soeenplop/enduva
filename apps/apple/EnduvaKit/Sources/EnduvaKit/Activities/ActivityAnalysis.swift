@@ -14,6 +14,8 @@ public enum ActivityAnalysisStatus: Equatable, Sendable {
     case notConfigured
     /// The AI training/coach consent isn't given.
     case consentRequired
+    /// The health-data consent isn't given, so the analysis can't be read (#594).
+    case healthConsentRequired
 }
 
 /// Why reading or requesting the analysis didn't work.
@@ -23,6 +25,8 @@ public enum ActivityAnalysisProblem: Error, Equatable, Sendable {
     /// Today's AI quota is used up.
     case quotaExceeded
     case consentRequired
+    /// The health-data consent isn't given (`403 consent_required`).
+    case healthConsentRequired
     case notConfigured
 }
 
@@ -41,8 +45,15 @@ public struct APIActivityAnalysisSource: Sendable {
         } catch {
             throw .unavailable
         }
-        guard case .ok(let ok) = response, let body = try? ok.body.json else { throw .unavailable }
-        return Self.status(body)
+        switch response {
+        case .ok(let ok):
+            guard let body = try? ok.body.json else { throw .unavailable }
+            return Self.status(body)
+        case .forbidden(let forbidden):
+            throw Self.problem(code: try? forbidden.body.application_problem_plus_json.code)
+        default:
+            throw .unavailable
+        }
     }
 
     /// Queues a new analysis; the answer is the pending one (or the one already pending).
@@ -78,11 +89,12 @@ public struct APIActivityAnalysisSource: Sendable {
         }
     }
 
-    /// The problem codes the regenerate endpoint answers with; any other (e.g. `rate_limited`) is worth a retry.
+    /// The problem codes the endpoints answer with; any other (e.g. `rate_limited`) is worth a retry.
     static func problem(code: String?) -> ActivityAnalysisProblem {
         switch code {
         case "ai_quota_exceeded": .quotaExceeded
         case "ai_consent_required": .consentRequired
+        case "consent_required": .healthConsentRequired
         case "ai_unavailable": .notConfigured
         default: .unavailable
         }
