@@ -124,11 +124,33 @@ export async function migrateDatabase({
   }
 }
 
-async function bootstrap(client: pg.Client, sql: string, passwords: MigrateOptions['passwords']): Promise<void> {
+/**
+ * Server logging off for the bootstrap transaction, before any password is sent: no statement, duration or sample log,
+ * no failing statement, and no bind parameters (the passwords are parameters of `set_config`). Transaction-local, so
+ * nothing else changes. Settings the superuser may set.
+ */
+export const QUIET_LOGGING = [
+  "set local log_statement = 'none'",
+  'set local log_min_duration_statement = -1',
+  'set local log_min_duration_sample = -1',
+  'set local log_transaction_sample_rate = 0',
+  "set local log_min_error_statement = 'panic'",
+  'set local log_parameter_max_length = 0',
+  'set local log_parameter_max_length_on_error = 0',
+] as const;
+
+/** Runs bootstrap.sql in one transaction, with the passwords as transaction-local settings. */
+export async function bootstrap(
+  client: Pick<pg.Client, 'query'>,
+  sql: string,
+  passwords: MigrateOptions['passwords'],
+): Promise<void> {
+  for (const role of loginRoles)
+    if (passwords[role].length < 16) throw new MigrationError(`The password of ${role} needs at least 16 characters`);
   await client.query('begin');
   try {
+    for (const statement of QUIET_LOGGING) await client.query(statement);
     for (const role of loginRoles) {
-      if (passwords[role].length < 16) throw new MigrationError(`The password of ${role} needs at least 16 characters`);
       await client.query('select set_config($1, $2, true)', [`enduva.password.${role}`, passwords[role]]);
     }
     await client.query(sql);
@@ -139,11 +161,84 @@ async function bootstrap(client: pg.Client, sql: string, passwords: MigrateOptio
   }
 }
 
+const TRANSACTION_CONTROL = new Set(['begin', 'start', 'commit', 'end', 'rollback', 'abort', 'savepoint', 'release']);
+
+/**
+ * The first keyword of every top-level statement of a SQL text: comments, string literals, quoted identifiers and
+ * dollar-quoted bodies are skipped, so a `BEGIN` inside a function body doesn't count. The `END` that closes a
+ * `BEGIN ATOMIC` function body is not reported as a statement of its own.
+ */
+export function statementKeywords(sql: string): string[] {
+  const keywords: string[] = [];
+  const dollarTag = /\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/y;
+  let atomic = false;
+  let statement = '';
+  const finish = () => {
+    const text = statement.trim().toLowerCase();
+    const first = text.split(/\s+/)[0] ?? '';
+    // Inside a `BEGIN ATOMIC` body the statements belong to the function, up to its `END`.
+    if (atomic) atomic = first !== 'end';
+    else if (first !== '') keywords.push(first);
+    if (/\bbegin\s+atomic\b/.test(text)) atomic = true;
+    statement = '';
+  };
+  let i = 0;
+  while (i < sql.length) {
+    const char = sql[i]!;
+    dollarTag.lastIndex = i;
+    const dollar = char === '$' && !/[A-Za-z0-9_]$/.test(statement) ? dollarTag.exec(sql) : null;
+    if (sql.startsWith('--', i)) {
+      const end = sql.indexOf('\n', i);
+      i = end === -1 ? sql.length : end + 1;
+      statement += ' ';
+    } else if (sql.startsWith('/*', i)) {
+      let depth = 0;
+      do {
+        const opens = sql.startsWith('/*', i);
+        const closes = !opens && sql.startsWith('*/', i);
+        depth += opens ? 1 : closes ? -1 : 0;
+        i += opens || closes ? 2 : 1;
+      } while (depth > 0 && i < sql.length);
+      statement += ' ';
+    } else if (char === "'" || char === '"') {
+      const escapes = char === "'" && /[eE]$/.test(statement);
+      i += 1;
+      while (i < sql.length) {
+        if (escapes && sql[i] === '\\') i += 2;
+        else if (sql[i] === char && sql[i + 1] === char) i += 2;
+        else if (sql[i] === char) break;
+        else i += 1;
+      }
+      i += 1;
+      statement += ' x ';
+    } else if (dollar !== null) {
+      const end = sql.indexOf(dollar[0], i + dollar[0].length);
+      i = end === -1 ? sql.length : end + dollar[0].length;
+      statement += ' x ';
+    } else if (char === ';') {
+      finish();
+      i += 1;
+    } else {
+      statement += char;
+      i += 1;
+    }
+  }
+  finish();
+  return keywords;
+}
+
 async function apply(client: pg.Client, file: MigrationFile): Promise<void> {
+  // A COMMIT or ROLLBACK in the file would end the runner's transaction early: what ran before it would stay without
+  // its ledger row (or the row without it). Refused before anything runs; the transaction ID check backs it up.
+  const control = statementKeywords(file.sql).find((keyword) => TRANSACTION_CONTROL.has(keyword));
+  if (control !== undefined)
+    throw new MigrationError(`${file.version}_${file.name}.sql controls the transaction (${control.toUpperCase()})`);
   await client.query('begin');
   try {
+    const before = await transactionId(client);
     await client.query('set local role enduva_owner');
     await client.query(file.sql);
+    if ((await transactionId(client)) !== before) throw new Error("the file left the runner's transaction");
     await client.query('reset role');
     await client.query('insert into enduva_migrations.applied (version, name, sha256) values ($1, $2, $3)', [
       file.version,
@@ -155,6 +250,11 @@ async function apply(client: pg.Client, file: MigrationFile): Promise<void> {
     await client.query('rollback').catch(() => undefined);
     throw new MigrationError(`${file.version}_${file.name}.sql failed: ${(error as Error).message}`, { cause: error });
   }
+}
+
+async function transactionId(client: pg.Client): Promise<string> {
+  const { rows } = await client.query<{ id: string }>('select pg_current_xact_id()::text as id');
+  return rows[0]!.id;
 }
 
 /** Creates the application database through the server's `postgres` database if it doesn't exist yet. */

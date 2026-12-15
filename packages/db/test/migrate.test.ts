@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { pendingMigrations, readMigrations, urlAs } from '../src/migrate.js';
+import { pendingMigrations, readMigrations, statementKeywords, urlAs } from '../src/migrate.js';
 
 const file = (version: string, sha256 = `hash-${version}`) => ({ version, name: 'x', sha256, sql: '' });
 const row = (version: string, sha256 = `hash-${version}`) => ({ version, name: 'x', sha256 });
@@ -31,6 +31,30 @@ describe('pendingMigrations', () => {
   it('refuses a database that has a migration this set does not know', () => {
     expect(() => pendingMigrations([file('1')], [row('1'), row('2')])).toThrow('not in this migration set');
     expect(() => pendingMigrations([file('1'), file('3')], [row('1'), row('2')])).toThrow('not in this migration set');
+  });
+});
+
+describe('statementKeywords', () => {
+  it('names the first keyword of each top-level statement only', () => {
+    const sql = `
+      -- commit; in a comment
+      /* rollback; /* nested */ still a comment; */
+      create table app.t (note text default 'it''s; commit;', "end;" int);
+      do $$ begin perform 1; end $$;
+      create function app.f() returns text language plpgsql as $body$ begin return 'x;'; end $body$;
+      select E'\\'; commit;', $1;
+      create function app.g() returns int language sql begin atomic select 1; select 2; end;
+      COMMIT;
+      End;`;
+    expect(statementKeywords(sql)).toEqual(['create', 'do', 'create', 'select', 'create', 'commit', 'end']);
+  });
+
+  it('reads the baseline in well under a second', async () => {
+    const started = performance.now();
+    const files = await readMigrations(new URL('../../../db', import.meta.url).pathname);
+    const keywords = files.flatMap((f) => statementKeywords(f.sql));
+    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(keywords.filter((k) => ['begin', 'commit', 'end', 'rollback', 'savepoint'].includes(k))).toEqual([]);
   });
 });
 

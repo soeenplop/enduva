@@ -24,7 +24,8 @@
 --   food_catalog_app     login of the catalog import jobs. Privileges in `catalog` only.
 --   enduva_backup        login of the backup job only. Reads everything (BYPASSRLS, pg_read_all_data), writes nothing.
 
--- A failing statement must not put a password into the server log.
+-- A failing statement must not put a password into the server log. The runner turned logging off before it sent the
+-- passwords (QUIET_LOGGING in packages/db/src/migrate.ts); repeated here for a run by hand.
 set local log_statement = 'none';
 set local log_min_error_statement = 'panic';
 

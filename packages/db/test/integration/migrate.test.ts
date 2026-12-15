@@ -1,13 +1,14 @@
 // The migration runner (src/migrate.ts) on a throwaway database.
-import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import pg from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
 import { localPasswords } from '../../scripts/local.mjs';
-import { migrateDatabase } from '../../src/migrate.js';
+import { bootstrap, migrateDatabase } from '../../src/migrate.js';
 import { scratchDatabase, type ScratchDatabase } from './scratch-database.js';
 
 const repositorySql = fileURLToPath(new URL('../../../../db', import.meta.url));
@@ -55,6 +56,17 @@ it('leaves neither objects nor a ledger row of a file that fails', async () => {
   await rm(broken);
 });
 
+it('refuses a file that ends or rolls back the transaction, before running any of it', async () => {
+  const escape = join(sqlDir, 'migrations', '29990102100000_escape.sql');
+  for (const control of ['commit', 'rollback', 'end', 'begin', 'savepoint s', 'start transaction']) {
+    await writeFile(escape, `create table app.escaped (id int);\n${control};\nselect 1 / 0;`);
+    await expect(migrate()).rejects.toThrow('29990102100000_escape.sql controls the transaction');
+    expect(await scratch.query("select from pg_class where relname = 'escaped'")).toEqual([]);
+    expect(await ledger()).not.toContain('escape');
+  }
+  await rm(escape);
+});
+
 it('gives a migration no way to change roles: that is the bootstrap', async () => {
   const roles = join(sqlDir, 'migrations', '29990103000000_roles.sql');
   for (const statement of ['create role escape', 'alter role enduva_api bypassrls', 'set role postgres']) {
@@ -78,4 +90,38 @@ it('refuses a short password and names the role, not the value', async () => {
     sqlDir,
   });
   await expect(run).rejects.toThrow('The password of enduva_backup needs at least 16 characters');
+});
+
+it('sends the passwords only once the server logs neither statements nor their parameters', async () => {
+  // Logging everything for this database, as an operator debugging it might.
+  await scratch.query("alter database enduva_migrate_test set log_statement = 'all'");
+  await scratch.query('alter database enduva_migrate_test set log_min_duration_statement = 0');
+  const client = new pg.Client({ connectionString: scratch.url });
+  await client.connect();
+  const seen: Record<string, string>[] = [];
+  const watched = {
+    query: async (text: string, values?: unknown[]) => {
+      if (text.includes('set_config')) {
+        const { rows } = await client.query<Record<string, string>>(
+          `select current_setting('log_statement') as statement,
+                  current_setting('log_min_duration_statement') as duration,
+                  current_setting('log_min_error_statement') as error,
+                  current_setting('log_parameter_max_length') as parameters,
+                  current_setting('log_parameter_max_length_on_error') as on_error`,
+        );
+        seen.push(rows[0]!);
+      }
+      return client.query(text, values);
+    },
+  } as unknown as Pick<pg.Client, 'query'>;
+  try {
+    await bootstrap(watched, await readFile(join(sqlDir, 'bootstrap.sql'), 'utf8'), localPasswords);
+  } finally {
+    await client.end();
+    await scratch.query('alter database enduva_migrate_test reset log_statement');
+    await scratch.query('alter database enduva_migrate_test reset log_min_duration_statement');
+  }
+  expect(seen).toHaveLength(5);
+  for (const settings of seen)
+    expect(settings).toEqual({ statement: 'none', duration: '-1', error: 'panic', parameters: '0', on_error: '0' });
 });
