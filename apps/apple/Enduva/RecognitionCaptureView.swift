@@ -9,21 +9,40 @@ struct RecognitionLaunch: Identifiable {
     let request: RecognitionRequest?
 }
 
+/// Where a recognition's confirmed items go.
+enum RecognitionDestination {
+    /// Logged to a meal of the day.
+    case diary
+    /// Added to the ingredients of a recipe or dish being edited (#649).
+    case ingredients(([DishIngredient]) -> Void)
+
+    var isDiary: Bool {
+        if case .diary = self { true } else { false }
+    }
+}
+
 /// The recognition sheet: the capture form for a new meal, then the request's flow (waiting, questions, review).
 struct RecognitionSheet: View {
     let center: RecognitionCenter
     let date: String
     @State var request: RecognitionRequest?
+    var destination: RecognitionDestination = .diary
 
     var body: some View {
         NavigationStack {
             if let request {
-                RecognitionFlowView(center: center, request: request)
+                RecognitionFlowView(center: center, request: request, destination: destination)
             } else {
-                RecognitionCaptureView(center: center, date: date) { request = $0 }
+                RecognitionCaptureView(center: center, date: date, showsMeal: destination.isDiary) { request = $0 }
             }
         }
         .fjordDefaults()
+        // A recognition for ingredients belongs to the recipe or dish being edited: it doesn't stay in the diary's
+        // queue once the sheet closes, added or not.
+        .onDisappear {
+            guard !destination.isDiary, let id = request?.id else { return }
+            Task { await center.discard(id) }
+        }
     }
 
     /// The meal a new recognition goes to by default, from the time of day.
@@ -42,6 +61,8 @@ struct RecognitionSheet: View {
 struct RecognitionCaptureView: View {
     let center: RecognitionCenter
     let date: String
+    /// The meal picker; not for ingredients, which go to no meal.
+    var showsMeal = true
     let started: (RecognitionRequest) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -83,8 +104,10 @@ struct RecognitionCaptureView: View {
             Section {
                 TextField("recognition.text", text: $text, axis: .vertical).lineLimit(2...5)
                     .accessibilityIdentifier("recognition.text")
-                Picker("nutrition.meal", selection: $meal) {
-                    ForEach(NutritionFormat.meals, id: \.self) { Text(NutritionFormat.meal($0)).tag($0) }
+                if showsMeal {
+                    Picker("nutrition.meal", selection: $meal) {
+                        ForEach(NutritionFormat.meals, id: \.self) { Text(NutritionFormat.meal($0)).tag($0) }
+                    }
                 }
             }
             .fjordCard()

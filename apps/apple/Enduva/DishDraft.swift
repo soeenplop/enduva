@@ -101,3 +101,11 @@ extension NutritionFormat {
         fraction.formatted(.percent.precision(.fractionLength(0)).locale(locale))
     }
 }
+
+extension [IngredientDraft] {
+    /// Appends new ingredients, one picked or the items of a recognition (#649), up to the API's limit.
+    mutating func add(_ new: [DishIngredient]) {
+        let room = Swift.max(0, DiaryLimits.recipeIngredients - count)
+        append(contentsOf: new.prefix(room).map(IngredientDraft.init))
+    }
+}

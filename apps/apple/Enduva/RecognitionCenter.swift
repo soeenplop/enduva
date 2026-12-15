@@ -140,6 +140,19 @@ final class RecognitionCenter {
         return true
     }
 
+    /// The kept items as the ingredients of a recipe or dish being edited (#649), with the full catalog food where it
+    /// can be read; nothing goes to the diary. Nil when none is kept or one is out of the API's bounds.
+    func ingredients(_ recognition: AiRecognition, choices: [String: RecognitionChoice]) async -> [DishIngredient]? {
+        var ingredients: [DishIngredient] = []
+        for (item, choice) in RecognitionDraft.kept(recognition, choices: choices) {
+            guard let ingredient = RecognitionDraft.ingredient(item, choice, food: await food(item, choice)) else {
+                return nil
+            }
+            ingredients.append(ingredient)
+        }
+        return ingredients.isEmpty ? nil : ingredients
+    }
+
     /// The picked catalog match's full food, when it can be read.
     private func food(_ item: AiRecognitionItem, _ choice: RecognitionChoice) async -> LoggableFood? {
         guard let match = RecognitionDraft.match(item, choice), let ref = match.ref,

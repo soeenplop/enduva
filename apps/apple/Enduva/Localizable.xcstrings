@@ -1,6 +1,23 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "recognition.ingredients.confirm" : {
+      "comment" : "Recognition review for a recipe or dish: adds the kept items as ingredients.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Zutaten hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add as ingredients"
+          }
+        }
+      }
+    },
     "foodPref.country" : {
       "localizations" : {
         "de" : {
