@@ -10,6 +10,7 @@ import { authUserDeleter } from '../src/account-deletion/auth-admin.js';
 import { type PurgeDeps, RetryBackoff, runPendingDeletions, withActiveUser } from '../src/account-deletion/purge.js';
 import { ensureDeletionMarker } from '../src/account-deletion/reconcile.js';
 import { createFirstProfile } from '../src/auth/account-status.js';
+import { AuthAdminError } from '../src/auth/supabase-auth.js';
 import { deleteUserObjects, supabaseStorage } from '../src/storage/storage.js';
 import { seedActivity, seedDiary, seedStrength, seedThresholds } from './activity-fixtures.js';
 import {
@@ -308,6 +309,39 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     expect((await rowsOf(failing.userId))['apple_tokens']).toBe(1);
     await runPendingDeletions(deps, (_userId, error) => expect.fail(String(error)));
     expect(await completed(failing.userId)).toBe(true);
+  });
+
+  it('answers 503 and stores nothing when Auth refuses the deletion mark', async () => {
+    const session = await user();
+    await fillAccount(session);
+    // Auth answers the session check but fails the admin update that marks the deletion.
+    const failing = await createTestApp(testEnv({ DATABASE_URL: API_URL, AUTH_ISSUER: auth!.issuer }), {
+      wrapAuth: (real) =>
+        new Proxy(real, {
+          get: (target, property, receiver) =>
+            property === 'updateUser'
+              ? () => Promise.reject(new AuthAdminError(503))
+              : (Reflect.get(target, property, receiver) as unknown),
+        }),
+    });
+    try {
+      const res = await http(failing)
+        .delete('/v1/me')
+        .set('authorization', `Bearer ${session.accessToken}`)
+        .send({ confirmation: 'DELETE' });
+      expect(res.status).toBe(503);
+      expect(res.body).toMatchObject({ code: 'auth_unavailable' });
+    } finally {
+      await failing.close();
+    }
+    expect(await loggedEvents(deps.db, session.userId)).toEqual([]);
+    const { rows } = await admin.execute<{ deletions: number; revoked: number }>(
+      sql`select (select count(*)::int from app.account_deletions where user_id = ${session.userId}) as deletions,
+                 (select count(*)::int from app.devices where user_id = ${session.userId} and revoked_at is not null)
+                   as revoked`,
+    );
+    expect(rows[0]).toEqual({ deletions: 0, revoked: 0 });
+    expect((await getMe(session)).status).toBe(200);
   });
 
   it('keeps the purge pending on a 404 that is no `user_not_found`', async () => {

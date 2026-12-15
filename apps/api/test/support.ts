@@ -12,7 +12,8 @@ import { OFF_PRODUCTS, type OffProducts } from '../src/foods/off-api.js';
 import { AppModule, configureApp } from '../src/app.module.js';
 import { SESSION_CHECK, SUPABASE_AUTH } from '../src/auth/auth.guard.js';
 import { SessionCheck } from '../src/auth/session-check.js';
-import type { SupabaseAuth } from '../src/auth/supabase-auth.js';
+import { SupabaseAuth } from '../src/auth/supabase-auth.js';
+import { authSecretKey } from '../src/auth/auth.module.js';
 import { type Env, loadEnv } from '../src/config/env.js';
 import { SESSION_SECRET_KEY } from '../src/devices/session-secret.js';
 import { STORAGE } from '../src/data-export/data-export.controller.js';
@@ -65,6 +66,8 @@ export interface TestAppOptions {
   readonly sessionCheckTtlMs?: number;
   /** The key Watch session refresh tokens are stored with (`APPLE_TOKEN_ENCRYPTION_KEY` otherwise). */
   readonly sessionSecretKey?: Buffer;
+  /** Wraps the Supabase Auth client the env configures, e.g. to make one of its calls fail. */
+  readonly wrapAuth?: (auth: SupabaseAuth) => SupabaseAuth;
 }
 
 /** Boots the real AppModule, compiled by SWC through the Vitest preset, with the same HTTP setup as `main.ts`. */
@@ -79,6 +82,7 @@ export async function createTestApp(env: Env, options: TestAppOptions = {}): Pro
     storage,
     sessionCheckTtlMs = 0,
     sessionSecretKey,
+    wrapAuth,
   } = options;
   const builder = Test.createTestingModule({
     imports: [
@@ -94,6 +98,11 @@ export async function createTestApp(env: Env, options: TestAppOptions = {}): Pro
   if (offProducts !== undefined) builder.overrideProvider(OFF_PRODUCTS).useValue(offProducts);
   if (storage !== undefined) builder.overrideProvider(STORAGE).useValue(storage);
   if (sessionSecretKey !== undefined) builder.overrideProvider(SESSION_SECRET_KEY).useValue(sessionSecretKey);
+  if (wrapAuth !== undefined) {
+    const key = authSecretKey(env);
+    if (key === undefined) throw new Error('wrapAuth needs an Auth secret key in the env');
+    builder.overrideProvider(SUPABASE_AUTH).useValue(wrapAuth(new SupabaseAuth(env.AUTH_ISSUER, key)));
+  }
   builder.overrideProvider(SESSION_CHECK).useFactory({
     factory: (auth: SupabaseAuth | undefined) => new SessionCheck(auth, { ttlMs: sessionCheckTtlMs }),
     inject: [SUPABASE_AUTH],
