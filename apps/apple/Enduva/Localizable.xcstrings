@@ -11528,6 +11528,40 @@
           }
         }
       }
+    },
+    "plan.create.discarding" : {
+      "comment" : "Create plan (AI plan generation): shown while the generated plan is being deleted.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan wird verworfen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discarding the plan…"
+          }
+        }
+      }
+    },
+    "plan.create.goalCount %lld %lld" : {
+      "comment" : "Create plan (AI plan generation): characters used of the goal's limit.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

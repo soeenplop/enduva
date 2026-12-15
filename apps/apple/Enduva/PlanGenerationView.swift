@@ -88,11 +88,13 @@ struct PlanGenerationView: View {
             if model.discardFailed {
                 Text("plan.create.discardFailed").font(.footnote).foregroundStyle(Palette.danger)
             }
-            if case .discarding(_, retry: true) = model.phase {
+            if case .discarding = model.phase {
                 HStack(spacing: 8) {
                     ProgressView()
-                    Text("plan.create.pending").font(.footnote).foregroundStyle(Palette.muted)
+                    Text("plan.create.discarding").font(.footnote).foregroundStyle(Palette.muted)
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("plan.create.discarding")
             }
         }
         .disabled(model.isBusy)
@@ -162,8 +164,14 @@ private struct PlanChoicesForm: View {
             TextField("plan.create.goal", text: $choices.goal, axis: .vertical)
                 .lineLimit(1...3)
                 .accessibilityIdentifier("plan.create.goal")
-            Text("plan.create.goalHint").font(.footnote).foregroundStyle(Palette.muted)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .firstTextBaseline) {
+                Text("plan.create.goalHint").font(.footnote).foregroundStyle(Palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Text("plan.create.goalCount \(choices.goal.utf16.count) \(PlanChoices.maxGoalLength)")
+                    .font(.footnote.monospacedDigit()).foregroundStyle(Palette.muted)
+                    .accessibilityIdentifier("plan.create.goalCount")
+            }
         }
     }
 

@@ -162,3 +162,43 @@ import Testing
         #expect(server.generated.isEmpty && model.problem == nil && model.phase == .editing)
     }
 }
+
+@Suite struct PlanGoalLimitTests {
+    @Test func cutsTheGoalToTheAPILimit() {
+        var choices = PlanChoices(startDate: "2030-01-07")
+        choices.goal = String(repeating: "a", count: 400)
+        #expect(choices.goal.utf16.count == PlanChoices.maxGoalLength && choices.isValid)
+        // 🏃 is two UTF-16 code units, as the API counts them.
+        choices.goal = String(repeating: "🏃", count: 200)
+        #expect(choices.goal.utf16.count == PlanChoices.maxGoalLength && choices.isValid)
+    }
+}
+
+@MainActor @Suite struct PlanDiscardPhaseTests {
+    @Test func showsDiscardingBeforeTheRetryGenerates() async throws {
+        var phases: [String] = []
+        var model: PlanGenerationModel?
+        func record() {
+            switch model?.phase {
+            case .discarding(_, let retry): phases.append("discarding retry=\(retry)")
+            case .generating: phases.append("generating")
+            default: phases.append("other")
+            }
+        }
+        model = PlanGenerationModel(
+            today: "2030-01-07",
+            requests: .init(
+                generate: { choices in
+                    record()
+                    return GeneratedPlan(
+                        id: UUID(), name: "Plan", startDate: choices.startDate, endDate: choices.startDate,
+                        sessions: [])
+                },
+                discard: { _ in record() }))
+        let generation = try #require(model)
+        await generation.generate()
+        await generation.retry()
+        await generation.discard()
+        #expect(phases == ["generating", "discarding retry=true", "generating", "discarding retry=false"])
+    }
+}

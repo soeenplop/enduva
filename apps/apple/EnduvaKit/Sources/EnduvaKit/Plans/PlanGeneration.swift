@@ -11,6 +11,8 @@ public struct PlanChoices: Equatable, Sendable {
     public static let maxSports = 3
     public static let maxWeeks = 16
     public static let hours: ClosedRange<Double> = 1...20
+    /// The longest goal the API takes, in UTF-16 code units as it counts them.
+    public static let maxGoalLength = 300
 
     public var focus: Focus
     /// The endurance sports: at least one for endurance and hybrid, none for strength.
@@ -21,8 +23,15 @@ public struct PlanChoices: Equatable, Sendable {
     public var weeks: Int
     public var daysPerWeek: Int
     public var hoursPerWeek: Double
-    /// The goal in the user's words; sent to the AI provider. Blank means none.
-    public var goal: String
+    /// The goal in the user's words; sent to the AI provider. Blank means none. Longer text is cut to the API's limit.
+    public var goal: String {
+        didSet {
+            guard goal.utf16.count > Self.maxGoalLength else { return }
+            var cut = goal
+            while cut.utf16.count > Self.maxGoalLength { cut.removeLast() }
+            goal = cut
+        }
+    }
 
     public init(
         focus: Focus = .endurance, sports: [Sport] = [.run], experience: Experience = .beginner, startDate: String,
@@ -66,7 +75,7 @@ public struct PlanChoices: Equatable, Sendable {
     /// Whether the API takes these choices.
     public var isValid: Bool {
         (focus == .strength) == sports.isEmpty && PlanDays.date(startDate) != nil && (1...Self.maxWeeks) ~= weeks
-            && (1...6) ~= daysPerWeek && Self.hours ~= hoursPerWeek && goal.count <= 300
+            && (1...6) ~= daysPerWeek && Self.hours ~= hoursPerWeek && goal.utf16.count <= Self.maxGoalLength
     }
 
     var request: Components.Schemas.PlanGenerationRequest {
