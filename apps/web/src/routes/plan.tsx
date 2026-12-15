@@ -4,7 +4,7 @@ import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useState, useSyncExternalStore } from 'react';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { controlClass, primaryButton, secondaryButton, useHydrated } from '../components/form';
-import { Icon } from '../components/icons';
+import { Icon, type IconName } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { subscribeToToday } from '../components/Today';
 import { m } from '../paraglide/messages.js';
@@ -12,7 +12,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { updatePlanSession } from '../plan/plan.functions';
 import { planWeekQuery } from '../plan/queries';
 import { sessionIcon, sessionName, targetLine } from '../plan/session';
-import { addDays, dayLabel, isDay, localToday, mondayOf, weekDays } from '../plan/week';
+import { addDays, dayLabel, isDay, localToday, mondayOf, neighbourWeek, weekDays } from '../plan/week';
 import { leaveOnSessionError, settle } from '../strength/queries';
 
 export interface PlanSearch {
@@ -75,22 +75,8 @@ function Week({ userId, monday, today }: Readonly<{ userId: string; monday: stri
   return (
     <>
       <nav aria-label={m.plan_week_nav()} className="flex flex-wrap items-center gap-2">
-        <Link
-          to="/plan"
-          search={{ week: addDays(monday, -7) }}
-          aria-label={m.plan_week_previous()}
-          className={`${secondaryButton} size-11 p-0`}
-        >
-          <Icon name="chevronLeft" />
-        </Link>
-        <Link
-          to="/plan"
-          search={{ week: addDays(monday, 7) }}
-          aria-label={m.plan_week_next()}
-          className={`${secondaryButton} size-11 p-0`}
-        >
-          <Icon name="chevronRight" />
-        </Link>
+        <WeekStep week={neighbourWeek(monday, -1)} label={m.plan_week_previous()} icon="chevronLeft" />
+        <WeekStep week={neighbourWeek(monday, 1)} label={m.plan_week_next()} icon="chevronRight" />
         <h2 className="text-lead font-bold" aria-live="polite">
           {range}
         </h2>
@@ -122,6 +108,21 @@ function Week({ userId, monday, today }: Readonly<{ userId: string; monday: stri
           </ol>
         ))}
     </>
+  );
+}
+
+/** A step to the previous or next week; a disabled button at the first or last supported week (#604). */
+function WeekStep({ week, label, icon }: Readonly<{ week: string | undefined; label: string; icon: IconName }>) {
+  if (week === undefined)
+    return (
+      <button type="button" disabled aria-label={label} className={`${secondaryButton} size-11 p-0 opacity-60`}>
+        <Icon name={icon} />
+      </button>
+    );
+  return (
+    <Link to="/plan" search={{ week }} aria-label={label} className={`${secondaryButton} size-11 p-0`}>
+      <Icon name={icon} />
+    </Link>
   );
 }
 

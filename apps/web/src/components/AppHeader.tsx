@@ -64,6 +64,11 @@ export function AppHeader({
                     {m.nav_status()}
                   </Link>
                 </li>
+                <li>
+                  <Link to="/about" className={navLink} activeProps={activeLink}>
+                    {m.nav_about()}
+                  </Link>
+                </li>
               </ul>
             </nav>
             <div className="hidden lg:block">

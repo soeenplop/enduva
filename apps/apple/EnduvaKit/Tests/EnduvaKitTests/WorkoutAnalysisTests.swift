@@ -25,11 +25,16 @@ import Testing
         #expect(try await source.analysis(workoutId: workoutId) == .consentRequired)
     }
 
-    @Test func anUnknownOrUnreadableWorkoutIsWorthARetry() async {
+    @Test func anUnknownWorkoutIsWorthARetry() async {
         server.answer = problem(404, "not_found")
         await #expect(throws: ActivityAnalysisProblem.unavailable) { try await source.analysis(workoutId: workoutId) }
+    }
+
+    @Test func aWithdrawnHealthConsentSaysSoInsteadOfARetry() async {
         server.answer = problem(403, "consent_required")
-        await #expect(throws: ActivityAnalysisProblem.unavailable) { try await source.analysis(workoutId: workoutId) }
+        await #expect(throws: ActivityAnalysisProblem.healthConsentRequired) {
+            try await source.analysis(workoutId: workoutId)
+        }
     }
 
     @Test func regeneratesAndMapsItsProblems() async throws {

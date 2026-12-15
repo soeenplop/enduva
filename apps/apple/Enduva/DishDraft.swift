@@ -9,8 +9,12 @@ struct IngredientDraft: Identifiable, Equatable {
     var amount: Double?
 
     init(_ ingredient: DishIngredient) {
-        base = ingredient
-        amount = ingredient.amount
+        self.init(base: ingredient, amount: ingredient.amount)
+    }
+
+    init(base: DishIngredient, amount: Double?) {
+        self.base = base
+        self.amount = amount
     }
 
     /// Equal by content: a row's id only keeps SwiftUI's rows apart.
@@ -45,6 +49,18 @@ struct DishDraft: Equatable {
 
     init(_ dish: DishData) {
         self.init(name: dish.name, ingredients: dish.ingredients, servings: dish.servings, totalGrams: dish.totalGrams)
+    }
+
+    /// The draft kept on this device (#663), with the amounts as typed.
+    init(_ saved: SavedDishDraft) {
+        self.init(name: saved.name, servings: saved.servings, totalGrams: saved.totalGrams)
+        ingredients = saved.ingredients.map { IngredientDraft(base: $0.base, amount: $0.amount) }
+    }
+
+    func saved(_ target: SavedDishDraft.Target) -> SavedDishDraft {
+        SavedDishDraft(
+            target: target, name: name, ingredients: ingredients.map { .init(base: $0.base, amount: $0.amount) },
+            servings: servings, totalGrams: totalGrams)
     }
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }

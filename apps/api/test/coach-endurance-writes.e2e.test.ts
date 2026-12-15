@@ -54,7 +54,7 @@ describe.skipIf(auth === undefined)('coach plan and activity writes (e2e, local 
       AUTH_ISSUER: auth.issuer,
       AI_DAILY_QUOTA: '100',
     });
-    senders = await Promise.all([1, 2, 3, 4].map(() => createTestApp(env, { models: fixtureModels(coach.model) })));
+    senders = await Promise.all([1, 2, 3, 4, 5].map(() => createTestApp(env, { models: fixtureModels(coach.model) })));
     app = senders[0]!;
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
     const { rows } = await admin.execute<{ today: string }>(
@@ -281,7 +281,7 @@ describe.skipIf(auth === undefined)('coach plan and activity writes (e2e, local 
     expect(card.plan!.weeks[3]).toEqual({ startDate: addDays(monday, 21), sessions: 3, durationS: 8100 });
     expect(result).toMatchObject({ planId: card.plan!.planId, sessionCount: 15 });
     const created = await plan(user, card.plan!.planId);
-    expect(created).toMatchObject({ source: 'ai', aiPrompt: 'coach-chat@4', aiModel: 'fixture-model' });
+    expect(created).toMatchObject({ source: 'ai', aiPrompt: 'coach-chat@5', aiModel: 'fixture-model' });
     expect(created.sessions).toHaveLength(15 + 5 * 5);
     expect(created.sessions.filter((s) => s.date === addDays(monday, 1))).toMatchObject([
       { kind: 'endurance', sortOrder: 0 },
@@ -408,6 +408,9 @@ describe.skipIf(auth === undefined)('coach plan and activity writes (e2e, local 
       activity: { title: 'Lockerer Lauf', date: yesterday, sport: 'run', durationS: 2700, distanceM: 8000, rpe: 4 },
     });
     expect(card.activity!.speedMps).toBeCloseTo(8000 / 2700, 5);
+    // 8 km in 45 min: the model gets the pace, never m/s (#665).
+    expect(result).toMatchObject({ pace: '5:38 min/km' });
+    expect(result).not.toHaveProperty('speedMps');
     expect(result.assumed).toEqual(['startTime']);
     const id = card.activity!.activityId;
     expect(await activity(user, id)).toMatchObject({ source: 'manual', movingTimeS: null, laps: [] });
@@ -424,6 +427,7 @@ describe.skipIf(auth === undefined)('coach plan and activity writes (e2e, local 
       durationMin: 90,
     });
     expect(changed.card.activity).toMatchObject({ date: addDays(yesterday, -1), durationS: 5400, distanceM: 8000 });
+    expect(changed.result).toMatchObject({ speedKmh: 5.3 });
     expect((await load(id))!.date).toBe(addDays(yesterday, -1));
     expect((await load(id))!.load).not.toBe(first.load);
     expect(await session(user, run.id)).toMatchObject({ status: 'planned', completedActivityId: null });
@@ -468,6 +472,28 @@ describe.skipIf(auth === undefined)('coach plan and activity writes (e2e, local 
     await link(other);
     await conflicts(user, card);
     expect(await session(user, other)).toMatchObject({ completedActivityId: id, completionSource: 'manual' });
+  });
+
+  it('refuses to undo a logged activity that matched no session and was linked by hand later (#633)', async () => {
+    const user = await newUser();
+    // No plan yet: the activity completes nothing, and the change records that (`completes: null`).
+    const { card } = await call(user, 'log_activity', {
+      title: 'Lauf',
+      sport: 'run',
+      date: yesterday,
+      durationMin: 45,
+    });
+    const id = card.activity!.activityId;
+    const { sessions } = await newPlan(user, yesterday);
+    expect(await session(user, sessions[0]!.id)).toMatchObject({ completedActivityId: null });
+    const linked = await http(app)
+      .put(`/v1/planned-sessions/${sessions[0]!.id}/completion`)
+      .set(as(user))
+      .send({ activityId: id, workoutId: null });
+    expect(linked.status).toBeLessThan(300);
+    await conflicts(user, card);
+    expect(await status(user, `/v1/activities/${id}`)).toBe(200);
+    expect(await session(user, sessions[0]!.id)).toMatchObject({ completedActivityId: id, completionSource: 'manual' });
   });
 
   it('refuses to restore a plan whose recording was deleted since', async () => {

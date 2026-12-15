@@ -21,6 +21,7 @@ import Testing
     @Test func mapsTheRegenerateProblems() {
         #expect(APIActivityAnalysisSource.problem(code: "ai_quota_exceeded") == .quotaExceeded)
         #expect(APIActivityAnalysisSource.problem(code: "ai_consent_required") == .consentRequired)
+        #expect(APIActivityAnalysisSource.problem(code: "consent_required") == .healthConsentRequired)
         #expect(APIActivityAnalysisSource.problem(code: "ai_unavailable") == .notConfigured)
         #expect(APIActivityAnalysisSource.problem(code: "rate_limited") == .unavailable)
         #expect(APIActivityAnalysisSource.problem(code: nil) == .unavailable)
@@ -53,6 +54,13 @@ import Testing
         await model.load()
         await model.regenerate()
         #expect(model.state == .loaded(.consentRequired))
+    }
+
+    @Test func aWithdrawnHealthConsentShowsItsHintInsteadOfTheRetry() async {
+        let model = ActivityAnalysisModel(
+            fetch: { throw ActivityAnalysisProblem.healthConsentRequired }, regenerate: { .pending })
+        await model.load()
+        #expect(model.state == .loaded(.healthConsentRequired))
     }
 
     @Test func aFailedFirstLoadShowsTheRetryButAFailedPollKeepsTheAnalysis() async {

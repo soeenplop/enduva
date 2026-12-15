@@ -72,7 +72,7 @@ describe.skipIf(stack === undefined)(
         distanceKm: 9,
       });
       const activity = page.getByRole('article').filter({ hasText: 'Easy evening run' });
-      await activity.getByText('9.0 km · 45:00 · 5:00 /km').waitFor();
+      await activity.getByText('9.0 km · 45:00 · 5:00 min/km').waitFor();
       await activity.getByRole('button', { name: 'Undo' }).click();
       await activity.getByText('Undone').waitFor();
       expect(await activity.getByRole('link').count()).toBe(0);

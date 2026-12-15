@@ -128,6 +128,9 @@ describe.skipIf(stack === undefined)(
       await page.goto(`${app.origin()}/plan/new`);
       const submit = page.getByRole('button', { name: 'Create plan', exact: true });
       await expect.poll(() => submit.isEnabled()).toBe(true);
+      // Creating a plan is part of the week plan section, so its nav entry stays current (#653).
+      const navEntry = page.getByRole('navigation', { name: 'App' }).getByRole('link', { name: 'Week plan' });
+      expect(await navEntry.getAttribute('aria-current')).toBe('page');
       await submit.click();
       const alert = page.getByRole('alert');
       await alert.getByText('Creating plans needs your consent', { exact: false }).waitFor();

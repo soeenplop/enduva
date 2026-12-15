@@ -17,6 +17,7 @@ import { sql } from 'drizzle-orm';
 import { openCurrentStream, parseStream } from '../../activities/streams.js';
 import type { Storage } from '../../storage/storage.js';
 import { thresholdsOn } from '../../training-load/thresholds.js';
+import { formatPace, type PaceOrSpeed, paceOrSpeed } from './pace.js';
 import { round } from './round.js';
 
 /**
@@ -90,20 +91,20 @@ export type StoredSession = {
   readonly best_efforts: readonly { distanceM: number; elapsedS: number }[] | null;
 };
 
-export interface SessionLap {
+/** A lap or split; its pace (`m:ss min/km`, swims `min/100 m`) or, for rides, speed in km/h. */
+export type SessionLap = {
   readonly durationS: number;
   readonly distanceM: N;
   readonly avgHeartRate: N;
-  readonly avgSpeedMps: N;
-}
+} & PaceOrSpeed;
 
 export interface SwimSet {
   readonly lengths: number;
   /** Null if a length has no distance. */
   readonly distanceM: N;
   readonly durationS: number;
-  /** Pace per 100 m, in seconds, over the lengths with a distance. */
-  readonly secPer100m: N;
+  /** Pace (`m:ss min/100 m`) over the lengths with a distance. */
+  readonly pace: string | null;
   readonly avgHeartRate: N;
   /** The pause before the next set; null after the last. */
   readonly restAfterS: N;
@@ -131,13 +132,21 @@ export interface SessionDrift {
   readonly decouplingPercent: N;
 }
 
+/** `SessionDrift` as the model gets it: each half's pace or speed instead of m/s. */
+export interface ModelDrift {
+  readonly firstHalf: { readonly avgHeartRate: N } & PaceOrSpeed;
+  readonly secondHalf: { readonly avgHeartRate: N } & PaceOrSpeed;
+  readonly decouplingPercent: N;
+}
+
 /** Derived from the full stream (Storage), if there is one. */
 export interface StreamFacts {
   readonly heartRateZones?: SessionZones | undefined;
   readonly drift?: SessionDrift | undefined;
 }
 
-export interface SessionContext {
+/** The session as the model gets it: average pace (`m:ss min/km`, swims `min/100 m`) or, for rides, speed in km/h. */
+export type SessionContext = {
   readonly sport: string;
   readonly subType: string | null;
   readonly durationS: number;
@@ -146,30 +155,37 @@ export interface SessionContext {
   readonly elevationGainM: N;
   readonly avgHeartRate: N;
   readonly maxHeartRate: N;
-  readonly avgSpeedMps: N;
-  readonly avgCadence: N;
-  readonly energyKcal: N;
-  readonly rpe: N;
-  /** TSS-equivalent load and its method (ADR-0006), if computed. */
-  readonly load: { readonly value: number; readonly method: string } | null;
-  /** Laps the device or the user recorded. */
-  readonly deviceLaps?: readonly SessionLap[];
-  /** Automatic 1 km splits. */
-  readonly kmSplits?: readonly SessionLap[];
-  /** Pool lengths grouped into sets. */
-  readonly swimSets?: readonly SwimSet[];
-  readonly heartRateZones?: SessionZones;
-  readonly drift?: SessionDrift;
-  /** This session's best times over the sport's standard distances, in seconds by metres. */
-  readonly bestEfforts?: readonly { readonly distanceM: number; readonly seconds: number }[];
-}
+} & PaceOrSpeed & {
+    readonly avgCadence: N;
+    readonly energyKcal: N;
+    readonly rpe: N;
+    /** TSS-equivalent load and its method (ADR-0006), if computed. */
+    readonly load: { readonly value: number; readonly method: string } | null;
+    /** Laps the device or the user recorded. */
+    readonly deviceLaps?: readonly SessionLap[];
+    /** Automatic 1 km splits. */
+    readonly kmSplits?: readonly SessionLap[];
+    /** Pool lengths grouped into sets. */
+    readonly swimSets?: readonly SwimSet[];
+    readonly heartRateZones?: SessionZones;
+    readonly drift?: ModelDrift;
+    /** This session's best times over the sport's standard distances, in seconds by metres. */
+    readonly bestEfforts?: readonly { readonly distanceM: number; readonly seconds: number }[];
+  };
 
-const lap = (l: { durationS: number; distanceM: N; avgHeartRate: N; avgSpeedMps: N }): SessionLap => ({
-  durationS: round(l.durationS, 0)!,
-  distanceM: round(l.distanceM, 0),
-  avgHeartRate: round(l.avgHeartRate, 0),
-  avgSpeedMps: round(l.avgSpeedMps, 2),
-});
+const lap =
+  (sport: string) =>
+  (l: { durationS: number; distanceM: N; avgHeartRate: N; avgSpeedMps: N }): SessionLap => ({
+    durationS: round(l.durationS, 0)!,
+    distanceM: round(l.distanceM, 0),
+    avgHeartRate: round(l.avgHeartRate, 0),
+    ...paceOrSpeed(sport, l.avgSpeedMps),
+  });
+
+const modelDrift = (sport: string, d: SessionDrift): ModelDrift => {
+  const half = (h: SessionHalf) => ({ avgHeartRate: h.avgHeartRate, ...paceOrSpeed(sport, h.avgSpeedMps) });
+  return { firstHalf: half(d.firstHalf), secondHalf: half(d.secondHalf), decouplingPercent: d.decouplingPercent };
+};
 
 /** Consecutive pool lengths, split at pauses of at least `SWIM_SET_REST_S`, as sets with their pace. */
 export function swimSets(laps: readonly StoredLap[]): SwimSet[] {
@@ -199,7 +215,7 @@ export function swimSets(laps: readonly StoredLap[]): SwimSet[] {
       lengths: group.length,
       distanceM: measured.length === group.length ? round(measuredM, 0) : null,
       durationS: round(durationS, 0)!,
-      secPer100m: measuredM > 0 ? round((measuredS / measuredM) * 100, 1) : null,
+      pace: measuredS > 0 ? formatPace(measuredM / measuredS, true) : null,
       avgHeartRate:
         hr.length === 0
           ? null
@@ -259,13 +275,14 @@ export function sessionContext(row: StoredSession, stream: StreamFacts = {}): Se
   const deviceLaps = row.laps.filter((l) => l.kind === 'device_lap');
   const autoKm = row.laps.filter((l) => l.kind === 'auto_km');
   const isSwim = row.sport === 'swim_pool' || row.sport === 'swim_open_water';
+  const toLap = lap(row.sport);
   const kmSplits: SessionLap[] =
     autoKm.length > 0
-      ? autoKm.map(lap)
+      ? autoKm.map(toLap)
       : isSwim
         ? []
         : (row.splits ?? []).map((s) =>
-            lap({
+            toLap({
               durationS: s.movingS,
               distanceM: s.distanceM,
               avgHeartRate: s.avgHeartRate,
@@ -288,7 +305,7 @@ export function sessionContext(row: StoredSession, stream: StreamFacts = {}): Se
     elevationGainM: round(row.elevation_gain_m, 0),
     avgHeartRate: round(row.avg_heart_rate, 0),
     maxHeartRate: round(row.max_heart_rate, 0),
-    avgSpeedMps: round(row.avg_speed_mps, 2),
+    ...paceOrSpeed(row.sport, row.avg_speed_mps),
     avgCadence: round(row.avg_cadence, 0),
     energyKcal: round(row.energy_kcal, 0),
     rpe: row.rpe,
@@ -296,11 +313,11 @@ export function sessionContext(row: StoredSession, stream: StreamFacts = {}): Se
       row.load_value === null || row.load_method === null
         ? null
         : { value: round(row.load_value, 1)!, method: row.load_method },
-    ...(deviceLaps.length > 0 ? { deviceLaps: deviceLaps.slice(0, SESSION_MAX_ENTRIES).map(lap) } : {}),
+    ...(deviceLaps.length > 0 ? { deviceLaps: deviceLaps.slice(0, SESSION_MAX_ENTRIES).map(toLap) } : {}),
     ...(kmSplits.length > 0 ? { kmSplits: kmSplits.slice(0, SESSION_MAX_ENTRIES) } : {}),
     ...(sets.length > 0 ? { swimSets: sets.slice(0, SESSION_MAX_ENTRIES) } : {}),
     ...(stream.heartRateZones === undefined ? {} : { heartRateZones: stream.heartRateZones }),
-    ...(stream.drift === undefined ? {} : { drift: stream.drift }),
+    ...(stream.drift === undefined ? {} : { drift: modelDrift(row.sport, stream.drift) }),
     ...(bestEfforts.length > 0 ? { bestEfforts } : {}),
   };
 }

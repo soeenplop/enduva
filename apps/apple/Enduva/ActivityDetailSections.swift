@@ -57,7 +57,7 @@ struct StreamChartCard: View {
     }
 
     /// Pace per km, per 100 m for swims.
-    private var paceUnit: String { sport == .swim_pool || sport == .swim_open_water ? "/100 m" : "/km" }
+    private var paceUnit: String { sport == .swim_pool || sport == .swim_open_water ? "min/100 m" : "min/km" }
 
     /// Resolved up front: Charts keys the axis by this label, which must hash stably (an interpolated
     /// `LocalizedStringKey` doesn't).

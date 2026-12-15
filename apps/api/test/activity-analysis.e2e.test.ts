@@ -137,11 +137,11 @@ describe.skipIf(auth === undefined)('AI activity analysis (e2e, local Supabase)'
       status: 'ready',
       text: (JSON.parse(recording().responses[0]!.text) as { analysis: string }).analysis,
       locale: 'de',
-      prompt: 'activity-analysis@4',
+      prompt: 'activity-analysis@5',
       model: 'fixture-model',
     });
     const usage = await admin.execute(sql`select feature, prompt from app.ai_usage where user_id = ${user.userId}`);
-    expect(usage.rows).toEqual([{ feature: 'activity_analysis', prompt: 'activity-analysis@4' }]);
+    expect(usage.rows).toEqual([{ feature: 'activity_analysis', prompt: 'activity-analysis@5' }]);
 
     // Regenerating queues it again, once, however often it is asked.
     expect((await regenerate(user, id)).body).toMatchObject({ status: 'pending' });

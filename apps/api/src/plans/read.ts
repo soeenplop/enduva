@@ -1,4 +1,4 @@
-import type { PlannedSession, PlannedSessionData, TrainingPlan } from '@enduva/contracts';
+import { type PlannedSession, type PlannedSessionData, SessionTargetsView, type TrainingPlan } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
 import { type SQL, sql } from 'drizzle-orm';
 
@@ -45,7 +45,23 @@ export async function readSessions(tx: Transaction, where: SQL): Promise<Planned
         where s.user_id = app.current_user_id() and ${where}
         order by s.date, s.sort_order, s.created_at, s.id`,
   );
-  return rows;
+  return rows.map((s) => ({ ...s, targets: readableTargets(s.targets) }));
+}
+
+/**
+ * Stored targets as the contract serves them. A row written outside the API may hold some that no longer parse (#605):
+ * those fields read as null, the stored JSON stays as it is.
+ */
+function readableTargets(stored: unknown): PlannedSession['targets'] {
+  if (SessionTargetsView.safeParse(stored).success) return stored as PlannedSession['targets'];
+  const fields = typeof stored === 'object' && stored !== null ? (stored as Record<string, unknown>) : {};
+  const shape = SessionTargetsView.shape;
+  return Object.fromEntries(
+    Object.entries(shape).map(([key, schema]) => {
+      const field = schema.safeParse(fields[key]);
+      return [key, field.success ? field.data : null];
+    }),
+  ) as PlannedSession['targets'];
 }
 
 /** One session of the user, or undefined. */

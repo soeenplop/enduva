@@ -195,13 +195,13 @@ describe.skipIf(auth === undefined)('overall AI analysis (e2e, local Supabase)',
       status: 'ready',
       output: OUTPUT,
       locale: 'de',
-      prompt: 'overall-analysis@2',
+      prompt: 'overall-analysis@3',
       model: 'fixture-model',
       window: { blocks: [], dropped: [] },
     });
     expect(ready.window!.to).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     const usage = await admin.execute(sql`select feature, prompt from app.ai_usage where user_id = ${user.userId}`);
-    expect(usage.rows).toEqual([{ feature: 'overall_analysis', prompt: 'overall-analysis@2' }]);
+    expect(usage.rows).toEqual([{ feature: 'overall_analysis', prompt: 'overall-analysis@3' }]);
 
     const second = await queued(user);
     expect(second.id).not.toBe(first.id);

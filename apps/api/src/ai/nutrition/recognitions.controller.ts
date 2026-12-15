@@ -261,6 +261,8 @@ export class AiRecognitionsController {
         });
       } catch (error) {
         if (error instanceof StorageError && error.status === 409) throw new ProblemException('already_exists');
+        // An aborted write can still finish in Storage after the locks are released. A retry then answers `409`
+        // (the photo is there), and a photo nothing needs any more is removed by the next sweep (#590).
         throw new ProblemException('storage_unavailable');
       }
     });

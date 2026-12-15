@@ -41,8 +41,9 @@ node packages/db/scripts/db.mjs supabase
 
 image() { echo "$registry/enduva-$1@$(jq -r --arg image "$1" '.[$image]' "$DIGESTS")"; }
 status="$(supabase status -o json)"
-ENDUVA_AUTH_PUBLISHABLE_KEY="$(jq -r .PUBLISHABLE_KEY <<<"$status")"
-AUTH_SECRET_KEY="$(jq -r .SECRET_KEY <<<"$status")"
+# Standalone assignments with `jq -e`, so a missing key stops the script (`set -e`) instead of passing `null`.
+ENDUVA_AUTH_PUBLISHABLE_KEY="$(jq -er .PUBLISHABLE_KEY <<<"$status")"
+AUTH_SECRET_KEY="$(jq -er .SECRET_KEY <<<"$status")"
 API_IMAGE="$(image api)"
 WEB_IMAGE="$(image web)"
 LANDING_IMAGE="$(image landing)"

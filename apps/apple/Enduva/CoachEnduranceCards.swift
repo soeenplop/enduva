@@ -139,7 +139,7 @@ enum CoachPlanFormat {
         return parts.joined(separator: " · ")
     }
 
-    /// "10.0 km · 48:20 · 4:50 /km · RPE 6".
+    /// "10.0 km · 48:20 · 4:50 min/km · RPE 6".
     static func facts(_ activity: CoachActivityCard, locale: Locale = .current) -> String {
         let sport = activity.sport ?? .run
         var parts: [String] = []

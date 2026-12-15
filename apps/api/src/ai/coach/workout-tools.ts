@@ -104,8 +104,9 @@ async function writeExercises(
     else throw new ToolInputError('Each exercise needs `existing`, or `exerciseId` and `sets`');
 
     const before = base?.sets ?? [];
-    // An exercise logged without sets stays one.
-    const sets = before.length === 0 && item.sets === undefined ? [] : mergeSets(item.sets, before, item.removeSets);
+    // An exercise logged without sets stays one; removing a set it doesn't have is refused by mergeSets (#632).
+    const keepsNoSets = before.length === 0 && item.sets === undefined && (item.removeSets ?? []).length === 0;
+    const sets = keepsNoSets ? [] : mergeSets(item.sets, before, item.removeSets);
     for (const [order, { base: set, given }] of sets.entries()) {
       if (set === undefined)
         await record.create('workout_set', {

@@ -1,6 +1,23 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "analysis.healthConsentRequired" : {
+      "comment" : "AI analysis card: the health-data consent isn't given, so the analysis can't be read.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Verarbeitung von Gesundheitsdaten ist aus, daher wird die KI-Analyse nicht angezeigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health data processing is off, so the AI analysis isn't shown."
+          }
+        }
+      }
+    },
     "recognition.ingredients.tooMany %lld" : {
       "comment" : "Recognition review for a recipe or dish: more items kept than ingredients fit (50 at most); the count is the room left.",
       "localizations" : {
@@ -620,7 +637,7 @@
       }
     },
     "activity.chart.pace %@" : {
-      "comment" : "Activity detail chart title: pace over time, with its unit (/km, or /100 m for swims).",
+      "comment" : "Activity detail chart title: pace over time, with its unit (min/km, or min/100 m for swims).",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7211,6 +7228,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cook a batch"
+          }
+        }
+      }
+    },
+    "recipe.draft.continue" : {
+      "comment" : "Food picker: reopen the recipe or dish left unsaved on this device.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entwurf fortsetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue draft"
+          }
+        }
+      }
+    },
+    "recipe.draft.discard" : {
+      "comment" : "Button: throw away the unsaved recipe or dish draft.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entwurf verwerfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard draft"
+          }
+        }
+      }
+    },
+    "recipe.draft.discard.title" : {
+      "comment" : "Confirmation when cancelling a recipe or dish with unsaved changes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ungespeicherte Änderungen verwerfen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard unsaved changes?"
           }
         }
       }

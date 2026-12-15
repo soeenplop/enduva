@@ -392,7 +392,7 @@ describe.skipIf(stack === undefined)(`activity detail (local Supabase${stack ? '
 
     // Verify charts (Pace, Heart rate, Elevation — and NO Power chart!).
     const charts = page.getByRole('region', { name: 'Activity charts' });
-    await charts.getByRole('heading', { name: 'Pace' }).waitFor();
+    await charts.getByRole('heading', { name: 'Pace (min/km)' }).waitFor();
     await charts.getByRole('heading', { name: 'Heart rate' }).waitFor();
     await charts.getByRole('heading', { name: 'Elevation' }).waitFor();
     expect(await charts.getByRole('heading', { name: /Power/i }).count()).toBe(0);

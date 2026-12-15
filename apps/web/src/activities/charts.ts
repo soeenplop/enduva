@@ -29,8 +29,8 @@ export type ActivityChartSummary = Pick<
 
 const MIN_SPEED_FOR_PACE_MPS = 0.3;
 const MIN_SWIM_SPEED_MPS = 0.1;
-const MAX_PACE_S_PER_KM = 1800; // 30:00 /km
-const MAX_SWIM_PACE_S_PER_100M = 600; // 10:00 /100 m
+const MAX_PACE_S_PER_KM = 1800; // 30:00 min/km
+const MAX_SWIM_PACE_S_PER_100M = 600; // 10:00 min/100 m
 
 function summarize(
   kind: ChartKind,

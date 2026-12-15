@@ -86,13 +86,13 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     await setConsent(session, true);
     return session;
   }
-  async function setProfile(user: Session) {
+  async function setProfile(user: Session, profile: { birthDate?: string; heightCm?: number } = {}) {
     const me = await http(app).get('/v1/me').set('authorization', bearer(user));
     const res = await http(app)
       .patch('/v1/me')
       .set('authorization', bearer(user))
       .set('if-match', me.headers.etag as string)
-      .send({ sex: 'male', birthDate: '1990-06-15', heightCm: 180 });
+      .send({ sex: 'male', birthDate: '1990-06-15', heightCm: 180, ...profile });
     expect(res.status).toBe(200);
   }
   async function addWeight(user: Session, value: number, measuredAt: string, kind = 'weight') {
@@ -196,9 +196,6 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
       tdeeKcal: Math.round(expected.tdeeKcal),
       medicationKcal: 0,
       proteinCapped: false,
-      baseKcal: Math.round(expected.totalKcal),
-      trainingKcal: 0,
-      trainingKcalAdded: 0,
     });
     // The breakdown (#654): BMR 1770, × 1.55, − 550 kcal for 0.5 kg/week, above the floor.
     expect(day.target?.breakdown).toEqual({
@@ -249,6 +246,20 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     expect(medicated.breakdown.floor.addedKcal).toBe(185);
   });
 
+  it('never shows a negative floor step when the floor raised the target by less than the rounding (#655)', async () => {
+    const user = await newUser();
+    await setProfile(user, { birthDate: '1991-06-15', heightCm: 182 });
+    await putGoal(user, goalData({ paceKgPerWeek: 0.273, activitySource: 'estimate', activityLevel: 'sedentary' }));
+    await addWeight(user, 53.38, '2026-12-01T07:00:00Z');
+
+    // TDEE 1801.56 − 300.30 = 1501.26, raised to the floor of 1501.30: rounded, 1802 − 300 would need a −1 floor step.
+    const { tdeeKcal, totalKcal, breakdown } = (await targets(user)).target!;
+    expect({ tdeeKcal, totalKcal }).toEqual({ tdeeKcal: 1802, totalKcal: 1501 });
+    expect(breakdown.goal.kcal).toBe(-301);
+    expect(breakdown.floor.addedKcal).toBe(0);
+    expect(tdeeKcal + breakdown.goal.kcal + breakdown.floor.addedKcal).toBe(totalKcal);
+  });
+
   it('stores daily active energy and measures the target from its window average', async () => {
     const user = await newUser();
     await setProfile(user);
@@ -288,10 +299,11 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     });
     expect(measured.target!.tdeeKcal).toBe(measured.target!.bmrKcal + 200);
     expect(measured.target!.totalKcal).toBe(measured.target!.tdeeKcal);
-    // The deprecated fields installed app builds still require are still sent and add up (#515).
-    expect(measured.trainingSessions).toBe(0);
-    expect(measured.target).toMatchObject({ trainingKcal: 400, trainingKcalAdded: 200 });
-    expect(measured.target!.baseKcal! + measured.target!.trainingKcalAdded!).toBe(measured.target!.totalKcal);
+    // The deprecated pre-#496 fields are gone (#515).
+    expect(measured).not.toHaveProperty('trainingSessions');
+    expect(measured.target).not.toHaveProperty('baseKcal');
+    expect(measured.target).not.toHaveProperty('trainingKcal');
+    expect(measured.target).not.toHaveProperty('trainingKcalAdded');
 
     // Today's running total is replaced; a 1-day window uses only today.
     await putActive(user, [{ date: DAY, kcal: 1000 }]);

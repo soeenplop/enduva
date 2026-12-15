@@ -40,7 +40,7 @@ final class ActivityListUITests: XCTestCase {
         let title = app.staticTexts["activity.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         XCTAssertEqual(title.label, "Tempo run by the lake")
-        XCTAssertTrue(app.staticTexts["4:38 /km"].exists)
+        XCTAssertTrue(app.staticTexts["4:38 min/km"].exists)
         XCTAssertTrue(app.staticTexts["+145 m"].exists)
 
         app.navigationBars.buttons.firstMatch.tap()

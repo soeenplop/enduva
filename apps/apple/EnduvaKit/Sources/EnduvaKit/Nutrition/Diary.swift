@@ -32,6 +32,9 @@ public struct DiaryDay: Sendable {
 public struct Diary: Sendable {
     let engine: SyncEngine
     let now: @Sendable () -> Date
+
+    /// The account whose diary this is.
+    public var account: UUID { engine.account }
     let timeZone: @Sendable () -> TimeZone
     /// Catalog foods read or marked as favourite, for logging them offline.
     public let foods: FoodCache
