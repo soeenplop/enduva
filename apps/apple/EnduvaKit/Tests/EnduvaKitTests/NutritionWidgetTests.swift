@@ -103,6 +103,22 @@ import Testing
         #expect(store.read()?.date == diary.today && store.read()?.kcal == 500 && store.read()?.waterMl == 250)
     }
 
+    /// A cold launch opens the same account again: its snapshot, targets included, stays (#668).
+    @Test func preparingTheSameAccountKeepsItsSnapshotAndAnotherRemovesIt() throws {
+        let store = store()
+        let stored = snapshot(account, targets: targets)
+        try store.write(stored)
+        let publisher = NutritionWidgetPublisher(store: store) {}
+        publisher.prepare(for: account)
+        #expect(store.read() == stored)
+        publisher.bind(account: account)
+        publisher.prepare(for: other)
+        #expect(store.read() == nil)
+        // Until the next account binds, a late write of the previous one is dropped.
+        publisher.publish(stored, targetsKnown: true)
+        #expect(store.read() == nil)
+    }
+
     @Test func signOutClearsTheSnapshotAndDropsLateWritesOfTheOldAccount() {
         let store = store()
         let publisher = NutritionWidgetPublisher(store: store) {}

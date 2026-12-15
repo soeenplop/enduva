@@ -122,7 +122,19 @@ public final class NutritionWidgetPublisher {
         }
     }
 
-    /// Removes the snapshot and refuses writes until the next `bind` (sign-out, account switch).
+    /// Runs when `account` is about to open (nil: none), before any setup that may fail. On a change of account it
+    /// refuses writes until the next `bind` and removes a snapshot of any other account; the opening account's own
+    /// snapshot stays, so a cold launch offline keeps its totals and targets.
+    public func prepare(for account: UUID?) {
+        guard account != self.account else { return }
+        self.account = nil
+        if let stored = store.read(), stored.account != account {
+            store.clear()
+            reload()
+        }
+    }
+
+    /// Removes the snapshot and refuses writes until the next `bind` (sign-out).
     public func clear() {
         account = nil
         store.clear()

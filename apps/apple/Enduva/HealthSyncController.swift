@@ -70,10 +70,8 @@ final class HealthSyncController {
         self.authorizationState = healthStore.isAvailable ? .notRequested : .unavailable
     }
 
-    /// Discards the session's importer and UI state on sign-out or account switch; first, before any await, the
-    /// widgets' snapshot, so a switch that fails later never leaves the old one readable.
+    /// Cancels and discards the current session's importer and resets UI state on sign-out or account switch.
     func invalidate() async {
-        nutritionWidget.clear()
         let oldImporter = importer
         importer = nil
         engine = nil
@@ -128,6 +126,7 @@ final class HealthSyncController {
 
     /// Opens `accountId`'s sync engine and HealthKit importer, bound to `session` (its profile's), unless it ended.
     func configure(accountId: UUID, session: UUID, auth: AuthModel, consents: ConsentsModel) async {
+        nutritionWidget.prepare(for: accountId)
         guard auth.isSessionActive(session) else {
             await invalidate()
             return

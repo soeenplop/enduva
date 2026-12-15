@@ -194,6 +194,28 @@ import Testing
         #expect(store.read() == nil)
     }
 
+    /// A cold launch, offline, opens the account the widget snapshot belongs to: the snapshot and its targets stay,
+    /// and the diary's first write keeps the targets it can't read (#668).
+    @Test func aColdLaunchOfTheSameAccountKeepsTheWidgetSnapshotAndItsTargets() async throws {
+        let auth = signedInAsA()
+        let accountA = try #require(UUID(uuidString: profileA.id))
+        let store = NutritionWidgetStore(
+            file: FileManager.default.temporaryDirectory.appending(path: "widget-\(UUID()).json"))
+        let targets = NutritionWidgetSnapshot.Targets(kcal: 2_400, proteinG: 140, carbsG: 280, fatG: 80)
+        let stored = NutritionWidgetSnapshot(
+            account: accountA, date: DiaryMath.day(.now), kcal: 0, proteinG: 0, carbsG: 0, fatG: 0, waterMl: 0,
+            targets: targets)
+        try store.write(stored)
+        let controller = HealthSyncController(healthStore: UnavailableHealthStore())
+        controller.nutritionWidget = NutritionWidgetPublisher(store: store) {}
+        await controller.configure(
+            accountId: accountA, session: auth.sessionId, auth: auth, consents: ConsentsModel(auth: auth))
+        #expect(store.read() == stored)
+        await controller.nutrition?.publishWidget()
+        #expect(controller.nutrition != nil && store.read()?.targets == targets)
+        await controller.invalidate()
+    }
+
     private let profileA = Profile(
         id: UUID().uuidString.lowercased(), goals: [], locale: .en, localeChosen: true, timeZone: "Europe/Berlin",
         role: .user, version: 1)

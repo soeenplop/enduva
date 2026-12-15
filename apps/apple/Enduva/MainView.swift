@@ -90,6 +90,8 @@ struct MainView: View {
             Task { await reloadProfile() }
         }
         .onChange(of: auth.sessionId) { _, _ in
+            // Another account's widget snapshot goes at once, before the next account's setup, which may fail.
+            healthSync.nutritionWidget.prepare(for: auth.accountId)
             Task { await healthSync.invalidate() }
         }
         .onDisappear {
