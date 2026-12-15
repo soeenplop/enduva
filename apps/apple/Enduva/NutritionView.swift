@@ -72,6 +72,7 @@ struct NutritionView: View {
                 }
             }
         }
+        .modifier(CombineEntriesAction(model: model))
         .sheet(item: $adding) { pick in FoodPickerView(model: model, meal: pick.meal) }
         .sheet(item: $editing) { entry in EntryEditView(model: model, entry: entry) }
         .sheet(isPresented: $loggingWeight) { WeightSheet(model: model) }
