@@ -1,14 +1,21 @@
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
+import { activityPagesQuery } from '../activities/queries';
+import type { ConsentList } from '../consent/functions';
+import { consentsQuery } from '../consent/queries';
+import { hevyQuery } from '../integrations/HevySection';
+import { browserTimeZone } from '../nutrition/DiaryUi';
+import { diaryDayQuery, loaded, targetsQuery } from '../nutrition/queries';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { planWeekQuery } from '../plan/queries';
+import { localToday, mondayOf } from '../plan/week';
+import { workoutPagesQuery } from '../strength/queries';
+import { weeklySummaryQuery } from '../summary/queries';
+import { recentSessions, sessionDays, weekMomentum } from '../today/model';
+import { type Slot, SyncPill, TodayCards, type TodayData } from '../today/TodayCards';
 import { CaptureButton } from './CaptureButton';
-import { eyebrow } from './form';
-import { Icon, type IconName } from './icons';
 import { PageHeader } from './PageHeader';
-
-const cardBox = 'rounded-lg border border-border bg-surface p-4 lg:p-6';
-const pill =
-  'inline-flex items-center gap-1 rounded-pill bg-surface-muted px-2 py-1 text-caption font-semibold text-muted';
 
 /** The ISO 8601 week number of a local date. */
 export function isoWeek(date: Date): number {
@@ -40,58 +47,80 @@ export const todayLine = () => {
   });
 };
 
-/** A value that doesn't exist yet: a dash on screen, "no data yet" for screen readers. */
-function NoValue({ className }: Readonly<{ className: string }>) {
-  return (
-    <>
-      <span aria-hidden="true" className={className}>
-        —
-      </span>
-      <span className="sr-only">{m.today_no_data()}</span>
-    </>
-  );
-}
+/** Whether the health data may be shown; while the consents are unknown (e.g. a failed load), the API decides. */
+const healthGranted = (consents: ConsentList | undefined) =>
+  Array.isArray(consents) ? consents.some((c) => c.purpose === 'health_data' && c.granted) : true;
 
-function Soon() {
-  return (
-    <span className={pill}>
-      <span aria-hidden="true" className="size-1.5 rounded-pill border border-outline" />
-      {m.today_soon()}
-    </span>
-  );
-}
-
-function SessionCard({
-  label,
-  color,
-  icon,
-  title,
-  text,
-}: Readonly<{ label: string; color: string; icon: IconName; title: string; text: string }>) {
-  return (
-    <article className={`${cardBox} flex flex-col justify-between gap-4`}>
-      <div className="flex flex-col gap-2">
-        <p className={`flex items-center justify-between gap-2 ${eyebrow} ${color}`}>
-          {label}
-          <Icon name={icon} />
-        </p>
-        <h2 className="text-lead">{title}</h2>
-        <p className="text-small text-muted">{text}</p>
-      </div>
-      <footer className="border-t border-border pt-2">
-        <Soon />
-      </footer>
-    </article>
-  );
+/** A query's answer as a card's slot: loading, failed, consent missing, or the loaded value. */
+function slotOf<T extends object>(query: { isError: boolean; data: unknown }, value: T | undefined): Slot<T> {
+  if (query.isError) return 'error';
+  if (query.data === 'consent_required') return 'consent';
+  return value ?? 'loading';
 }
 
 /**
- * The "Tagesübersicht" of the Stitch web app screens, as an honest empty state: the design's cards (form and weekly
- * goal, today's endurance and strength session, nutrition balance, recent sessions) with no sample numbers. Each
- * fills with its feature (training load 1.12c, strength logging in Phase 2, nutrition in Phase 3, watch sync).
+ * The "Tagesübersicht" of the Stitch web app screens (#674): form and weekly goal, today's endurance and strength
+ * sessions of the plan, today's nutrition against the targets and the recent sessions, from the queries the other pages
+ * use. Health data only with the consent; the plan holds none, so its cards show without it.
  */
-export function Today() {
+export function Today({ userId }: Readonly<{ userId: string }>) {
   const date = useSyncExternalStore(subscribeToToday, todayLine, () => undefined);
+  const today = useSyncExternalStore(subscribeToToday, localToday, () => null);
+  const consents = useQuery(consentsQuery(userId));
+  const health = healthGranted(consents.data);
+  const on = today !== null && health;
+  const day = today ?? '2000-01-01';
+  const monday = mondayOf(day);
+  const timeZone = today === null ? 'UTC' : browserTimeZone();
+
+  const summary = useQuery({ ...weeklySummaryQuery(userId, day), enabled: on });
+  const plan = useQuery({ ...planWeekQuery(userId, monday), enabled: today !== null });
+  const diary = useQuery({ ...diaryDayQuery(userId, day), enabled: on });
+  const targets = useQuery({ ...targetsQuery(userId, day), enabled: on });
+  const activities = useInfiniteQuery({ ...activityPagesQuery(userId, {}), enabled: on });
+  const workouts = useInfiniteQuery({ ...workoutPagesQuery(userId), enabled: on });
+  const hevy = useQuery(hevyQuery(userId));
+
+  const firstActivities = activities.data?.pages[0];
+  const firstWorkouts = workouts.data?.pages[0];
+  // No `useAccountGuard` here: home never redirects (see routes/index.tsx). A signed-out or other-account answer
+  // leaves its card loading while the viewer query switches the page.
+
+  const activityRows = loaded(firstActivities)?.items;
+  const workoutRows = loaded(firstWorkouts)?.items;
+  const weekSummary = loaded(summary.data);
+  const recent =
+    activityRows === undefined || workoutRows === undefined ? undefined : recentSessions(activityRows, workoutRows);
+  const momentum =
+    weekSummary === undefined || activityRows === undefined || workoutRows === undefined
+      ? undefined
+      : weekMomentum(sessionDays([...activityRows, ...workoutRows], timeZone), weekSummary.weekStart, day);
+  const diaryDay = loaded(diary.data);
+  const targetAnswer = loaded(targets.data);
+
+  const data: TodayData = {
+    today: day,
+    timeZone,
+    week: !health
+      ? 'consent'
+      : activities.isError || workouts.isError
+        ? 'error'
+        : slotOf(summary, weekSummary && momentum && { summary: weekSummary, momentum }),
+    plan: plan.isError ? 'error' : (loaded(plan.data) ?? 'loading'),
+    nutrition: !health
+      ? 'consent'
+      : targets.isError
+        ? 'error'
+        : slotOf(diary, diaryDay && targetAnswer && { day: diaryDay, target: targetAnswer.target }),
+    recent: !health
+      ? 'consent'
+      : activities.isError || workouts.isError
+        ? 'error'
+        : workouts.data?.pages[0] === 'consent_required'
+          ? 'consent'
+          : (recent ?? 'loading'),
+  };
+
   return (
     <>
       <PageHeader
@@ -100,92 +129,14 @@ export function Today() {
         subtitle={date}
         actions={
           <>
-            <span className={pill}>
-              <span aria-hidden="true" className="size-2 rounded-pill border border-outline" />
-              {m.today_sync()}
-            </span>
+            <SyncPill hevy={loaded(hevy.data)} />
             <span className="hidden lg:contents">
               <CaptureButton />
             </span>
           </>
         }
       />
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 lg:gap-8">
-        <div className="grid items-stretch gap-4 lg:grid-cols-12 lg:gap-6">
-          <article className={`${cardBox} flex flex-col justify-between gap-4 lg:col-span-5 lg:gap-6`}>
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex flex-col gap-1">
-                <h2 className={`${eyebrow} font-body text-muted`}>{m.today_form()}</h2>
-                <p className="flex flex-wrap items-center gap-2">
-                  <NoValue className="font-headline text-metric font-bold text-primary" />
-                  <Soon />
-                </p>
-              </div>
-              <span className="text-primary">
-                <Icon name="ecgHeart" size={24} />
-              </span>
-            </div>
-            <p className="text-body-md text-muted">{m.today_form_text()}</p>
-            <div className="flex flex-col gap-2 border-t border-border pt-4">
-              <p className="flex items-center justify-between gap-2">
-                <span className="text-label font-semibold">{m.today_momentum()}</span>
-                <NoValue className="text-small font-semibold text-primary" />
-              </p>
-              <div aria-hidden="true" className="grid grid-cols-7 gap-1">
-                {Array.from({ length: 7 }, (_, day) => (
-                  <span key={day} className="h-2 rounded-sm bg-surface-strong" />
-                ))}
-              </div>
-            </div>
-          </article>
-          <div className="grid gap-4 sm:grid-cols-2 lg:col-span-7 lg:gap-6">
-            <SessionCard
-              label={m.today_endurance()}
-              color="text-primary"
-              icon="directionsRun"
-              title={m.today_endurance_title()}
-              text={m.today_endurance_text()}
-            />
-            <SessionCard
-              label={m.today_strength()}
-              color="text-secondary"
-              icon="fitnessCenter"
-              title={m.today_strength_title()}
-              text={m.today_strength_text()}
-            />
-            <article className={`${cardBox} flex flex-col gap-4 sm:col-span-2`}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-lead">
-                  <Icon name="restaurant" />
-                  {m.today_nutrition()}
-                </h2>
-                <p className="flex items-baseline gap-1">
-                  <NoValue className="font-headline text-lead font-bold text-primary" />
-                  <span className="text-small font-semibold text-muted">kcal</span>
-                </p>
-              </div>
-              <ul className="grid grid-cols-1 gap-3 min-[22.5rem]:grid-cols-3 sm:gap-4">
-                {[m.today_carbs(), m.today_protein(), m.today_fat()].map((macro) => (
-                  <li key={macro} className="flex min-w-0 flex-col gap-1">
-                    <span className="flex items-center justify-between gap-1 text-caption font-semibold text-muted">
-                      <span className="truncate">{macro}</span>
-                      <NoValue className="tabular-nums" />
-                    </span>
-                    <span aria-hidden="true" className="h-2 rounded-pill bg-surface-strong" />
-                  </li>
-                ))}
-              </ul>
-              <p className="text-small text-muted">{m.today_nutrition_text()}</p>
-            </article>
-          </div>
-        </div>
-        <section aria-labelledby="recent-title" className={`${cardBox} flex flex-col gap-2`}>
-          <h2 id="recent-title" className="text-lead">
-            {m.today_recent()}
-          </h2>
-          <p className="text-small text-muted">{m.today_recent_empty()}</p>
-        </section>
-      </div>
+      {today === null ? <p className="text-muted">{m.today_loading()}</p> : <TodayCards data={data} />}
     </>
   );
 }
