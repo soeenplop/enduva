@@ -168,6 +168,23 @@ room, end as `failed` without the retry.
   planned sessions; it is the user's to change or delete, removed with the account and included in the data export.
   An invalid plan is never saved.
 
+## Plan adaptation (task 4.5)
+
+- **Consent:** `health_data` + `ai_coach`. Without `ai_coach` (or with the quota used up) the week is adapted by the
+  rules alone and nothing is sent.
+- **When:** once per plan week, when the rules ease the upcoming week (missed or partly done week, high RPE, high
+  fatigue): queued by the worker's weekly run or the user's request (`POST /v1/plans/{id}/adaptations`). The call runs
+  in the worker through the egress gate; a rewrite outside the rules' bounds is generated once more if the quota still
+  has room (two calls, each counted).
+- **Sent:** the user's language, the reason codes, the bounds (volume share, zone cap), the past week's completion
+  share and average RPE, the form (TSB) only from a trustworthy load series, and the week's open sessions: their day
+  of the week (1–7), kind, sport, title and targets (duration, distance, zone), with the rule-based suggestion.
+- **Not sent:** dates, the plan's name and goal, session notes, structured workouts, activity or workout history, body
+  data and any account or profile data.
+- **Stored:** the eased targets on the sessions, and with the plan week's adaptation the reasons, bounds, the
+  explanation, prompt version and model and each changed session's targets before and after. Removed with the plan,
+  the account or the health-data purge, and included in the data export.
+
 ## Coach chat (task 4.6, #86)
 
 - **Consent:** `health_data` + `ai_coach` for training and body data. Nutrition data additionally needs `ai_nutrition`:

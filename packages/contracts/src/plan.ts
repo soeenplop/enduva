@@ -283,8 +283,54 @@ export const TrainingPlan = z
   .meta({ id: 'TrainingPlan' });
 export type TrainingPlan = z.output<typeof TrainingPlan>;
 
+// Adaptations -----------------------------------------------------------------------------------------------------
+
+/** A changed session of an adaptation: its targets before and after. */
+export const PlanAdaptationChange = z
+  .object({
+    sessionId: z.uuid(),
+    date: day,
+    title: z.string().nullable(),
+    before: SessionTargetsView,
+    after: SessionTargetsView,
+  })
+  .meta({ id: 'PlanAdaptationChange' });
+export type PlanAdaptationChange = z.output<typeof PlanAdaptationChange>;
+
+/** The weekly adaptation of a plan (task 4.5): why and how the week's open sessions were eased. */
+export const PlanAdaptation = z
+  .object({
+    id: z.uuid(),
+    planId: z.uuid(),
+    weekStart: day.meta({
+      description: 'The first day of the plan week it adapts (7-day blocks from the plan’s start)',
+    }),
+    status: z.string().meta({
+      description:
+        'Known values: `pending` (waiting for the worker), `applied` (sessions eased), `unchanged` (nothing called for a change), `skipped` (no health-data consent when it ran), `failed`',
+    }),
+    trigger: z.string().meta({ description: 'Known values: `scheduled` (the weekly run), `manual` (the user asked)' }),
+    reasons: z.array(z.string()).meta({
+      description:
+        'Why the week was eased. Known values: `missed_week` (under a quarter of the past week done), `low_completion` (under 60 %), `high_rpe` (average RPE 8 or more), `high_fatigue` (form, TSB, far below zero). A low-confidence load series never is one',
+    }),
+    volumePercent: z.int().nullable().meta({ description: 'The share of the planned volume kept; null until decided' }),
+    maxZone: z.int().nullable().meta({ description: 'The highest heart-rate zone the week targets; null for no cap' }),
+    summary: z.string().nullable().meta({ description: 'A short AI explanation in the user’s language, if any' }),
+    changes: z.array(PlanAdaptationChange).meta({ description: 'The eased sessions, by day' }),
+    prompt: z.string().nullable(),
+    model: z.string().nullable(),
+    requestedAt: z.iso.datetime(),
+    completedAt: z.iso.datetime().nullable(),
+  })
+  .meta({ id: 'PlanAdaptation' });
+export type PlanAdaptation = z.output<typeof PlanAdaptation>;
+
 export const TrainingPlanDetail = TrainingPlan.extend({
   sessions: z.array(PlannedSession).meta({ description: 'By day, then order' }),
+  adaptation: PlanAdaptation.optional().meta({
+    description: 'The latest weekly adaptation, if any; only with an active `health_data` consent',
+  }),
 }).meta({ id: 'TrainingPlanDetail' });
 export type TrainingPlanDetail = z.output<typeof TrainingPlanDetail>;
 

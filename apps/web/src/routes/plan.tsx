@@ -9,6 +9,7 @@ import { PageHeader } from '../components/PageHeader';
 import { subscribeToToday } from '../components/Today';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { AdaptationNote } from '../plan/AdaptationNote';
 import { updatePlanSession } from '../plan/plan.functions';
 import { planWeekQuery } from '../plan/queries';
 import { sessionIcon, sessionName, targetLine } from '../plan/session';
@@ -95,17 +96,22 @@ function Week({ userId, monday, today }: Readonly<{ userId: string; monday: stri
             <p className="text-muted">{m.plan_empty_body()}</p>
           </div>
         ) : (
-          <ol className="flex flex-col gap-4">
-            {weekDays(monday).map((day) => (
-              <Day
-                key={day}
-                userId={userId}
-                day={day}
-                today={day === today}
-                sessions={week.sessions.filter((s) => s.date === day)}
-              />
+          <>
+            {week.adaptations.map((adaptation) => (
+              <AdaptationNote key={adaptation.id} adaptation={adaptation} />
             ))}
-          </ol>
+            <ol className="flex flex-col gap-4">
+              {weekDays(monday).map((day) => (
+                <Day
+                  key={day}
+                  userId={userId}
+                  day={day}
+                  today={day === today}
+                  sessions={week.sessions.filter((s) => s.date === day)}
+                />
+              ))}
+            </ol>
+          </>
         ))}
     </>
   );

@@ -282,6 +282,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/plans/{id}/sessions`.
     /// - Remark: Generated from `#/paths//v1/plans/{id}/sessions/post(createPlannedSession)`.
     func createPlannedSession(_ input: Operations.createPlannedSession.Input) async throws -> Operations.createPlannedSession.Output
+    /// Adapt the current week of a training plan now
+    ///
+    /// Queues the adaptation of the plan’s current week (7-day blocks from its start), which the worker otherwise runs weekly, and returns it `pending`. Idempotent per plan week: a week already adapted (or waiting) returns that adaptation; a `failed` one is queued again. The worker eases the week’s open sessions when the past week was missed or partly done, its RPE was high or the athlete is fatigued (TSB), and explains it with AI when the AI training/coach consent allows. The result shows in `GET /v1/plans/{id}` (`adaptation`).
+    ///
+    /// - Remark: HTTP `POST /v1/plans/{id}/adaptations`.
+    /// - Remark: Generated from `#/paths//v1/plans/{id}/adaptations/post(adaptPlan)`.
+    func adaptPlan(_ input: Operations.adaptPlan.Input) async throws -> Operations.adaptPlan.Output
     /// Planned sessions in a date range (the calendar)
     ///
     /// Sessions of the user’s `active` plans by day, then order; with `planId`, that plan’s sessions whatever its status.
@@ -1525,6 +1532,21 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// Adapt the current week of a training plan now
+    ///
+    /// Queues the adaptation of the plan’s current week (7-day blocks from its start), which the worker otherwise runs weekly, and returns it `pending`. Idempotent per plan week: a week already adapted (or waiting) returns that adaptation; a `failed` one is queued again. The worker eases the week’s open sessions when the past week was missed or partly done, its RPE was high or the athlete is fatigued (TSB), and explains it with AI when the AI training/coach consent allows. The result shows in `GET /v1/plans/{id}` (`adaptation`).
+    ///
+    /// - Remark: HTTP `POST /v1/plans/{id}/adaptations`.
+    /// - Remark: Generated from `#/paths//v1/plans/{id}/adaptations/post(adaptPlan)`.
+    public func adaptPlan(
+        path: Operations.adaptPlan.Input.Path,
+        headers: Operations.adaptPlan.Input.Headers = .init()
+    ) async throws -> Operations.adaptPlan.Output {
+        try await adaptPlan(Operations.adaptPlan.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// Planned sessions in a date range (the calendar)

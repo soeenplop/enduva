@@ -31,3 +31,4 @@ export * from './nutrition/energy.js';
 export * from './plan/matching.js';
 export * from './plan/validation.js';
 export * from './nutrition/dish.js';
+export * from './plan/adaptation.js';

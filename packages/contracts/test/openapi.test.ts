@@ -169,6 +169,7 @@ describe('OpenAPI document', () => {
       'POST /v1/me/sign-out',
       'POST /v1/nutrition/medications',
       'POST /v1/plans',
+      'POST /v1/plans/{id}/adaptations',
       'POST /v1/plans/{id}/sessions',
       'POST /v1/privacy-zones',
       'POST /v1/recipes',

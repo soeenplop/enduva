@@ -12,6 +12,7 @@ import {
   Post,
 } from '@nestjs/common';
 import {
+  type PlanAdaptation,
   PlanCreate,
   type PlannedSession,
   PlannedSessionData,
@@ -23,8 +24,10 @@ import {
 import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
+import { assertHealthDataConsent, hasActiveConsent } from '../consent/consent.js';
 import { RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
+import { readAdaptations, requestAdaptation } from './adaptation.js';
 import { PlannedSessionsController } from './planned-sessions.controller.js';
 import { readPlans, readSession, readSessions } from './read.js';
 import { addSessions, deletePlan, insertPlan, updatePlan } from './write.js';
@@ -90,10 +93,27 @@ export class PlansController {
     return (await readSession(tx, sessionId!))!;
   }
 
+  /**
+   * Queues the adaptation of the plan's current week now (task 4.5); the worker otherwise runs it weekly. It reads health
+   * data (RPE, training load), so it needs the consent.
+   */
+  @Post(':id/adaptations')
+  @HttpCode(202)
+  @Header('Cache-Control', 'no-store')
+  async adapt(@RequestTx() tx: Transaction, @Param('id', new ParseUUIDPipe()) id: string): Promise<PlanAdaptation> {
+    await assertHealthDataConsent(tx);
+    return requestAdaptation(tx, id);
+  }
+
   private async detail(tx: Transaction, id: string): Promise<TrainingPlanDetail> {
     const [plan] = await readPlans(tx, sql`p.id = ${id}`);
     if (plan === undefined) throw new ProblemException('not_found');
-    return { ...plan, sessions: await readSessions(tx, sql`s.plan_id = ${id}`) };
+    const sessions = await readSessions(tx, sql`s.plan_id = ${id}`);
+    // Its reasons come from health data: shown only with the consent.
+    const [adaptation] = (await hasActiveConsent(tx, 'health_data'))
+      ? await readAdaptations(tx, sql`a.plan_id = ${id}`)
+      : [];
+    return { ...plan, sessions, ...(adaptation === undefined ? {} : { adaptation }) };
   }
 }
 

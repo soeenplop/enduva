@@ -121,6 +121,9 @@ export {
   medicationSubstances,
 } from './medication.js';
 export {
+  planAdaptations,
+  planAdaptationStatuses,
+  planAdaptationTriggers,
   plannedSessionCompletionSources,
   plannedSessionKinds,
   plannedSessions,

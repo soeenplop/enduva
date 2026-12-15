@@ -70,6 +70,8 @@ export const EXPORTED_TABLES = [
   // Training plans (task 4.1) with their sessions and completion links.
   'training_plans',
   'planned_sessions',
+  // Their weekly adaptations (task 4.5): why and how a week was eased.
+  'plan_adaptations',
   // The Hevy connection's state (#293); the key and the webhook token hash are omitted below.
   'hevy_connections',
   // Which Enduva workout, routine and exercise each Hevy workout, routine and exercise template became.

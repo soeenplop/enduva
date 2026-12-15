@@ -84,6 +84,7 @@ import {
   NutritionTargetsQuery,
 } from './nutrition.js';
 import {
+  PlanAdaptation,
   PlanCreate,
   PlannedSession,
   PlannedSessionCompletion,
@@ -937,6 +938,23 @@ export const openApiDocument = createDocument(
             '400': problem('`bad_request`: invalid id or body'),
             '404': problem('`not_found`: no such plan'),
             '409': problem('`planned_session_limit`: the plan has 1,000 sessions'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/plans/{id}/adaptations': {
+        post: {
+          operationId: 'adaptPlan',
+          summary: 'Adapt the current week of a training plan now',
+          description:
+            'Queues the adaptation of the plan’s current week (7-day blocks from its start), which the worker otherwise runs weekly, and returns it `pending`. Idempotent per plan week: a week already adapted (or waiting) returns that adaptation; a `failed` one is queued again. The worker eases the week’s open sessions when the past week was missed or partly done, its RPE was high or the athlete is fatigued (TSB), and explains it with AI when the AI training/coach consent allows. The result shows in `GET /v1/plans/{id}` (`adaptation`).',
+          requestParams: { path: planId },
+          responses: {
+            '202': json('The adaptation of the current week', PlanAdaptation, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid id'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            '404': problem('`not_found`: no such plan'),
+            '409': problem('`plan_not_active`: the plan isn’t `active`, or today is outside its range'),
             ...authenticatedErrors,
           },
         },
