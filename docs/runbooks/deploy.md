@@ -38,12 +38,30 @@ Agents never deploy, migrate or call Dokploy or Supabase by hand. Production cha
 - The run's SHA is no longer the head of `main` (e.g. a re-run of an older run): the deploy job writes nothing and
   leaves production to the newer run, so a re-run can't roll production back.
 - A migration file already on `main` was changed, renamed or deleted: CI fails (`supabase-bootstrap`). Applied
-  migrations are immutable, because the verifier replays production's history from the files in the checkout.
+  migrations are immutable, because the verifier replays production's history from the files in the checkout. The only
+  exception is a file that failed in production and is listed in `db/migrations/replaced.txt` by the same PR (below).
 
 **Re-runs:** a deploy that failed in the middle of its migrations is re-run as is (**Re-run failed jobs**):
 `db-migrate` accepts a history that is the receipt's baseline followed by some of the candidate's files, and continues
 after the last one applied. If production's history moved on otherwise, use **Re-run all jobs** (or push again): the
 verifier checks the same SHA against the new history and writes a fresh receipt.
+
+### A migration fails in production
+
+`db-migrate` runs each file in one transaction, so a failing file leaves nothing behind: the database is at the
+receipt's baseline plus the files before it, the new API and worker don't start, and the old ones were already stopped.
+Its log names the file and the error. Production stays down until one of these is merged:
+
+- **Restore service first** (the data needs a repair before the file can work): a PR that reverts the PR with the
+  failing file and adds the file's name as a new line to
+  [`db/migrations/replaced.txt`](../../db/migrations/replaced.txt) (`<file>.sql failed in production (#issue)`), so
+  the immutability check lets it go. The previous application version deploys on the unchanged schema. Repair the data
+  (a normal migration or the app), then bring the change back under a new timestamp.
+- **Fix forward:** a PR that corrects the failing file in place and lists it in `replaced.txt` the same way.
+
+The file must never have committed in production; `replaced.txt` is only for that case. If production applied it
+after all, `db-migrate` refuses the changed checksum and nothing is written. Either PR needs the baseline by hand
+(below), since the API is down. Developers whose local database applied the old version run `db:reset`.
 
 ### Baseline by hand
 
