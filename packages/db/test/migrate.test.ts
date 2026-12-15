@@ -88,6 +88,11 @@ describe('splitStatements', () => {
   it('continues an escape string across a line break, as PostgreSQL does', () => {
     const sql = "select E'it\\'s'\n  -- a comment between\n  'still \\' escaped; commit;';\nselect 'a'\n'b';";
     expect(firstWords(sql)).toEqual(['select', 'select']);
+    // A comment between the segments may hold a quote and may start right after the closing quote.
+    expect(firstWords("select E'a'\n-- Bob's note\n; select 2;")).toEqual(['select', 'select']);
+    expect(firstWords("select E'a' -- Bob's note\n'b\\'c'; commit;")).toEqual(['select', 'commit']);
+    expect(firstWords("select E'a' -- note\r  -- Bob's\r\n'b\\';'; select 3;")).toEqual(['select', 'select']);
+    expect(firstWords("select E'a' -- Bob's note")).toEqual(['select']);
     // Without a line break the next quote starts a new, plain string: its backslash escapes nothing.
     expect(firstWords("select E'a' 'b\\'; commit;")).toEqual(['select', 'commit']);
   });

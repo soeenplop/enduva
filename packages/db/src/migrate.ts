@@ -194,8 +194,6 @@ export interface SqlStatement {
 // comment ends at a carriage return or a line feed.
 const WORD_START = /[A-Za-z_\u0080-￿]/;
 const WORD_PART = /[A-Za-z0-9_$\u0080-￿]/;
-// scan.l's `quotecontinue`: spaces or tabs, a line break, then whitespace and `--` comments, then the next quote.
-const STRING_CONTINUATION = /[ \t\f]*(?:\r\n|\r|\n)(?:[ \t\f\r\n]|--[^\r\n]*)*'/y;
 const DOLLAR_TAG = /\$(?:[A-Za-z_\u0080-￿][A-Za-z0-9_\u0080-￿]*)?\$/y;
 
 /**
@@ -250,9 +248,9 @@ export function splitStatements(sql: string): SqlStatement[] {
         i += 1;
         // A string continued after a line break (`'a'` newline `'b'`) is one constant, in the same escape mode.
         if (char !== "'") break;
-        STRING_CONTINUATION.lastIndex = i;
-        if (!STRING_CONTINUATION.test(sql)) break;
-        i = STRING_CONTINUATION.lastIndex - 1;
+        const next = continuedAt(sql, i);
+        if (next === undefined) break;
+        i = next;
       }
     } else if (char === '$') {
       tokens = true;
@@ -301,6 +299,30 @@ const TRANSACTION_CONTROL = new Set([
   'savepoint',
   'start',
 ]);
+
+/**
+ * Where a string constant that closed just before `from` continues (scan.l's `quotecontinue`): only whitespace and
+ * `--` comments, at least one line break among them, then a quote. Returns that quote's index, or undefined. A single
+ * forward pass: each comment is consumed to the end of its line, so a quote inside it never counts.
+ */
+function continuedAt(sql: string, from: number): number | undefined {
+  let i = from;
+  let lineBreak = false;
+  while (i < sql.length) {
+    const char = sql[i]!;
+    if (char === '\n' || char === '\r') {
+      lineBreak = true;
+      i += 1;
+    } else if (char === ' ' || char === '\t' || char === '\f' || char === '\v') {
+      i += 1;
+    } else if (sql.startsWith('--', i)) {
+      while (i < sql.length && sql[i] !== '\n' && sql[i] !== '\r') i += 1;
+    } else {
+      break;
+    }
+  }
+  return lineBreak && sql[i] === "'" ? i : undefined;
+}
 
 /** Why a migration file can't run inside the runner's transaction, or undefined. */
 export function transactionControl(statements: readonly SqlStatement[]): string | undefined {
