@@ -35,6 +35,7 @@ struct ProfileView: View {
                         .id(etag)
                 }
                 devices
+                WorkoutScheduleCard(model: healthSync.workoutSchedule) { healthSync.plannedSessions(auth: auth) }
                 ConsentSettingsCard(model: consents)
                 FjordCard(spacing: 8) {
                     CardTitle(text: "settings.export.title")

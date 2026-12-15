@@ -78,7 +78,10 @@ struct MainView: View {
                 ) { tab = .training }
             }
         }
-        .task { await load() }
+        .task {
+            await healthSync.bindWorkoutSchedule(auth: auth)
+            await load()
+        }
         // A withdrawn consent deletes the meal recognitions not sent yet, with their photos; once the consents are
         // confirmed, the ones waiting are sent.
         .onChange(of: consents.recognitionAccess(sessionActive: true)) { _, _ in
@@ -93,6 +96,7 @@ struct MainView: View {
             // Another account's widget snapshot goes at once, before the next account's setup, which may fail.
             healthSync.nutritionWidget.prepare(for: auth.accountId)
             Task { await healthSync.invalidate() }
+            Task { await healthSync.bindWorkoutSchedule(auth: auth) }
         }
         .onDisappear {
             Task { await healthSync.invalidate() }
@@ -108,6 +112,7 @@ struct MainView: View {
             if newPhase == .background { Task { await healthSync.nutrition?.publishWidget() } }
             guard newPhase == .active else { return }
             Task { await healthSync.catchUpIfEligible(auth: auth, consents: consents) }
+            Task { await healthSync.syncWorkoutSchedule(auth: auth) }
         }
         .fullScreenCover(isPresented: .constant(onboarding != nil)) {
             if let (profile, etag) = onboarding {
@@ -224,8 +229,8 @@ struct MainView: View {
         let source = APIPlanGenerationSource(
             client: auth.sessionClient(forSession: session, timeout: APIPlanGenerationSource.timeout))
         return PlanGenerationModel.Requests(
-            generate: { choices in try await source.generate(choices) },
-            discard: { id in try await source.discard(id: id) }
+            generate: { choices in try await planChanged(source.generate(choices)) },
+            discard: { id in try await planChanged(source.discard(id: id)) }
         ).bound(to: session, isActive: { auth.isSessionActive($0) })
     }
 
@@ -249,7 +254,7 @@ struct MainView: View {
         let source = APIPlanSource(client: auth.sessionClient(forSession: session))
         return PlanCalendarModel.Requests(
             week: { from, to in try await source.week(from: from, to: to) },
-            update: { id, change in try await source.update(id: id, change) }
+            update: { id, change in try await planChanged(source.update(id: id, change)) }
         ).bound(to: session, isActive: { auth.isSessionActive($0) })
     }
 
@@ -289,5 +294,13 @@ struct MainView: View {
         if healthSync.accountId != nil {
             await healthSync.loadActivities(auth: auth, consents: consents)
         }
+    }
+}
+
+extension MainView {
+    /// Passes `value` through and sends the changed plan to the Watch.
+    fileprivate func planChanged<Value>(_ value: Value) -> Value {
+        Task { await healthSync.syncWorkoutSchedule(auth: auth) }
+        return value
     }
 }

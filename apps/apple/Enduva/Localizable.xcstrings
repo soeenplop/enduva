@@ -12140,6 +12140,159 @@
           }
         }
       }
+    },
+    "workoutSchedule.title" : {
+      "comment" : "Settings: title of the card that sends planned workouts to the Apple Watch.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workouts auf der Apple Watch"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch workouts"
+          }
+        }
+      }
+    },
+    "workoutSchedule.toggle" : {
+      "comment" : "Settings: toggle that schedules the plan's endurance sessions in the Workout app on the Apple Watch.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geplante Workouts an die Apple Watch senden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send planned workouts to Apple Watch"
+          }
+        }
+      }
+    },
+    "workoutSchedule.text" : {
+      "comment" : "Settings: what the Apple Watch workout toggle does.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine geplanten Ausdauereinheiten der nächsten 14 Tage erscheinen in der Trainings-App deiner Apple Watch. Verschiebst oder überspringst du eine Einheit, wird sie dort angepasst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your planned endurance sessions for the next 14 days appear in the Workout app on your Apple Watch. Moving or skipping a session updates them there."
+          }
+        }
+      }
+    },
+    "workoutSchedule.unsupported" : {
+      "comment" : "Settings: this iPhone can't schedule workouts in the Workout app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses iPhone kann keine Workouts an eine Apple Watch senden. Dafür brauchst du eine gekoppelte Apple Watch."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This iPhone can't send workouts to an Apple Watch. You need a paired Apple Watch."
+          }
+        }
+      }
+    },
+    "workoutSchedule.denied" : {
+      "comment" : "Settings: the user didn't allow Enduva to schedule workouts.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enduva darf keine Workouts planen. Erlaube es in der Einstellungen-App."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enduva isn't allowed to schedule workouts. Allow it in the Settings app."
+          }
+        }
+      }
+    },
+    "workoutSchedule.openSettings" : {
+      "comment" : "Settings: button that opens the iOS Settings app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
+          }
+        }
+      }
+    },
+    "workoutSchedule.failed" : {
+      "comment" : "Settings: the plan couldn't be read for the Apple Watch schedule.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Plan konnte nicht geladen werden. Enduva versucht es beim nächsten Öffnen der App erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't read your plan. Enduva tries again the next time you open the app."
+          }
+        }
+      }
+    },
+    "workoutSchedule.scheduled %lld" : {
+      "comment" : "Settings: how many planned workouts are in the Workout app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workouts in der Trainings-App: %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workouts in the Workout app: %lld"
+          }
+        }
+      }
+    },
+    "workoutSchedule.skipped %lld" : {
+      "comment" : "Settings: planned sessions not sent because the Workout app doesn't support their sport.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesendet, Sportart nicht in der Trainings-App verfügbar: %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent, sport not supported by the Workout app: %lld"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
