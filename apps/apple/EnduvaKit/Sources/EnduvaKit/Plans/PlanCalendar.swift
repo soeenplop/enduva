@@ -147,6 +147,18 @@ public struct APIPlanSource: Sendable {
         }
     }
 
+    /// The sessions of the active plans from `from` to `to` (inclusive), as the API has them (for the Watch schedule).
+    public func sessions(from: String, to: String) async throws(PlanUnavailable) -> [Components.Schemas.PlannedSession]
+    {
+        do {
+            guard case .ok(let response) = try await client.listPlannedSessions(query: .init(from: from, to: to))
+            else { throw PlanUnavailable() }
+            return try response.body.json.items
+        } catch {
+            throw PlanUnavailable()
+        }
+    }
+
     /// Applies `change` and returns the session as it is now.
     public func update(id: UUID, _ change: PlanSessionChange) async throws(PlanUnavailable) -> PlannedSessionItem {
         let body: Components.Schemas.PlannedSessionUpdate

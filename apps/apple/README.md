@@ -72,6 +72,16 @@ build number is the workflow's run number. Steps, secrets and the sign-in check 
   switch remove the snapshot. There is no water target in the API yet, so the widget uses a flat 2 l. Tapping a widget
   opens the diary on today (`enduva-widget://nutrition`). The App Group must be registered in the developer portal
   and assigned to `de.enduva.app` and `de.enduva.app.widgets` (docs/runbooks/testflight.md).
+- **Planned workouts on the Watch** (task 4.4): Profile → "Send planned workouts to Apple Watch" (off by default,
+  per account) schedules the open endurance sessions of the next 14 days in the Workout app with WorkoutKit
+  (`WorkoutKitScheduler`). Interval workouts become custom workouts (warm-up, blocks, cool-down, step alerts), a
+  session with a heart-rate zone a custom workout with a zone alert, others a goal workout (distance, else time).
+  Sports the Workout app doesn't take (`other`) are skipped and counted on the card. The planned session's id is the
+  `WorkoutPlan`'s id and what was sent is kept in `UserDefaults`, so the sync (`WorkoutScheduleModel` in EnduvaKit,
+  tested with a mock scheduler) is idempotent: it runs on launch, on return to the foreground and after the app
+  moves, skips or generates sessions; a moved or changed session is scheduled again, a skipped or done one, one of an
+  archived plan or one past the window is removed. Sign-out and an account switch remove all of the app's scheduled
+  workouts. No new entitlement or usage string (the app has HealthKit); the permission prompt is WorkoutKit's own.
 - **Watch logging** (task 2.8b): the Watch starts a routine's workout in an `HKWorkoutSession` (traditional strength
   training, heart rate) and saves the `HKWorkout` itself, tagged with the Enduva workout id, `enduva_recorder = watch`
   and its session id. Sets are written to the Watch's own sync store (`WatchStrengthStore`) and sent straight to the
