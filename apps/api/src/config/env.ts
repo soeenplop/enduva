@@ -274,6 +274,14 @@ export const envSchema = z
      * authenticated request answers `503 auth_unavailable`. Never logged.
      */
     AUTH_SECRET_KEY: supabaseSecretKey,
+    /**
+     * Cutover guard (ADR-0010 → Cutover): an ISO timestamp. Users Auth created at or before it are refused with
+     * `401 unauthorized`, so no session from before the switch writes into the new database. Unset or empty: no guard.
+     */
+    AUTH_USERS_CREATED_AFTER: z
+      .union([z.literal(''), z.iso.datetime({ offset: true })])
+      .transform((value) => (value === '' ? undefined : Date.parse(value)))
+      .optional(),
     ...appleFields,
     /** Apple client IDs: the iOS bundle ID and the web Services ID. A token is revoked with the one it came from. */
     APPLE_IOS_CLIENT_ID: z.string().min(1).default('de.enduva.app'),

@@ -1,8 +1,11 @@
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 
 import { Controller, Get, Post } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { createDatabase, type Database, profiles, type Transaction } from '@enduva/db';
+import { readMigrations } from '@enduva/db/migrate';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -95,6 +98,16 @@ describe.skipIf(!available)(`database (e2e, local Supabase${available ? '' : ': 
     const res = await http(app).get('/v1/health/ready');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: 'ok', privacyLog: 'enabled' });
+  });
+
+  it('reports the applied migration history without a token, matching the migration files', async () => {
+    const res = await http(app).get('/v1/health/migrations');
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const files = await readMigrations(join(fileURLToPath(new URL('../../..', import.meta.url)), 'db'));
+    expect(res.body).toEqual({
+      applied: files.map(({ version, name, sha256 }) => ({ version, name, sha256 })),
+    });
   });
 
   it('is not ready when the pool logs in as another role', async () => {

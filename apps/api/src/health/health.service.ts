@@ -21,6 +21,13 @@ const PROBE = `
     where c.relname = 'events' and c.relnamespace = (select oid from pg_namespace where nspname = 'privacy_log')
       and has_any_column_privilege('enduva_api', c.oid, 'insert')) as privacy_log`;
 
+/** One applied migration file, as the ledger `enduva_migrations.applied` holds it. */
+export interface AppliedMigration {
+  readonly version: string;
+  readonly name: string;
+  readonly sha256: string;
+}
+
 @Injectable()
 export class HealthService {
   private readonly logger = new Logger(HealthService.name);
@@ -72,6 +79,34 @@ export class HealthService {
       throw new ProblemException('privacy_log_unavailable');
     }
     return { status: 'ok', privacyLog: 'enabled' };
+  }
+
+  /**
+   * The applied migration history (ADR-0010 → Reading the baseline): the deploy pipeline verifies each candidate
+   * against it. The migration files are public in the repository, so this tells nobody anything new. Read as
+   * `enduva_api`, which may select exactly these columns.
+   */
+  async migrations(): Promise<readonly AppliedMigration[]> {
+    const client = await this.db.$client.connect();
+    const onError = (): void => {};
+    client.on('error', onError);
+    let failed = false;
+    try {
+      await client.query('begin read only');
+      await client.query('set local role enduva_api');
+      const { rows } = await client.query<AppliedMigration>(
+        'select version, name, sha256 from enduva_migrations.applied order by version',
+      );
+      await client.query('commit');
+      return rows.map(({ version, name, sha256 }) => ({ version, name, sha256 }));
+    } catch (error) {
+      failed = true;
+      this.logger.warn({ err: error }, 'reading the migration history failed');
+      throw new ProblemException('database_unavailable');
+    } finally {
+      client.off('error', onError);
+      client.release(failed);
+    }
   }
 
   private async checkDatabase(): Promise<Probe> {

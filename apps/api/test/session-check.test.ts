@@ -17,6 +17,7 @@ const user = (overrides: Partial<AuthUser> = {}): AuthUser => ({
   appMetadata: {},
   appleSubject: null,
   banned: false,
+  createdAt: null,
   ...overrides,
 });
 
@@ -48,6 +49,18 @@ function stand(...answers: UserCheck[]) {
 const ok: UserCheck = { kind: 'ok', user: user() };
 
 describe('SessionCheck', () => {
+  it('refuses users Auth created up to the cutover time, and lets later ones in', async () => {
+    const cutover = Date.parse('2026-12-20T10:00:00Z');
+    const answer = (createdAt: number | null): UserCheck => ({ kind: 'ok', user: user({ createdAt }) });
+    const at = (createdAt: number | null) =>
+      new SessionCheck({ checkUser: () => Promise.resolve(answer(createdAt)) }, { usersCreatedAfter: cutover });
+    const claims = { sub: USER, session_id: SESSION, exp: Date.now() / 1000 + 3600 };
+    expect((await at(cutover - 1).check(claims, 'token')).kind).toBe('denied');
+    expect((await at(cutover).check(claims, 'token')).kind).toBe('denied');
+    expect((await at(null).check(claims, 'token')).kind).toBe('denied');
+    expect((await at(cutover + 1).check(claims, 'token')).kind).toBe('ok');
+  });
+
   it('uses a positive answer for 30 seconds, then asks again', async () => {
     const s = stand(ok);
     expect((await s.check()).kind).toBe('ok');

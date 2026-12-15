@@ -71,6 +71,20 @@ describe('loadEnv', () => {
     expect(loadEnv({ AUTH_ISSUER: issuer, DATABASE_URL: url, TRUST_PROXY: '' })).toMatchObject({ TRUST_PROXY: [] });
   });
 
+  it('reads the cutover guard AUTH_USERS_CREATED_AFTER as epoch ms, empty or missing as none', () => {
+    const at = (value?: string) =>
+      loadEnv({
+        AUTH_ISSUER: issuer,
+        DATABASE_URL: url,
+        ...(value === undefined ? {} : { AUTH_USERS_CREATED_AFTER: value }),
+      }).AUTH_USERS_CREATED_AFTER;
+    expect(at('2026-12-20T10:00:00Z')).toBe(Date.parse('2026-12-20T10:00:00Z'));
+    expect(at('2026-12-20T11:00:00+01:00')).toBe(Date.parse('2026-12-20T10:00:00Z'));
+    expect(at('')).toBeUndefined();
+    expect(at()).toBeUndefined();
+    expect(() => at('yesterday')).toThrow('AUTH_USERS_CREATED_AFTER');
+  });
+
   it('turns error tracking off for an empty or missing GLITCHTIP_DSN', () => {
     expect(loadEnv({ AUTH_ISSUER: issuer, DATABASE_URL: url, GLITCHTIP_DSN: '' }).GLITCHTIP_DSN).toBeUndefined();
     expect(loadEnv({ AUTH_ISSUER: issuer, DATABASE_URL: url }).GLITCHTIP_DSN).toBeUndefined();
