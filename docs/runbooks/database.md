@@ -72,11 +72,36 @@ order; don't start the API or the worker before step 7 succeeds.
 
    The roles file reports `role "postgres" already exists`; nothing else may fail.
 5. **`db-migrate`:** `dc up db-migrate`. It sets the login passwords and grants and checks the restored history
-   against the deployed migration set; it applies only files newer than the dump. It must end with
-   `database migrated`. If it refuses with `The database is behind the receipt's baseline` (the dump predates a
-   migration deployed since), run it once without the deploy's gate: `dc run --rm -e DB_MIGRATION_GATE= db-migrate`.
-   It still applies only the deployed image's files, in order, and refuses an applied file whose checksum differs; the
-   gate only guards against a deploy that was verified against another database.
+   against the deployed receipt's gate; it applies only files newer than the dump. It must end with
+   `database migrated`.
+
+   If it refuses with `The database is behind the receipt's baseline`, the dump predates a migration deployed since:
+   the deployed receipt was verified against a later history, so it doesn't cover this one. Verify the deployed release
+   again against the restored history, then migrate under that receipt's gate. API and worker stay stopped.
+
+   ```sh
+   # On the host: the restored history.
+   dc exec -T postgres psql -U postgres -d enduva -tAc "select coalesce(json_agg(json_build_object(
+     'version', version, 'sha256', sha256) order by version), '[]') from enduva_migrations.applied" >restored-ledger.json
+   ```
+
+   Then, on a machine set up like the CI verifier (Docker, `supabase start`, an empty local application database,
+   `docker login ghcr.io` with `read:packages`), in a checkout:
+
+   ```sh
+   # The deployed release: the newest successful `images` run on main, and its receipt.
+   gh run download <run id> -n production-receipt     # receipt.json
+   SHA="$(jq -r .sha receipt.json)"; git checkout "$SHA"; jq .digests receipt.json >digests.json
+   # The isolated verifier, exactly as the pipeline runs it, with the restored history as the baseline.
+   SHA="$SHA" DIGESTS=digests.json BASELINE=restored-ledger.json RECEIPT=restore-receipt.json \
+     deploy/scripts/verify-candidate.sh
+   node tools/receipt-gate.mjs --receipt restore-receipt.json --sha "$SHA" --digests digests.json
+   node tools/receipt-gate.mjs --gate --baseline restored-ledger.json >gate.json
+   ```
+
+   Copy `gate.json` to the host and run `dc run --rm -e DB_MIGRATION_GATE="$(cat gate.json)" db-migrate`. It applies
+   the newer files under the new receipt's gate and must end with `database migrated`. Keep `restore-receipt.json`
+   with the incident's notes. The next deploy reads the history from the API as usual.
 6. **Storage.** Where objects were lost, restore the buckets from their copies (G1.4; until then there are none).
 7. **Issued-at cutoff and replay.**
 
