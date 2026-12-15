@@ -79,7 +79,7 @@ struct RecipeForm: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft = DishDraft()
     /// The form as it opened; a draft that differs is kept on this device until saved or discarded (#663).
-    @State private var initial = DishDraft()
+    @State private var initial: DishDraft?
     @State private var started = false
     @State private var saving = false
     @State private var confirmingDiscard = false
@@ -122,11 +122,8 @@ struct RecipeForm: View {
                 started = true
                 if case .recipe(let existing?) = target { draft = DishDraft(existing.payload) }
                 initial = draft
-                if let saved = model.drafts.draft, saved.target == savedTarget { draft = DishDraft(saved) }
             }
-            .onChange(of: draft) { _, new in
-                if new != initial { model.drafts.save(new.saved(savedTarget)) } else { model.drafts.clear(savedTarget) }
-            }
+            .keepsDishDraft($draft, initial: initial, target: savedTarget, in: model.drafts)
         }
         .fjordDefaults()
     }

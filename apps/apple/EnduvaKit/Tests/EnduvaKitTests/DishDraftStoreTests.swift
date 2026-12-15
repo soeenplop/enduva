@@ -6,6 +6,7 @@ import Testing
 /// The unsaved dish draft on this device (#663): kept across launches, restored with its typed amounts, cleared.
 @MainActor @Suite struct DishDraftStoreTests {
     let defaults: UserDefaults
+    let account = UUID()
 
     init() {
         let suite = "DishDraftStoreTests.\(UUID().uuidString)"
@@ -29,36 +30,50 @@ import Testing
         servings: 4, totalGrams: nil)
 
     @Test func keepsTheDraftForTheNextLaunch() {
-        DishDraftStore(defaults: defaults).save(draft)
-        let restored = DishDraftStore(defaults: defaults).draft
+        DishDraftStore(account: account, defaults: defaults).save(draft)
+        let restored = DishDraftStore(account: account, defaults: defaults).draft
         #expect(restored == draft)
         #expect(restored?.ingredients.map(\.amount) == [250, nil])
     }
 
     @Test func oneDraftReplacesTheLast() {
-        let store = DishDraftStore(defaults: defaults)
+        let store = DishDraftStore(account: account, defaults: defaults)
         store.save(draft)
         var recipe = draft
         recipe.target = .recipe(UUID())
         store.save(recipe)
-        #expect(DishDraftStore(defaults: defaults).draft == recipe)
+        #expect(DishDraftStore(account: account, defaults: defaults).draft == recipe)
     }
 
     @Test func clearsOnlyTheDraftOfTheGivenTarget() {
-        let store = DishDraftStore(defaults: defaults)
+        let store = DishDraftStore(account: account, defaults: defaults)
         store.save(draft)
         store.clear(.newRecipe)
         #expect(store.draft == draft)
         store.clear(.newDish)
         #expect(store.draft == nil)
-        #expect(DishDraftStore(defaults: defaults).draft == nil)
+        #expect(DishDraftStore(account: account, defaults: defaults).draft == nil)
         store.save(draft)
         store.clear()
-        #expect(DishDraftStore(defaults: defaults).draft == nil)
+        #expect(DishDraftStore(account: account, defaults: defaults).draft == nil)
     }
 
     @Test func ignoresAnUnreadableDraft() {
-        defaults.set(Data("{".utf8), forKey: DishDraftStore.key)
-        #expect(DishDraftStore(defaults: defaults).draft == nil)
+        defaults.set(Data("{".utf8), forKey: DishDraftStore.prefix + account.uuidString)
+        #expect(DishDraftStore(account: account, defaults: defaults).draft == nil)
+    }
+
+    @Test func keepsEachAccountsDraftApartAndClearsAllOnSignOut() {
+        DishDraftStore(account: account, defaults: defaults).save(draft)
+        let other = UUID()
+        #expect(DishDraftStore(account: other, defaults: defaults).draft == nil)
+        var otherDraft = draft
+        otherDraft.target = .dish(UUID())
+        DishDraftStore(account: other, defaults: defaults).save(otherDraft)
+        #expect(DishDraftStore(account: account, defaults: defaults).draft == draft)
+
+        DishDraftStore.clearAll(defaults: defaults)
+        #expect(DishDraftStore(account: account, defaults: defaults).draft == nil)
+        #expect(DishDraftStore(account: other, defaults: defaults).draft == nil)
     }
 }

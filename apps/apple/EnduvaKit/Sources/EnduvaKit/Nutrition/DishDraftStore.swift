@@ -9,6 +9,8 @@ public struct SavedDishDraft: Codable, Equatable, Sendable {
         case newRecipe
         case recipe(UUID)
         case newDish
+        /// The adjustments of a cooked dish.
+        case dish(UUID)
     }
 
     /// One ingredient: the snapshot it started with and the amount typed, nil while it is empty.
@@ -37,31 +39,41 @@ public struct SavedDishDraft: Codable, Equatable, Sendable {
     }
 }
 
-/// The one unsaved dish draft on this device, in `UserDefaults`. Saving or discarding the dish clears it.
+/// The account's one unsaved dish draft on this device, in `UserDefaults`. Saving or discarding the dish clears it, and
+/// so does the session ending (`clearAll`).
 @MainActor @Observable
 public final class DishDraftStore {
-    static let key = "enduva.nutrition.dishDraft"
+    static let prefix = "enduva.nutrition.dishDraft."
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let key: String
 
     /// The draft kept, if any.
     public private(set) var draft: SavedDishDraft?
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(account: UUID, defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        draft = defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(SavedDishDraft.self, from: $0) }
+        key = Self.prefix + account.uuidString
+        draft = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(SavedDishDraft.self, from: $0) }
+    }
+
+    /// Drops every account's draft: on sign-out or account deletion nothing of the session stays on the device.
+    public static func clearAll(defaults: UserDefaults = .standard) {
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(prefix) {
+            defaults.removeObject(forKey: key)
+        }
     }
 
     /// Keeps `draft`, replacing any earlier one.
     public func save(_ draft: SavedDishDraft) {
         guard draft != self.draft, let data = try? JSONEncoder().encode(draft) else { return }
-        defaults.set(data, forKey: Self.key)
+        defaults.set(data, forKey: key)
         self.draft = draft
     }
 
     /// Drops the draft kept for `target`, or any draft without one.
     public func clear(_ target: SavedDishDraft.Target? = nil) {
         guard draft != nil, target == nil || draft?.target == target else { return }
-        defaults.removeObject(forKey: Self.key)
+        defaults.removeObject(forKey: key)
         draft = nil
     }
 }

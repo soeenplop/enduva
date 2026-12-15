@@ -40,6 +40,9 @@ struct DishView: View {
         .navigationTitle(Text(verbatim: state?.item.payload.name ?? ""))
         .navigationBarTitleDisplayMode(.inline)
         .task { await reload() }
+        .keepsDishDraft(
+            $draft, initial: state.map { DishDraft($0.item.payload) }, target: .dish(dishId), in: model.drafts
+        )
         .alert("dish.saveAsRecipe", isPresented: $naming) {
             TextField("recipe.name", text: $newName).accessibilityIdentifier("dish.newRecipeName")
             Button("nutrition.cancel", role: .cancel) {}
@@ -253,6 +256,8 @@ struct DishView: View {
     }
 
     private func finish() async {
-        if await model.finishDish(dishId) { done() }
+        guard await model.finishDish(dishId) else { return }
+        model.drafts.clear(.dish(dishId))
+        done()
     }
 }
