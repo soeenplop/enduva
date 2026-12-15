@@ -373,8 +373,12 @@
           "tableFrom": "activities",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -384,14 +388,17 @@
         "activities_id_user_id_key": {
           "name": "activities_id_user_id_key",
           "nullsNotDistinct": false,
-          "columns": ["id", "user_id"]
+          "columns": [
+            "id",
+            "user_id"
+          ]
         }
       },
       "policies": {},
       "checkConstraints": {
         "activities_sport_check": {
           "name": "activities_sport_check",
-          "value": "\"app\".\"activities\".\"sport\" in ('run', 'ride', 'hike', 'swim_pool', 'swim_open_water')"
+          "value": "\"app\".\"activities\".\"sport\" in ('run', 'ride', 'hike', 'swim_pool', 'swim_open_water', 'other')"
         },
         "activities_source_check": {
           "name": "activities_source_check",
@@ -512,8 +519,12 @@
           "tableFrom": "activity_analyses",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -522,8 +533,14 @@
           "tableFrom": "activity_analyses",
           "tableTo": "activities",
           "schemaTo": "app",
-          "columnsFrom": ["activity_id", "user_id"],
-          "columnsTo": ["id", "user_id"],
+          "columnsFrom": [
+            "activity_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -642,8 +659,12 @@
           "tableFrom": "activity_imports",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -751,8 +772,12 @@
           "tableFrom": "activity_load",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -761,8 +786,14 @@
           "tableFrom": "activity_load",
           "tableTo": "activities",
           "schemaTo": "app",
-          "columnsFrom": ["activity_id", "user_id"],
-          "columnsTo": ["id", "user_id"],
+          "columnsFrom": [
+            "activity_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -875,8 +906,12 @@
           "tableFrom": "activity_shares",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -885,8 +920,14 @@
           "tableFrom": "activity_shares",
           "tableTo": "activities",
           "schemaTo": "app",
-          "columnsFrom": ["activity_id", "user_id"],
-          "columnsTo": ["id", "user_id"],
+          "columnsFrom": [
+            "activity_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -990,8 +1031,12 @@
           "tableFrom": "activity_streams",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1000,8 +1045,14 @@
           "tableFrom": "activity_streams",
           "tableTo": "activities",
           "schemaTo": "app",
-          "columnsFrom": ["activity_id", "user_id"],
-          "columnsTo": ["id", "user_id"],
+          "columnsFrom": [
+            "activity_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1206,8 +1257,12 @@
           "tableFrom": "ai_recognitions",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1323,8 +1378,12 @@
           "tableFrom": "ai_usage",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1379,8 +1438,12 @@
           "tableFrom": "apple_tokens",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1388,7 +1451,10 @@
       "compositePrimaryKeys": {
         "apple_tokens_user_id_client_id_pk": {
           "name": "apple_tokens_user_id_client_id_pk",
-          "columns": ["user_id", "client_id"]
+          "columns": [
+            "user_id",
+            "client_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -1499,8 +1565,12 @@
           "tableFrom": "bls_nutrients",
           "tableTo": "bls_foods",
           "schemaTo": "catalog",
-          "columnsFrom": ["bls_code"],
-          "columnsTo": ["code"],
+          "columnsFrom": [
+            "bls_code"
+          ],
+          "columnsTo": [
+            "code"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1546,8 +1616,12 @@
           "tableFrom": "bls_servings",
           "tableTo": "bls_foods",
           "schemaTo": "catalog",
-          "columnsFrom": ["bls_code"],
-          "columnsTo": ["code"],
+          "columnsFrom": [
+            "bls_code"
+          ],
+          "columnsTo": [
+            "code"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1555,7 +1629,10 @@
       "compositePrimaryKeys": {
         "bls_servings_bls_code_unit_pk": {
           "name": "bls_servings_bls_code_unit_pk",
-          "columns": ["bls_code", "unit"]
+          "columns": [
+            "bls_code",
+            "unit"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -1625,8 +1702,12 @@
           "tableFrom": "bls_translations",
           "tableTo": "bls_foods",
           "schemaTo": "catalog",
-          "columnsFrom": ["bls_code"],
-          "columnsTo": ["code"],
+          "columnsFrom": [
+            "bls_code"
+          ],
+          "columnsTo": [
+            "code"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1634,7 +1715,10 @@
       "compositePrimaryKeys": {
         "bls_translations_bls_code_locale_pk": {
           "name": "bls_translations_bls_code_locale_pk",
-          "columns": ["bls_code", "locale"]
+          "columns": [
+            "bls_code",
+            "locale"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -1846,8 +1930,12 @@
           "tableFrom": "body_metrics",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1875,6 +1963,42 @@
         "body_metrics_external_id_check": {
           "name": "body_metrics_external_id_check",
           "value": "(\"app\".\"body_metrics\".\"source\" = 'healthkit') = (\"app\".\"body_metrics\".\"external_id\" is not null) and length(\"app\".\"body_metrics\".\"external_id\") between 1 and 200"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "catalog.sync_state": {
+      "name": "sync_state",
+      "schema": "catalog",
+      "columns": {
+        "singleton": {
+          "name": "singleton",
+          "type": "boolean",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "through_epoch": {
+          "name": "through_epoch",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "full_month": {
+          "name": "full_month",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sync_state_singleton_check": {
+          "name": "sync_state_singleton_check",
+          "value": "\"catalog\".\"sync_state\".\"singleton\""
         }
       },
       "isRLSEnabled": false
@@ -1957,8 +2081,12 @@
           "tableFrom": "coach_changes",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1967,8 +2095,14 @@
           "tableFrom": "coach_changes",
           "tableTo": "coach_messages",
           "schemaTo": "app",
-          "columnsFrom": ["message_id", "user_id"],
-          "columnsTo": ["id", "user_id"],
+          "columnsFrom": [
+            "message_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2075,8 +2209,12 @@
           "tableFrom": "coach_messages",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2086,7 +2224,10 @@
         "coach_messages_id_user_key": {
           "name": "coach_messages_id_user_key",
           "nullsNotDistinct": false,
-          "columns": ["id", "user_id"]
+          "columns": [
+            "id",
+            "user_id"
+          ]
         }
       },
       "policies": {},
@@ -2194,8 +2335,12 @@
           "tableFrom": "consents",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2361,8 +2506,12 @@
           "tableFrom": "custom_foods",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2418,7 +2567,13 @@
           "name": "kcal",
           "type": "double precision",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "resting_kcal": {
+          "name": "resting_kcal",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -2442,8 +2597,12 @@
           "tableFrom": "daily_active_energy",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2451,12 +2610,19 @@
       "compositePrimaryKeys": {
         "daily_active_energy_user_id_day_pk": {
           "name": "daily_active_energy_user_id_day_pk",
-          "columns": ["user_id", "day"]
+          "columns": [
+            "user_id",
+            "day"
+          ]
         }
       },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "daily_active_energy_resting_check": {
+          "name": "daily_active_energy_resting_check",
+          "value": "\"app\".\"daily_active_energy\".\"resting_kcal\" > 0 and \"app\".\"daily_active_energy\".\"resting_kcal\" <= 20000"
+        },
         "daily_active_energy_kcal_check": {
           "name": "daily_active_energy_kcal_check",
           "value": "\"app\".\"daily_active_energy\".\"kcal\" between 0 and 20000"
@@ -2512,8 +2678,12 @@
           "tableFrom": "daily_training_load",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2521,7 +2691,10 @@
       "compositePrimaryKeys": {
         "daily_training_load_user_id_date_pk": {
           "name": "daily_training_load_user_id_date_pk",
-          "columns": ["user_id", "date"]
+          "columns": [
+            "user_id",
+            "date"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -2618,8 +2791,12 @@
           "tableFrom": "data_exports",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2742,8 +2919,12 @@
           "tableFrom": "device_links",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2851,8 +3032,12 @@
           "tableFrom": "device_session_secrets",
           "tableTo": "devices",
           "schemaTo": "app",
-          "columnsFrom": ["device_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "device_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2861,8 +3046,12 @@
           "tableFrom": "device_session_secrets",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2973,8 +3162,12 @@
           "tableFrom": "devices",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3212,8 +3405,12 @@
           "tableFrom": "diary_entries",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3422,8 +3619,12 @@
           "tableFrom": "dishes",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3498,8 +3699,12 @@
           "tableFrom": "ended_sessions",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3617,8 +3822,12 @@
           "tableFrom": "entitlements",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3686,8 +3895,12 @@
           "tableFrom": "exercise_translations",
           "tableTo": "exercises",
           "schemaTo": "app",
-          "columnsFrom": ["exercise_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "exercise_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3695,7 +3908,10 @@
       "compositePrimaryKeys": {
         "exercise_translations_exercise_id_locale_pk": {
           "name": "exercise_translations_exercise_id_locale_pk",
-          "columns": ["exercise_id", "locale"]
+          "columns": [
+            "exercise_id",
+            "locale"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -3844,8 +4060,12 @@
           "tableFrom": "exercises",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["owner_user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "owner_user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4036,8 +4256,12 @@
           "tableFrom": "favourite_foods",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4108,8 +4332,12 @@
           "tableFrom": "health_data_purges",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4211,8 +4439,12 @@
           "tableFrom": "hevy_connections",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4280,8 +4512,12 @@
           "tableFrom": "hevy_exercises",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4289,7 +4525,10 @@
       "compositePrimaryKeys": {
         "hevy_exercises_user_id_template_id_pk": {
           "name": "hevy_exercises_user_id_template_id_pk",
-          "columns": ["user_id", "template_id"]
+          "columns": [
+            "user_id",
+            "template_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -4358,8 +4597,12 @@
           "tableFrom": "hevy_routines",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4367,7 +4610,10 @@
       "compositePrimaryKeys": {
         "hevy_routines_user_id_hevy_routine_id_pk": {
           "name": "hevy_routines_user_id_hevy_routine_id_pk",
-          "columns": ["user_id", "hevy_routine_id"]
+          "columns": [
+            "user_id",
+            "hevy_routine_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -4430,8 +4676,12 @@
           "tableFrom": "hevy_workouts",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4439,7 +4689,10 @@
       "compositePrimaryKeys": {
         "hevy_workouts_user_id_hevy_workout_id_pk": {
           "name": "hevy_workouts_user_id_hevy_workout_id_pk",
-          "columns": ["user_id", "hevy_workout_id"]
+          "columns": [
+            "user_id",
+            "hevy_workout_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -4567,8 +4820,12 @@
           "tableFrom": "medication_periods",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4691,8 +4948,12 @@
           "tableFrom": "nutrition_goals",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4760,8 +5021,12 @@
           "tableFrom": "off_nutrients",
           "tableTo": "off_products",
           "schemaTo": "catalog",
-          "columnsFrom": ["barcode"],
-          "columnsTo": ["barcode"],
+          "columnsFrom": [
+            "barcode"
+          ],
+          "columnsTo": [
+            "barcode"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4817,6 +5082,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "display": {
+          "name": "display",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         },
         "modified_at": {
           "name": "modified_at",
@@ -4896,8 +5167,12 @@
           "tableFrom": "off_servings",
           "tableTo": "off_products",
           "schemaTo": "catalog",
-          "columnsFrom": ["barcode"],
-          "columnsTo": ["barcode"],
+          "columnsFrom": [
+            "barcode"
+          ],
+          "columnsTo": [
+            "barcode"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4905,7 +5180,10 @@
       "compositePrimaryKeys": {
         "off_servings_barcode_unit_pk": {
           "name": "off_servings_barcode_unit_pk",
-          "columns": ["barcode", "unit"]
+          "columns": [
+            "barcode",
+            "unit"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -4995,8 +5273,12 @@
           "tableFrom": "off_translations",
           "tableTo": "off_products",
           "schemaTo": "catalog",
-          "columnsFrom": ["barcode"],
-          "columnsTo": ["barcode"],
+          "columnsFrom": [
+            "barcode"
+          ],
+          "columnsTo": [
+            "barcode"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5004,7 +5286,10 @@
       "compositePrimaryKeys": {
         "off_translations_barcode_locale_pk": {
           "name": "off_translations_barcode_locale_pk",
-          "columns": ["barcode", "locale"]
+          "columns": [
+            "barcode",
+            "locale"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -5153,8 +5438,12 @@
           "tableFrom": "overall_analyses",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5375,8 +5664,12 @@
           "tableFrom": "planned_sessions",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5385,8 +5678,14 @@
           "tableFrom": "planned_sessions",
           "tableTo": "training_plans",
           "schemaTo": "app",
-          "columnsFrom": ["plan_id", "user_id"],
-          "columnsTo": ["id", "user_id"],
+          "columnsFrom": [
+            "plan_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5401,7 +5700,7 @@
         },
         "planned_sessions_sport_check": {
           "name": "planned_sessions_sport_check",
-          "value": "\"app\".\"planned_sessions\".\"sport\" in ('run', 'ride', 'hike', 'swim_pool', 'swim_open_water')"
+          "value": "\"app\".\"planned_sessions\".\"sport\" in ('run', 'ride', 'hike', 'swim_pool', 'swim_open_water', 'other')"
         },
         "planned_sessions_kind_fields_check": {
           "name": "planned_sessions_kind_fields_check",
@@ -5538,7 +5837,9 @@
         "events_id_key": {
           "name": "events_id_key",
           "nullsNotDistinct": false,
-          "columns": ["id"]
+          "columns": [
+            "id"
+          ]
         }
       },
       "policies": {},
@@ -5635,8 +5936,12 @@
           "tableFrom": "privacy_zones",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5722,6 +6027,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "food_search": {
+          "name": "food_search",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"country\":\"DACH\",\"retailers\":[]}'::jsonb"
         },
         "time_zone": {
           "name": "time_zone",
@@ -5926,8 +6238,12 @@
           "tableFrom": "recipes",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6069,8 +6385,12 @@
           "tableFrom": "routine_folders",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6219,8 +6539,12 @@
           "tableFrom": "routines",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6357,8 +6681,12 @@
           "tableFrom": "sync_mutations",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6367,8 +6695,12 @@
           "tableFrom": "sync_mutations",
           "tableTo": "sync_entities",
           "schemaTo": "app",
-          "columnsFrom": ["entity"],
-          "columnsTo": ["name"],
+          "columnsFrom": [
+            "entity"
+          ],
+          "columnsTo": [
+            "name"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -6376,7 +6708,10 @@
       "compositePrimaryKeys": {
         "sync_mutations_user_id_mutation_id_pk": {
           "name": "sync_mutations_user_id_mutation_id_pk",
-          "columns": ["user_id", "mutation_id"]
+          "columns": [
+            "user_id",
+            "mutation_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -6443,8 +6778,12 @@
           "tableFrom": "sync_state",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6491,8 +6830,12 @@
           "tableFrom": "training_load_recompute",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6619,8 +6962,12 @@
           "tableFrom": "training_plans",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6630,7 +6977,10 @@
         "training_plans_id_user_id_key": {
           "name": "training_plans_id_user_id_key",
           "nullsNotDistinct": false,
-          "columns": ["id", "user_id"]
+          "columns": [
+            "id",
+            "user_id"
+          ]
         }
       },
       "policies": {},
@@ -6733,8 +7083,12 @@
           "tableFrom": "user_settings",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6828,8 +7182,12 @@
           "tableFrom": "user_thresholds",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6837,7 +7195,11 @@
       "compositePrimaryKeys": {
         "user_thresholds_user_id_source_valid_from_pk": {
           "name": "user_thresholds_user_id_source_valid_from_pk",
-          "columns": ["user_id", "source", "valid_from"]
+          "columns": [
+            "user_id",
+            "source",
+            "valid_from"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -6907,8 +7269,12 @@
           "tableFrom": "vo2max_estimates",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6917,8 +7283,14 @@
           "tableFrom": "vo2max_estimates",
           "tableTo": "activities",
           "schemaTo": "app",
-          "columnsFrom": ["activity_id", "user_id"],
-          "columnsTo": ["id", "user_id"],
+          "columnsFrom": [
+            "activity_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7117,8 +7489,12 @@
           "tableFrom": "vo2max_readings",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7280,8 +7656,12 @@
           "tableFrom": "water_entries",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7381,8 +7761,12 @@
           "tableFrom": "workout_analyses",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -7391,8 +7775,14 @@
           "tableFrom": "workout_analyses",
           "tableTo": "workouts",
           "schemaTo": "app",
-          "columnsFrom": ["workout_id", "user_id"],
-          "columnsTo": ["id", "user_id"],
+          "columnsFrom": [
+            "workout_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7579,8 +7969,12 @@
           "tableFrom": "workout_exercises",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -7589,8 +7983,14 @@
           "tableFrom": "workout_exercises",
           "tableTo": "workouts",
           "schemaTo": "app",
-          "columnsFrom": ["workout_id", "user_id"],
-          "columnsTo": ["id", "user_id"],
+          "columnsFrom": [
+            "workout_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7600,7 +8000,10 @@
         "workout_exercises_id_user_id_key": {
           "name": "workout_exercises_id_user_id_key",
           "nullsNotDistinct": false,
-          "columns": ["id", "user_id"]
+          "columns": [
+            "id",
+            "user_id"
+          ]
         }
       },
       "policies": {},
@@ -7681,8 +8084,12 @@
           "tableFrom": "workout_load",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -7691,8 +8098,14 @@
           "tableFrom": "workout_load",
           "tableTo": "workouts",
           "schemaTo": "app",
-          "columnsFrom": ["workout_id", "user_id"],
-          "columnsTo": ["id", "user_id"],
+          "columnsFrom": [
+            "workout_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7730,8 +8143,12 @@
           "tableFrom": "workout_load_backfill",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7918,8 +8335,12 @@
           "tableFrom": "workout_sets",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -7928,8 +8349,14 @@
           "tableFrom": "workout_sets",
           "tableTo": "workout_exercises",
           "schemaTo": "app",
-          "columnsFrom": ["workout_exercise_id", "user_id"],
-          "columnsTo": ["id", "user_id"],
+          "columnsFrom": [
+            "workout_exercise_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8185,8 +8612,12 @@
           "tableFrom": "workouts",
           "tableTo": "profiles",
           "schemaTo": "app",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["user_id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8196,7 +8627,10 @@
         "workouts_id_user_id_key": {
           "name": "workouts_id_user_id_key",
           "nullsNotDistinct": false,
-          "columns": ["id", "user_id"]
+          "columns": [
+            "id",
+            "user_id"
+          ]
         }
       },
       "policies": {},

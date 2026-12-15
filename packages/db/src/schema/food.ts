@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, index, jsonb, numeric, primaryKey, real, text, timestamp } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, index, jsonb, numeric, primaryKey, real, text, timestamp } from 'drizzle-orm/pg-core';
 
 import { catalog } from './app.js';
 
@@ -215,4 +215,18 @@ export const offServings = catalog.table(
     check('off_servings_unit_check', sql`${t.unit} in (${inList(servingUnits)})`),
     check('off_servings_grams_check', sql`${t.grams} > 0 and ${t.grams} <= 5000`),
   ],
+);
+
+/**
+ * The scheduled catalog sync's cursor (packages/db/scripts/sync-catalog.mjs): the end of the last OFF delta window it
+ * applied and the UTC month of its last full reconciliation. One row.
+ */
+export const catalogSyncState = catalog.table(
+  'sync_state',
+  {
+    singleton: boolean('singleton').primaryKey(),
+    throughEpoch: bigint('through_epoch', { mode: 'number' }).notNull(),
+    fullMonth: text('full_month').notNull(),
+  },
+  (t) => [check('sync_state_singleton_check', sql`${t.singleton}`)],
 );

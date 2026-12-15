@@ -57,6 +57,7 @@ CREATE TABLE "catalog"."off_products" (
 	"modified_at" timestamp with time zone,
 	"imported_at" timestamp with time zone,
 	"looked_up_at" timestamp with time zone,
+	"display" jsonb,
 	CONSTRAINT "off_products_barcode_check" CHECK ("catalog"."off_products"."barcode" ~ '^[0-9]{8,14}$'),
 	CONSTRAINT "off_products_brand_check" CHECK (length("catalog"."off_products"."brand") between 1 and 100),
 	CONSTRAINT "off_products_quantity_check" CHECK (length("catalog"."off_products"."quantity") between 1 and 100),
@@ -71,6 +72,13 @@ CREATE TABLE "catalog"."off_servings" (
 	CONSTRAINT "off_servings_barcode_unit_pk" PRIMARY KEY("barcode","unit"),
 	CONSTRAINT "off_servings_unit_check" CHECK ("catalog"."off_servings"."unit" in ('piece', 'slice', 'portion', 'cup', 'glass', 'tablespoon', 'teaspoon', 'handful', 'package')),
 	CONSTRAINT "off_servings_grams_check" CHECK ("catalog"."off_servings"."grams" > 0 and "catalog"."off_servings"."grams" <= 5000)
+);
+--> statement-breakpoint
+CREATE TABLE "catalog"."sync_state" (
+	"singleton" boolean PRIMARY KEY NOT NULL,
+	"through_epoch" bigint NOT NULL,
+	"full_month" text NOT NULL,
+	CONSTRAINT "sync_state_singleton_check" CHECK ("catalog"."sync_state"."singleton")
 );
 --> statement-breakpoint
 CREATE TABLE "catalog"."off_translations" (
@@ -109,7 +117,7 @@ CREATE INDEX "off_translations_search_compact_trgm_idx" ON "catalog"."off_transl
 -- searches (#407: no `bls_foods`, `bls_servings` or `off_servings`). Nobody writes the Open Food Facts tables but the
 -- functions below, which run as catalog_owner (forced RLS binds the owner too, hence its `write_dataset` policies).
 --
--- `food_catalog_app` is the login of the import jobs (packages/db/scripts/import-bls.mjs, import-off.mjs). It has
+-- `food_catalog_app` is the login of the import jobs (packages/db/scripts/import-*.mjs, sync-catalog.mjs). It has
 -- privileges in this schema only: it replaces the BLS dataset, writes OFF products through
 -- catalog.off_import_products(), and drops the products a full OFF import no longer keeps.
 
@@ -165,6 +173,12 @@ alter table catalog.off_servings force row level security;
 create policy read_dataset on catalog.off_servings for select to enduva_api, food_catalog_app using (true);
 create policy write_dataset on catalog.off_servings for all to catalog_owner using (true) with check (true);
 grant select on catalog.off_servings to enduva_api, food_catalog_app;
+
+-- The scheduled sync's cursor, written in the same transaction as the OFF file it records.
+alter table catalog.sync_state enable row level security;
+alter table catalog.sync_state force row level security;
+create policy sync_cursor on catalog.sync_state for all to catalog_owner, food_catalog_app using (true) with check (true);
+grant select, insert, update on catalog.sync_state to food_catalog_app;
 
 -- Search keys --------------------------------------------------------------------------------------------------------
 
@@ -466,6 +480,7 @@ create function catalog.off_normalise(p jsonb) returns jsonb
   set search_path = pg_catalog, pg_temp
   as $$
   declare
+    v_result jsonb;
     v_code text := btrim(p ->> 'code');
     v_any text := left(nullif(btrim(regexp_replace(p ->> 'product_name', '\s+', ' ', 'g')), ''), 200);
     v_de text := left(nullif(btrim(regexp_replace(p ->> 'product_name_de', '\s+', ' ', 'g')), ''), 200);
@@ -537,7 +552,7 @@ create function catalog.off_normalise(p jsonb) returns jsonb
       v_raw_quantity,
       v_basis
     );
-    return jsonb_build_object(
+    v_result := jsonb_build_object(
       'barcode', v_code,
       'brand', left(nullif(btrim(split_part(p ->> 'brands', ',', 1)), ''), 100),
       'quantity', v_quantity,
@@ -561,6 +576,11 @@ create function catalog.off_normalise(p jsonb) returns jsonb
         'alcohol', round((catalog.off_number(v_n -> 'alcohol_100g', 100) * 0.789)::numeric, 2)::float8
       ))
     );
+    -- Missing and invalid fields disappear during normalisation. Explicit zeroes remain.
+    if v_result -> 'nutrients' = '{}'::jsonb then
+      return null;
+    end if;
+    return v_result;
   end
   $$;
 
@@ -589,23 +609,19 @@ create function catalog.off_write(p_products jsonb, p_mode text) returns integer
     end if;
     select coalesce(jsonb_agg(s.n), '[]') into v_all
     from (
-      select distinct on (n ->> 'barcode') n
+      select distinct on (n ->> 'barcode') n || jsonb_build_object('display', e.value -> 'display') as n
       from jsonb_array_elements(p_products) e
       cross join lateral catalog.off_normalise(e.value) n
       where n is not null
       order by n ->> 'barcode', (n ->> 'modified')::float8 desc nulls last
     ) s;
-    -- The version check runs in the write that locks the product row, so a concurrent writer of the same barcode waits
-    -- and is then checked against the committed version. A product is replaced only by one at least as new; one
-    -- without a known version never replaces a dated one. A delta only updates, so it can't re-add a product deleted
-    -- in the meantime. The written barcodes drive the child rows.
     if p_mode = 'delta' then
       with written as (
         update catalog.off_products o
         set brand = r.brand, quantity = r.quantity, basis = r.basis, completeness = r.completeness, synced_at = now(),
-            modified_at = to_timestamp(r.modified)
+            display = r.display, modified_at = to_timestamp(r.modified)
         from jsonb_to_recordset(v_all)
-          r(barcode text, brand text, quantity text, basis text, completeness real, modified float8)
+          r(barcode text, brand text, quantity text, basis text, completeness real, modified float8, display jsonb)
         where o.barcode = r.barcode
           and (o.modified_at is null or to_timestamp(r.modified) >= o.modified_at)
         returning o.barcode
@@ -615,13 +631,13 @@ create function catalog.off_write(p_products jsonb, p_mode text) returns integer
       where n ->> 'barcode' in (select barcode from written);
     else
       with written as (
-        insert into catalog.off_products as o (barcode, brand, quantity, basis, completeness, synced_at, modified_at)
-        select r.barcode, r.brand, r.quantity, r.basis, r.completeness, now(), to_timestamp(r.modified)
+        insert into catalog.off_products as o (barcode, brand, quantity, basis, completeness, synced_at, modified_at, display)
+        select r.barcode, r.brand, r.quantity, r.basis, r.completeness, now(), to_timestamp(r.modified), r.display
         from jsonb_to_recordset(v_all)
-          r(barcode text, brand text, quantity text, basis text, completeness real, modified float8)
+          r(barcode text, brand text, quantity text, basis text, completeness real, modified float8, display jsonb)
         on conflict (barcode) do update
           set brand = excluded.brand, quantity = excluded.quantity, basis = excluded.basis,
-              completeness = excluded.completeness, synced_at = excluded.synced_at, modified_at = excluded.modified_at
+              completeness = excluded.completeness, synced_at = excluded.synced_at, modified_at = excluded.modified_at, display = excluded.display
           where o.modified_at is null or excluded.modified_at >= o.modified_at
         returning o.barcode
       )

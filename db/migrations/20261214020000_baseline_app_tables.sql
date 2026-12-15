@@ -41,7 +41,7 @@ CREATE TABLE "app"."activities" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "activities_id_user_id_key" UNIQUE("id","user_id"),
-	CONSTRAINT "activities_sport_check" CHECK ("app"."activities"."sport" in ('run', 'ride', 'hike', 'swim_pool', 'swim_open_water')),
+	CONSTRAINT "activities_sport_check" CHECK ("app"."activities"."sport" in ('run', 'ride', 'hike', 'swim_pool', 'swim_open_water', 'other')),
 	CONSTRAINT "activities_source_check" CHECK ("app"."activities"."source" in ('healthkit', 'fit', 'gpx', 'tcx', 'manual')),
 	CONSTRAINT "activities_sub_type_check" CHECK ("app"."activities"."sub_type" ~ '^[a-z][a-z0-9_]{0,31}$'),
 	CONSTRAINT "activities_time_zone_check" CHECK (length("app"."activities"."time_zone") between 1 and 64),
@@ -278,11 +278,13 @@ CREATE TABLE "app"."custom_foods" (
 CREATE TABLE "app"."daily_active_energy" (
 	"user_id" uuid NOT NULL,
 	"day" date NOT NULL,
-	"kcal" double precision NOT NULL,
+	"kcal" double precision,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"resting_kcal" double precision,
 	CONSTRAINT "daily_active_energy_user_id_day_pk" PRIMARY KEY("user_id","day"),
-	CONSTRAINT "daily_active_energy_kcal_check" CHECK ("app"."daily_active_energy"."kcal" between 0 and 20000)
+	CONSTRAINT "daily_active_energy_kcal_check" CHECK ("app"."daily_active_energy"."kcal" between 0 and 20000),
+	CONSTRAINT "daily_active_energy_resting_check" CHECK ("app"."daily_active_energy"."resting_kcal" > 0 and "app"."daily_active_energy"."resting_kcal" <= 20000)
 );
 --> statement-breakpoint
 CREATE TABLE "app"."daily_training_load" (
@@ -613,7 +615,7 @@ CREATE TABLE "app"."planned_sessions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "planned_sessions_kind_check" CHECK ("app"."planned_sessions"."kind" in ('endurance', 'strength', 'rest')),
-	CONSTRAINT "planned_sessions_sport_check" CHECK ("app"."planned_sessions"."sport" in ('run', 'ride', 'hike', 'swim_pool', 'swim_open_water')),
+	CONSTRAINT "planned_sessions_sport_check" CHECK ("app"."planned_sessions"."sport" in ('run', 'ride', 'hike', 'swim_pool', 'swim_open_water', 'other')),
 	CONSTRAINT "planned_sessions_kind_fields_check" CHECK (case "app"."planned_sessions"."kind"
         when 'endurance' then "app"."planned_sessions"."sport" is not null and "app"."planned_sessions"."routine_id" is null
         when 'strength' then "app"."planned_sessions"."sport" is null
@@ -662,6 +664,7 @@ CREATE TABLE "app"."profiles" (
 	"version" bigint DEFAULT 1 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"food_search" jsonb DEFAULT '{"country":"DACH","retailers":[]}'::jsonb NOT NULL,
 	CONSTRAINT "profiles_sex_check" CHECK ("app"."profiles"."sex" in ('female', 'male')),
 	CONSTRAINT "profiles_height_cm_check" CHECK ("app"."profiles"."height_cm" between 50 and 300),
 	CONSTRAINT "profiles_locale_check" CHECK ("app"."profiles"."locale" in ('de', 'en')),

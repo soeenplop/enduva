@@ -212,6 +212,7 @@ grant update (last_seen_at, revoked_at) on app.devices to enduva_worker;
 
 grant insert (granted_source), update (revoked_source) on app.consents to enduva_api;
 grant insert (goals), update (goals) on app.profiles to enduva_api;
+grant update (food_search) on app.profiles to enduva_api;
 grant update (goals) on app.profiles to enduva_worker;
 
 -- When the user chose the profile's language (#517).

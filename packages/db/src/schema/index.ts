@@ -81,6 +81,7 @@ export {
   blsQualifiers,
   blsServings,
   blsTranslations,
+  catalogSyncState,
   foodLocales,
   foodSources,
   offBases,

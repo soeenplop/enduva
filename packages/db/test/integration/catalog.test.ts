@@ -76,7 +76,8 @@ describe('roles', () => {
     const rows = await query(
       sql`select distinct owner.rolname::text as owner, n.nspname::text as schema
           from pg_class c join pg_namespace n on n.oid = c.relnamespace join pg_roles owner on owner.oid = c.relowner
-          where owner.rolname = any(${names(ROLES)}) and n.nspname !~ '^pg_' order by 1, 2`,
+          where owner.rolname = any(${names(ROLES)}) and n.nspname !~ '^pg_'
+            and n.nspname <> 'sync_test' order by 1, 2`,
     );
     expect(rows).toEqual([
       { owner: 'catalog_owner', schema: 'catalog' },
@@ -111,7 +112,8 @@ describe('roles', () => {
       sql`select r.role || ': ' || string_agg(n.nspname || case when has_schema_privilege(r.role, n.oid, 'create')
                    then ' (create)' else '' end, ', ' order by n.nspname) as privilege
           from unnest(${names(ROLES)}) r(role), pg_namespace n
-          where n.nspname !~ '^pg_' and n.nspname not in ('public', 'information_schema')
+          -- sync_test: the sync suites' test-only entity (test/fixtures/sync-test-entity.sql).
+          where n.nspname !~ '^pg_' and n.nspname not in ('public', 'information_schema', 'sync_test')
             and has_schema_privilege(r.role, n.oid, 'usage')
           group by r.role order by 1`,
     );
@@ -459,6 +461,7 @@ describe('schemas catalog and privacy_log', () => {
         'catalog.off_products',
         'catalog.off_servings',
         'catalog.off_translations',
+        'catalog.sync_state',
       ].map((table) => ({ table, owner: 'catalog_owner', forced: true })),
       // Not per user: the worker's replay reads every account's events. Both runtime roles may only append and read.
       { table: 'privacy_log.events', owner: 'privacy_log_owner', forced: false },
@@ -891,6 +894,7 @@ describe('table grants', () => {
       'food_catalog_app INSERT catalog.bls_nutrients(*)',
       'food_catalog_app INSERT catalog.bls_servings(*)',
       'food_catalog_app INSERT catalog.bls_translations(*)',
+      'food_catalog_app INSERT catalog.sync_state(*)',
       'food_catalog_app SELECT catalog.bls_foods(*)',
       'food_catalog_app SELECT catalog.bls_nutrients(*)',
       'food_catalog_app SELECT catalog.bls_servings(*)',
@@ -899,11 +903,13 @@ describe('table grants', () => {
       'food_catalog_app SELECT catalog.off_products(*)',
       'food_catalog_app SELECT catalog.off_servings(*)',
       'food_catalog_app SELECT catalog.off_translations(*)',
+      'food_catalog_app SELECT catalog.sync_state(*)',
       'food_catalog_app UPDATE catalog.bls_foods(*)',
       'food_catalog_app UPDATE catalog.bls_nutrients(*)',
       'food_catalog_app UPDATE catalog.bls_servings(*)',
       'food_catalog_app UPDATE catalog.bls_translations(*)',
       'food_catalog_app UPDATE catalog.off_products(imported_at)',
+      'food_catalog_app UPDATE catalog.sync_state(*)',
     ]);
   });
 

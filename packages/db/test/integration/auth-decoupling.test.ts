@@ -142,7 +142,8 @@ describe('auth decoupling (ADR-0010)', () => {
     const token = 'owner-lookup-test-token-0000000000000000000';
     await admin.execute(
       sql`insert into app.activity_shares (user_id, activity_id, token)
-          select user_id, id, ${token} from app.activities where user_id = ${USER_A} and deleted_at is null limit 1`,
+          select user_id, id, ${token} from app.activities where user_id = ${USER_A} and deleted_at is null
+            and id not in (select activity_id from app.activity_shares) limit 1`,
     );
     try {
       const owners = await withPublicApiTx(api, async (tx) => {

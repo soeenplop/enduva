@@ -177,7 +177,9 @@ create policy own_rows on app.daily_active_energy for all to enduva_api, enduva_
 create trigger set_updated_at before update on app.daily_active_energy
   for each row execute function app.set_updated_at();
 
-grant select, insert (user_id, day, kcal), update (kcal) on app.daily_active_energy to enduva_api;
+-- The optional daily resting total is covered by the row policy, the health purge and the export.
+grant select, insert (user_id, day, kcal, resting_kcal), update (kcal, resting_kcal) on app.daily_active_energy
+  to enduva_api;
 grant select on app.daily_active_energy to enduva_worker;
 
 -- Medication periods (#488): ownership, RLS, grants and triggers of app.medication_periods. Special-category health
