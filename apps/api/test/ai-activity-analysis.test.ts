@@ -31,18 +31,18 @@ const ANALYSIS_INPUT: AnalysisInput = {
     elevationGainM: 121,
     avgHeartRate: 148,
     maxHeartRate: 171,
-    avgSpeedMps: 2.9,
+    pace: '5:45 min/km',
     avgCadence: 172,
     energyKcal: 690,
     rpe: 6,
     load: { value: 72.4, method: 'hrtss' },
     deviceLaps: [
-      { durationS: 1720, distanceM: 5000, avgHeartRate: 143, avgSpeedMps: 2.91 },
-      { durationS: 1730, distanceM: 5000, avgHeartRate: 153, avgSpeedMps: 2.89 },
+      { durationS: 1720, distanceM: 5000, avgHeartRate: 143, pace: '5:44 min/km' },
+      { durationS: 1730, distanceM: 5000, avgHeartRate: 153, pace: '5:46 min/km' },
     ],
     kmSplits: [
-      { durationS: 345, distanceM: 1000, avgHeartRate: 140, avgSpeedMps: 2.9 },
-      { durationS: 338, distanceM: 1000, avgHeartRate: 151, avgSpeedMps: 2.96 },
+      { durationS: 345, distanceM: 1000, avgHeartRate: 140, pace: '5:45 min/km' },
+      { durationS: 338, distanceM: 1000, avgHeartRate: 151, pace: '5:38 min/km' },
     ],
     heartRateZones: {
       basis: 'hr_reserve',
@@ -51,8 +51,8 @@ const ANALYSIS_INPUT: AnalysisInput = {
       percent: [8, 42, 38, 12, 0],
     },
     drift: {
-      firstHalf: { avgHeartRate: 143, avgSpeedMps: 2.91 },
-      secondHalf: { avgHeartRate: 153, avgSpeedMps: 2.89 },
+      firstHalf: { avgHeartRate: 143, pace: '5:44 min/km' },
+      secondHalf: { avgHeartRate: 153, pace: '5:46 min/km' },
       decouplingPercent: 7.2,
     },
     bestEfforts: [{ distanceM: 5000, seconds: 1690 }],
@@ -62,7 +62,7 @@ const ANALYSIS_INPUT: AnalysisInput = {
       daysAgo: 6,
       distanceM: 9800,
       movingTimeS: 3290,
-      avgSpeedMps: 2.98,
+      pace: '5:36 min/km',
       avgHeartRate: 146,
       elevationGainM: 40,
       load: 64.1,
@@ -75,7 +75,7 @@ const ANALYSIS_INPUT: AnalysisInput = {
       { daysBefore: 28, ctl: 35.5, atl: 37.2, tsb: 0.4 },
     ],
     vo2max: { current: 49.8, earlier: 48.9 },
-    thresholds: { hrMax: 189, hrRest: 49, lthr: 168, thresholdSpeedMps: 3.45 },
+    thresholds: { hrMax: 189, hrRest: 49, lthr: 168, thresholdPace: '4:50 min/km' },
   },
   strength: [
     {
@@ -157,7 +157,7 @@ describe('activity analysis prompt', () => {
     expect(outcome).toEqual({
       status: 'done',
       output: JSON.parse(recording.responses[0]!.text),
-      prompt: 'activity-analysis@4',
+      prompt: 'activity-analysis@5',
       modelId: recording.modelId,
       usage: { inputTokens: recording.responses[0]!.inputTokens, outputTokens: recording.responses[0]!.outputTokens },
     });

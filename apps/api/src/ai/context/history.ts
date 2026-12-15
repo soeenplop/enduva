@@ -5,6 +5,7 @@ import type { Transaction } from '@enduva/db';
 import { STANDARD_EFFORT_DISTANCES } from '@enduva/domain';
 import { type SQL, sql } from 'drizzle-orm';
 
+import { type PaceOrSpeed, paceOrSpeed } from './pace.js';
 import { round } from './round.js';
 
 /** Weeks of weekly volume. */
@@ -36,15 +37,16 @@ export interface HistoryWeek {
   readonly metresPerBeat: N;
 }
 
-export interface ComparableSession {
+/** A comparable session; its pace (`m:ss min/km`, swims `min/100 m`) or, for rides, speed in km/h. */
+export type ComparableSession = {
   readonly daysAgo: number;
   readonly distanceM: N;
   readonly movingTimeS: N;
-  readonly avgSpeedMps: N;
-  readonly avgHeartRate: N;
-  readonly elevationGainM: N;
-  readonly load: N;
-}
+} & PaceOrSpeed & {
+    readonly avgHeartRate: N;
+    readonly elevationGainM: N;
+    readonly load: N;
+  };
 
 export interface PersonalRecord {
   readonly distanceM: number;
@@ -99,7 +101,7 @@ export async function weeklyHistory(tx: Transaction, scope: HistoryScope): Promi
 /** The latest sessions of `scope.sport` within ±20 % of `distanceM` in the last `COMPARABLE_DAYS` days, newest first. */
 export async function comparableSessions(
   tx: Transaction,
-  scope: HistoryScope & { readonly distanceM: number },
+  scope: HistoryScope & { readonly sport: string; readonly distanceM: number },
 ): Promise<ComparableSession[] | undefined> {
   if (!(scope.distanceM > 0)) return undefined;
   const from = sql`${scope.before}::timestamptz - make_interval(days => ${COMPARABLE_DAYS})`;
@@ -126,7 +128,7 @@ export async function comparableSessions(
     daysAgo: row.days_ago,
     distanceM: round(row.distance_m, 0),
     movingTimeS: round(row.moving_time_s, 0),
-    avgSpeedMps: round(row.avg_speed_mps, 2),
+    ...paceOrSpeed(scope.sport, row.avg_speed_mps),
     avgHeartRate: round(row.avg_heart_rate, 0),
     elevationGainM: round(row.elevation_gain_m, 0),
     load: round(row.load, 1),

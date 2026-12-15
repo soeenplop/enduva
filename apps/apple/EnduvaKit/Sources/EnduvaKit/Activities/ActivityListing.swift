@@ -59,7 +59,8 @@ public enum ActivityFormat {
         return hours > 0 ? "\(hours):\(String(format: "%02d", minutes)):\(tail)" : "\(minutes):\(tail)"
     }
 
-    /// Pace for runs and hikes (`4:38 /km`) and swims (`1:55 /100 m`), speed for rides and other sports (`30.4 km/h`).
+    /// Pace for runs and hikes (`4:38 min/km`) and swims (`1:55 min/100 m`), speed for rides and other sports
+    /// (`30.4 km/h`).
     public static func pace(_ activity: ActivityData, locale: Locale = .current) -> String? {
         activity.averageSpeedMps.map { pace(speedMps: $0, sport: activity.sport, locale: locale) }
     }
@@ -75,7 +76,7 @@ public enum ActivityFormat {
                     ).locale(locale))
         }
         let unitM: Double = isSwim(sport) ? 100 : 1000
-        return "\(clock(unitM / speed)) /\(unitM == 1000 ? "km" : "100 m")"
+        return "\(clock(unitM / speed)) min/\(unitM == 1000 ? "km" : "100 m")"
     }
 
     /// An elevation gain in whole metres: `+145 m`.

@@ -89,7 +89,7 @@ describe('session block', () => {
 
   it('falls back to the stream’s kilometre splits without auto_km laps', () => {
     const session = sessionContext(stored({ splits: [{ movingS: 320, distanceM: 1000, avgHeartRate: 148.6 }] }));
-    expect(session.kmSplits).toEqual([{ durationS: 320, distanceM: 1000, avgHeartRate: 149, avgSpeedMps: 3.13 }]);
+    expect(session.kmSplits).toEqual([{ durationS: 320, distanceM: 1000, avgHeartRate: 149, pace: '5:20 min/km' }]);
   });
 
   it('rounds the numbers and keeps the load with its method', () => {
@@ -97,7 +97,7 @@ describe('session block', () => {
     expect(session).toMatchObject({
       durationS: 1717,
       distanceM: 5330,
-      avgSpeedMps: 3.14,
+      pace: '5:19 min/km',
       load: { value: 41.3, method: 'hrtss' },
     });
   });
@@ -155,11 +155,11 @@ describe('swim sets', () => {
       lengths: 10,
       distanceM: 250,
       durationS: 300,
-      secPer100m: 120,
+      pace: '2:00 min/100 m',
       avgHeartRate: null,
       restAfterS: 45,
     });
-    expect(sets[3]).toMatchObject({ secPer100m: 132, restAfterS: null });
+    expect(sets[3]).toMatchObject({ pace: '2:12 min/100 m', restAfterS: null });
     const session = sessionContext(stored({ sport: 'swim_pool', sub_type: 'lap_swimming', laps: lengths }));
     expect(session.swimSets).toHaveLength(4);
     expect(session).not.toHaveProperty('kmSplits');
@@ -168,7 +168,7 @@ describe('swim sets', () => {
   it('paces a set by its lengths with a distance only', () => {
     const sets = swimSets([lap('pool_length', 0, 30, 25), { ...lap('pool_length', 30, 30, 25), distanceM: null }]);
     expect(sets).toEqual([
-      { lengths: 2, distanceM: null, durationS: 60, secPer100m: 120, avgHeartRate: 150, restAfterS: null },
+      { lengths: 2, distanceM: null, durationS: 60, pace: '2:00 min/100 m', avgHeartRate: 150, restAfterS: null },
     ]);
   });
 
@@ -266,7 +266,7 @@ describe('history blocks', () => {
         daysAgo: 3,
         distanceM: 5100,
         movingTimeS: 1650,
-        avgSpeedMps: 3.09,
+        pace: '5:24 min/km',
         avgHeartRate: 150,
         elevationGainM: 20,
         load: 40,
@@ -302,8 +302,8 @@ describe('training load block', () => {
           hrMax: 190,
           hrRest: 48,
           lthr: null,
-          thresholdSpeedMps: null,
-          cssMps: null,
+          thresholdSpeedMps: 4,
+          cssMps: 1.25,
         },
       ],
       [{ birth_date: null }],
@@ -314,7 +314,14 @@ describe('training load block', () => {
         { daysBefore: 7, ctl: 40, atl: 38, tsb: 2 },
       ],
       vo2max: { current: 51.3, earlier: 49.9 },
-      thresholds: { hrMax: 190, hrRest: 48, lthr: 169, estimated: ['lthr'] },
+      thresholds: {
+        hrMax: 190,
+        hrRest: 48,
+        lthr: 169,
+        thresholdPace: '4:10 min/km',
+        css: '1:20 min/100 m',
+        estimated: ['lthr'],
+      },
     });
   });
 
