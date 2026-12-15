@@ -13,13 +13,14 @@ import {
   STREAM_FORMAT,
   SyncPushResponse,
 } from '@enduva/contracts';
-import { createDatabase, type Database } from '@enduva/db';
+import { createDatabase, type Database, withWorkerTx } from '@enduva/db';
 import { bestEffortForDistance } from '@enduva/domain';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PREVIEW_POINTS } from '../src/activities/streams.js';
+import { personalRecords } from '../src/ai/context/history.js';
 import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
 import { activityData } from './activity-fixtures.js';
 import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
@@ -49,6 +50,7 @@ function steadyStream(distanceM: number, speedMps: number, hrAt?: (t: number) =>
 }
 
 const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
 
 /** Builds a 1 Hz stream with piecewise-constant speed segments `[durationS, speedMps]`. */
 function piecewiseStream(segments: readonly (readonly [number, number])[]) {
@@ -318,6 +320,76 @@ describe.skipIf(auth === undefined)('personal records & HR zones (e2e, local Sup
     const afterAccountDelete = await http(app).get('/v1/activities/records').set('authorization', bearer(alice));
     expect(afterAccountDelete.status).toBe(401);
     expect(Problem.parse(afterAccountDelete.body).code).toBe('device_revoked');
+  });
+
+  it('keeps the AI context records in step with stream uploads, replacements, sport changes and deletions (#525)', async () => {
+    const user = await newUser();
+    const worker = createDatabase({ connectionString: WORKER_URL, max: 1 });
+    const records = (sport: string, before = '2026-12-01T00:00:00.000Z') =>
+      withWorkerTx(worker, user.userId, (tx) => personalRecords(tx, { before, sport }));
+    const run = (startedAt: string, sport: ActivityData['sport'] = 'run') =>
+      activityData({ sport, startedAt, durationS: 1500, distanceM: 5_000, elevationGainM: null, title: null });
+    try {
+      // A 4 m/s run (1 km in 250 s, 5 km in 1250 s) and a slower 2.5 m/s one later.
+      const fastId = await seed(user, run('2026-10-01T08:00:00.000Z'));
+      await uploadStream(user, fastId, steadyStream(5_000, 4));
+      const slowId = await seed(user, run('2026-10-10T08:00:00.000Z'));
+      await uploadStream(user, slowId, steadyStream(5_000, 2.5));
+      expect(await records('run')).toEqual([
+        { distanceM: 1_000, seconds: 250, daysAgo: 60 },
+        { distanceM: 5_000, seconds: 1250, daysAgo: 60 },
+      ]);
+      // Only activities before `before` count.
+      expect(await records('run', '2026-10-05T00:00:00.000Z')).toEqual([
+        { distanceM: 1_000, seconds: 250, daysAgo: 3 },
+        { distanceM: 5_000, seconds: 1250, daysAgo: 3 },
+      ]);
+      expect(await records('run', '2026-09-01T00:00:00.000Z')).toBeUndefined();
+
+      // A replaced stream replaces its efforts: the later run becomes the record.
+      await uploadStream(user, slowId, steadyStream(5_000, 5));
+      expect(await records('run')).toEqual([
+        { distanceM: 1_000, seconds: 200, daysAgo: 51 },
+        { distanceM: 5_000, seconds: 1000, daysAgo: 51 },
+      ]);
+
+      // A sport change moves the efforts along.
+      const [current] = (
+        await admin.execute<{ version: string }>(sql`select version::text from app.activities where id = ${slowId}`)
+      ).rows;
+      const change = await http(app)
+        .post('/v1/sync/push')
+        .set('authorization', bearer(user))
+        .send({
+          mutations: [
+            {
+              mutationId: randomUUID(),
+              entity: 'activity',
+              entityId: slowId,
+              op: 'upsert',
+              baseVersion: Number(current!.version),
+              payload: run('2026-10-10T08:00:00.000Z', 'hike'),
+            },
+          ],
+        });
+      expect(SyncPushResponse.parse(change.body).results[0]!.status).toBe('applied');
+      const [moved] = (
+        await admin.execute<{ sport: string }>(
+          sql`select distinct sport from app.activity_best_efforts where activity_id = ${slowId}`,
+        )
+      ).rows;
+      expect(moved).toEqual({ sport: 'hike' });
+      expect(await records('run')).toEqual([
+        { distanceM: 1_000, seconds: 250, daysAgo: 60 },
+        { distanceM: 5_000, seconds: 1250, daysAgo: 60 },
+      ]);
+
+      // A deleted activity no longer counts.
+      expect((await http(app).delete(`/v1/activities/${fastId}`).set('authorization', bearer(user))).status).toBe(204);
+      expect(await records('run')).toBeUndefined();
+    } finally {
+      await worker.$client.end();
+    }
   });
 
   it('computes HR zone distribution on activity detail across observed, estimated, max HR and HRR bases', async () => {
