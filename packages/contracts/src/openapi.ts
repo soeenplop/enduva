@@ -142,6 +142,7 @@ import {
   WorkoutSetData,
 } from './strength.js';
 import { Vo2maxQuery, Vo2maxReadingData, Vo2maxTrend } from './vo2max.js';
+import { WeeklySummary, WeeklySummaryQuery } from './summary.js';
 
 /** An error answered as problem details; `headers` adds the ones that status always carries. */
 const problem = (description: string, headers?: ZodOpenApiResponseObject['headers']): ZodOpenApiResponseObject => ({
@@ -722,6 +723,21 @@ export const openApiDocument = createDocument(
           responses: {
             '200': json('The stored days of the range', TrainingLoad, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid range'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/summaries/weekly': {
+        get: {
+          operationId: 'getWeeklySummary',
+          summary: 'Training and nutrition of a calendar week',
+          description:
+            'Computed on request from the user’s activities, workouts, planned sessions, diary and targets. Needs an active `health_data` consent.',
+          requestParams: { query: WeeklySummaryQuery },
+          responses: {
+            '200': json('The week’s summary', WeeklySummary, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid week'),
             '403': problem('`consent_required`: no active `health_data` consent'),
             ...authenticatedErrors,
           },

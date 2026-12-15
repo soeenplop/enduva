@@ -119,6 +119,7 @@ describe('OpenAPI document', () => {
       'GET /v1/routines/{id}',
       'GET /v1/routines/{id}/progression',
       'GET /v1/shares/{token}',
+      'GET /v1/summaries/weekly',
       'GET /v1/sync/pull',
       'GET /v1/sync/snapshot',
       'GET /v1/training-load',
