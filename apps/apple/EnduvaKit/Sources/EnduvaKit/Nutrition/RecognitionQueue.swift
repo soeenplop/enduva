@@ -20,16 +20,17 @@ public struct RecognitionRequest: Codable, Sendable, Hashable, Identifiable {
     /// Why the last send failed for good (consent, quota); nil while it only waits for a connection. A queued request
     /// with a problem is sent again only when the user retries it.
     public internal(set) var problem: RecognitionProblem?
-    /// For the ingredients of a recipe or dish being edited (#649), not the diary: the diary never lists it, and it
-    /// lives only as long as its sheet. Missing in queues stored before, which hold only diary requests.
-    public var forIngredients: Bool { ingredients ?? false }
-    private var ingredients: Bool?
+    /// For the ingredients of a recipe or dish being edited (#649), not the diary: the session of the sheet it
+    /// belongs to. The diary never lists it, and it lives only as long as that sheet. Missing in queues stored before,
+    /// which hold only diary requests.
+    public let ingredientSession: UUID?
+    public var forIngredients: Bool { ingredientSession != nil }
 
     public var isSent: Bool { recognitionId != nil }
 
     init(
         id: UUID, text: String?, hasPhoto: Bool, meal: DiaryMeal, date: String, createdAt: Date,
-        forIngredients: Bool = false
+        ingredientSession: UUID? = nil
     ) {
         self.id = id
         self.text = text
@@ -37,7 +38,7 @@ public struct RecognitionRequest: Codable, Sendable, Hashable, Identifiable {
         self.meal = meal
         self.date = date
         self.createdAt = createdAt
-        ingredients = forIngredients ? true : nil
+        self.ingredientSession = ingredientSession
     }
 }
 
@@ -99,12 +100,13 @@ public actor RecognitionQueue {
     /// Stores a request and its photo on the device: the photo first, then the entry; if the entry can't be saved, the
     /// photo is deleted again.
     public func enqueue(
-        text: String?, photo: Data?, meal: DiaryMeal, date: String, forIngredients: Bool = false, now: Date = .now
+        text: String?, photo: Data?, meal: DiaryMeal, date: String, ingredientSession: UUID? = nil,
+        now: Date = .now
     ) throws -> RecognitionRequest {
         guard !closed else { throw CocoaError(.userCancelled) }
         let request = RecognitionRequest(
             id: UUID(), text: text, hasPhoto: photo != nil, meal: meal, date: date, createdAt: now,
-            forIngredients: forIngredients)
+            ingredientSession: ingredientSession)
         if let photo { try store(photo, for: request.id) }
         requests.append(request)
         do {
@@ -160,12 +162,14 @@ public actor RecognitionQueue {
         deletePhoto(id)
     }
 
-    /// Deletes every request for ingredients (#649), sent or not, with its photo: its sheet is closed.
-    public func dropIngredients() {
-        let ids = requests.filter(\.forIngredients).map(\.id)
+    /// Deletes every request for ingredients (#649) but those of the open sheet's session, sent or not, with its
+    /// photo: their sheet is closed.
+    public func dropIngredients(except session: UUID? = nil) {
+        let stale = { (request: RecognitionRequest) in request.forIngredients && request.ingredientSession != session }
+        let ids = requests.filter(stale).map(\.id)
         guard !ids.isEmpty else { return }
         for id in ids { sends[id]?.cancel() }
-        requests.removeAll(where: \.forIngredients)
+        requests.removeAll(where: stale)
         saveAfterDiscard()
         for id in ids { deletePhoto(id) }
     }

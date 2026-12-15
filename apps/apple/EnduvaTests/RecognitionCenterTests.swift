@@ -53,8 +53,24 @@ import Testing
         #expect(await queue.all().isEmpty)
     }
 
+    @Test func neverSendsAnIngredientRequestLeftFromAnEarlierRun() async throws {
+        // An earlier run's ingredient request waits for a connection; a consent change sends the queue before the
+        // diary has loaded it.
+        let left = try await queue.enqueue(
+            text: "Chili", photo: nil, meal: .dinner, date: "2026-12-08", ingredientSession: UUID())
+        let diary = try await queue.enqueue(text: "Pasta", photo: nil, meal: .dinner, date: "2026-12-08")
+        let center = center()
+        // A sheet opened meanwhile doesn't adopt it either.
+        _ = center.beginIngredients()
+        await harness.server.connect()
+        await center.sendQueued()
+        #expect(await queue.request(left.id) == nil)
+        #expect(await queue.request(diary.id)?.isSent == true)
+    }
+
     @Test func dropsIngredientRequestsLeftFromAnEarlierRun() async throws {
-        _ = try await queue.enqueue(text: "Chili", photo: nil, meal: .dinner, date: "2026-12-08", forIngredients: true)
+        _ = try await queue.enqueue(
+            text: "Chili", photo: nil, meal: .dinner, date: "2026-12-08", ingredientSession: UUID())
         let diary = try await queue.enqueue(text: "Pasta", photo: nil, meal: .dinner, date: "2026-12-08")
         let center = center()
         await center.load()

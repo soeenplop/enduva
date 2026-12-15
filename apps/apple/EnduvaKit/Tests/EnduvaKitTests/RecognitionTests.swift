@@ -95,16 +95,21 @@ private actor FakeRecognitionRemote: RecognitionRemote {
         let queue = RecognitionQueue(directory: folder)
         let diary = try await queue.enqueue(text: "Pasta", photo: nil, meal: .dinner, date: "2026-12-08")
         let photo = Data([0xFF, 0xD8, 0xFF])
+        let session = UUID()
         let ingredients = try await queue.enqueue(
-            text: nil, photo: photo, meal: .dinner, date: "2026-12-08", forIngredients: true)
+            text: nil, photo: photo, meal: .dinner, date: "2026-12-08", ingredientSession: session)
+        let open = try await queue.enqueue(
+            text: "Chili", photo: nil, meal: .dinner, date: "2026-12-08", ingredientSession: UUID())
         // The flag survives a relaunch; a diary request has none.
         let reopened = RecognitionQueue(directory: folder)
-        #expect(await reopened.all().map(\.forIngredients) == [false, true])
+        #expect(await reopened.all().map(\.ingredientSession) == [nil, session, open.ingredientSession])
         #expect(!diary.forIngredients && ingredients.forIngredients)
 
-        await reopened.dropIngredients()
-        #expect(await reopened.all().map(\.id) == [diary.id])
+        // The open sheet's request stays; the others' go with their photos.
+        await reopened.dropIngredients(except: open.ingredientSession)
+        #expect(await reopened.all().map(\.id) == [diary.id, open.id])
         #expect(await reopened.photo(for: ingredients.id) == nil)
+        await reopened.dropIngredients()
         #expect(await RecognitionQueue(directory: folder).all().map(\.id) == [diary.id])
     }
 

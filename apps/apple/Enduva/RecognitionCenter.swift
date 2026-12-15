@@ -45,10 +45,10 @@ final class RecognitionCenter {
 
     private var isAllowed: Bool { access() == .allowed }
 
-    /// Reads the queue. Without an open ingredient sheet, requests for ingredients left over (a sheet closed while a
-    /// start was under way, or the app quit) are deleted first.
+    /// Reads the queue. Requests for ingredients of a sheet no longer open (closed while a start was under way, or
+    /// left by a quit) are deleted first.
     func load() async {
-        if ingredientSession == nil { await queue.dropIngredients() }
+        await queue.dropIngredients(except: ingredientSession)
         queued = await queue.all()
     }
 
@@ -86,6 +86,9 @@ final class RecognitionCenter {
         if access() == .unknown { await reloadUnknownConsents() }
         await enforceConsent()
         guard isAllowed else { return }
+        // Requests for ingredients of a sheet no longer open (closed, or from before a relaunch) are never sent: they
+        // go before anything is, whichever path calls this first.
+        await queue.dropIngredients(except: ingredientSession)
         await queue.sendAll(via: remote)
         await load()
     }
@@ -97,7 +100,7 @@ final class RecognitionCenter {
         if let ingredients, ingredients != ingredientSession { return .failed }
         guard
             let request = try? await queue.enqueue(
-                text: text, photo: photo, meal: meal, date: date, forIngredients: ingredients != nil)
+                text: text, photo: photo, meal: meal, date: date, ingredientSession: ingredients)
         else {
             return .failed
         }
