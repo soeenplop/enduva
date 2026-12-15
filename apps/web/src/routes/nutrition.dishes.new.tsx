@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { card, controlClass, primaryButton, secondaryButton, useHydrated } from '../components/form';
 import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
+import { draftOf, draftRows, toDraft } from '../nutrition/dish-draft';
 import { addDish } from '../nutrition/dishes.functions';
 import { useToday, writeErrorText } from '../nutrition/DiaryUi';
 import {
@@ -13,6 +14,7 @@ import {
   type IngredientRow,
   YieldFields,
 } from '../nutrition/Dishes';
+import { DraftOffer, useDishDraft } from '../nutrition/DraftOffer';
 import { type Status, useWrite } from '../nutrition/write';
 import { m } from '../paraglide/messages.js';
 import { type AddSearch, validateAddSearch } from './nutrition.add';
@@ -41,6 +43,11 @@ function NewDishPage() {
   const [state, setState] = useState<Status>('idle');
   const ingredients = fromRows(rows);
   const parsedYield = parseYield(yieldValue);
+  const draft = useDishDraft(userId, toDraft('dish:new', name, yieldValue, rows), draftOf('dish:new'), (saved) => {
+    setName(saved.name);
+    setYield(saved.yield);
+    setRows(draftRows(saved));
+  });
 
   async function submit() {
     if (date === null) return;
@@ -57,6 +64,7 @@ function NewDishPage() {
     };
     const result = await write(addDish({ data: { userId, dish } }));
     if (!result.ok) return setState({ error: writeErrorText(result.error) });
+    draft.clear();
     void navigate({ to: '/nutrition/dishes/$dishId', params: { dishId: result.data.id }, search: { ...search, date } });
   }
 
@@ -80,6 +88,7 @@ function NewDishPage() {
           void submit();
         }}
       >
+        {draft.offer && <DraftOffer draft={draft.offer} onResume={draft.resume} onDiscard={draft.discard} />}
         <section aria-labelledby="dish-basics" className={`${card} grid gap-3 sm:grid-cols-3`}>
           <h2 id="dish-basics" className="text-lead font-bold sm:col-span-3">
             {m.dish_basics()}
