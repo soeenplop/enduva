@@ -3,17 +3,22 @@
 Roadmap 0.12c, single-environment phase (T25). Every push to `main` runs one pipeline
 ([`images.yml`](../../.github/workflows/images.yml)), one push at a time (`main-pipeline`):
 
-1. **publish**: builds the three images and pushes them to GHCR (private). Each digest is handed on as an artifact.
-2. **baseline**: reads the migration history production has applied (read-only).
-3. **verify (isolated candidate)**: a fresh Supabase local stack in CI replays exactly that history, applies the
-   candidate's remaining migrations and runs the cross-tenant suite. Then it starts the pushed images **by digest**
-   and runs the smoke tests, including the worker's queue round trip. Only if all of that passes does it write the
+1. **publish**: builds the four images and pushes them to GHCR (private). Each digest is handed on as an artifact.
+2. **baseline**: the migration history production has applied, from the public `GET /v1/health/migrations`
+   (versions and SHA-256 of the applied files). While [`deploy/cutover.json`](../../deploy/cutover.json) exists, the
+   empty history instead (the first deployment on the one database, [cutover.md](cutover.md)).
+3. **verify (isolated candidate)**: a fresh database in CI replays exactly that history; the candidate's own
+   `db-migrate` applies the remaining migrations under the gate the deploy renders; the seeds, the database's
+   integration suites (roles, RLS, cross-tenant) and one backup with the production script run. Then the pushed images
+   run **by digest** and the smoke tests pass, including the worker's queue round trip. Only then does it write the
    production receipt ([`verify-candidate.sh`](../../deploy/scripts/verify-candidate.sh)).
 4. **deploy (production)** ([`deploy-production.yml`](../../.github/workflows/deploy-production.yml)), under the
    `deploy-production` lock:
-   1. checks the sign-up lock;
-   2. migrates production, gated by the receipt;
-   3. deploys the **same digests** to Dokploy;
+   1. checks the sign-up lock and the Storage buckets;
+   2. checks the receipt;
+   3. deploys the **same digests** to Dokploy, with the receipt's baseline and migration set as `db-migrate`'s gate.
+      In the stack, `db-migrate` migrates (only if the database's history starts with that baseline) before the API
+      and the worker start;
    4. runs the smoke tests against the public hosts.
 
 Agents never deploy, migrate or call Dokploy or Supabase by hand. Production changes only through this pipeline.
@@ -21,18 +26,32 @@ Agents never deploy, migrate or call Dokploy or Supabase by hand. Production cha
 ## What refuses a production write
 
 - No receipt (the verifier failed or didn't run): the deploy job doesn't start.
-- A receipt for another SHA, other digests, another migration set, or one verified against a different production
-  history ([`receipt-gate.mjs`](../../tools/receipt-gate.mjs)): the job stops before `supabase db push`.
-- Sign-up is not locked on production: the job stops before any write.
-- Production has applied a migration that the candidate doesn't contain: the verifier refuses.
+- A receipt for another SHA, other digests or another migration set, or with a baseline that isn't the start of the
+  migration set ([`receipt-gate.mjs`](../../tools/receipt-gate.mjs)): the job stops before anything changes.
+- Sign-up is not locked on production, or a Storage bucket differs from
+  [`tools/storage-buckets.mjs`](../../tools/storage-buckets.mjs): the job stops before any write.
+- Production has applied a migration the candidate doesn't contain, or an applied file was changed: the verifier
+  refuses.
+- The production database's history doesn't start with the receipt's baseline (it moved on, or it isn't the database
+  the receipt was verified against): `db-migrate` exits before bootstrap or any write, the API and the worker don't
+  start, and the deploy fails. The old containers stopped by the deploy stay stopped: re-verify (below).
 - The run's SHA is no longer the head of `main` (e.g. a re-run of an older run): the deploy job writes nothing and
   leaves production to the newer run, so a re-run can't roll production back.
-- A migration file already on `main` was changed, renamed or deleted: CI fails (`supabase-bootstrap`). Applied migrations are
-  immutable, because the verifier replays production's history from the files in the checkout.
+- A migration file already on `main` was changed, renamed or deleted: CI fails (`supabase-bootstrap`). Applied
+  migrations are immutable, because the verifier replays production's history from the files in the checkout.
 
-**Re-runs:** if a deploy fails after its migrations went through, production's history has moved on and the old
-receipt is stale. "Re-run failed jobs" is then refused by the gate. Use **"Re-run all jobs"** (or push again): the
-verifier checks the same SHA again against the new history and writes a fresh receipt.
+**Re-runs:** a deploy that failed in the middle of its migrations is re-run as is (**Re-run failed jobs**):
+`db-migrate` accepts a history that is the receipt's baseline followed by some of the candidate's files, and continues
+after the last one applied. If production's history moved on otherwise, use **Re-run all jobs** (or push again): the
+verifier checks the same SHA against the new history and writes a fresh receipt.
+
+### Baseline by hand
+
+If the API is down (for example a migration failed and a fixed file follows), the `baseline` job can't read the
+history. Every `db-migrate` run logs the history it found as a line `ledger [{"version":…,"sha256":…},…]` (Dokploy →
+the compose → Logs → `db-migrate`). Copy that JSON array and run the pipeline by hand for the head of `main`: Actions
+→ `images` → **Run workflow** on `main` with `baseline` set to it. The verifier checks the candidate against exactly
+that history, and `db-migrate` refuses it anyway if it doesn't match the database.
 
 ## Owner setup (once)
 
@@ -43,7 +62,7 @@ branches** and add `main` only. No required reviewers until G1.6.
 
 | Kind | Name | Value |
 | --- | --- | --- |
-| Secret | `SUPABASE_DB_URL` | Session pooler URL as `postgres`, with TLS: `postgresql://postgres.<project-ref>:<database password>@aws-<n>-<region>.pooler.supabase.com:5432/postgres?sslmode=require` (Dashboard → Connect → Session pooler). The GitHub runners have no IPv6, so don't use the direct URL. The scripts refuse a URL without `sslmode=require` or `verify-full` |
+| Secret | `SUPABASE_SECRET_KEY` | A production secret key (`sb_secret_…`, Dashboard → API Keys → Secret keys), only for reading the Storage buckets in the deploy job's check. Create a dedicated one for the pipeline |
 | Secret | `DOKPLOY_API_KEY` | Dokploy → Profile → API/CLI → generate a key for this pipeline |
 | Variable | `DOKPLOY_URL` | Base URL of the Dokploy panel, e.g. `https://<dokploy host>`, without a trailing slash |
 | Variable | `DOKPLOY_COMPOSE_ID` | ID of the compose service below (in its URL in Dokploy), e.g. `B85DKIGp7aceL4uwfN9Gi` |
@@ -60,18 +79,6 @@ The images are private. Dokploy pulls them with a registry entry (Settings → R
   **Test** there, then delete the old token on GitHub. When it expires, the next deploy fails while pulling the
   images. Production keeps running the old containers.
 
-### Supabase: TLS
-
-Dashboard → Database → Settings → **SSL Configuration**: turn **Enforce SSL on incoming connections** on. All
-database URLs below then need TLS, and carry it:
-
-- `psql` and the Supabase CLI (CI): `?sslmode=require`. The connection is encrypted; the certificate isn't checked
-  against Supabase's CA.
-- node-postgres (API, worker): `?sslmode=require&uselibpqcompat=true`. Without `uselibpqcompat`, node-postgres 8
-  treats `require` as `verify-full` against the system CAs, which Supabase's certificate doesn't chain to, so the
-  connection fails. With it, `require` means the same as for `psql`. Checking against Supabase's CA
-  (`verify-full` with `sslrootcert`) needs the CA file in the image and is a follow-up.
-
 ### Dokploy: compose service
 
 The lead created it through the Dokploy API: project `enduva`, compose `production` (ID `B85DKIGp7aceL4uwfN9Gi`),
@@ -85,8 +92,10 @@ its environment and its domains, with DNS already resolving. To set it up from s
 
    | Variable | Value |
    | --- | --- |
-   | `API_DATABASE_URL` | Transaction pooler, port **6543**: `postgresql://enduva_api_login.<project-ref>:<api password>@aws-<n>-<region>.pooler.supabase.com:6543/postgres?sslmode=require&uselibpqcompat=true` |
-   | `WORKER_DATABASE_URL` | Session pooler, port **5432**: `postgresql://enduva_worker_login.<project-ref>:<worker password>@aws-<n>-<region>.pooler.supabase.com:5432/postgres?sslmode=require&uselibpqcompat=true` |
+   | `POSTGRES_PASSWORD` | The stack's Postgres superuser `postgres`, used only by `db-migrate`. Postgres sets it when its volume is new and keeps it; changing it later needs `ALTER ROLE postgres` in the container too |
+   | `DB_MIGRATOR_PASSWORD`, `DB_API_PASSWORD`, `DB_WORKER_PASSWORD`, `DB_BACKUP_PASSWORD`, `FOOD_CATALOG_APP_PASSWORD` | The logins `enduva_migrator`, `enduva_api_login`, `enduva_worker_login`, `enduva_backup` and `food_catalog_app` ([`db/bootstrap.sql`](../../db/bootstrap.sql)). `db-migrate` sets each one on every deploy, so rotating one is a redeploy |
+   | `AUTH_USERS_CREATED_AFTER` | Optional. An ISO timestamp; the API refuses users Auth created at or before it (the cutover's guard, [cutover.md](cutover.md)). Empty or unset: no guard |
+   | `POSTGRES_HOST_PORT` | Optional, default `5433`. The host's loopback port of the database, for the catalog sync's cron job and restores ([database.md](database.md)) |
    | `AUTH_ISSUER` | `https://<project-ref>.supabase.co/auth/v1` |
    | `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
    | `SUPABASE_PUBLISHABLE_KEY` | Production publishable key |
@@ -97,12 +106,6 @@ its environment and its domains, with DNS already resolving. To set it up from s
    | `APPLE_SIGNIN_P8` | That key's `.p8` PEM, **base64-encoded** (`base64 -i AuthKey_<key id>.p8`). API (redeems Apple codes) and worker (revokes Apple tokens on account deletion). The owner owns the key |
    | `APPLE_TOKEN_ENCRYPTION_KEY` | 32 random bytes, base64 (`openssl rand -base64 32`): encrypts the stored Apple refresh tokens. API and worker. Losing it only means stored tokens can't be revoked any more (users re-authenticate on deletion); never rotate it without re-encrypting |
    | `HEVY_KEY_ENCRYPTION_KEY` | Optional. 32 random bytes, base64 (`openssl rand -base64 32`): encrypts the users' stored Hevy API keys (Hevy sync, #293). API and worker. Empty turns the Hevy sync off (connecting answers `503 hevy_unavailable`). Losing it means every user has to reconnect Hevy; never rotate it without re-encrypting |
-   | `FOOD_CATALOG_DB_PASSWORD` | Required. Dedicated catalog bootstrap password, used by Postgres and the one-shot `food-catalog-migrate`. Use a random URL-safe value (`openssl rand -hex 32`). Postgres keeps the initial value on its volume. Change the database role password as well if rotating it |
-   | `FOOD_CATALOG_APP_PASSWORD` | Required. Separate random URL-safe password for the least-privilege catalog login used by the API and worker. The provisioner sets it on each deploy |
-   | `PRIVACY_LOG_DB_PASSWORD` | Owner password of the stack's own `privacy-log` Postgres (privacy event log, [ADR-0007](../adr/0007-privacy-event-log.md)), used only by the one-shot `privacy-log-migrate`: a long random value without URL-reserved characters (`openssl rand -hex 32`). Set once, before the first deploy that has the service; Postgres keeps the first value, so changing it later needs `ALTER ROLE` inside the container too |
-   | `PRIVACY_LOG_APP_PASSWORD` | Password of the log's runtime role `privacy_log_app` (INSERT and SELECT only), used by the API and the worker. Same format (`openssl rand -hex 32`), different from the owner password. `privacy-log-migrate` sets it on every deploy, so rotating it is a redeploy |
-   | `COMPOSE_PROFILES` | `privacy-log`: starts the privacy event log's Postgres and its one-shot `privacy-log-migrate` ([ADR-0007 → Modes](../adr/0007-privacy-event-log.md#modes)). Leave it out only together with `PRIVACY_LOG_ENABLED=false`: an enabled API without its log refuses to start (missing password) or isn't ready (`503 privacy_log_unavailable`), which fails the deploy's smoke test |
-   | `PRIVACY_LOG_ENABLED` | Optional, default `true`. `false` runs the stack without the privacy event log (no profile, no log passwords needed): deletions and consent changes are not logged, readiness reports `"privacyLog": "disabled"` and the restore replay refuses to run, so a restore can bring deleted accounts and withdrawn consents back. An owner decision; see ADR-0007 → Modes |
    | `TURNSTILE_SECRET` | Secret of the production Cloudflare Turnstile widget (`0x4AAAAAAGXBOONCBWDjvHnR`, the same one Supabase Auth uses). API only (`POST /v1/contact`). The widget in Cloudflare must list both `app.enduva.de` and `enduva.de` |
    | `RESEND_API_KEY` | Sending-only Resend API key (the same one Supabase Auth and GlitchTip send with). API only (`POST /v1/contact`) |
    | `OPENAI_API_KEY` | OpenAI API key of the Enduva project (T17). API and worker. Never logged |
@@ -113,8 +116,8 @@ its environment and its domains, with DNS already resolving. To set it up from s
    production Turnstile site key `ENDUVA_TURNSTILE_SITE_KEY=0x4AAAAAAGXBOONCBWDjvHnR` (public; its secret is set in
    Supabase Auth by the bootstrap and in Dokploy as `TURNSTILE_SECRET` for the contact form).
 
-   Generate both login passwords (32+ random characters) in your password manager now. You set them in the
-   database after the first deploy.
+   Every database password: 32+ random characters without URL-reserved ones (`openssl rand -hex 32`), each a
+   different one. They are part of connection URLs in the compose file.
 3. **Domains**, HTTPS on, certificate **Let's Encrypt**. The Domains tab offers only the services of the saved
    compose file, which is empty until the first deploy. So either create the domains through the Dokploy API
    (`domain.create` for the compose), as the lead did, or add them in the tab after the first deploy:
@@ -209,57 +212,17 @@ deploy job):
    then on the server confirm `docker logs` of the `tiles` container and the Traefik logs contain no line with the
    path, a client IP or a `Referer`. Comment the result in #23.
 
-## First deploy
+## First deploy on the one database
 
-Prerequisites: the Auth bootstrap is done ([supabase-bootstrap.md](supabase-bootstrap.md)), its sign-up lock check
-passed, and the setup above is complete.
-
-1. The first merge to `main` after the setup runs the pipeline. The baseline is empty, so the verifier checks every
-   migration from scratch. The deploy job then applies them to production and deploys.
-2. The smoke tests of this first run **fail on API readiness**: the login roles exist now, but have no password
-   yet. That's expected.
-3. In the Supabase SQL editor, set the passwords you put into the Dokploy URLs:
-   `alter role enduva_api_login password '<api password>';` and
-   `alter role enduva_worker_login password '<worker password>';`
-4. Open the failed run and choose **Re-run all jobs**. The verifier checks the same SHA against the history that
-   now exists. The gate passes, `db push` has nothing left to apply, and the deploy and smoke tests go green.
-5. Comment in #20 with the run link.
+The switch from the Supabase-hosted database to the stack's own Postgres is a one-time procedure the owner runs:
+[cutover.md](cutover.md). Backups, restores and the catalog sync: [database.md](database.md).
 
 ## Food catalog
 
-Set both catalog passwords in Dokploy before deploying this stack. The API and worker connect using
-`FOOD_CATALOG_DATABASE_URL` as `food_catalog_app`. The catalog has its own persistent volume and internal network.
-Provisioning prepares the schema before either process starts. On first deploy, the catalog is empty until the
-operator imports the datasets. Existing catalog rows in Supabase remain available to processes that run without
-`FOOD_CATALOG_DATABASE_URL`. Newly scanned barcodes are cached on the database the API is configured to use.
-
-For country filtering and retailer priority, apply the profile migration and refresh the scheduled importer and full snapshot before enabling the settings in clients. OFF sales countries and store tags are stored in the display metadata. Single-country searches exclude products with unknown sales countries. Barcode lookups and BLS entries remain available.
-
-For photos and product designations, deploy the tiles proxy and catalog provisioner first. The provisioner
-adds the optional `display` column to the dedicated catalog. Update the [scheduled importer](../../packages/db/README.md#scheduled-dach-catalog-sync)
-to this release and run a full refresh to backfill existing products (set `full_month` in
-`catalog_migrations.sync_state` to an empty string before running the job). Search never queries OFF. Selected
-front photos are fetched through the first-party proxy, cached by barcode and revision, and credited to
-[Open Food Facts contributors](https://world.openfoodfacts.org/data) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
-
-Generate the import SQL on an operator machine with the repository dependencies installed. Verify and pin the OFF
-snapshot's digest as described in the [database README](../../packages/db/README.md#open-food-facts-dataset).
-
-```sh
-node packages/db/scripts/import-bls.mjs --out bls.sql
-node packages/db/scripts/import-off.mjs --source openfoodfacts-products.jsonl.gz --sha256 <hex> --limit all --out off.sql
-```
-
-On the Dokploy host, use the running stack's `food-catalog` container name. Run the imports after
-`food-catalog-migrate` succeeds. The local Compose stack can use the same commands with its own container name.
-
-```sh
-docker exec -i <food-catalog-container> psql -U food_catalog -d food_catalog -v ON_ERROR_STOP=1 -q < bls.sql
-docker exec -i <food-catalog-container> psql -U food_catalog -d food_catalog -v ON_ERROR_STOP=1 -q < off.sql
-```
-
-For repeat imports and OFF deltas, follow the database README. Keep the catalog volume across redeploys. The
-upstream imports can rebuild the dataset. Back up the volume if you also need to preserve the barcode cache.
+The catalog is the schema `catalog` of the one database. The API and the worker read it in their normal transactions.
+The imports and the scheduled sync connect as `food_catalog_app` through the database's loopback port on the host
+(`POSTGRES_HOST_PORT`), see [database.md → Food catalog](database.md#food-catalog). A new database starts with an empty
+catalog: search finds nothing until the first import. Barcode lookups still reach Open Food Facts and are cached.
 
 ## Changing the stack
 

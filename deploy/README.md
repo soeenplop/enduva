@@ -68,7 +68,8 @@ That job is the only one with `packages: write`. The digest is printed in the jo
 
 ## Local start
 
-Against the **local** Supabase stack only (`pnpm --filter @enduva/db db:start`), never the hosted project:
+Against the **local** database and Supabase stack only (`pnpm --filter @enduva/db db:start`, then `db:reset`), never
+the hosted project:
 
 ```sh
 AUTH_SECRET_KEY="$(supabase status -o json | jq -r .SECRET_KEY)" docker compose -f deploy/compose.yaml up --build --wait
@@ -81,13 +82,18 @@ AUTH_SECRET_KEY="$(supabase status -o json | jq -r .SECRET_KEY)" docker compose 
 | `landing` | http://127.0.0.1:3002/de/, `/en/` |
 | `tiles` | http://127.0.0.1:3003/styles/liberty (the real OpenFreeMap behind it) |
 
-- The API reaches the local pooler and Auth through `host.docker.internal` (on Linux via the `host-gateway` entry).
+- `db-migrate` (the API image's `dist/db-migrate.js`) bootstraps and migrates the local Postgres (port 54340) before
+  the API and the worker start, with the development passwords; on a database `db:reset` built it finds nothing to
+  do. Set `DB_MIGRATION_GATE` to try the production gate (`tools/receipt-gate.mjs --gate`).
+- The API reaches the local Postgres and Auth through `host.docker.internal` (on Linux via the `host-gateway` entry).
   Its issuer stays `http://127.0.0.1:54321/auth/v1`, the `iss` of local tokens, so `auth-forward` relays that
   loopback port inside the API's network namespace to the host.
 - Sign-in on `web` talks to the local Auth through `host.docker.internal`. Export the local publishable key first
   (`export ENDUVA_AUTH_PUBLISHABLE_KEY=$(supabase status -o json | jq -r .PUBLISHABLE_KEY)`); without it only
   signed-out pages work. Mailed links point at the stack's `site_url` (the `vite dev` server).
-- The worker connects to the local database directly as `enduva_worker_login` and consumes its `smoke` job at start.
+- The worker connects to the local database as `enduva_worker_login` and consumes its `smoke` job at start.
+- `db-backup` runs only on request, once: `docker compose -f deploy/compose.yaml run --rm -e BACKUP_ONCE=1 db-backup`
+  writes a dump to `deploy/.backups/` (gitignored).
 - Stop with `docker compose -f deploy/compose.yaml down`.
 
 ## Production stack
@@ -95,7 +101,12 @@ AUTH_SECRET_KEY="$(supabase status -o json | jq -r .SECRET_KEY)" docker compose 
 - [`compose.production.yaml`](compose.production.yaml): the stack in Dokploy. Dokploy never builds anything and the
   file is never edited there. Images are referenced by digest, every other value comes from the compose's
   Environment in Dokploy, and domains/TLS come from its Domains tab.
-- [`scripts/deploy.sh`](scripts/deploy.sh) renders it with `ghcr.io/soeenplop/enduva-<image>@sha256:…` and sends it
+- **The database** is part of the stack ([ADR-0010](../docs/adr/0010-self-hosted-postgres.md)): `postgres` (volume
+  `postgres-data`, published on the host's loopback only, `POSTGRES_HOST_PORT`), the one-shot `db-migrate` that the
+  API and the worker wait for, and `db-backup` (nightly dump to the `db-backups` volume). Operation, backups,
+  restores and the catalog sync: [`docs/runbooks/database.md`](../docs/runbooks/database.md).
+- [`scripts/deploy.sh`](scripts/deploy.sh) renders it with `ghcr.io/soeenplop/enduva-<image>@sha256:…` and the
+  receipt's migration gate (`DB_MIGRATION_GATE`: the baseline and the candidate's migration set) and sends it
   to Dokploy as the compose's raw file, then starts the deploy and waits for its result. Before it changes anything
   it waits until no earlier deployment of the compose is queued or running (`--wait-idle` only waits). It calls the API that the
   Dokploy CLI (v0.30) wraps, using curl. The CLI's own dependencies aren't pinned, and it reads a `.env` file from
@@ -104,7 +115,7 @@ AUTH_SECRET_KEY="$(supabase status -o json | jq -r .SECRET_KEY)" docker compose 
 - [`scripts/smoke.sh`](scripts/smoke.sh): exactly `200` (no redirects) plus a body marker of the expected service
   for API readiness, the web server and its SSR home page, the landing page, an OpenFreeMap style through the
   tile proxy (its URLs rewritten to the proxy), and
-  (with a database URL) the worker's `smoke` job completed after the deploy.
+  (with a database URL, in the verifier only) the worker's `smoke` job completed after the start.
 
 ## Production deploy (receipt gate)
 
@@ -113,27 +124,30 @@ Schema and application changes reach production only through the pipeline on `ma
 [`deploy.md`](../docs/runbooks/deploy.md)).
 
 - [`images.yml`](../.github/workflows/images.yml) on a push to `main`: publish the images, read the applied
-  production history (`baseline`), verify the candidate in isolation (`verify`), then call the deploy job.
-- [`scripts/verify-candidate.sh`](scripts/verify-candidate.sh): a fresh local stack with the production history
-  replayed, then the candidate's migrations, the cross-tenant suite, the pushed images by digest
-  ([`compose.yaml`](compose.yaml) with `API_IMAGE`/`WEB_IMAGE`/`LANDING_IMAGE`/`TILES_IMAGE`) and the smoke tests. Writes the
-  production receipt.
+  production history (`baseline`: `GET /v1/health/migrations`, the empty history while
+  [`cutover.json`](cutover.json) exists, or a `workflow_dispatch` input), verify the candidate in isolation
+  (`verify`), then call the deploy job. The database isn't reachable from GitHub Actions.
+- [`scripts/verify-candidate.sh`](scripts/verify-candidate.sh): a fresh local Postgres with the baseline's files
+  applied, then the pushed images by digest ([`compose.yaml`](compose.yaml) with
+  `API_IMAGE`/`WEB_IMAGE`/`LANDING_IMAGE`/`TILES_IMAGE`) whose `db-migrate` applies the candidate's migrations under
+  the same gate as production, the cross-tenant suite, a backup read back, and the smoke tests. Writes the
+  production receipt with the baseline.
 - [`.github/workflows/deploy-production.yml`](../.github/workflows/deploy-production.yml): one job under the
-  `deploy-production` lock in the `production` environment. It checks the sign-up lock, migrates
-  (`db-push.sh`), deploys the same digests (`deploy.sh`) and runs [`scripts/smoke.sh`](scripts/smoke.sh) against
-  the public hosts.
-- [`scripts/db-push.sh`](scripts/db-push.sh) reads the applied production migration history
-  ([`scripts/applied-migrations.sh`](scripts/applied-migrations.sh)), runs the gate and only then pushes the
-  checkout's migrations.
+  `deploy-production` lock in the `production` environment. It checks the sign-up lock and the Storage buckets,
+  waits until Dokploy is idle, checks the receipt, deploys the same digests (`deploy.sh`) and runs
+  [`scripts/smoke.sh`](scripts/smoke.sh) against the public hosts.
+- **`db-migrate` is the last gate.** Under its lock and before any write it reads the ledger and proceeds only if it
+  is the receipt's baseline followed by a prefix of the candidate's migrations, with matching checksums. Anything
+  else exits non-zero; the API and the worker don't start and the deploy fails.
 - The deploy job writes nothing unless its SHA is still the head of `main`, and waits for earlier Dokploy work on
-  the compose before migrating. Merged migrations are immutable:
+  the compose first. Merged migrations are immutable:
   [`tools/check-migrations-immutable.sh`](../tools/check-migrations-immutable.sh) fails `supabase-bootstrap` when
   one that is already on `main` changes, moves or is deleted.
 - [`tools/receipt-gate.mjs`](../tools/receipt-gate.mjs) refuses unless there is a **production** receipt that passed,
-  for exactly this SHA, with the same image digests and migration files, verified against exactly the applied
-  history. A staging receipt, a failed or missing one, or a stale one (production moved on, e.g. migrations
-  succeeded but the deploy failed) means no production write: re-verify the SHA in isolation. Its self-test runs
-  in `pnpm --filter @enduva/tools test`.
+  for exactly this SHA, with the same image digests and migration files, and a baseline that is a prefix of those
+  files. A staging receipt or a failed or missing one means no production write: re-verify the SHA in isolation. A
+  stale baseline (production moved on) is refused by `db-migrate`. Its self-test runs in
+  `pnpm --filter @enduva/tools test`.
 - The `supabase-bootstrap` CI job is the isolated bootstrap check: a fresh local stack applies every migration from
   scratch and the cross-tenant suite runs against it. Its self-tests and `deploy.test.sh` run in
   `pnpm --filter @enduva/tools test`.
