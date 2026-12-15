@@ -342,6 +342,17 @@ describe.skipIf(auth === undefined)('coach strength tools (e2e, local Supabase)'
     ]);
     const stale = await call(user, 'update_workout', { id, revision, exercises: [{ existing: 0 }, kept] });
     expect(stale.result.error).toMatch(/Read it again/);
+
+    // An exercise logged without sets has no set to remove (#632).
+    await push(user, [
+      { entity: 'workout_exercise', id: randomUUID(), payload: { workoutId: id, exerciseId: squat, sortOrder: 2 } },
+    ]);
+    const noSets = await call(user, 'update_workout', {
+      id,
+      revision: await revisionOf(user, id),
+      exercises: [{ existing: 0 }, kept, { existing: 2, removeSets: [0] }],
+    });
+    expect(noSets.result.error).toMatch(/No set at index 0/);
     // The set left open isn't on the card, like in the volume.
     const { card } = await call(user, 'update_workout', { id, title: 'Brust' });
     expect(card.workout!.exercises[0]!.sets).toMatchObject([{ count: 2, kind: 'normal' }]);
@@ -523,6 +534,8 @@ describe.skipIf(auth === undefined)('coach strength tools (e2e, local Supabase)'
         },
       ],
     });
+    const unlisted = await call(user, 'update_routine', { id: before.id, name: 'Pull', removeExercises: [0] });
+    expect(unlisted.result.error).toMatch(/Give the list of exercises that stay/);
     const removed = await call(user, 'delete_routine', { id: before.id });
     expect(removed.card).toMatchObject({ action: 'deleted', routine: { name: 'Push' } });
     expect(await status(user, `/v1/routines/${before.id}`)).toBe(404);

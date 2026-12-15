@@ -50,7 +50,7 @@ describe.skipIf(auth === undefined)('coach plan and activity writes (e2e, local 
       PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       AI_DAILY_QUOTA: '100',
     });
-    senders = await Promise.all([1, 2, 3, 4].map(() => createTestApp(env, { models: fixtureModels(coach.model) })));
+    senders = await Promise.all([1, 2, 3, 4, 5].map(() => createTestApp(env, { models: fixtureModels(coach.model) })));
     app = senders[0]!;
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
     const { rows } = await admin.execute<{ today: string }>(
@@ -464,6 +464,28 @@ describe.skipIf(auth === undefined)('coach plan and activity writes (e2e, local 
     await link(other);
     await conflicts(user, card);
     expect(await session(user, other)).toMatchObject({ completedActivityId: id, completionSource: 'manual' });
+  });
+
+  it('refuses to undo a logged activity that matched no session and was linked by hand later (#633)', async () => {
+    const user = await newUser();
+    // No plan yet: the activity completes nothing, and the change records that (`completes: null`).
+    const { card } = await call(user, 'log_activity', {
+      title: 'Lauf',
+      sport: 'run',
+      date: yesterday,
+      durationMin: 45,
+    });
+    const id = card.activity!.activityId;
+    const { sessions } = await newPlan(user, yesterday);
+    expect(await session(user, sessions[0]!.id)).toMatchObject({ completedActivityId: null });
+    const linked = await http(app)
+      .put(`/v1/planned-sessions/${sessions[0]!.id}/completion`)
+      .set(as(user))
+      .send({ activityId: id, workoutId: null });
+    expect(linked.status).toBeLessThan(300);
+    await conflicts(user, card);
+    expect(await status(user, `/v1/activities/${id}`)).toBe(200);
+    expect(await session(user, sessions[0]!.id)).toMatchObject({ completedActivityId: id, completionSource: 'manual' });
   });
 
   it('refuses to restore a plan whose recording was deleted since', async () => {

@@ -27,8 +27,9 @@ x-api-env: &api-env
   # relays to the host's Supabase.
   AUTH_ISSUER: http://127.0.0.1:54321/auth/v1
   # The local Supabase stack's secret key, for the API's session check against Auth (ADR-0010). A production API
-  # refuses to start without it. Local only: `AUTH_SECRET_KEY="$(supabase status -o json | jq -r .SECRET_KEY)"`.
-  AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:?set AUTH_SECRET_KEY to the local stack's secret key}
+  # refuses to start without it, so it isn't required here: `docker compose down` works without it.
+  # Local only: `AUTH_SECRET_KEY="$(supabase status -o json | jq -r .SECRET_KEY)"`.
+  AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:-}
   # The privacy event log's own Postgres below (ADR-0007), as its runtime role with its local password. Not a secret.
   # `PRIVACY_LOG_ENABLED=false docker compose … up` runs the API without the log (ADR-0007 → Modes).
   PRIVACY_LOG_ENABLED: ${PRIVACY_LOG_ENABLED:-true}

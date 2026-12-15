@@ -62,7 +62,10 @@ pnpm --filter @enduva/db test:integration
 image() { echo "$registry/enduva-$1@$(jq -r --arg image "$1" '.[$image]' "$DIGESTS")"; }
 since="$(psql "$local_db" -Atc 'select now()')"
 status="$(supabase status -o json)"
-ENDUVA_AUTH_PUBLISHABLE_KEY="$(jq -r .PUBLISHABLE_KEY <<<"$status")" AUTH_SECRET_KEY="$(jq -r .SECRET_KEY <<<"$status")" \
+# Standalone assignments, so a missing key stops the script (`set -e`) instead of passing the literal `null`.
+publishable_key="$(jq -er .PUBLISHABLE_KEY <<<"$status")"
+secret_key="$(jq -er .SECRET_KEY <<<"$status")"
+ENDUVA_AUTH_PUBLISHABLE_KEY="$publishable_key" AUTH_SECRET_KEY="$secret_key" \
   API_IMAGE="$(image api)" WEB_IMAGE="$(image web)" LANDING_IMAGE="$(image landing)" TILES_IMAGE="$(image tiles)" \
   docker compose -f deploy/compose.yaml up --no-build --quiet-pull --detach
 API_URL=http://127.0.0.1:3000 WEB_URL=http://127.0.0.1:3001 LANDING_URL=http://127.0.0.1:3002 \

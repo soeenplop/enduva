@@ -495,7 +495,27 @@ describe.skipIf(auth === undefined)('coach read tools (e2e, local Supabase)', ()
     // The weight came five days ago: earlier days have no target, and say why.
     expect(range!['days'][0]).toMatchObject({ target: null, missingForTarget: [expect.any(String)] });
     expect(range!['averageOfLoggedDays']).toMatchObject({ days: 2, protein: 50 });
+    // Every entry knows its nutrients, so the average names none as unknown.
+    expect(range!['averageOfLoggedDays']).not.toHaveProperty('unknown');
     expect(tooLong).toEqual({ error: 'At most 31 days at a time' });
+  });
+
+  it('names a nutrient as unknown in the average when one logged day misses it (#630)', async () => {
+    const user = await newUser('health_data', 'ai_coach', 'ai_nutrition');
+    await admin.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: user.userId })}, true)`);
+      await tx.execute(
+        sql`insert into app.diary_entries (id, user_id, date, meal, name, nutrients, source) values
+            (gen_random_uuid(), ${user.userId}, ${yesterday}::date, 'lunch', 'Full',
+             '{"energyKcal": 500, "protein": 30, "carbohydrate": 60, "fat": 15}'::jsonb, 'manual'),
+            (gen_random_uuid(), ${user.userId}, ${today}::date, 'lunch', 'No fat',
+             '{"energyKcal": 300, "protein": 20, "carbohydrate": 40}'::jsonb, 'manual')`,
+      );
+    });
+    const [range] = await look(user, ['get_nutrition_days', { from: yesterday, to: today }]);
+    expect(range!['days'][0]).not.toHaveProperty('unknown');
+    expect(range!['days'][1]).toMatchObject({ unknown: ['fat'] });
+    expect(range!['averageOfLoggedDays']).toMatchObject({ days: 2, protein: 25, unknown: ['fat'] });
   });
 
   it('never shows another user’s data', async () => {

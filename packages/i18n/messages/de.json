@@ -1334,6 +1334,7 @@
   "dish_entry_portion": "Deine Portion ({share})",
   "dish_entry_stale": "Der Eintrag oder das Gericht wurde geändert. Lade die Seite neu, bevor du speicherst.",
   "dish_entry_partial": "Das Gericht wurde gespeichert. Speichere erneut, um die Portion zu aktualisieren.",
+  "dish_entry_partial_reload": "Das Gericht wurde gespeichert, aber diese Portion wurde inzwischen woanders geändert und bleibt unverändert. Passe ihre Menge bei Bedarf selbst an.",
   "dish_adjust": "Dieses Gericht anpassen",
   "dish_adjust_text": "Änderungen gelten nur für dieses Gericht. Bereits eingetragene Portionen behalten ihre Nährwerte.",
   "dish_keep": "Änderungen behalten",

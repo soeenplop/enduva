@@ -59,6 +59,9 @@ if (!existsSync(join(repoRoot, 'supabase', 'signing_keys.json'))) {
   });
 }
 
+/** `value` as one POSIX shell word, so a printed command works with spaces or quotes in a path. */
+const shellQuote = (value) => (/^[\w@%+=:,./-]+$/.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`);
+
 const workdir = mkdtempSync(join(tmpdir(), 'enduva-captcha-fail-'));
 const supabaseDir = join(workdir, 'supabase');
 mkdirSync(join(supabaseDir, 'migrations'), { recursive: true });
@@ -164,7 +167,7 @@ try {
       // Keep the temporary config: its project id is what finds the remaining containers and volumes.
       console.error(
         `supabase stop failed (${stop.error?.message ?? `exit ${stop.status ?? stop.signal}`}); ` +
-          `clean up with: supabase ${stopArgs.join(' ')} && rm -rf ${workdir}`,
+          `clean up with: supabase ${stopArgs.map(shellQuote).join(' ')} && rm -rf ${shellQuote(workdir)}`,
       );
       if (exitCode === 0) exitCode = stop.status || 1;
     }

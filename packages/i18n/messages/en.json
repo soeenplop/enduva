@@ -1334,6 +1334,7 @@
   "dish_entry_portion": "Your portion ({share})",
   "dish_entry_stale": "The entry or dish has changed. Reload this page before saving.",
   "dish_entry_partial": "The dish was saved. Save again to update this portion.",
+  "dish_entry_partial_reload": "The dish was saved, but this portion was changed elsewhere and stays as it is. Adjust its amount yourself if needed.",
   "dish_adjust": "Adjust this dish",
   "dish_adjust_text": "Changes apply to this dish only. Portions you already logged keep their nutrients.",
   "dish_keep": "Keep the changes",

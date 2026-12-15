@@ -22,10 +22,75 @@ export function DishEntryForm({ userId, entry }: Props) {
   const dish = loaded(query.data);
   if (query.isError) return <LoadError message={m.diary_error()} onRetry={() => void query.refetch()} />;
   if (query.data === 'consent_required') return <ConsentRequired text={m.diary_consent()} />;
-  if (query.data === 'not_found') return <p>{m.dish_not_found()}</p>;
+  // The cooked batch is gone: its ingredients can't be edited, but the portion's meal still can (#628).
+  if (query.data === 'not_found') return <MealOnlyForm userId={userId} entry={entry} />;
   if (!dish) return <p>{m.foods_loading()}</p>;
   return <Editor key={entry.id} userId={userId} entry={entry} dish={dish} />;
 }
+
+/** The meal of an entry whose cooked batch was deleted; everything else stays as it is. */
+function MealOnlyForm({ userId, entry }: Props) {
+  const write = useWrite(['diary', userId], `/nutrition/entries/${entry.id}`);
+  const navigate = useNavigate();
+  const hydrated = useHydrated();
+  const [meal, setMeal] = useState<DiaryMeal>(entry.meal);
+  const [state, setState] = useState<Status>('idle');
+  const busy = state === 'pending';
+
+  async function save() {
+    if (busy) return;
+    setState('pending');
+    const result = await write(
+      editEntry({ data: { userId, id: entry.id, version: entry.version, entry: { ...entryFields(entry), meal } } }),
+    );
+    if (!result.ok) return setState({ error: writeErrorText(result.error) });
+    void navigate({ to: '/nutrition', search: { date: entry.date } });
+  }
+  return (
+    <fieldset disabled={busy} className={`${card} flex min-w-0 flex-col gap-3`}>
+      <p className="text-small text-muted">{m.dish_not_found()}</p>
+      <MealSelect meal={meal} onChange={setMeal} />
+      {typeof state === 'object' && (
+        <p role="alert" className="text-danger">
+          {state.error}
+        </p>
+      )}
+      <button type="button" className={primaryButton} disabled={!hydrated || busy} onClick={() => void save()}>
+        {m.diary_save()}
+      </button>
+    </fieldset>
+  );
+}
+
+function MealSelect({ meal, onChange }: Readonly<{ meal: DiaryMeal; onChange: (meal: DiaryMeal) => void }>) {
+  return (
+    <label className="flex flex-col gap-1 text-small font-semibold">
+      {m.diary_meal()}
+      <select value={meal} className={selectControl} onChange={(event) => onChange(event.target.value as DiaryMeal)}>
+        {meals.map((value) => (
+          <option key={value} value={value}>
+            {mealName[value]()}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** The entry's stored fields as an edit sends them back. */
+const entryFields = (entry: DiaryEntry) => ({
+  date: entry.date,
+  meal: entry.meal,
+  name: entry.name ?? null,
+  source: entry.source,
+  foodSource: null,
+  foodRef: null,
+  amount: entry.amount ?? null,
+  amountUnit: entry.amountUnit ?? null,
+  servingCount: entry.servingCount ?? null,
+  servingUnit: entry.servingUnit ?? null,
+  nutrients: entry.nutrients,
+});
 
 function Editor({ userId, entry, dish }: Props & { dish: Dish }) {
   const redirectTo = `/nutrition/entries/${entry.id}`;
@@ -54,6 +119,7 @@ function Editor({ userId, entry, dish }: Props & { dish: Dish }) {
       return;
     }
     setState('pending');
+    let dishSaved = pendingSnapshot;
     if (dirty) {
       const result = await write(
         editDish({
@@ -75,6 +141,7 @@ function Editor({ userId, entry, dish }: Props & { dish: Dish }) {
       // If the second write fails, a retry only needs to refresh this portion.
       setOriginal(result.data);
       setPendingSnapshot(true);
+      dishSaved = true;
     }
     const grams = preview ? preview.grams : entry.amount;
     const amount = grams != null && grams > 0 && grams <= 10000 ? grams : null;
@@ -85,37 +152,32 @@ function Editor({ userId, entry, dish }: Props & { dish: Dish }) {
           id: entry.id,
           version: entry.version,
           entry: {
-            date: entry.date,
+            ...entryFields(entry),
             meal,
-            name: entry.name ?? null,
-            source: entry.source,
-            foodSource: null,
-            foodRef: null,
             amount,
             amountUnit: amount === null ? null : 'g',
-            servingCount: entry.servingCount ?? null,
-            servingUnit: entry.servingUnit ?? null,
             nutrients: preview?.nutrients ?? entry.nutrients,
           },
         },
       }),
     );
-    if (!result.ok) return setState({ error: writeErrorText(result.error) });
+    if (!result.ok) {
+      if (!dishSaved) return setState({ error: writeErrorText(result.error) });
+      // The batch is saved. A portion changed elsewhere stays as it is: the stale guard above refuses a retry, and a
+      // reload starts from the saved batch with nothing to recalculate. Any other failure needs another save (#628).
+      return setState({
+        error:
+          result.error === 'conflict'
+            ? m.dish_entry_partial_reload()
+            : `${m.dish_entry_partial()} ${writeErrorText(result.error)}`,
+      });
+    }
     void navigate({ to: '/nutrition', search: { date: entry.date } });
   }
   return (
     <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4">
       <div className={`${card} flex flex-col gap-3`}>
-        <label className="flex flex-col gap-1 text-small font-semibold">
-          {m.diary_meal()}
-          <select value={meal} className={selectControl} onChange={(event) => setMeal(event.target.value as DiaryMeal)}>
-            {meals.map((value) => (
-              <option key={value} value={value}>
-                {mealName[value]()}
-              </option>
-            ))}
-          </select>
-        </label>
+        <MealSelect meal={meal} onChange={setMeal} />
         <p className="text-small text-muted">{m.dish_entry_scope()}</p>
       </div>
       <IngredientEditor userId={userId} rows={rows} onChange={setRows} redirectTo={redirectTo} />
@@ -130,7 +192,7 @@ function Editor({ userId, entry, dish }: Props & { dish: Dish }) {
         )}
         {typeof state === 'object' && (
           <p role="alert" className="text-danger">
-            {pendingSnapshot && m.dish_entry_partial()} {state.error}
+            {state.error}
           </p>
         )}
         <button

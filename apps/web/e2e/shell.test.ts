@@ -83,6 +83,9 @@ describe('web app shell', () => {
     expect(await page.locator('#status-api').getAttribute('data-state')).toBe('down');
     expect(await page.getByRole('link', { name: 'Status' }).getAttribute('aria-current')).toBe('page');
     expect(await page.getByRole('link', { name: 'Home', exact: true }).getAttribute('aria-current')).toBeNull();
+    // Signed out on a desktop, the header links the in-app About as the phone menu does (#596).
+    const about = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'About & data sources' });
+    expect(await about.getAttribute('href')).toBe('/about');
     expect(errors).toEqual([]);
     await close();
   });
