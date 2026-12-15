@@ -6229,6 +6229,125 @@
         }
       }
     },
+    "plan.adaptation.bounds %lld" : {
+      "comment" : "Plan calendar adaptation note: the share of the planned volume kept, in percent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umfang %lld %% des Plans"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume %lld %% of plan"
+          }
+        }
+      }
+    },
+    "plan.adaptation.boundsZone %lld %lld" : {
+      "comment" : "Plan calendar adaptation note: the share of the planned volume kept, in percent, and the highest heart-rate zone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umfang %1$lld %% des Plans · höchstens Zone %2$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume %1$lld %% of plan · at most zone %2$lld"
+          }
+        }
+      }
+    },
+    "plan.adaptation.reason.highFatigue" : {
+      "comment" : "Plan calendar adaptation note: reason, form (TSB) far below zero.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Form (TSB) liegt deutlich unter null, deshalb ist diese Woche leichter."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your form (TSB) is well below zero, so this week is lighter."
+          }
+        }
+      }
+    },
+    "plan.adaptation.reason.highRPE" : {
+      "comment" : "Plan calendar adaptation note: reason, last week's sessions felt very hard (RPE).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Einheiten der letzten Woche fühlten sich sehr hart an, deshalb ist diese Woche leichter."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last week’s sessions felt very hard, so this week is lighter."
+          }
+        }
+      }
+    },
+    "plan.adaptation.reason.lowCompletion" : {
+      "comment" : "Plan calendar adaptation note: reason, part of last week missed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Teil der letzten Woche fiel aus, deshalb hat diese Woche weniger Umfang."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Part of last week was missed, so this week has less volume."
+          }
+        }
+      }
+    },
+    "plan.adaptation.reason.missedWeek" : {
+      "comment" : "Plan calendar adaptation note: reason, most of last week missed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die letzte Woche fiel größtenteils aus, deshalb steigst du diese Woche locker wieder ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most of last week was missed, so this week eases back in."
+          }
+        }
+      }
+    },
+    "plan.adaptation.title" : {
+      "comment" : "Plan calendar: title of the note that the week was eased by the weekly adaptation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Woche wurde entlastet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This week was eased"
+          }
+        }
+      }
+    },
     "plan.card.text" : {
       "comment" : "Training tab: text of the card that opens the plan calendar.",
       "localizations" : {
